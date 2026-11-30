@@ -15,6 +15,20 @@ const termsAdd = fs.readFileSync(path.join(root, '..', 'bridge', 'terms_add.js')
 const sidecar = fs.readFileSync(path.join(root, 'sidecar.py'), 'utf8');
 const bridge = fs.readFileSync(path.join(root, '..', 'bridge', 'bridge.js'), 'utf8');
 
+// Every status the Engine/sidecar can produce needs both a label and a colour
+// class. partiallyEdited was missing and rendered the literal "undefined" in the
+// segment list of a real document (2026-11-30).
+const sidecarPy = fs.readFileSync(path.join(root, 'sidecar.py'), 'utf8');
+const statusBlock = sidecarPy.split('_STATUS_MAP = {')[1].split('}')[0];
+const statuses = new Set([...statusBlock.matchAll(/"([A-Za-z_]+)":\s*"([A-Za-z_]+)"/g)].flatMap((m) => [m[1], m[2]]));
+assert.ok(statuses.size >= 8, `sidecar status map parsed (${statuses.size})`);
+for (const status of statuses) {
+  const found = (app.match(new RegExp(`\\b${status}:\\s*"`, 'g')) || []).length;
+  assert.ok(found >= 2, `status ${status} needs a label and a class (found ${found})`);
+}
+assert.match(app, /function statusLabel\(/, 'unknown statuses fall back to a dash');
+assert.match(app, /statusClassOf\(s\.status\)/, 'the segment list renders through statusClassOf/statusLabel');
+
 assert.ok(app.includes('function insertHit('), 'hit insertion wired');
 assert.ok(app.includes('function openConcordance('), 'concordance overlay wired');
 assert.ok(app.includes('function restoreDraft('), 'local draft restore wired');

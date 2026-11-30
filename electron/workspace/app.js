@@ -389,11 +389,27 @@ function tagRuleFor(token) {
 
 
 
+// The Engine hands back raw memoQ statuses (manuallyConfirmed, proofread,
+// partiallyEdited, translated) as well as the normalized ones. A missing entry
+// used to render the literal string "undefined" in the segment list — a real
+// document with one partially edited row showed it. Unknown future statuses get
+// a dash instead of leaking an identifier.
 const statusLabels = {
   confirmed: "已确认", edited: "编辑", reviewer1: "R1", reviewer2: "R2",
-  rejected: "拒绝", untranslated: "未译", draft: "草稿"
+  rejected: "拒绝", untranslated: "未译", draft: "草稿",
+  manuallyConfirmed: "已确认", proofread: "R1", partiallyEdited: "编辑", translated: "草稿"
 };
-const statusClass = { confirmed: "confirmed", edited: "edited", reviewer1: "r1", reviewer2: "r2", rejected: "rejected", untranslated: "untranslated", draft: "edited" };
+const statusClass = {
+  confirmed: "confirmed", edited: "edited", reviewer1: "r1", reviewer2: "r2",
+  rejected: "rejected", untranslated: "untranslated", draft: "edited",
+  manuallyConfirmed: "confirmed", proofread: "r1", partiallyEdited: "edited", translated: "edited"
+};
+function statusLabel(status) {
+  return statusLabels[status] || "—";
+}
+function statusClassOf(status) {
+  return statusClass[status] || "edited";
+}
 
 function updateDataSource() {
   const el = document.querySelector("#dataSource");
@@ -1207,7 +1223,7 @@ function renderSegmentList() {
     return `<div class="seg ${active ? "active" : ""}" data-no="${s.no}" data-status="${s.status}">
       <div class="seg-no">${s.no}</div><div class="seg-indicator"></div>
       <div class="seg-txt"><div class="seg-src">${sourceInlineHtml(s)}</div><div class="seg-tgt">${targetInlineHtml(s)}</div>
-        <div class="seg-meta"><span class="badge ${statusClass[s.status]}">${statusLabels[s.status]}</span>${qa}<span class="seg-rate">${rate}</span></div>
+        <div class="seg-meta"><span class="badge ${statusClassOf(s.status)}">${statusLabel(s.status)}</span>${qa}<span class="seg-rate">${rate}</span></div>
       </div></div>`;
   }).join("");
   if (!rows.length && filterIsActive && !filterBusy) {
@@ -2337,7 +2353,7 @@ function renderEditor(seg) {
       row.classList.add("current");
     });
   });
-  $("#targetState").textContent = statusLabels[seg.status];
+  $("#targetState").textContent = statusLabel(seg.status);
   const detailLoading = !!seg._detailLoading;
   const detailUnavailable = !!seg._detailUnavailable;
   const infoInherited = !!(seg.speakerInherited && seg.speaker);
@@ -5780,8 +5796,8 @@ async function legacySyncRowStatuses(host) {
       renderSegmentList();
       const current = segments[state.current];
       if (current) {
-        $("#targetState").textContent = statusLabels[current.status] || current.status;
-        $("#statusNote").textContent = `第 ${current.no} 段 · ${statusLabels[current.status] || current.status}`;
+        $("#targetState").textContent = statusLabel(current.status);
+        $("#statusNote").textContent = `第 ${current.no} 段 · ${statusLabel(current.status)}`;
       }
     }
     return changed;
@@ -5797,8 +5813,8 @@ function applyVerifiedStatus(seg, status) {
   renderSegmentList();
   const current = segments[state.current];
   if (current && String(current.key) === String(seg.key)) {
-    $("#targetState").textContent = statusLabels[current.status] || current.status;
-    $("#statusNote").textContent = `第 ${current.no} 段 · ${statusLabels[current.status] || current.status}`;
+    $("#targetState").textContent = statusLabel(current.status);
+    $("#statusNote").textContent = `第 ${current.no} 段 · ${statusLabel(current.status)}`;
   }
   return true;
 }
@@ -5978,8 +5994,8 @@ async function refreshStatusesForRowIds(rowIds) {
       renderSegmentList();
       const current = segments[state.current];
       if (current) {
-        $("#targetState").textContent = statusLabels[current.status] || current.status;
-        $("#statusNote").textContent = `第 ${current.no} 段 · ${statusLabels[current.status] || current.status}`;
+        $("#targetState").textContent = statusLabel(current.status);
+        $("#statusNote").textContent = `第 ${current.no} 段 · ${statusLabel(current.status)}`;
       }
     }
     return changed;
@@ -6045,8 +6061,8 @@ async function refreshVisibleStatuses() {
       renderSegmentList();
       const current = segments[state.current];
       if (current) {
-        $("#targetState").textContent = statusLabels[current.status] || current.status;
-        $("#statusNote").textContent = `第 ${current.no} 段 · ${statusLabels[current.status] || current.status}`;
+        $("#targetState").textContent = statusLabel(current.status);
+        $("#statusNote").textContent = `第 ${current.no} 段 · ${statusLabel(current.status)}`;
       }
     }
     return changed;
