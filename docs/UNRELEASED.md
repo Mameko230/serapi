@@ -13,12 +13,12 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
-| 待发版 | feat | 同一文档 TM 命中跳转与左栏对比 | 待提交 | lead | E177 待验 |
-| 待发版 | fix | 上下键跳过 source-only 行 | 待提交 | lead | E178 待验 |
+| 待发版 | feat | 同一文档 TM 命中跳转与左栏对比 | 702cf19 | lead | E177 待验 |
+| 待发版 | fix | 上下键跳过 source-only 行 | 702cf19 | lead | E178 待验 |
 
 ## 详细记录
 
-### feat: 同一文档 TM 命中跳转与左栏对比（待提交）
+### feat: 同一文档 TM 命中跳转与左栏对比（702cf19）
 
 - 改了什么：TM 命中带 `documentName` 时显示“跳转”；先按原文/译文匹配当前文档段，必要时按需读全文语料；跳转后左栏显示“原段/跳转段”对比卡。
 - 恢复：对比卡提供“恢复原左栏”，回到查询前段、行和段列表滚动位置。
@@ -26,7 +26,7 @@
 - 守卫：`tests/test_hits.js`、sidecar-contract、workspace-contract；SMOKE E177。
 - 待真机：真实 memoQ TM 的 `documentName` 字段、重复句、跨窗口。
 
-### fix: 上下键跳过 source-only 行（待提交）
+### fix: 上下键跳过 source-only 行（702cf19）
 
 - 改了什么：`moveTargetCaret` 持续向方向键方向找下一个可编辑 `.target-text`，跳过 `.source-only` scaffold 行；没有可编辑行时才进入相邻段。
 - 行为影响：原文比译文多行时，上下键不再把 source-only 行当段边界。
