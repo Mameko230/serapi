@@ -6841,7 +6841,9 @@ function hydrateTargetTagTokens(tokens, seg) {
   for (const token of Array.isArray(tokens) ? tokens : []) {
     if (!token || token.t !== "tag") continue;
     const attrs = token.attrs;
-    if (attrs && attrs.name) continue;
+    const attrsComplete = !!(attrs && attrs.name
+      && Array.isArray(attrs.attributes) && attrs.attributes.length);
+    if (attrsComplete) continue;
     const display = displayOf(token);
     let src = sourceTags.find((candidate) => (
       !used.has(candidate)
