@@ -24,7 +24,8 @@
 | 待发版 | perf | 高亮统一调度与 diff | 77be699 | lead | E181 待验 |
 | 待发版 | fix | 段详情加载前不重复绘制高亮 | 334cf6a | lead | E181 待验 |
 | 待发版 | fix | F9 插入 Tag 后光标停在 Tag 后面 | 9e765dc | lead | E182 待验 |
-| 待发版 | fix | TM 详情原文固定为选中命中 | 待提交 | lead | E183 待验 |
+| 待发版 | fix | TM 详情原文固定为选中命中 | 329ba97 | lead | E183 待验 |
+| 待发版 | fix | TB 插入不受 TM 整句模式影响 | 待提交 | lead | E184 待验 |
 
 ## 详细记录
 
@@ -89,6 +90,12 @@
 - 影响：TM 列表原文正确时，详情原文也显示同一个选中命中；插入/Tag plan 仍使用原始 tokens。
 - 守卫：`tests/test_hits.js` + sidecar/workspace contract；SMOKE E183。
 - 待真机：不同原文 TM、带 Tag 的 TM、切换焦点后详情不漂移。
+
+### fix: TB 插入不受 TM 整句模式影响（待提交）
+
+- 改了什么：`insertHit` 只有 `h.type === "TM"` 时才读取 `wholeInsertMode()`；TB 始终走 `insertTextAtTarget`，即光标处插入，存在选区时覆盖选区。
+- 影响：设置里把 TM 改成“覆盖整段”后，TB 插入仍然是光标/选区语义，不会清空整段。
+- 守卫：workspace-contract；SMOKE E184。
 
 ## 贡献者填写模板
 

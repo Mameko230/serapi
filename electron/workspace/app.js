@@ -5333,7 +5333,11 @@ function insertHit(index) {
     ? String(h.tgtPlain || stripHitTagMarkers(h.tgt || "")).trim()
     : String(h.tgt || "");
   if (!text) { toast("该命中没有译文"); return; }
-  const inserted = wholeInsertMode() === "replace"
+  // TM has a caret/replace preference. TB always inserts at the caret or over
+  // the user's current selection; it must not inherit the TM whole-sentence
+  // setting.
+  const insertWhole = h.type === "TM" && wholeInsertMode() === "replace";
+  const inserted = insertWhole
     ? insertWholeTextAtTarget(text)
     : insertTextAtTarget(text);
   if (!inserted) { toast("请先点进译文行"); return; }

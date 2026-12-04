@@ -18,6 +18,7 @@
 | TB/QA 先后到达时高亮二次刷新 | 每次 input/异步 pass 都重建 Highlight 和 overlay，未比较 range/位置；段切换 provisional DOM 也会先画一次 | 统一 `scheduleHighlightView`，range diff + overlay reconcile；`_detailLoading` 时延后绘制；workspace-contract；SMOKE E181 |
 | F9 插入 Tag 后光标仍在原位置 | `insertHTML` 插入非编辑 Tag 后浏览器 selection 不自动越过 pill；fallback append 也不移动 caret | 临时包装节点 + 插入后 `setStartAfter` 设 caret；workspace-contract；SMOKE E182 |
 | TM 详情原文显示当前焦点行而非选中命中 | TM list 用 `segments.source.text`，详情用 `symbols`；symbols 可能是当前焦点行 | 生成 display-only `srcDetailTokens/tgtDetailTokens`，详情优先使用；hits/sidecar/workspace contract；SMOKE E183 |
+| TM 设置“覆盖整段”时 TB 插入也覆盖整段 | `insertHit` 的 plain TM/TB 分支共用 `wholeInsertMode()` | TB 固定走 caret/selection 插入，只有 TM 读取整句模式；workspace-contract；SMOKE E184 |
 
 ## 2026-12-04（issue #13 / #16）
 

@@ -539,8 +539,9 @@ assert.ok(app.includes('rangeOverlapsTerm') && css.includes('text-decoration: un
 assert.ok(html.includes('hitOrder') && app.includes('hit_order'), 'TM/TB order is configurable');
 assert.ok(html.includes('hitInsertMode') && app.includes('hit_insert_mode')
   && app.includes('function wholeInsertMode') && app.includes('function insertWholeTextAtTarget')
-  && app.includes('function insertWholeTokensAtTarget'),
-  'TM/TB whole-sentence insert mode is configurable and applied');
+  && app.includes('function insertWholeTokensAtTarget')
+  && app.includes('h.type === "TM" && wholeInsertMode() === "replace"'),
+  'TB keeps caret/selection insertion while TM owns whole-sentence mode');
 {
   const vm = require('node:vm');
   const start = app.indexOf('function wholeInsertMode(');
