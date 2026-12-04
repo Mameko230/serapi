@@ -141,6 +141,19 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
     .find((p) => p.type === 'concordance-results');
   assert.strictEqual(pushed2.data.req, 12);
 
+  // 2b) 精确模式：强制引号短语，API 必须收到 useQuotes=true。
+  ctx.__fetches.length = 0;
+  ctx.__pushes.length = 0;
+  api.concordanceReq(14, '秘密', 'source', true);
+  await tick();
+  const exactPost = ctx.__fetches.find((f) => f.body && f.body.searchText);
+  assert.ok(exactPost, ctx.__fetches.map((f) => f.url));
+  assert.strictEqual(exactPost.body.searchText.input, '"秘密"');
+  assert.strictEqual(exactPost.body.searchText.useQuotes, true);
+  assert.strictEqual(exactPost.body.searchText.useWildcards, false);
+  const exactPushed = ctx.__pushes.find((p) => p.type === 'concordance-results');
+  assert.strictEqual(exactPushed.data.req, 14);
+
   // 3) 空查询只推错误，不发请求。
   ctx.__fetches.length = 0;
   ctx.__pushes.length = 0;

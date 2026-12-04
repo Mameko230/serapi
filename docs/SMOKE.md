@@ -871,6 +871,14 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 4. 在 TM/检索详情里选中片段再插入：仍按选区插入，不受“覆盖整段”影响；
 5. 刷新/重启后设置保持；守卫：`test_hit_order_config.py`、sidecar/workspace contract；结果记录 E173。
 
+## E174 Ctrl+Shift+K 精确语词检索（2026-12-04，待真机）
+
+1. 选中一个词按 Ctrl+Shift+K：语词检索打开并处于“精确”模式；普通 Ctrl+K 仍是普通模式；
+2. 输入包含同词不同形态的 TM：精确模式只返回包含完整输入短语的条目，不返回词形扩展/近似结果；
+3. 分别测试原文、译文方向，以及含 Tag 的 TM；
+4. “精确”按钮可手动开关；开关后当前查询会重跑；
+5. 守卫：`tests/test_concordance_new.js`、`tests/test_concordance_direction.js`、workspace-contract；结果记录 E174。
+
 ## E162 段列表 hover/选中滚动（待真机）
 
 1. 鼠标停在段列表某行，上下滚动时高亮始终跟随指针，不闪到其他行；

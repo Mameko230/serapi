@@ -265,6 +265,7 @@
       <div class="concordance-search">
         <svg class="icon sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>
         <input id="concordanceQuery" type="search" autocomplete="off" spellcheck="false" placeholder="输入要检索的词，或选中译文后按 Ctrl+K">
+        <button class="mini-filter concordance-exact" id="concordanceExact" type="button" aria-pressed="false" title="只匹配完整短语（Ctrl+Shift+K）">精确</button>
         <div class="segmented concordance-direction" id="concordanceDirection" aria-label="检索方向">
           <button type="button" class="active" data-direction="source">原文</button>
           <button type="button" data-direction="target">译文</button>
@@ -480,6 +481,7 @@
     </div>
     <div class="help-grid">
       <div><b>Ctrl+K</b><span>语词检索</span></div>
+      <div><b>Ctrl+Shift+K</b><span>精确语词检索</span></div>
       <div><b>Ctrl+D</b><span>查当前选区/光标词</span></div>
       <div><b>Ctrl+1…9</b><span>插入第 N 条命中</span></div>
       <div><b>双击命中</b><span>插入该条译文</span></div>
