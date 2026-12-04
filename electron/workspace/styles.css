@@ -566,6 +566,7 @@ body.dark .line-limit.row-over { background: rgba(74, 48, 32, .72); color: #f0b2
   position: relative; padding: 1px 2px; border-bottom: 1px solid transparent;
   min-height: 36px; white-space: pre-wrap; word-break: break-word;
 }
+.b-target-editor .b-target-line .tag-pill { vertical-align: 3px; }
 .b-target-editor .b-target-line.current { background: transparent; box-shadow: none; }
 .b-target-editor .b-target-line:focus { outline: none; background: rgba(255,255,255,.28); }
 .b-target-editor:focus { outline: none; }

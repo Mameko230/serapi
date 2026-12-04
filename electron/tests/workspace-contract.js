@@ -41,6 +41,8 @@ assert.ok(app.includes('function normalizeTargetEditorRoot')
   && app.includes('child.tagName === "BR"')
   && app.includes('numberStack.innerHTML = lines.map'),
   'clearing a target line removes the root <br> and refreshes target numbers');
+assert.ok(css.includes('.b-target-editor .b-target-line .tag-pill { vertical-align: 3px; }'),
+  'target tag pills align with the source-column tag pills');
 assert.ok(app.includes('function renderTagPill('), 'tag capsule rendering wired');
 assert.ok(app.includes('function f3PairInfo(') && app.includes('function f3PairInfoFromRuns(')
   && app.includes('function hitSourcePreview(') && app.includes('data-pair-id=')
