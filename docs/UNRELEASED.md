@@ -19,7 +19,7 @@
 | 待发版 | fix | 切换文档后跳转超过 100 段被拒绝 | `18a61d5` | lead | E172 待验 |
 | 待发版 | feat | TM/TB 整句插入可选“覆盖整段” | `c06f030` | lead | E173 待验 |
 | 待发版 | fix | QA 范围提示改用 UI 字体 token | `8de3615` | lead | 无真机项 |
-| 待发版 | feat | Ctrl+Shift+K 精确语词检索 | 待提交 | lead | E174 待验 |
+| 待发版 | feat | Ctrl+Shift+K 精确语词检索 | 8b85f8c | lead | E174 待验 |
 | 已合入 | chore | 仓库清理与旧预览归档 | `019f0f9` | lead | 无运行时影响 |
 | 已合入 | docs | 2.2.1 checksum / handoff 刷新 | `61f2eb1`、`fed7ee9` | lead | 无 |
 
@@ -61,7 +61,7 @@
 - 守卫：`workspace-contract` 的 token/禁用硬编码断言。
 - 待真机：无独立项，随 E167 一起看。
 
-### feat: Ctrl+Shift+K 精确语词检索（待提交）
+### feat: Ctrl+Shift+K 精确语词检索（8b85f8c）
 
 - 改了什么：Ctrl+Shift+K 打开语词检索的“精确”模式；新增“精确”按钮；普通 Ctrl+K 仍是普通检索。
 - 行为影响：精确模式向 memoQ 发送引号短语 + `useQuotes`，工作区再按字面内容过滤返回结果；只显示包含完整短语的条目。
