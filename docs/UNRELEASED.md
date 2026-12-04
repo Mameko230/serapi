@@ -22,7 +22,7 @@
 | 待发版 | fix | 上下键跨行保留横向位置 | 77be699 | lead | E180 待验 |
 | 待发版 | fix | 带 Tag 的行按 line-height 分组视觉行 | add048e | lead | E180 待验 |
 | 待发版 | perf | 高亮统一调度与 diff | 77be699 | lead | E181 待验 |
-| 待发版 | fix | 段详情加载前不重复绘制高亮 | 待提交 | lead | E181 待验 |
+| 待发版 | fix | 段详情加载前不重复绘制高亮 | 334cf6a | lead | E181 待验 |
 
 ## 详细记录
 
@@ -55,7 +55,7 @@
 - 守卫：workspace-contract（`focusTargetLineAtX` / `caretViewportX` / line-height 分组）；SMOKE E180。
 - 待真机：折行、原文多行/译文单行、段首段尾、连续上下键。
 
-### fix: 段详情加载前不重复绘制高亮（待提交）
+### fix: 段详情加载前不重复绘制高亮（334cf6a）
 
 - 改了什么：`renderPunctuationView` 在当前段 `_detailLoading` 时直接返回；等 readSegment 完成、权威 DOM 替换后再统一绘制一次。
 - 影响：短段切长段、TB/QA 异步到达时，provisional DOM 不再先画一次高亮再被替换；真机测试段切换从 2 次 `punct-full` set 降为 1 次，overlay mutation 0。
