@@ -58,6 +58,7 @@ source / target / line-number 每行高度完全一致
 - source rows / line numbers 保持只读网格；
 - target line blocks 按 source row 高度同步；
 - 跨 target line 选择、删除（保 line block）、箭头跨行已接；
+- 跨行删除支持 Ctrl+Z 一步撤销（恢复 targets 文本、runs 和 Tag）；
 - 跨段边界仍走 `adjacentVisibleSegment`。
 
 已知未完成：

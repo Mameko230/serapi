@@ -36,6 +36,7 @@ let qaIssues = [];
 let quoteQaIssues = [];
 let hits = [];
 let tmCompareState = null;
+let targetUndoState = null;
 const HIT_DETAIL_EXPANDED_KEY = "serapi:hitDetailExpanded";
 let hitDetailExpanded = (() => {
   try { return localStorage.getItem(HIT_DETAIL_EXPANDED_KEY) !== "0"; } catch (_) { return true; }
@@ -11225,7 +11226,37 @@ function mergeTargetLineIntoPrevious(target) {
   return true;
 }
 
+function captureTargetUndo() {
+  const seg = segments[state.current];
+  if (!seg) return;
+  targetUndoState = {
+    key: String(seg.key || seg.no),
+    lines: Array.isArray(seg.tgtLines) ? seg.tgtLines.slice() : [],
+    runs: JSON.parse(JSON.stringify(Array.isArray(seg.tgtRuns) ? seg.tgtRuns : [])),
+    tgt: String(seg.tgt || ""),
+    at: Date.now(),
+  };
+}
+
+function restoreTargetUndo() {
+  const saved = targetUndoState;
+  const seg = segments[state.current];
+  if (!saved || !seg || String(seg.key || seg.no) !== saved.key) return false;
+  targetUndoState = null;
+  seg.tgtLines = saved.lines.slice();
+  seg.tgtRuns = JSON.parse(JSON.stringify(saved.runs));
+  seg.tgt = saved.tgt;
+  seg._dirty = true;
+  seg._userEdited = true;
+  seg._localEditSeq = (seg._localEditSeq || 0) + 1;
+  renderEditor(seg);
+  saveDraftSoon(seg);
+  $("#statusNote").textContent = `第 ${seg.no} 段 · 已撤销上一步删除`;
+  return true;
+}
+
 function deleteTargetRangePreservingLines(range) {
+  captureTargetUndo();
   const target = targetElementOf(range.startContainer);
   const editor = target && target.closest(".b-target-editor");
   if (!editor) return false;
@@ -11266,6 +11297,29 @@ function deleteTargetRangePreservingLines(range) {
   editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
   return true;
 }
+
+document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || event.isComposing) return;
+  if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+  if (String(event.key || "").toLowerCase() !== "z") return;
+  const target = targetElementOf(event.target)
+    || targetElementOf(window.getSelection && window.getSelection().anchorNode);
+  if (!target || !target.closest(".b-target-editor")) return;
+  if (!targetUndoState || Date.now() - targetUndoState.at > 15000) return;
+  event.preventDefault();
+  restoreTargetUndo();
+}, true);
+
+document.addEventListener("beforeinput", (event) => {
+  if (event.defaultPrevented || event.isComposing) return;
+  if (event.inputType !== "deleteContentBackward" && event.inputType !== "deleteContentForward") return;
+  const sel = window.getSelection && window.getSelection();
+  if (!sel || !sel.rangeCount || sel.isCollapsed) return;
+  const anchorTarget = targetElementOf(sel.anchorNode) || targetElementOf(sel.focusNode);
+  if (!anchorTarget || !anchorTarget.closest(".b-target-editor")) return;
+  event.preventDefault();
+  deleteTargetRangePreservingLines(sel.getRangeAt(0));
+}, true);
 
 document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.isComposing) return;
