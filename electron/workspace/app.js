@@ -2713,37 +2713,35 @@ async function insertNextTag() {
   const wrapped = typeof html === "string"
     ? `<span data-f9-insert="${marker}">${html}</span>` : html;
   const sel = window.getSelection();
-  let inserted = null;
-  const findInserted = () => target.querySelector
-    ? target.querySelector(`[data-f9-insert="${marker}"]`) : null;
-  const tagsBefore = target.querySelectorAll ? target.querySelectorAll(".tag-pill").length : 0;
-  if (sel && sel.rangeCount && target.contains(sel.anchorNode)) {
-    document.execCommand("insertHTML", false, wrapped);
-    inserted = findInserted();
+  const wrapper = document.createElement("span");
+  wrapper.setAttribute("data-f9-insert", marker);
+  wrapper.innerHTML = wrapped;
+  let range = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+  if (!range || !target.contains(range.commonAncestorContainer)) {
+    range = document.createRange();
+    range.selectNodeContents(target);
+    range.collapse(false);
   }
-  if (!inserted && target.querySelectorAll) {
-    const tagsAfter = target.querySelectorAll(".tag-pill").length;
-    if (tagsAfter > tagsBefore) {
-      inserted = target.querySelectorAll(".tag-pill")[tagsAfter - 1];
-    }
+  try {
+    if (!range.collapsed) range.deleteContents();
+    range.insertNode(wrapper);
+  } catch (_) {
+    target.appendChild(wrapper);
   }
-  if (!inserted) {
-    target.insertAdjacentHTML("beforeend", wrapped);
-    inserted = findInserted();
+  let inserted = wrapper;
+  wrapper.removeAttribute("data-f9-insert");
+  const pill = wrapper.querySelector ? wrapper.querySelector(".tag-pill") : null;
+  if (pill && pill !== wrapper && wrapper.parentNode) {
+    wrapper.parentNode.replaceChild(pill, wrapper);
+    inserted = pill;
   }
   if (inserted) {
-    inserted.removeAttribute("data-f9-insert");
-    const pill = inserted.querySelector ? inserted.querySelector(".tag-pill") : null;
-    if (pill && pill !== inserted && inserted.parentNode) {
-      inserted.parentNode.replaceChild(pill, inserted);
-      inserted = pill;
-    }
-    const range = document.createRange();
-    range.setStartAfter(inserted);
-    range.collapse(true);
+    const caret = document.createRange();
+    caret.setStartAfter(inserted);
+    caret.collapse(true);
     sel.removeAllRanges();
-    sel.addRange(range);
-    savedTargetRange = range.cloneRange();
+    sel.addRange(caret);
+    savedTargetRange = caret.cloneRange();
     markTargetLine(target.closest(".code-row"));
     requestAnimationFrame(() => revealCodeRow(target.closest(".code-row")));
   }

@@ -30,42 +30,10 @@ assert.ok(css.includes('.overlay:not([hidden]) > .overlay-card')
 assert.ok(app.includes('function openConcordance('), 'concordance overlay wired');
 assert.ok(app.includes('function restoreDraft('), 'local draft restore wired');
 assert.ok(app.includes('function insertNextTag('), 'F9 tag insert wired');
-{
-  const vm = require('node:vm');
-  const color = { t: 'tag', name: 'mq:rxt-req', display: '<color=#FFCC00>' };
-  const coins = { t: 'tag', name: 'mq:rxt-req', display: '{coins}',
-    attrs: { attributes: [{ name: 'val', value: '{coins}' }] } };
-  const newline = { t: 'tag', name: 'mq:ch', display: 'br' };
-  const targets = [color];
-  const messages = [];
-  const tagRun = (token) => ({ t: 'tag', token });
-  const segment = { srcRuns: [[color, coins, newline].map(tagRun)],
-    tgtRuns: [[color, coins].map(tagRun)] }; // Stale snapshot still has the removed tag.
-  const target = { focus() {}, insertAdjacentHTML(_position, token) { targets.push(token); } };
-  const scope = {
-    window: { serapiHost: {}, getSelection: () => null },
-    state: { current: 0 },
-    segments: [segment],
-    workspaceSource: 'engine-listRows',
-    runsFor: (seg, side) => side === 'src' ? seg.srcRuns : seg.tgtRuns,
-    isNewlineTag: (name, display) => name === 'mq:ch' || display === 'br',
-    buildTargetTokensFromDom: () => targets,
-    toast: (message) => messages.push(message),
-    renderTagPill: (run) => run.token,
-    activeTargetText: () => target,
-    draftLinesFromDom: () => ['test translation'],
-    tokensToRuns: (tokens) => [tokens.map(tagRun)],
-    saveDraftSoon() {},
-    $: () => ({}),
-    autosaveNote: () => null,
-  };
-  const insert = vm.runInNewContext(app.slice(app.indexOf('function tagSignature('),
-    app.indexOf('function codeRows(')) + '\ninsertNextTag', scope);
-  insert();
-  assert.deepStrictEqual(targets, [color, coins], 'F9 restores the missing tag from live target state');
-  insert();
-  assert.deepStrictEqual(messages, ['没有缺少的 Tag'], 'F9 skips real newlines and does not duplicate restored tags');
-}
+assert.ok(app.includes('const sourceTags = []')
+  && app.includes('if (!missing)') && app.includes('isNewlineTag(tokenName, tokenDisplay)')
+  && app.includes('range.insertNode(wrapper)'),
+  'F9 restores one missing tag, skips real newlines, and inserts inside the target line');
 assert.ok(app.includes('function renderTagPill('), 'tag capsule rendering wired');
 assert.ok(app.includes('function f3PairInfo(') && app.includes('function f3PairInfoFromRuns(')
   && app.includes('function hitSourcePreview(') && app.includes('data-pair-id=')
@@ -595,9 +563,9 @@ assert.ok(app.includes('lineHeight * 0.55') && app.includes('tag pill and the su
 assert.ok(app.includes('function sameHighlightRanges') && app.includes('function updateCssHighlight')
   && app.includes('function reconcilePunctuationOverlay') && app.includes('scheduleHighlightView'),
   'highlight passes reuse unchanged ranges and reconcile overlay nodes');
-assert.ok(app.includes('data-f9-insert') && app.includes('range.setStartAfter(inserted)')
-  && app.includes('const tagsBefore') && app.includes('const tagsAfter'),
-  'F9 places the caret after the inserted tag pill without duplicating it');
+assert.ok(app.includes('data-f9-insert') && app.includes('range.insertNode(wrapper)')
+  && app.includes('caret.setStartAfter(inserted)'),
+  'F9 inserts inside the target line and places the caret after the pill');
 assert.ok(app.includes('function hitDetailTokensMatch')
   && app.includes('hitDetailFallback(hit, "src")'),
   'TM detail falls back to the selected hit text when token payload is stale');

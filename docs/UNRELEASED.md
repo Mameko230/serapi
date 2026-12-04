@@ -81,8 +81,8 @@
 
 ### fix: F9 插入 Tag 后光标停在 Tag 后面（9e765dc）
 
-- 改了什么：插入 Tag pill 时加临时包装节点，插入完成后在包装节点后设置 collapsed Range；再移除包装标记并更新 target 模型；插入前后比较 Tag 数量，避免浏览器保留内容但丢掉 marker 时重复 append；包装节点最终解包为 Tag pill。
-- 影响：F9 插入后光标紧跟新增 Tag；不会一次插入两处；Backspace 删除 Tag 后胶囊结构不被包装层破坏。
+- 改了什么：F9 不再用 `execCommand("insertHTML")`，直接在 target line 的 Range 上 `insertNode` 临时包装节点；插入后解包成 Tag pill，并把 collapsed caret 放到 pill 后。
+- 影响：行首/行尾边界插入不会跑到 target line 外；不会出现“一处 Tag + 一处游离 Tag”；Backspace 删除 Tag 后胶囊结构不被包装层破坏。
 - 守卫：workspace-contract（`data-f9-insert` / `setStartAfter`）；fixture 实测 offset 从原位置 3 到插入后 11；SMOKE E182。
 
 ### fix: TM 详情原文固定为选中命中（待提交）
