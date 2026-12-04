@@ -14,6 +14,7 @@
 | 同一文档 TM 命中无法回到来源段 | 命中只有文本/文档名，没有工作区段号；旧 UI 只能插入 | 同文档命中显示跳转，按文本匹配来源段并保留对比；hits/sidecar/workspace contracts；SMOKE E177 |
 | 术语详情在命中已显示后报 HTTP 401 | 新版 `termDetail` 仍调用旧 `QTermService/GetEntryForTerm`；命中自带的 `detail` 被 normalize_hits 丢弃 | 优先复用 `detail`，新版改走文档 REST entry；hits/sidecar/terms 测试；SMOKE E179 |
 | 上下键跨行跑到行头/行尾 | `moveTargetCaret` 固定 offset=0/text.length；跨段 focusTargetLine 也传 start/end | 记录 caret x，按目标视觉行 `caretRangeFromPoint` 映射；workspace-contract；SMOKE E180 |
+| 带 Tag 的行被当成多个视觉行，上下键只在本行内跑 | `caretVisualLineInfo` 按精确 top 去重，tag pill 与文字 top 不同，1 行被算成 3 行 | 按 line-height 容差分组 rect；workspace-contract；SMOKE E180 |
 | TB/QA 先后到达时高亮二次刷新 | 每次 input/异步 pass 都重建 Highlight 和 overlay，未比较 range/位置 | 统一 `scheduleHighlightView`，range diff + overlay reconcile；workspace-contract；SMOKE E181 |
 
 ## 2026-12-04（issue #13 / #16）

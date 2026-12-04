@@ -589,6 +589,8 @@ assert.ok(app.includes('candidate.classList.contains("source-only")')
 assert.ok(app.includes('function focusTargetLineAtX') && app.includes('caretViewportX')
   && app.includes('_focusX') && app.includes('caretOffsetAtViewportPoint'),
   'cross-row/segment arrow navigation preserves the caret viewport x');
+assert.ok(app.includes('lineHeight * 0.55') && app.includes('tag pill and the surrounding text'),
+  'tag pills and text on one visual line are not counted as separate lines');
 assert.ok(app.includes('function sameHighlightRanges') && app.includes('function updateCssHighlight')
   && app.includes('function reconcilePunctuationOverlay') && app.includes('scheduleHighlightView'),
   'highlight passes reuse unchanged ranges and reconcile overlay nodes');

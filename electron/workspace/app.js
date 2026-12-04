@@ -10936,15 +10936,19 @@ function caretVisualLineInfo(target) {
     // has only one. Measure the actual text ranges instead.
     const content = document.createRange();
     content.selectNodeContents(target);
-    const seen = new Set();
-    for (const item of Array.from(content.getClientRects())) {
-      if (!item || item.width <= 0 || item.height <= 0) continue;
-      const top = Math.round(item.top);
-      if (seen.has(top)) continue;
-      seen.add(top);
-      lineTops.push(top);
+    const items = Array.from(content.getClientRects())
+      .filter((item) => item && item.width > 0 && item.height > 0)
+      .sort((a, b) => a.top - b.top);
+    for (const item of items) {
+      const top = item.top;
+      // A tag pill and the surrounding text share one visual line but have
+      // different rect tops (the pill is vertically offset). Group rects by
+      // line-height, not by exact top, or a single line becomes 2–3 "visual
+      // lines" and ArrowDown never reaches the next row.
+      if (!lineTops.length || Math.abs(top - lineTops[lineTops.length - 1]) > lineHeight * 0.55) {
+        lineTops.push(top);
+      }
     }
-    lineTops.sort((a, b) => a - b);
   } catch (_) { lineTops = []; }
   let line = Math.max(0, Math.round((rect.top - box.top - padTop) / lineHeight));
   let total = Math.max(1, Math.round((target.clientHeight - padTop - padBottom) / lineHeight));

@@ -918,7 +918,8 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 2. 折行目标落的第一个/最后一个视觉行正确；
 3. 原文多行、译文单行时仍能切行/切段；
 4. 跨段上/下焦点落在第一/最后可编辑 target 行；
-5. 守卫：workspace-contract（`focusTargetLineAtX` / `caretViewportX`）；结果记录 E180。
+5. 行内有 Tag 时，Tag pill 与文字仍算同一视觉行，不会卡在本行；
+6. 守卫：workspace-contract（`focusTargetLineAtX` / `caretViewportX` / line-height 分组）；结果记录 E180。
 
 ## E181 高亮二次刷新（2026-12-04，待真机）
 

@@ -20,6 +20,7 @@
 | 待发版 | fix | 上下键跳过 source-only 行 | 702cf19 | lead | E178 待验 |
 | 待发版 | fix | 术语详情复用命中 detail / 新版 REST 回退 | 77be699 | lead | E179 待验 |
 | 待发版 | fix | 上下键跨行保留横向位置 | 77be699 | lead | E180 待验 |
+| 待发版 | fix | 带 Tag 的行按 line-height 分组视觉行 | 待提交 | lead | E180 待验 |
 | 待发版 | perf | 高亮统一调度与 diff | 77be699 | lead | E181 待验 |
 
 ## 详细记录
@@ -48,9 +49,9 @@
 
 ### fix: 上下键跨行保留横向位置（77be699）
 
-- 改了什么：跨 `.code-row`/跨段时记录 caret viewport x；目标视觉行用 `caretRangeFromPoint` 映射 offset；跨段通过 `_focusX` 传递。
-- 影响：行中间按上下键仍落在对应横向位置；目标行更短时自然落到最近字符/行尾。
-- 守卫：workspace-contract（`focusTargetLineAtX` / `caretViewportX`）；SMOKE E180。
+- 改了什么：跨 `.code-row`/跨段时记录 caret viewport x；目标视觉行用 `caretRangeFromPoint` 映射 offset；跨段通过 `_focusX` 传递；视觉行按 line-height 容差分组，Tag pill 与同行文字不再被算成多行。
+- 影响：行中间按上下键仍落在对应横向位置；目标行更短时自然落到最近字符/行尾；带 Tag 的行可以正常走出本行。
+- 守卫：workspace-contract（`focusTargetLineAtX` / `caretViewportX` / line-height 分组）；SMOKE E180。
 - 待真机：折行、原文多行/译文单行、段首段尾、连续上下键。
 
 ### perf: 高亮统一调度与 diff（77be699）
@@ -59,6 +60,13 @@
 - 影响：TB、QA 先后到达时不再整批替换已有引号/标点高亮；空 `quote-boundary/error` 不再重复 set。
 - 守卫：workspace-contract；SMOKE E181；dev 冒烟记录 range/overlay 变更次数。
 - 待真机：长段、术语高亮 + 引号、TB/QA 异步刷新、滚动。
+
+### fix: 带 Tag 的行按 line-height 分组视觉行（待提交）
+
+- 改了什么：`caretVisualLineInfo` 不再按精确 rect top 去重，按 `lineHeight * 0.55` 容差把同一视觉行的文字与 Tag pill 合并。
+- 影响：带 Tag 的单行不再被算成 2–3 个视觉行；上下键可以正常走到相邻 target 行/段。
+- 守卫：workspace-contract；SMOKE E180；真机测试文档已验证（Tag 行从第 1 行走到第 2 行）。
+- 待真机：更多 Tag 形态、连续上下键、行尾/行首。
 
 ## 贡献者填写模板
 
