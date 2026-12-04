@@ -23,6 +23,7 @@
 | 待发版 | fix | 带 Tag 的行按 line-height 分组视觉行 | add048e | lead | E180 待验 |
 | 待发版 | perf | 高亮统一调度与 diff | 77be699 | lead | E181 待验 |
 | 待发版 | fix | 段详情加载前不重复绘制高亮 | 334cf6a | lead | E181 待验 |
+| 待发版 | fix | F9 插入 Tag 后光标停在 Tag 后面 | 待提交 | lead | E182 待验 |
 
 ## 详细记录
 
@@ -74,6 +75,12 @@
 - 影响：带 Tag 的单行不再被算成 2–3 个视觉行；上下键可以正常走到相邻 target 行/段。
 - 守卫：workspace-contract；SMOKE E180；真机测试文档已验证（Tag 行从第 1 行走到第 2 行）。
 - 待真机：更多 Tag 形态、连续上下键、行尾/行首。
+
+### fix: F9 插入 Tag 后光标停在 Tag 后面（待提交）
+
+- 改了什么：插入 Tag pill 时加临时包装节点，插入完成后在包装节点后设置 collapsed Range；再移除包装标记并更新 target 模型。
+- 影响：F9 插入后光标不再停在原位置，而是紧跟在新增 Tag 后面，可以继续输入。
+- 守卫：workspace-contract（`data-f9-insert` / `setStartAfter`）；fixture 实测 offset 从原位置 3 到插入后 11；SMOKE E182。
 
 ## 贡献者填写模板
 

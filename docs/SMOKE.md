@@ -921,6 +921,14 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 5. 行内有 Tag 时，Tag pill 与文字仍算同一视觉行，不会卡在本行；
 6. 守卫：workspace-contract（`focusTargetLineAtX` / `caretViewportX` / line-height 分组）；结果记录 E180。
 
+## E182 F9 插入 Tag 后光标位置（2026-12-04，待真机）
+
+1. 在 target 行中间按 F9：Tag pill 插入到原光标位置；
+2. 插入后光标紧跟在 Tag pill 后面，可直接继续输入；
+3. 在行尾/无选区时按 F9：Tag 追加到行尾，光标在 Tag 后；
+4. 连续插入多个 Tag：每次光标都在新 Tag 后；
+5. 守卫：workspace-contract；fixture 实测 offset 3 → 11；结果记录 E182。
+
 ## E181 高亮二次刷新（2026-12-04，待真机）
 
 1. 从短段切长段，TB、QA 先后到达时引号/标点/术语高亮不再整批闪一次；

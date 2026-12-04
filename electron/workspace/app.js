@@ -2707,11 +2707,33 @@ async function insertNextTag() {
   const target = activeTargetText();
   if (!target) { toast("请先点进译文行"); return; }
   target.focus();
+  // Wrap the inserted pill so the caret can be placed after the new node even
+  // when execCommand leaves the selection before the non-editable span.
+  const marker = `f9-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  const wrapped = typeof html === "string"
+    ? `<span data-f9-insert="${marker}">${html}</span>` : html;
   const sel = window.getSelection();
+  let inserted = null;
+  const findInserted = () => target.querySelector
+    ? target.querySelector(`[data-f9-insert="${marker}"]`) : null;
   if (sel && sel.rangeCount && target.contains(sel.anchorNode)) {
-    document.execCommand("insertHTML", false, html);
-  } else {
-    target.insertAdjacentHTML("beforeend", html);
+    document.execCommand("insertHTML", false, wrapped);
+    inserted = findInserted();
+  }
+  if (!inserted) {
+    target.insertAdjacentHTML("beforeend", wrapped);
+    inserted = findInserted();
+  }
+  if (inserted) {
+    inserted.removeAttribute("data-f9-insert");
+    const range = document.createRange();
+    range.setStartAfter(inserted);
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    savedTargetRange = range.cloneRange();
+    markTargetLine(target.closest(".code-row"));
+    requestAnimationFrame(() => revealCodeRow(target.closest(".code-row")));
   }
   seg.tgtLines = draftLinesFromDom();
   seg.tgt = seg.tgtLines.join(" ");

@@ -16,6 +16,7 @@
 | 上下键跨行跑到行头/行尾 | `moveTargetCaret` 固定 offset=0/text.length；跨段 focusTargetLine 也传 start/end | 记录 caret x，按目标视觉行 `caretRangeFromPoint` 映射；workspace-contract；SMOKE E180 |
 | 带 Tag 的行被当成多个视觉行，上下键只在本行内跑 | `caretVisualLineInfo` 按精确 top 去重，tag pill 与文字 top 不同，1 行被算成 3 行 | 按 line-height 容差分组 rect；workspace-contract；SMOKE E180 |
 | TB/QA 先后到达时高亮二次刷新 | 每次 input/异步 pass 都重建 Highlight 和 overlay，未比较 range/位置；段切换 provisional DOM 也会先画一次 | 统一 `scheduleHighlightView`，range diff + overlay reconcile；`_detailLoading` 时延后绘制；workspace-contract；SMOKE E181 |
+| F9 插入 Tag 后光标仍在原位置 | `insertHTML` 插入非编辑 Tag 后浏览器 selection 不自动越过 pill；fallback append 也不移动 caret | 临时包装节点 + 插入后 `setStartAfter` 设 caret；workspace-contract；SMOKE E182 |
 
 ## 2026-12-04（issue #13 / #16）
 

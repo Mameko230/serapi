@@ -51,6 +51,7 @@
 | 术语详情 401 | 命中 detail 优先；新版详情走 REST；旧接口只给旧版 | hits/sidecar/terms 测试 | E179 |
 | 方向键横向位置 | 跨行/跨段保留 caret x；目标视觉行映射 offset | workspace-contract；SMOKE | E180 |
 | 高亮调度 | 单一 rAF；range diff；overlay 节点复用 | workspace-contract；dev 冒烟 | E181 |
+| F9 光标 | 插入 Tag 后 caret 必须在新 Tag 后 | workspace-contract；fixture 冒烟 | E182 |
 | 更新限流/下载边界 | Atom 优先、API 回退、ETag/304 缓存、镜像只下载、无断点续传 | `electron/tests/workspace-contract.js` + UPDATE_POLICY | E163 |
 
 ## 2026-12-03（2.1.9 后本地，第十三批）
