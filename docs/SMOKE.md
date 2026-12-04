@@ -926,8 +926,9 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 1. 在 target 行中间按 F9：Tag pill 插入到原光标位置；
 2. 插入后光标紧跟在 Tag pill 后面，可直接继续输入；
 3. 在行尾/无选区时按 F9：Tag 追加到行尾，光标在 Tag 后；
-4. 连续插入多个 Tag：每次光标都在新 Tag 后；
-5. 守卫：workspace-contract；fixture 实测 offset 3 → 11；结果记录 E182。
+4. 连续插入多个 Tag：每次只有一处新增，光标都在新 Tag 后；
+5. Backspace 删除 Tag：胶囊整颗删除，不残留空壳或丢失键值；
+6. 守卫：workspace-contract；fixture 实测 offset 3 → 11、Tag ×1；结果记录 E182。
 
 ## E183 TM 详情原文与选中命中一致（2026-12-04，待真机）
 

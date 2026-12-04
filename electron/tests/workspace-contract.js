@@ -594,8 +594,12 @@ assert.ok(app.includes('lineHeight * 0.55') && app.includes('tag pill and the su
 assert.ok(app.includes('function sameHighlightRanges') && app.includes('function updateCssHighlight')
   && app.includes('function reconcilePunctuationOverlay') && app.includes('scheduleHighlightView'),
   'highlight passes reuse unchanged ranges and reconcile overlay nodes');
-assert.ok(app.includes('data-f9-insert') && app.includes('range.setStartAfter(inserted)'),
-  'F9 places the caret after the inserted tag pill');
+assert.ok(app.includes('data-f9-insert') && app.includes('range.setStartAfter(inserted)')
+  && app.includes('const tagsBefore') && app.includes('const tagsAfter'),
+  'F9 places the caret after the inserted tag pill without duplicating it');
+assert.ok(app.includes('function hitDetailTokensMatch')
+  && app.includes('hitDetailFallback(hit, "src")'),
+  'TM detail falls back to the selected hit text when token payload is stale');
 assert.ok(app.includes('activeSeg._detailLoading'),
   'provisional segment render does not paint a second highlight pass');
 assert.ok(app.includes('h.detail && typeof h.detail === "object"')

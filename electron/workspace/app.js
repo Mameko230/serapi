@@ -2716,9 +2716,16 @@ async function insertNextTag() {
   let inserted = null;
   const findInserted = () => target.querySelector
     ? target.querySelector(`[data-f9-insert="${marker}"]`) : null;
+  const tagsBefore = target.querySelectorAll ? target.querySelectorAll(".tag-pill").length : 0;
   if (sel && sel.rangeCount && target.contains(sel.anchorNode)) {
     document.execCommand("insertHTML", false, wrapped);
     inserted = findInserted();
+  }
+  if (!inserted && target.querySelectorAll) {
+    const tagsAfter = target.querySelectorAll(".tag-pill").length;
+    if (tagsAfter > tagsBefore) {
+      inserted = target.querySelectorAll(".tag-pill")[tagsAfter - 1];
+    }
   }
   if (!inserted) {
     target.insertAdjacentHTML("beforeend", wrapped);
@@ -2726,6 +2733,11 @@ async function insertNextTag() {
   }
   if (inserted) {
     inserted.removeAttribute("data-f9-insert");
+    const pill = inserted.querySelector ? inserted.querySelector(".tag-pill") : null;
+    if (pill && pill !== inserted && inserted.parentNode) {
+      inserted.parentNode.replaceChild(pill, inserted);
+      inserted = pill;
+    }
     const range = document.createRange();
     range.setStartAfter(inserted);
     range.collapse(true);
@@ -5019,15 +5031,39 @@ function hitTokenPreview(tokens, side, fallback) {
   }).join("");
 }
 
+function hitDetailFallback(hit, side) {
+  const value = hit && (side === "src" ? hit.src : hit.tgt);
+  return value == null ? "" : String(value);
+}
+
+function hitDetailTokensMatch(hit, side, tokens) {
+  const expected = side === "src" ? (hit && hit.src) : (hit && hit.tgt);
+  if (expected == null || !Array.isArray(tokens) || !tokens.length) return false;
+  const actual = tokens.map((token) => {
+    if (!token) return "";
+    if (token.t === "text") return String(token.v || "");
+    if (token.t === "tag") return String(hitTokenLabel(token));
+    if (token.t === "newline") return "\n";
+    return "";
+  }).join("");
+  return actual.replace(/\s+/g, " ").trim() === String(expected).replace(/\s+/g, " ").trim();
+}
+
 function hitSourcePreview(hit) {
   const tokens = (hit && hit.srcDetailTokens && hit.srcDetailTokens.length)
     ? hit.srcDetailTokens : (hit && hit.srcTokens);
+  if (!hitDetailTokensMatch(hit, "src", tokens)) {
+    return detailBodyHtml(hitDetailFallback(hit, "src"));
+  }
   return hitTokenPreview(tokens, "src-hit", hit && hit.src || "");
 }
 
 function hitTargetPreview(hit) {
   const tokens = (hit && hit.tgtDetailTokens && hit.tgtDetailTokens.length)
     ? hit.tgtDetailTokens : (hit && hit.tgtTokens);
+  if (!hitDetailTokensMatch(hit, "tgt", tokens)) {
+    return detailBodyHtml(hitDetailFallback(hit, "tgt"));
+  }
   return hitTokenPreview(tokens, "tgt-hit", hit && hit.tgt || "");
 }
 
