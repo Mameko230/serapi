@@ -46,4 +46,15 @@ assert.strictEqual(mapped.tb[0].t, 'you');
 assert.strictEqual(mapped.tb[0].readOnly, false);
 assert.ok(mapped.tb[0].detail && mapped.tb[0].detail.languages.length >= 2);
 
+const mismatched = JSON.parse(JSON.stringify(c.__mdHits.map([{
+  type: 'transMemory', matchRate: 70,
+  segments: {
+    source: { text: 'tm-visible-source', symbols: [{ type: 1, value: 65 }] },
+    target: { text: 'tm-visible-target', symbols: [{ type: 1, value: 66 }] },
+  },
+}], [])));
+assert.strictEqual(mismatched.tm[0].srcTokens[0].v, 'A');
+assert.strictEqual(mismatched.tm[0].srcDetailTokens[0].v, 'tm-visible-source');
+assert.strictEqual(mismatched.tm[0].tgtDetailTokens[0].v, 'tm-visible-target');
+
 console.log('HITS_TEST: PASS');

@@ -24,6 +24,7 @@
 | 待发版 | perf | 高亮统一调度与 diff | 77be699 | lead | E181 待验 |
 | 待发版 | fix | 段详情加载前不重复绘制高亮 | 334cf6a | lead | E181 待验 |
 | 待发版 | fix | F9 插入 Tag 后光标停在 Tag 后面 | 9e765dc | lead | E182 待验 |
+| 待发版 | fix | TM 详情原文固定为选中命中 | 待提交 | lead | E183 待验 |
 
 ## 详细记录
 
@@ -81,6 +82,13 @@
 - 改了什么：插入 Tag pill 时加临时包装节点，插入完成后在包装节点后设置 collapsed Range；再移除包装标记并更新 target 模型。
 - 影响：F9 插入后光标不再停在原位置，而是紧跟在新增 Tag 后面，可以继续输入。
 - 守卫：workspace-contract（`data-f9-insert` / `setStartAfter`）；fixture 实测 offset 从原位置 3 到插入后 11；SMOKE E182。
+
+### fix: TM 详情原文固定为选中命中（待提交）
+
+- 改了什么：`hits.js` 对 `segments.source/target` 的 display text 与 symbols 不一致的命中，生成只读 `srcDetailTokens/tgtDetailTokens`；sidecar 透传，详情面板优先使用这组 token，不再拿 symbols 里可能属于当前焦点行的内容。
+- 影响：TM 列表原文正确时，详情原文也显示同一个选中命中；插入/Tag plan 仍使用原始 tokens。
+- 守卫：`tests/test_hits.js` + sidecar/workspace contract；SMOKE E183。
+- 待真机：不同原文 TM、带 Tag 的 TM、切换焦点后详情不漂移。
 
 ## 贡献者填写模板
 
