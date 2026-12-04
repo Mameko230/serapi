@@ -1,4 +1,4 @@
-# Serapi 交接文件（2.2.0 主线）
+# Serapi 交接文件（2.2.1 主线）
 
 > 给新工作区/新会话用。**不要**把真实 memoQ URL、项目/文档/术语库 GUID、用户名、原文/译文、抓包样例写进本文件、提交、Issue 或 fixture。
 >
@@ -7,9 +7,9 @@
 ## 身份与状态
 
 - 项目：**Serapi**，GitHub 仓库 `Mameko230/serapi`（public）
-- 当前版本：`2.2.0`，单一来源 `serapi_shared/version.py` 的 `APP_VERSION`
-- 最新 Release/tag：`v2.2.0`（Windows Setup-only）
-- 当前 `main`：2.2.0 Setup-only、updater API fallback、术语方向/增量高亮、段列表手感与静态羽化（以 `git log -1` 为准）
+- 当前版本：`2.2.1`，单一来源 `serapi_shared/version.py` 的 `APP_VERSION`
+- 最新 Release/tag：`v2.2.1`（Windows Setup-only）
+- 当前 `main`：2.2.1 Setup-only、Tag 展示/片段插入、F9 行快照标签、更新 ETag、个人词库格式提示（以 `git log -1` 为准）
 - 技术栈：Electron 45 宿主 + 本地 workspace + memoQ Engine BrowserView + Python stdio sidecar
 - PyQt6 / 1.x 源码：已归档到 `archive/1.x-pyqt` 分支和 `archive-1.x-pyqt-2026-12-01` tag；main 不再包含 `app/`。
 
