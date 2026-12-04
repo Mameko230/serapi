@@ -2766,19 +2766,18 @@ function codeRows(seg, qaLine = -1) {
   // Render rows from the normalized run projection. `srcLines`/`tgtLines` can
   // still contain a stale extra line after token/newline normalization; using
   // their raw max created phantom rows that ArrowUp/Down could enter.
+  const srcLineCount = Math.max(1, srcLineRuns.length);
   const tgtLineCount = Math.max(1, tgtLineRuns.length);
-  const count = Math.max(1, srcLineRuns.length, tgtLineCount);
   const rows = [];
   const targets = [];
   const targetNumbers = [];
-  for (let i = 0; i < count; i++) {
+  // Source rows are owned only by the source. Target newline tags may create
+  // more target rows, but they must not manufacture blank source rows.
+  for (let i = 0; i < srcLineCount; i++) {
     const classes = ["code-row"];
     if (i === state.currentLine) classes.push("current");
     if (i === qaLine) classes.push("qa-row");
-    const hasTarget = i < tgtLineCount;
-    if (!hasTarget) classes.push("source-only");
     const srcRuns = srcLineRuns[i] || [];
-    const tgtRuns = hasTarget ? (tgtLineRuns[i] || []) : [];
     rows.push(`<div class="${classes.join(" ")}" data-line="${i}">
       <div class="line-no">${String(i + 1).padStart(2, "0")}</div>
       <div class="line-text source-text">${renderRuns(srcRuns, srcPairInfo, "source")}</div>
@@ -2787,10 +2786,11 @@ function codeRows(seg, qaLine = -1) {
       <div class="line-text target-gap" data-target-gap aria-hidden="true"></div>
       <span class="line-limit" data-line="${i}" aria-hidden="true"></span>
     </div>`);
-    if (hasTarget) {
-      targets.push(`<div class="line-text target-text target-line b-target-line${i === state.currentLine ? " current" : ""}${i === qaLine ? " qa-row" : ""}" data-line="${i}" spellcheck="false">${renderRuns(tgtRuns, tgtPairInfo, "target")}</div>`);
-      targetNumbers.push(`<div class="b-target-line-number" data-line="${i}">${String(i + 1).padStart(2, "0")}</div>`);
-    }
+  }
+  for (let i = 0; i < tgtLineCount; i++) {
+    const tgtRuns = tgtLineRuns[i] || [];
+    targets.push(`<div class="line-text target-text target-line b-target-line${i === state.currentLine ? " current" : ""}${i === qaLine ? " qa-row" : ""}" data-line="${i}" spellcheck="false">${renderRuns(tgtRuns, tgtPairInfo, "target")}</div>`);
+    targetNumbers.push(`<div class="b-target-line-number" data-line="${i}">${String(i + 1).padStart(2, "0")}</div>`);
   }
   // Route B: one target contenteditable for the whole segment. Source rows and
   // target line numbers stay in the read-only grid; the editor overlay supplies
@@ -6163,12 +6163,12 @@ function applyQaFocus() {
   clearQaFocusHighlight();
   if (!current || !qaFocus || Number(qaFocus.no) !== Number(current.no)) return;
   const row = $("#codePane").querySelector(`.code-row[data-line="${Number(qaFocus.line)}"]`);
-  if (!row) return;
-  $$("#codePane .code-row.current").forEach((other) => other.classList.remove("current"));
-  row.classList.add("current", "qa-focus");
-  const target = $("#codePane").querySelector(`.b-target-line[data-line="${Number(qaFocus.line)}"]`)
-    || row.querySelector(".target-text");
-  const source = row.querySelector(".source-text");
+  const target = $("#codePane").querySelector(`.b-target-line[data-line="${Number(qaFocus.line)}"]`);
+  if (!row && !target) return;
+  $$("#codePane .code-row.current, #codePane .b-target-line.current").forEach((other) => other.classList.remove("current"));
+  if (row) row.classList.add("current", "qa-focus");
+  if (target) target.classList.add("current", "qa-focus");
+  const source = row && row.querySelector(".source-text");
   const side = qaFocus.side === "source" ? "source" : (qaFocus.side === "target" ? "target" : "");
   const primary = side === "source" ? source : target;
   const secondary = side === "source" ? target : source;
@@ -6205,7 +6205,9 @@ function focusQA(index) {
   state.currentLine = qaFocus.line;
   applyQaFocus();
   const row = $("#codePane").querySelector(`.code-row[data-line="${qaFocus.line}"]`);
-  if (row) row.scrollIntoView({ block: "center", behavior: "smooth" });
+  const target = $("#codePane").querySelector(`.b-target-line[data-line="${qaFocus.line}"]`);
+  const scrollTo = target || row;
+  if (scrollTo) scrollTo.scrollIntoView({ block: "center", behavior: "smooth" });
   $("#statusNote").textContent = `QA · ${q.rule} · 第 ${current.no} 段`;
 }
 

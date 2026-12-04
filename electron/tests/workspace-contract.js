@@ -110,8 +110,8 @@ assert.ok(main.includes('lastEngineDocumentUrl')
   && main.includes('restoreEngineDocument();'),
   'hiding a QA/Engine route restores the document page before concordance');
 assert.ok(app.includes('const tgtLineCount = Math.max(1, tgtLineRuns.length)')
-  && app.includes('const count = Math.max(1, srcLineRuns.length, tgtLineCount)'),
-  'editor row count follows the normalized run projection, not stale text lines');
+  && app.includes('const srcLineCount = Math.max(1, srcLineRuns.length)'),
+  'editor source/target row counts follow their normalized run projections');
 assert.ok(app.includes('documentRowTotal = Math.max(Number(documentRowTotal) || 0, target)')
   && app.includes('enableVirtualRows(target, segments.filter'),
   'document switch does not block jump against a stale 100-row total');
@@ -796,10 +796,11 @@ assert.ok(!html.includes('PyQt6') && !html.includes('Workspace prototype')
   && !html.includes('Web workspace · Electron') && !html.includes('设置写入本地 app.json'),
   'user-facing workspace copy has no developer/PyQt/runtime strings');
 assert.ok(app.includes('b-target-line') && app.includes('target-gap')
-  && app.includes('if (!hasTarget) classes.push("source-only")')
+  && app.includes('const srcLineCount = Math.max(1, srcLineRuns.length)')
+  && app.includes('for (let i = 0; i < srcLineCount; i++)')
   && css.includes('b-target-line-numbers')
   && css.includes('.b-source-stack .target-line-no { visibility: hidden; }'),
-  'target rows own independent numbers, including newline-tag rows');
+  'source rows stay source-owned while target rows own independent numbers');
 assert.ok(!css.includes('--tag-chip-bg') && !css.includes('--tag-chip-border')
   && css.includes('.code-row.current .tag-pill { filter: saturate(1.08) brightness(.94); }')
   && css.includes('body.dark .tag-pill { color: #f0e8dc; background: transparent;')
@@ -818,7 +819,7 @@ assert.ok(app.includes('hitDetailExpanded') && app.includes('hitDetailToggle')
   'TM/TB detail expands to a fixed readable share without touching the glass edge');
 assert.ok(app.includes('function applyQaFocus') && app.includes('rangesForQaMatch')
   && app.includes('CSS.highlights.set(highlightName') && app.includes('qa-source-focus')
-  && app.includes('side: String(q.side'),
+  && app.includes('side: String(q.side') && app.includes('if (!row && !target) return;'),
   'QA clicks jump to the warning side and highlight the matching source/target text');
 assert.ok(app.includes('function scheduleLiveQaLint') && app.includes('qaIssuesFromLint'),
   'QA reruns against the live editor after input');
