@@ -114,7 +114,7 @@ function scheduleAmbientWork(seg, index, delay) {
 const SEGMENT_DETAIL_CACHE_TTL_MS = 15000;
 const segmentDetailCache = new Map();
 const segmentDetailInFlight = new Map();
-let uiConfig = { outer_theme: "paper", editor_theme: "follow", tag_palette: "follow", editor_font_size: 16, editor_line_style: "zebra", tag_display: "long", hit_order: "tm", line_count_mode: "all", text_tone: "standard", ui_font_size: "comfortable", show_context_card: true, show_dict_card: false };
+let uiConfig = { outer_theme: "paper", editor_theme: "follow", tag_palette: "follow", editor_font_size: 16, editor_line_style: "zebra", tag_display: "long", hit_order: "tm", hit_insert_mode: "caret", line_count_mode: "all", text_tone: "standard", ui_font_size: "comfortable", show_context_card: true, show_dict_card: false };
 
 const FONT_SETTINGS_KEY = "serapi:fontSettings";
 const FONT_FALLBACK = {
@@ -4644,6 +4644,25 @@ function mapFragmentTokensToSource(seg, tokens) {
   return { tokens: out, dropped };
 }
 
+function wholeInsertMode() {
+  return uiConfig.hit_insert_mode === "replace" ? "replace" : "caret";
+}
+
+function insertWholeTextAtTarget(text) {
+  if (!targetTextElements().length) return false;
+  clearAllTargetText();
+  return insertTextAtTarget(text);
+}
+
+function insertWholeTokensAtTarget(tokens) {
+  if (!Array.isArray(tokens) || !tokens.length) return false;
+  if (!targetTextElements().length) return false;
+  // Multi-line token insert already replaces the whole target structure; for a
+  // single line, clear first so the configured replace mode really replaces.
+  if (tokensToRuns(tokens).length <= 1) clearAllTargetText();
+  return insertTokensAtTarget(tokens);
+}
+
 function insertTokenFragmentAtTarget(tokens) {
   if (!Array.isArray(tokens) || !tokens.length) return false;
   if (!targetTextElements().length) return false;
@@ -4758,7 +4777,11 @@ function insertHit(index) {
         toast("该 TM 的 Tag 与当前原文不对应，没有可插入内容");
         return;
       }
-      if (!insertTokensAtTarget(mapped.tokens)) { toast("请先点进译文行"); return; }
+      const insertWhole = wholeInsertMode() === "replace";
+      const inserted = insertWhole
+        ? insertWholeTokensAtTarget(mapped.tokens)
+        : insertTokensAtTarget(mapped.tokens);
+      if (!inserted) { toast("请先点进译文行"); return; }
       toast(mapped.dropped
         ? `已插入 TM（跳过 ${mapped.dropped} 个原文没有的 Tag）`
         : `已插入 TM（${stats.tags} 个 Tag${stats.newlines ? `，含 ${stats.newlines} 个换行` : ""}）`);
@@ -4770,7 +4793,10 @@ function insertHit(index) {
     ? String(h.tgtPlain || stripHitTagMarkers(h.tgt || "")).trim()
     : String(h.tgt || "");
   if (!text) { toast("该命中没有译文"); return; }
-  if (!insertTextAtTarget(text)) { toast("请先点进译文行"); return; }
+  const inserted = wholeInsertMode() === "replace"
+    ? insertWholeTextAtTarget(text)
+    : insertTextAtTarget(text);
+  if (!inserted) { toast("请先点进译文行"); return; }
   toast(`已插入 ${h.type === "TB" ? "术语" : "TM"} 命中`);
 }
 
@@ -6623,7 +6649,10 @@ function insertConcordance(fragmentOnly) {
     if (!seg) { toast("没有当前段"); return; }
     const mapped = mapFragmentTokensToSource(seg, tokens);
     closeConcordance();
-    if (!insertTokenFragmentAtTarget(mapped.tokens)) { toast("请先点进译文行"); return; }
+    const inserted = (!fragmentOnly && wholeInsertMode() === "replace")
+      ? insertWholeTokensAtTarget(mapped.tokens)
+      : insertTokenFragmentAtTarget(mapped.tokens);
+    if (!inserted) { toast("请先点进译文行"); return; }
     toast(mapped.dropped
       ? `已插入${fragmentOnly ? "选中片段" : "整条"}（跳过 ${mapped.dropped} 个原文没有的 Tag）`
       : `已插入${fragmentOnly ? "选中片段" : "整条"}`);
@@ -6634,7 +6663,10 @@ function insertConcordance(fragmentOnly) {
   const text = fragment || String(item.tgt || "");
   if (!text) { toast("该结果没有可插入译文"); return; }
   closeConcordance();
-  if (!insertTextAtTarget(text)) { toast("请先点进译文行"); return; }
+  const inserted = (!fragmentOnly && wholeInsertMode() === "replace")
+    ? insertWholeTextAtTarget(text)
+    : insertTextAtTarget(text);
+  if (!inserted) { toast("请先点进译文行"); return; }
   toast(fragment ? "已插入选中片段" : "已插入语词检索整条");
 }
 
@@ -9662,6 +9694,7 @@ function applyUiConfig(config) {
     editor_line_style: config.editor_line_style || uiConfig.editor_line_style,
     tag_display: config.tag_display || uiConfig.tag_display,
     hit_order: config.hit_order === "tb" ? "tb" : "tm",
+    hit_insert_mode: config.hit_insert_mode === "replace" ? "replace" : "caret",
     line_count_mode: config.line_count_mode === "over" ? "over" : "all",
     text_tone: ["standard", "strong", "high"].includes(config.text_tone)
       ? config.text_tone : (uiConfig.text_tone || "standard"),
@@ -11233,6 +11266,9 @@ function renderSettingsState() {
   document.querySelectorAll("#hitOrder button").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.hitOrder === uiConfig.hit_order);
   });
+  document.querySelectorAll("#hitInsertMode button").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.hitInsert === (uiConfig.hit_insert_mode || "caret"));
+  });
   const currentSettings = (typeof currentProjectProfile === "function")
     ? (currentProjectProfile().settings || {}) : {};
   fillSettingsWordLimits(currentSettings);
@@ -11634,6 +11670,9 @@ function initSettings() {
   initPunctuationUI();
   document.querySelectorAll("#hitOrder button").forEach((btn) => {
     btn.addEventListener("click", () => saveUiConfig({ hit_order: btn.dataset.hitOrder }));
+  });
+  document.querySelectorAll("#hitInsertMode button").forEach((btn) => {
+    btn.addEventListener("click", () => saveUiConfig({ hit_insert_mode: btn.dataset.hitInsert }));
   });
   overlay.addEventListener("click", (e) => { if (e.target === overlay) { overlay.hidden = true; clearSettingHighlight(); } });
   document.querySelectorAll("#outerTheme button").forEach((btn) => {

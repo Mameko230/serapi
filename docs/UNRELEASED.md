@@ -16,7 +16,8 @@
 |---|---|---|---|---|---|
 | 待发版 | fix | QA 页面返回后 Ctrl+K 恢复文档路由 | `20314cd` | lead | E170 待验 |
 | 待发版 | fix | F9 后方向键幽灵行 | `20314cd` | lead | E171 待验 |
-| 待发版 | fix | 切换文档后跳转超过 100 段被拒绝 | $hash | lead | E172 待验 |
+| 待发版 | fix | 切换文档后跳转超过 100 段被拒绝 | `18a61d5` | lead | E172 待验 |
+| 待发版 | feat | TM/TB 整句插入可选“覆盖整段” | 待提交 | lead | E173 待验 |
 | 已合入 | chore | 仓库清理与旧预览归档 | `019f0f9` | lead | 无运行时影响 |
 | 已合入 | docs | 2.2.1 checksum / handoff 刷新 | `61f2eb1`、`fed7ee9` | lead | 无 |
 
@@ -36,12 +37,20 @@
 - 守卫：`workspace-contract` 的 3 条 stale lines / 2 条 run lines 回归；SMOKE E171。
 - 待真机：F9 后多视觉行、多段连续上下键。
 
-### fix: 切换文档后跳转超过 100 段（$hash）
+### fix: 切换文档后跳转超过 100 段（18a61d5）
 
 - 改了什么：切换文档后不再用初始 100 行窗口拒绝真实目标；bridge `jumpToRows`/`windowRows` 允许显式目标探测，工作区按目标扩展虚拟骨架。
 - 行为影响：长文档切换后不先滚动也能直接跳转第 150/500 段；滚动后继续扩批。
 - 守卫：`tests/test_new_editor_rows_api.js`（stale total jump）、`workspace-contract`；SMOKE E172。
 - 待真机：切换文档 + 直接跳转 + 继续滚动。
+
+### feat: TM/TB 整句插入可选“覆盖整段”（待提交）
+
+- 改了什么：设置 → 编辑 → “TM / TB 插入方式”新增“光标处插入 / 覆盖整段”；默认仍为光标处插入。
+- 行为影响：只作用于整句插入（双击、Ctrl+数字、语词检索整条）；TM 详情/检索结果的选区片段插入仍按选区，不覆盖整段。
+- 覆盖模式：普通文本先清空当前译文；单行 Tag 先清空再写；多行 Tag 继续使用整段结构替换。
+- 守卫：`tests/test_hit_order_config.py`、`sidecar-contract`、`workspace-contract`；SMOKE E173。
+- 待真机：普通 TM、带 Tag TM、TB、语词检索整条分别验证。
 
 ### chore: 仓库清理与旧预览归档（`019f0f9`）
 

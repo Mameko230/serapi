@@ -529,6 +529,31 @@ assert.ok(app.includes('rangeOverlapsTerm') && css.includes('text-decoration: un
   && css.includes('::highlight(serapi-term-tgt)'),
   'full punctuation moves to underline, half keeps its warm wash, terms use a color wash');
 assert.ok(html.includes('hitOrder') && app.includes('hit_order'), 'TM/TB order is configurable');
+assert.ok(html.includes('hitInsertMode') && app.includes('hit_insert_mode')
+  && app.includes('function wholeInsertMode') && app.includes('function insertWholeTextAtTarget')
+  && app.includes('function insertWholeTokensAtTarget'),
+  'TM/TB whole-sentence insert mode is configurable and applied');
+{
+  const vm = require('node:vm');
+  const start = app.indexOf('function wholeInsertMode(');
+  const end = app.indexOf('function insertTokenFragmentAtTarget(', start);
+  assert.ok(start >= 0 && end > start, 'whole insert helpers are present');
+  let cleared = 0;
+  const scope = {
+    uiConfig: { hit_insert_mode: 'replace' },
+    targetTextElements: () => [{}],
+    clearAllTargetText: () => { cleared += 1; },
+    insertTextAtTarget: () => true,
+    tokensToRuns: () => [[{ t: 'text', v: 'x' }]],
+    insertTokensAtTarget: () => true,
+  };
+  vm.runInNewContext(app.slice(start, end), scope);
+  assert.strictEqual(scope.wholeInsertMode(), 'replace');
+  assert.strictEqual(scope.insertWholeTextAtTarget('x'), true);
+  assert.strictEqual(cleared, 1);
+  assert.strictEqual(scope.insertWholeTokensAtTarget([{ t: 'text', v: 'x' }]), true);
+  assert.strictEqual(cleared, 2, 'single-line token insert clears before replacing');
+}
 assert.ok(app.includes('updateEditorLimitHint') && app.includes('over-limit'), 'over-limit lines get inline feedback');
 assert.ok(app.includes('paneSelectionMemory') && app.includes('selectionchange')
   && app.includes('selectedTextIn(".source-text") || paneSelectionMemory.source')

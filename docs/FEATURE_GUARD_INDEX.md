@@ -42,6 +42,7 @@
 | Engine QA 返回 | 隐藏 QA/Engine 路由后恢复同一文档；语词检索不得落到 QA 页 | workspace-contract（`restoreEngineDocument` / `concordanceReq` 等待） | E170 |
 | 方向键视觉行 | `codeRows` 只按规范化 run 行数生成行；幽灵行不得进入方向键路径 | workspace-contract（codeRows 行数回归） | E171 |
 | 切换文档跳转 | 初始 100 行窗口不得拒绝真实目标；Engine 显式跳转窗口可按目标探测 | `tests/test_new_editor_rows_api.js` + workspace-contract | E172 |
+| TM/TB 插入方式 | 默认光标处插入；可选覆盖整段；片段插入始终按选区 | `tests/test_hit_order_config.py` + sidecar/workspace contract | E173 |
 | 更新限流/下载边界 | Atom 优先、API 回退、ETag/304 缓存、镜像只下载、无断点续传 | `electron/tests/workspace-contract.js` + UPDATE_POLICY | E163 |
 
 ## 2026-12-03（2.1.9 后本地，第十三批）

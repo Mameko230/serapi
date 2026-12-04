@@ -60,6 +60,7 @@ def _default_config():
         "tag_palette": "follow",
         "tag_display": "long",
         "hit_order": "tm",
+        "hit_insert_mode": "caret",
         "line_count_mode": "all",
     }
 
@@ -86,6 +87,8 @@ def _normalize_ui_themes(cfg):
     cfg["tag_palette"] = palette
     hit_order = str(cfg.get("hit_order") or "tm")
     cfg["hit_order"] = hit_order if hit_order in ("tm", "tb") else "tm"
+    insert_mode = str(cfg.get("hit_insert_mode") or "caret")
+    cfg["hit_insert_mode"] = insert_mode if insert_mode in ("caret", "replace") else "caret"
     line_count = str(cfg.get("line_count_mode") or "all")
     cfg["line_count_mode"] = line_count if line_count in ("all", "over") else "all"
     return cfg
@@ -143,6 +146,7 @@ def _public_config(cfg):
         "editor_line_style": cfg.get("editor_line_style") or "zebra",
         "tag_display": cfg.get("tag_display") or "long",
         "hit_order": cfg.get("hit_order") or "tm",
+        "hit_insert_mode": cfg.get("hit_insert_mode") or "caret",
         "line_count_mode": cfg.get("line_count_mode") or "all",
         "ui_font_size": cfg.get("ui_font_size") if cfg.get("ui_font_size") in ("standard", "comfortable") else "comfortable",
         "show_context_card": cfg.get("show_context_card") is not False,
@@ -761,6 +765,11 @@ def _config_update(params):
         if value not in ("tm", "tb"):
             return {"ok": False, "error": "bad-hit-order"}
         cfg["hit_order"] = value
+    if "hit_insert_mode" in data:
+        value = str(data.get("hit_insert_mode") or "")
+        if value not in ("caret", "replace"):
+            return {"ok": False, "error": "bad-hit-insert-mode"}
+        cfg["hit_insert_mode"] = value
     if "line_count_mode" in data:
         value = str(data.get("line_count_mode") or "")
         if value not in ("all", "over"):

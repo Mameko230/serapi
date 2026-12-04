@@ -13,6 +13,7 @@ with tempfile.TemporaryDirectory() as tmp:
     sidecar._config_path = lambda: target
     try:
         assert sidecar._config_get({}).get("hit_order") == "tm"
+        assert sidecar._config_get({}).get("hit_insert_mode") == "caret"
         result = sidecar._config_update({"hit_order": "tb"})
         assert result.get("ok"), result
         assert result["config"].get("hit_order") == "tb"
@@ -20,6 +21,12 @@ with tempfile.TemporaryDirectory() as tmp:
         bad = sidecar._config_update({"hit_order": "other"})
         assert not bad.get("ok")
         assert bad.get("error") == "bad-hit-order"
+        insert_mode = sidecar._config_update({"hit_insert_mode": "replace"})
+        assert insert_mode.get("ok"), insert_mode
+        assert insert_mode["config"].get("hit_insert_mode") == "replace"
+        bad_insert = sidecar._config_update({"hit_insert_mode": "overwrite"})
+        assert not bad_insert.get("ok")
+        assert bad_insert.get("error") == "bad-hit-insert-mode"
         assert sidecar._config_get({}).get("line_count_mode") == "all"
         count_result = sidecar._config_update({"line_count_mode": "over"})
         assert count_result.get("ok"), count_result
