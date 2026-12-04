@@ -26,6 +26,8 @@
         tm.push({
           rate: Number(h.matchRate || 0), res: String(res || ''),
           user: String(h.creator || ''), time: String(h.created || '').slice(0, 16),
+          doc: String(h.documentName || ''),
+          rowNo: Number(h.rowNo || h.rowNumber || h.segmentNumber || 0) || null,
           srcDisp: srcText, srcDecorated: srcText, tgtDecorated: tgtText,
           srcPlain: srcPlain, tgtPlain: tgtPlain,
           srcTokens: srcTokens, tgtTokens: tgtTokens,

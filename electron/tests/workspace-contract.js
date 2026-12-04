@@ -578,6 +578,14 @@ assert.ok(app.includes('requestAnimationFrame(updateSplitHandle)') && app.includ
 assert.ok(app.includes('languageName(srcLang)') && app.includes('col-label.source'), 'source/target language labels follow page metadata');
 assert.ok(app.includes('Plain selection/auto-advance must never focus') && app.includes('detail = await readDetail();'), 'selecting/auto-advancing reads rows before any Engine activation');
 assert.ok(app.includes('const rows = Array.from(document.querySelectorAll("#codePane .code-row"))') && app.includes('moveTargetCaret'), 'Arrow keys move between paired code rows');
+assert.ok(html.includes('id="tmCompare"') && html.includes('id="tmCompareRestore"')
+  && app.includes('function tmHitSameDocument') && app.includes('data-hit-jump')
+  && app.includes('function restoreTmCompare') && html.includes('TM 跳转对比'),
+  'same-document TM hits expose a jump action and a restorable compare pane');
+assert.ok(app.includes('candidate.classList.contains("source-only")')
+  && app.includes('for (let i = index + delta; i >= 0 && i < rows.length; i += delta)')
+  && app.includes('const lastLine = targetRows.length'),
+  'arrow navigation skips source-only scaffold rows and focuses editable target bounds');
 assert.ok(app.includes('concordanceHighlightHtml') && app.includes('ci-hit') && app.includes('cd-meta-grid')
   && app.includes('cd-file') && !app.includes('匹配 <b>'), 'concordance prioritizes editor/time/project/TM file over match rate');
 assert.ok(html.includes('concordance-body') && html.includes('concordance-detail') && html.includes('concordanceDirection'), 'concordance uses the approved split results/detail layout');

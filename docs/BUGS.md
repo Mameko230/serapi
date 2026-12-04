@@ -10,6 +10,8 @@
 | F9 插入后上下键换视觉行/换段异常 | `codeRows` 同时用 `srcLines`/`tgtLines` 和规范化 run 的行数取 max；规范化后文本行可能多出幽灵行，方向键会进入 | `electron/tests/workspace-contract.js` 行数回归；SMOKE E171 |
 | 切换文档后跳转提示“段号超出 100 段”，滚动后才恢复 | 切换文档后 bridge 的 `aria-rowcount` 仍为初始 100 行窗口，工作区拿 `documentRowTotal` 做上限，直接拒绝真实目标 | `tests/test_new_editor_rows_api.js`（stale total jump）、workspace-contract；SMOKE E172 |
 | 改英文字体后中文引号字形跟着变 | U+201C/U+201D 中英文共用；旧字体栈把英文字体放在整个 source/target 首位 | 按脚本切分文字，英文字体仅 `.font-latin`；workspace-contract；SMOKE E175 |
+| 上下键在原文多行、译文少行的段内误切段 | `moveTargetCaret` 把 `.source-only` scaffold 行当成下一行，找不到 target 后落到相邻段 | 方向键跳过无 target 的行；workspace-contract；SMOKE E178 |
+| 同一文档 TM 命中无法回到来源段 | 命中只有文本/文档名，没有工作区段号；旧 UI 只能插入 | 同文档命中显示跳转，按文本匹配来源段并保留对比；hits/sidecar/workspace contracts；SMOKE E177 |
 
 ## 2026-12-04（issue #13 / #16）
 

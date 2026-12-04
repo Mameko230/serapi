@@ -512,6 +512,8 @@ def _workspace_normalize_hits(params):
             "type": "TM",
             "rate": ("%d%%" % rate) if rate is not None else "TM",
             "res": str(hit.get("res") or "").strip()[:160],
+            "doc": str(hit.get("doc") or "").strip()[:240],
+            "rowNo": hit.get("rowNo") if isinstance(hit.get("rowNo"), int) else None,
             "creator": str(hit.get("user") or "").strip()[:120],
             "created": str(hit.get("time") or "").strip()[:40],
             "modifiedBy": str(hit.get("modifiedBy") or "").strip()[:120],

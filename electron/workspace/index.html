@@ -127,6 +127,13 @@
         <div class="filter-popover-actions"><button id="filterAdd" class="text-btn" type="button">+ 添加条件</button></div>
         <div class="filter-popover-foot"><span class="filter-hint">条件按顺序叠加，全部满足才显示</span><button id="filterApply" class="primary-btn" type="button">应用筛选</button></div>
       </div>
+      <div class="tm-compare" id="tmCompare" hidden>
+        <div class="tm-compare-head">
+          <span>TM 跳转对比</span>
+          <button class="tm-compare-restore" id="tmCompareRestore" type="button">恢复原左栏</button>
+        </div>
+        <div class="tm-compare-rows" id="tmCompareRows"></div>
+      </div>
       <div class="seg-list" id="segList" tabindex="0" aria-label="段列表"></div>
       <button class="seg-return" id="segReturn" type="button" hidden>↑ 回到当前段</button>
       <div class="seg-foot"><span>已翻译 <b id="progressText">—</b></span><span class="mini-progress"><i style="width:0%"></i></span></div>

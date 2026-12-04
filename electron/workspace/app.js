@@ -35,6 +35,7 @@ let previewContextDoc = "";
 let qaIssues = [];
 let quoteQaIssues = [];
 let hits = [];
+let tmCompareState = null;
 const HIT_DETAIL_EXPANDED_KEY = "serapi:hitDetailExpanded";
 let hitDetailExpanded = (() => {
   try { return localStorage.getItem(HIT_DETAIL_EXPANDED_KEY) !== "0"; } catch (_) { return true; }
@@ -921,6 +922,7 @@ async function refreshPageMeta() {
     if (langEl) { langEl.textContent = lang; langEl.style.display = lang ? "" : "none"; }
     if (sep) sep.style.display = file ? "" : "none";
     if (previousFile && file && previousFile !== file) {
+      clearTmCompare();
       nativeProgress = null;
       nativeCounts = null;
       termBaseNameByGuid = Object.create(null);
@@ -3615,8 +3617,15 @@ function renderEditor(seg) {
     requestAnimationFrame(() => {
       const live = segments[state.current];
       if (!live || String(live.key) !== String(seg.key)) return;
-      const rows = document.querySelectorAll("#codePane .code-row");
-      const line = atLastLine ? Math.max(0, rows.length - 1) : 0;
+      // Source-only scaffold rows can trail the target rows. Focusing the
+      // last DOM row then targets a cell that does not exist, so ArrowUp into
+      // a segment appears to do nothing. Use the last editable target line.
+      const targetRows = Array.from(document.querySelectorAll("#codePane .code-row"))
+        .filter((row) => !row.classList.contains("source-only") && row.querySelector(".target-text"));
+      const firstLine = targetRows.length ? Number(targetRows[0].dataset.line) || 0 : 0;
+      const lastLine = targetRows.length
+        ? Number(targetRows[targetRows.length - 1].dataset.line) || 0 : 0;
+      const line = atLastLine ? lastLine : firstLine;
       const focused = focusTargetLine(line, !atLastLine);
       // Keep the pending focus across the detail-loading repaint: a second
       // renderEditor replaces the editable DOM and would otherwise drop a
@@ -3991,6 +4000,160 @@ function requestTermBaseNames() {
   } catch (_) { termBaseLookupPending = false; }
 }
 
+function normalizeDocName(value) {
+  return String(value || "").trim().replace(/\\/g, "/").split("/").pop().toLowerCase();
+}
+
+function tmHitSameDocument(hit) {
+  if (!hit || hit.type !== "TM") return false;
+  const hitDoc = normalizeDocName(hit.doc);
+  const currentDoc = normalizeDocName(projectInfo.file
+    || (document.querySelector(".crumb-file") || {}).textContent);
+  return !!(hitDoc && currentDoc && hitDoc === currentDoc);
+}
+
+function tmCompareSnapshot(seg, line) {
+  if (!seg) return null;
+  const clip = (value) => {
+    const text = String(value || "").replace(/\s+/g, " ").trim();
+    return text.length > 68 ? text.slice(0, 68) + "…" : text;
+  };
+  return {
+    no: Number(seg.no),
+    line: Math.max(0, Number(line) || 0),
+    src: clip(seg.src),
+    tgt: clip(seg.tgt),
+    scrollTop: Math.max(0, Number(document.querySelector("#segList")?.scrollTop) || 0),
+  };
+}
+
+function renderTmCompare() {
+  const box = document.querySelector("#tmCompare");
+  const rows = document.querySelector("#tmCompareRows");
+  if (!box || !rows) return;
+  if (!tmCompareState || !tmCompareState.origin || !tmCompareState.target) {
+    box.hidden = true;
+    rows.innerHTML = "";
+    return;
+  }
+  box.hidden = false;
+  const items = [
+    { key: "origin", label: "原", item: tmCompareState.origin },
+    { key: "target", label: "跳转", item: tmCompareState.target },
+  ];
+  rows.innerHTML = items.map(({ key, label, item }) => `<div class="tm-compare-row" data-tm-compare="${key}" role="button" tabindex="0" title="查看第 ${item.no} 段">
+    <span class="tm-compare-no">${label} #${item.no}</span>
+    <span class="tm-compare-text"><b>${esc(item.src || "（无原文）")}</b>${item.tgt ? " · " + esc(item.tgt) : ""}</span>
+  </div>`).join("");
+  rows.querySelectorAll("[data-tm-compare]").forEach((row) => {
+    const reveal = async () => {
+      const stateItem = row.dataset.tmCompare === "origin"
+        ? tmCompareState.origin : tmCompareState.target;
+      if (!stateItem) return;
+      await ensureSegmentSelected(stateItem.no, stateItem.line);
+    };
+    row.addEventListener("click", reveal);
+    row.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); reveal(); }
+    });
+  });
+}
+
+function clearTmCompare() {
+  tmCompareState = null;
+  renderTmCompare();
+}
+
+async function restoreTmCompare() {
+  const saved = tmCompareState;
+  if (!saved || !saved.origin) return;
+  tmCompareState = null;
+  renderTmCompare();
+  await ensureSegmentSelected(saved.origin.no, saved.origin.line);
+  requestAnimationFrame(() => {
+    const list = document.querySelector("#segList");
+    if (list) list.scrollTop = saved.origin.scrollTop || 0;
+  });
+}
+
+async function ensureSegmentSelected(no, line) {
+  const targetNo = Number(no);
+  if (!Number.isFinite(targetNo) || targetNo < 1) return false;
+  if (!segments.some((seg) => Number(seg.no) === targetNo)) {
+    if (virtualRowsEnabled) {
+      await loadVirtualBlock(targetNo).catch(() => {});
+    } else {
+      await applySegmentWindow(targetNo - 1, targetNo).catch(() => {});
+    }
+  }
+  const jumped = jumpSelectTarget(targetNo);
+  if (jumped) {
+    requestAnimationFrame(() => {
+      if (Number(line) > 0) focusTargetLine(Number(line), false);
+      else focusTargetLine(0, true);
+    });
+  }
+  return jumped;
+}
+
+async function jumpToTmHit(hit) {
+  if (!tmHitSameDocument(hit)) return;
+  const current = segments[state.current];
+  if (!current) return;
+  const origin = tmCompareSnapshot(current, state.currentLine);
+  const wantedSrc = String(hit.srcPlain || hit.src || "").replace(/\s+/g, " ").trim();
+  const wantedTgt = String(hit.tgtPlain || hit.tgt || "").replace(/\s+/g, " ").trim();
+  const matches = (seg) => {
+    if (!seg || seg._virtual) return false;
+    const src = String(seg.src || "").replace(/\s+/g, " ").trim();
+    const tgt = String(seg.tgt || "").replace(/\s+/g, " ").trim();
+    if (wantedSrc && wantedTgt) return src === wantedSrc && tgt === wantedTgt;
+    return (wantedSrc && src === wantedSrc) || (wantedTgt && tgt === wantedTgt);
+  };
+  let targetNo = 0;
+  const loaded = segments.find(matches);
+  if (loaded) targetNo = Number(loaded.no);
+  if (!targetNo) {
+    const status = document.querySelector("#statusNote");
+    if (status) status.textContent = "正在同一文档中查找 TM 对应段…";
+    let corpus = null;
+    try { corpus = await loadFullTextCorpus(); } catch (_) {}
+    const candidate = corpus && corpus.rows ? corpus.rows.find(matches) : null;
+    if (candidate) targetNo = Number(candidate.no);
+  }
+  // Only fall back to an explicit row number (when the Engine supplied one)
+  // after text matching; do not trust an unknown 0-/1-based convention.
+  if (!targetNo && Number(hit.rowNo) > 0) targetNo = Number(hit.rowNo);
+  if (!targetNo) {
+    toast("同一文档中未找到对应的 TM 段");
+    return;
+  }
+  if (targetNo === Number(current.no)) {
+    toast("TM 结果就是当前段");
+    return;
+  }
+  const targetSeg = segments.find((seg) => Number(seg.no) === targetNo)
+    || (await (async () => {
+      try {
+        const corpus = await loadFullTextCorpus();
+        return corpus.byNo ? corpus.byNo.get(targetNo) : null;
+      } catch (_) { return null; }
+    })());
+  const jumped = await ensureSegmentSelected(targetNo, 0);
+  if (!jumped) {
+    toast(`TM 对应段 #${targetNo} 暂时无法定位`);
+    return;
+  }
+  const liveTarget = segments.find((seg) => Number(seg.no) === targetNo) || targetSeg;
+  tmCompareState = {
+    origin,
+    target: tmCompareSnapshot(liveTarget, 0),
+    at: Date.now(),
+  };
+  renderTmCompare();
+  toast(`已跳到 TM 对应段 #${targetNo}；左栏可对比，点“恢复原左栏”返回`);
+}
+
 function renderHits() {
   const list = visibleHits();
   $("#hitCount").textContent = list.length;
@@ -4033,12 +4196,14 @@ function renderHits() {
     const tbLabel = h.type === "TB" ? termBaseDisplayName(h) : "";
     const tags = hitTagStats(h);
     const inlineTag = tags.tags ? `<span class="hit-tag-inline" title="该命中带 Tag">Tag ×${tags.tags}</span>` : "";
+    const jump = tmHitSameDocument(h)
+      ? `<button class="hit-jump" type="button" data-hit-jump="${idx}" title="跳到同一文档中的对应段">跳转</button>` : "";
     return `<div class="hit ${typeClass} ${idx === state.selectedHit ? "selected" : ""}" data-index="${idx}" tabindex="0" title="Ctrl+${i + 1} 插入">
       <div class="hit-no">${i + 1}</div>
       <div class="hit-rate ${h.type === "TB" ? "tb" : (h.type === "AR" ? "ar" : "")}">${rateText}</div>
       <div class="hit-text">
         <div class="hit-line"><div class="hit-src">${esc(h.src)}</div>${tbLabel ? `<span class="hit-tb-inline">· ${esc(tbLabel)}</span>` : ""}</div>
-        <div class="hit-line"><div class="hit-tgt">${esc(h.tgt)}</div>${inlineTag}</div>
+        <div class="hit-line"><div class="hit-tgt">${esc(h.tgt)}</div>${inlineTag}${jump}</div>
       </div></div>`;
   }).join("") : empty);
   $$("#hitList .hit").forEach((el) => {
@@ -4046,6 +4211,13 @@ function renderHits() {
     el.addEventListener("click", choose);
     el.addEventListener("dblclick", (e) => { e.preventDefault(); insertHit(Number(el.dataset.index)); });
     el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(); } });
+  });
+  $$("#hitList [data-hit-jump]").forEach((btn) => {
+    btn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const hit = hits[Number(btn.dataset.hitJump)];
+      if (hit) jumpToTmHit(hit);
+    });
   });
   bindHitsEmptyActions();
   renderHitDetail();
@@ -10360,6 +10532,7 @@ function sameEnginePath(left, right) {
 }
 
 function clearWorkspaceForUnavailableDocument(message) {
+  clearTmCompare();
   segments = [];
   state.current = 0;
   state.currentLine = 0;
@@ -10740,10 +10913,22 @@ function moveTargetCaret(delta) {
   // adjacent visual lines/rows, not inside a single contenteditable cell.
   const rows = Array.from(document.querySelectorAll("#codePane .code-row"));
   const index = rows.indexOf(row);
-  const next = rows[index + delta];
-  if (!next) return false;
-  const target = next.querySelector(".target-text");
-  if (!target) return false;
+  // Source-only scaffold rows can sit between two editable target rows. They
+  // are not navigation stops; skip them instead of treating the key as a
+  // segment boundary (which made ArrowDown/Up jump a whole segment).
+  let next = null;
+  let nextTarget = null;
+  for (let i = index + delta; i >= 0 && i < rows.length; i += delta) {
+    const candidate = rows[i];
+    if (!candidate || candidate.classList.contains("source-only")) continue;
+    const candidateTarget = candidate.querySelector(".target-text");
+    if (!candidateTarget || candidateTarget.isContentEditable === false) continue;
+    next = candidate;
+    nextTarget = candidateTarget;
+    break;
+  }
+  if (!next || !nextTarget) return false;
+  const target = nextTarget;
   // Cross-row movement must land on the destination visual line, not preserve
   // the old text offset (which usually means offset 0 and "jumps" to the first
   // wrapped line). Up -> last visual line; down -> first visual line.
@@ -12958,5 +13143,6 @@ async function bootWorkspace() {
   pollEngineForRealRows();
   loadSegmentDetail(state.current);
 }
+document.querySelector("#tmCompareRestore")?.addEventListener("click", restoreTmCompare);
 initHitMenu();
 bootWorkspace();

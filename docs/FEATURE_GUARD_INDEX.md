@@ -46,6 +46,8 @@
 | 精确语词检索 | Ctrl+Shift+K 打开精确模式；发送引号短语并过滤非字面结果；普通 Ctrl+K 不变 | concordance 新/旧测试 + workspace-contract | E174 |
 | 英文字体边界 | 英文字体只作用于拉丁文字；中文/日文引号跟随语言字体；不改 token/写回 | workspace-contract（script splitter + `.font-latin`） | E175 |
 | 段内引号配对 | 段内配对、边界空心 amber、段内错误实心 amber；QA 按需“找另一头” | workspace-contract（pairing/QA 断言） | E176 |
+| 同文档 TM 跳转 | 同文档命中显示跳转；按文本匹配来源段；左栏保留原段/跳转段并可恢复 | hits/sidecar/workspace contracts | E177 |
+| 方向键跳过 source-only | 方向键只停在可编辑 target 行；无 target 才切段 | workspace-contract | E178 |
 | 更新限流/下载边界 | Atom 优先、API 回退、ETag/304 缓存、镜像只下载、无断点续传 | `electron/tests/workspace-contract.js` + UPDATE_POLICY | E163 |
 
 ## 2026-12-03（2.1.9 后本地，第十三批）

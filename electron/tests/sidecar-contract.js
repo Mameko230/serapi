@@ -57,7 +57,7 @@ const requests = [
     id: 9,
     method: 'workspace.normalize_hits',
     params: { raw: { status: 'done',
-      tm: [{ rate: 99, res: 'DEMO_TM', user: 'rev', time: '2026-11-12', srcDisp: '原文', tgtDecorated: '译文' }],
+      tm: [{ rate: 99, res: 'DEMO_TM', doc: 'demo.docx', rowNo: 4, user: 'rev', time: '2026-11-12', srcDisp: '原文', tgtDecorated: '译文' }],
       tb: [{ s: '术语', t: '术语', res: 'DEMO_TB' }] } },
   },
   {
@@ -128,6 +128,8 @@ assert.equal(hits.ok, true);
 assert.equal(hits.result.hits.length, 2);
 assert.equal(hits.result.hits[0].type, 'TM');
 assert.equal(hits.result.hits[0].rate, '99%');
+assert.equal(hits.result.hits[0].doc, 'demo.docx');
+assert.equal(hits.result.hits[0].rowNo, 4);
 assert.equal(hits.result.hits[1].type, 'TB');
 assert.equal(context.ok, true);
 assert.equal(context.result.contextLines.length, 5);

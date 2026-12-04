@@ -35,6 +35,7 @@ const mapped = JSON.parse(JSON.stringify(c.__mdHits.map([
 
 assert.strictEqual(mapped.tm.length, 1);
 assert.strictEqual(mapped.tm[0].srcDisp, '你');
+assert.strictEqual(mapped.tm[0].doc, 'doc');
 assert.strictEqual(mapped.tm[0].tgtTokens.length, 2);
 assert.strictEqual(mapped.tm[0].tgtPlain.length, 1);
 assert.ok(!mapped.tm[0].tgtPlain.includes('<b>'));
