@@ -580,6 +580,10 @@ assert.ok(app.includes('updateCssHighlight("quote-pair", [])')
   'paired quotes are quiet by default; only unpaired/error quotes are marked');
 assert.ok(app.includes('activeSeg._detailLoading'),
   'provisional segment render does not paint a second highlight pass');
+assert.ok(app.includes('function deleteTargetRangePreservingLines')
+  && app.includes('function restoreTargetUndo') && app.includes('targetUndoState')
+  && app.includes('beforeinput'),
+  'route B preserves line blocks and supports one-step delete undo');
 assert.ok(app.includes('h.detail && typeof h.detail === "object"')
   && app.includes('sourceLang: projectInfo.sourceLang')
   && app.includes('h.detail'),
