@@ -544,6 +544,20 @@ body.dark .line-limit.row-over { background: rgba(74, 48, 32, .72); color: #f0b2
 .source-text .font-latin { font-family: var(--font-latin, var(--font-src)); }
 .line-text.source-text { color: var(--body); }
 .line-text.target-text { color: var(--ink); font-size: var(--editor-fs, 16px); font-family: var(--font-tgt, var(--font-ui)); }
+.b-source-stack { min-width: 0; }
+.b-target-editor {
+  position: absolute; z-index: 3; min-height: 30px;
+  padding: 0; border-radius: 4px; background: transparent;
+  overflow: visible;
+}
+.b-target-editor .b-target-line {
+  position: relative; padding: 1px 2px; border-bottom: 1px solid transparent;
+  min-height: 36px; white-space: pre-wrap; word-break: break-word;
+}
+.b-target-editor .b-target-line.current { background: transparent; box-shadow: none; }
+.b-target-editor .b-target-line:focus { outline: none; background: rgba(255,255,255,.28); }
+.b-target-editor:focus { outline: none; }
+.b-target-editor .b-target-line + .b-target-line { border-top: 1px solid transparent; }
 .target-text .font-latin { font-family: var(--font-latin, var(--font-tgt)); }
 body.target-select-all #codePane .target-text { background: var(--jade-soft); }
 .code-row.current .target-text { color: var(--ink); }
