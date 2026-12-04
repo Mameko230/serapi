@@ -2804,14 +2804,37 @@ function targetEditorLines() {
   return Array.from(document.querySelectorAll("#codePane .b-target-editor .target-text"));
 }
 
+function normalizeTargetEditorRoot() {
+  const editor = document.querySelector("#codePane .b-target-editor");
+  if (!editor) return;
+  // Chrome leaves an anonymous <br> (or whitespace text) at the root when an
+  // editable line is cleared. It occupies a line box above the target lines,
+  // shifts their numbers, and makes IME composition appear in the wrong place.
+  for (const child of Array.from(editor.childNodes)) {
+    if (child.nodeType === 1 && child.classList.contains("b-target-line")) continue;
+    if (child.nodeType === 1 && child.tagName === "BR") {
+      editor.removeChild(child);
+      continue;
+    }
+    if (child.nodeType === 3 && !String(child.nodeValue || "").trim()) {
+      editor.removeChild(child);
+    }
+  }
+}
+
 function syncTargetEditorLayout() {
   const pane = document.querySelector("#codePane");
   const editor = document.querySelector("#codePane .b-target-editor");
   if (!pane || !editor) return;
+  normalizeTargetEditorRoot();
   const gaps = Array.from(pane.querySelectorAll(".target-gap[data-target-gap]"));
   const rows = Array.from(pane.querySelectorAll(".code-row"));
   const lines = targetEditorLines();
-  if (!gaps.length || !lines.length) return;
+  if (!gaps.length || !lines.length) {
+    const numberStack = pane.querySelector(".b-target-line-numbers");
+    if (numberStack) numberStack.replaceChildren();
+    return;
+  }
   const paneRect = pane.getBoundingClientRect();
   const first = gaps[0].getBoundingClientRect();
   const numberCol = pane.querySelector(".target-line-no");
@@ -2824,6 +2847,11 @@ function syncTargetEditorLayout() {
     numberStack.style.left = `${Math.round(numberRect.left - paneRect.left + pane.scrollLeft)}px`;
     numberStack.style.top = `${Math.round(first.top - paneRect.top + pane.scrollTop)}px`;
     numberStack.style.width = `${Math.round(numberRect.width)}px`;
+    // Rebuild from the live line blocks. Native edits can add/remove target
+    // rows without a full renderEditor, and stale numbers are worse than none.
+    numberStack.innerHTML = lines.map((line, index) => (
+      `<div class="b-target-line-number" data-line="${line.dataset.line ?? index}">${String(index + 1).padStart(2, "0")}</div>`
+    )).join("");
   }
   // Measure natural heights before assigning shared heights; otherwise a
   // previously forced height feeds back into the next measurement.
@@ -4986,6 +5014,7 @@ function activeTargetText() {
   }
   const savedTarget = targetElementForRange(savedTargetRange);
   if (savedTarget && savedTarget.isConnected) return savedTarget;
+  normalizeTargetEditorRoot();
   const direct = document.querySelector(`#codePane .b-target-line[data-line="${state.currentLine}"]`);
   if (direct) return direct;
   const lines = targetEditorLines();
