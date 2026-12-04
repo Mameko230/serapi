@@ -2,14 +2,14 @@
 
 > 目的：在最少 token 消耗下保持质量。核心思想一句话：**让失败发生在便宜的位置——离线测试 < 打包自检 < 真机冒烟 < 用户手上，越靠右越贵。**
 > 适用：Serapi 所有开发 session。冲突时以本清单为准。
-> 仓库固化版本：2026-11-27；最近更新：2026-12-04（2.2.0 / Tag 规范 / 正式 Release）；来源：维护者提供的 `serapi-agent-checklist.md`。
+> 仓库固化版本：2026-11-27；最近更新：2026-12-04（2.2.1 / Tag 规范 / 正式 Release）；来源：维护者提供的 `serapi-agent-checklist.md`。
 
 ---
 
 ## 0. Session 开场（输入纪律）
 
 - [ ] 只读固定简报：交接文档 + `docs/LIMITATIONS.md` + `docs/SMOKE.md` + `docs/BUGS.md`，按需展开，不全仓重读
-- [ ] `HANDOFF.md` 当前为 2.2.0 主线，按索引取节；1.x/PyQt 历史在 `docs/archive/1.x-pyqt/`；代码在 `archive/1.x-pyqt` 分支/tag，不要从旧代码继续开发
+- [ ] `HANDOFF.md` 当前为 2.2.1 主线，按索引取节；1.x/PyQt 历史在 `docs/archive/1.x-pyqt/`；代码在 `archive/1.x-pyqt` 分支/tag，不要从旧代码继续开发
 - [ ] 接收任务时只要三样：最小复现步骤、期望行为、实际行为（+相关日志片段，不要整份日志）
 
 ## 1. 提交纪律（小 diff 即省 token）

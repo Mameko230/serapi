@@ -30,7 +30,7 @@
 | 远端确认 TM | 远端确认失效 hits cache；当前确认行立即重查；其他行懒刷新，不刷全文 | workspace-contract（`scheduleRemoteHitsInvalidation`） | E148 |
 | 欢迎页连接状态 | 无连接显示“memoQ 未连接”；不显示假段号、假计数、演示行 | workspace-contract（`connState` / 静态计数器 / demo key） | E149 |
 
-## 2026-12-04（2.2.0 后，第十四批）
+## 2026-12-04（2.2.1 后，第十四批）
 
 | 功能 | 必须保持的行为 | 离线守卫 | 真机/冒烟 |
 |---|---|---|---|

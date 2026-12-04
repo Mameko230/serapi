@@ -54,7 +54,7 @@
 | E160 浮窗 blur A/B | ◐ 任务弹窗 105→14ms/帧；Ctrl+K 125→10ms/帧；已移除实时 blur；待真机手感 |
 | E161 术语方向/增量/Setup | ◐ 方向与增量已实现，Setup 已本地构建且无词典；待真机安装/词典验证 |
 | E162 段列表 hover/滚动 | ◐ dev 已验证相邻段切换 scrollTop 不变、row 居中；hover 过渡已移除；待真机手感 |
-| E163 更新资产校验 | ◐ 2.2.0 Release body 已补 `installer:` 行；updater API fallback 已实现；待旧客户端实测 |
+| E163 更新资产校验 | ◐ 2.2.1 Release body 已保留机器可读 `installer:` 行（130,779,577 bytes / SHA256 `76C24764...`）；updater API fallback/ETag 已实现；待旧客户端实测 |
 | E164 Tag 展示/片段插入 | ◐ F3-B 展示、token 选区/原文 Tag 过滤/跨行插入已接入并通过 dev 合成冒烟；真实 memoQ 待验 |
 | E165 个人词库导入格式 | ◐ 合成 XLSX/.zip 已在 dev 返回格式提示，不再出现解析器原文；真实文件选择器待验 |
 | E166 Tag 映射与 `\n` 换行 | ◐ dev 合成：未映射保持胶囊，映射后文本着色、Tag 收成细标记，`\n` Tag 拆成真实行；真实项目待验 |

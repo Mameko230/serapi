@@ -86,6 +86,14 @@
 - 需要确认：支持哪些规则类型（数字、术语、正则、行长、Tag、禁用词等）和默认规则迁移策略。
 - 守卫：规则匹配单测 + 空态/构建器 contract + 真机冒烟。
 
+### 14. 个人词库 XLSX / CSV / ZIP 双语导入（issue #17）
+
+- 状态：`待确认 / 方案评审`
+- 现状：2.2.1 只接受 Serapi JSON；非 JSON 已给格式提示。现有资产模型为 `term + translations[]`。
+- 目标：CSV/TSV 先行；XLSX 先评审解析依赖（SheetJS/ExcelJS 或 sidecar openpyxl）；ZIP 只做受限解包并复用 JSON/CSV 路径，不执行任意文件。
+- 交互：导入前预览原文/译文/备注；同 source 多行合并为多条 translations；资产列表补译文小字，详情显示释义数。
+- 守卫：解析/合并单测 + 导入预览 contract + SMOKE E169；不得使用真实项目数据。
+
 ## P2：macOS 与发布信任
 
 ### 8. macOS 签名 / 公证

@@ -13,8 +13,16 @@
 - 技术栈：Electron 45 宿主 + 本地 workspace + memoQ Engine BrowserView + Python stdio sidecar
 - PyQt6 / 1.x 源码：已归档到 `archive/1.x-pyqt` 分支和 `archive-1.x-pyqt-2026-12-01` tag；main 不再包含 `app/`。
 
+## 2026-12-04 2.2.1 当前状态
 
-## 2026-12-03 当前交接（2.2.0 后，用户已暂停开发）
+- Release/tag：`v2.2.1`（Windows Setup-only，latest）。
+- Setup：`Serapi-Setup-2.2.1.exe`，`130,779,577 bytes`，SHA256 `76C24764D1D021F30038424F16D42C2F1B7FCD76EFF644E1C16FF24789F5B904`。
+- Release body 保留机器可读 `installer:` 行。
+- 本版包含：F3-B Tag 展示、TM 片段插入、项目 Tag 映射、`\n` 换行识别、F9 行快照标签、个人词库 JSON 格式提示、QA 分工入口、Tag 写回预检、更新 ETag。
+- 真机待验：E164、E166、E167、E168；本 patch 未覆盖全部 N1–N29。
+- 后续独立任务：issue #17（XLSX/CSV/ZIP 双语资产导入）。
+
+## 2026-12-03 历史交接（2.2.0 后，用户已暂停开发）
 
 ### 已发布状态
 

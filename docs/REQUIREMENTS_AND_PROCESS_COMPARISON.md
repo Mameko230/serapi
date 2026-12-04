@@ -148,7 +148,7 @@
 
 | # | 用户要求 | 文档对应 | 状态 | 说明 |
 |---|---|---|---|---|
-| 1 | Setup-only，无 portable | RELEASE_CHECKLIST、packaging tests | ✅ | 2.2.0 已按此发布 |
+| 1 | Setup-only，无 portable | RELEASE_CHECKLIST、packaging tests | ✅ | 2.2.1 已按此发布 |
 | 2 | 不捆绑词典 | README、packaging tests | ✅ | 用户自行安装 |
 | 3 | 更新弹窗静态羽化、立即检查 | UI 规范性能原则、UPDATE_POLICY 第5节 | 🟡 | 行为已实现；验收仍靠真机/手感 |
 | 4 | 术语高亮分侧、增量、不抖 | P0/feature guards | ✅ | 已有定向/增量守卫；原始需求仍建议补入 UI/feature 索引 |
@@ -165,13 +165,17 @@
 | 15 | 先评估再改代码 | AGENT_CHECKLIST §12.1 | ✅ | 已成文 |
 | 16 | 先看设计预览再实现 | AGENT_CHECKLIST §12.1 | ✅ | 已成文 |
 | 17 | 不明确指令不 commit/push/发版 | MUST_DO、AGENTS | ✅ | 已遵守 |
-| 18 | 提交前全量测试 + contracts | AGENTS、TESTING、AGENT_CHECKLIST | ✅ | 文档已统一为当前 10 个；2.2.0 已跑 62/62、10/10 |
-| 19 | 真机/干净安装 | RELEASE_CHECKLIST、SMOKE | ✅/⚠️ | 2.2.0 仍列 E161–E164 待真机；符合 patch 明列缺口，但不是“全绿” |
+| 18 | 提交前全量测试 + contracts | AGENTS、TESTING、AGENT_CHECKLIST | ✅ | 文档已统一为当前 10 个；2.2.1 已跑 62/62、10/10 |
+| 19 | 真机/干净安装 | RELEASE_CHECKLIST、SMOKE | ✅/⚠️ | 2.2.1 仍列 E164、E166–E168 待真机；符合 patch 明列缺口，但不是“全绿” |
 | 20 | Release notes 不乱码、不丢 checksum | RELEASE_CHECKLIST §5、UPDATE_POLICY §2 | ✅ | 已补 UTF-8 / force tag hash 同步规则 |
 | 21 | 隐私脱敏 | P0-08、AGENTS | ✅ | 明确红线 |
 | 22 | 字体 token | AGENTS、UI 规范 | ✅ | 设计稿用系统字体栈，接入时必须换 token |
 | 23 | 使用 UI UX Pro Max skill | AGENT_CHECKLIST §12.2 | ✅ | 已安装 `.agents/skills`，流程已补 |
 | 24 | Apple / Figma 审美 | UI_TAG_SPEC + UI 规范指针 | 🟡 | 设计语言已文档化；实现未开始 |
+| 25 | 编辑器即预览、映射后才应用样式 | UI_TAG_SPEC §2.5 | 🟡 | 已实现映射/`\n` 换行；真机待 E166 |
+| 26 | QA 范围说明与批量入口 | UI_TAG_SPEC、QA 面板 | 🟡 | 已加“当前句段”与 memoQ 入口；真机待 E167 |
+| 27 | Tag 写回失败可解释、保留草稿 | P0-09、BUGS | 🟡 | 已加预检/分阶段提示；真机待 E168 |
+| 28 | 个人词库导入格式 | BUGS、SMOKE E165 | ✅ | JSON-only 提示已发 2.2.1；XLSX/CSV/ZIP 另立 #17 |
 
 ---
 
@@ -182,9 +186,9 @@
 - **发布权限**：用户要求“等明确指令”，与 MUST_DO/AGENTS 完全一致；
 - **P0 写回红线**：用户对不写错行、不假保存、不丢内容的关注，与 P0 文档一致；
 - **隐私**：双方都是硬红线；
-- **测试门禁**：全量 + contracts 已在 2.2.0 执行；
+- **测试门禁**：全量 + contracts 已在 2.2.1 执行；
 - **Setup-only**：与 release checklist/packaging 已对齐；
-- **真机诚实标注**：Release notes 保留 E161–E163 未覆盖项，没有写成全部通过。
+- **真机诚实标注**：2.2.1 Release notes 保留 E164、E166–E168 未覆盖项，没有写成全部通过。
 
 ### 4.2 用户要求比文档更严格/更细的部分
 
@@ -217,7 +221,7 @@
 
 ### 4.4 文档内部不一致（已修复）
 
-- `AGENT_CHECKLIST.md` HANDOFF 版本已改为 2.2.0；
+- `AGENT_CHECKLIST.md` HANDOFF 版本已改为 2.2.1；
 - `AGENT_CHECKLIST.md` Windows Prerelease 已改为 Setup-only 正式 Release；
 - `MUST_DO.md` / `AGENT_CHECKLIST.md` contracts 已统一为当前 10 个；
 - `RELEASE_CHECKLIST.md` N1–N15 已统一为 N1–N24；
@@ -253,7 +257,7 @@
    - 编辑框 compact 模式；
    - 玻璃/性能边界。
 2. 更新 [AGENT_CHECKLIST.md](AGENT_CHECKLIST.md)：
-   - HANDOFF 版本 2.2.0；
+   - HANDOFF 版本 2.2.1；
    - 10 个 contracts；
    - Windows Setup-only 正式 Release；
    - 评估/预览流程；
@@ -300,8 +304,8 @@
 - 用户的核心产品判断与仓库 P0/发布流程**大方向一致**；
 - 用户对 Tag 语义、片段插入、F3-B 和“先评估再改”的要求**已转成正式文档**；
 - 当前已从“规则没写”推进到“**展示与 token 片段插入已接**”：F3-B renderer、TM/语词检索选区插入、原文 Tag 过滤、跨行拆行均已落地；
-- 剩余风险是**真机行为未验证**（E164）以及 API 缓存/ETag、断点续传未做；
+- 剩余风险是**真机行为未验证**（E164、E166–E168）以及断点续传未做；API ETag 已接入；
 - 第二个风险是后续实现偏离 F3-B 规范，例如重新引入永久彩虹色或 88% 纸底；
 - 第三个风险是发布后未按 `RELEASE_CHECKLIST.md` 复核 force tag 的 hash/UTF-8/机器 checksum。
 
-下一步是 E164 真机，以及 API 缓存/ETag；断点续传另立任务。
+下一步是 E164/E166–E168 真机；XLSX/CSV/ZIP 双语导入按 issue #17 另立任务；断点续传暂不做。
