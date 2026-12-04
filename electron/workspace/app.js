@@ -3190,75 +3190,105 @@ function punctNodes() {
   return out;
 }
 
+const highlightRangeCache = new Map();
+
+function sameHighlightRanges(left, right) {
+  if (left === right) return true;
+  if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
+  for (let i = 0; i < left.length; i += 1) {
+    const a = left[i];
+    const b = right[i];
+    if (!a || !b) return false;
+    if (a.startContainer !== b.startContainer || a.startOffset !== b.startOffset
+        || a.endContainer !== b.endContainer || a.endOffset !== b.endOffset) return false;
+  }
+  return true;
+}
+
+function updateCssHighlight(name, ranges) {
+  if (typeof CSS === "undefined" || !CSS.highlights || typeof Highlight === "undefined") return;
+  const cached = highlightRangeCache.get(name);
+  if (!ranges.length) {
+    if (CSS.highlights.get(name)) CSS.highlights.delete(name);
+    highlightRangeCache.delete(name);
+    return;
+  }
+  if (cached && sameHighlightRanges(cached, ranges) && CSS.highlights.get(name)) return;
+  const highlight = new Highlight();
+  for (const range of ranges) highlight.add(range);
+  CSS.highlights.set(name, highlight);
+  highlightRangeCache.set(name, ranges.slice());
+}
+
+function reconcilePunctuationOverlay(overlay, items) {
+  const existing = Array.from(overlay.querySelectorAll(".space-dot, .quote-dot"));
+  for (let i = 0; i < items.length; i += 1) {
+    const item = items[i];
+    let node = existing[i];
+    if (!node) {
+      node = document.createElement("span");
+      overlay.appendChild(node);
+    }
+    if (node.className !== item.className) node.className = item.className;
+    const left = `${item.left}px`;
+    const top = `${item.top}px`;
+    if (node.style.left !== left) node.style.left = left;
+    if (node.style.top !== top) node.style.top = top;
+  }
+  for (let i = items.length; i < existing.length; i += 1) existing[i].remove();
+}
+
 function renderPunctuationView() {
   const pane = document.querySelector("#codePane");
   if (!pane) return;
   const canHighlight = typeof CSS !== "undefined" && CSS.highlights && typeof Highlight !== "undefined";
-  let full = null;
-  let half = null;
-  if (canHighlight) {
-    full = new Highlight();
-    half = new Highlight();
-  }
   const nodes = punctNodes();
+  const fullRanges = [];
+  const halfRanges = [];
   let count = 0;
-  for (const node of nodes) {
-    const text = node.nodeValue || "";
-    for (let i = 0; i < text.length && count < 4000; i++) {
-      const ch = text[i];
-      const kind = punctKind(ch);
-      if (!kind || kind === "space") continue;
-      if (!canHighlight) continue;
-      const range = document.createRange();
-      range.setStart(node, i);
-      range.setEnd(node, i + 1);
-      // A term that contains punctuation keeps the term's dotted underline;
-      // never stack a second punctuation style on the same glyph.
-      if (rangeOverlapsTerm(range)) continue;
-      if (kind === "full") full.add(range);
-      else half.add(range);
-      count += 1;
+  if (canHighlight && punctMode !== "off") {
+    for (const node of nodes) {
+      const text = node.nodeValue || "";
+      for (let i = 0; i < text.length && count < 4000; i++) {
+        const ch = text[i];
+        const kind = punctKind(ch);
+        if (!kind || kind === "space") continue;
+        const range = document.createRange();
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        // A term that contains punctuation keeps the term's dotted underline;
+        // never stack a second punctuation style on the same glyph.
+        if (rangeOverlapsTerm(range)) continue;
+        if (kind === "full") fullRanges.push(range);
+        else halfRanges.push(range);
+        count += 1;
+      }
     }
   }
-  if (canHighlight) {
-    if (punctMode === "off") {
-      CSS.highlights.delete("punct-full");
-      CSS.highlights.delete("punct-half");
-    } else {
-      CSS.highlights.set("punct-full", full);
-      CSS.highlights.set("punct-half", half);
-    }
-  }
+  updateCssHighlight("punct-full", fullRanges);
+  updateCssHighlight("punct-half", halfRanges);
 
   const quoteEvents = punctMode === "off"
     ? []
     : [...quoteTextEvents("source"), ...quoteTextEvents("target")];
-  if (canHighlight) {
-    const quotePair = new Highlight();
-    const quoteBoundary = new Highlight();
-    const quoteError = new Highlight();
-    for (const event of quoteEvents) {
-      const pairLine = event.partner ? Number(event.partner.line) : Number(event.line);
-      if (event.status === "pair"
-          && event.line !== state.currentLine && pairLine !== state.currentLine) continue;
-      if (event.status !== "pair" && event.status !== "boundary" && event.status !== "error") continue;
-      const range = document.createRange();
-      range.setStart(event.node, event.offset);
-      range.setEnd(event.node, event.offset + 1);
-      if (event.status === "pair") quotePair.add(range);
-      else if (event.status === "error") quoteError.add(range);
-      else quoteBoundary.add(range);
-    }
-    if (punctMode === "off") {
-      CSS.highlights.delete("quote-pair");
-      CSS.highlights.delete("quote-boundary");
-      CSS.highlights.delete("quote-error");
-    } else {
-      CSS.highlights.set("quote-pair", quotePair);
-      CSS.highlights.set("quote-boundary", quoteBoundary);
-      CSS.highlights.set("quote-error", quoteError);
-    }
+  const quotePairRanges = [];
+  const quoteBoundaryRanges = [];
+  const quoteErrorRanges = [];
+  for (const event of quoteEvents) {
+    const pairLine = event.partner ? Number(event.partner.line) : Number(event.line);
+    if (event.status === "pair"
+        && event.line !== state.currentLine && pairLine !== state.currentLine) continue;
+    if (event.status !== "pair" && event.status !== "boundary" && event.status !== "error") continue;
+    const range = document.createRange();
+    range.setStart(event.node, event.offset);
+    range.setEnd(event.node, event.offset + 1);
+    if (event.status === "pair") quotePairRanges.push(range);
+    else if (event.status === "error") quoteErrorRanges.push(range);
+    else quoteBoundaryRanges.push(range);
   }
+  updateCssHighlight("quote-pair", quotePairRanges);
+  updateCssHighlight("quote-boundary", quoteBoundaryRanges);
+  updateCssHighlight("quote-error", quoteErrorRanges);
 
   let overlay = pane.querySelector(".punct-overlay");
   if (!overlay) {
@@ -3267,11 +3297,12 @@ function renderPunctuationView() {
     overlay.setAttribute("aria-hidden", "true");
     pane.appendChild(overlay);
   }
-  overlay.innerHTML = "";
   const paneRect = pane.getBoundingClientRect();
-  overlay.style.width = `${Math.max(pane.scrollWidth, pane.clientWidth)}px`;
-  overlay.style.height = `${Math.max(pane.scrollHeight, pane.clientHeight)}px`;
-  const frag = document.createDocumentFragment();
+  const overlayWidth = `${Math.max(pane.scrollWidth, pane.clientWidth)}px`;
+  const overlayHeight = `${Math.max(pane.scrollHeight, pane.clientHeight)}px`;
+  if (overlay.style.width !== overlayWidth) overlay.style.width = overlayWidth;
+  if (overlay.style.height !== overlayHeight) overlay.style.height = overlayHeight;
+  const items = [];
   let dots = 0;
   if (showSpaces) {
     for (const node of nodes) {
@@ -3284,13 +3315,11 @@ function renderPunctuationView() {
         range.setEnd(node, i + 1);
         const rect = range.getBoundingClientRect();
         if (!rect || rect.width <= 0 || rect.height <= 0) continue;
-        const dot = document.createElement("span");
-        dot.className = "space-dot " + (ch === "　" ? "full" : "half");
-        dot.style.left = `${rect.left - paneRect.left + pane.scrollLeft + rect.width / 2}px`;
-        // Center the marker in the space cell, but keep it tiny so it reads as
-        // an inter-word mark rather than a dot painted over a neighboring glyph.
-        dot.style.top = `${rect.top - paneRect.top + pane.scrollTop + rect.height * 0.52}px`;
-        frag.appendChild(dot);
+        items.push({
+          className: "space-dot " + (ch === "　" ? "full" : "half"),
+          left: Math.round(rect.left - paneRect.left + pane.scrollLeft + rect.width / 2),
+          top: Math.round(rect.top - paneRect.top + pane.scrollTop + rect.height * 0.52),
+        });
         dots += 1;
       }
     }
@@ -3303,23 +3332,30 @@ function renderPunctuationView() {
       range.setEnd(event.node, event.offset + 1);
       const rect = range.getBoundingClientRect();
       if (!rect || rect.width <= 0 || rect.height <= 0) continue;
-      const dot = document.createElement("span");
-      dot.className = "quote-dot " + event.status;
-      dot.style.left = `${rect.left - paneRect.left + pane.scrollLeft + rect.width - 1}px`;
-      dot.style.top = `${rect.top - paneRect.top + pane.scrollTop - 1}px`;
-      frag.appendChild(dot);
+      items.push({
+        className: "quote-dot " + event.status,
+        left: Math.round(rect.left - paneRect.left + pane.scrollLeft + rect.width - 1),
+        top: Math.round(rect.top - paneRect.top + pane.scrollTop - 1),
+      });
     }
   }
-  overlay.appendChild(frag);
+  reconcilePunctuationOverlay(overlay, items);
 }
 
-function schedulePunctuationView() {
+// One coalesced entry point for punctuation, quote, and term-adjacent repaint.
+// Term highlighting still has its own debounce, but it must not start a second
+// independent paint pass.
+function scheduleHighlightView() {
   if (punctComposing) return;
   if (punctRaf) return;
   punctRaf = requestAnimationFrame(() => {
     punctRaf = 0;
     try { renderPunctuationView(); } catch (_) {}
   });
+}
+
+function schedulePunctuationView() {
+  scheduleHighlightView();
 }
 
 function hidePunctTip() {
@@ -3626,7 +3662,10 @@ function renderEditor(seg) {
       const lastLine = targetRows.length
         ? Number(targetRows[targetRows.length - 1].dataset.line) || 0 : 0;
       const line = atLastLine ? lastLine : firstLine;
-      const focused = focusTargetLine(line, !atLastLine);
+      const focusX = Number(seg._focusX);
+      const focused = Number.isFinite(focusX)
+        ? focusTargetLineAtX(line, focusX, atLastLine)
+        : focusTargetLine(line, !atLastLine);
       // Keep the pending focus across the detail-loading repaint: a second
       // renderEditor replaces the editable DOM and would otherwise drop a
       // caret that was just placed on the provisional row. Once detail is
@@ -3634,6 +3673,7 @@ function renderEditor(seg) {
       if (focused && !seg._detailLoading) {
         seg._focusOnRender = false;
         seg._focusAtLastLine = false;
+        seg._focusX = null;
       }
     });
   }
@@ -3957,7 +3997,7 @@ function applyTermHighlights(options) {
   termHighlightInitialized = true;
   if (!changed) return;
   refreshTermRangeIndex();
-  schedulePunctuationView();
+  scheduleHighlightView();
 }
 
 function scheduleTermHighlights(options) {
@@ -4464,10 +4504,22 @@ function selectHit(index) {
 function requestTbDetail(h) {
   if (!h || h.type !== "TB" || !h.tbGuid || !h.entryId) return;
   if (h._tbDetail || h._tbDetailLoading) return;
+  // The hit payload already carries the TB language layers. Prefer it over a
+  // second detail request; the old detail endpoint can 401 on the new editor.
+  if (h.detail && typeof h.detail === "object") {
+    h._tbDetail = h.detail;
+    h._tbDetailLoading = false;
+    if (hits[state.selectedHit] === h) renderHitDetail();
+    return;
+  }
   h._tbDetailLoading = true;
   const req = `tb-detail-${++tbDetailReqSeq}`;
   tbDetailPending.set(req, h);
-  window.serapiHost.invokeEngineApi("termDetailReq", [req, { tbGuid: h.tbGuid, entryId: h.entryId }])
+  window.serapiHost.invokeEngineApi("termDetailReq", [req, {
+    tbGuid: h.tbGuid, entryId: h.entryId,
+    sourceLang: projectInfo.sourceLang, targetLang: projectInfo.targetLang,
+    source: h.src, target: h.tgt,
+  }])
     .catch((err) => {
       h._tbDetailLoading = false;
       h._tbDetailError = String(err && err.message || err);
@@ -10904,7 +10956,75 @@ function caretVisualLineInfo(target) {
   return { line: Math.min(line, total - 1), total };
 }
 
-function moveTargetCaret(delta) {
+function caretViewportX() {
+  const selection = window.getSelection && window.getSelection();
+  if (!selection || !selection.rangeCount) return null;
+  const range = selection.getRangeAt(0).cloneRange();
+  range.collapse(true);
+  const rect = range.getBoundingClientRect();
+  if (!rect || (!rect.height && !rect.width)) return null;
+  return rect.left;
+}
+
+function targetVisualLineRect(target, lastLine) {
+  if (!target) return null;
+  try {
+    const content = document.createRange();
+    content.selectNodeContents(target);
+    const rects = Array.from(content.getClientRects())
+      .filter((rect) => rect && rect.width > 0 && rect.height > 0);
+    if (!rects.length) return null;
+    const tops = [];
+    for (const rect of rects) {
+      const top = Math.round(rect.top);
+      if (!tops.includes(top)) tops.push(top);
+    }
+    tops.sort((a, b) => a - b);
+    const top = lastLine ? tops[tops.length - 1] : tops[0];
+    const rect = rects.find((item) => Math.abs(Math.round(item.top) - top) <= 1) || rects[0];
+    return { top: rect.top, height: rect.height };
+  } catch (_) { return null; }
+}
+
+function caretOffsetAtViewportPoint(target, x, y) {
+  if (!target || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  try {
+    let range = null;
+    if (document.caretRangeFromPoint) {
+      range = document.caretRangeFromPoint(x, y);
+    } else if (document.caretPositionFromPoint) {
+      const pos = document.caretPositionFromPoint(x, y);
+      if (pos && pos.offsetNode) {
+        range = document.createRange();
+        range.setStart(pos.offsetNode, pos.offset);
+        range.collapse(true);
+      }
+    }
+    if (!range || !target.contains(range.startContainer)) return null;
+    const probe = document.createRange();
+    probe.selectNodeContents(target);
+    probe.setEnd(range.startContainer, range.startOffset);
+    return probe.toString().length;
+  } catch (_) { return null; }
+}
+
+function focusTargetLineAtX(lineIndex, x, atLastLine) {
+  const target = document.querySelector(`#codePane .code-row[data-line="${lineIndex}"] .target-text`);
+  if (!target) return focusTargetLine(lineIndex, !atLastLine);
+  const row = target.closest(".code-row");
+  if (row) revealCodeRow(row);
+  const lineRect = targetVisualLineRect(target, atLastLine);
+  const offset = lineRect && Number.isFinite(x)
+    ? caretOffsetAtViewportPoint(target, x, lineRect.top + Math.min(lineRect.height / 2, 9))
+    : null;
+  if (offset !== null) {
+    placeCaretInTarget(target, offset);
+    return true;
+  }
+  return focusTargetLine(lineIndex, !atLastLine);
+}
+
+function moveTargetCaret(delta, x) {
   const active = targetElementOf(document.activeElement) || targetElementOf((window.getSelection() && window.getSelection().anchorNode));
   if (!active) return false;
   const row = active.closest(".code-row");
@@ -10929,9 +11049,13 @@ function moveTargetCaret(delta) {
   }
   if (!next || !nextTarget) return false;
   const target = nextTarget;
-  // Cross-row movement must land on the destination visual line, not preserve
-  // the old text offset (which usually means offset 0 and "jumps" to the first
-  // wrapped line). Up -> last visual line; down -> first visual line.
+  // Cross-row movement lands on the destination visual line but keeps the
+  // caret's viewport x, so a caret in the middle of a line stays in the middle.
+  // Up -> last visual line; down -> first visual line.
+  if (Number.isFinite(x)) {
+    const line = Number(next.dataset.line) || 0;
+    if (focusTargetLineAtX(line, x, delta < 0)) return true;
+  }
   const offset = delta < 0 ? String(target.textContent || "").length : 0;
   placeCaretInTarget(target, offset);
   return true;
@@ -10997,13 +11121,15 @@ document.addEventListener("keydown", (event) => {
     if (delta < 0 && visual.line > 0) return;
   }
   event.preventDefault();
-  if (moveTargetCaret(delta)) return;
+  const caretX = caretViewportX();
+  if (moveTargetCaret(delta, caretX)) return;
   // One-visual-line targets at a segment boundary: let the arrow continue to
   // the adjacent segment instead of swallowing the keypress.
   const next = adjacentVisibleSegment(delta);
   if (next) {
     next._focusOnRender = true;
     next._focusAtLastLine = delta < 0;
+    next._focusX = caretX;
     selectSegment(next.no, "auto-advance");
   }
 }, true);

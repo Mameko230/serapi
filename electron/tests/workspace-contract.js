@@ -433,7 +433,7 @@ assert.ok(termsApi.includes('/entries/create') && termsAdd.includes('/entries/cr
   'new-editor term add targets the selected TB through the REST create endpoint');
 assert.ok(termsAdd.includes('[Terms][0][Example]') && termsApi.includes("'Example'"),
   'new-editor term add/edit sends the example fields too');
-assert.ok(app.includes('function adjacentVisibleSegment') && app.includes('moveTargetCaret(delta)'),
+assert.ok(app.includes('function adjacentVisibleSegment') && app.includes('moveTargetCaret(delta, caretX)'),
   'single-visual-line target arrows fall through to the adjacent segment');
 assert.ok(app.includes('term-quick-result') && app.includes('afterTermMutation();')
   && app.includes('refreshWorkspaceFromEngine();'),
@@ -586,6 +586,16 @@ assert.ok(app.includes('candidate.classList.contains("source-only")')
   && app.includes('for (let i = index + delta; i >= 0 && i < rows.length; i += delta)')
   && app.includes('const lastLine = targetRows.length'),
   'arrow navigation skips source-only scaffold rows and focuses editable target bounds');
+assert.ok(app.includes('function focusTargetLineAtX') && app.includes('caretViewportX')
+  && app.includes('_focusX') && app.includes('caretOffsetAtViewportPoint'),
+  'cross-row/segment arrow navigation preserves the caret viewport x');
+assert.ok(app.includes('function sameHighlightRanges') && app.includes('function updateCssHighlight')
+  && app.includes('function reconcilePunctuationOverlay') && app.includes('scheduleHighlightView'),
+  'highlight passes reuse unchanged ranges and reconcile overlay nodes');
+assert.ok(app.includes('h.detail && typeof h.detail === "object"')
+  && app.includes('sourceLang: projectInfo.sourceLang')
+  && app.includes('h.detail'),
+  'TB detail reuses hit metadata before requesting the old endpoint');
 assert.ok(app.includes('concordanceHighlightHtml') && app.includes('ci-hit') && app.includes('cd-meta-grid')
   && app.includes('cd-file') && !app.includes('匹配 <b>'), 'concordance prioritizes editor/time/project/TM file over match rate');
 assert.ok(html.includes('concordance-body') && html.includes('concordance-detail') && html.includes('concordanceDirection'), 'concordance uses the approved split results/detail layout');

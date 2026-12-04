@@ -48,6 +48,9 @@
 | 段内引号配对 | 段内配对、边界空心 amber、段内错误实心 amber；QA 按需“找另一头” | workspace-contract（pairing/QA 断言） | E176 |
 | 同文档 TM 跳转 | 同文档命中显示跳转；按文本匹配来源段；左栏保留原段/跳转段并可恢复 | hits/sidecar/workspace contracts | E177 |
 | 方向键跳过 source-only | 方向键只停在可编辑 target 行；无 target 才切段 | workspace-contract | E178 |
+| 术语详情 401 | 命中 detail 优先；新版详情走 REST；旧接口只给旧版 | hits/sidecar/terms 测试 | E179 |
+| 方向键横向位置 | 跨行/跨段保留 caret x；目标视觉行映射 offset | workspace-contract；SMOKE | E180 |
+| 高亮调度 | 单一 rAF；range diff；overlay 节点复用 | workspace-contract；dev 冒烟 | E181 |
 | 更新限流/下载边界 | Atom 优先、API 回退、ETag/304 缓存、镜像只下载、无断点续传 | `electron/tests/workspace-contract.js` + UPDATE_POLICY | E163 |
 
 ## 2026-12-03（2.1.9 后本地，第十三批）

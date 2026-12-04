@@ -904,6 +904,30 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 4. 折行、F9 拆行后连续上下键不闪、不丢光标；
 5. 守卫：workspace-contract；结果记录 E178。
 
+## E179 术语详情 401（2026-12-04，待真机）
+
+1. 新版文档选中带 TB 命中的术语：详情直接显示，不再出现“HTTP 401”；
+2. 命中没有 detail 时，详情走文档 REST entry，不调用 QTermService；
+3. 只读术语库仍可显示详情；
+4. 会话过期时提示可操作的信息，不裸报 401；
+5. 守卫：`tests/test_hits.js`、`tests/test_term_detail_new.js`、sidecar/workspace contract；结果记录 E179。
+
+## E180 上下键横向位置（2026-12-04，待真机）
+
+1. 光标在行中间按 ↑/↓，跨行后仍在对应横向位置，不跳到行头/行尾；
+2. 折行目标落的第一个/最后一个视觉行正确；
+3. 原文多行、译文单行时仍能切行/切段；
+4. 跨段上/下焦点落在第一/最后可编辑 target 行；
+5. 守卫：workspace-contract（`focusTargetLineAtX` / `caretViewportX`）；结果记录 E180。
+
+## E181 高亮二次刷新（2026-12-04，待真机）
+
+1. 从短段切长段，TB、QA 先后到达时引号/标点/术语高亮不再整批闪一次；
+2. 空 `quote-boundary/error` 不重复 set；
+3. overlay 点位置变化才更新，未变化不重建；
+4. 长段滚动、折行、输入时无可见抖动；
+5. 守卫：workspace-contract；dev 冒烟记录 range/overlay 变更次数；结果记录 E181。
+
 ## E174 Ctrl+Shift+K 精确语词检索（2026-12-04，待真机）
 
 1. 选中一个词按 Ctrl+Shift+K：语词检索打开并处于“精确”模式；普通 Ctrl+K 仍是普通模式；

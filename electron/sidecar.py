@@ -525,6 +525,7 @@ def _workspace_normalize_hits(params):
             "srcTokens": hit.get("srcTokens") if isinstance(hit.get("srcTokens"), list) else [],
             "tgtTokens": hit.get("tgtTokens") if isinstance(hit.get("tgtTokens"), list) else [],
             "tagDefs": hit.get("tagDefs") if isinstance(hit.get("tagDefs"), list) else [],
+            "detail": hit.get("detail") if isinstance(hit.get("detail"), dict) else None,
             "strictTags": bool(hit.get("strictTags")),
             "tagPlanOk": hit.get("tagPlanOk") is not False,
             "meta": " · ".join(

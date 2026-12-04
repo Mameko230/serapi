@@ -44,5 +44,6 @@ assert.strictEqual(mapped.tb.length, 1);
 assert.strictEqual(mapped.tb[0].s, '你');
 assert.strictEqual(mapped.tb[0].t, 'you');
 assert.strictEqual(mapped.tb[0].readOnly, false);
+assert.ok(mapped.tb[0].detail && mapped.tb[0].detail.languages.length >= 2);
 
 console.log('HITS_TEST: PASS');

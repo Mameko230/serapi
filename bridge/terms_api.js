@@ -231,6 +231,31 @@
       return { ok: true };
     }
 
+    function pushLegacyTermDetail(req, tbGuid, entry, prj, codes) {
+      var src = deps.language(entry, codes.src);
+      var tgt = deps.language(entry, codes.tgt);
+      var languages = (entry.LanguageLevelMetaInfos || []).map(function (lang) {
+        var role = 'other';
+        if (lang === src) role = 'source';
+        else if (lang === tgt) role = 'target';
+        return deps.languageDetail(lang, role);
+      });
+      deps.push('term-detail', {
+        req: req,
+        tbGuid: tbGuid,
+        entryId: entry.EntryId,
+        projectGuid: prj,
+        readOnly: !!entry.ReadOnlyTb,
+        sourceLang: src ? String(src.LanguageCode || '') : '',
+        targetLang: tgt ? String(tgt.LanguageCode || '') : '',
+        sourceDefinition: src ? deps.metaValue(src, 'Definition') : '',
+        targetDefinition: tgt ? deps.metaValue(tgt, 'Definition') : '',
+        sourceExamples: src ? deps.examples(src) : [],
+        targetExamples: tgt ? deps.examples(tgt) : [],
+        languages: languages,
+      });
+    }
+
     function termDetail(req, params) {
       params = params || {};
       var tbGuid = String(params.tbGuid || '');
@@ -244,44 +269,101 @@
           return deps.fail('term-detail', req, '术语详情仅新版/旧版支持');
         }
         var isNew = kind === 'new';
-        var core = null;
-        var prj = String(params.projectGuid || '');
-        if (isNew) {
-          prj = prj || deps.newProjectGuidFromUrl();
-        } else {
-          core = deps.termCore();
-          if (!core.sourceLangCode || !core.targetLangCode) {
-            throw new Error('memoQ 语言信息尚未就绪，请先点击原文或译文段后再试');
-          }
-          prj = prj || deps.termProjectGuid(core);
+        var legacyTermEdit = !!(window.__md && window.__md.__legacyTermEdit);
+        if (isNew && !legacyTermEdit) {
+          // The new editor has a REST term-entry endpoint. QTermService is an
+          // old-editor endpoint and can return 401 here even though the hit
+          // itself was loaded successfully.
+          var doc = String((deps.docBase && deps.docBase()) || '');
+          if (!doc) return deps.fail('term-detail', req, '文档 API 路径未找到');
+          var hdr = deps.headers ? deps.headers() : {};
+          deps.fetch(doc + '/resources/termbases/' + encodeURIComponent(tbGuid)
+            + '/entries/' + encodeURIComponent(String(entryId)), { headers: hdr })
+            .then(function (r) {
+              if (!r || !r.ok) throw new Error('HTTP ' + (r ? r.status : '?'));
+              return r.json();
+            })
+            .then(function (entry) {
+              entry = entry || {};
+              var langs = entry.languages && typeof entry.languages === 'object'
+                ? entry.languages : {};
+              var codes = Object.keys(langs);
+              var srcCode = String(params.sourceLang || '').trim();
+              var tgtCode = String(params.targetLang || '').trim();
+              var findCode = function (wanted) {
+                if (!wanted) return '';
+                if (langs[wanted]) return wanted;
+                var lower = wanted.toLowerCase();
+                for (var i = 0; i < codes.length; i++) {
+                  if (String(codes[i]).toLowerCase() === lower) return codes[i];
+                }
+                return '';
+              };
+              srcCode = findCode(srcCode) || codes[0] || '';
+              tgtCode = findCode(tgtCode)
+                || codes[Math.min(1, Math.max(0, codes.length - 1))] || '';
+              if (srcCode === tgtCode) tgtCode = '';
+              var cardFor = function (code) {
+                var layer = langs[code] || {};
+                var termsIn = Array.isArray(layer.terms) ? layer.terms : [];
+                var terms = [], examples = [], fields = [];
+                for (var ti = 0; ti < termsIn.length; ti++) {
+                  var term = termsIn[ti] || {};
+                  var value = String(term.term || term.Term || '');
+                  if (value) terms.push(value);
+                  var example = String(term.example || term.Example || '');
+                  if (example) examples.push(example);
+                  var termFields = term.fields || [];
+                  for (var tf = 0; tf < termFields.length; tf++) {
+                    var f = termFields[tf] || {};
+                    if (f.value) fields.push({ name: String(f.name || ''), value: String(f.value) });
+                  }
+                }
+                var layerFields = Array.isArray(layer.fields) ? layer.fields : [];
+                for (var lf = 0; lf < layerFields.length; lf++) {
+                  var lfield = layerFields[lf] || {};
+                  if (lfield.value) fields.push({ name: String(lfield.name || ''), value: String(lfield.value) });
+                }
+                return {
+                  role: code === srcCode ? 'source' : (code === tgtCode ? 'target' : 'other'),
+                  code: code, terms: terms,
+                  definition: String(layer.definition || layer.Definition || ''),
+                  examples: examples, fields: fields,
+                };
+              };
+              var languages = codes.map(cardFor);
+              var srcCard = languages.filter(function (x) { return x.code === srcCode; })[0] || {};
+              var tgtCard = languages.filter(function (x) { return x.code === tgtCode; })[0] || {};
+              deps.push('term-detail', {
+                req: req, tbGuid: tbGuid, entryId: entry.entryId === undefined ? entryId : entry.entryId,
+                projectGuid: '', readOnly: !!(entry.readOnlyTb || entry.isReadOnly || entry.readOnly),
+                sourceLang: srcCode, targetLang: tgtCode,
+                sourceDefinition: srcCard.definition || '', targetDefinition: tgtCard.definition || '',
+                sourceExamples: srcCard.examples || [], targetExamples: tgtCard.examples || [],
+                languages: languages,
+              });
+            }).catch(function (e) {
+              deps.fail('term-detail', req, e && e.message ? e.message : e);
+            });
+          return { ok: true };
         }
+        if (isNew) {
+          var legacyPrj = String(params.projectGuid || '') || deps.newProjectGuidFromUrl();
+          if (!legacyPrj) throw new Error('项目 GUID 未找到');
+          deps.getEntry(tbGuid, entryId, legacyPrj).then(function (entry) {
+            pushLegacyTermDetail(req, tbGuid, entry, legacyPrj, deps.langCodes(entry, params));
+          }).catch(function (e) { deps.fail('term-detail', req, e.message || e); });
+          return { ok: true };
+        }
+        var core = deps.termCore();
+        if (!core.sourceLangCode || !core.targetLangCode) {
+          throw new Error('memoQ 语言信息尚未就绪，请先点击原文或译文段后再试');
+        }
+        var prj = String(params.projectGuid || '') || deps.termProjectGuid(core);
         if (!prj) throw new Error('项目 GUID 未找到');
         deps.getEntry(tbGuid, entryId, prj).then(function (entry) {
-          var codes = isNew
-            ? deps.langCodes(entry, params)
-            : { src: core.sourceLangCode, tgt: core.targetLangCode };
-          var src = deps.language(entry, codes.src);
-          var tgt = deps.language(entry, codes.tgt);
-          var languages = (entry.LanguageLevelMetaInfos || []).map(function (lang) {
-            var role = 'other';
-            if (lang === src) role = 'source';
-            else if (lang === tgt) role = 'target';
-            return deps.languageDetail(lang, role);
-          });
-          deps.push('term-detail', {
-            req: req,
-            tbGuid: tbGuid,
-            entryId: entry.EntryId,
-            projectGuid: prj,
-            readOnly: !!entry.ReadOnlyTb,
-            sourceLang: src ? String(src.LanguageCode || '') : '',
-            targetLang: tgt ? String(tgt.LanguageCode || '') : '',
-            sourceDefinition: src ? deps.metaValue(src, 'Definition') : '',
-            targetDefinition: tgt ? deps.metaValue(tgt, 'Definition') : '',
-            sourceExamples: src ? deps.examples(src) : [],
-            targetExamples: tgt ? deps.examples(tgt) : [],
-            languages: languages,
-          });
+          pushLegacyTermDetail(req, tbGuid, entry, prj,
+            { src: core.sourceLangCode, tgt: core.targetLangCode });
         }).catch(function (e) { deps.fail('term-detail', req, e.message || e); });
       } catch (e) { deps.fail('term-detail', req, e.message || e); }
       return { ok: true };
