@@ -27,6 +27,18 @@
 3. 涉及桥接/选择器：跑 `test_bridge_contract.js`、`test_bridge_html_fixture.js`。
 4. 涉及发布：按 [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) 与 [docs/SMOKE.md](docs/SMOKE.md)。
 
+### 未发版记录（必填）
+
+每个合入 `main` 的功能/修复，**同一个 PR** 必须在 [docs/UNRELEASED.md](docs/UNRELEASED.md) 增加一条：
+
+- 类型：feat / fix / perf / docs / chore；
+- 一句话用户可见摘要；
+- PR/commit、作者；
+- 守卫（测试文件或 SMOKE 编号）；
+- 待真机编号（没有写“无”）。
+
+`CHANGELOG.md` 只记录已发布版本，不在功能 PR 里更新；发版时由 release manager 从 `docs/UNRELEASED.md` 整理。PR 模板有对应勾选项。
+
 ## macOS 贡献者（Electron 版）
 
 - 运行：`cd electron && npm install && npm start`（Apple Silicon 不需要 `--no-sandbox`；`npm run dist:mac` 出 dmg/zip）。

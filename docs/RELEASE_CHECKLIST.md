@@ -25,6 +25,7 @@
 - [ ] 桥接选择器契约测试通过（`test_bridge_contract.js`）
 - [ ] 结构回归测试通过（`test_architecture_limits.py`）
 - [ ] 没有新增真实 URL / GUID / 正文 / 客户数据
+- [ ] `docs/UNRELEASED.md` 已整理进 CHANGELOG 和 `docs/RELEASE_$ver.md`，候选池已清空
 - [ ] CHANGELOG 已更新，版本号与 tag 一致
 
 ## 2. 契约与页面结构

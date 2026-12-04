@@ -11,6 +11,12 @@
 
 <!-- 一句话说明本 PR 做了什么；如为重构，请写明“行为保持” -->
 
+## 未发版记录
+
+> 合入 `main` 的功能/修复必须在这里留痕；`CHANGELOG.md` 只在发版时更新。
+
+- [ ] 已在 `docs/UNRELEASED.md` 增加本次变更条目（类型、摘要、PR/commit、作者、守卫、待真机）
+
 ## 守卫
 
 - [ ] 新增/修改了回归测试：`tests/...`
@@ -38,7 +44,7 @@
 
 - [ ] 未提交真实 URL / GUID / 项目名 / 文档名 / 账号 / 正文 / 注释
 - [ ] 写操作经过 `WritePolicy`；未新增未经真机验证的结构写 UI
-- [ ] 已同步 `CHANGELOG.md` / `docs/LIMITATIONS.md`（如涉及行为或边界）
+- [ ] 已同步 `docs/UNRELEASED.md` / `docs/LIMITATIONS.md`（如涉及行为或边界）
 
 ## 待真机验证
 

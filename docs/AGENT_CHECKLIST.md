@@ -8,7 +8,7 @@
 
 ## 0. Session 开场（输入纪律）
 
-- [ ] 只读固定简报：交接文档 + `docs/LIMITATIONS.md` + `docs/SMOKE.md` + `docs/BUGS.md`，按需展开，不全仓重读
+- [ ] 只读固定简报：交接文档 + `docs/UNRELEASED.md` + `docs/LIMITATIONS.md` + `docs/SMOKE.md` + `docs/BUGS.md`，按需展开，不全仓重读
 - [ ] `HANDOFF.md` 当前为 2.2.1 主线，按索引取节；1.x/PyQt 历史在 `docs/archive/1.x-pyqt/`；代码在 `archive/1.x-pyqt` 分支/tag，不要从旧代码继续开发
 - [ ] 接收任务时只要三样：最小复现步骤、期望行为、实际行为（+相关日志片段，不要整份日志）
 
@@ -47,7 +47,7 @@
 - [ ] 全量离线测试绿
 - [ ] L1 清单检查过
 - [ ] 涉及真机行为的：对应冒烟步骤已跑并记录（或明确标注“待用户真机”，列入交付说明）
-- [ ] `CHANGELOG.md` / `LIMITATIONS.md` 已同步
+- [ ] `docs/UNRELEASED.md` / `LIMITATIONS.md` 已同步（`CHANGELOG.md` 只在发版时更新）
 - [ ] 交付说明里列出：改了什么、守卫在哪、待真机验证清单
 
 ## 6. 版本纪律
@@ -55,6 +55,7 @@
 - [ ] **Windows Setup-only Release**：tag 只跑 Windows workflow，Release 直接发布为正式 release 并标记 latest；只发 Setup，不构建 portable、不捆绑词典；macOS 包不打、不跑 mac workflow；细则见 `docs/RELEASE_WINDOWS_PRERELEASE.md`
 - [ ] minor/major 版本仍要求完整 N1–N24 冒烟通过
 - [ ] patch 未跑全量冒烟时，Release notes 必须明列未覆盖项
+- [ ] `docs/UNRELEASED.md` 的待发版条目已整理进 `docs/RELEASE_$ver.md` 和 `CHANGELOG.md`，并清空候选池
 - [ ] `docs/RELEASE_$ver.md` 含“更新摘要”，并同步到应用内更新弹窗
 - [ ] UI 字体全部走 `--font-ui`/`--font-brand`/`--font-mono`，没有硬编码字体族
 - [ ] 字体字号/字重默认走 UI token；只有与固定行高、控件高度或画布尺寸强绑定时才允许局部显式值，并注明原因

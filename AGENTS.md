@@ -13,10 +13,11 @@
 7. 交付说明必须写明：改了什么、守卫在哪、待真机验证清单。
 8. **字体默认不写死**：UI 字体族/字号/字重默认使用 token（`--font-ui`/`--font-brand`/`--font-mono` 与 UI 字号 token）；编辑器使用 `--font-src`/`--font-tgt`。只有字号与固定行高、控件高度或画布尺寸强绑定时，才允许在组件内显式写局部值，并注明原因。禁止写死字体族（品牌/等宽专用 token 除外）。
 9. **TM/TB 修改后必须最新**：术语新增、编辑、删除或快捷添加后，必须同时失效前端 hits cache 与 Engine raw hits cache（`invalidateHits`），并在用户切换段或插入前强制重读；禁止显示或插入旧命中。
+10. **未发版必须留痕**：每个合入 `main` 的功能/修复/行为变更，必须在同一个 PR 更新 [docs/UNRELEASED.md](docs/UNRELEASED.md)；`CHANGELOG.md` 与 `docs/RELEASE_$ver.md` 只在发版时由 release manager 从该账本整理。未写条目的 PR 不算完成。
 
 ## Session 开场
 
-只读：`HANDOFF.md` 的索引节 + `docs/LIMITATIONS.md`、`docs/SMOKE.md`、`docs/BUGS.md`。
+只读：`HANDOFF.md` 的索引节 + `docs/UNRELEASED.md`、`docs/LIMITATIONS.md`、`docs/SMOKE.md`、`docs/BUGS.md`。
 不要整篇加载 `HANDOFF.md`，不要全仓重读。
 
 

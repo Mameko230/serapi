@@ -8,6 +8,7 @@
 
 - 项目：**Serapi**，GitHub 仓库 `Mameko230/serapi`（public）
 - 当前版本：`2.2.1`，单一来源 `serapi_shared/version.py` 的 `APP_VERSION`
+- 未发版变更账本：[docs/UNRELEASED.md](docs/UNRELEASED.md)（贡献者必填；CHANGELOG 只收已发版）
 - 最新 Release/tag：`v2.2.1`（Windows Setup-only）
 - 当前 `main`：2.2.1 Setup-only、Tag 展示/片段插入、F9 行快照标签、更新 ETag、个人词库格式提示（以 `git log -1` 为准）
 - 技术栈：Electron 45 宿主 + 本地 workspace + memoQ Engine BrowserView + Python stdio sidecar
