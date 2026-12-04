@@ -62,6 +62,7 @@ source / target / line-number 每行高度完全一致
 - source 行只由 source run 生成，target 增加行不会在原文侧制造空行；
 - target 行号由 target line block 数量独立生成，换行 Tag 增加 target 行时显示 03、04…，不再停在 source 行数；
 - QA 定位对 source row 或 target-only line 都能落点；
+- 写回前把 DOM 里的扁平 source Tag 补全成 canonical source symbol，避免写成裸 `.rxt`；
 - F9 直接在当前 target line 的 Range 插入，不再依赖 execCommand 的边界行为；
 - 跨段边界仍走 `adjacentVisibleSegment`。
 
