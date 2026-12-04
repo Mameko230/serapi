@@ -20,7 +20,7 @@
 | 待发版 | fix | 上下键跳过 source-only 行 | 702cf19 | lead | E178 待验 |
 | 待发版 | fix | 术语详情复用命中 detail / 新版 REST 回退 | 77be699 | lead | E179 待验 |
 | 待发版 | fix | 上下键跨行保留横向位置 | 77be699 | lead | E180 待验 |
-| 待发版 | fix | 带 Tag 的行按 line-height 分组视觉行 | 待提交 | lead | E180 待验 |
+| 待发版 | fix | 带 Tag 的行按 line-height 分组视觉行 | add048e | lead | E180 待验 |
 | 待发版 | perf | 高亮统一调度与 diff | 77be699 | lead | E181 待验 |
 
 ## 详细记录
@@ -61,7 +61,7 @@
 - 守卫：workspace-contract；SMOKE E181；dev 冒烟记录 range/overlay 变更次数。
 - 待真机：长段、术语高亮 + 引号、TB/QA 异步刷新、滚动。
 
-### fix: 带 Tag 的行按 line-height 分组视觉行（待提交）
+### fix: 带 Tag 的行按 line-height 分组视觉行（add048e）
 
 - 改了什么：`caretVisualLineInfo` 不再按精确 rect top 去重，按 `lineHeight * 0.55` 容差把同一视觉行的文字与 Tag pill 合并。
 - 影响：带 Tag 的单行不再被算成 2–3 个视觉行；上下键可以正常走到相邻 target 行/段。
