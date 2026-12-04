@@ -2709,8 +2709,6 @@ async function insertNextTag() {
   const target = activeTargetText();
   if (!target) { toast("请先点进译文行"); return; }
   target.focus();
-  // Wrap the inserted pill so the caret can be placed after the new node even
-  // when execCommand leaves the selection before the non-editable span.
   const marker = `f9-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
   const wrapped = typeof html === "string"
     ? `<span data-f9-insert="${marker}">${html}</span>` : html;
@@ -2719,6 +2717,9 @@ async function insertNextTag() {
   wrapper.setAttribute("data-f9-insert", marker);
   wrapper.innerHTML = wrapped;
   let range = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+  // At a line boundary the browser selection can point at the line element
+  // itself. Insert into the line's DOM instead of letting execCommand put the
+  // tag beside the line block (which then caused a second fallback insert).
   if (!range || !target.contains(range.commonAncestorContainer)) {
     range = document.createRange();
     range.selectNodeContents(target);
@@ -2769,6 +2770,7 @@ function codeRows(seg, qaLine = -1) {
   const count = Math.max(1, srcLineRuns.length, tgtLineCount);
   const rows = [];
   const targets = [];
+  const targetNumbers = [];
   for (let i = 0; i < count; i++) {
     const classes = ["code-row"];
     if (i === state.currentLine) classes.push("current");
@@ -2787,13 +2789,15 @@ function codeRows(seg, qaLine = -1) {
     </div>`);
     if (hasTarget) {
       targets.push(`<div class="line-text target-text target-line b-target-line${i === state.currentLine ? " current" : ""}${i === qaLine ? " qa-row" : ""}" data-line="${i}" spellcheck="false">${renderRuns(tgtRuns, tgtPairInfo, "target")}</div>`);
+      targetNumbers.push(`<div class="b-target-line-number" data-line="${i}">${String(i + 1).padStart(2, "0")}</div>`);
     }
   }
   // Route B: one target contenteditable for the whole segment. Source rows and
   // target line numbers stay in the read-only grid; the editor overlay supplies
   // the target text column and lets a native selection cross line blocks.
   const targetEditor = `<div class="target-editor b-target-editor" id="targetEditor" contenteditable="true" spellcheck="false" aria-label="译文编辑区">${targets.join("")}</div>`;
-  return `<div class="b-source-stack">${rows.join("")}</div>${targetEditor}`;
+  const targetNumberStack = `<div class="b-target-line-numbers" aria-hidden="true">${targetNumbers.join("")}</div>`;
+  return `<div class="b-source-stack">${rows.join("")}</div>${targetNumberStack}${targetEditor}`;
 }
 
 function targetEditorLines() {
@@ -2810,9 +2814,17 @@ function syncTargetEditorLayout() {
   if (!gaps.length || !lines.length) return;
   const paneRect = pane.getBoundingClientRect();
   const first = gaps[0].getBoundingClientRect();
+  const numberCol = pane.querySelector(".target-line-no");
+  const numberStack = pane.querySelector(".b-target-line-numbers");
   editor.style.left = `${Math.round(first.left - paneRect.left + pane.scrollLeft)}px`;
   editor.style.top = `${Math.round(first.top - paneRect.top + pane.scrollTop)}px`;
   editor.style.width = `${Math.round(first.width)}px`;
+  if (numberCol && numberStack) {
+    const numberRect = numberCol.getBoundingClientRect();
+    numberStack.style.left = `${Math.round(numberRect.left - paneRect.left + pane.scrollLeft)}px`;
+    numberStack.style.top = `${Math.round(first.top - paneRect.top + pane.scrollTop)}px`;
+    numberStack.style.width = `${Math.round(numberRect.width)}px`;
+  }
   // Measure natural heights before assigning shared heights; otherwise a
   // previously forced height feeds back into the next measurement.
   rows.forEach((row) => { row.style.height = "auto"; });
@@ -2825,7 +2837,19 @@ function syncTargetEditorLayout() {
     row.style.height = h + "px";
     line.style.height = h + "px";
   });
-  editor.style.height = `${lines.reduce((sum, line) => sum + line.getBoundingClientRect().height, 0)}px`;
+  const editorHeight = lines.reduce((sum, line) => sum + line.getBoundingClientRect().height, 0);
+  editor.style.height = `${editorHeight}px`;
+  if (numberStack) {
+    const numbers = Array.from(numberStack.children);
+    numbers.forEach((number, index) => {
+      const line = lines[index];
+      if (line) number.style.height = `${Math.round(line.getBoundingClientRect().height)}px`;
+    });
+  }
+  // Absolute target rows do not contribute scroll height; the source stack must
+  // reserve the taller of source/target so added newline-tag rows stay visible.
+  const stack = pane.querySelector(".b-source-stack");
+  if (stack) stack.style.minHeight = `${editorHeight}px`;
 }
 
 document.addEventListener("click", (event) => {
