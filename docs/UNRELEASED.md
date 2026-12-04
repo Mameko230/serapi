@@ -17,7 +17,8 @@
 | 待发版 | fix | QA 页面返回后 Ctrl+K 恢复文档路由 | `20314cd` | lead | E170 待验 |
 | 待发版 | fix | F9 后方向键幽灵行 | `20314cd` | lead | E171 待验 |
 | 待发版 | fix | 切换文档后跳转超过 100 段被拒绝 | `18a61d5` | lead | E172 待验 |
-| 待发版 | feat | TM/TB 整句插入可选“覆盖整段” | $hash | lead | E173 待验 |
+| 待发版 | feat | TM/TB 整句插入可选“覆盖整段” | `c06f030` | lead | E173 待验 |
+| 待发版 | fix | QA 范围提示改用 UI 字体 token | 待提交 | lead | 无真机项 |
 | 已合入 | chore | 仓库清理与旧预览归档 | `019f0f9` | lead | 无运行时影响 |
 | 已合入 | docs | 2.2.1 checksum / handoff 刷新 | `61f2eb1`、`fed7ee9` | lead | 无 |
 
@@ -44,13 +45,20 @@
 - 守卫：`tests/test_new_editor_rows_api.js`（stale total jump）、`workspace-contract`；SMOKE E172。
 - 待真机：切换文档 + 直接跳转 + 继续滚动。
 
-### feat: TM/TB 整句插入可选“覆盖整段”（$hash）
+### feat: TM/TB 整句插入可选“覆盖整段”（c06f030）
 
 - 改了什么：设置 → 编辑 → “TM / TB 插入方式”新增“光标处插入 / 覆盖整段”；默认仍为光标处插入。
 - 行为影响：只作用于整句插入（双击、Ctrl+数字、语词检索整条）；TM 详情/检索结果的选区片段插入仍按选区，不覆盖整段。
 - 覆盖模式：普通文本先清空当前译文；单行 Tag 先清空再写；多行 Tag 继续使用整段结构替换。
 - 守卫：`tests/test_hit_order_config.py`、`sidecar-contract`、`workspace-contract`；SMOKE E173。
 - 待真机：普通 TM、带 Tag TM、TB、语词检索整条分别验证。
+
+### fix: QA 范围提示改用 UI 字体 token（待提交）
+
+- 改了什么：`.qa-scope` 和其按钮不再使用 `8px/1.4 var(--font-mono)`，改用 `--font-ui` + 新增 `--ui-font-caption`。
+- 行为影响：只改字体来源/尺寸，不改 QA 文案、范围或按钮行为。
+- 守卫：`workspace-contract` 的 token/禁用硬编码断言。
+- 待真机：无独立项，随 E167 一起看。
 
 ### chore: 仓库清理与旧预览归档（`019f0f9`）
 

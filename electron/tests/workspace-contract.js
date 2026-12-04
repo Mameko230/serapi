@@ -106,6 +106,10 @@ assert.ok(html.includes('qa-scope') && html.includes('qaOpenMemoq')
   && html.includes('范围：当前句段')
   && app.includes('批量 QA 与一致性检查请在 memoQ 中运行'),
   'QA panel states current-segment scope and offers native batch QA entry');
+assert.ok(css.includes('--ui-font-caption') && css.includes('.qa-scope')
+  && css.includes('font-family: var(--font-ui)')
+  && !css.includes('font: 8px/1.4 var(--font-mono)'),
+  'QA scope caption uses UI typography tokens, not hardcoded mono font');
 assert.ok(app.includes('f3-mapped') && css.includes('.tag-pill.f3-tag.f3-mapped')
   && app.includes('display === "\\\\n"')
   && app.includes('newlineTags: ["mq:ch", "\\\\n"]'),
