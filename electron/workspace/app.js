@@ -6837,16 +6837,29 @@ function hydrateTargetTagTokens(tokens, seg) {
     const raw = attrs.displayText || token.displayText || token.display || token.label || "";
     return String(typeof raw === "object" ? (raw.text || "") : raw);
   };
+  const used = new Set();
   for (const token of Array.isArray(tokens) ? tokens : []) {
     if (!token || token.t !== "tag") continue;
     const attrs = token.attrs;
     if (attrs && attrs.name) continue;
     const display = displayOf(token);
-    const src = sourceTags.find((candidate) => (
-      String(candidate.name || "") === String(token.name || "")
-      && (!display || displayOf(candidate) === display)
+    let src = sourceTags.find((candidate) => (
+      !used.has(candidate)
+      && String(candidate.name || "") === String(token.name || "")
+      && display && displayOf(candidate) === display
     ));
+    // Older broken writes can leave a bare .rxt with no display at all.
+    // Recover by pairing the remaining target tags with unused source tags in
+    // order; the caller still sees exactly the source symbols memoQ needs.
+    if (!src && !display) {
+      src = sourceTags.find((candidate) => (
+        !used.has(candidate) && String(candidate.name || "") === String(token.name || "")
+      ));
+    }
     if (!src) continue;
+    used.add(src);
+    // The DOM may only carry the flat source tag fields. Give the write path
+    // the canonical attrs/raw symbol so memoQ does not receive a bare .rxt.
     token.raw = src;
     token.attrs = {
       name: src.name,
