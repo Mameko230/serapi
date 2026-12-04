@@ -150,6 +150,8 @@
 | 功能 | 必须保持的行为 | 离线守卫 | 真机/冒烟 |
 |---|---|---|---|
 | 编辑器动作组 | 头部图标：确认/保存/复制原文/术语库书本+/快捷术语/F9 插 Tag；悬停 350ms 显示快捷键；无 Tag 不误插 | workspace-contract（`editorActions`/`next-tag`/tooltip） | E140 |
+| F9 插入正则标签 | 仅有行快照时也可插入缺失标签；使用当前译文，跳过真实换行，同名标签保存时保留各自属性 | `test_rows_store.js`、`test_workspace_lines.py`、`workspace-contract` | F9-REGEX |
+| QA Tag 计数/文案 | 原文/译文同一正则 Tag 不误报多出；对象值显示为可读值，不出现 `[object Object]` | `tests/test_lint.js`（3g） | F9-REGEX |
 | 界面字号 | 标准/舒适仅影响 UI 壳层/左栏/右栏/设置，不改变译文正文字号；固定行高不裁切 | workspace-contract（`ui_font_size`/`ui-font-comfortable`） | E141 |
 | 快捷术语库记忆 | 按项目 key 严格隔离；旧全局值只迁移一次，不能跨项目复用 | workspace-contract（`QUICK_TERM_MAP_KEY`/无全局 set） | E138 |
 | 首段段信息 | 首屏 `readSegment` 不可用时也必须请求 preview-context，不能依赖切段 | workspace-contract（detail 不可用分支 + 缓存重试） | E134 |

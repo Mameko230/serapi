@@ -285,7 +285,11 @@ def _workspace_normalize(params):
                         # projection; it is not a visible Tag capsule.
                         runs_out.append({"t": "newline"})
                         continue
-                    runs_out.append({"t": "tag", "name": name, "label": label})
+                    projected = {"t": "tag", "name": name, "label": label}
+                    token = run.get("token")
+                    if isinstance(token, dict) and token.get("t") == "tag":
+                        projected["token"] = token
+                    runs_out.append(projected)
             for tag in raw_tags or []:
                 if not isinstance(tag, dict):
                     continue

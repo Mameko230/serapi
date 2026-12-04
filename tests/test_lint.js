@@ -94,6 +94,32 @@ ret = L.analyze({
 });
 assert.strictEqual(ret.warnings.length, 0, ret.warnings);
 
+// 3g) QA 的 Tag 对象值必须归一化成可读值；同一正则 Tag 不得误报多出
+const objectValuedTag = {
+  t: 'tag', name: 'mq:rxt', tagType: 'inline-self-closed',
+  attrs: {
+    name: 'mq:rxt', type: 'inline-self-closed', output: '1',
+    displayText: '{hours}',
+    attributes: [{ name: 'val', value: { value: '{hours}' } }],
+  },
+};
+ret = L.analyze({
+  source: [objectValuedTag, txt('x')],
+  target: [objectValuedTag, txt('x')],
+  rules: { tags: true },
+});
+assert.deepStrictEqual(JSON.parse(JSON.stringify(ret.warnings)), [],
+  'same row-snapshot tag must not be reported as missing/extra');
+ret = L.analyze({
+  source: [objectValuedTag],
+  target: [],
+  rules: { tags: true },
+});
+assert.strictEqual(ret.warnings.length, 1, ret.warnings);
+assert.strictEqual(ret.warnings[0].tagValue, '{hours}', ret.warnings[0]);
+assert.ok(!ret.warnings[0].message.includes('[object Object]'), ret.warnings[0].message);
+assert.ok(ret.warnings[0].message.includes('{hours}'), ret.warnings[0].message);
+
 // 4) 全半角数字混用
 ret = L.analyze({ source: [txt('12')], target: [txt('1２')], rules: { width: true } });
 assert.strictEqual(ret.warnings.length, 1, ret.warnings);

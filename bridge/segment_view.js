@@ -112,12 +112,19 @@
         }
       }
       var newlineCursor = 0;
-      function sourceTagFor(name) {
+      function sourceTagFor(token) {
+        var attrs = token.attrs || {};
+        var name = String(attrs.name || token.name || '');
+        var display = attrs.displayText || token.display;
+        if (display && typeof display === 'object') display = display.text;
+        var raw = token.raw;
         for (var si = 0; si < (sourceTags || []).length; si++) {
           if (sourceUsed[si]) continue;
           var st = sourceTags[si] || {};
-          if (String(st.name || '') === String(name || '') &&
-              String(st.type) === '2') {
+          if (String(st.name || '') === name && String(st.type) === '2') {
+            var sourceDisplay = st.display && typeof st.display === 'object' ? st.display.text : st.display;
+            if (raw && JSON.stringify(st) !== JSON.stringify(raw)) continue;
+            if (!raw && display && sourceDisplay && String(sourceDisplay) !== String(display)) continue;
             sourceUsed[si] = true;
             return st;
           }
@@ -146,7 +153,7 @@
         } else if (tk.t === 'tag') {
           // 写回普通 tag 时优先复用原文原始 symbol：NumID/output 和属性值都
           // 由原文决定，避免导出时编号/内容与原文不一致。
-          var srcTag = sourceTagFor(tk.name || (tk.attrs && tk.attrs.name) || '');
+          var srcTag = sourceTagFor(tk);
           if (srcTag) {
             out.push(JSON.parse(JSON.stringify(srcTag)));
             continue;

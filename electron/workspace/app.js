@@ -2597,8 +2597,7 @@ async function insertNextTag() {
   if (workspaceSource !== "engine-listRows") { toast("当前没有连接到 memoQ"); return; }
   const sourceTags = [];
   for (const line of runsFor(seg, "src")) for (const run of line) if (run.t === "tag" && run.token) sourceTags.push(run.token);
-  const targetTags = [];
-  for (const line of runsFor(seg, "tgt")) for (const run of line) if (run.t === "tag" && run.token) targetTags.push(run.token);
+  const targetTags = buildTargetTokensFromDom().filter((token) => token.t === "tag");
   const have = {};
   for (const token of targetTags) {
     const sig = tagSignature(token);
@@ -2614,10 +2613,9 @@ async function insertNextTag() {
     remaining += 1;
   }
   if (!missing) { toast("没有缺少的 Tag"); return; }
-  const converted = { ...missing, t: "tag", tagKind: missing.kind || missing.tagKind || "empty" };
   const rawDisplay = missing.display || (missing.attrs && missing.attrs.displayText) || missing.name || "tag";
   const display = String(typeof rawDisplay === "object" ? (rawDisplay.text || "") : rawDisplay);
-  const run = { t: "tag", label: display, name: String(missing.name || ""), token: converted };
+  const run = { t: "tag", label: display, name: String(missing.name || ""), token: missing };
   const html = renderTagPill(run);
   const target = activeTargetText();
   if (!target) { toast("请先点进译文行"); return; }

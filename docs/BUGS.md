@@ -2,6 +2,13 @@
 
 记录已修复或待修复的 bug、根因类别和守卫位置。守卫必须能在同一类问题再次出现时失败。
 
+## F9 从行快照插入正则标签
+
+| bug | 根因类别 | 守卫 |
+|---|---|---|
+| 原文显示标签，译文缺标签时 F9 提示没有缺少的 Tag | 行快照只保留标签显示值，丢失可插入 token；译文判断也受旧快照影响 | `tests/test_rows_store.js`、`tests/test_workspace_lines.py`、`electron/tests/workspace-contract.js`、SMOKE F9-REGEX |
+| 原文/译文同 Tag 却误报“多出 tag”，文案出现 `[object Object]` | 行快照 token 缺失导致源侧计数为 0；QA 对嵌套 value/display 对象未做标量归一化 | `tests/test_lint.js` 3g、SMOKE F9-REGEX |
+
 ## 2026-12-03（2.1.7）
 
 | bug/需求 | 根因类别 | 守卫 |

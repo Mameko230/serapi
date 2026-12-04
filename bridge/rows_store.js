@@ -68,7 +68,15 @@
           out.push({ t: 'newline' });
           continue;
         }
-        out.push({ t: 'tag', name: name, label: label || name });
+        var tagType = String(sym.inlineTagType) === '2' ? 'inline-self-closed' : 'inline-closed';
+        out.push({
+          t: 'tag', name: name, label: label || name,
+          token: {
+            t: 'tag', name: name, display: label, tagType: tagType, raw: sym,
+            attrs: { name: name, type: tagType, output: sym.output,
+                     displayText: label, isSpecial: !!display.isSpecial, attributes: sym.attributes },
+          },
+        });
       } else {
         buf += symbolText(sym.value);
       }

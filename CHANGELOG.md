@@ -5,6 +5,8 @@
 - 编辑器与 TM 详情接入 F3-B Highlighter Tag：默认中性、按需配对高亮、完整闭合名称，不预分配颜色表。
 - TM / 语词检索支持 token 选区插入：Tag 原子、原文缺失 Tag 跳过、跨行按当前译文选区拆分。
 - 更新检查 API 回退使用 ETag / If-None-Match，304 复用缓存 release。
+- 保留新版 WebTrans 行快照的标签数据，让 F9 能识别并插入译文缺失的正则标签。
+- 修正 QA 对同一正则 Tag 的误报“多出 tag”和 `[object Object]` 文案。
 
 ## 2.2.0（2026-12-03）
 

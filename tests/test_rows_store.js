@@ -32,6 +32,25 @@ assert.strictEqual(entry.tmRate, 85);
 assert.strictEqual(entry.status, 'edited');
 assert.strictEqual(R.entry({ id: -1 }, () => '', () => '', () => ''), null);
 
+const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'api', 'rows.json'), 'utf8'));
+assert.strictEqual(fixture._fixture.synthetic, true);
+const color = fixture.response[0].source.symbols[1];
+const amount = {
+  ...color,
+  display: { isSpecial: true, text: '{coins}' },
+  attributes: [{ type: 1, name: 'val', value: '{coins}' }],
+};
+const tagged = R.entry({ id: 0, source: { symbols: [color, amount] }, target: { symbols: [color] } },
+  () => '', () => 'edited');
+assert.strictEqual(tagged.srcRuns[1].token.display, '{coins}');
+assert.deepStrictEqual(tagged.srcRuns[1].token.raw, amount);
+assert.deepStrictEqual(tagged.tgtRuns[0].token.raw, color);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'bridge', 'segment_view.js'), 'utf8'), c);
+const view = c.__mdSegmentView.create({});
+const symbols = view.newTokenSymbols([tagged.srcRuns[1].token, tagged.tgtRuns[0].token], null, [color, amount]);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(symbols)), [amount, color],
+  'same-name placeholders must retain their own attrs when saved in the new order');
+
 R.reset();
 assert.notStrictEqual(R.state(), st);
 assert.strictEqual(R.state().doc, '/p/docs/d');

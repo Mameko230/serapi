@@ -44,19 +44,29 @@
     return m;
   }
 
+  function scalarValue(value) {
+    if (value === null || value === undefined) return '';
+    if (typeof value === 'object') {
+      // memoQ/PM payloads can nest the usable value under `value` or `text`.
+      // Never fall through to String(object) → "[object Object]" in QA text.
+      if (value.value !== undefined) return scalarValue(value.value);
+      if (value.text !== undefined) return scalarValue(value.text);
+      return '';
+    }
+    return String(value);
+  }
+
   function attrSignature(value) {
     if (value === null || value === undefined) return '';
     if (Array.isArray(value)) {
       return value.map(function (a) {
         a = a || {};
-        return String(a.name || '') + '=' + String(a.value === undefined ? '' : a.value);
+        return String(a.name || '') + '=' + scalarValue(a.value);
       }).sort().join('&');
     }
     if (typeof value === 'object') {
       return Object.keys(value).sort().map(function (k) {
-        var v = value[k];
-        return k + '=' + String(v && typeof v === 'object'
-          ? (v.value === undefined ? '' : v.value) : v);
+        return k + '=' + scalarValue(value[k]);
       }).join('&');
     }
     return String(value);
@@ -73,12 +83,12 @@
         for (var i = 0; i < container.length; i++) {
           var item = container[i] || {};
           var n = String(item.name || '').toLowerCase();
-          if (n === 'val') return String(item.value === undefined ? '' : item.value);
+          if (n === 'val') return scalarValue(item.value);
         }
         for (var j = 0; j < container.length; j++) {
           var it = container[j] || {};
           if (String(it.name || '').toLowerCase() === 'displaytext') {
-            return String(it.value === undefined ? '' : it.value);
+            return scalarValue(it.value);
           }
         }
         return '';
@@ -86,11 +96,7 @@
       if (typeof container === 'object') {
         var keys = Object.keys(container);
         for (var k = 0; k < keys.length; k++) {
-          if (keys[k].toLowerCase() === 'val') {
-            var v = container[keys[k]];
-            return String(v && typeof v === 'object'
-              ? (v.value === undefined ? '' : v.value) : v);
-          }
+          if (keys[k].toLowerCase() === 'val') return scalarValue(container[keys[k]]);
         }
       }
       return '';
@@ -101,13 +107,14 @@
     var value = firstValue(attrs.attributes !== undefined ? attrs.attributes : raw.attributes);
     if (!value) {
       var display = attrs.display !== undefined ? attrs.display : raw.display;
-      value = display && typeof display === 'object'
-        ? String(display.text || '') : String(display || (t.display || ''));
+      value = scalarValue(display);
+      if (!value && attrs.displayText !== undefined) value = scalarValue(attrs.displayText);
+      if (!value && t.display !== undefined) value = scalarValue(t.display);
     }
     return {
-      no: (no === null || no === undefined || no === '') ? '' : String(no),
+      no: scalarValue(no),
       value: String(value || ''),
-      name: String(t.name || attrs.name || raw.name || ''),
+      name: scalarValue(t.name || attrs.name || raw.name),
     };
   }
 
@@ -127,18 +134,18 @@
     if (t.t === 'newline') return 'name:mq:ch:newline';
     var attrs = t.attrs || {};
     var raw = t.raw || {};
-    var name = String(t.name || attrs.name || raw.name || t.display || '');
-    var tagType = (attrs.tagType !== undefined ? attrs.tagType
-                  : (raw.tagType !== undefined ? raw.tagType : (t.tagType || '')));
-    var inline = (attrs.inlineTagType !== undefined ? attrs.inlineTagType
+    var name = scalarValue(t.name || attrs.name || raw.name || t.display);
+    var tagType = scalarValue(attrs.tagType !== undefined ? attrs.tagType
+                  : (raw.tagType !== undefined ? raw.tagType : t.tagType));
+    var inline = scalarValue(attrs.inlineTagType !== undefined ? attrs.inlineTagType
                  : (raw.inlineTagType !== undefined ? raw.inlineTagType : ''));
     var attributes = attrs.attributes !== undefined ? attrs.attributes
                    : (raw.attributes !== undefined ? raw.attributes : '');
     var display = attrs.display !== undefined ? attrs.display : raw.display;
-    var dispText = display && typeof display === 'object'
-      ? String(display.text || '') : String(display || '');
-    var kind = String(t.tagKind || t.kind || attrs.tagKind || raw.tagKind || '');
-    return 'name:' + name + ':' + String(tagType) + ':' + String(inline)
+    var dispText = scalarValue(display);
+    if (!dispText && attrs.displayText !== undefined) dispText = scalarValue(attrs.displayText);
+    var kind = scalarValue(t.tagKind || t.kind || attrs.tagKind || raw.tagKind);
+    return 'name:' + name + ':' + tagType + ':' + inline
       + ':' + kind + ':' + attrSignature(attributes) + ':' + dispText;
   }
 
