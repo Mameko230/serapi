@@ -34,7 +34,7 @@ Windows x64 Prerelease。仅构建 Windows；macOS 包不包含在本轮。
 - Electron contracts：10/10 passed
 - 真机/冒烟记录：`docs/SMOKE_RESULTS.md`、`docs/SMOKE.md` E118
 - 守卫：`electron/tests/workspace-contract.js`、`docs/BUGS.md`、`docs/FEATURE_GUARD_INDEX.md`
-- 字体/高亮预览：`docs/design/final-hierarchy-preview.png`
+- 字体/高亮预览：`docs/archive/legacy-design/final-hierarchy-preview.png`
 
 ## 安装包
 

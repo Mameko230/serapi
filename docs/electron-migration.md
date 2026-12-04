@@ -41,7 +41,7 @@ Electron main
 
 **Step 1 验证结果（2026-11-28）**
 
-- 本机验证通过：Electron 30.5.1，Workspace 截图 `electron/preview-electron.png`。
+- 本机验证通过：Electron 30.5.1，Workspace 截图 `docs/archive/legacy-previews/preview-electron.png`。
 - 启动时需要 `--no-sandbox`（本机环境限制）；正式包不在代码里硬编码。
 - Profile 必须放 `%LOCALAPPDATA%`：roaming `%APPDATA%` 会被 Chromium 网络沙箱拒绝并导致宿主崩溃。
 - 仍存在 cache/network 目录 ACL 告警（`--no-sandbox` 下也会打印）；**Step 2 必须验证登录 cookie 持久化**，不能把告警当噪音。
@@ -110,8 +110,8 @@ Electron main
 - 词典只在选中词时查询，不扫描全文；无命中时隐藏；
 - Engine 事件转发通道：`engine:bridge` → `workspace.webContents.send('engine:event')` → preload `onEngineEvent`；
 - 真实路径 fixture：`engine/fixture-api.html`（listRows + readSegment + segmentInfo + tmHits + previewContext + dictionary + QA lint）；
-- 真实数据路径截图：`electron/preview-realpath-fixture.png`（3 行合成数据，含 QA、段信息、TM/TB、语境、选中词词典）；
-- Workspace 截图（完整合成快照）：`electron/preview-electron.png`。
+- 真实数据路径截图：`docs/archive/legacy-previews/preview-realpath-fixture.png`（3 行合成数据，含 QA、段信息、TM/TB、语境、选中词词典）；
+- Workspace 截图（完整合成快照）：`docs/archive/legacy-previews/preview-electron.png`。
 
 **Step 3 待办**
 
@@ -134,7 +134,7 @@ Electron main
 - 连接后调用 `serapiHost.loadEngine(url)` 打开 Engine WebView；
 - Engine View 下 `Ctrl+Shift+W` 返回工作区；
 - 顶部账号按钮重新打开欢迎页，设置齿轮打开设置页；
-- 截图：`electron/preview-welcome.png`、`electron/preview-settings.png`（合成配置，不含真实服务器）。
+- 截图：`docs/archive/legacy-previews/preview-welcome.png`、`docs/archive/legacy-previews/preview-settings.png`（合成配置，不含真实服务器）。
 
 **Step 4 待办**
 
@@ -156,7 +156,7 @@ Electron main
 - Workspace 调 sidecar `write.decide`（复用 `app/write_policy.py`）；
 - 策略通过后调 Engine `writeSegment` / `confirmSegment`；
 - 含 tag 的段暂不允许从 Web 编辑器写回（避免丢 tag / 假修订）；
-- 合成 fixture 已跑通保存回执：`electron/preview-write-fixture.png`；
+- 合成 fixture 已跑通保存回执：`docs/archive/legacy-previews/preview-write-fixture.png`；
 - 真机测试文档已验证一次：`writeSegment` 成功 → 标记可回读 → `confirmSegment` 后状态推进 → 恢复原文成功，标记未残留；
 - 本轮只覆盖“可写、无跟踪修改”的测试段；跟踪修改/只读/锁定/会话过期待补测。
 
@@ -170,7 +170,7 @@ Electron main
   - 能启动；
   - 能拉起打包版 sidecar；
   - sidecar ping/version 成功；
-  - workspace 截图成功（`electron/preview-packaged.png`）；
+  - workspace 截图成功（`docs/archive/legacy-previews/preview-packaged.png`）；
 - 分发 zip：`dist/Serapi-0.1.0-win.zip`（约 111MB，未签名，含 `run-serapi.cmd`）；
 - NSIS portable 目标在本机因 NSIS mmap 失败，暂用 zip；签名/安装器后续处理。
 
@@ -235,4 +235,4 @@ npm start -- --no-sandbox
 node tests/host-contract.test.js
 ```
 
-截图：`electron/preview-electron.png`
+截图：`docs/archive/legacy-previews/preview-electron.png`

@@ -49,7 +49,7 @@
 - 查询优先级：个人库 > 配置的 ja-zh > ja-ja > zh-ja > 日英兜底；**不包含 TB**。
 - 词典格式支持 StarDict `.ifo/.idx/.dict` 和 `.dict.dz`（不支持压缩 idx、不支持 MDict）；安装器可选组件装到程序目录 `dictionaries/`，便携版需手动指定路径。
 - Jitendex（`.mdx/.mdd`）未内置；需要 MDict 支持时另行实现。
-- 内置 Wiktionary 词典为 CC BY-SA 4.0，声明见 `dictionaries/THIRD_PARTY_NOTICES.md`。
+- 内置 Wiktionary 词典为 CC BY-SA 4.0，声明见 `docs/THIRD_PARTY_DICTIONARIES.md`。
 - 个人库以 JSON 为编辑源，入库/修改后编译为 StarDict 三件套；例句只保存用户主动填写的短句。
 - 日语活用还原覆盖常见形（た/て/ます/ない/れる/られる/せる/させる/ば/よう 等），不保证 Yomitan 全规则。
 - 繁简转换内置常用字表，只用于释义展示；查询词不做 OpenCC 转换。

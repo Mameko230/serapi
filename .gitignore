@@ -34,3 +34,7 @@ design/promo/raw/
 .smoke-pkg-data/
 .smoke-appdata/
 .smoke-localappdata/
+
+# Local third-party agent skills (not part of the app)
+.agents/
+.preview-layouts/

@@ -628,7 +628,7 @@ SHA256 1A9199BC4B1E82AEAE8E2E9B14DE40177AE4791DE938A017728CF9D9F2F664D0
 
 - **预览附加信息接入段信息**：从 memoQ 预览 HTML 的 `tr.other` 解析每行注释/上下文/条件/字数限制等，按 `data-labIdx` 映射到 memoQ 行号，在段信息面板新增“预览信息（只读）”；支持 `話者`/`送信者` 作为角色来源。
 - **预览字数限制自动应用**：读到 `字数限制/长度限制` 后按行缓存，切到该行自动设为整段译文上限；状态栏显示 `共 X/上限 N`，超限行红色标记，并接入 Serapi 实时 QA 行长规则。
-- **内置日语词典（安装器可选组件）**：安装器新增“日语词典（约 42 MB，可选）”组件，包含 Wiktionary 日语-日语、日语-汉语、汉语-日语三本 StarDict 词典；便携版不带词典。程序自动探测安装目录 `dictionaries/`，支持 `.dict.dz` 压缩 StarDict。词典声明见 `dictionaries/THIRD_PARTY_NOTICES.md`。
+- **内置日语词典（安装器可选组件）**：安装器新增“日语词典（约 42 MB，可选）”组件，包含 Wiktionary 日语-日语、日语-汉语、汉语-日语三本 StarDict 词典；便携版不带词典。程序自动探测安装目录 `dictionaries/`，支持 `.dict.dz` 压缩 StarDict。词典声明见 `docs/THIRD_PARTY_DICTIONARIES.md`。
 
 ### 优化
 

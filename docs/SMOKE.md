@@ -102,7 +102,7 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 3. 删除成功后命中列表立即移除该条，并强制刷新行缓存后重新拉取；切段时旧段命中应立刻清空，不得残留。
 4. 译文编辑区 `↑/↓` 只在编辑框内部行之间移动，不切段；段首/段尾无相邻行时不动。
 5. 更多菜单打开设置后的高亮持续到关闭设置，不自动消退。
-6. TM 原文差异/UI 质感方案先看 `docs/preview_tm_diff_ui.png`，确认后再改视觉。
+6. TM 原文差异/UI 质感方案先看 `docs/archive/legacy-previews/preview_tm_diff_ui.png`，确认后再改视觉。
 
 
 ## E15 登录恢复 / 安静卡片（2026-11-29）
@@ -132,7 +132,7 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
    —— 用配置里的服务器跑一次：期望 `VERDICT: ready`、退出码 0；输出不得出现真实 URL。
 2. 故意错端口：`... -Url http://127.0.0.1:65500/memoqweb`
    —— 期望 `engine load failed: -102`、退出码 2，并且欢迎页显示「服务器拒绝连接」，不是白屏。
-   对照截图：`electron/preview-navfail.png`（假地址，非真实服务器）。
+   对照截图：`docs/archive/legacy-previews/preview-navfail.png`（假地址，非真实服务器）。
 3. 错误域名：`... -Url https://no-such-host.invalid/memoqweb`
    —— 期望 `-105` + 「域名解析失败」。
 4. 自签/内网 CA 服务器（有则测）：期望 `-202` + 「证书不受信任」；**未触发记 `☐`**。
@@ -1367,13 +1367,15 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 3. 浮窗位置以标点为锚点固定，不跟随鼠标漂移；移向浮窗按钮时保持可点击；
 4. 上下移动或滚动后旧浮窗隐藏，不覆盖其他行。
 
-## E89 词典随包与个人库补迁（2026-11-30）
+## E89 词典边界与个人库补迁（2026-11-30，2.2.0 起不随包）
 
-1. portable 解压目录和 NSIS 安装目录都应存在 `resources/sidecar/dictionaries/ja-zh/ja-zh.ifo`、`ja-ja.ifo`、`zh-ja.ifo`；
-2. 断网启动后查常用日语词，应命中 `ja-zh`/`ja-ja`，不再显示空结果；
+> 2.2.0 起 Setup 不再包含 `resources/sidecar/dictionaries`；原“词典随包”步骤已废止。
+
+1. 2.2.1 安装目录**不应存在** `resources/sidecar/dictionaries/ja-zh/ja-zh.ifo`、`ja-ja.ifo`、`zh-ja.ifo`；
+2. 没有用户词典时，查外部词应返回空/个人库结果，不崩溃；把词典放到 `%USERPROFILE%\.serapi\dictionaries\<词典名>\` 后，重启应命中该词典；
 3. 旧 `.memodesk/assets/personal.json`/`personal/` 在 `.serapi/assets` 已存在时也会补迁一次，且不覆盖新配置；
 4. 旧配置 personal 指向 `.memodesk` 时仍能查询个人词库；
-5. `dictionary.info` 的 `exists/ready` 为 true；缺失时提示具体路径。
+5. `dictionary.info` 的 `exists/ready` 与用户词典目录一致；缺失时提示具体路径。
 
 ## E88 相似句组与模板采用（2026-11-30）
 
