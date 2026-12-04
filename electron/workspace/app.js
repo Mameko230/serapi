@@ -3241,6 +3241,12 @@ function reconcilePunctuationOverlay(overlay, items) {
 function renderPunctuationView() {
   const pane = document.querySelector("#codePane");
   if (!pane) return;
+  // A segment switch paints a provisional editor before readSegment returns,
+  // then replaces the DOM with the authoritative detail. Painting highlights
+  // on the provisional nodes and again on the replacement looks like a flash;
+  // wait for the detail render, which schedules the single real pass.
+  const activeSeg = segments[state.current];
+  if (activeSeg && activeSeg._detailLoading) return;
   const canHighlight = typeof CSS !== "undefined" && CSS.highlights && typeof Highlight !== "undefined";
   const nodes = punctNodes();
   const fullRanges = [];
