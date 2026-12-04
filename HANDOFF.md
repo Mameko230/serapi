@@ -17,6 +17,8 @@
 ## 2026-12-04 2.2.2 当前状态
 
 - Release/tag：`v2.2.2`（Windows Setup-only，latest）。
+- Setup：`Serapi-Setup-2.2.2.exe`，`130,783,364 bytes`，SHA256 `1BEFF00529213B0218483701F9CD9F49BC43182362EEF849EBD5E17C3955C599`。
+- Release：<https://github.com/Mameko230/serapi/releases/tag/v2.2.2>；body 保留机器可读 `installer:` 行。
 - 本版包含：脚本感知字体、段内引号配对/QA 找另一头、Ctrl+Shift+K 精确检索、TM/TB 插入方式、QA 返回恢复文档、切换文档跳转修复、F9 方向键修复。
 - 真机待验：E170–E176；本 patch 未覆盖全部 N1–N29。
 - 后续独立任务：issue #17（XLSX/CSV/ZIP 双语资产导入）。

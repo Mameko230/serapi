@@ -53,6 +53,8 @@ Windows x64 正式 Release。macOS 本轮暂停，不包含 macOS 包。
 ## 安装包
 
 - Windows Setup：`Serapi-Setup-2.2.2.exe`
-- 文件大小与 SHA256 以 Release 页面的 `CI artifact checksums` 为准。
+- 文件大小：`130,783,364 bytes`
+- SHA256：`1BEFF00529213B0218483701F9CD9F49BC43182362EEF849EBD5E17C3955C599`
+- Release：<https://github.com/Mameko230/serapi/releases/tag/v2.2.2>
 
 以上为 tag `v2.2.2` 触发的 Windows workflow 最终产物。
