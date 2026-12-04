@@ -787,8 +787,10 @@ assert.ok(!html.includes('PyQt6') && !html.includes('Workspace prototype')
   && !html.includes('Web workspace · Electron') && !html.includes('设置写入本地 app.json'),
   'user-facing workspace copy has no developer/PyQt/runtime strings');
 assert.ok(app.includes('b-target-line') && app.includes('target-gap')
-  && app.includes('if (!hasTarget) classes.push("source-only")'),
-  'target line numbers stop at the real target line count while source-only rows remain');
+  && app.includes('if (!hasTarget) classes.push("source-only")')
+  && css.includes('b-target-line-numbers')
+  && css.includes('.b-source-stack .target-line-no { visibility: hidden; }'),
+  'target rows own independent numbers, including newline-tag rows');
 assert.ok(!css.includes('--tag-chip-bg') && !css.includes('--tag-chip-border')
   && css.includes('.code-row.current .tag-pill { filter: saturate(1.08) brightness(.94); }')
   && css.includes('body.dark .tag-pill { color: #f0e8dc; background: transparent;')

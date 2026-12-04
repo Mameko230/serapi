@@ -59,6 +59,8 @@ source / target / line-number 每行高度完全一致
 - target line blocks 按 source row 高度同步；
 - 跨 target line 选择、删除（保 line block）、箭头跨行已接；
 - 跨行删除支持 Ctrl+Z 一步撤销（恢复 targets 文本、runs 和 Tag）；
+- target 行号由 target line block 数量独立生成，换行 Tag 增加 target 行时显示 03、04…，不再停在 source 行数；
+- F9 直接在当前 target line 的 Range 插入，不再依赖 execCommand 的边界行为；
 - 跨段边界仍走 `adjacentVisibleSegment`。
 
 已知未完成：
