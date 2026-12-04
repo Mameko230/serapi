@@ -546,7 +546,9 @@ assert.ok(!html.includes('paneSelectionBar') && !app.includes('updatePaneSelecti
   'the selection bar is removed; toolbar and pane clicks preserve both pane selections');
 assert.ok(app.includes('function insertTargetLineBreak') && app.includes('lineRuns.splice') && app.includes('focusTargetLine'), 'Enter splits a target line into a new editor row');
 assert.ok(app.includes('function mergeTargetLineIntoPrevious') && app.includes('event.key !== "Backspace"'), 'Backspace at a line start merges into the previous line');
-assert.ok(app.includes('source-only') && app.includes('code-row:not(.source-only)'), 'source-only alignment rows never create trailing target newline tags');
+assert.ok(app.includes('source-only')
+  && (app.includes('code-row:not(.source-only)') || app.includes('b-target-line')),
+  'source-only alignment rows never create trailing target newline tags');
 assert.ok(app.includes('requestAnimationFrame(updateSplitHandle)') && app.includes('ResizeObserver'), 'editor splitter follows content/layout changes');
 assert.ok(app.includes('languageName(srcLang)') && app.includes('col-label.source'), 'source/target language labels follow page metadata');
 assert.ok(app.includes('Plain selection/auto-advance must never focus') && app.includes('detail = await readDetail();'), 'selecting/auto-advancing reads rows before any Engine activation');
@@ -780,7 +782,7 @@ assert.ok(app.includes('viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 
 assert.ok(!html.includes('PyQt6') && !html.includes('Workspace prototype')
   && !html.includes('Web workspace · Electron') && !html.includes('设置写入本地 app.json'),
   'user-facing workspace copy has no developer/PyQt/runtime strings');
-assert.ok(app.includes('const targetCells = hasTarget') && app.includes('target-gap')
+assert.ok(app.includes('b-target-line') && app.includes('target-gap')
   && app.includes('if (!hasTarget) classes.push("source-only")'),
   'target line numbers stop at the real target line count while source-only rows remain');
 assert.ok(!css.includes('--tag-chip-bg') && !css.includes('--tag-chip-border')

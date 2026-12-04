@@ -1,6 +1,6 @@
 # 跨行选择 B · 行高同步预览
 
-状态：**路线 B 原型已跑通，未接主编辑器**（2026-12-04，分支 `feat/cross-line-selection-b`）。
+状态：**路线 B 已接入 dev 分支，待真机冒烟**（2026-12-04，分支 `feat/cross-line-selection-b`；不并入 main）。
 
 ## 预览
 
@@ -49,6 +49,22 @@ source / target / line-number 每行高度完全一致
 ```
 
 所以真实实现不能依赖原生 delete 保结构，必须做 **line-preserving delete**：保留 `data-line` 行块，只清除选区内容；原型已经用这种方式验证通过。
+
+## dev 接入状态
+
+已接入当前分支的 workspace 编辑器：
+
+- target 列一个 contenteditable；
+- source rows / line numbers 保持只读网格；
+- target line blocks 按 source row 高度同步；
+- 跨 target line 选择、删除（保 line block）、箭头跨行已接；
+- 跨段边界仍走 `adjacentVisibleSegment`。
+
+已知未完成：
+
+- 富文本 copy/paste 的 Tag canonicalization 尚未接；
+- 真实 memoQ 的鼠标拖选、滚动、F9/Enter/Backspace 仍需冒烟；
+- 不进入 `main`，不随正式版发布。
 
 ## 待验证
 

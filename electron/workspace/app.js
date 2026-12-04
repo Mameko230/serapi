@@ -1535,8 +1535,7 @@ function draftKey(seg) {
 }
 
 function draftLinesFromDom() {
-  return Array.from(document.querySelectorAll("#codePane .code-row:not(.source-only) .target-text"))
-    .map((el) => String(el.textContent || ""));
+  return targetEditorLines().map((el) => String(el.textContent || ""));
 }
 
 function saveDraft(seg, lines, tokens) {
@@ -2516,7 +2515,7 @@ function revealCodeRow(row) {
 }
 
 function focusTargetLine(lineIndex, atStart = true) {
-  const target = document.querySelector(`#codePane .code-row[data-line="${lineIndex}"] .target-text`);
+  const target = document.querySelector(`#codePane .b-target-line[data-line="${lineIndex}"]`);
   if (!target) return false;
   target.focus({ preventScroll: true });
   const range = document.createRange();
@@ -2546,7 +2545,7 @@ function insertTargetLineBreak(target) {
   if (!target) return;
   target.focus();
   const seg = segments[state.current];
-  const row = target.closest("#codePane .code-row");
+  const row = target.closest("#codePane .code-row") || target.closest(".b-target-line");
   if (!seg || !row) return;
   const lineIndex = Math.max(0, Number(row.dataset.line) || 0);
   const sel = window.getSelection();
@@ -2628,7 +2627,7 @@ function targetLineTokens(lineEl) {
 }
 
 function buildTargetTokensFromDom() {
-  const lines = Array.from(document.querySelectorAll("#codePane .code-row:not(.source-only) .target-text"));
+  const lines = targetEditorLines();
   const tokens = [];
   lines.forEach((line, i) => {
     if (i) tokens.push({ t: "newline" });
@@ -2744,7 +2743,7 @@ async function insertNextTag() {
     sel.removeAllRanges();
     sel.addRange(caret);
     savedTargetRange = caret.cloneRange();
-    markTargetLine(target.closest(".code-row"));
+    markTargetLine(target.closest(".b-target-line") || target);
     requestAnimationFrame(() => revealCodeRow(target.closest(".code-row")));
   }
   seg.tgtLines = draftLinesFromDom();
@@ -2768,6 +2767,7 @@ function codeRows(seg, qaLine = -1) {
   const tgtLineCount = Math.max(1, tgtLineRuns.length);
   const count = Math.max(1, srcLineRuns.length, tgtLineCount);
   const rows = [];
+  const targets = [];
   for (let i = 0; i < count; i++) {
     const classes = ["code-row"];
     if (i === state.currentLine) classes.push("current");
@@ -2776,19 +2776,55 @@ function codeRows(seg, qaLine = -1) {
     if (!hasTarget) classes.push("source-only");
     const srcRuns = srcLineRuns[i] || [];
     const tgtRuns = hasTarget ? (tgtLineRuns[i] || []) : [];
-    const targetCells = hasTarget
-      ? `<div class="line-no">${String(i + 1).padStart(2, "0")}</div>
-      <div class="line-text target-text" contenteditable="true" spellcheck="false">${renderRuns(tgtRuns, tgtPairInfo, "target")}</div>`
-      : '<div class="line-no target-gap" aria-hidden="true"></div><div class="line-text target-gap" aria-hidden="true"></div>';
     rows.push(`<div class="${classes.join(" ")}" data-line="${i}">
       <div class="line-no">${String(i + 1).padStart(2, "0")}</div>
       <div class="line-text source-text">${renderRuns(srcRuns, srcPairInfo, "source")}</div>
       <div class="row-divider"></div>
-      ${targetCells}
+      <div class="line-no target-line-no">${String(i + 1).padStart(2, "0")}</div>
+      <div class="line-text target-gap" data-target-gap aria-hidden="true"></div>
       <span class="line-limit" data-line="${i}" aria-hidden="true"></span>
     </div>`);
+    if (hasTarget) {
+      targets.push(`<div class="line-text target-text target-line b-target-line${i === state.currentLine ? " current" : ""}${i === qaLine ? " qa-row" : ""}" data-line="${i}" spellcheck="false">${renderRuns(tgtRuns, tgtPairInfo, "target")}</div>`);
+    }
   }
-  return rows.join("");
+  // Route B: one target contenteditable for the whole segment. Source rows and
+  // target line numbers stay in the read-only grid; the editor overlay supplies
+  // the target text column and lets a native selection cross line blocks.
+  const targetEditor = `<div class="target-editor b-target-editor" id="targetEditor" contenteditable="true" spellcheck="false" aria-label="译文编辑区">${targets.join("")}</div>`;
+  return `<div class="b-source-stack">${rows.join("")}</div>${targetEditor}`;
+}
+
+function targetEditorLines() {
+  return Array.from(document.querySelectorAll("#codePane .b-target-editor .target-text"));
+}
+
+function syncTargetEditorLayout() {
+  const pane = document.querySelector("#codePane");
+  const editor = document.querySelector("#codePane .b-target-editor");
+  if (!pane || !editor) return;
+  const gaps = Array.from(pane.querySelectorAll(".target-gap[data-target-gap]"));
+  const rows = Array.from(pane.querySelectorAll(".code-row"));
+  const lines = targetEditorLines();
+  if (!gaps.length || !lines.length) return;
+  const paneRect = pane.getBoundingClientRect();
+  const first = gaps[0].getBoundingClientRect();
+  editor.style.left = `${Math.round(first.left - paneRect.left + pane.scrollLeft)}px`;
+  editor.style.top = `${Math.round(first.top - paneRect.top + pane.scrollTop)}px`;
+  editor.style.width = `${Math.round(first.width)}px`;
+  // Measure natural heights before assigning shared heights; otherwise a
+  // previously forced height feeds back into the next measurement.
+  rows.forEach((row) => { row.style.height = "auto"; });
+  lines.forEach((line) => { line.style.height = "auto"; });
+  rows.forEach((row, index) => {
+    const line = lines[index];
+    if (!line) return;
+    const h = Math.max(36, Math.round(Math.max(row.getBoundingClientRect().height,
+      line.getBoundingClientRect().height)));
+    row.style.height = h + "px";
+    line.style.height = h + "px";
+  });
+  editor.style.height = `${lines.reduce((sum, line) => sum + line.getBoundingClientRect().height, 0)}px`;
 }
 
 document.addEventListener("click", (event) => {
@@ -3611,16 +3647,20 @@ function renderEditor(seg) {
     && segments[state.current] === seg && previousEditorKey === String(seg.key)
     && selectionBefore && selectionBefore.isCollapsed);
   const preserveLine = preserveCaret
-    ? Math.max(0, Number(activeBefore.closest(".code-row")?.dataset.line) || 0) : 0;
+    ? Math.max(0, Number(activeBefore.dataset.line) || 0) : 0;
   const preserveOffset = preserveCaret ? caretTextOffset(activeBefore) : 0;
   $("#editorRow").textContent = "第 " + seg.no + " 段";
   $("#editorKey").textContent = seg.key;
   const limitSnapshot = computeLimitSnapshot(seg);
   const qaLine = qaFocus && Number(qaFocus.no) === Number(seg.no) ? Number(qaFocus.line) : -1;
   $("#codePane").innerHTML = codeRows(seg, qaLine);
+  syncTargetEditorLayout();
+  requestAnimationFrame(syncTargetEditorLayout);
   applyLimitSnapshot(seg, limitSnapshot);
   applyQaFocus();
-  $$("#codePane .target-text").forEach((el) => el.addEventListener("input", (event) => {
+  const onTargetInput = (event, fallbackLine) => {
+    const el = targetElementOf(event.target) || fallbackLine || targetEditorLines()[state.currentLine];
+    if (!el) return;
     const __perfT0 = PERF_ON ? performance.now() : 0;
     document.body.classList.remove("target-select-all");
     qaFocus = null;
@@ -3631,25 +3671,12 @@ function renderEditor(seg) {
     seg._dirty = true;
     seg._userEdited = true;
     seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-    const row = el.closest(".code-row");
-    const rowIndex = row ? Number(row.dataset.line) : 0;
-    if (row && row.classList.contains("source-only")) {
-      let lineRuns = runsFor(seg, "tgt");
-      if (!Array.isArray(lineRuns) || !lineRuns.length) lineRuns = [[]];
-      lineRuns = lineRuns.slice();
-      let textLines = Array.isArray(seg.tgtLines) ? seg.tgtLines.slice() : [];
-      while (lineRuns.length <= rowIndex) lineRuns.push([]);
-      while (textLines.length <= rowIndex) textLines.push("");
-      selRowsUpTo(rowIndex).forEach((r) => r.classList.remove("source-only"));
-      lineRuns[rowIndex] = targetLineTokens(el);
-      seg.tgtRuns = lineRuns;
-      seg.tgtLines = textLines;
-    }
-    // Keep the model in sync with all target cells, not only the edited one.
-    const targetRows = Array.from(document.querySelectorAll("#codePane .code-row:not(.source-only)"));
-    seg.tgtRuns = targetRows.map((r) => targetLineTokens(r.querySelector(".target-text")));
+    // Keep the model in sync with all target line blocks, not only the edited one.
+    const targetRows = targetEditorLines();
+    seg.tgtRuns = targetRows.map((line) => targetLineTokens(line));
     seg.tgtLines = draftLinesFromDom();
     seg.tgt = seg.tgtLines.join(" ");
+    syncTargetEditorLayout();
     applyLimitSnapshot(seg, computeLimitSnapshot(seg));
     schedulePunctuationView();
     if (!(event && event.isComposing)) {
@@ -3662,13 +3689,19 @@ function renderEditor(seg) {
     if (!(event && event.isComposing)) scheduleHitsRefresh(seg, "edit", 700);
     if (PERF_ON) perfAdd("input", performance.now() - __perfT0,
       { lines: targetRows.length, composing: !!(event && event.isComposing) });
-  }));
-  $$("#codePane .code-row").forEach((row) => {
-    row.addEventListener("click", () => {
-      state.currentLine = Number(row.dataset.line);
-      $$("#codePane .code-row.current").forEach((r) => r.classList.remove("current"));
-      row.classList.add("current");
+  };
+  $$("#codePane .target-text").forEach((el) => el.addEventListener("input", (event) => onTargetInput(event, el)));
+  const targetInputHost = document.querySelector("#codePane .b-target-editor");
+  if (targetInputHost) {
+    targetInputHost.addEventListener("input", (event) => {
+      if (!targetElementOf(event.target)) onTargetInput(event);
     });
+  }
+  $$("#codePane .code-row").forEach((row) => {
+    row.addEventListener("click", () => markTargetLine(row));
+  });
+  $$("#codePane .b-target-line").forEach((line) => {
+    line.addEventListener("click", () => markTargetLine(line));
   });
   $("#targetState").textContent = statusLabel(seg.status);
   renderSegmentInfoExtras();
@@ -3681,7 +3714,7 @@ function renderEditor(seg) {
   if (preserveCaret) {
     requestAnimationFrame(() => {
       if (segments[state.current] !== seg) return;
-      const target = document.querySelector(`#codePane .code-row[data-line="${preserveLine}"] .target-text`);
+      const target = document.querySelector(`#codePane .b-target-line[data-line="${preserveLine}"]`);
       if (target) placeCaretInTarget(target, preserveOffset);
     });
   }
@@ -3690,11 +3723,7 @@ function renderEditor(seg) {
     requestAnimationFrame(() => {
       const live = segments[state.current];
       if (!live || String(live.key) !== String(seg.key)) return;
-      // Source-only scaffold rows can trail the target rows. Focusing the
-      // last DOM row then targets a cell that does not exist, so ArrowUp into
-      // a segment appears to do nothing. Use the last editable target line.
-      const targetRows = Array.from(document.querySelectorAll("#codePane .code-row"))
-        .filter((row) => !row.classList.contains("source-only") && row.querySelector(".target-text"));
+      const targetRows = targetEditorLines();
       const firstLine = targetRows.length ? Number(targetRows[0].dataset.line) || 0 : 0;
       const lastLine = targetRows.length
         ? Number(targetRows[targetRows.length - 1].dataset.line) || 0 : 0;
@@ -4809,7 +4838,7 @@ function targetElementOf(node) {
 }
 
 function targetTextElements() {
-  return Array.from(document.querySelectorAll("#codePane .code-row:not(.source-only) .target-text"));
+  return targetEditorLines();
 }
 
 function selectAllTargetText() {
@@ -4872,14 +4901,21 @@ function clearAllTargetText() {
 
 function markTargetLine(rowEl) {
   if (!rowEl) return;
-  // Selectionchange fires on every caret move. Re-adding the same .current
-  // class forced a style/repaint pass and made arrow navigation look like a
-  // flash, so only touch the DOM when the active row actually changes.
-  if (!rowEl.classList.contains("current")) {
+  const line = Math.max(0, Number(rowEl.dataset.line) || 0);
+  // only touch the DOM when the active row actually changes
+  // Route B has a source row and a target line block per data-line; keep both
+  // current markers in sync without forcing a repaint when nothing changes.
+  const sourceRow = document.querySelector(`#codePane .code-row[data-line="${line}"]`);
+  const targetLine = document.querySelector(`#codePane .b-target-line[data-line="${line}"]`);
+  if (sourceRow && !sourceRow.classList.contains("current")) {
     $$("#codePane .code-row.current").forEach((row) => row.classList.remove("current"));
-    rowEl.classList.add("current");
+    sourceRow.classList.add("current");
   }
-  state.currentLine = Math.max(0, Number(rowEl.dataset.line) || 0);
+  if (targetLine && !targetLine.classList.contains("current")) {
+    $$("#codePane .b-target-line.current").forEach((item) => item.classList.remove("current"));
+    targetLine.classList.add("current");
+  }
+  state.currentLine = line;
 }
 
 function rememberTargetSelection() {
@@ -4889,7 +4925,7 @@ function rememberTargetSelection() {
   const target = targetElementOf(range.startContainer);
   if (!target) return;
   savedTargetRange = range.cloneRange();
-  markTargetLine(target.closest(".code-row"));
+  markTargetLine(target.closest(".b-target-line") || target);
 }
 
 document.addEventListener("selectionchange", () => {
@@ -4925,7 +4961,7 @@ function activeTargetText() {
   }
   const savedTarget = targetElementForRange(savedTargetRange);
   if (savedTarget && savedTarget.isConnected) return savedTarget;
-  return document.querySelector("#codePane .code-row.current .target-text")
+  return document.querySelector(`#codePane .b-target-line[data-line="${state.currentLine}"]`)
     || document.querySelector("#codePane .target-text");
 }
 
@@ -6011,7 +6047,7 @@ function clearQaFocusHighlight() {
     }
   } catch (_) {}
   document.body.classList.remove("qa-focus-mode");
-  document.querySelectorAll("#codePane .code-row.qa-focus, #codePane .code-row.qa-row").forEach((row) => {
+  document.querySelectorAll("#codePane .code-row.qa-focus, #codePane .code-row.qa-row, #codePane .b-target-line.qa-focus, #codePane .b-target-line.qa-row").forEach((row) => {
     row.classList.remove("qa-focus", "qa-row");
   });
 }
@@ -6057,7 +6093,8 @@ function applyQaFocus() {
   if (!row) return;
   $$("#codePane .code-row.current").forEach((other) => other.classList.remove("current"));
   row.classList.add("current", "qa-focus");
-  const target = row.querySelector(".target-text");
+  const target = $("#codePane").querySelector(`.b-target-line[data-line="${Number(qaFocus.line)}"]`)
+    || row.querySelector(".target-text");
   const source = row.querySelector(".source-text");
   const side = qaFocus.side === "source" ? "source" : (qaFocus.side === "target" ? "target" : "");
   const primary = side === "source" ? source : target;
@@ -10978,7 +11015,7 @@ function placeCaretInTarget(el, offset) {
   const selection = window.getSelection();
   selection.removeAllRanges();
   selection.addRange(range);
-  markTargetLine(el.closest(".code-row"));
+  markTargetLine(el.closest(".b-target-line") || el);
   savedTargetRange = range.cloneRange();
   const row = el.closest(".code-row");
   requestAnimationFrame(() => revealCodeRow(row));
@@ -11105,7 +11142,7 @@ function caretOffsetAtViewportPoint(target, x, y) {
 }
 
 function focusTargetLineAtX(lineIndex, x, atLastLine) {
-  const target = document.querySelector(`#codePane .code-row[data-line="${lineIndex}"] .target-text`);
+  const target = document.querySelector(`#codePane .b-target-line[data-line="${lineIndex}"]`);
   if (!target) return focusTargetLine(lineIndex, !atLastLine);
   const row = target.closest(".code-row");
   if (row) revealCodeRow(row);
@@ -11159,7 +11196,7 @@ function moveTargetCaret(delta, x) {
 
 function mergeTargetLineIntoPrevious(target) {
   const seg = segments[state.current];
-  const row = target && target.closest("#codePane .code-row");
+  const row = target && (target.closest("#codePane .code-row") || target.closest(".b-target-line"));
   const rowIndex = row ? Number(row.dataset.line) : -1;
   if (!seg || rowIndex <= 0) return false;
   let lineRuns = runsFor(seg, "tgt");
@@ -11188,15 +11225,65 @@ function mergeTargetLineIntoPrevious(target) {
   return true;
 }
 
+function deleteTargetRangePreservingLines(range) {
+  const target = targetElementOf(range.startContainer);
+  const editor = target && target.closest(".b-target-editor");
+  if (!editor) return false;
+  const lineFor = (node) => {
+    const el = node && (node.nodeType === 3 ? node.parentElement : node);
+    return el && el.closest ? el.closest(".b-target-line") : null;
+  };
+  const startLine = lineFor(range.startContainer);
+  const endLine = lineFor(range.endContainer);
+  if (!startLine || !endLine) return false;
+  if (startLine === endLine) {
+    range.deleteContents();
+  } else {
+    const first = document.createRange();
+    first.setStart(range.startContainer, range.startOffset);
+    first.setEnd(startLine, startLine.childNodes.length);
+    first.deleteContents();
+    const lines = targetEditorLines();
+    const startIndex = lines.indexOf(startLine);
+    const endIndex = lines.indexOf(endLine);
+    for (let i = startIndex + 1; i < endIndex; i += 1) {
+      while (lines[i].firstChild) lines[i].removeChild(lines[i].firstChild);
+    }
+    const last = document.createRange();
+    last.setStart(endLine, 0);
+    last.setEnd(range.endContainer, range.endOffset);
+    last.deleteContents();
+  }
+  // Keep a collapsed caret at the deletion point and let the normal input
+  // handler update the target token model.
+  const sel = window.getSelection();
+  const caret = document.createRange();
+  caret.setStart(startLine, 0);
+  caret.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(caret);
+  markTargetLine(startLine);
+  editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+  return true;
+}
+
 document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.isComposing) return;
-  if (event.key !== "Backspace") return;
-  const target = targetElementOf(event.target);
-  if (!target) return;
+  if (event.key !== "Backspace" && event.key !== "Delete") return;
   const sel = window.getSelection && window.getSelection();
-  if (!sel || !sel.rangeCount || !sel.isCollapsed) return;
+  const target = targetElementOf(event.target)
+    || targetElementOf(sel && sel.anchorNode)
+    || targetEditorLines()[state.currentLine];
+  if (!target) return;
+  if (!sel || !sel.rangeCount) return;
+  if (!sel.isCollapsed && target.closest(".b-target-editor")) {
+    event.preventDefault();
+    deleteTargetRangePreservingLines(sel.getRangeAt(0));
+    return;
+  }
+  if (event.key !== "Backspace" || !sel.isCollapsed) return;
   if (caretTextOffset(target) !== 0) return;
-  const row = target.closest("#codePane .code-row");
+  const row = target.closest("#codePane .code-row") || target.closest(".b-target-line");
   if (!row || Number(row.dataset.line) <= 0) return;
   event.preventDefault();
   mergeTargetLineIntoPrevious(target);
@@ -11206,9 +11293,41 @@ document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.isComposing) return;
   if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
   if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-  const target = targetElementOf(event.target);
+  const sel = window.getSelection && window.getSelection();
+  const target = targetElementOf(event.target)
+    || targetElementOf(sel && sel.anchorNode)
+    || targetEditorLines()[state.currentLine];
   if (!target) return;
   const delta = event.key === "ArrowDown" ? 1 : -1;
+  const editor = target.closest(".b-target-editor");
+  if (editor) {
+    const lineEl = target.closest(".b-target-line");
+    const lines = targetEditorLines();
+    const lineNo = lineEl ? Number(lineEl.dataset.line) || 0 : 0;
+    const visual = caretVisualLineInfo(target);
+    if (visual) {
+      if (delta > 0 && visual.line < visual.total - 1) return;
+      if (delta < 0 && visual.line > 0) return;
+    }
+    event.preventDefault();
+    const caretX = caretViewportX();
+    if (delta > 0 && lineNo < lines.length - 1) {
+      focusTargetLineAtX(Number(lines[lineNo + 1].dataset.line) || lineNo + 1, caretX, false);
+      return;
+    }
+    if (delta < 0 && lineNo > 0) {
+      focusTargetLineAtX(Number(lines[lineNo - 1].dataset.line) || lineNo - 1, caretX, true);
+      return;
+    }
+    const next = adjacentVisibleSegment(delta);
+    if (next) {
+      next._focusOnRender = true;
+      next._focusAtLastLine = delta < 0;
+      next._focusX = caretX;
+      selectSegment(next.no, "auto-advance");
+    }
+    return;
+  }
   const visual = caretVisualLineInfo(target);
   // A wrapped editor line has several visual lines. Let the browser move the
   // caret inside this line until it reaches the first/last visual line.
