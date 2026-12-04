@@ -21,6 +21,14 @@
         var tgtPlain = S.plainText(tgtSeg);
         var srcTokens = S.tokens(srcSeg);
         var tgtTokens = S.tokens(tgtSeg);
+        // The row API can expose a hit text that differs from its symbol
+        // payload (the symbols may describe the focused row). Keep the symbols
+        // for insertion/tag planning, but give the detail pane a display-only
+        // token list that matches the hit text.
+        var srcDetailTokens = srcText && srcPlain !== srcText
+          ? [{ t: 'text', v: srcText }] : srcTokens;
+        var tgtDetailTokens = tgtText && tgtPlain !== tgtText
+          ? [{ t: 'text', v: tgtText }] : tgtTokens;
         var hasTags = S.haveTags(srcSeg) || S.haveTags(tgtSeg);
         var planOk = !hasTags || S.tagPlan(sourceTokens, tgtTokens);
         tm.push({
@@ -31,6 +39,7 @@
           srcDisp: srcText, srcDecorated: srcText, tgtDecorated: tgtText,
           srcPlain: srcPlain, tgtPlain: tgtPlain,
           srcTokens: srcTokens, tgtTokens: tgtTokens,
+          srcDetailTokens: srcDetailTokens, tgtDetailTokens: tgtDetailTokens,
           strictTags: hasTags && planOk, tagPlanOk: planOk,
           readOnly: false, tagDefs: [],
         });

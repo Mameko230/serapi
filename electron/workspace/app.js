@@ -5020,11 +5020,15 @@ function hitTokenPreview(tokens, side, fallback) {
 }
 
 function hitSourcePreview(hit) {
-  return hitTokenPreview(hit && hit.srcTokens, "src-hit", hit && hit.src || "");
+  const tokens = (hit && hit.srcDetailTokens && hit.srcDetailTokens.length)
+    ? hit.srcDetailTokens : (hit && hit.srcTokens);
+  return hitTokenPreview(tokens, "src-hit", hit && hit.src || "");
 }
 
 function hitTargetPreview(hit) {
-  return hitTokenPreview(hit && hit.tgtTokens, "tgt-hit", hit && hit.tgt || "");
+  const tokens = (hit && hit.tgtDetailTokens && hit.tgtDetailTokens.length)
+    ? hit.tgtDetailTokens : (hit && hit.tgtTokens);
+  return hitTokenPreview(tokens, "tgt-hit", hit && hit.tgt || "");
 }
 
 function mapHitTokensToSource(seg, tokens) {
