@@ -79,4 +79,17 @@ const nlSymbol = putBody.symbols.find((sym) => sym && sym.name === 'mq:ch');
 assert.ok(nlSymbol, putBody.symbols);
 assert.strictEqual(String(nlSymbol.output), '1', nlSymbol);
 
+const rawRxt = {
+  type: 2, tagType: 1, inlineTagType: 2, name: 'mq:rxt', output: '7',
+  display: { isSpecial: true, text: '${x}' },
+  attributes: [{ type: 1, name: 'val', value: '${x}' }],
+};
+const flatRxtSymbols = viewApi.newTokenSymbols(
+  [{ t: 'tag', name: 'mq:rxt', displayText: '${x}', attributes: rawRxt.attributes }],
+  null,
+  [rawRxt],
+);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(flatRxtSymbols)), [rawRxt],
+  'flat source-tag tokens reuse the canonical source symbol');
+
 console.log('NEWLINE_WRITE_ATTRS_TEST: PASS');

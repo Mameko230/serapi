@@ -2655,8 +2655,10 @@ function tagSignature(token) {
   if (!token) return "";
   if (token.t === "newline" || token.name === "mq:ch") return "newline:mq:ch";
   const attrs = token.attrs && typeof token.attrs === "object" ? token.attrs : {};
+  const displayRaw = attrs.displayText || token.displayText || token.display || token.label || "";
+  const display = typeof displayRaw === "object" ? (displayRaw.text || "") : displayRaw;
   const attrValues = {};
-  const rawAttrs = attrs.attributes;
+  const rawAttrs = attrs.attributes || token.attributes;
   if (Array.isArray(rawAttrs)) {
     for (const item of rawAttrs) if (item && typeof item === "object") attrValues[String(item.name || "")] = String(item.value || "");
   } else if (rawAttrs && typeof rawAttrs === "object") {
@@ -2667,8 +2669,8 @@ function tagSignature(token) {
   }
   return "sig:" + JSON.stringify({
     name: String(attrs.name || token.name || ""),
-    type: String(attrs.type || token.tagType || ""),
-    display: String(attrs.displayText || token.display || ""),
+    type: String(attrs.type || token.tagType || token.type || ""),
+    display: String(display),
     attributes: attrValues,
     kind: String(token.kind || token.tagKind || ""),
   });
@@ -6823,6 +6825,39 @@ function copySourceToTarget() {
   toast("已复制原文，Ctrl+S 保存");
 }
 
+function hydrateTargetTagTokens(tokens, seg) {
+  const sourceTags = [];
+  for (const line of runsFor(seg, "src")) {
+    for (const run of line) {
+      if (run && run.t === "tag" && run.token) sourceTags.push(run.token);
+    }
+  }
+  const displayOf = (token) => {
+    const attrs = token && token.attrs && typeof token.attrs === "object" ? token.attrs : {};
+    const raw = attrs.displayText || token.displayText || token.display || token.label || "";
+    return String(typeof raw === "object" ? (raw.text || "") : raw);
+  };
+  for (const token of Array.isArray(tokens) ? tokens : []) {
+    if (!token || token.t !== "tag") continue;
+    const attrs = token.attrs;
+    if (attrs && attrs.name) continue;
+    const display = displayOf(token);
+    const src = sourceTags.find((candidate) => (
+      String(candidate.name || "") === String(token.name || "")
+      && (!display || displayOf(candidate) === display)
+    ));
+    if (!src) continue;
+    token.raw = src;
+    token.attrs = {
+      name: src.name,
+      type: src.type,
+      displayText: displayOf(src),
+      attributes: Array.isArray(src.attributes) ? src.attributes : [],
+    };
+  }
+  return tokens;
+}
+
 function missingTagAttrs(tokens) {
   for (const token of Array.isArray(tokens) ? tokens : []) {
     if (token && token.t === "tag" && !token.attrs) return token;
@@ -6850,7 +6885,7 @@ async function saveCurrentSegment(confirm) {
   segmentDetailCache.delete(String(seg.key));
   const targetEls = Array.from(document.querySelectorAll("#codePane .target-text"));
   const tgtLines = targetEls.map((el) => String(el.textContent || ""));
-  const tokens = buildTargetTokensFromDom();
+  const tokens = hydrateTargetTagTokens(buildTargetTokensFromDom(), seg);
   if (!tokens.length) tokens.push({ t: "text", v: "" });
   const joined = tgtLines.join(" ");
   // Snapshots/detail can replace the segment object and drop the private

@@ -76,6 +76,7 @@
 | E183 TM 详情原文 | ◐ display-only detail tokens 已接入；真机复现的 25/63 长度错位待复测 |
 | E184 TB/TM 插入隔离 | ◐ TB 固定 caret/selection，TM 才读整句模式；真机待验 |
 | E185 正常引号无底色 | ◐ quote-pair 透明；未配对 amber 保留；真机待验 |
+| E186 Tag 写回 canonical | ◐ flat tag hydrate 已接入；待真机确认第 5 段不再出现 `.rxt` |
 | E133 20%/0% 筛选与圆角 | ◐ 已加筛选 z-index、muted 按钮、编辑器 clip-path/squircle；待真机确认 |
 | E135 玻璃性能 | ◐ 已移除常驻/阅读层 backdrop-filter；待 0%/20% 光标实测 |
 | E136 TM/TB 详情展开 | ◐ 已加 max-height/滚动/展开按钮/底部留白；待真机确认 |

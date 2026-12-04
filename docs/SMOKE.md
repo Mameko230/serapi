@@ -939,6 +939,14 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 4. `punct-strong` 下也不恢复正常引号底色；
 5. 守卫：workspace-contract；结果记录 E185。
 
+## E186 Tag 写回保持 canonical symbol（2026-12-04，待真机）
+
+1. 第 5 段插入源 Tag 后 Ctrl+S / Ctrl+Enter；
+2. engine 目标 Tag 显示与原文同 label，不再是 `.rxt`；
+3. 切回 Serapi 重新读取，Tag display/attrs 保留；
+4. 再插入/确认不产生重复 Tag；
+5. 守卫：`tests/test_newline_write_attrs.js`、workspace-contract；结果记录 E186。
+
 ## E184 TB 插入与 TM 整句模式隔离（2026-12-04，待真机）
 
 1. 设置 TM 插入方式为“覆盖整段”；

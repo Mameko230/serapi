@@ -19,6 +19,7 @@
 | F9 插入 Tag 后光标仍在原位置 | `insertHTML` 插入非编辑 Tag 后浏览器 selection 不自动越过 pill；fallback append 也不移动 caret | 临时包装节点 + 插入后 `setStartAfter` 设 caret；workspace-contract；SMOKE E182 |
 | TM 详情原文显示当前焦点行而非选中命中 | TM list 用 `segments.source.text`，详情用 `symbols`；symbols 可能是当前焦点行 | 生成 display-only `srcDetailTokens/tgtDetailTokens`，详情优先使用；hits/sidecar/workspace contract；SMOKE E183 |
 | TM 设置“覆盖整段”时 TB 插入也覆盖整段 | `insertHit` 的 plain TM/TB 分支共用 `wholeInsertMode()` | TB 固定走 caret/selection 插入，只有 TM 读取整句模式；workspace-contract；SMOKE E184 |
+| 插 Tag 后确认，目标变成裸 `.rxt` | DOM tag token 只有扁平 `displayText/attributes`，bridge 只读 `attrs`，写回创建空 mq:rxt | 写前 hydrate 到 source canonical symbol；bridge sourceTagFor 兼容扁平字段；test_newline_write_attrs + SMOKE E186 |
 
 ## 2026-12-04（issue #13 / #16）
 

@@ -115,7 +115,7 @@
       function sourceTagFor(token) {
         var attrs = token.attrs || {};
         var name = String(attrs.name || token.name || '');
-        var display = attrs.displayText || token.display;
+        var display = attrs.displayText || token.displayText || token.display || token.label;
         if (display && typeof display === 'object') display = display.text;
         var raw = token.raw;
         for (var si = 0; si < (sourceTags || []).length; si++) {

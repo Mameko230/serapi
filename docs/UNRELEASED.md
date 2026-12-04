@@ -27,6 +27,7 @@
 | 待发版 | fix | TM 详情原文固定为选中命中 | 329ba97 | lead | E183 待验 |
 | 待发版 | fix | TB 插入不受 TM 整句模式影响 | d255a20 | lead | E184 待验 |
 | 待发版 | fix | 正常配对引号不再显示底色 | 待提交 | lead | E185 待验 |
+| 待发版 | fix | Tag 写回前补齐 canonical source symbol | 待提交 | lead | E186 待验 |
 
 ## 详细记录
 
@@ -103,6 +104,13 @@
 - 改了什么：`quote-pair` 不再创建可见 range；CSS 高亮改为透明。未配对/类型不匹配的 `quote-boundary`、`quote-error` 仍保留 amber 点与浅背景。
 - 影响：正常引号默认无底色；只有引号配对有问题时才有提醒。
 - 守卫：workspace-contract；SMOKE E185。
+
+### fix: Tag 写回前补齐 canonical source symbol（待提交）
+
+- 改了什么：写回前 `hydrateTargetTagTokens` 把 DOM 中扁平 source tag 字段补成 `attrs/raw`；bridge `sourceTagFor` 同时识别 `displayText/label` 扁平字段，优先复用原文原始 symbol。
+- 影响：F9/插入后的 Tag 不会写成裸 `.rxt`；memoQ 目标保留源 Tag 的 NumID、属性与 display text。
+- 守卫：`tests/test_newline_write_attrs.js`、workspace-contract；SMOKE E186。
+- 待真机：第 5 段插 Tag 后 Ctrl+Enter 确认，engine 目标 Tag 显示与原文一致。
 
 ## 贡献者填写模板
 

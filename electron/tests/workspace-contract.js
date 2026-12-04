@@ -86,6 +86,9 @@ assert.ok(app.includes('f3-mapped') && css.includes('.tag-pill.f3-tag.f3-mapped'
   && app.includes('display === "\\\\n"')
   && app.includes('newlineTags: ["mq:ch", "\\\\n"]'),
   'mapped style tags collapse and literal newline tags are recognized');
+assert.ok(app.includes('function hydrateTargetTagTokens')
+  && app.includes('hydrateTargetTagTokens(buildTargetTokensFromDom(), seg)'),
+  'writeback hydrates flat DOM tag tokens from the current source tags');
 assert.ok(app.includes('function missingTagAttrs')
   && app.includes('function writeFailureText')
   && app.includes('Tag 缺少可写回的元数据')
