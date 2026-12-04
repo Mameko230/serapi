@@ -578,6 +578,9 @@ body.dark .line-text:focus { background: rgba(255,255,255,.06); }
 .dot.error { background: var(--red); }
 .dot.warn { background: var(--amber); }
 .qa-list { display: flex; flex-direction: column; gap: 1px; margin-top: 2px; max-height: 142px; overflow: auto; scrollbar-width: thin; }
+.qa-scope { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 1px 0 4px; color: var(--faint); font: 8px/1.4 var(--font-mono); }
+.qa-scope .text-btn { height: 19px; padding: 0 4px; color: var(--jade); font: 8px/1.2 var(--font-ui); }
+
 .qa-item { display: grid; grid-template-columns: 16px 28px minmax(0, 1fr); gap: 5px; align-items: start; padding: 5px 4px; border-radius: 7px; cursor: pointer; }
 .qa-item:hover { background: var(--row-hover); }
 .qa-icon { width: 14px; height: 14px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 9px; font-weight: 800; margin-top: 2px; }
@@ -2720,3 +2723,27 @@ body.dark .tag-pill.f3-tag.is-pair-active.f3-close { color: #f0e6d9; }
 @media (prefers-reduced-motion: reduce) {
   .tag-pill.f3-tag { transition: none; }
 }
+
+/* Mapped style tags become a thin editable seam; hover/focus reveals the
+   full label so the editor can stay equal to the preview without losing the
+   token. Unmapped tags keep the normal F3-B chip. */
+.tag-pill.f3-tag.f3-mapped {
+  position: relative;
+  width: 3px; min-width: 3px; height: 12px; margin: 0 1px; padding: 0;
+  border: 0; border-radius: 1px; color: transparent; background: var(--tag-accent, var(--f3-underline));
+  box-shadow: none; font-size: 0; overflow: visible; vertical-align: middle;
+}
+.tag-pill.f3-tag.f3-mapped .f3-dot,
+.tag-pill.f3-tag.f3-mapped .f3-depth,
+.tag-pill.f3-tag.f3-mapped .tag-icon { display: none; }
+.tag-pill.f3-tag.f3-mapped::after {
+  content: attr(data-label); position: absolute; left: 50%; bottom: calc(100% + 4px);
+  transform: translateX(-50%); z-index: 6; padding: 2px 5px;
+  border: 1px solid var(--line); border-radius: 4px;
+  color: var(--body); background: var(--panel); box-shadow: var(--shadow);
+  font: 10px/1.3 var(--font-mono); white-space: nowrap; pointer-events: none;
+  opacity: 0; transition: opacity var(--motion-fast) var(--ease-out);
+}
+.tag-pill.f3-tag.f3-mapped:hover::after,
+.tag-pill.f3-tag.f3-mapped:focus-visible::after { opacity: 1; }
+body.dark .tag-pill.f3-tag.f3-mapped::after { background: #242a27; color: #e9e2d7; border-color: #47534c; }

@@ -2,6 +2,13 @@
 
 记录已修复或待修复的 bug、根因类别和守卫位置。守卫必须能在同一类问题再次出现时失败。
 
+## 2026-12-04（issue #13 / #16）
+
+| bug | 根因类别 | 守卫 |
+|---|---|---|
+| 个人词库导入 XLSX/ZIP 时直接显示 `Unexpected token 'P'` | 入口只检查选择器，读取后直接 `JSON.parse`，没有格式前置校验和可操作提示 | `electron/tests/workspace-contract.js`、SMOKE E165 |
+| 带 Tag 句段写回失败只显示 `unknown`，确认流程提前退出 | 行快照缺 Tag `attrs` 时 `writeSegment` 拒绝；工作区没有写回前预检，未知错误被归一化 | `electron/tests/workspace-contract.js`（预检/文案单测）、SMOKE E168；P0-09 |
+
 ## F9 从行快照插入正则标签
 
 | bug | 根因类别 | 守卫 |

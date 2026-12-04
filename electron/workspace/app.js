@@ -341,7 +341,7 @@ let termDeletePending = null;
 
 const TAG_RULES_KEY = "serapi:tagRules";
 const TAG_RULE_DEFAULTS = {
-  newlineTags: ["mq:ch"], colorTags: [], boldTags: [], italicTags: [],
+  newlineTags: ["mq:ch", "\\n"], colorTags: [], boldTags: [], italicTags: [],
   underlineTags: [], placeholderTags: [], hiddenTags: [],
 };
 
@@ -356,6 +356,12 @@ function loadTagRules() {
     for (const key of Object.keys(out)) {
       if (Array.isArray(raw[key])) out[key] = raw[key];
     }
+    // Old saved rule sets predate the literal-newline tag. Keep the built-in
+    // recognition even when localStorage already has a newlineTags array.
+    if (!out.newlineTags.some((entry) => {
+      const value = typeof entry === "string" ? entry : entry && entry.pattern;
+      return normalizeRuleText(value) === "\\n";
+    })) out.newlineTags.push("\\n");
     return out;
   } catch (_) { return defaultTagRules(); }
 }
@@ -390,7 +396,8 @@ function findRuleEntry(key, name, display) {
 }
 
 function isNewlineTag(name, display) {
-  if (name === "mq:ch" || display === "br") return true;
+  if (name === "mq:ch" || name === "\\n" || name === "\n"
+      || display === "br" || display === "\\n" || display === "\n") return true;
   return !!findRuleEntry("newlineTags", name, display);
 }
 
@@ -2120,12 +2127,29 @@ function tokensToRuns(tokens) {
 
 function runsFor(seg, side) {
   const runs = side === "src" ? seg.srcRuns : seg.tgtRuns;
+  let lines;
   if (Array.isArray(runs)) {
-    if (window.SerapiRuns) return window.SerapiRuns.toLines(runs);
-    return [runs];
+    lines = window.SerapiRuns ? window.SerapiRuns.toLines(runs) : [runs];
+  } else {
+    const textLines = side === "src" ? (seg.srcLines || []) : (seg.tgtLines || []);
+    lines = textLines.map((line) => (line ? [{ t: "text", v: String(line) }] : []));
   }
-  const lines = side === "src" ? (seg.srcLines || []) : (seg.tgtLines || []);
-  return lines.map((line) => (line ? [{ t: "text", v: String(line) }] : []));
+  // A real project newline can arrive as a tag whose display/name is `\n`.
+  // Normalize it into the same line structure as mq:ch so the editor equals
+  // the preview and no pill is rendered in the middle of a line.
+  const out = [[]];
+  for (let i = 0; i < lines.length; i += 1) {
+    for (const run of lines[i] || []) {
+      if (run && run.t === "tag"
+          && tagRuleFor(run.token || { t: "tag", name: run.name, display: run.label }).kind === "newline") {
+        out.push([]);
+        continue;
+      }
+      out[out.length - 1].push(run);
+    }
+    if (i < lines.length - 1) out.push([]);
+  }
+  return out.length ? out : [[]];
 }
 
 // One read-only projection for every consumer that needs visual lines:
@@ -2318,7 +2342,8 @@ function renderTagPill(run, rule, pairInfo, focusable) {
     : "";
   const classes = ["tag-pill", "f3-tag", tagPillClass(run, r)];
   if (info.close) classes.push("f3-close");
-  return `<span class="${classes.join(" ")}"${style} contenteditable="false"${focusable ? ' tabindex="0"' : ""} title="${esc(displayLabel)}" data-token="${esc(token)}" data-pair-id="${esc(info.id || "")}" data-tag-depth="${depth}"><span class="f3-dot" aria-hidden="true"></span>${depthHtml}${content}</span>`;
+  if (["color", "bold", "italic", "underline"].includes(r.kind)) classes.push("f3-mapped");
+  return `<span class="${classes.join(" ")}"${style} contenteditable="false"${focusable ? ' tabindex="0"' : ""} title="${esc(displayLabel)}" data-label="${esc(displayLabel)}" data-token="${esc(token)}" data-pair-id="${esc(info.id || "")}" data-tag-depth="${depth}"><span class="f3-dot" aria-hidden="true"></span>${depthHtml}${content}</span>`;
 }
 
 let f3PairHoverBound = false;
@@ -6143,6 +6168,22 @@ function copySourceToTarget() {
   toast("已复制原文，Ctrl+S 保存");
 }
 
+function missingTagAttrs(tokens) {
+  for (const token of Array.isArray(tokens) ? tokens : []) {
+    if (token && token.t === "tag" && !token.attrs) return token;
+  }
+  return null;
+}
+
+function writeFailureText(failure) {
+  const raw = String(failure && (failure.err || failure.error || failure.detail || failure.raw || failure.message || failure.code) || "").trim();
+  if (!raw) return "服务端未返回原因";
+  if (/缺少\s*attrs|tag.*attrs|attrs.*tag/i.test(raw)) {
+    return "Tag 缺少可写回的元数据，请等段详情加载后重试";
+  }
+  return raw.slice(0, 180);
+}
+
 async function saveCurrentSegment(confirm) {
   if (workspaceSource !== "engine-listRows") {
     toast("当前是合成快照，不能写回 memoQ");
@@ -6204,13 +6245,23 @@ async function saveCurrentSegment(confirm) {
       return;
     }
     if (shouldWrite) {
+      // A row snapshot can still lose tag attrs when segment detail is absent.
+      // Engine cannot reconstruct such a tag; stop before the write and keep
+      // the draft instead of showing an opaque "unknown" failure.
+      if (missingTagAttrs(tokens)) {
+        toast("写回译文失败：Tag 缺少可写回的元数据，请等段详情加载后重试（草稿已保留）");
+        $("#statusNote").textContent = "写回未发送 · Tag 元数据不完整 · 草稿已保留";
+        return;
+      }
       // P0-01: write by the selected rowId. If the Engine view is stale or
       // unmounted, bridge/segment_api fetches just that row and uses a direct
       // PUT; it never writes the active view or polls/scrolls Engine.
       const write = await host.invokeEngineApi("writeSegment", [tokens, seg.key]);
       if (!write || !write.ok || !write.value || !write.value.ok) {
         const failure = write && (write.value && write.value.err || write.error);
-        toast(i18nText("workspace.toast.write_failed", { reason: toastError(failure) }, toastError(failure)));
+        const reason = writeFailureText(failure);
+        toast(i18nText("workspace.toast.write_failed", { reason }, reason));
+        $("#statusNote").textContent = `写回译文失败：${reason} · 草稿已保留`;
         return;
       }
     }
@@ -6223,8 +6274,10 @@ async function saveCurrentSegment(confirm) {
       // lets the bridge re-resolve a long document's row from a possibly stale
       // window, so a different row can be confirmed while this one stays edited.
       const confirmed = await host.invokeEngineApi("confirmSegment", [seg.no, seg.key]);
-            if (!confirmed || !confirmed.ok || !confirmed.value || !confirmed.value.ok) {
-        toast("保存完成，但确认失败");
+      if (!confirmed || !confirmed.ok || !confirmed.value || !confirmed.value.ok) {
+        const failure = confirmed && (confirmed.value && confirmed.value.err || confirmed.error);
+        toast(`译文已保存，但确认句段失败：${writeFailureText(failure)}（草稿已保留）`);
+        $("#statusNote").textContent = "译文已保存 · 确认句段失败 · 草稿已保留";
         return;
       }
       const confirmedRowId = String(confirmed.value.rowId || "");
@@ -6837,17 +6890,52 @@ function normalizeImportedAssets(raw) {
   return out;
 }
 
+function showAssetImportFormat(message) {
+  const text = String(message || "个人词库只支持 Serapi JSON 文件");
+  toast(text);
+  const detail = document.querySelector("#assetsDetail");
+  if (!detail) return;
+  const sample = {
+    format: "serapi-personal-assets",
+    entries: [{
+      term: "示例术语", reading: "", tags: "", status: "验证中", example: "",
+      translations: [{ text: "示例译文", note: "" }],
+    }],
+  };
+  detail.innerHTML = `<div class="empty-state compact">
+    <b>个人词库格式</b>
+    <span>${esc(text)} XLSX / CSV / ZIP 或 memoQ 项目术语库请勿从这里导入。</span>
+    <pre class="asset-format-sample">${esc(JSON.stringify(sample, null, 2))}</pre>
+  </div>`;
+}
+
 async function importAssetsFromFile(file) {
   if (!file) return;
   if (file.size > 5 * 1024 * 1024) { toast("文件超过 5MB，未导入"); return; }
-  let imported;
-  try {
-    imported = normalizeImportedAssets(JSON.parse(await file.text()));
-  } catch (err) {
-    toast("导入失败：" + String(err && err.message || err));
+  const name = String(file.name || "").toLowerCase();
+  const type = String(file.type || "").toLowerCase();
+  if (!name.endsWith(".json") && type !== "application/json" && type !== "text/json") {
+    showAssetImportFormat("只能导入 Serapi 个人词库 JSON 文件（.json）。");
     return;
   }
-  if (!imported.length) { toast("没有可导入的有效词条"); return; }
+  let imported;
+  try {
+    const text = String(await file.text() || "").replace(/^\uFEFF/, "").trim();
+    if (!text.startsWith("{") && !text.startsWith("[")) {
+      showAssetImportFormat("文件内容不是 Serapi 个人词库 JSON。");
+      return;
+    }
+    imported = normalizeImportedAssets(JSON.parse(text));
+  } catch (_) {
+    // Never echo parser text such as "Unexpected token 'P'…" — it can leak
+    // arbitrary file bytes and does not tell the user what import accepts.
+    showAssetImportFormat("文件内容不是有效的 Serapi 个人词库 JSON。");
+    return;
+  }
+  if (!imported.length) {
+    showAssetImportFormat("JSON 中没有可导入的「term + translations」词条。");
+    return;
+  }
   const ok = await appConfirm({
     title: "导入个人词库？",
     body: `将合并 ${imported.length} 条词条。同名词条会保留两边释义，不会覆盖现有其他词条。`,
@@ -6872,7 +6960,7 @@ async function importAssetsFromFile(file) {
   try {
     localStorage.setItem(PERSONAL_KEY, JSON.stringify(entries));
   } catch (_) {
-    toast("导入失败：本地存储空间不足");
+    toast("个人词库保存失败：本地存储空间不足");
     return;
   }
   selectedAssetIndex = 0;
@@ -11578,6 +11666,14 @@ function initSettings() {
   };
   document.querySelector("#qaRulesEdit")?.addEventListener("click", openQaSettings);
   document.querySelector("#qaSettingsClose")?.addEventListener("click", closeQaSettings);
+  document.querySelector("#qaOpenMemoq")?.addEventListener("click", () => {
+    if (!window.serapiHost || !window.serapiHost.showEngine) {
+      toast("当前没有连接到 memoQ");
+      return;
+    }
+    window.serapiHost.showEngine();
+    toast("已打开 memoQ；批量 QA 与一致性检查请在 memoQ 中运行");
+  });
   document.querySelector("#qaSettings")?.addEventListener("click", (event) => {
     if (event.target === event.currentTarget) closeQaSettings();
   });

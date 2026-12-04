@@ -56,6 +56,10 @@
 | E162 段列表 hover/滚动 | ◐ dev 已验证相邻段切换 scrollTop 不变、row 居中；hover 过渡已移除；待真机手感 |
 | E163 更新资产校验 | ◐ 2.2.0 Release body 已补 `installer:` 行；updater API fallback 已实现；待旧客户端实测 |
 | E164 Tag 展示/片段插入 | ◐ F3-B 展示、token 选区/原文 Tag 过滤/跨行插入已接入并通过 dev 合成冒烟；真实 memoQ 待验 |
+| E165 个人词库导入格式 | ◐ 合成 XLSX/.zip 已在 dev 返回格式提示，不再出现解析器原文；真实文件选择器待验 |
+| E166 Tag 映射与 `\n` 换行 | ◐ dev 合成：未映射保持胶囊，映射后文本着色、Tag 收成细标记，`\n` Tag 拆成真实行；真实项目待验 |
+| E167 QA 分工与返回入口 | ◐ QA 面板已显示“当前句段”与 memoQ 批量 QA 入口；真实跳转/返回待验 |
+| E168 Tag 写回失败 | ◐ 缺 attrs 预检、分阶段失败文案与草稿保留已接入；真实 WebTrans 待验 |
 | E133 20%/0% 筛选与圆角 | ◐ 已加筛选 z-index、muted 按钮、编辑器 clip-path/squircle；待真机确认 |
 | E135 玻璃性能 | ◐ 已移除常驻/阅读层 backdrop-filter；待 0%/20% 光标实测 |
 | E136 TM/TB 详情展开 | ◐ 已加 max-height/滚动/展开按钮/底部留白；待真机确认 |

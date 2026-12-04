@@ -34,8 +34,11 @@
 
 | 功能 | 必须保持的行为 | 离线守卫 | 真机/冒烟 |
 |---|---|---|---|
-| Tag 展示 | 原文/译文统一 token；F3-B 中性 marker、按需配对高亮、完整闭标签；换行才 `↵` | `electron/tests/workspace-contract.js`（F3-B 渲染/配对断言） | E164 |
+| Tag 展示 | 原文/译文统一 token；未映射完整胶囊；映射后样式生效、Tag 收成可 hover 的细标记；`\n` 作为换行 Tag | `electron/tests/workspace-contract.js`（F3-B/mapped/newline 断言） | E164 / E166 |
 | TM 片段插入 | Tag 原子、选区优先、原文校验、跨行拆行、整句/片段同路径 | `electron/tests/workspace-contract.js`（token 选区/插入断言） | E164 |
+| 个人词库导入 | 只读 JSON；XLSX/ZIP/CSV 有可操作格式提示；不显示解析器原文 | `electron/tests/workspace-contract.js` + SMOKE E165 | E165 |
+| QA 分工 | 面板写明“当前句段”；提供返回 memoQ 批量 QA 的入口；不假装批量 | `electron/tests/workspace-contract.js` + SMOKE E167 | E167 |
+| Tag 写回失败 | 缺 Tag attrs 时写回前拦截并保留草稿；写回/确认失败分阶段说明 | `electron/tests/workspace-contract.js`（预检/文案单测） | E168 |
 | 更新限流/下载边界 | Atom 优先、API 回退、ETag/304 缓存、镜像只下载、无断点续传 | `electron/tests/workspace-contract.js` + UPDATE_POLICY | E163 |
 
 ## 2026-12-03（2.1.9 后本地，第十三批）

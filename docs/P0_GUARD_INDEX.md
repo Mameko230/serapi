@@ -19,9 +19,9 @@
 | P0-06 | 换行 Tag 不丢/不多：对齐行不产生尾部 Tag；编号与源 tag 一致 | `tests/test_newline_runs.js`；`tests/test_newline_tags.py`；`tests/test_newline_write_attrs.js`（view 节点 + PUT symbol 都带源 output）；`tests/test_sidecar_hit_tokens.py`（TM Tag 保留） | SMOKE E56/E72/E82；真实多换行 Tag/TM 插入对比 | 🧪 |
 | P0-07 | 不绕过权限：只读/锁定/跟踪修改/WritePolicy 必须拒绝 | `tests/test_write_policy.py`；`tests/test_save_flow.py` | 真实只读/锁定/跟踪修改文档冒烟 | 🧪 |
 | P0-08 | 不泄露隐私：真实 URL/GUID/项目名/正文不进提交、日志、截图、fixture | `tests/test_api_fixtures.py` 的 synthetic/URL/GUID 检查；`tests/test_process_guards.py` 账本守卫 | 提交前人工脱敏检查；截图/日志抽查 | 🧪 |
-| P0-09 | 失败不破坏内容：写回/确认失败不清空本地编辑 | `tests/test_save_flow.py`；`tests/test_incremental_sync.py` | 真实写回失败后切段再回来，内容仍在 | 🧪 |
+| P0-09 | 失败不破坏内容：写回/确认失败不清空本地编辑 | `tests/test_save_flow.py`；`tests/test_incremental_sync.py`；workspace-contract（Tag attrs 预检/分阶段失败文案） | 真实写回失败后切段再回来，内容仍在；E168 | 🧪 |
 
-## Tag 原子选区补充（2026-12-04，待实现）
+## Tag 原子选区补充（2026-12-04，已实现待真机）
 
 `P0-06` 目前守的是换行 Tag 不丢/不多；用户进一步要求 Tag 插入遵守原子选区和原文校验：
 
@@ -34,14 +34,14 @@
 
 现状：**已实现（2026-12-04）**。`insertHit` / `insertConcordance` 已支持 token 选区、原文 Tag 过滤、跨行拆行；仍需要补/复核：
 
-- token slice 单测（整句/片段/半 Tag 选区）；
-- source tag 存在/不存在；
-- 多行 newline 拆行；
-- 目标 caret/选区两种插入；
-- P0-06 行数/tag 数回归；
+- token slice 单测（整句/片段/半 Tag 选区）仍待补；
+- source tag 存在/不存在已有 dev 合成冒烟；
+- 多行 newline 拆行已有 dev 合成冒烟；
+- 目标 caret/选区两种插入已接入；
+- P0-06 行数/tag 数回归仍待补；
 - E164 真机冒烟。
 
-规范见 [UI_TAG_SPEC.md](UI_TAG_SPEC.md)。在实现与守卫完成前，不得声称“片段 Tag 插入已支持”。
+规范见 [UI_TAG_SPEC.md](UI_TAG_SPEC.md)。真机通过前只能写“已实现，待真机验证”。
 
 ## 运行时守卫要求（P0 完成前必须补）
 

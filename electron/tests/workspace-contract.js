@@ -97,6 +97,38 @@ assert.ok(app.includes('function selectedTokensFromRoot')
   && app.includes('data-conc-side="tgt"')
   && app.includes('data-token-index='),
   'TM/concordance fragment insertion uses the same token path');
+assert.ok(app.includes('showAssetImportFormat')
+  && app.includes('只能导入 Serapi 个人词库 JSON 文件')
+  && html.includes('导入仅支持 Serapi 个人词库 JSON'),
+  'personal asset import rejects non-JSON files with a format hint');
+assert.ok(html.includes('qa-scope') && html.includes('qaOpenMemoq')
+  && html.includes('范围：当前句段')
+  && app.includes('批量 QA 与一致性检查请在 memoQ 中运行'),
+  'QA panel states current-segment scope and offers native batch QA entry');
+assert.ok(app.includes('f3-mapped') && css.includes('.tag-pill.f3-tag.f3-mapped')
+  && app.includes('display === "\\\\n"')
+  && app.includes('newlineTags: ["mq:ch", "\\\\n"]'),
+  'mapped style tags collapse and literal newline tags are recognized');
+assert.ok(app.includes('function missingTagAttrs')
+  && app.includes('function writeFailureText')
+  && app.includes('Tag 缺少可写回的元数据')
+  && app.includes('译文已保存，但确认句段失败'),
+  'tag write failures are preflighted and identify the failed stage');
+{
+  const vm = require('node:vm');
+  const start = app.indexOf('function missingTagAttrs(');
+  const end = app.indexOf('async function saveCurrentSegment(');
+  assert.ok(start >= 0 && end > start, 'write preflight helpers are present');
+  const scope = {};
+  vm.runInNewContext(app.slice(start, end), scope);
+  assert.ok(scope.missingTagAttrs([{ t: 'text', v: 'ok' }, { t: 'tag', name: 'mq:rxt' }]),
+    'missing tag attrs are detected before write');
+  assert.strictEqual(scope.missingTagAttrs([{ t: 'tag', attrs: { name: 'mq:rxt' } }]), null,
+    'writable tag attrs pass preflight');
+  assert.match(scope.writeFailureText({ err: 'tag 缺少 attrs，无法重建' }),
+    /缺少可写回的元数据/);
+  assert.match(scope.writeFailureText({ err: 'HTTP 500' }), /HTTP 500/);
+}
 assert.ok(app.includes('previewContextReq') && app.includes('function applyPreviewContext')
   && app.includes('function renderPreviewTextLines'),
   'preview table metadata is wired into the compact segment info');

@@ -798,7 +798,7 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 3. 下载校验失败/无 digest 时仍回退 Release 页面；
 4. 守卫：workspace-contract；结果记录 E163。
 
-## E164 Tag 展示与片段插入（待实现/真机）
+## E164 Tag 展示与片段插入（已实现，待真机）
 
 1. TM 详情原文和译文都显示完整 Tag；闭合 Tag 不缩成 `/`，嵌套时可区分；
 2. 同一对开/闭 Tag 颜色/色轨一致，hover/Tab 成对点亮；
@@ -807,6 +807,37 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 5. caret 插入与选区替换都符合当前译文选区，不默认整段覆盖；
 6. 写回前后对比行数/换行 Tag 数，保持 P0-06；
 7. 守卫：token slice 单测 + workspace-contract + 本节；结果记录 E164。
+
+## E165 个人词库导入格式（issue #13）
+
+1. 选择 `.xlsx` / `.zip` / `.csv`：不出现 `Unexpected token`，显示“只支持 Serapi 个人词库 JSON”；
+2. 选择改名成 `.json` 的非 JSON：同样给格式提示，不显示文件内容片段；
+3. 选择合法 JSON：仍正常预览词条数并合并；
+4. 面板底部明确“项目术语库请在 memoQ 中导入”；
+5. 守卫：`electron/tests/workspace-contract.js` + 本节；结果记录 E165。
+
+## E166 Tag 映射与换行（issue #14）
+
+1. 未在项目 Tag 表添加颜色规则时，颜色 Tag 仍是完整胶囊；
+2. 添加颜色规则并保存后，颜色应用到文本，Tag 缩成可 hover 的细标记；hover/focus 能看到完整名称；
+3. 项目中的 `\n` 换行 Tag 被识别为真实行边界，不显示成普通 Tag 胶囊；
+4. 切换回未映射规则后恢复完整 Tag；保存/写回 token 不变；
+5. 守卫：`electron/tests/workspace-contract.js` + 本节；结果记录 E166。
+
+## E167 QA 分工与返回入口（issue #15）
+
+1. QA 面板显示“范围：当前句段”，不再暗示已做全篇检查；
+2. “在 memoQ 中批量 QA”打开 memoQ 页面；无法深链时只打开文档页并提示路径；
+3. 返回 Serapi 后当前文档和句段不丢失；
+4. 守卫：`electron/tests/workspace-contract.js` + 本节；结果记录 E167。
+
+## E168 Tag 写回失败可解释性（issue #16）
+
+1. 合成/快照 Tag 缺 `attrs` 时，保存前阻止写回，显示“Tag 缺少可写回的元数据”，草稿仍在；
+2. 写回成功但确认失败时显示“译文已保存，但确认句段失败”，不显示假成功；
+3. 未知错误保留原始原因，不只显示 `unknown`；
+4. 真实 WebTrans 用带颜色/变量/换行的句段保存、确认，确认标签和状态；
+5. 守卫：`electron/tests/workspace-contract.js` + P0-09 + 本节；结果记录 E168。
 
 ## E162 段列表 hover/选中滚动（待真机）
 
