@@ -34,7 +34,6 @@ Windows 只发布 Setup，不提供 portable。Setup 不捆绑 StarDict 词典�
 
 ## 安装包
 
-- Windows Setup：`Serapi-Setup-2.2.1.exe`
-- 文件大小与 SHA256 以 Release 页面的 `CI artifact checksums` 为准。
+- Windows Setup：`Serapi-Setup-2.2.1.exe`（`130,779,577 bytes`，SHA256 `76C24764D1D021F30038424F16D42C2F1B7FCD76EFF644E1C16FF24789F5B904`）
 
 以上为 tag `v2.2.1` 触发的 Windows workflow 最终产物。
