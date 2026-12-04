@@ -77,6 +77,10 @@
     if (!isFinite(target) || target < 1) return { ok: false, err: '行号无效' };
     var st = deps.state();
     var total = deps.rowTotal() || st.total || 0;
+    // After a document switch, aria-rowcount can still report the initial
+    // 100-row window. An explicit jump target is a stronger total probe than
+    // that stale number; fetch its real block instead of clamping back to 1–100.
+    if (total && target > total) total = target;
     var chunk = st.chunk || 100;
     var rid = target - 1;
     var startAt = Math.max(0, rid - Math.floor(chunk / 3));
@@ -381,6 +385,10 @@
                           Number((deps.state() || {}).total) || 0);
       var startAt = Math.max(0, Number(startNo) || 0);
       var chunk = Math.max(20, Math.min(500, Number(count) || 240));
+      // An explicit block request beyond the last reported total is a probe,
+      // not an invalid range. Fetch it so jump-to-row works before the grid's
+      // aria-rowcount has settled after a document switch.
+      if (total && startAt >= total) total = startAt + chunk;
       var end = total ? Math.min(total, startAt + chunk) : startAt + chunk;
       var ids = [];
       for (var i = startAt; i < end; i += 1) ids.push(i);

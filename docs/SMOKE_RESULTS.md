@@ -62,6 +62,7 @@
 | E168 Tag 写回失败 | ◐ 缺 attrs 预检、分阶段失败文案与草稿保留已接入；真实 WebTrans 待验 |
 | E170 QA 页面返回后语词检索 | ◐ 已加隐藏 Engine 时恢复文档路由 + concordance 等待；真实 QA 路由待验 |
 | E171 F9 后方向键 | ◐ `codeRows` 改为按规范化 run 行数生成，新增行数回归；真实长段/折行待验 |
+| E172 切换文档跳转 | ◐ bridge 允许显式目标探测 stale 100-row total，工作区不再用旧 total 拒绝；真实切文档待验 |
 | E133 20%/0% 筛选与圆角 | ◐ 已加筛选 z-index、muted 按钮、编辑器 clip-path/squircle；待真机确认 |
 | E135 玻璃性能 | ◐ 已移除常驻/阅读层 backdrop-filter；待 0%/20% 光标实测 |
 | E136 TM/TB 详情展开 | ◐ 已加 max-height/滚动/展开按钮/底部留白；待真机确认 |

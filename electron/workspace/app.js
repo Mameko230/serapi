@@ -5362,13 +5362,22 @@ async function performJumpToSegment() {
     const loaded = segments.find((item) => Number(item.no) === target);
     const host = window.serapiHost;
     if (!host || !host.invokeEngineApi) { toast("Engine 未就绪"); return; }
-    const max = documentRowTotal || segments.length;
-    if (max && target > max) { toast(`段号超出范围（共 ${max} 段）`); return; }
+    // After switching documents, the bridge can briefly report only the first
+    // 100-row window as `total`. Do not reject a real target against that stale
+    // window; let Engine jump/fetch the target block, then grow the scaffold.
+    documentRowTotal = Math.max(Number(documentRowTotal) || 0, target);
     if (filterIsActive && filterHits.indexOf(target) < 0) {
       toast(`第 ${target} 段不在当前筛选结果中，先清除筛选再跳行`);
       return;
     }
     if (virtualRowsEnabled) {
+      if (target > segments.length) {
+        // The initial total may be only the first bridge window. Grow the
+        // scaffold to the requested row before loading its block; the real
+        // document total can expand later when the grid settles.
+        enableVirtualRows(target, segments.filter((item) => item && !item._virtual));
+        documentRowTotal = Math.max(Number(documentRowTotal) || 0, target);
+      }
       const targetSeg = segments.find((item) => Number(item.no) === target);
       if (!targetSeg || targetSeg._virtual) {
         await loadVirtualBlock(target).catch(() => {});
@@ -5390,7 +5399,8 @@ async function performJumpToSegment() {
     const jumped = await withTimeout(host.invokeEngineApi("jumpToRows", [target]), 12000).catch(() => null);
     const payload = jumped && jumped.ok ? jumped.value : null;
     if (payload && payload.ok && Array.isArray(payload.rows) && payload.rows.length) {
-      documentRowTotal = Number(payload.total) || documentRowTotal;
+      documentRowTotal = Math.max(Number(documentRowTotal) || 0,
+        Number(payload.total) || 0, target);
       const normalized = await host.sidecar.call("workspace.normalize", {
         rows: payload.rows,
         project: { name: "memoQ", file: "", languages: "", progress: null },

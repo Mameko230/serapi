@@ -325,6 +325,26 @@ pushes.length = 0;   // bridge 启动时的 bridge-ready 不计入
   assert.strictEqual(res.rows[0].rowNo, 1);
   assert.strictEqual(res.done, true);
 
+  // 8c) 切文档后 aria-rowcount 仍只报 100：显式跳到 150 必须探测目标窗口，
+  // 不能被 100 这个初始窗口截断。
+  const table = ctx.document._flat[0];
+  table.setAttribute('aria-rowcount', '100');
+  ctx.__md._rowsApi = null;
+  api.listRows();
+  await tick();
+  res = JSON.parse(JSON.stringify(api.listRows()));
+  assert.strictEqual(res.total, 100);
+  pushes.length = 0;
+  const staleJump = api.jumpToRow(150);
+  assert.strictEqual(staleJump.ok, true);
+  await tick();
+  res = JSON.parse(JSON.stringify(api.listRows()));
+  assert.ok(res.rows.some((r) => r.rowNo === 150), 'stale total must not clamp jump to 1..100');
+  assert.ok(res.total >= 150, res.total);
+  assert.ok(pushes.map((p) => JSON.parse(p)).some((j) => {
+    return j.type === 'jump-ready' && j.data.rowNo === 150;
+  }), pushes);
+
   console.log('NEW_EDITOR_ROWS_API_TEST: PASS (offline only)');
 })().catch((err) => {
   console.error(err);

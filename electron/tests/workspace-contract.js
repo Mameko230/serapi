@@ -123,6 +123,9 @@ assert.ok(main.includes('lastEngineDocumentUrl')
 assert.ok(app.includes('const tgtLineCount = Math.max(1, tgtLineRuns.length)')
   && app.includes('const count = Math.max(1, srcLineRuns.length, tgtLineCount)'),
   'editor row count follows the normalized run projection, not stale text lines');
+assert.ok(app.includes('documentRowTotal = Math.max(Number(documentRowTotal) || 0, target)')
+  && app.includes('enableVirtualRows(target, segments.filter'),
+  'document switch does not block jump against a stale 100-row total');
 {
   const vm = require('node:vm');
   const start = app.indexOf('function codeRows(');
@@ -581,7 +584,10 @@ assert.ok(app.includes('paneSelectionRanges') && app.includes('CSS.highlights') 
 assert.ok(html.includes('id="bgEditorOpacity"') && app.includes('editorOpacity') && app.includes('--editor-alpha'), 'background controls expose panel/editor transparency');
 assert.ok(app.includes('function applyDocumentFilterResult') && app.includes('prefetchFilteredBlocks'),
   'filtered hits can load and render across the whole document');
-assert.ok(app.includes('段号超出范围') && app.includes('withTimeout') && app.includes('jumpBusy'), 'jump validates range, times out and cannot re-enter');
+assert.ok(app.includes('withTimeout') && app.includes('jumpBusy')
+  && app.includes('documentRowTotal = Math.max(Number(documentRowTotal) || 0, target)')
+  && !app.includes('段号超出范围（共 ${max} 段）'),
+  'jump times out, cannot re-enter, and does not reject a real target against a stale total');
 assert.ok(allowJson.includes('jumpToRow'), 'jumpToRow is allowed by the Engine API allowlist');
 const detailStart = app.indexOf('async function loadSegmentDetail');
 const detailEnd = app.indexOf('async function', detailStart + 1);
