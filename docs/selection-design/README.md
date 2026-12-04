@@ -1,11 +1,15 @@
 # 跨行选择 B · 行高同步预览
 
-状态：**路线 B 预览，未实现**（2026-12-04，分支 `feat/cross-line-selection-b`）。
+状态：**路线 B 原型已跑通，未接主编辑器**（2026-12-04，分支 `feat/cross-line-selection-b`）。
 
-- [HTML 预览](cross-line-b-preview.html)
-- [PNG 预览](cross-line-b-preview.png)
+## 预览
 
-## 结构
+- [结构预览 HTML](cross-line-b-preview.html)
+- [结构预览 PNG](cross-line-b-preview.png)
+- [可运行原型 HTML](b-prototype.html)
+- [原型选区截图](b-prototype-selected.png)
+
+## 原型结构
 
 ```text
 原文列：只读 source line blocks
@@ -22,17 +26,34 @@
 - 行号、分隔线和两侧 block 共用同一行高；
 - target 行增减时重新计算索引。
 
-## 选择行为
+原型结果：
 
-- 译文只有一个编辑宿主，跨目标行选择是原生行为；
-- Tag 是原子节点，删除时整颗移除；
-- 复制保留换行与 Tag token；
-- 原文只读，不进入 contenteditable，不参与删除/粘贴。
+```text
+rows: 1=88 / 2=135 / 3=40
+source / target / line-number 每行高度完全一致
+```
+
+## 原型验证
+
+1. `target` 是单个 contenteditable；
+2. 程序化跨 3 行选择成功，`Range.getClientRects()` 返回 8 个矩形；
+3. 选区包含 Tag 时，复制 token 能拿到 Tag JSON；
+4. 删除后保留 3 个 target line block，Tag 被整颗移除；
+5. 删除后重新同步行高，source/target 仍然一致。
+
+关键发现：
+
+```text
+原生 Range.deleteContents() 跨 line block 删除时，
+会把中间的 target line block 整个移除。
+```
+
+所以真实实现不能依赖原生 delete 保结构，必须做 **line-preserving delete**：保留 `data-line` 行块，只清除选区内容；原型已经用这种方式验证通过。
 
 ## 待验证
 
-- 原文/译文行高差异、折行、空行；
+- 真实 memoQ 长段落、折行、空行；
 - 行高同步是否引入滚动抖动；
 - F9 拆行、行首 Backspace 合并；
 - Tag 原子性与复制/粘贴；
-- 真实 memoQ 文档长段落。
+- 鼠标拖选（原型用程序化 Range 验证，鼠标路径还需真机）。
