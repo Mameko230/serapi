@@ -4986,8 +4986,27 @@ function activeTargetText() {
   }
   const savedTarget = targetElementForRange(savedTargetRange);
   if (savedTarget && savedTarget.isConnected) return savedTarget;
-  return document.querySelector(`#codePane .b-target-line[data-line="${state.currentLine}"]`)
-    || document.querySelector("#codePane .target-text");
+  const direct = document.querySelector(`#codePane .b-target-line[data-line="${state.currentLine}"]`);
+  if (direct) return direct;
+  const lines = targetEditorLines();
+  if (lines.length) {
+    // Source-only rows can leave the active line beyond the last target line.
+    // Fall back to the nearest target line instead of rejecting F9.
+    return lines[Math.min(Math.max(0, state.currentLine), lines.length - 1)];
+  }
+  const editor = document.querySelector("#codePane #targetEditor");
+  if (editor) {
+    // A prior native delete can remove the line blocks themselves. Keep F9
+    // usable by restoring one empty editable line at the caret.
+    const line = document.createElement("div");
+    line.className = "line-text target-text target-line b-target-line current";
+    line.dataset.line = "0";
+    line.setAttribute("spellcheck", "false");
+    editor.appendChild(line);
+    syncTargetEditorLayout();
+    return line;
+  }
+  return document.querySelector("#codePane .target-text");
 }
 
 function insertTextAtTarget(text) {

@@ -34,6 +34,9 @@ assert.ok(app.includes('const sourceTags = []')
   && app.includes('if (!missing)') && app.includes('isNewlineTag(tokenName, tokenDisplay)')
   && app.includes('range.insertNode(wrapper)'),
   'F9 restores one missing tag, skips real newlines, and inserts inside the target line');
+assert.ok(app.includes('lines[Math.min(Math.max(0, state.currentLine), lines.length - 1)]')
+  && app.includes('A prior native delete can remove the line blocks themselves'),
+  'F9 recovers the nearest target line (or recreates one) when focus is on a source-only row');
 assert.ok(app.includes('function renderTagPill('), 'tag capsule rendering wired');
 assert.ok(app.includes('function f3PairInfo(') && app.includes('function f3PairInfoFromRuns(')
   && app.includes('function hitSourcePreview(') && app.includes('data-pair-id=')
