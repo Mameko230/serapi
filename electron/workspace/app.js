@@ -11315,7 +11315,8 @@ document.addEventListener("beforeinput", (event) => {
   if (event.inputType !== "deleteContentBackward" && event.inputType !== "deleteContentForward") return;
   const sel = window.getSelection && window.getSelection();
   if (!sel || !sel.rangeCount || sel.isCollapsed) return;
-  const anchorTarget = targetElementOf(sel.anchorNode) || targetElementOf(sel.focusNode);
+  let anchorTarget = targetElementOf(sel.anchorNode) || targetElementOf(sel.focusNode);
+  if (!anchorTarget) anchorTarget = targetEditorLines()[state.currentLine];
   if (!anchorTarget || !anchorTarget.closest(".b-target-editor")) return;
   event.preventDefault();
   deleteTargetRangePreservingLines(sel.getRangeAt(0));
