@@ -18,9 +18,9 @@
 |---|---|---|---|---|---|
 | 待发版 | feat | 同一文档 TM 命中跳转与左栏对比 | 702cf19 | lead | E177 待验 |
 | 待发版 | fix | 上下键跳过 source-only 行 | 702cf19 | lead | E178 待验 |
-| 待发版 | fix | 术语详情复用命中 detail / 新版 REST 回退 | 待提交 | lead | E179 待验 |
-| 待发版 | fix | 上下键跨行保留横向位置 | 待提交 | lead | E180 待验 |
-| 待发版 | perf | 高亮统一调度与 diff | 待提交 | lead | E181 待验 |
+| 待发版 | fix | 术语详情复用命中 detail / 新版 REST 回退 | 77be699 | lead | E179 待验 |
+| 待发版 | fix | 上下键跨行保留横向位置 | 77be699 | lead | E180 待验 |
+| 待发版 | perf | 高亮统一调度与 diff | 77be699 | lead | E181 待验 |
 
 ## 详细记录
 
@@ -39,21 +39,21 @@
 - 守卫：workspace-contract；SMOKE E178。
 - 待真机：折行、原文多行/译文单行、段首段尾连续按上下键。
 
-### fix: 术语详情复用命中 detail / 新版 REST 回退（待提交）
+### fix: 术语详情复用命中 detail / 新版 REST 回退（77be699）
 
 - 改了什么：`normalize_hits` 保留 TB `detail`；工作区优先用它，不再额外请求旧详情接口；新版详情缺失时走文档 REST `resources/termbases/<tb>/entries/<id>`。
 - 影响：修复新版 TB 详情在命中已显示后仍报 HTTP 401 的问题；不改变写回。
 - 守卫：`tests/test_hits.js`、`tests/test_term_detail_new.js`、sidecar/workspace contract；SMOKE E179。
 - 待真机：新版文档 TB、只读术语库、会话过期 401。
 
-### fix: 上下键跨行保留横向位置（待提交）
+### fix: 上下键跨行保留横向位置（77be699）
 
 - 改了什么：跨 `.code-row`/跨段时记录 caret viewport x；目标视觉行用 `caretRangeFromPoint` 映射 offset；跨段通过 `_focusX` 传递。
 - 影响：行中间按上下键仍落在对应横向位置；目标行更短时自然落到最近字符/行尾。
 - 守卫：workspace-contract（`focusTargetLineAtX` / `caretViewportX`）；SMOKE E180。
 - 待真机：折行、原文多行/译文单行、段首段尾、连续上下键。
 
-### perf: 高亮统一调度与 diff（待提交）
+### perf: 高亮统一调度与 diff（77be699）
 
 - 改了什么：`updateCssHighlight` 复用未变化的 range；overlay 节点按 key 复用，不再每次 `innerHTML=""`；term highlight 也走 `scheduleHighlightView` 单一入口。
 - 影响：TB、QA 先后到达时不再整批替换已有引号/标点高亮；空 `quote-boundary/error` 不再重复 set。
