@@ -6,7 +6,7 @@ Serapi 是 Windows 上的桌面程序，配合 memoQ WebTrans 使用。它是独
 
 [下载 Windows 版](https://github.com/Mameko230/serapi/releases/latest) · [三步开始](#三步开始) · [它解决什么问题](#它解决什么问题)
 
-免费 · 开源（MIT） · v2.2.1 · Windows 10/11
+免费 · 开源（MIT） · v2.2.2 · Windows 10/11
 
 ![Serapi 工作区（演示数据）](assets/serapi-demo.png)
 

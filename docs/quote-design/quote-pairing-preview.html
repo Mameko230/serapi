@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Serapi · 引号配对预览</title>
+<style>
+  :root {
+    --ink: #29251f;
+    --body: #494339;
+    --muted: #766d5f;
+    --faint: #9b9180;
+    --line: rgba(86, 70, 47, .18);
+    --jade: #1f6f5c;
+    --jade-soft: rgba(31, 111, 92, .10);
+    --amber: #b45309;
+    --amber-soft: rgba(180, 83, 9, .14);
+    --font-ui: "Segoe UI Variable", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+    --font-mono: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 28px;
+    color: var(--ink); font-family: var(--font-ui);
+    background:
+      radial-gradient(560px 400px at 8% 8%, rgba(211, 153, 122, .52), transparent 68%),
+      radial-gradient(600px 430px at 92% 12%, rgba(107, 154, 164, .48), transparent 70%),
+      radial-gradient(700px 460px at 80% 96%, rgba(211, 183, 113, .42), transparent 72%),
+      linear-gradient(138deg, #d8d8cd, #efe4d3 50%, #d5dfd9);
+  }
+  .stage {
+    width: min(1120px, calc(100vw - 42px));
+    padding: 24px 28px 20px;
+    border: 1px solid rgba(255,255,255,.52);
+    border-radius: 16px;
+    background: rgba(255, 251, 243, .42);
+    box-shadow: 0 22px 65px rgba(54, 47, 34, .17);
+  }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+  .eyebrow { color: #7b5b35; font: 600 9px/1.3 var(--font-mono); letter-spacing: .16em; }
+  h1 { margin: 7px 0 5px; font: 560 30px/1.18 var(--font-ui); letter-spacing: -.04em; }
+  .sub { margin: 0; color: #655b4d; font-size: 11.5px; line-height: 1.75; max-width: 760px; }
+  .stamp {
+    flex: none; padding: 5px 8px; border: 1px solid rgba(128, 100, 53, .28); border-radius: 99px;
+    color: #76572f; background: rgba(255,250,240,.5);
+    font: 600 8px/1.3 var(--font-mono); letter-spacing: .1em;
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 15px; margin: 17px 0 0; padding: 9px 11px; border: 1px solid rgba(255,255,255,.55); border-radius: 8px; background: rgba(255,250,240,.34); color: #756b5c; font: 9px/1.4 var(--font-mono); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .swatch { width: 12px; height: 10px; border-radius: 2px; display: inline-block; }
+  .swatch.jade { background: var(--jade-soft); border: 1px solid rgba(31,111,92,.25); }
+  .swatch.amber { background: var(--amber-soft); border: 1px solid rgba(180,83,9,.28); }
+  .swatch.plain { background: transparent; border-bottom: 1px solid #b8ad9c; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; margin-top: 13px; }
+  .card { border: 1px solid rgba(255,255,255,.58); border-radius: 10px; background: rgba(255,250,240,.50); overflow: hidden; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); color: #6f6352; font: 600 9px/1.3 var(--font-mono); letter-spacing: .08em; }
+  .card-head span:last-child { color: #8b7c66; font-weight: 400; letter-spacing: .01em; }
+  .card-body { padding: 11px 13px 13px; }
+  .demo { padding: 7px 0; }
+  .demo + .demo { border-top: 1px dashed rgba(86,70,47,.11); margin-top: 2px; }
+  .line { color: #403a31; font-size: 16px; line-height: 1.95; letter-spacing: .01em; }
+  .line + .line { margin-top: 4px; }
+  .note { margin-top: 2px; color: #8b7d68; font: 8.5px/1.5 var(--font-mono); }
+  .quote { position: relative; display: inline-block; margin: 0 1px; padding: 0 2px; border-radius: 3px; }
+  .quote.pair { background: transparent; }
+  .quote.pair-live { background: var(--jade-soft); }
+  .quote.unpaired { color: #8d4a18; background: var(--amber-soft); }
+  .quote.unpaired::after {
+    content: ""; position: absolute; top: -2px; right: -2px; width: 5px; height: 5px;
+    border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 2px rgba(255,250,240,.8);
+  }
+  .punct { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: rgba(31,111,92,.62); }
+  .punct-half { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: rgba(180,83,9,.62); }
+  .tag { display: inline-flex; align-items: center; height: 20px; margin: 0 2px; padding: 0 5px; border-bottom: 2px solid #948572; border-radius: 2px; color: #332d24; background: linear-gradient(180deg,transparent 15%,rgba(255,250,240,.2) 15%,rgba(255,250,240,.14) 85%,transparent 85%); font-size: 10px; vertical-align: 1px; }
+  .rule { margin-top: 13px; display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .rule-card { padding: 10px 12px; border: 1px solid rgba(255,255,255,.55); border-radius: 8px; background: rgba(255,250,240,.32); }
+  .rule-card b { display: block; margin-bottom: 4px; color: #5f5547; font: 600 9px/1.4 var(--font-mono); letter-spacing: .05em; }
+  .rule-card > span { display: block; color: #7d7160; font: 9.5px/1.65 var(--font-ui); }
+  .foot { margin-top: 12px; color: #8e806c; font: 8.5px/1.5 var(--font-mono); }
+  @media (max-width: 800px) {
+    .grid, .rule { grid-template-columns: 1fr; }
+    .head { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="head">
+      <div>
+        <div class="eyebrow">SERAPI · QUOTE PAIRING</div>
+        <h1>引号配对 · 预览</h1>
+        <p class="sub">不再给引号加普通标点下划线。配对的引号保持安静；未配对的引号用 amber 点/浅背景提醒。光标进入当前行时，配对引号才出现浅 jade wash。</p>
+      </div>
+      <div class="stamp">方案预览 · 未实现</div>
+    </div>
+
+    <div class="legend">
+      <span><i class="swatch plain"></i>普通标点：下划线</span>
+      <span><i class="swatch jade"></i>配对引号：当前行浅 jade</span>
+      <span><i class="swatch amber"></i>未配对：amber 点 + 浅背景</span>
+      <span>引号本身不使用下划线</span>
+    </div>
+
+    <div class="grid">
+      <section class="card">
+        <div class="card-head"><span>中文 / 英文引号</span><span>弱模式 · 安静</span></div>
+        <div class="card-body">
+          <div class="demo">
+            <div class="line">他说：<span class="quote pair">“</span>你好<span class="quote pair">”</span>，然后离开。</div>
+            <div class="note">默认：配对引号无装饰，不抢标点下划线。</div>
+          </div>
+          <div class="demo">
+            <div class="line">他停了一下：<span class="quote pair-live">“</span>等一下<span class="quote pair-live">”</span>。</div>
+            <div class="note">光标在当前行：配对引号出现极浅 jade wash。</div>
+          </div>
+          <div class="demo">
+            <div class="line">他说：<span class="quote unpaired">“</span>你好，然后离开。</div>
+            <div class="note">未配对：amber 点 + 浅背景；hover 显示“未配对的双引号”。</div>
+          </div>
+          <div class="demo">
+            <div class="line">Don't treat <span class="quote pair">'</span>this<span class="quote pair">'</span> as apostrophe.</div>
+            <div class="note">英文单引号要排除 don't / it's 中的撇号。</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><span>日文「 」 / 『 』</span><span>不再下划线</span></div>
+        <div class="card-body">
+          <div class="demo">
+            <div class="line"><span class="quote pair-live">「</span>東京へ行く<span class="quote pair-live">」</span>と彼は言った。</div>
+            <div class="note">「 」按引号配对处理，不再走普通标点下划线。</div>
+          </div>
+          <div class="demo">
+            <div class="line"><span class="quote pair">『</span>重要<span class="quote pair">』</span>な連絡です。</div>
+            <div class="note">『 』同样是不下划线的配对引号。</div>
+          </div>
+          <div class="demo">
+            <div class="line"><span class="quote unpaired">「</span>東京へ行くと言った。</div>
+            <div class="note">只有左侧「：amber 点标记未配对，不自动补引号。</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="rule">
+      <div class="rule-card">
+        <b>仍保留的普通标点</b>
+        <span><span class="punct">、</span> <span class="punct">。</span> <span class="punct">，</span> <span class="punct">！</span> <span class="punct">？</span> 继续使用细下划线；引号不再加入这个集合。</span>
+      </div>
+      <div class="rule-card">
+        <b>未配对判定</b>
+        <span>段内按引号类型用栈配对；允许跨视觉行，不跨段。段末仍有未闭合引号 → amber 标记 + QA 提示。</span>
+      </div>
+      <div class="rule-card">
+        <b>不改变正文</b>
+        <span>只做视觉层：不改 token、不自动补引号、不移动光标、不改变写回内容。</span>
+      </div>
+      <div class="rule-card">
+        <b>Tag 内不扫描</b>
+        <span>跳过 <span class="tag">Tag</span> 胶囊和 overlay；引号判断只看可编辑文本。</span>
+      </div>
+    </div>
+
+    <div class="foot">Serapi quote pairing preview · 合成示例，不含真实项目数据 · 2026-12-04</div>
+  </div>
+</body>
+</html>

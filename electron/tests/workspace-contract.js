@@ -915,9 +915,42 @@ assert.ok(css.includes('--ui-font-control-size') && css.includes('font-size: var
   && !css.includes('font: 600 10px/1 var(--font-ui)'),
   'status filter labels use UI font size tokens instead of a hardcoded shorthand');
 assert.ok(html.includes('id="latinFont"') && app.includes('LATIN_FONT_CHOICES')
-  && app.includes('fontSettings.latin') && app.includes('latinFace + cssFontFamily')
+  && app.includes('fontSettings.latin') && app.includes('--font-latin')
+  && app.includes('splitScriptRuns') && app.includes('font-latin')
   && app.includes('Microsoft YaHei UI Light') && app.includes('DengXian Light'),
-  'global Latin font and light Chinese font choices are wired');
+  'global Latin font is limited to Latin script runs');
+{
+  const vm = require('node:vm');
+  const start = app.indexOf('const CJK_SCRIPT_CHAR');
+  const end = app.indexOf('function currentFontLang(', start);
+  assert.ok(start >= 0 && end > start, 'script splitter is present');
+  const scope = {};
+  vm.runInNewContext(app.slice(start, end), scope);
+  const cjk = scope.splitScriptRuns('中文“你好”', 'cjk');
+  assert.ok(cjk.every((run) => run.script === 'cjk'), JSON.stringify(cjk));
+  const latin = scope.splitScriptRuns('Sentence “hello”', 'cjk');
+  assert.ok(latin.some((run) => run.script === 'latin'), JSON.stringify(latin));
+  const jp = scope.splitScriptRuns('「東京へ行く」', 'cjk');
+  assert.ok(jp.every((run) => run.script === 'cjk'), JSON.stringify(jp));
+}
+{
+  const vm = require('node:vm');
+  const start = app.indexOf('const QUOTE_OPEN_TO_CLOSE');
+  const end = app.indexOf('function renderPunctuationView(', start);
+  assert.ok(start >= 0 && end > start, 'quote pairing helpers are present');
+  const scope = {};
+  vm.runInNewContext(app.slice(start, end), scope);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(scope.quoteIssuesFromLines(['他说：“你好。”']))), []);
+  const unclosed = scope.quoteIssuesFromLines(['他说：“你好。']);
+  assert.strictEqual(unclosed.length, 1, JSON.stringify(unclosed));
+  assert.strictEqual(unclosed[0].direction, 'forward');
+  assert.strictEqual(unclosed[0].quoteFind, true);
+  const jp = scope.quoteIssuesFromLines(['「東京へ行く」と彼は言った。']);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(jp)), []);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(scope.quoteIssuesFromLines(["don't stop"]))), []);
+  assert.ok(!app.includes('PUNCT_FULL = new Set("、。，．！？：；「」『』'),
+    'Japanese paired quotes must not stay in the ordinary punctuation underline set');
+}
 assert.ok(css.includes('#concordanceOverlay:not([hidden])')
   && app.includes('openConcordance('),
   'Ctrl+K opens without a slow overlay/card entrance animation');

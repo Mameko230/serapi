@@ -33,6 +33,7 @@ let contextLines = [];
 let previewRows = {};
 let previewContextDoc = "";
 let qaIssues = [];
+let quoteQaIssues = [];
 let hits = [];
 const HIT_DETAIL_EXPANDED_KEY = "serapi:hitDetailExpanded";
 let hitDetailExpanded = (() => {
@@ -212,6 +213,48 @@ function cssFontFamily(value, fallback) {
   return raw.includes(",") ? raw : `"${raw.replace(/"/g, "")}", ${fallback}`;
 }
 
+const CJK_SCRIPT_CHAR = /[\u2e80-\u2fff\u3000-\u303f\u3040-\u30ff\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef\uac00-\ud7af]/;
+const LATIN_SCRIPT_CHAR = /[A-Za-z0-9\u00c0-\u024f]/;
+const CONTEXT_QUOTE_CHARS = new Set("“”‘’");
+const CJK_QUOTE_CHARS = new Set("「」『』");
+
+function fontScriptFallback(side) {
+  const lang = currentFontLang(side === "source" ? "source" : "target");
+  return /^(ja|jp|zh|chi|ko|kor)/i.test(lang) ? "cjk" : "latin";
+}
+
+function splitScriptRuns(text, fallback) {
+  const chars = Array.from(String(text || ""));
+  const classes = chars.map((ch) => {
+    if (CJK_SCRIPT_CHAR.test(ch)) return "cjk";
+    if (LATIN_SCRIPT_CHAR.test(ch)) return "latin";
+    if (ch === '"' || ch === "'") return "latin";
+    if (CJK_QUOTE_CHARS.has(ch)) return "cjk";
+    // Curly quotes and neutral punctuation inherit the nearest script. This
+    // keeps Chinese “ ” on the CJK font even when a Latin font is configured.
+    if (CONTEXT_QUOTE_CHARS.has(ch) || /\s/.test(ch)) return "";
+    return "";
+  });
+  const nearest = (index, direction) => {
+    for (let i = index + direction; i >= 0 && i < chars.length; i += direction) {
+      if (classes[i]) return classes[i];
+    }
+    return "";
+  };
+  for (let i = 0; i < classes.length; i += 1) {
+    if (classes[i]) continue;
+    classes[i] = nearest(i, -1) || nearest(i, 1) || fallback || "cjk";
+  }
+  const runs = [];
+  for (let i = 0; i < chars.length; i += 1) {
+    const script = classes[i] || fallback || "cjk";
+    const last = runs[runs.length - 1];
+    if (last && last.script === script) last.text += chars[i];
+    else runs.push({ script, text: chars[i] });
+  }
+  return runs;
+}
+
 function currentFontLang(role) {
   return normalizeFontLang(role === "source" ? projectInfo.sourceLang : projectInfo.targetLang);
 }
@@ -230,9 +273,13 @@ function applyFontSettings() {
   const sourceFallback = FONT_FALLBACK[sourceLang] || FONT_FALLBACK.ui;
   const targetFallback = FONT_FALLBACK[targetLang] || FONT_FALLBACK.ui;
   const latin = String(fontSettings.latin || "").trim();
-  const latinFace = latin ? (latin.includes(",") ? latin : `"${latin.replace(/"/g, "")}"`) + ", " : "";
-  root.style.setProperty("--font-src", latinFace + cssFontFamily(fontValueFor("source"), sourceFallback));
-  root.style.setProperty("--font-tgt", latinFace + cssFontFamily(fontValueFor("target"), targetFallback));
+  // Keep the configured Latin font on Latin-only runs. Prepending it to the
+  // whole pane made U+201C/U+201D (shared Chinese/English curly quotes) use the
+  // Latin glyph even in Chinese text.
+  if (latin) root.style.setProperty("--font-latin", cssFontFamily(latin, "sans-serif"));
+  else root.style.removeProperty("--font-latin");
+  root.style.setProperty("--font-src", cssFontFamily(fontValueFor("source"), sourceFallback));
+  root.style.setProperty("--font-tgt", cssFontFamily(fontValueFor("target"), targetFallback));
   syncFontInputs();
 }
 
@@ -2423,12 +2470,20 @@ function textStyleSpan(text, state) {
   return styles.length ? `<span style="${styles.join(";")}">${text}</span>` : text;
 }
 
-function renderRuns(lineRuns, pairInfo) {
+function scriptAwareTextHtml(text, state, fallback) {
+  return splitScriptRuns(text, fallback).map((run) => {
+    const styled = textStyleSpan(esc(run.text), state);
+    return run.script === "latin" ? `<span class="font-latin">${styled}</span>` : styled;
+  }).join("");
+}
+
+function renderRuns(lineRuns, pairInfo, side) {
   if (!Array.isArray(lineRuns)) return "";
   let out = "";
   const state = { bold: false, italic: false, underline: false, color: null };
+  const fallback = fontScriptFallback(side || "target");
   for (const run of lineRuns) {
-    if (run.t === "text") { out += textStyleSpan(esc(run.v || ""), state); continue; }
+    if (run.t === "text") { out += scriptAwareTextHtml(run.v || "", state, fallback); continue; }
     if (run.t !== "tag") continue;
     const rule = tagRuleFor(run.token || {});
     if (rule.kind === "newline") continue;
@@ -2687,11 +2742,11 @@ function codeRows(seg, qaLine = -1) {
     const tgtRuns = hasTarget ? (tgtLineRuns[i] || []) : [];
     const targetCells = hasTarget
       ? `<div class="line-no">${String(i + 1).padStart(2, "0")}</div>
-      <div class="line-text target-text" contenteditable="true" spellcheck="false">${renderRuns(tgtRuns, tgtPairInfo)}</div>`
+      <div class="line-text target-text" contenteditable="true" spellcheck="false">${renderRuns(tgtRuns, tgtPairInfo, "target")}</div>`
       : '<div class="line-no target-gap" aria-hidden="true"></div><div class="line-text target-gap" aria-hidden="true"></div>';
     rows.push(`<div class="${classes.join(" ")}" data-line="${i}">
       <div class="line-no">${String(i + 1).padStart(2, "0")}</div>
-      <div class="line-text source-text">${renderRuns(srcRuns, srcPairInfo)}</div>
+      <div class="line-text source-text">${renderRuns(srcRuns, srcPairInfo, "source")}</div>
       <div class="row-divider"></div>
       ${targetCells}
       <span class="line-limit" data-line="${i}" aria-hidden="true"></span>
@@ -2905,7 +2960,7 @@ function selRowsUpTo(index) {
 /* ---- 标点/空格显形：只做视觉层，不改正文。
    CSS Custom Highlight 负责标点下划线；绝对定位 overlay 负责空格蓝点。
    overlay 是 pointer-events:none，不进入 contenteditable，也不参与写回。 */
-const PUNCT_FULL = new Set("、。，．！？：；「」『』（）［］｛｝〜～…—・");
+const PUNCT_FULL = new Set("、。，．！？：；（）［］｛｝〜～…—・");
 const PUNCT_HALF = new Set(", .!?:;()[]{}~");
 const PUNCT_PAIR_FULL_TO_HALF = {
   "、": ",", "。": ".", "，": ",", "．": ".", "！": "!", "？": "?", "：": ":",
@@ -2924,6 +2979,136 @@ const PUNCT_NAMES = {
   ":": "半角冒号", "，": "全角逗号", ",": "半角逗号", "。": "句号",
   ".": "半角句点", "、": "顿号", "「": "左引号", "」": "右引号",
 };
+
+const QUOTE_OPEN_TO_CLOSE = { "“": "”", "‘": "’", "「": "」", "『": "』" };
+const QUOTE_CLOSE_TO_OPEN = { "”": "“", "’": "‘", "」": "「", "』": "『" };
+const QUOTE_WORD_CHAR = /[A-Za-z0-9\u00c0-\u024f]/;
+
+function quoteInfo(ch) {
+  if (QUOTE_OPEN_TO_CLOSE[ch]) return { open: true, family: ch, close: QUOTE_OPEN_TO_CLOSE[ch] };
+  if (QUOTE_CLOSE_TO_OPEN[ch]) return { open: false, family: QUOTE_CLOSE_TO_OPEN[ch], close: ch };
+  if (ch === '"') return { open: null, family: "ascii-double", close: '"' };
+  if (ch === "'") return { open: null, family: "ascii-single", close: "'" };
+  return null;
+}
+
+function isApostropheAt(text, index) {
+  if (text[index] !== "'") return false;
+  const before = text[index - 1] || "";
+  const after = text[index + 1] || "";
+  // don't / it's 的撇号不是引号；句首/句尾的单引号仍可参与配对。
+  return QUOTE_WORD_CHAR.test(before) && QUOTE_WORD_CHAR.test(after);
+}
+
+function pairQuoteEvents(events) {
+  const stacks = new Map();
+  const anyOpen = () => Array.from(stacks.values()).some((stack) => stack.length);
+  for (const event of events) {
+    const info = quoteInfo(event.ch);
+    if (!info) continue;
+    event.quoteInfo = info;
+    const key = info.family;
+    if (!stacks.has(key)) stacks.set(key, []);
+    const stack = stacks.get(key);
+    if (info.open === true) {
+      stack.push(event);
+      event.role = "open";
+    } else if (info.open === false) {
+      if (stack.length) {
+        const open = stack.pop();
+        open.status = "pair";
+        open.role = "open";
+        event.status = "pair";
+        event.role = "close";
+        event.partner = open;
+        open.partner = event;
+      } else {
+        event.role = "close";
+        event.status = anyOpen() ? "error" : "boundary";
+        event.direction = "backward";
+      }
+    } else if (stack.length) {
+      const open = stack.pop();
+      open.status = "pair";
+      open.role = "open";
+      event.status = "pair";
+      event.role = "close";
+      event.partner = open;
+      open.partner = event;
+    } else {
+      stack.push(event);
+      event.role = "open";
+    }
+  }
+  for (const stack of stacks.values()) {
+    for (const event of stack) {
+      event.status = "boundary";
+      event.role = "open";
+      event.direction = "forward";
+    }
+  }
+  return events;
+}
+
+function quoteTextEvents(side) {
+  const selector = side === "source" ? "#codePane .source-text" : "#codePane .target-text";
+  const cells = Array.from(document.querySelectorAll(selector));
+  const events = [];
+  for (const cell of cells) {
+    const row = cell.closest(".code-row");
+    const line = row ? Number(row.dataset.line) || 0 : 0;
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        const parent = node.parentElement;
+        if (!parent || parent.closest(".tag-pill, .punct-overlay")) return NodeFilter.FILTER_REJECT;
+        return node.nodeValue ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      },
+    });
+    let node = walker.nextNode();
+    while (node) {
+      const text = node.nodeValue || "";
+      for (let i = 0; i < text.length; i += 1) {
+        if (!quoteInfo(text[i])) continue;
+        if (isApostropheAt(text, i)) continue;
+        events.push({ node, offset: i, ch: text[i], line, side, text });
+      }
+      node = walker.nextNode();
+    }
+  }
+  return pairQuoteEvents(events);
+}
+
+function quoteIssuesFromLines(lines, fallback) {
+  const events = [];
+  (Array.isArray(lines) ? lines : []).forEach((line, lineIndex) => {
+    const text = String(line || "");
+    for (let i = 0; i < text.length; i += 1) {
+      if (!quoteInfo(text[i])) continue;
+      if (isApostropheAt(text, i)) continue;
+      events.push({ ch: text[i], line: lineIndex, offset: i, text, side: "target" });
+    }
+  });
+  return pairQuoteEvents(events).filter((event) => event.status !== "pair").map((event) => {
+    const open = event.role === "open";
+    const quoteName = event.ch === "「" || event.ch === "」" ? "日文引号"
+      : event.ch === "『" || event.ch === "』" ? "日文双引号"
+        : "引号";
+    const expected = open ? event.quoteInfo.close : QUOTE_CLOSE_TO_OPEN[event.ch] || event.ch;
+    return {
+      severity: event.status === "error" ? "error" : "warn",
+      rule: "引号",
+      line: event.line,
+      msg: open
+        ? `段末有开${quoteName} ${event.ch}，可能跨段；找另一头核对`
+        : `段首有闭${quoteName} ${event.ch}，可能跨段；找另一头核对`,
+      quote: event.ch,
+      expected,
+      direction: open ? "forward" : "backward",
+      quoteFind: event.status === "boundary",
+      quoteStatus: event.status,
+    };
+  });
+}
 let punctMode = "weak";
 let showSpaces = true;
 let punctTipEnabled = true;
@@ -2932,6 +3117,7 @@ let punctRaf = 0;
 let punctComposing = false;
 let punctTipTarget = null;
 let punctTipTimer = 0;
+let quoteHighlightLine = -1;
 
 function loadPunctuationPrefs() {
   try {
@@ -3042,11 +3228,37 @@ function renderPunctuationView() {
     }
   }
 
-  let overlay = pane.querySelector(".punct-overlay");
-  if (!showSpaces) {
-    if (overlay) overlay.innerHTML = "";
-    return;
+  const quoteEvents = punctMode === "off"
+    ? []
+    : [...quoteTextEvents("source"), ...quoteTextEvents("target")];
+  if (canHighlight) {
+    const quotePair = new Highlight();
+    const quoteBoundary = new Highlight();
+    const quoteError = new Highlight();
+    for (const event of quoteEvents) {
+      const pairLine = event.partner ? Number(event.partner.line) : Number(event.line);
+      if (event.status === "pair"
+          && event.line !== state.currentLine && pairLine !== state.currentLine) continue;
+      if (event.status !== "pair" && event.status !== "boundary" && event.status !== "error") continue;
+      const range = document.createRange();
+      range.setStart(event.node, event.offset);
+      range.setEnd(event.node, event.offset + 1);
+      if (event.status === "pair") quotePair.add(range);
+      else if (event.status === "error") quoteError.add(range);
+      else quoteBoundary.add(range);
+    }
+    if (punctMode === "off") {
+      CSS.highlights.delete("quote-pair");
+      CSS.highlights.delete("quote-boundary");
+      CSS.highlights.delete("quote-error");
+    } else {
+      CSS.highlights.set("quote-pair", quotePair);
+      CSS.highlights.set("quote-boundary", quoteBoundary);
+      CSS.highlights.set("quote-error", quoteError);
+    }
   }
+
+  let overlay = pane.querySelector(".punct-overlay");
   if (!overlay) {
     overlay = document.createElement("div");
     overlay.className = "punct-overlay";
@@ -3059,24 +3271,41 @@ function renderPunctuationView() {
   overlay.style.height = `${Math.max(pane.scrollHeight, pane.clientHeight)}px`;
   const frag = document.createDocumentFragment();
   let dots = 0;
-  for (const node of nodes) {
-    const text = node.nodeValue || "";
-    for (let i = 0; i < text.length && dots < 800; i++) {
-      const ch = text[i];
-      if (ch !== " " && ch !== "　") continue;
+  if (showSpaces) {
+    for (const node of nodes) {
+      const text = node.nodeValue || "";
+      for (let i = 0; i < text.length && dots < 800; i++) {
+        const ch = text[i];
+        if (ch !== " " && ch !== "　") continue;
+        const range = document.createRange();
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const rect = range.getBoundingClientRect();
+        if (!rect || rect.width <= 0 || rect.height <= 0) continue;
+        const dot = document.createElement("span");
+        dot.className = "space-dot " + (ch === "　" ? "full" : "half");
+        dot.style.left = `${rect.left - paneRect.left + pane.scrollLeft + rect.width / 2}px`;
+        // Center the marker in the space cell, but keep it tiny so it reads as
+        // an inter-word mark rather than a dot painted over a neighboring glyph.
+        dot.style.top = `${rect.top - paneRect.top + pane.scrollTop + rect.height * 0.52}px`;
+        frag.appendChild(dot);
+        dots += 1;
+      }
+    }
+  }
+  if (punctMode !== "off") {
+    for (const event of quoteEvents) {
+      if (event.status !== "boundary" && event.status !== "error") continue;
       const range = document.createRange();
-      range.setStart(node, i);
-      range.setEnd(node, i + 1);
+      range.setStart(event.node, event.offset);
+      range.setEnd(event.node, event.offset + 1);
       const rect = range.getBoundingClientRect();
       if (!rect || rect.width <= 0 || rect.height <= 0) continue;
       const dot = document.createElement("span");
-      dot.className = "space-dot " + (ch === "　" ? "full" : "half");
-      dot.style.left = `${rect.left - paneRect.left + pane.scrollLeft + rect.width / 2}px`;
-      // Center the marker in the space cell, but keep it tiny so it reads as
-      // an inter-word mark rather than a dot painted over a neighboring glyph.
-      dot.style.top = `${rect.top - paneRect.top + pane.scrollTop + rect.height * 0.52}px`;
+      dot.className = "quote-dot " + event.status;
+      dot.style.left = `${rect.left - paneRect.left + pane.scrollLeft + rect.width - 1}px`;
+      dot.style.top = `${rect.top - paneRect.top + pane.scrollTop - 1}px`;
       frag.appendChild(dot);
-      dots += 1;
     }
   }
   overlay.appendChild(frag);
@@ -3176,6 +3405,13 @@ function initPunctuationUI() {
   loadPerformanceMode();
   applyPunctuationMode();
   applyPerformanceMode();
+  document.addEventListener("selectionchange", () => {
+    if (punctMode === "off") return;
+    const line = Number(state.currentLine) || 0;
+    if (line === quoteHighlightLine) return;
+    quoteHighlightLine = line;
+    schedulePunctuationView();
+  });
   const perfToggle = document.querySelector("#perfLiteToggle");
   if (perfToggle) {
     perfToggle.addEventListener("click", (event) => event.stopPropagation());
@@ -3487,16 +3723,19 @@ function activeQaRuleCount() {
 }
 
 function renderQA() {
-  const errors = qaIssues.filter((q) => q.severity === "error").length;
-  const warnings = qaIssues.filter((q) => q.severity === "warn").length;
-  $("#qaCount").textContent = qaIssues.length;
+  const seg = segments[state.current];
+  quoteQaIssues = seg ? quoteIssuesFromLines(seg.tgtLines || []) : [];
+  const allIssues = qaIssues.concat(quoteQaIssues);
+  const errors = allIssues.filter((q) => q.severity === "error").length;
+  const warnings = allIssues.filter((q) => q.severity === "warn").length;
+  $("#qaCount").textContent = allIssues.length;
   const qualityBadge = document.querySelector("#railQualityCount");
-  if (qualityBadge) qualityBadge.textContent = qaIssues.length ? String(qaIssues.length) : "";
+  if (qualityBadge) qualityBadge.textContent = allIssues.length ? String(allIssues.length) : "";
   const severity = $("#qaSeverity");
-  severity.innerHTML = qaIssues.length
+  severity.innerHTML = allIssues.length
     ? `${errors ? '<i class="dot error"></i>' + errors + " 错误 " : ""}${warnings ? '<i class="dot warn"></i>' + warnings + " 警告" : ""}`
     : "无问题";
-  if (!qaIssues.length && !activeQaRuleCount()) {
+  if (!allIssues.length && !activeQaRuleCount()) {
     $("#qaSeverity").textContent = "未启用规则";
     $("#qaList").innerHTML = `<div class="empty-state compact">
       <svg viewBox="0 0 24 24"><path d="m12 3 2.6 5.2 5.7.8-4.1 4 1 5.7-5.2-2.7-5.2 2.7 1-5.7-4.1-4 5.7-.8z"/></svg>
@@ -3504,13 +3743,22 @@ function renderQA() {
       <div class="empty-actions"><button class="primary-btn" type="button" data-qa-empty="open">添加第一条检查规则</button></div></div>`;
     document.querySelector("[data-qa-empty='open']")?.addEventListener("click", () => openQaSettings());
   } else {
-    $("#qaList").innerHTML = qaIssues.length ? qaIssues.map((q, i) => `<div class="qa-item ${q.severity}" data-index="${i}" tabindex="0">
+    $("#qaList").innerHTML = allIssues.length ? allIssues.map((q, i) => `<div class="qa-item ${q.severity}" data-index="${i}" tabindex="0">
       <div class="qa-icon">!</div><div class="qa-line">${q.line + 1}</div>
-      <div><div class="qa-rule">${q.rule}</div><div class="qa-msg">${esc(q.msg)}</div></div></div>`).join("") : '<div class="rail-empty">当前段没有质量问题</div>';
+      <div><div class="qa-rule">${q.rule}</div><div class="qa-msg">${esc(q.msg)}</div>
+      ${q.quoteFind ? `<button class="qa-quote-find" type="button" data-quote-find="${i}">找另一头</button>` : ""}</div></div>`).join("") : '<div class="rail-empty">当前段没有质量问题</div>';
   }
   $$("#qaList .qa-item").forEach((el) => {
     el.addEventListener("click", () => focusQA(Number(el.dataset.index)));
     el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); focusQA(Number(el.dataset.index)); } });
+  });
+  $$("#qaList [data-quote-find]").forEach((btn) => {
+    btn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const index = Number(btn.dataset.quoteFind) - qaIssues.length;
+      const issue = quoteQaIssues[index];
+      if (issue) findQuoteOtherSide(issue);
+    });
   });
 }
 
@@ -5538,7 +5786,9 @@ function applyQaFocus() {
 }
 
 function focusQA(index) {
-  const q = qaIssues[index];
+  const q = index < qaIssues.length
+    ? qaIssues[index]
+    : quoteQaIssues[index - qaIssues.length];
   if (!q) return;
   const current = segments[state.current];
   if (!current) return;
@@ -5554,6 +5804,76 @@ function focusQA(index) {
   const row = $("#codePane").querySelector(`.code-row[data-line="${qaFocus.line}"]`);
   if (row) row.scrollIntoView({ block: "center", behavior: "smooth" });
   $("#statusNote").textContent = `QA · ${q.rule} · 第 ${current.no} 段`;
+}
+
+async function findQuoteOtherSide(issue) {
+  const host = window.serapiHost;
+  const seg = segments[state.current];
+  if (!issue || !host || !host.invokeEngineApi || !seg) return;
+  const forward = issue.direction !== "backward";
+  const limit = 30;
+  const startNo = forward
+    ? Math.max(1, Number(seg.no) + 1)
+    : Math.max(1, Number(seg.no) - limit);
+  const start0 = startNo - 1;
+  if (typeof toast === "function") toast(forward ? "向后查找引号…" : "向前查找引号…");
+  try {
+    const reply = await host.invokeEngineApi("windowRows", [start0, limit]);
+    if (!reply || !reply.ok || !reply.value || !reply.value.ok
+        || !Array.isArray(reply.value.rows) || !reply.value.rows.length) {
+      toast(`${forward ? "向后" : "向前"} ${limit} 段没有找到另一头`);
+      return;
+    }
+    const normalized = await host.sidecar.call("workspace.normalize", {
+      rows: reply.value.rows,
+      project: { name: "memoQ", file: "", languages: "", progress: null },
+    }).catch(() => null);
+    const rows = normalized && normalized.ok && normalized.result
+      ? (normalized.result.segments || []) : [];
+    if (!rows.length) {
+      toast(`${forward ? "向后" : "向前"} ${limit} 段没有找到另一头`);
+      return;
+    }
+    const ordered = rows.slice().sort((a, b) => Number(a.no) - Number(b.no));
+    if (!forward) ordered.reverse();
+    let found = null;
+    for (const row of ordered) {
+      if (!row || row._virtual) continue;
+      const lines = Array.isArray(row.tgtLines) ? row.tgtLines : [];
+      const lineOrder = forward ? lines.map((_, i) => i) : lines.map((_, i) => i).reverse();
+      for (const lineIndex of lineOrder) {
+        const text = String(lines[lineIndex] || "");
+        const at = forward ? text.indexOf(issue.expected) : text.lastIndexOf(issue.expected);
+        if (at >= 0) {
+          found = { row, line: lineIndex, at };
+          break;
+        }
+      }
+      if (found) break;
+    }
+    if (!found) {
+      toast(`${forward ? "向后" : "向前"} ${limit} 段没有找到另一头`);
+      return;
+    }
+    const targetNo = Number(found.row.no);
+    jumpLockTarget = targetNo;
+    jumpLockUntil = Infinity;
+    if (virtualRowsEnabled) await loadVirtualBlock(targetNo).catch(() => {});
+    else if (!segments.some((item) => Number(item.no) === targetNo)) {
+      await applySegmentWindow(targetNo - 1, targetNo).catch(() => {});
+    }
+    if (jumpSelectTarget(targetNo)) {
+      requestAnimationFrame(() => {
+        focusTargetLine(found.line, false);
+        revealCodeRow(document.querySelector(`#codePane .code-row[data-line="${found.line}"]`));
+      });
+      toast(`找到候选：第 ${targetNo} 段 ${issue.expected}（仅定位，未自动配对）`);
+    } else {
+      toast(`候选在第 ${targetNo} 段，但段列表尚未加载`);
+    }
+  } catch (err) {
+    toast("查找另一头失败：" + String((err && err.message) || err).slice(0, 100));
+  }
 }
 
 function localQaRules() {

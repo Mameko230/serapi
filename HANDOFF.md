@@ -1,4 +1,4 @@
-# Serapi 交接文件（2.2.1 主线）
+# Serapi 交接文件（2.2.2 主线）
 
 > 给新工作区/新会话用。**不要**把真实 memoQ URL、项目/文档/术语库 GUID、用户名、原文/译文、抓包样例写进本文件、提交、Issue 或 fixture。
 >
@@ -7,21 +7,28 @@
 ## 身份与状态
 
 - 项目：**Serapi**，GitHub 仓库 `Mameko230/serapi`（public）
-- 当前版本：`2.2.1`，单一来源 `serapi_shared/version.py` 的 `APP_VERSION`
+- 当前版本：`2.2.2`，单一来源 `serapi_shared/version.py` 的 `APP_VERSION`
 - 未发版变更账本：[docs/UNRELEASED.md](docs/UNRELEASED.md)（贡献者必填；CHANGELOG 只收已发版）
-- 最新 Release/tag：`v2.2.1`（Windows Setup-only）
-- 当前 `main`：2.2.1 Setup-only、Tag 展示/片段插入、F9 行快照标签、更新 ETag、个人词库格式提示（以 `git log -1` 为准）
+- 最新 Release/tag：`v2.2.2`（Windows Setup-only）
+- 当前 `main`：2.2.2 Setup-only、脚本感知字体、段内引号配对、精确语词检索、TM 插入方式（以 `git log -1` 为准）
 - 技术栈：Electron 45 宿主 + 本地 workspace + memoQ Engine BrowserView + Python stdio sidecar
 - PyQt6 / 1.x 源码：已归档到 `archive/1.x-pyqt` 分支和 `archive-1.x-pyqt-2026-12-01` tag；main 不再包含 `app/`。
 
-## 2026-12-04 2.2.1 当前状态
+## 2026-12-04 2.2.2 当前状态
 
-- Release/tag：`v2.2.1`（Windows Setup-only，latest）。
+- Release/tag：`v2.2.2`（Windows Setup-only，latest）。
+- 本版包含：脚本感知字体、段内引号配对/QA 找另一头、Ctrl+Shift+K 精确检索、TM/TB 插入方式、QA 返回恢复文档、切换文档跳转修复、F9 方向键修复。
+- 真机待验：E170–E176；本 patch 未覆盖全部 N1–N29。
+- 后续独立任务：issue #17（XLSX/CSV/ZIP 双语资产导入）。
+
+## 2026-12-04 2.2.1 历史状态
+
+- Release/tag：`v2.2.1`（Windows Setup-only）。
 - Setup：`Serapi-Setup-2.2.1.exe`，`130,779,577 bytes`，SHA256 `76C24764D1D021F30038424F16D42C2F1B7FCD76EFF644E1C16FF24789F5B904`。
 - Release body 保留机器可读 `installer:` 行。
 - 本版包含：F3-B Tag 展示、TM 片段插入、项目 Tag 映射、`\n` 换行识别、F9 行快照标签、个人词库 JSON 格式提示、QA 分工入口、Tag 写回预检、更新 ETag。
 - 真机待验：E164、E166、E167、E168；本 patch 未覆盖全部 N1–N29。
-- 未发布 hotfix：Engine QA 返回后恢复文档路由（E170）；`codeRows` 只按规范化 run 行数生成，防止 F9 后方向键幽灵行（E171）。
+- 后续 2.2.2 已包含：QA 返回恢复文档路由（E170）、F9 后方向键修复（E171）、切换文档跳转（E172）、TM 插入方式（E173）、精确检索（E174）、字体/引号（E175/E176）。
 - 后续独立任务：issue #17（XLSX/CSV/ZIP 双语资产导入）。
 
 ## 2026-12-03 历史交接（2.2.0 后，用户已暂停开发）

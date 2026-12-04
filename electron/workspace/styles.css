@@ -186,6 +186,31 @@ body.platform-win.is-fullscreen .app { padding-top: 12px; }
   background: #7aa7e8; transform: translate(-50%, -50%); opacity: .68;
 }
 .space-dot.full { width: 5px; height: 5px; }
+.quote-dot {
+  position: absolute; width: 5px; height: 5px; border-radius: 50%;
+  transform: translate(-50%, -50%); pointer-events: none; z-index: 2;
+}
+.quote-dot.boundary { background: transparent; border: 1px solid var(--amber); }
+.quote-dot.error { background: var(--amber); }
+/* Quotes are paired by context, not by a permanent punctuation underline. */
+::highlight(quote-pair) {
+  background-color: var(--jade-soft);
+  text-decoration: none;
+}
+::highlight(quote-boundary) {
+  background-color: var(--amber-soft);
+  text-decoration: none;
+}
+::highlight(quote-error) {
+  background-color: rgba(180, 83, 9, .16);
+  text-decoration: none;
+}
+body.punct-off ::highlight(quote-pair),
+body.punct-off ::highlight(quote-boundary),
+body.punct-off ::highlight(quote-error) {
+  background: transparent;
+  text-decoration: none;
+}
 /* Punctuation gets a color channel, not another underline: adjacent term
    underlines stay readable and never merge into "underline + dots". */
 ::highlight(punct-full) {
@@ -506,8 +531,10 @@ body.dark .line-limit.row-over { background: rgba(74, 48, 32, .72); color: #f0b2
 }
 .line-text:focus { outline: none; background: rgba(255,255,255,.38); box-shadow: 0 0 0 2px rgba(31,111,92,.22); }
 .source-text { font-family: var(--font-src, var(--font-ui)); }
+.source-text .font-latin { font-family: var(--font-latin, var(--font-src)); }
 .line-text.source-text { color: var(--body); }
 .line-text.target-text { color: var(--ink); font-size: var(--editor-fs, 16px); font-family: var(--font-tgt, var(--font-ui)); }
+.target-text .font-latin { font-family: var(--font-latin, var(--font-tgt)); }
 body.target-select-all #codePane .target-text { background: var(--jade-soft); }
 .code-row.current .target-text { color: var(--ink); }
 .code-row.qa-focus { background: color-mix(in srgb, #c47c4a 8%, transparent); }
@@ -591,6 +618,12 @@ body.dark .line-text:focus { background: rgba(255,255,255,.06); }
 
 .qa-item { display: grid; grid-template-columns: 16px 28px minmax(0, 1fr); gap: 5px; align-items: start; padding: 5px 4px; border-radius: 7px; cursor: pointer; }
 .qa-item:hover { background: var(--row-hover); }
+.qa-quote-find {
+  margin-top: 3px; border: 1px solid color-mix(in srgb, var(--amber) 30%, transparent);
+  border-radius: 4px; background: transparent; color: var(--amber);
+  padding: 1px 5px; font-family: var(--font-ui); font-size: var(--ui-font-caption);
+  font-weight: 600; line-height: 1.3; cursor: pointer;
+}
 .qa-icon { width: 14px; height: 14px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 9px; font-weight: 800; margin-top: 2px; }
 .qa-item.error .qa-icon { background: var(--red); }
 .qa-item.warn .qa-icon { background: var(--amber); }

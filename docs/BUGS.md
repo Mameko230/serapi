@@ -9,6 +9,7 @@
 | 打开 memoQ QA 后回编辑器，Ctrl+K 语词检索返回 `Bad Request` | 隐藏 Engine 时仍停留在 QA 路由；bridge `docBase()` 指向 QA 页，POST `/concordance` 失败；重开 app 因重新载入文档而恢复 | `electron/main.js` 的 `restoreEngineDocument` + `lastEngineDocumentUrl`；`electron/tests/workspace-contract.js`；SMOKE E170 |
 | F9 插入后上下键换视觉行/换段异常 | `codeRows` 同时用 `srcLines`/`tgtLines` 和规范化 run 的行数取 max；规范化后文本行可能多出幽灵行，方向键会进入 | `electron/tests/workspace-contract.js` 行数回归；SMOKE E171 |
 | 切换文档后跳转提示“段号超出 100 段”，滚动后才恢复 | 切换文档后 bridge 的 `aria-rowcount` 仍为初始 100 行窗口，工作区拿 `documentRowTotal` 做上限，直接拒绝真实目标 | `tests/test_new_editor_rows_api.js`（stale total jump）、workspace-contract；SMOKE E172 |
+| 改英文字体后中文引号字形跟着变 | U+201C/U+201D 中英文共用；旧字体栈把英文字体放在整个 source/target 首位 | 按脚本切分文字，英文字体仅 `.font-latin`；workspace-contract；SMOKE E175 |
 
 ## 2026-12-04（issue #13 / #16）
 
