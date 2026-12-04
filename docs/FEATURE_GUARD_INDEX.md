@@ -39,6 +39,8 @@
 | 个人词库导入 | 只读 JSON；XLSX/ZIP/CSV 有可操作格式提示；不显示解析器原文 | `electron/tests/workspace-contract.js` + SMOKE E165 | E165 |
 | QA 分工 | 面板写明“当前句段”；提供返回 memoQ 批量 QA 的入口；不假装批量 | `electron/tests/workspace-contract.js` + SMOKE E167 | E167 |
 | Tag 写回失败 | 缺 Tag attrs 时写回前拦截并保留草稿；写回/确认失败分阶段说明 | `electron/tests/workspace-contract.js`（预检/文案单测） | E168 |
+| Engine QA 返回 | 隐藏 QA/Engine 路由后恢复同一文档；语词检索不得落到 QA 页 | workspace-contract（`restoreEngineDocument` / `concordanceReq` 等待） | E170 |
+| 方向键视觉行 | `codeRows` 只按规范化 run 行数生成行；幽灵行不得进入方向键路径 | workspace-contract（codeRows 行数回归） | E171 |
 | 更新限流/下载边界 | Atom 优先、API 回退、ETag/304 缓存、镜像只下载、无断点续传 | `electron/tests/workspace-contract.js` + UPDATE_POLICY | E163 |
 
 ## 2026-12-03（2.1.9 后本地，第十三批）

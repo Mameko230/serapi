@@ -2127,12 +2127,14 @@ function tokensToRuns(tokens) {
 
 function runsFor(seg, side) {
   const runs = side === "src" ? seg.srcRuns : seg.tgtRuns;
+  const textLines = side === "src" ? (seg.srcLines || []) : (seg.tgtLines || []);
   let lines;
-  if (Array.isArray(runs)) {
+  if (Array.isArray(runs) && runs.length) {
     lines = window.SerapiRuns ? window.SerapiRuns.toLines(runs) : [runs];
-  } else {
-    const textLines = side === "src" ? (seg.srcLines || []) : (seg.tgtLines || []);
+  } else if (textLines.length) {
     lines = textLines.map((line) => (line ? [{ t: "text", v: String(line) }] : []));
+  } else {
+    lines = [[]];
   }
   // A real project newline can arrive as a tag whose display/name is `\n`.
   // Normalize it into the same line structure as mq:ch so the editor equals
@@ -2632,7 +2634,10 @@ async function insertNextTag() {
   let remaining = 0;
   for (const token of sourceTags) {
     const sig = tagSignature(token);
-    if (sig === "newline:mq:ch") continue;
+    const tokenName = String(token.name || (token.attrs && token.attrs.name) || "");
+    const tokenDisplay = String(token.display && token.display.text || token.display
+      || (token.attrs && token.attrs.displayText) || "");
+    if (sig === "newline:mq:ch" || isNewlineTag(tokenName, tokenDisplay)) continue;
     if (have[sig] > 0) { have[sig] -= 1; continue; }
     if (!missing) missing = token;
     remaining += 1;
@@ -2666,8 +2671,11 @@ function codeRows(seg, qaLine = -1) {
   const tgtLineRuns = runsFor(seg, "tgt");
   const srcPairInfo = f3PairInfoFromRuns(srcLineRuns, `src-${seg.key || seg.no}`);
   const tgtPairInfo = f3PairInfoFromRuns(tgtLineRuns, `tgt-${seg.key || seg.no}`);
-  const tgtLineCount = Math.max(1, (seg.tgtLines || []).length, tgtLineRuns.length);
-  const count = Math.max(seg.srcLines.length, tgtLineCount, srcLineRuns.length);
+  // Render rows from the normalized run projection. `srcLines`/`tgtLines` can
+  // still contain a stale extra line after token/newline normalization; using
+  // their raw max created phantom rows that ArrowUp/Down could enter.
+  const tgtLineCount = Math.max(1, tgtLineRuns.length);
+  const count = Math.max(1, srcLineRuns.length, tgtLineCount);
   const rows = [];
   for (let i = 0; i < count; i++) {
     const classes = ["code-row"];

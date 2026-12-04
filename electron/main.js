@@ -214,6 +214,8 @@ const engineTabs = [];
 let activeTabId = '';
 let engineTabSeq = 0;
 let engineVisible = false;
+let lastEngineDocumentUrl = '';
+let engineDocumentRestore = null;
 let autoReturnArmed = true;
 let engineAutoClose = true;
 let engineInjected = false;
@@ -584,7 +586,7 @@ function createExtraEngineView(tab) {
   view.webContents.on('before-input-event', (event, input) => {
     if (view !== engine || input.type !== 'keyDown') return;
     const key = String(input.key || '').toLowerCase();
-    if (key === 'escape') { event.preventDefault(); setEngineVisible(false); return; }
+    if (key === 'escape') { event.preventDefault(); restoreEngineDocument(); setEngineVisible(false); return; }
     if (!input.control) return;
     if (key === 'tab') {
       event.preventDefault();
@@ -598,7 +600,7 @@ function createExtraEngineView(tab) {
       return;
     }
     if (key === 'w' && !input.shift) { event.preventDefault(); closeEngineTab(activeTabId); return; }
-    if (key === 'w' && input.shift) { event.preventDefault(); setEngineVisible(false); }
+    if (key === 'w' && input.shift) { event.preventDefault(); restoreEngineDocument(); setEngineVisible(false); }
   });
   return view;
 }
@@ -657,6 +659,7 @@ function createTabStrip() {
     const key = String(input.key || '');
     if (key === 'Escape' || (input.control && input.shift && key.toLowerCase() === 'w')) {
       event.preventDefault();
+      restoreEngineDocument();
       setEngineVisible(false);
     }
   });
@@ -872,6 +875,12 @@ function createViews() {
     // the task list into a document, the next successful listRows brings the
     // workspace forward again instead of requiring the user to click back.
     if (routeKind === 'document') {
+      // Do not let a QA/quality route under /docs/ overwrite the editable
+      // document URL; it would make the hidden Engine page the target for
+      // document APIs.
+      let qaLike = false;
+      try { qaLike = /\/(?:qa|quality|checks?)(?:\/|$)/i.test(new URL(String(url)).pathname); } catch (_) {}
+      if (!qaLike) lastEngineDocumentUrl = String(url);
       autoReturnArmed = true;
       sendWorkspaceEvent({ type: 'engine-document-opened' });
     }
@@ -1253,8 +1262,28 @@ function showWindow() {
   }
 }
 
+function restoreEngineDocument() {
+  if (!engine || engine.webContents.isDestroyed() || !lastEngineDocumentUrl) return false;
+  if (engineDocumentRestore) return true;
+  const current = String(engine.webContents.getURL() || '');
+  // Compare the exact URL, not just "looks like a document". A QA screen can
+  // share the /docs/ prefix but have a different route/hash; treating it as the
+  // document leaves the bridge pointed at the QA page and /concordance returns
+  // HTTP 400.
+  if (current === lastEngineDocumentUrl) return false;
+  const target = lastEngineDocumentUrl;
+  const restorePromise = Promise.resolve(engine.webContents.loadURL(target))
+    .catch(() => {})
+    .then(() => {
+      if (engineDocumentRestore === restorePromise) engineDocumentRestore = null;
+    });
+  engineDocumentRestore = restorePromise;
+  return true;
+}
+
 function showWorkspace() {
   showWindow();
+  restoreEngineDocument();
   setEngineVisible(false);
 }
 
@@ -1639,7 +1668,7 @@ ipcMain.on('engine:bridge', (_event, payload) => {
     console.error('[serapi] invalid engine bridge payload');
   }
 });
-ipcMain.handle('engine:hide', () => { setEngineVisible(false); return true; });
+ipcMain.handle('engine:hide', () => { restoreEngineDocument(); setEngineVisible(false); return true; });
 ipcMain.handle('engine:load', (_event, rawUrl, options) => {
   const url = String(rawUrl || '').trim();
   let parsed;
@@ -1701,6 +1730,13 @@ async function invokeEngineApi(name, args) {
   }
 }
 ipcMain.handle('engine:api', async (_event, name, args) => {
+  // A QA page can be a separate Engine route. If the user hides Engine and
+  // immediately opens concordance, wait for the restored document page instead
+  // of posting /concordance against the QA route (Bad Request).
+  if (name === 'concordanceReq' && !engineVisible) {
+    if (!engineDocumentRestore) restoreEngineDocument();
+    if (engineDocumentRestore) await engineDocumentRestore;
+  }
   const result = await invokeEngineApi(name, args);
   if (autoReturnArmed && name === 'listRows' && result && result.ok && result.value
       && result.value.ok && Array.isArray(result.value.rows) && result.value.rows.length) {

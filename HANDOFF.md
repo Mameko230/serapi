@@ -20,6 +20,7 @@
 - Release body 保留机器可读 `installer:` 行。
 - 本版包含：F3-B Tag 展示、TM 片段插入、项目 Tag 映射、`\n` 换行识别、F9 行快照标签、个人词库 JSON 格式提示、QA 分工入口、Tag 写回预检、更新 ETag。
 - 真机待验：E164、E166、E167、E168；本 patch 未覆盖全部 N1–N29。
+- 未发布 hotfix：Engine QA 返回后恢复文档路由（E170）；`codeRows` 只按规范化 run 行数生成，防止 F9 后方向键幽灵行（E171）。
 - 后续独立任务：issue #17（XLSX/CSV/ZIP 双语资产导入）。
 
 ## 2026-12-03 历史交接（2.2.0 后，用户已暂停开发）

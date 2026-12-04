@@ -2,6 +2,13 @@
 
 记录已修复或待修复的 bug、根因类别和守卫位置。守卫必须能在同一类问题再次出现时失败。
 
+## 2026-12-04（2.2.1 后 hotfix，待真机）
+
+| bug | 根因类别 | 守卫 |
+|---|---|---|
+| 打开 memoQ QA 后回编辑器，Ctrl+K 语词检索返回 `Bad Request` | 隐藏 Engine 时仍停留在 QA 路由；bridge `docBase()` 指向 QA 页，POST `/concordance` 失败；重开 app 因重新载入文档而恢复 | `electron/main.js` 的 `restoreEngineDocument` + `lastEngineDocumentUrl`；`electron/tests/workspace-contract.js`；SMOKE E170 |
+| F9 插入后上下键换视觉行/换段异常 | `codeRows` 同时用 `srcLines`/`tgtLines` 和规范化 run 的行数取 max；规范化后文本行可能多出幽灵行，方向键会进入 | `electron/tests/workspace-contract.js` 行数回归；SMOKE E171 |
+
 ## 2026-12-04（issue #13 / #16）
 
 | bug | 根因类别 | 守卫 |

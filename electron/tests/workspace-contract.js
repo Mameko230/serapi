@@ -48,6 +48,7 @@ assert.ok(app.includes('function insertNextTag('), 'F9 tag insert wired');
     segments: [segment],
     workspaceSource: 'engine-listRows',
     runsFor: (seg, side) => side === 'src' ? seg.srcRuns : seg.tgtRuns,
+    isNewlineTag: (name, display) => name === 'mq:ch' || display === 'br',
     buildTargetTokensFromDom: () => targets,
     toast: (message) => messages.push(message),
     renderTagPill: (run) => run.token,
@@ -114,6 +115,37 @@ assert.ok(app.includes('function missingTagAttrs')
   && app.includes('Tag 缺少可写回的元数据')
   && app.includes('译文已保存，但确认句段失败'),
   'tag write failures are preflighted and identify the failed stage');
+assert.ok(main.includes('lastEngineDocumentUrl')
+  && main.includes('function restoreEngineDocument')
+  && main.includes("name === 'concordanceReq' && !engineVisible")
+  && main.includes('restoreEngineDocument();'),
+  'hiding a QA/Engine route restores the document page before concordance');
+assert.ok(app.includes('const tgtLineCount = Math.max(1, tgtLineRuns.length)')
+  && app.includes('const count = Math.max(1, srcLineRuns.length, tgtLineCount)'),
+  'editor row count follows the normalized run projection, not stale text lines');
+{
+  const vm = require('node:vm');
+  const start = app.indexOf('function codeRows(');
+  const end = app.indexOf('document.addEventListener("click"', start);
+  assert.ok(start >= 0 && end > start, 'codeRows is available for row-count test');
+  const scope = {
+    state: { currentLine: 0 },
+    runsFor: (seg, side) => side === 'src' ? seg.srcRuns : seg.tgtRuns,
+    f3PairInfoFromRuns: () => ({ get: () => null }),
+    renderRuns: () => '',
+  };
+  const codeRows = vm.runInNewContext(app.slice(start, end) + '\ncodeRows', scope);
+  const out = codeRows({
+    key: 'synthetic',
+    no: 1,
+    srcLines: ['stale-1', 'stale-2', 'stale-3'],
+    tgtLines: ['stale-1', 'stale-2', 'stale-3'],
+    srcRuns: [[{ t: 'text', v: 'a' }], [{ t: 'text', v: 'b' }]],
+    tgtRuns: [[{ t: 'text', v: 'a' }], [{ t: 'text', v: 'b' }]],
+  });
+  assert.strictEqual((out.match(/class="code-row/g) || []).length, 2,
+    'stale text lines must not create phantom rows for arrow navigation');
+}
 {
   const vm = require('node:vm');
   const start = app.indexOf('function missingTagAttrs(');
