@@ -194,7 +194,7 @@ body.platform-win.is-fullscreen .app { padding-top: 12px; }
 .quote-dot.error { background: var(--amber); }
 /* Quotes are paired by context, not by a permanent punctuation underline. */
 ::highlight(quote-pair) {
-  background-color: var(--jade-soft);
+  background-color: transparent;
   text-decoration: none;
 }
 ::highlight(quote-boundary) {

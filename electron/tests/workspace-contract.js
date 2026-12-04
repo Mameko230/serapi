@@ -601,6 +601,9 @@ assert.ok(app.includes('data-f9-insert') && app.includes('range.setStartAfter(in
 assert.ok(app.includes('function hitDetailTokensMatch')
   && app.includes('hitDetailFallback(hit, "src")'),
   'TM detail falls back to the selected hit text when token payload is stale');
+assert.ok(app.includes('updateCssHighlight("quote-pair", [])')
+  && css.includes('::highlight(quote-pair)') && css.includes('background-color: transparent;'),
+  'paired quotes are quiet by default; only unpaired/error quotes are marked');
 assert.ok(app.includes('activeSeg._detailLoading'),
   'provisional segment render does not paint a second highlight pass');
 assert.ok(app.includes('h.detail && typeof h.detail === "object"')

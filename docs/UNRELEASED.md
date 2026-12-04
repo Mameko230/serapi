@@ -25,7 +25,8 @@
 | 待发版 | fix | 段详情加载前不重复绘制高亮 | 334cf6a | lead | E181 待验 |
 | 待发版 | fix | F9 插入 Tag 后光标停在 Tag 后面 | 9e765dc | lead | E182 待验 |
 | 待发版 | fix | TM 详情原文固定为选中命中 | 329ba97 | lead | E183 待验 |
-| 待发版 | fix | TB 插入不受 TM 整句模式影响 | 待提交 | lead | E184 待验 |
+| 待发版 | fix | TB 插入不受 TM 整句模式影响 | d255a20 | lead | E184 待验 |
+| 待发版 | fix | 正常配对引号不再显示底色 | 待提交 | lead | E185 待验 |
 
 ## 详细记录
 
@@ -96,6 +97,12 @@
 - 改了什么：`insertHit` 只有 `h.type === "TM"` 时才读取 `wholeInsertMode()`；TB 始终走 `insertTextAtTarget`，即光标处插入，存在选区时覆盖选区。
 - 影响：设置里把 TM 改成“覆盖整段”后，TB 插入仍然是光标/选区语义，不会清空整段。
 - 守卫：workspace-contract；SMOKE E184。
+
+### fix: 正常配对引号不再显示底色（待提交）
+
+- 改了什么：`quote-pair` 不再创建可见 range；CSS 高亮改为透明。未配对/类型不匹配的 `quote-boundary`、`quote-error` 仍保留 amber 点与浅背景。
+- 影响：正常引号默认无底色；只有引号配对有问题时才有提醒。
+- 守卫：workspace-contract；SMOKE E185。
 
 ## 贡献者填写模板
 

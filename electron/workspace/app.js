@@ -3311,22 +3311,19 @@ function renderPunctuationView() {
   const quoteEvents = punctMode === "off"
     ? []
     : [...quoteTextEvents("source"), ...quoteTextEvents("target")];
-  const quotePairRanges = [];
   const quoteBoundaryRanges = [];
   const quoteErrorRanges = [];
   for (const event of quoteEvents) {
-    const pairLine = event.partner ? Number(event.partner.line) : Number(event.line);
-    if (event.status === "pair"
-        && event.line !== state.currentLine && pairLine !== state.currentLine) continue;
-    if (event.status !== "pair" && event.status !== "boundary" && event.status !== "error") continue;
+    if (event.status !== "boundary" && event.status !== "error") continue;
     const range = document.createRange();
     range.setStart(event.node, event.offset);
     range.setEnd(event.node, event.offset + 1);
-    if (event.status === "pair") quotePairRanges.push(range);
-    else if (event.status === "error") quoteErrorRanges.push(range);
+    if (event.status === "error") quoteErrorRanges.push(range);
     else quoteBoundaryRanges.push(range);
   }
-  updateCssHighlight("quote-pair", quotePairRanges);
+  // Paired quotes stay unstyled by default; only a pairing problem gets a
+  // visible warning. Keep the registry cleared so old paint cannot survive.
+  updateCssHighlight("quote-pair", []);
   updateCssHighlight("quote-boundary", quoteBoundaryRanges);
   updateCssHighlight("quote-error", quoteErrorRanges);
 
