@@ -55,7 +55,7 @@
 1. 找到受影响的 P0 编号；
 2. 先跑对应离线守卫；
 3. 跑全量离线测试；
-4. 跑全部 Electron contracts（当前 10 个，以 `electron/package.json` 的 `test` 为准）；
+4. 跑全部 Electron contracts（当前 11 个，以 `electron/package.json` 的 `test` 为准）；
 5. 涉及真实行为的，执行对应 SMOKE；
 6. 没有真机结果时，交付说明只能写“已实现，待真机验证”。
 

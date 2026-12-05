@@ -9,8 +9,20 @@
         if (kind === 'new') {
           // 切行时可能存在“滚动后行还没渲染”的挂起目标：每次读取前再尝试聚焦一次
           deps.tryFocus();
-          var view = (rowId !== undefined && rowId !== null && deps.findViewByRow(rowId))
-            || deps.activeView() || deps.anyView();
+          var wantsRow = rowId !== undefined && rowId !== null && rowId !== '';
+          var view = wantsRow ? deps.findViewByRow(rowId) : null;
+          if (wantsRow) {
+            // 虚拟网格只挂载视口附近的行；找不到请求行的 view 时，活动 view 只有
+            // 在身份也匹配时才能用，否则会把另一段的内容当作请求段返回且 ok:true。
+            if (!view) {
+              var active = deps.activeView();
+              var attrs = active && active.state && active.state.doc ? active.state.doc.attrs : null;
+              if (attrs && String(attrs.rowId) === String(rowId)) view = active;
+            }
+            if (!view) return { ok: false, err: 'row-not-mounted', pending: true, rowId: String(rowId) };
+          } else {
+            view = deps.activeView() || deps.anyView();
+          }
           if (!view) return { ok: false, err: '新版编辑器 view 未找到（先点进一个段）' };
           var r = deps.readView(view);
           r.ok = true;
