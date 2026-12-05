@@ -11,6 +11,7 @@
 - 术语详情优先复用命中里的 TB detail；新版详情改走文档 REST，避免旧 QTermService 的 HTTP 401。
 - 上下键跨行/跨段保留光标横向位置，不再跳到行头/行尾。
 - 标点/引号/术语高亮统一调度并做 range/overlay diff，避免 TB、QA 先后到达时重复刷新。
+- 桥接读取未挂载的行时返回 `row-not-mounted`，不再把当前活动行当作请求行返回。
 
 ## 条目
 
@@ -25,6 +26,7 @@
 | 待发版 | fix | 段详情加载前不重复绘制高亮 | 334cf6a | lead | E181 待验 |
 | 待发版 | fix | F9 插入 Tag 后光标停在 Tag 后面 | 9e765dc | lead | E182 待验 |
 | 待发版 | fix | TM 详情原文固定为选中命中 | 329ba97 | lead | E183 待验 |
+| 待发版 | fix | 未挂载行的读请求不再回落为活动行 | 678ae7b | Guan Wei | BRIDGE_CONTRACT |
 | 待发版 | fix | TB 插入不受 TM 整句模式影响 | d255a20 | lead | E184 待验 |
 | 待发版 | fix | 正常配对引号不再显示底色 | 待提交 | lead | E185 待验 |
 | 待发版 | fix | Tag 写回前补齐 canonical source symbol | 待提交 | lead | E186 待验 |

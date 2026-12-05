@@ -2,6 +2,12 @@
 
 记录已修复或待修复的 bug、根因类别和守卫位置。守卫必须能在同一类问题再次出现时失败。
 
+## 2026-12-04（2.2.2 后，待发版）
+
+| bug | 根因类别 | 守卫 |
+|---|---|---|
+| 直接调用桥接读取未挂载的行，会拿到活动行且 `ok:true` | 虚拟网格只挂载视口附近的行；`readSegment` 在 `findViewByRow` 落空后回落到 `activeView()` | 只有身份匹配才接受活动 view，否则返回 `row-not-mounted`；`electron/tests/bridge-contract.js` |
+
 ## 2026-12-04（2.2.1 后 hotfix，待真机）
 
 | bug | 根因类别 | 守卫 |
