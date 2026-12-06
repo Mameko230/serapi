@@ -21,6 +21,13 @@
 | P0-08 | 不泄露隐私：真实 URL/GUID/项目名/正文不进提交、日志、截图、fixture | `tests/test_api_fixtures.py` 的 synthetic/URL/GUID 检查；`tests/test_process_guards.py` 账本守卫 | 提交前人工脱敏检查；截图/日志抽查 | 🧪 |
 | P0-09 | 失败不破坏内容：写回/确认失败不清空本地编辑 | `tests/test_save_flow.py`；`tests/test_incremental_sync.py`；workspace-contract（Tag attrs 预检/分阶段失败文案） | 真实写回失败后切段再回来，内容仍在；E168 | 🧪 |
 
+## 写回回执与文档隔离（2026-12-06，已实现待真机）
+
+- P0-01/04：写回和确认捕获相同 rowId 和 Engine 页面；异步确认按请求号匹配，同号跨文档不得影响当前编辑。`tests/test_workspace_write_receipts.js`、`tests/test_new_editor_actions.js`；E187/E189。
+- P0-02/05/09：pending 不是确认成功；HTTP 拒绝和缺回执不报成功；新编辑不被回执重绘或清草稿；无修改不 PUT。相同运行时守卫；E187/E189。
+- P0-03/08/09：草稿槽按服务器、项目、文档和行隔离，遗留槽不猜不删，测试只用合成资料。`tests/test_workspace_write_receipts.js`；E188。
+- P0-07：写回和纯文本补确认仍走 WritePolicy；禁止跨页发送，真实只读、锁定、跟踪修改待 E187/E189。
+
 ## Tag 原子选区补充（2026-12-04，已实现待真机）
 
 `P0-06` 目前守的是换行 Tag 不丢/不多；用户进一步要求 Tag 插入遵守原子选区和原文校验：

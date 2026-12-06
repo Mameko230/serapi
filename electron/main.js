@@ -1708,14 +1708,19 @@ async function invokeEngineLint(payload) {
     return { ok: false, error: String(err) };
   }
 }
-async function invokeEngineApi(name, args) {
+async function invokeEngineApi(name, args, documentUrl) {
   const method = String(name || '');
   if (!ENGINE_API_ALLOWED.has(method)) return { ok: false, error: 'method-not-allowed' };
-  if (EXTERNAL_ENGINE_DEBUG) return externalEngine.invoke(Number(EXTERNAL_ENGINE_DEBUG), method, args);
+  const expectedUrl = typeof documentUrl === 'string' ? documentUrl : '';
+  if (EXTERNAL_ENGINE_DEBUG) return externalEngine.invoke(Number(EXTERNAL_ENGINE_DEBUG), method, args, expectedUrl);
   if (!engine) return { ok: false, error: 'engine-not-ready' };
   let argv = Array.isArray(args) ? args : [];
   try { argv = JSON.parse(JSON.stringify(argv)); } catch (_e) { return { ok: false, error: 'bad-args' }; }
+  const routeGuard = expectedUrl
+    ? 'if (location.href !== ' + JSON.stringify(expectedUrl) + ') return { ok: false, error: "document-changed" };'
+    : '';
   const expr = `(async () => {
+    ${routeGuard}
     const api = window.__md && window.__md.api;
     const fn = api && api[${JSON.stringify(method)}];
     if (typeof fn !== 'function') return { ok: false, error: 'missing-api' };
@@ -1729,7 +1734,7 @@ async function invokeEngineApi(name, args) {
     return { ok: false, error: String(err) };
   }
 }
-ipcMain.handle('engine:api', async (_event, name, args) => {
+ipcMain.handle('engine:api', async (_event, name, args, documentUrl) => {
   // A QA page can be a separate Engine route. If the user hides Engine and
   // immediately opens concordance, wait for the restored document page instead
   // of posting /concordance against the QA route (Bad Request).
@@ -1737,7 +1742,7 @@ ipcMain.handle('engine:api', async (_event, name, args) => {
     if (!engineDocumentRestore) restoreEngineDocument();
     if (engineDocumentRestore) await engineDocumentRestore;
   }
-  const result = await invokeEngineApi(name, args);
+  const result = await invokeEngineApi(name, args, documentUrl);
   if (autoReturnArmed && name === 'listRows' && result && result.ok && result.value
       && result.value.ok && Array.isArray(result.value.rows) && result.value.rows.length) {
     // Auto-return only once, when the first real document becomes available.

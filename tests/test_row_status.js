@@ -38,7 +38,7 @@ assert.ok(bridge.includes('Array.isArray(rowIds) ? rowIds :'), 'rowStatuses norm
 assert.ok(bridge.includes('newRowsApiStatuses(ids)'), 'rowStatuses passes normalized id array');
 
 const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
-assert.ok(app.includes('rowStatuses", [[seg.key]]'), 'confirm watchdog passes rowId as an array');
+assert.ok(app.includes('rowStatuses", [[rowId]], url'), 'confirm watchdog passes the scoped rowId as an array');
 assert.ok(app.includes('window.__statusProbe = statusProbe'), 'read-only status probe is exposed');
 assert.ok(app.includes('readStatusSources') && app.includes('meta') && app.includes('window') && app.includes('list'),
   'status probe compares meta/window/list sources');

@@ -1,0 +1,472 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { test } = require('node:test');
+
+const app = fs.readFileSync(path.join(__dirname, '../electron/workspace/app.js'), 'utf8');
+const fixture = {
+  synthetic: true,
+  origin: 'https://example.test',
+  route: '/memoqweb/editor/projects/project-example/docs/',
+  sourceA: 'Exit',
+  sourceB: 'Play',
+};
+
+function deferred() {
+  let resolve;
+  const promise = new Promise((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+function row(key, source, target = '') {
+  return { key, no: Number(key) + 1, src: source, tgt: target, tgtLines: [target],
+    status: 'edited', _serverTgt: target };
+}
+
+function harness(storage = new Map()) {
+  const calls = [];
+  const notices = [];
+  const timers = new Map();
+  const nodes = new Map();
+  const target = { textContent: '' };
+  let timerId = 0;
+  let dispatch;
+  let engineUrl;
+  const host = {
+    info: async () => ({ engineUrl }),
+    onEngineEvent: (receive) => { dispatch = receive; },
+    sidecar: { call: async (_, input) => host.decide(input) },
+    decide: async () => ({ ok: true, result: { ok: true, allowed: true } }),
+    async invokeEngineApi(method, args, expectedUrl) {
+      calls.push({ method, args, expectedUrl });
+      if (expectedUrl && expectedUrl !== engineUrl) return { ok: false, error: 'document-changed' };
+      if (method === 'writeSegment') return host.write(args);
+      if (method === 'confirmSegment') return host.confirm(args);
+      return { ok: true, value: {} };
+    },
+    write: async (args) => ({ ok: true, value: { ok: true, rowId: args[1] } }),
+    confirm: async (args) => ({ ok: true, value: { ok: true, pending: true, rowId: args[1], requestId: args[2] } }),
+  };
+  const document = {
+    addEventListener() {},
+    querySelector(selector) {
+      if (!nodes.has(selector)) nodes.set(selector, { textContent: '', addEventListener() {} });
+      return nodes.get(selector);
+    },
+    querySelectorAll: (selector) => selector.startsWith('#codePane ') ? [target] : [],
+  };
+  const ctx = vm.createContext({
+    URL, document, location: { hash: '' }, window: { serapiHost: host }, target, notices,
+    localStorage: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: (key) => storage.delete(key),
+    },
+    setTimeout(callback, delay) { timers.set(++timerId, { callback, delay }); return timerId; },
+    clearTimeout: (id) => timers.delete(id),
+  });
+  const run = (code) => vm.runInContext(code, ctx);
+  run(app.slice(0, app.lastIndexOf('document.querySelector("#tmCompareRestore")')));
+  run([
+    'buildTargetTokensFromDom = () => [{t:"text", v:target.textContent}];',
+    'hydrateTargetTagTokens = (tokens) => tokens;',
+    'toast = (text) => notices.push(text);',
+    'renderEditor = (seg) => { target.textContent = seg.tgt; };',
+    'renderSegmentList = patchFilterCorpusRow = noteFilterStatusChange = () => {};',
+    'refreshHitsAfterAction = scheduleStatusSync = traceStatusSources = () => {};',
+    'refreshNativeProgress = refreshVisibleStatuses = canUseFreshStatuses = async () => true;',
+    'selectSegment = (no) => { state.current = segments.findIndex((seg) => seg.no === no); renderEditor(segments[state.current]); };',
+    'initEngineEvents();',
+  ].join('\n'));
+  return {
+    calls, notices, host, target, storage, run,
+    open(doc, rows, origin = fixture.origin, suffix = '') {
+      engineUrl = doc ? origin + fixture.route + doc + suffix : origin + '/memoqweb';
+      Object.assign(ctx, { rows, engineUrl });
+      run('workspaceSource = "engine-listRows"; currentDocumentUrl = engineUrl; segments = rows; state.current = 0; renderEditor(rows[0]);');
+    },
+    navigateEngine(url) { engineUrl = url; },
+    edit(seg, text, flush = true) {
+      target.textContent = text;
+      seg.tgt = text;
+      seg.tgtLines = [text];
+      seg._dirty = seg._userEdited = true;
+      seg._localEditSeq = (seg._localEditSeq || 0) + 1;
+      ctx.editing = seg;
+      run('saveDraftSoon(editing);');
+      if (flush) this.fireTimers(280);
+    },
+    restore(seg) { ctx.toRestore = seg; return run('restoreDraft(toRestore)'); },
+    clear(seg) { ctx.toClear = seg; run('clearDraft(toClear)'); },
+    save(confirm = false) { return run('saveCurrentSegment(' + confirm + ')'); },
+    event(type, data) { dispatch({ type, data }); },
+    fireTimers(delay) {
+      for (const [id, timer] of [...timers]) {
+        if (delay !== undefined && timer.delay !== delay) continue;
+        timers.delete(id);
+        timer.callback();
+      }
+    },
+  };
+}
+
+const drain = () => new Promise((done) => setImmediate(done));
+
+test('delayed save leaves the newer editor revision and recoverable local draft', async () => {
+  const workspace = harness();
+  const seg = row('0', fixture.sourceA);
+  workspace.open('doc-a', [seg]);
+  workspace.edit(seg, 'A');
+  const reply = deferred();
+  workspace.host.write = () => reply.promise;
+  const saving = workspace.save();
+  await drain();
+  assert.equal(workspace.calls.filter((call) => call.method === 'writeSegment').length, 1);
+  workspace.edit(seg, 'B');
+  reply.resolve({ ok: true, value: { ok: true, rowId: '0' } });
+  await saving;
+  assert.equal(workspace.target.textContent, 'B');
+  assert.equal(seg._dirty, true);
+  assert.ok(!workspace.notices.some((notice) => notice.endsWith('· 已保存')));
+  assert.equal(workspace.calls.filter((call) => call.method === 'writeSegment').length, 1);
+  const reopened = row('0', fixture.sourceA, 'A');
+  workspace.open('doc-a', [reopened]);
+  assert.equal(workspace.restore(reopened), true);
+  assert.equal(reopened.tgt, 'B');
+  workspace.run('renderEditor(segments[state.current]);');
+  workspace.host.write = async (args) => ({ ok: true, value: { ok: true, rowId: args[1] } });
+  await workspace.save();
+  assert.deepEqual(workspace.calls.filter((call) => call.method === 'writeSegment')
+    .map((call) => call.args[0][0].v), ['A', 'B']);
+  assert.equal(reopened._dirty, false);
+  assert.equal(workspace.storage.size, 0);
+});
+
+test('a same-ID same-length row in a different document cannot read or clear the draft', () => {
+  const workspace = harness();
+  const rowA = row('0', fixture.sourceA);
+  workspace.open('doc-a', [rowA]);
+  workspace.edit(rowA, 'A draft');
+  const rowB = row('0', fixture.sourceB);
+  workspace.open('doc-b', [rowB]);
+  assert.equal(workspace.restore(rowB), false);
+  workspace.clear(rowB);
+  const reopened = row('0', fixture.sourceA);
+  workspace.open('doc-a', [reopened]);
+  assert.equal(workspace.restore(reopened), true);
+  assert.equal(reopened.tgt, 'A draft');
+});
+
+test('pending confirmation followed by HTTP 403 never announces success', async () => {
+  const workspace = harness();
+  const seg = row('0', fixture.sourceA);
+  workspace.open('doc-a', [seg]);
+  workspace.edit(seg, 'A');
+  const confirming = workspace.save(true);
+  await drain();
+  const args = workspace.calls.find((call) => call.method === 'confirmSegment')?.args;
+  assert.ok(args);
+  const pendingStatus = seg.status;
+  const pendingNote = workspace.run('$("#statusNote").textContent');
+  workspace.event('row-action-result', {
+    action: 'confirm', rowId: '0', rowNo: 1, requestId: args[2], ok: false, err: 'HTTP 403',
+  });
+  await confirming;
+  assert.equal(pendingStatus, 'edited');
+  assert.match(pendingNote, /确认中|确认已提交/);
+  assert.ok(!workspace.notices.some((toast) => /已确认|已保存并确认/.test(toast)));
+  assert.match(workspace.run('$("#statusNote").textContent'), /译文已保存.*确认/);
+  assert.ok(workspace.notices.some((toast) => toast.includes('403')));
+  assert.equal(workspace.target.textContent, 'A');
+});
+
+test('origin isolates slots, while query/fragment do not split a known document', () => {
+  const workspace = harness();
+  const original = row(0, fixture.sourceA);
+  workspace.open('doc-a', [original], fixture.origin, '?view=editor');
+  workspace.edit(original, 'draft');
+  const wrongServer = row(0, fixture.sourceA);
+  workspace.open('doc-a', [wrongServer], 'https://other.example.test');
+  assert.equal(workspace.restore(wrongServer), false);
+  workspace.clear(wrongServer);
+  const reopened = row(0, fixture.sourceA);
+  workspace.open('doc-a', [reopened], fixture.origin, '#row=1');
+  assert.equal(workspace.restore(reopened), true);
+});
+
+test('unscoped legacy draft is neither restored nor removed without document identity', () => {
+  const legacy = JSON.stringify({ lines: ['old draft'], baseTgt: '', srcLen: 4 });
+  const storage = new Map([['serapi:draft:0:4', legacy]]);
+  const workspace = harness(storage);
+  const original = row('0', fixture.sourceA);
+  workspace.open('', [original]);
+  assert.equal(workspace.restore(original), false);
+  workspace.edit(original, 'in memory');
+  assert.match(workspace.run('$("#autosaveNote").textContent'), /未存到本机/);
+  workspace.clear(original);
+  workspace.open('doc-a', [row('0', fixture.sourceA)]);
+  assert.equal(workspace.run('restoreDraft(segments[state.current])'), false);
+  assert.equal(storage.size, 1);
+  assert.equal(storage.get('serapi:draft:0:4'), legacy);
+});
+
+test('a detached draft timer persists its own row, not the newly selected editor', () => {
+  const workspace = harness();
+  const first = row('0', fixture.sourceA);
+  const second = row('1', fixture.sourceB);
+  workspace.open('doc-a', [first, second]);
+  workspace.edit(first, 'row one', false);
+  workspace.run('selectSegment(2);');
+  workspace.edit(second, 'row two');
+  const reopened = row('0', fixture.sourceA);
+  workspace.open('doc-a', [reopened]);
+  assert.equal(workspace.restore(reopened), true);
+  assert.equal(reopened.tgt, 'row one');
+});
+
+test('late write of one row leaves another selected row and note alone', async () => {
+  const workspace = harness();
+  const first = row('0', fixture.sourceA);
+  const second = row('1', fixture.sourceB);
+  workspace.open('doc-a', [first, second]);
+  workspace.edit(first, 'first');
+  const reply = deferred();
+  workspace.host.write = () => reply.promise;
+  const pending = workspace.save();
+  await drain();
+  workspace.run('selectSegment(2); $("#statusNote").textContent = "other row";');
+  workspace.edit(second, 'second');
+  reply.resolve({ ok: true, value: { ok: true, rowId: '0' } });
+  await pending;
+  assert.equal(first._dirty, false);
+  assert.equal(second._dirty, true);
+  assert.equal(workspace.target.textContent, 'second');
+  assert.equal(workspace.run('$("#statusNote").textContent'), 'other row');
+});
+
+test('late write receipt cannot settle the same row ID in the new document', async () => {
+  const workspace = harness();
+  const first = row('0', fixture.sourceA);
+  workspace.open('doc-a', [first]);
+  workspace.edit(first, 'first');
+  const reply = deferred();
+  workspace.host.write = () => reply.promise;
+  const pending = workspace.save(true);
+  await drain();
+  const second = row('0', fixture.sourceB);
+  workspace.open('doc-b', [second]);
+  workspace.edit(second, 'second');
+  reply.resolve({ ok: true, value: { ok: true, rowId: '0' } });
+  await pending;
+  assert.equal(workspace.target.textContent, 'second');
+  assert.equal(second._dirty, true);
+  assert.ok(!workspace.calls.some((call) => call.method === 'confirmSegment'));
+  const reopened = row('0', fixture.sourceB);
+  workspace.open('doc-b', [reopened]);
+  assert.equal(workspace.restore(reopened), true);
+  assert.equal(reopened.tgt, 'second');
+});
+
+test('after native navigation, a queued write is refused in the Engine before reaching a new document', async () => {
+  const workspace = harness();
+  const seg = row('0', fixture.sourceA);
+  workspace.open('doc-a', [seg]);
+  workspace.edit(seg, 'draft');
+  const policy = deferred();
+  workspace.host.decide = () => policy.promise;
+  let engineWrites = 0;
+  workspace.host.write = async () => { ++engineWrites; };
+  const pending = workspace.save();
+  await drain();
+  workspace.navigateEngine(fixture.origin + fixture.route + 'doc-b');
+  policy.resolve({ ok: true, result: { ok: true, allowed: true } });
+  await pending;
+  assert.equal(engineWrites, 0);
+  assert.equal(seg._dirty, true);
+  assert.equal(workspace.target.textContent, 'draft');
+});
+
+test('HTTP acceptance advances without success; only a correlated result marks the original row', async () => {
+  const workspace = harness();
+  const first = row('0', fixture.sourceA);
+  const second = row('1', fixture.sourceB);
+  workspace.open('doc-a', [first, second]);
+  workspace.edit(first, 'text');
+  const pending = workspace.save(true);
+  await drain();
+  const { args } = workspace.calls.find((call) => call.method === 'confirmSegment');
+  assert.equal(args[1], workspace.calls.find((call) => call.method === 'writeSegment').args[1]);
+  assert.ok(args[2]);
+  const receipt = { action: 'confirm', rowNo: 1, rowId: '0', requestId: args[2] };
+  workspace.fireTimers(0);
+  assert.equal(workspace.run('state.current'), 0);
+  workspace.event('row-action-accepted', receipt);
+  workspace.fireTimers(0);
+  assert.equal(workspace.run('state.current'), 1);
+  assert.equal(first.status, 'edited');
+  workspace.edit(second, 'second draft');
+  workspace.event('row-action-result', { ...receipt, ok: true, mappedStatus: 'reviewer1' });
+  await pending;
+  assert.equal(first.status, 'reviewer1');
+  assert.equal(second.status, 'edited');
+  assert.equal(workspace.target.textContent, 'second draft');
+  assert.equal(second._dirty, true);
+});
+
+test('confirmation receipt may arrive before IPC ack and never clears a newer draft', async () => {
+  const workspace = harness();
+  const seg = row('0', fixture.sourceA);
+  workspace.open('doc-a', [seg, row('1', fixture.sourceB)]);
+  workspace.edit(seg, 'A');
+  const ipc = deferred();
+  workspace.host.confirm = () => ipc.promise;
+  const pending = workspace.save(true);
+  await drain();
+  workspace.edit(seg, 'B');
+  const { args } = workspace.calls.find((call) => call.method === 'confirmSegment');
+  workspace.event('row-action-result', {
+    action: 'confirm', rowNo: 1, rowId: '0', requestId: args[2], ok: true, status: 'confirmed',
+  });
+  ipc.resolve({ ok: true, value: { ok: true, pending: true, rowId: '0', requestId: args[2] } });
+  await pending;
+  workspace.fireTimers(0);
+  workspace.fireTimers(600);
+  assert.equal(workspace.target.textContent, 'B');
+  assert.equal(seg._dirty, true);
+  assert.equal(workspace.run('state.current'), 0);
+  assert.match(workspace.run('$("#statusNote").textContent'), /上一版.*当前修改未写回/);
+  assert.equal(workspace.calls.filter((call) => call.method === 'confirmSegment').length, 1);
+  const reopened = row('0', fixture.sourceA, 'A');
+  workspace.open('doc-a', [reopened]);
+  assert.equal(workspace.restore(reopened), true);
+  assert.equal(reopened.tgt, 'B');
+});
+
+test('lost receipt times out; late older and mismatched-row results cannot settle a retry', async () => {
+  const workspace = harness();
+  const seg = row('0', fixture.sourceA, 'already stored');
+  workspace.open('doc-a', [seg]);
+  const first = workspace.save(true);
+  await drain();
+  const firstId = workspace.calls.find((call) => call.method === 'confirmSegment').args[2];
+  workspace.fireTimers(12000);
+  await first;
+  assert.equal(seg.status, 'edited');
+  assert.match(workspace.run('$("#statusNote").textContent'), /未提交译文写回.*确认结果未知/);
+  const retry = workspace.save(true);
+  await drain();
+  const retryId = workspace.calls.filter((call) => call.method === 'confirmSegment').at(-1).args[2];
+  assert.notEqual(firstId, retryId);
+  const receipt = { action: 'confirm', rowNo: 1, rowId: '0', ok: true, status: 'confirmed' };
+  workspace.event('row-action-result', { ...receipt, requestId: firstId });
+  workspace.event('row-action-result', { ...receipt, requestId: retryId, rowId: '1' });
+  await drain();
+  assert.equal(seg.status, 'edited');
+  workspace.event('row-action-result', { ...receipt, requestId: retryId });
+  await retry;
+  assert.equal(seg.status, 'confirmed');
+  assert.ok(!workspace.calls.some((call) => call.method === 'writeSegment'));
+});
+
+test('confirmation for a document no longer open does not target the matching row in the new one', async () => {
+  const workspace = harness();
+  const seg = row('0', fixture.sourceA, 'stored');
+  workspace.open('doc-a', [seg]);
+  const pending = workspace.save(true);
+  await drain();
+  const requestId = workspace.calls.find((call) => call.method === 'confirmSegment').args[2];
+  const other = row('0', fixture.sourceB);
+  workspace.open('doc-b', [other]);
+  workspace.edit(other, 'other draft');
+  workspace.event('row-action-result', {
+    action: 'confirm', rowNo: 1, rowId: '0', requestId, ok: true, status: 'confirmed',
+  });
+  await pending;
+  assert.equal(other.status, 'edited');
+  assert.equal(workspace.target.textContent, 'other draft');
+  assert.equal(other._dirty, true);
+  assert.equal(workspace.storage.size, 1);
+});
+
+test('a pending or mismatched translation receipt preserves the draft and does not start confirmation', async () => {
+  for (const value of [{ ok: true, pending: true, rowId: '0' }, { ok: true, rowId: '1' }]) {
+    const workspace = harness();
+    const seg = row('0', fixture.sourceA);
+    workspace.open('doc-a', [seg]);
+    workspace.edit(seg, 'draft');
+    workspace.host.write = async () => ({ ok: true, value });
+    await workspace.save(true);
+    assert.equal(seg._dirty, true);
+    assert.equal(workspace.target.textContent, 'draft');
+    assert.equal(workspace.storage.size, 1);
+    assert.ok(!workspace.calls.some((call) => call.method === 'confirmSegment'));
+    assert.match(workspace.run('$("#statusNote").textContent'), /未能核实/);
+  }
+});
+
+test('the host executes scoped API calls only in the exact Engine page', async () => {
+  const main = fs.readFileSync(path.join(__dirname, '../electron/main.js'), 'utf8');
+  const block = main.slice(main.indexOf('async function invokeEngineApi('),
+    main.indexOf("ipcMain.handle('engine:api'"));
+  const urlA = fixture.origin + fixture.route + 'doc-a';
+  const urlB = fixture.origin + fixture.route + 'doc-b';
+  let writes = 0;
+  let page = urlB;
+  const engine = { webContents: { executeJavaScript: (script) => vm.runInNewContext(script, {
+    location: { href: page }, window: { __md: { api: { writeSegment: () => { ++writes; } } } },
+  }) } };
+  const context = vm.createContext({
+    engine, EXTERNAL_ENGINE_DEBUG: false, ENGINE_API_ALLOWED: new Set(['writeSegment']), urlA,
+  });
+  vm.runInContext(block, context);
+  const write = () => vm.runInContext('invokeEngineApi("writeSegment", [[], "0"], urlA)', context);
+  assert.equal((await write()).error, 'document-changed');
+  assert.equal(writes, 0);
+  page = urlA;
+  assert.equal((await write()).ok, true);
+  assert.equal(writes, 1);
+});
+
+test('native autosave recovery requires the same server text and a new verified receipt', async () => {
+  for (const matches of [false, true]) {
+    const workspace = harness();
+    const seg = row('0', fixture.sourceA, 'saved target');
+    workspace.open('doc-a', [seg]);
+    const invoke = workspace.host.invokeEngineApi.bind(workspace.host);
+    workspace.host.invokeEngineApi = (method, args, url) => {
+      if (method === 'rowStatuses') {
+        assert.equal(args[0][0], '0');
+        return Promise.resolve({ ok: true, value: { rows: [{ rowId: '0', status: 'edited' }] } });
+      }
+      if (method === 'windowRows') {
+        const tgt = matches ? 'saved target' : 'other server version';
+        return Promise.resolve({ ok: true, value: { rows: [{ rowId: '0', tgt, status: 'edited' }] } });
+      }
+      return invoke(method, args, url);
+    };
+    const pending = workspace.save(true);
+    await drain();
+    const call = workspace.calls.find((entry) => entry.method === 'confirmSegment');
+    const firstId = call.args[2];
+    const receipt = { action: 'confirm', rowNo: 1, rowId: '0' };
+    workspace.event('row-action-result', { ...receipt, requestId: firstId, ok: true, status: 'confirmed' });
+    await pending;
+    seg.status = 'edited';
+    workspace.fireTimers(600);
+    await drain();
+    const confirmations = workspace.calls.filter((entry) => entry.method === 'confirmSegment');
+    assert.equal(confirmations.length, matches ? 2 : 1);
+    assert.equal(seg.status, 'edited');
+    if (matches) {
+      const requestId = confirmations[1].args[2];
+      assert.notEqual(requestId, firstId);
+      workspace.event('row-action-result', { ...receipt, requestId, ok: true, status: 'confirmed' });
+      await drain();
+      assert.equal(seg.status, 'confirmed');
+    }
+    assert.ok(!workspace.calls.some((entry) => entry.method === 'writeSegment'));
+  }
+});
+
+test.after(() => console.log('PASS-test_workspace_write_receipts'));

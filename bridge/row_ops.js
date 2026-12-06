@@ -3,7 +3,7 @@
   if (window.__mdRowOps) return;
 
   function create(deps) {
-    function newRowAction(rowNo, action, rowIdOverride) {
+    function newRowAction(rowNo, action, rowIdOverride, requestId) {
       var base = deps.docBase();
       if (!base) return { ok: false, err: '新版文档 API 未就绪' };
       var target = parseInt(rowNo, 10);
@@ -25,7 +25,10 @@
       if (rowId === null) {
                 return { ok: false, err: '目标行未渲染，缺少 rowId，已拒绝按行号写入' };
       }
-            var headers = deps.headers();
+      function report(type, details) {
+        deps.push(type, Object.assign({ action: action, rowNo: target, rowId: rowId, requestId: requestId }, details));
+      }
+      var headers = deps.headers();
       headers['Content-Type'] = 'application/json';
       var batch = !!(deps.batchRowActions && action === 'confirm');
       var url = batch ? (base + '/rows/' + action)
@@ -57,8 +60,8 @@
                 { status: st }, cached ? !!cached.tgt : true);
             } catch (e) {}
             try { deps.refreshRow(rowId); } catch (e) {}
-            deps.push('row-action-result', {
-              ok: true, action: action, rowNo: target, rowId: rowId,
+            report('row-action-result', {
+              ok: true,
               status: st, mappedStatus: mappedStatus,
             });
                       }
@@ -76,14 +79,12 @@
           }).catch(function () { finish(status); });
           return;
         }
-        // 原生批量 job 返回 jobId；批量确认先通知“已受理”，让 UI 立即跳下一行，
-        // 状态回执继续轮询，避免用户为等一次状态回读多停 400–4800ms。
-        if (batch) {
-          deps.push('row-action-accepted', {
-            action: action, rowNo: target, rowId: rowId,
-            jobId: (res.body && res.body.jobId) || '',
-          });
+        var jobId = res.body && res.body.jobId;
+        if (!jobId) {
+          report('row-action-result', { ok: false, unknown: true, err: '未收到确认任务编号' });
+          return;
         }
+        report('row-action-accepted', { jobId: jobId });
         // 原生批量 job 返回 jobId；轮询目标行拿到真实 meta.status（TR/R1/R2 阶段不同）
         var tries = 0;
         var confirmedSeen = false;
@@ -97,15 +98,19 @@
           deps.fetch(base + '/rows', {
             method: 'POST', credentials: 'same-origin', headers: h2,
             body: JSON.stringify({ rowIds: [Number(rowId)], scope: 'entireRow' }),
-          }).then(function (r2) { return r2.json(); }).then(function (rows) {
+          }).then(function (r2) {
+            if (r2.status !== 200) throw new Error('HTTP ' + r2.status);
+            return r2.json();
+          }).then(function (rows) {
             var row = (rows && rows[0]) || {};
-            var st = (row.meta && row.meta.status) ? String(row.meta.status) : '';
+            var st = String(row.id) === rowId && row.meta ? String(row.meta.status || '') : '';
             if (!isConfirmedStatus(st)) {
+              confirmedSeen = false;
               // 不能把刚发确认前的 edited/partiallyEdited 当成成功；
               // 继续等原生 job 把状态推进到 confirmed/proofread。
               if (tries < 12) { setTimeout(poll, 400); return; }
-              deps.push('row-action-result', {
-                ok: false, action: action, rowNo: target, rowId: rowId,
+              report('row-action-result', {
+                ok: false,
                 status: st, err: '确认未生效（服务器状态: ' + (st || '未知') + '）',
               });
                             return;
@@ -122,26 +127,27 @@
                 && row.target.symbols.length));
             } catch (e) {}
             try { deps.refreshRow(rowId); } catch (e) {}
-            deps.push('row-action-result', {
-              ok: true, action: action, rowNo: target, rowId: rowId,
+            report('row-action-result', {
+              ok: true,
               status: st, mappedStatus: mapped,
             });
-                      }).catch(function (e) {
+          }).catch(function (e) {
+            confirmedSeen = false;
             if (tries < 12) { setTimeout(poll, 400); return; }
-            deps.push('row-action-result', {
-              ok: false, action: action, rowNo: target, rowId: rowId,
+            report('row-action-result', {
+              ok: false,
               err: String(e.message || e).slice(0, 200),
             });
           });
         }
         setTimeout(poll, 250);
       }).catch(function (e) {
-        deps.push('row-action-result', {
-          ok: false, action: action, rowNo: target, rowId: rowId,
+        report('row-action-result', {
+          ok: false,
           err: String(e.message || e).slice(0, 200),
         });
               });
-      return { ok: true, pending: true, rowNo: target, rowId: rowId };
+      return { ok: true, pending: true, rowNo: target, rowId: rowId, requestId: requestId };
     }
 
     // 结构操作：lock / split / join / clear。显式 rowId，不走整段 PUT。
@@ -199,9 +205,9 @@
         { rowCount: Math.max(1, parseInt(rowCount, 10) || 1) }, req);
     }
 
-    function api_confirmSegment(rowNo, rowIdOverride) {
+    function api_confirmSegment(rowNo, rowIdOverride, requestId) {
       var kind = deps.detect();
-      if (kind === 'new') return newRowAction(rowNo, 'confirm', rowIdOverride);
+      if (kind === 'new') return newRowAction(rowNo, 'confirm', rowIdOverride, requestId);
       if (kind !== 'old') return { ok: false, err: 'confirmSegment 仅新版/旧版编辑器支持' };
       try {
         var inp = deps.pageConfirmInput();
