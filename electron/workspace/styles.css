@@ -1659,6 +1659,7 @@ body.dark .confirm-card { background: #202425; border-color: rgba(255,255,255,.1
 .update-progress-track { height: 4px; overflow: hidden; border-radius: 99px; background: var(--line-soft); }
 .update-progress-track i { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--jade); transform: scaleX(0); transform-origin: left center; transition: transform var(--motion-fast) var(--ease-out); }
 .update-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#updateOverlay [hidden] { display: none; }
 
 
 /* First-run guide: a spotlight mask plus a readable card.

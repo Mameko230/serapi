@@ -231,6 +231,7 @@
 | 单行译文方向键 | 译文只有一视觉行时，末行 ↑/↓ 应切相邻段而不是吞键 | workspace-contract（`adjacentVisibleSegment`） | E119 |
 | 空格标记 | 空格蓝点垂直居中，尺寸足够小，不压字 | workspace-contract（`rect.height * 0.52`） | E119 |
 | 一键更新 | 每次启动自动检查；Atom feed 优先 + 15 分钟缓存；有新版本直接弹窗并显示更新摘要；API 403 显示 reset 时间；下载后校验 SHA256，静默安装；直连失败才走镜像 | workspace-contract（`maybeAutoUpdateCheck`/`updateNotes`/`releaseSummary`/`fetchLatestRelease`/`UPDATE_CACHE_PATH`/`retryAt`） | E119/E121/E125 |
+| 手动更新弹窗 | 检查中、已最新、失败和有更新各显示对应内容；只有启动应用内下载才显示进度；重新检查不带旧摘要、按钮状态或进度 | tests/test_update_overlay.js | E24 |
 | Windows 正式发布 | tag 只构建 Windows，直接 `prerelease:false` + `make_latest:true`；不再等待 macOS；release notes 含更新摘要 | `tests/test_release_workflow.py` + `docs/RELEASE_WINDOWS_PRERELEASE.md` | E121 |
 | 术语库名称与刷新 | TB 显示真实库名，未知时隐藏而不是显示“术语库”；新增/修改/快捷添加后清缓存并刷新当前 TM/TB | workspace-contract（`hit-tb`、`term-quick-result`→`afterTermMutation`） | E119/E120 |
 | Ctrl+K 详情 | 显示编辑者、编辑时间、项目、TM 来源文件名；不显示匹配率 | workspace-contract（`cd-meta-grid`/`cd-file`） | E120 |
