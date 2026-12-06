@@ -83,8 +83,8 @@
               if (cur) {
                 cur.tgt = fullTgt;
                 if (writtenRow.source) cur.src = deps.symbolsPlain(writtenRow.source);
-                if (writtenRow.meta && writtenRow.meta.matchRate != null) {
-                  cur.tmRate = Number(writtenRow.meta.matchRate) || 0;
+                if (writtenRow.meta && writtenRow.meta.matchRate !== undefined) {
+                  cur.tmRate = writtenRow.meta.matchRate;
                 }
                 if (mapped) cur.status = mapped;
               }
@@ -210,8 +210,8 @@
             if (cur) {
               cur.tgt = fullTgt;
               if (row.source) cur.src = deps.symbolsPlain(row.source);
-              if (row.meta && row.meta.matchRate != null) {
-                cur.tmRate = Number(row.meta.matchRate) || 0;
+              if (row.meta && row.meta.matchRate !== undefined) {
+                cur.tmRate = row.meta.matchRate;
               }
               if (mapped) cur.status = mapped;
             }

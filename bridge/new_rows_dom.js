@@ -60,6 +60,8 @@
     function newRowBadges(row) {
       // 只收集状态徽标与匹配率（短文本），绝不读取原文/译文。
       var scope = newRowRoleOf(row) || row;
+      var page = deps.page();
+      var segmentSelector = page && page.segment;
       var badge = null, rate = null;
       var els = scope.querySelectorAll('*');
       for (var i = 0; i < els.length; i++) {
@@ -67,7 +69,9 @@
         var t = String(els[i].textContent || '').trim();
         if (!t || t.length > 4) continue;
         if (!badge && /^(TR|R1|R2)$/.test(t)) badge = t;
-        else if (rate === null && /^\d{1,3}%$/.test(t)) rate = parseInt(t, 10);
+        else if (rate === null && segmentSelector && /^\d{1,3}%$/.test(t) && !els[i].closest(segmentSelector)) {
+          rate = parseInt(t, 10);
+        }
       }
       return { badge: badge, rate: rate };
     }

@@ -50,6 +50,7 @@ $env:SERAPI_NODE = "C:\path\to\node.exe"
 - CI 跑全量离线测试，不访问 memoQ。
 - 契约测试使用**合成 DOM/Angular shim**：假 GUID、假文本、假行数据；不提交真实页面快照。
 - 真实页面冒烟由维护者本机执行；只记录“是否支持/选择器是否命中”，不记录内容。
+- 工作区显示的真实 DOM 守卫：用**新建空白 profile** 的 headless Chromium 打开 `electron/tests/workspace-display-dom.html` 的本地文件 URL，传 `--allow-file-access-from-files --disable-background-networking --virtual-time-budget=2500 --dump-dom`。输出的 `#verdict` 必须是 `WORKSPACE_DISPLAY_DOM_PASS`；含 `FAIL` 或仍为 `PENDING` 均不算通过。不启动 Serapi 宿主或已登录实例。
 
 ## L2 发版前检查清单
 

@@ -114,7 +114,7 @@
             status: rowStatusOf(r),
             // memoQ 段自身的来源匹配率；不是当前 TM 查询结果的最高分。
             tmRate: r.rowStatus && r.rowStatus._matchRate !== undefined
-                    ? Number(r.rowStatus._matchRate) : null,
+                    ? r.rowStatus._matchRate : null,
           });
         }
         return { ok: true, rows: out, total: total, cached: rows.length, trClsSample: clsSample };

@@ -238,6 +238,16 @@ _STATUS_MAP = {
 }
 
 
+def _match_rate(value):
+    if isinstance(value, bool):
+        return None
+    try:
+        rate = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return rate if rate >= 0 else None
+
+
 def _workspace_normalize(params):
     """Normalize a raw Engine `listRows` result into the workspace snapshot.
 
@@ -264,11 +274,7 @@ def _workspace_normalize(params):
             status = "draft"
         else:
             status = _STATUS_MAP.get(raw_status, "draft")
-        rate = item.get("tmRate")
-        try:
-            rate = int(rate) if rate is not None and rate != "" else None
-        except (TypeError, ValueError):
-            rate = None
+        rate = _match_rate(item.get("tmRate"))
         def tag_views(raw_runs, raw_tags):
             runs_out = []
             tags_out = []
@@ -503,14 +509,10 @@ def _workspace_normalize_hits(params):
     for hit in raw.get("tm") or []:
         if not isinstance(hit, dict):
             continue
-        rate = hit.get("rate")
-        try:
-            rate = int(rate)
-        except (TypeError, ValueError):
-            rate = None
+        rate = _match_rate(hit.get("rate"))
         out.append({
             "type": "TM",
-            "rate": ("%d%%" % rate) if rate is not None else "TM",
+            "rate": ("%d%%" % rate) if rate is not None else "—",
             "res": str(hit.get("res") or "").strip()[:160],
             "doc": str(hit.get("doc") or "").strip()[:240],
             "rowNo": hit.get("rowNo") if isinstance(hit.get("rowNo"), int) else None,

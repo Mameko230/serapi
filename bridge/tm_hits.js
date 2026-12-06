@@ -62,7 +62,7 @@
                 tgtDecorated: h.TargetSegmentDecorated || h.TargetDisplayText || ''
               }
               if (h.Type === 0) {
-                decoratedHit.rate = md.MatchRate || 0;
+                decoratedHit.rate = md.MatchRate === undefined ? null : md.MatchRate;
                 tm.push(decoratedHit);
               } else {
                 decoratedHit.hitKind = h.Type === 6 ? 'at' : 'nt';

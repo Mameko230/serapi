@@ -148,9 +148,9 @@ function buildRows(document) {
     const tgtWrap = makeEl('div', { 'data-segment-type': 'target' });
     const srcPm = makeEl('div', { class: 'ProseMirror', contenteditable: 'true' });
     const tgtPm = makeEl('div', { class: 'ProseMirror', contenteditable: 'true' });
-    srcPm.textContent = '源' + i;
+    srcPm.textContent = i === 3 ? '77%' : '源' + i;
     tgtPm.textContent = i === 3 ? '' : '译' + i;
-    const srcView = makeView(srcPm, i - 1, 'source', '源' + i);
+    const srcView = makeView(srcPm, i - 1, 'source', srcPm.textContent);
     const tgtView = makeView(tgtPm, i - 1, 'target', i === 3 ? '' : '译' + i);
     srcWrap['__reactFiber$t1'] = { memoizedState: { memoizedState: srcView, next: null }, memoizedProps: {}, return: null };
     tgtWrap['__reactFiber$t1'] = { memoizedState: { memoizedState: tgtView, next: null }, memoizedProps: {}, return: null };
@@ -205,11 +205,12 @@ assert.strictEqual(listed.ok, true);
 assert.strictEqual(listed.total, 3);
 sameJson(listed.rows.map((r) => r.rowNo), [1, 2, 3], 'rowNo');
 sameJson(listed.rows.map((r) => r.rowId), ['0', '1', '2'], 'rowId');
-sameJson(listed.rows.map((r) => r.src), ['源1', '源2', '源3'], 'src');
+sameJson(listed.rows.map((r) => r.src), ['源1', '源2', '77%'], 'src');
 sameJson(listed.rows.map((r) => r.tgt), ['译1', '译2', ''], 'tgt');
 sameJson(listed.rows.map((r) => r.status), ['confirmed', 'reviewer1', 'untranslated'], 'status');
 assert.strictEqual(listed.rows[0].tmRate, 95);
 assert.strictEqual(listed.rows[1].tmRate, 66);
+assert.strictEqual(listed.rows[2].tmRate, null, 'source text must not be used as row metadata');
 
 // 3) activateRow：渲染中的行直接聚焦译文编辑器（不点原文）。
 const activated = api.activateRow(2);

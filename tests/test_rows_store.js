@@ -29,6 +29,10 @@ const entry = R.entry({ id: 4, meta: { isLocked: true, matchRate: 85, status: 'e
 assert.strictEqual(entry.rowId, '4');
 assert.strictEqual(entry.locked, true);
 assert.strictEqual(entry.tmRate, 85);
+for (const [raw, expected] of [[undefined, null], [null, null], [0, 0], [101, 101]]) {
+  const row = R.entry({ id: 0, meta: { matchRate: raw } }, () => '', () => 'edited');
+  assert.strictEqual(row.tmRate, expected);
+}
 assert.strictEqual(entry.status, 'edited');
 assert.strictEqual(R.entry({ id: -1 }, () => '', () => '', () => ''), null);
 

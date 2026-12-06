@@ -1061,7 +1061,7 @@ function makeVirtualPlaceholder(no) {
   return {
     no, key: null, src: "", tgt: "", srcLines: [], tgtLines: [""],
     srcRuns: [[]], tgtRuns: [[]], srcTags: [], tgtTags: [],
-    status: "untranslated", rate: null, tmRate: 0, locked: false, maxLen: 0,
+    status: "untranslated", rate: null, locked: false, maxLen: 0,
     comments: 0, contextId: "", speaker: "", _virtual: true, _loading: true,
   };
 }
@@ -1554,13 +1554,10 @@ function saveDraft(seg, lines, tokens) {
 
 function saveDraftSoon(seg) {
   if (!seg) return;
-  const note = document.querySelector("#autosaveNote");
-  if (note) note.textContent = "草稿保存中…";
   clearTimeout(draftTimers.get(seg.key));
   draftTimers.set(seg.key, setTimeout(() => {
     saveDraft(seg, draftLinesFromDom(), buildTargetTokensFromDom());
     draftTimers.delete(seg.key);
-    if (note) note.textContent = "草稿已保存";
   }, 280));
 }
 
@@ -1594,11 +1591,6 @@ function clearDraft(seg) {
   draftTimers.delete(seg.key);
   try { localStorage.removeItem(draftKey(seg)); } catch (_) {}
 }
-
-function autosaveNote() {
-  return document.querySelector("#autosaveNote");
-}
-
 
 function segmentSearchText(seg) {
   const parts = [
@@ -1810,12 +1802,12 @@ function segmentRowHtml(s, active) {
         <div class="seg-meta"><span class="badge">${badge}</span></div>
       </div></div>`;
   }
-  const rate = s.rate === null ? "—" : s.rate + "%";
+  const rate = matchRateLabel(s.rate);
   const qa = s.qa ? `<span class="seg-qas">● ${s.qa}</span>` : "";
   return `<div class="seg ${active ? "active" : ""}" data-no="${s.no}" data-status="${normalizeStatus(s.status)}">
     <div class="seg-no">${s.no}</div><div class="seg-indicator"></div>
     <div class="seg-txt"><div class="seg-src">${sourceInlineHtml(s, "seg-tag", true)}</div><div class="seg-tgt">${targetInlineHtml(s, "seg-tag", true)}</div>
-      <div class="seg-meta"><span class="badge ${statusClassOf(s.status)}">${statusLabel(s.status)}</span>${qa}<span class="seg-rate">${rate}</span></div>
+      <div class="seg-meta"><span class="badge ${statusClassOf(s.status)}">${statusLabel(s.status)}</span>${qa}<span class="seg-rate" title="memoQ 段元数据，不是当前 TM 命中率">段匹配 ${rate}</span></div>
     </div></div>`;
 }
 
@@ -2755,7 +2747,6 @@ async function insertNextTag() {
   seg._localEditSeq = (seg._localEditSeq || 0) + 1;
   saveDraftSoon(seg);
   $("#statusNote").textContent = `已插入 Tag · 还剩 ${Math.max(0, remaining - 1)} 个`;
-  if (autosaveNote()) autosaveNote().textContent = "草稿保存中…";
 }
 function codeRows(seg, qaLine = -1) {
   const srcLineRuns = runsFor(seg, "src");
@@ -2960,8 +2951,8 @@ function applyLimitSnapshot(seg, snapshot) {
   const stat = document.querySelector("#editorStat");
   if (stat) {
     const srcTotal = snapshot.sourceLengths.reduce((sum, n) => sum + n, 0);
-    stat.textContent = `${snapshot.lineCount} 行 · ${formatLimit(srcTotal)} / ${formatLimit(snapshot.rowLength)} 字`
-      + (overCount ? ` · ${overCount} 行超限` : "");
+    stat.textContent = `原文字数 ${formatLimit(srcTotal)} · 译文字数 ${formatLimit(snapshot.rowLength)} · 译文 ${snapshot.lineCount} 行`
+      + (overCount ? " · 超限" : "");
   }
   const chip = document.querySelector("#limitChip");
   if (chip) {
@@ -3590,6 +3581,7 @@ function renderVirtualEditor(seg) {
   $("#statusCurrent").textContent = `${seg.no} / ${Number(documentRowTotal) || virtualTotal || seg.no}`;
   $("#railId").textContent = "#" + seg.no;
   $("#targetState").textContent = "加载中";
+  $("#editorStat").textContent = "—";
   $("#statusNote").textContent = `第 ${seg.no} 段 · 加载中…`;
   const extras = document.querySelector("#infoExtras");
   if (extras) extras.innerHTML = '<div class="info-loading">段信息加载中…</div>';
@@ -4269,7 +4261,7 @@ function renderHits() {
   hitList.innerHTML = inlineError + (list.length ? list.map((h, i) => {
     const idx = hits.indexOf(h);
     const typeClass = `hit-type-${String(h.type || "").toLowerCase()}`;
-    const rateText = h.type === "TM" ? String(h.rate || "TM") : h.type;
+    const rateText = h.type === "TM" ? `TM ${matchRateLabel(h.rate)}` : h.type;
     const tbLabel = h.type === "TB" ? termBaseDisplayName(h) : "";
     const tags = hitTagStats(h);
     const inlineTag = tags.tags ? `<span class="hit-tag-inline" title="该命中带 Tag">Tag ×${tags.tags}</span>` : "";
@@ -4348,7 +4340,21 @@ function similarTemplateFor(candidate, current) {
   );
 }
 
+function setSimilarCount(count) {
+  const badge = document.querySelector("#similarCount");
+  if (badge) {
+    badge.hidden = count == null;
+    badge.textContent = count == null ? "" : String(count);
+  }
+  const toggle = document.querySelector("#similarToggle");
+  if (toggle) {
+    toggle.classList.toggle("has-hits", count > 0);
+    toggle.title = count > 0 ? `发现 ${count} 组高置信度句式，点击查看` : "查找同句式组";
+  }
+}
+
 function scheduleSimilarRefresh(delay = 120) {
+  setSimilarCount(null);
   clearTimeout(similarRefreshTimer);
   similarRefreshTimer = setTimeout(renderSimilar, delay);
 }
@@ -4357,7 +4363,6 @@ function renderSimilar() {
   const current = segments[state.current];
   const listEl = document.querySelector("#similarList");
   const detailEl = document.querySelector("#similarDetail");
-  const countEl = document.querySelector("#similarCount");
   const scopeEl = document.querySelector("#similarScope");
   if (!listEl || !detailEl) return;
   // The drawer is closed by default. Building pattern candidates over a long
@@ -4365,10 +4370,10 @@ function renderSimilar() {
   const drawer = document.querySelector("#similarOverlay");
   if (drawer && drawer.hidden) return;
   rememberSimilarSegments();
-  if (!current || !window.SerapiSimilar) {
+  if (!current || current._virtual || current._loading || !window.SerapiSimilar) {
     similarCandidates = [];
     similarDetailOpen = false;
-    if (countEl) countEl.textContent = "0";
+    setSimilarCount(null);
     listEl.innerHTML = '<div class="similar-empty">没有当前段</div>';
     detailEl.innerHTML = "";
     detailEl.hidden = true;
@@ -4384,14 +4389,7 @@ function renderSimilar() {
       })
     : window.SerapiSimilar.buildCandidates(corpus, current.no, { limit: 6 });
   similarSelected = Math.max(0, Math.min(similarSelected, similarCandidates.length - 1));
-  if (countEl) countEl.textContent = String(similarCandidates.length);
-  const toggle = document.querySelector("#similarToggle");
-  if (toggle) {
-    toggle.classList.toggle("has-hits", similarCandidates.length > 0);
-    toggle.title = similarCandidates.length
-      ? `发现 ${similarCandidates.length} 组高置信度句式，点击查看`
-      : "查找同句式组";
-  }
+  setSimilarCount(similarCandidates.length);
   if (scopeEl) scopeEl.textContent = `已看 ${corpus.length} 段`;
   if (!similarCandidates.length) {
     similarDetailOpen = false;
@@ -4691,6 +4689,11 @@ function diffPlainText(text) {
     .trim();
 }
 
+function matchRateLabel(value) {
+  const match = /^(\d+(?:\.\d+)?)%?$/.exec(String(value == null ? "" : value).trim());
+  return match ? `${match[1]}%` : "—";
+}
+
 function hitRateValue(hit) {
   const raw = hit && hit.rate;
   const value = parseFloat(String(raw == null ? "" : raw).replace(/[^0-9.]/g, ""));
@@ -4968,7 +4971,6 @@ function insertTextAtTarget(text) {
   }
   $("#statusNote").textContent = "草稿 · 有未保存修改";
   $("#targetState").textContent = "草稿";
-  if (autosaveNote()) autosaveNote().textContent = "草稿保存中…";
   return true;
 }
 
@@ -5142,7 +5144,6 @@ function insertHtmlAtTarget(html) {
   }
   $("#statusNote").textContent = "草稿 · 有未保存修改";
   $("#targetState").textContent = "草稿";
-  if (autosaveNote()) autosaveNote().textContent = "草稿保存中…";
   return true;
 }
 
@@ -5220,7 +5221,6 @@ function insertTokenFragmentAtTarget(tokens) {
   }
   $("#statusNote").textContent = "草稿 · 已插入 TM 片段";
   $("#targetState").textContent = "草稿";
-  if (autosaveNote()) autosaveNote().textContent = "草稿保存中…";
   return true;
 }
 
@@ -5251,7 +5251,6 @@ function insertTokensAtTarget(tokens) {
   renderEditor(seg);
   $("#statusNote").textContent = "草稿 · 已插入含换行 Tag 的 TM（覆盖整段）";
   $("#targetState").textContent = "草稿";
-  if (autosaveNote()) autosaveNote().textContent = "草稿保存中…";
   return true;
 }
 
@@ -7025,7 +7024,6 @@ async function saveCurrentSegment(confirm) {
     // 内容未变才允许补一次 confirm，绝不覆盖用户后续编辑。
     if (confirm) armConfirmWatchdog(seg, joined, seg._localEditSeq);
     clearDraft(seg);
-    if (autosaveNote()) autosaveNote().textContent = "草稿已保存";
     renderSegmentList();
     // The user may have changed the active row while write/confirm was in
     // flight. Never push the completed row's content back into a different
@@ -7877,6 +7875,20 @@ function initOverlays() {
   initCloseIcons();
   const command = document.querySelector("#commandBtn");
   if (command) command.addEventListener("click", () => openConcordance());
+  document.querySelector("#concordanceJump")?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    closeConcordance();
+    openJumpDialog();
+  });
+  document.querySelector("#concordanceTerms")?.addEventListener("click", () => {
+    closeConcordance();
+    openAssetsPanel();
+  });
+  document.querySelector("#concordanceHelp")?.addEventListener("click", () => {
+    closeConcordance();
+    $("#helpOverlay").hidden = false;
+    $("#helpClose")?.focus();
+  });
   document.querySelector("#jumpBtn")?.addEventListener("click", openJumpDialog);
 document.querySelector("#jumpClose")?.addEventListener("click", closeJumpDialog);
 document.querySelector("#jumpGo")?.addEventListener("click", () => performJumpToSegment());
@@ -8166,6 +8178,7 @@ function rowsSignature(rows) {
     row && row.rowNo,
     row && (row.rowId || row.key || ""),
     row && row.status || "",
+    row && row.tmRate,
     row && row.locked ? 1 : 0,
     String(row && row.src || "").length,
     String(row && row.tgt || "").length,
@@ -13029,7 +13042,9 @@ document.addEventListener("keydown", (e) => {
   }
   if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey
       && e.target && e.target.closest && e.target.closest("#codePane .target-text")) {
+    if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
     e.preventDefault();
+    if (e.repeat) return;
     if (selectionCoversAllTargets()) {
       clearAllTargetText();
       return;

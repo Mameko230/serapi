@@ -46,6 +46,13 @@ assert.strictEqual(mapped.tb[0].t, 'you');
 assert.strictEqual(mapped.tb[0].readOnly, false);
 assert.ok(mapped.tb[0].detail && mapped.tb[0].detail.languages.length >= 2);
 
+const rates = c.__mdHits.map([
+  { type: 'transMemory' },
+  { type: 'transMemory', matchRate: 0 },
+  { type: 'transMemory', matchRate: 101 },
+], []).tm.map((hit) => hit.rate);
+assert.strictEqual(JSON.stringify(rates), '[null,0,101]');
+
 const mismatched = JSON.parse(JSON.stringify(c.__mdHits.map([{
   type: 'transMemory', matchRate: 70,
   segments: {
