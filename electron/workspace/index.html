@@ -12,16 +12,19 @@
 <div class="titlebar-drag" aria-hidden="true"></div>
 <div class="app">
   <header class="topbar">
-    <div class="brand"><span class="brand-mark"><img src="icon-a.svg" alt=""></span><span class="brand-name">Serapi</span></div>
-    <div class="crumb">
-      <span class="crumb-project">memoQ</span>
-      <svg class="icon xs" viewBox="0 0 24 24" style="display:none"><path d="m9 18 6-6-6-6"/></svg>
-      <span class="crumb-file" style="display:none"></span><span class="lang" style="display:none"></span>
+    <div class="topbar-context">
+      <div class="brand"><span class="brand-mark"><img src="icon-a.svg" alt=""></span><span class="brand-name">Serapi</span></div>
+      <div class="crumb">
+        <span class="crumb-project">memoQ</span>
+        <svg class="icon xs" viewBox="0 0 24 24" style="display:none"><path d="m9 18 6-6-6-6"/></svg>
+        <span class="crumb-file" style="display:none"></span><span class="lang" style="display:none"></span>
+      </div>
     </div>
     <div class="command-wrap">
-      <button class="command" id="commandBtn">
-        <svg class="icon sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <span>搜索段、术语、记忆，或执行命令</span><kbd>Ctrl K</kbd>
+      <button class="command" id="commandBtn" type="button" aria-label="搜索句段、术语、记忆" aria-haspopup="dialog" aria-controls="concordanceOverlay">
+        <svg class="icon sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <span class="command-label command-label-full">搜索句段、术语、记忆</span>
+        <span class="command-label command-label-short">搜索</span><kbd>Ctrl K</kbd>
       </button>
     </div>
     <div class="actions" role="toolbar" aria-label="Tools">
@@ -158,7 +161,6 @@
           <div class="editor-meta"><span class="row-id" id="editorRow">—</span><span class="meta-sep">/</span><span id="editorKey">—</span></div>
           <span class="spacer"></span>
           <button class="limit-chip" id="limitChip" type="button" title="编辑本项目的字数/行数限制">限制 —</button>
-          <span class="editor-stat" id="editorStat">—</span>
           <div class="editor-actions" id="editorActions" role="toolbar" aria-label="段落操作">
             <button class="editor-action primary" id="actConfirm" type="button" data-act="confirm" data-label="确认并保存" data-keys="Ctrl|Enter" aria-label="确认并保存">
               <svg viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></svg>
@@ -206,7 +208,7 @@
         </div>
         <div class="editor-foot">
           <span><kbd>Ctrl</kbd><kbd>↵</kbd> 确认</span><span><kbd>Ctrl</kbd><kbd>S</kbd> 保存</span>
-          <span class="spacer"></span><span class="autosave"><i></i><span id="autosaveNote">草稿已保存</span></span>
+          <span class="spacer"></span><span class="editor-stat" id="editorStat">—</span>
         </div>
       </section>
     </section>
@@ -215,7 +217,7 @@
       <div class="rail-reading-layer" aria-hidden="true"></div>
       <div class="rail-head">
         <div><div class="eyebrow">当前段</div><h2>检查 <span class="count" id="qaCount">0</span></h2></div>
-        <div class="rail-head-actions"><button class="rail-link" id="similarToggle" type="button" title="查找同句式组">相似句 <b id="similarCount">0</b></button><span class="rail-id" id="railId">#3</span></div>
+        <div class="rail-head-actions"><button class="rail-link" id="similarToggle" type="button" title="查找同句式组">相似句 <b id="similarCount" hidden></b></button><span class="rail-id" id="railId">#3</span></div>
       </div>
 
       <section class="rail-section qa-section">
@@ -225,7 +227,7 @@
       </section>
 
       <section class="rail-section hits-section">
-        <div class="section-head"><span>记忆与术语 <b id="hitCount">0</b></span>
+        <div class="section-head"><span>实时 TM/TB 命中 <b id="hitCount">0</b></span>
           <div class="hit-filters" id="hitFilters"><button class="mini-filter active" data-type="all">全部</button><button class="mini-filter" data-type="TM">TM</button><button class="mini-filter" data-type="TB">TB</button><button class="mini-filter" data-type="AR">AR</button></div>
         </div>
         <div class="hits-scroll" id="hitList"></div>
@@ -255,7 +257,6 @@
   <footer class="statusbar">
     <div class="status-group"><span>当前段</span><b class="mono" id="statusCurrent">— / —</b></div>
     <div class="status-group"><span>进度</span><b class="mono" id="statusProgress" title="">—</b></div>
-    <div class="status-group"><span>草稿</span><b>已保存 14:32</b></div>
     <span class="spacer"></span>
     <div class="status-note" id="statusNote">QA · 点击检查项定位</div>
     <div class="status-source" id="dataSource">数据：未连接</div>
@@ -278,6 +279,11 @@
           <button type="button" data-direction="target">译文</button>
         </div>
         <button class="primary-btn concordance-run" id="concordanceRun">检索</button>
+      </div>
+      <div class="concordance-commands" role="group" aria-label="其他搜索和命令">
+        <button class="text-btn" id="concordanceJump" type="button">跳转句段</button>
+        <button class="text-btn" id="concordanceTerms" type="button">搜索本地词条</button>
+        <button class="text-btn" id="concordanceHelp" type="button">命令与快捷键</button>
       </div>
       <div class="concordance-status" id="concordanceStatus">选中一个词后按 Ctrl+K，或在这里输入。</div>
     </div>

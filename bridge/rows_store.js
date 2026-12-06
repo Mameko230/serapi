@@ -95,7 +95,7 @@
       rowNo: id + 1, rowId: String(id), src: src, tgt: tgt,
       locked: !!meta.isLocked, maxLen: 0,
       status: rowStatus(meta, !!tgt),
-      tmRate: Number(meta.matchRate || 0) || 0,
+      tmRate: meta.matchRate === undefined ? null : meta.matchRate,
       // 原始 source tag symbols：写回换行 tag 时直接复用原文值/类型，
       // 不从 ProseMirror attrs 重建（PM 会丢失 tagType 等字段）。
       srcTags: tagSymbols(raw && raw.source),

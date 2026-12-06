@@ -32,7 +32,7 @@
         var hasTags = S.haveTags(srcSeg) || S.haveTags(tgtSeg);
         var planOk = !hasTags || S.tagPlan(sourceTokens, tgtTokens);
         tm.push({
-          rate: Number(h.matchRate || 0), res: String(res || ''),
+          rate: h.matchRate === undefined ? null : h.matchRate, res: String(res || ''),
           user: String(h.creator || ''), time: String(h.created || '').slice(0, 16),
           doc: String(h.documentName || ''),
           rowNo: Number(h.rowNo || h.rowNumber || h.segmentNumber || 0) || null,

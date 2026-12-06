@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>Serapi synthetic workspace display test</title></head>
+<body>
+<output id="verdict">WORKSPACE_DISPLAY_DOM_PENDING</output>
+<iframe title="合成工作区" style="width: 1540px; height: 820px; border: 0"></iframe>
+<script>
+function verifyWorkspace(frame) {
+  const check = (condition, message) => { if (!condition) throw new Error(message); };
+  const visible = (selector) => getComputedStyle($(selector)).display !== "none";
+  const press = (key, options = {}) => {
+    const target = document.activeElement;
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...options });
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const newlines = () => buildTargetTokensFromDom().filter((token) => token.t === "newline").length;
+  check(!window.serapiHost, "this test must run without a connected host");
+  check(!$(".statusbar").textContent.includes("已保存") && !$("#autosaveNote"), "no unverified draft notice");
+  const longTarget = "WRAP ".repeat(70).trim();
+  const synthetic = {
+    synthetic: true,
+    segments: [
+      { no: 1, key: "synthetic-0", status: "confirmed", src: "AB", srcLines: ["AB"],
+        tgt: "ABCD", tgtLines: ["ABCD"], rate: 0, _detailLoaded: true },
+      { no: 2, key: "synthetic-1", status: "draft", src: "!?", srcLines: ["!?"],
+        tgt: longTarget, tgtLines: [longTarget], rate: null, _detailLoaded: true },
+    ],
+    hits: [
+      { type: "TM", rate: 101, src: "AB", tgt: "EF" },
+      { type: "TM", rate: 0, src: "AB", tgt: "GH" },
+      { type: "TM", src: "AB", tgt: "IJ" },
+    ],
+  };
+  applySnapshot(synthetic);
+  renderSegmentList();
+  renderEditor(segments[state.current]);
+  renderHits();
+  document.body.classList.add("ui-font-comfortable");
+  $(".crumb-project").textContent = "Synthetic project ".repeat(12);
+  for (const [width, full, short, shortcut] of [[1540, true, false, true], [1100, true, false, true],
+    [1010, false, true, true], [880, false, false, false]]) {
+    frame.style.width = width + "px";
+    const bar = $(".topbar").getBoundingClientRect();
+    const command = $("#commandBtn").getBoundingClientRect();
+    check(Math.abs((bar.left + bar.right) - (command.left + command.right)) < 2, "center the trigger");
+    check(command.left >= $(".topbar-context").getBoundingClientRect().right
+      && command.right <= $(".actions").getBoundingClientRect().left, "do not overlap toolbar controls");
+    check(visible(".command-label-full") === full && visible(".command-label-short") === short
+      && visible(".command kbd") === shortcut, "pick full, short or icon-only label");
+    if (full || short) {
+      const label = $(full ? ".command-label-full" : ".command-label-short");
+      check(label.scrollWidth <= label.clientWidth && getComputedStyle(label).whiteSpace === "nowrap",
+        "visible label fits one line");
+    }
+  }
+  $("#commandBtn").click();
+  check(!$("#concordanceOverlay").hidden, "icon-only trigger opens search");
+  $("#concordanceJump").click();
+  check($("#concordanceOverlay").hidden && !$("#jumpPopover").hidden, "segment command remains available");
+  closeJumpDialog();
+  $("#commandBtn").click();
+  $("#concordanceTerms").click();
+  check(!$("#assetsPanelOverlay").hidden, "local term search remains available");
+  closeAssetsPanel();
+  $("#commandBtn").click();
+  $("#concordanceHelp").click();
+  check(!$("#helpOverlay").hidden, "command help remains available");
+  $("#helpClose").click();
+  frame.style.width = "1100px";
+
+  check($$(".seg-rate").map((el) => el.textContent).join("|") === "段匹配 0%|段匹配 —",
+    "display row metadata separately from hits");
+  check($$(".hit-rate").map((el) => el.textContent).join("|") === "TM 101%|TM 0%|TM —",
+    "preserve 101%, explicitly reported 0%, and missing scores");
+  check($("#editorStat").textContent === "原文字数 1 · 译文字数 2 · 译文 1 行"
+    && visible("#editorStat"), "counts have distinct labels at normal minimum width");
+  check($("#similarCount").hidden, "similar count unknown before calculation");
+  $("#similarToggle").click();
+  check(!$("#similarCount").hidden && $("#similarCount").textContent === "0", "show computed zero");
+  $("#similarClose").click();
+
+  const actions = [];
+  saveCurrentSegment = (confirm) => { actions.push(confirm ? "confirm" : "save"); };
+  rejectCurrentSegment = () => { actions.push("reject"); };
+  insertNextTag = () => { actions.push("tag"); };
+  $('#segList .seg[data-no="2"]').click();
+  check($("#similarCount").hidden, "do not carry a count to a different row");
+  const target = $("#codePane .target-text");
+  const wrapped = document.createRange();
+  wrapped.selectNodeContents(target);
+  check(wrapped.getClientRects().length > 1 && newlines() === 0, "soft wrap stays visual");
+  $('#segList .seg[data-no="1"]').click();
+  check(segments[state.current].key === "synthetic-0" && segments[0].status === "confirmed"
+    && actions.length === 0, "existing row selection does not write or confirm");
+
+  focusTargetLine(0);
+  const composingTarget = document.activeElement;
+  composingTarget.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+  check(!press("Enter", { isComposing: true }) && newlines() === 0, "leave IME Enter to the editor");
+  composingTarget.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+  check(!press("Enter", { keyCode: 229 }) && newlines() === 0, "leave IME transition Enter alone");
+  check(press("Enter") && newlines() === 1, "one Enter inserts exactly one logical newline");
+  focusTargetLine(1);
+  for (let repeat = 0; repeat < 3; repeat += 1) {
+    check(press("Enter", { repeat: true }) && newlines() === 1, "consume auto-repeat without inserting");
+  }
+  check(press("Backspace") && newlines() === 0, "Backspace merges with the previous line");
+  focusTargetLine(0);
+  check(press("Enter") && newlines() === 1, "first independent Enter still works");
+  focusTargetLine(1);
+  check(press("Enter") && newlines() === 2, "second independent Enter still works");
+  focusTargetLine(2);
+  press("Enter", { ctrlKey: true });
+  press("Enter", { shiftKey: true });
+  press("F9");
+  check(actions.join("|") === "confirm|reject|tag" && newlines() === 2, "modified keys keep their actions");
+}
+
+const frame = document.querySelector("iframe");
+const verdict = document.querySelector("#verdict");
+frame.onload = () => {
+  try {
+    frame.contentWindow.eval("(" + verifyWorkspace.toString() + ")(frameElement)");
+    verdict.textContent = "WORKSPACE_DISPLAY_DOM_PASS";
+  } catch (error) {
+    verdict.textContent = "WORKSPACE_DISPLAY_DOM_FAIL: " + error.message;
+  }
+};
+frame.src = "../workspace/index.html";
+</script>
+</body>
+</html>
