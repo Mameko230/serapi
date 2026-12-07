@@ -62,6 +62,7 @@
 | Tag/async 核心 | tag-core 纯模块；QA generation gate；bridge tag_identity/group manifest | `test_tag_core.js`、`test_async_core.js`、`test_tag_identity.js`、`test_bridge_graph.py` | E209 |
 | Row/editor/persistence 核心 | row-core/editor-dom/persistence/cache 纯模块；草稿 schema v2；hits gate | `test_row_core.js`、`test_persistence_core.js`、`test_cache_core.js`、workspace-contract | E210 |
 | Error/请求协调 | error 核心；detail/context/hits generation gate；bridge requires 顺序 | `test_error_core.js`、`test_bridge_graph.py`、workspace-contract | E211 |
+| Store/请求协调 | UI/segments store slice；状态写入可订阅 | `test_store_core.js`、`test_async_core.js` | E212 |
 | F9 光标 | 插入 Tag 后 caret 必须在新 Tag 后 | workspace-contract；fixture 冒烟 | E182 |
 | 更新限流/下载边界 | Atom 优先、API 回退、ETag/304 缓存、镜像只下载、无断点续传 | `electron/tests/workspace-contract.js` + UPDATE_POLICY | E163 |
 

@@ -35,6 +35,7 @@
 | 待发版 | refactor | 抽取 tag-core/async-core，收敛 QA 代际 | 待提交 | lead | E209 |
 | 待发版 | refactor | 抽取 row/editor-dom/persistence 核心与草稿 schema | 待提交 | lead | E210 |
 | 待发版 | refactor | 抽取 cache/error 核心，hits 接入 generation gate | 待提交 | lead | E211 |
+| 待发版 | refactor | 单一 UI/segments store；detail/context gate | 待提交 | lead | E212 |
 
 ## 详细记录
 
@@ -125,7 +126,13 @@
 - 改了什么：文档行窗口缓存改用 `cache-core.js` TTL/LRU；新增 `error-core.js` 统一 err/error/reason/code 形状并识别 retryable；TM/TB stale 判定改用 `async-core` 的 `hitsGate`，不再裸 `hitsLoadSeq`；segment detail 和 preview context 接入 detail/context generation gate；bridge graph 增加关键模块 `requires` 顺序校验。
 - 影响：缓存有过期/容量契约；错误文本入口统一；hits/detail/context 旧响应不能覆盖新段。
 - 守卫：`tests/test_cache_core.js`、`tests/test_error_core.js`、`tests/test_bridge_graph.py`、workspace-contract（hitsGate）。
-- 待继续：state store、bridge 真正显式依赖/打包、测试去静态化、文档归档。
+- 待继续：bridge 真正显式依赖/打包、测试去静态化、文档归档。
+
+### refactor: 单一 UI/segments store 与请求 gate（待提交）
+
+- 改了什么：`store-core.js` 提供可观察 store slice；`state` 改为 store 的 `ui` slice，所有原有 `state.current/selectedHit` 访问保持不变；`segments` 的 3 个替换点统一走 `setSegments()` 同步到 store；detail/context 请求接入 generation gate。
+- 影响：UI 状态写入可订阅/测试；segments 不再完全游离于 store；旧 detail/context 响应不能落到新段。
+- 守卫：`tests/test_store_core.js`、`tests/test_async_core.js`、workspace-contract；完整 store 迁移（hits/qa/filter）仍待继续。
 
 ### fix: 慢网确认保持 pending（待提交）
 

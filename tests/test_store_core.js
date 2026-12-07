@@ -1,0 +1,20 @@
+// Observable store slices keep legacy property access while notifying writes.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const context = { window: {}, console, JSON, Object, Map, Set, Array, String, Proxy };
+vm.createContext(context);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'store-core.js'), 'utf8'), context);
+const S = context.window.SerapiStoreCore.createStore({ segments: [] });
+const state = S.slice('ui', { current: 0, selectedHit: 0 });
+const events = [];
+S.subscribe((event) => events.push(event));
+state.current = 3;
+state.selectedHit = 2;
+assert.strictEqual(state.current, 3);
+assert.strictEqual(events.filter((e) => e.type === 'slice').length, 2);
+S.set('segments', [1, 2]);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(S.get('segments'))), [1, 2]);
+assert.strictEqual(S.snapshot().ui.current, 3);
+console.log('STORE_CORE_TEST: PASS');

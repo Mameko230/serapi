@@ -972,7 +972,7 @@ function applySnapshot(snapshot) {
   // 一次旧快照批量降级成“已编辑”；真实降级由 refreshVisibleStatuses() 的
   // 服务端只读状态刷新来确认（它会绕过这里）。
   const previousStatus = new Map(segments.map((seg) => [String(seg.key), seg.status]));
-  segments = snapshot.segments;
+  setSegments(snapshot.segments);
   let snapshotChanges = 0;
   for (const seg of segments) {
     const prev = previousStatus.get(String(seg.key));
@@ -1095,7 +1095,7 @@ function enableVirtualRows(total, loadedRows) {
   }
   const next = new Array(total);
   for (let i = 1; i <= total; i += 1) next[i - 1] = byNo.get(i) || makeVirtualPlaceholder(i);
-  segments = next;
+  setSegments(next);
   virtualRowsEnabled = true;
   virtualTotal = total;
   virtualDocumentUrl = currentDocumentUrl;
@@ -1437,7 +1437,18 @@ async function loadWorkspaceSnapshot() {
   return loadEngineSnapshot();
 }
 
-const state = { current: 2, currentLine: 3, statusFilter: "all", hitFilter: "all", selectedHit: 0, selectedHitKey: "", contextCollapsed: false, filterText: "", filterConditions: [] };
+const workspaceStore = window.SerapiStoreCore.createStore({ segments, ui: {} });
+const state = workspaceStore.slice("ui", {
+  current: 2, currentLine: 3, statusFilter: "all", hitFilter: "all",
+  selectedHit: 0, selectedHitKey: "", contextCollapsed: false,
+  filterText: "", filterConditions: [],
+});
+
+function setSegments(value) {
+  segments = value;
+  workspaceStore.set("segments", value);
+  return segments;
+}
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -11253,7 +11264,7 @@ function sameEnginePath(left, right) {
 
 function clearWorkspaceForUnavailableDocument(message) {
   clearTmCompare();
-  segments = [];
+  setSegments([]);
   state.current = 0;
   state.currentLine = 0;
   documentRowTotal = 0;
