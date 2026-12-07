@@ -26,7 +26,7 @@ const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
 const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
-const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const targetCaret = fs.readFileSync(path.join(root, 'workspace', 'target-caret.js'), 'utf8'); const targetEdit = fs.readFileSync(path.join(root, 'workspace', 'target-edit.js'), 'utf8');
+const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const targetCaret = fs.readFileSync(path.join(root, 'workspace', 'target-caret.js'), 'utf8'); const targetEdit = fs.readFileSync(path.join(root, 'workspace', 'target-edit.js'), 'utf8'); const documentSwitch = fs.readFileSync(path.join(root, 'workspace', 'document-switch.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -932,17 +932,17 @@ assert.ok(sidecar.includes('"modifiedBy"') && sidecar.includes('"modifiedTime"')
   && editorInput.includes('scheduleHitsRefresh(seg, "edit", 700)'),
   'TB/TM detail history is normalized and hit cache is revalidated on edit/selection');
 assert.ok(html.includes('id="switchDocBtn"') && html.includes('id="switchDocOverlay"')
-  && app.includes('function performSwitchDocument') && app.includes('SWITCH_DOC_CHOICE_KEY')
+  && app.includes('function performSwitchDocument') && documentSwitch.includes('SWITCH_DOC_CHOICE_KEY')
   && homeView.includes('homeConfig = config || {}')
-  && app.includes('/memoqweb/webpm/webtrans/online-tasks')
+  && documentSwitch.includes('/memoqweb/webpm/webtrans/online-tasks')
   && !app.includes('origin + "/memoqweb/editor/"')
-  && app.includes('“保存草稿并退出”只保存到本机'),
+  && documentSwitch.includes('“保存草稿并退出”只保存到本机'),
   'document switch uses the configured memoQ root and guards unsaved drafts');
 assert.ok(app.includes('const taskPickerCache') && taskPicker.includes('Stale-while-revalidate')
-  && app.includes('waitForEngineReady') && app.includes('readEngineRowsForSwitch')
-  && app.includes('refreshWorkspaceFromEngine(true, preloaded)')
+  && app.includes('waitForEngineReady') && documentSwitch.includes('readEngineRowsForSwitch')
+  && documentSwitch.includes('refreshWorkspaceFromEngine(true, preloaded)')
   && app.includes('refreshWorkspaceFromEngineInner(force = false, preloaded = null)')
-  && app.includes('cachedWorkspaceRows(documentUrl)')
+  && documentSwitch.includes('cachedWorkspaceRows(documentUrl)')
   && app.includes('scheduleAmbientWork(segments[state.current], state.current, 0)'),
   'document switch opens from cached tasks/rows, reuses readiness rows, and paints editor first');
 assert.ok(html.includes('TM 插入方式') && html.includes('TB 始终在光标处插入')
@@ -977,12 +977,12 @@ assert.ok(app.includes('if (filterIsActive) renderSegmentList();')
   && app.includes('Keep the scroll local to #segList'),
   'filtered-row selection repaints immediately and scrolls only the list');
 assert.ok(app.includes('clearWorkspaceForUnavailableDocument')
-  && app.includes('waitForTaskDocument')
-  && app.includes('无权查看该文档'),
+  && documentSwitch.includes('waitForTaskDocument')
+  && documentSwitch.includes('无权查看该文档'),
   'unauthorized task documents clear the previous workspace and show an unavailable state');
-assert.ok(app.includes('function discardDraftForSwitch')
-  && app.includes('seg._dirty = false')
-  && app.includes('seg._userEdited = false'),
+assert.ok(documentSwitch.includes('function discardDraftForSwitch')
+  && documentSwitch.includes('seg._dirty = false')
+  && documentSwitch.includes('seg._userEdited = false'),
   'force-exit discards in-memory dirty flags as well as the local draft');
 assert.ok(taskPicker.includes('hideEngine')
   && taskPicker.includes('must always put the workspace picker in front'),

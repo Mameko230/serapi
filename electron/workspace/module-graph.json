@@ -46,6 +46,7 @@
         "task-picker.js",
         "target-caret.js",
         "target-edit.js",
+        "document-switch.js",
         "confirm-dialog.js",
         "editor-insert.js",
         "f9-insert.js",
@@ -114,6 +115,7 @@
       "task-picker.js",
       "target-caret.js",
       "target-edit.js",
+      "document-switch.js",
       "confirm-dialog.js",
       "editor-insert.js",
       "f9-insert.js",
@@ -203,6 +205,7 @@
     ],
     "task-picker.js": [],
     "target-caret.js": [],
-    "target-edit.js": []
+    "target-edit.js": [],
+    "document-switch.js": []
   }
 }

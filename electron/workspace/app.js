@@ -8240,61 +8240,6 @@ const confirmDialog = window.SerapiConfirmDialog.create({ document: window.docum
 function appConfirm(options) { return confirmDialog.ask(options); }
 function finishConfirm(value) { return confirmDialog.finish(value); }
 
-const SWITCH_DOC_CHOICE_KEY = "serapi:switchDocumentChoice";
-let switchDocBusy = false;
-
-function switchDocTargetUrl() {
-  // "我的任务 → 在线任务" is the task list; the server root lands on project
-  // administration instead.
-  const onlineTasksPath = "/memoqweb/webpm/webtrans/online-tasks";
-  const configured = String((getHomeConfig() && getHomeConfig().memoq_url) || "").trim();
-  if (configured) {
-    try { return new URL(configured).origin + onlineTasksPath; } catch (_) {}
-  }
-  try {
-    const current = new URL(String(currentDocumentUrl || ""));
-    return current.origin + onlineTasksPath;
-  } catch (_) { return ""; }
-}
-
-function dirtySegmentsForSwitch() {
-  return segments.filter((seg) => seg && !seg._virtual && (seg._dirty || seg._userEdited));
-}
-
-function saveDraftsForSwitch() {
-  const current = segments[state.current];
-  for (const seg of dirtySegmentsForSwitch()) {
-    // Cancel the autosave timer first: it could fire after the next document is
-    // rendered and write that document's DOM into this segment's draft slot.
-    clearTimeout(draftTimers.get(seg.key));
-    draftTimers.delete(seg.key);
-    if (seg === current) saveDraft(seg, draftLinesFromDom(), buildTargetTokensFromDom());
-    else saveDraft(seg, Array.isArray(seg.tgtLines) ? seg.tgtLines : [String(seg.tgt || "")], null);
-  }
-}
-
-function discardDraftForSwitch(seg) {
-  if (!seg) return;
-  clearDraft(seg);
-  // Force exit means the local draft is gone, not merely its localStorage
-  // entry. Leave the flags behind and the next document refresh would still be
-  // blocked as if the old row were dirty.
-  seg._dirty = false;
-  seg._userEdited = false;
-  seg._draftRestored = false;
-  seg._draftConflict = false;
-}
-
-function rememberSwitchDocChoice(choice) {
-  try { localStorage.setItem(SWITCH_DOC_CHOICE_KEY, String(choice || "")); } catch (_) {}
-}
-
-function rememberedSwitchDocChoice() {
-  try {
-    const value = localStorage.getItem(SWITCH_DOC_CHOICE_KEY);
-    return value === "save" || value === "discard" ? value : "";
-  } catch (_) { return ""; }
-}
 
 const taskPicker = { tasks: [], loading: false, expanded: new Set(), seq: 0 };
 const taskPickerCache = { tasks: [], at: 0 };
@@ -8386,13 +8331,6 @@ function taskStatusLabel(status) {
   return controller ? controller.statusLabel(status) : String(status || "");
 }
 
-function sameEnginePath(left, right) {
-  try {
-    const a = new URL(String(left || ""));
-    const b = new URL(String(right || ""));
-    return a.origin === b.origin && a.pathname.replace(/\/+$/, "") === b.pathname.replace(/\/+$/, "");
-  } catch (_) { return false; }
-}
 
 function clearWorkspaceForUnavailableDocument(message) {
   clearTmCompare();
@@ -8450,162 +8388,69 @@ function clearWorkspaceForUnavailableDocument(message) {
   if (source) { source.textContent = "数据：文档不可用"; source.classList.remove("live"); }
 }
 
-async function waitForTaskDocument(documentUrl, seq) {
-  const host = window.serapiHost;
-  const deadline = Date.now() + 15000;
-  while (Date.now() < deadline) {
-    if (seq !== taskPicker.seq) return false;
-    let info = null;
-    try { info = await host.info(); } catch (_) {}
-    if (sameEnginePath(info && info.engineUrl, documentUrl)) {
-      const listed = await host.invokeEngineApi("listRows", []).catch(() => null);
-      if (listed && listed.ok && listed.value && listed.value.ok) return true;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 350));
-  }
-  return false;
+
+let documentSwitchController = null;
+
+function getDocumentSwitchController() {
+  if (documentSwitchController) return documentSwitchController;
+  const factory = window.SerapiDocumentSwitch;
+  if (!factory || typeof factory.create !== "function") return null;
+  documentSwitchController = factory.create({
+    document,
+    window,
+    storage: localStorage,
+    draftTimers,
+    draftLinesFromDom,
+    buildTargetTokensFromDom,
+    saveDraft,
+    clearDraft,
+    getSegments: () => segments,
+    getState: () => state,
+    getCurrentDocumentUrl: () => currentDocumentUrl,
+    getHomeConfig,
+    taskPicker,
+    rememberTaskProject,
+    waitForEngineReady,
+    cachedWorkspaceRows,
+    clearWorkspaceForUnavailableDocument,
+    refreshWorkspaceFromEngine,
+    closeTaskPicker,
+    openTaskPicker,
+    toast,
+  });
+  return documentSwitchController;
 }
 
-async function readEngineRowsForSwitch(documentUrl, seq) {
-  const host = window.serapiHost;
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    if (seq !== taskPicker.seq) return null;
-    let info = null;
-    try { info = await host.info(); } catch (_) {}
-    if (sameEnginePath(info && info.engineUrl, documentUrl)) {
-      const listed = await host.invokeEngineApi("listRows", []).catch(() => null);
-      if (listed && listed.ok && listed.value && listed.value.ok
-          && Array.isArray(listed.value.rows) && listed.value.rows.length) {
-        rememberWorkspaceRows(documentUrl, listed.value.rows,
-          Number(listed.value.total) || listed.value.rows.length);
-        return {
-          rows: listed.value.rows,
-          total: Number(listed.value.total) || listed.value.rows.length,
-          docUrl: documentUrl,
-        };
-      }
-    }
-    await new Promise((resolve) => setTimeout(resolve, attempt < 2 ? 180 : 320));
-  }
-  return null;
-}
-
-async function openTaskDocument(index) {
-  const task = taskPicker.tasks[Number(index)];
-  if (!task || !task.projectGuid || !task.documentGuid || taskPicker.loading) return;
-  rememberTaskProject(task.projectGuid);
-  let origin = "";
-  try { origin = new URL(switchDocTargetUrl()).origin; } catch (_) {}
-  if (!origin) { toast("没有可用的 memoQ 地址"); return; }
-  const documentUrl = origin + "/memoqweb/editor/projects/"
-    + encodeURIComponent(task.projectGuid) + "/docs/" + encodeURIComponent(task.documentGuid);
-  const seq = ++taskPicker.seq;
-  taskPicker.loading = true;
-  const status = document.querySelector("#taskPickerStatus");
-  if (status) {
-    status.textContent = `正在打开 ${task.documentName || "文档"}…`;
-    status.classList.remove("error");
-  }
-  try {
-    const loaded = await window.serapiHost.loadEngine(documentUrl, { show: false });
-    if (seq !== taskPicker.seq) return;
-    if (!loaded || !loaded.ok) throw new Error("load-engine-failed");
-    const ready = await waitForEngineReady(seq, 15000);
-    if (seq !== taskPicker.seq) return;
-    if (!ready) {
-      clearWorkspaceForUnavailableDocument("memoQ 返回无权查看该文档，或文档已被移除。请重新选择在线任务。");
-      if (status) {
-        status.textContent = "无法打开：memoQ 返回无权查看或文档已不可用。请选择其他任务。";
-        status.classList.add("error");
-      }
-      return;
-    }
-    const cachedRows = cachedWorkspaceRows(documentUrl);
-    const preloaded = cachedRows
-      ? { rows: cachedRows.rows, total: cachedRows.total, docUrl: documentUrl }
-      : await readEngineRowsForSwitch(documentUrl, seq);
-    if (seq !== taskPicker.seq) return;
-    if (!preloaded) {
-      // Legacy fallback for a bridge that reports ready before listRows is
-      // materialized. This path is slower but preserves the original safety.
-      const fallback = await waitForTaskDocument(documentUrl, seq);
-      if (seq !== taskPicker.seq) return;
-      if (!fallback) {
-        clearWorkspaceForUnavailableDocument("memoQ 返回无权查看该文档，或文档已被移除。请重新选择在线任务。");
-        if (status) {
-          status.textContent = "无法打开：memoQ 返回无权查看或文档已不可用。请选择其他任务。";
-          status.classList.add("error");
-        }
-        return;
-      }
-    }
-    if (status) status.textContent = "正在载入工作区…";
-    closeTaskPicker();
-    // Cached rows paint the same document immediately; a fresh listRows then
-    // revalidates in the background. Without cache, readiness rows are passed
-    // through so the workspace does not issue a second listRows round-trip.
-    await refreshWorkspaceFromEngine(true, preloaded).catch(() => {});
-    if (cachedRows) {
-      setTimeout(() => {
-        refreshWorkspaceFromEngine().catch(() => {});
-      }, 350);
-    }
-  } catch (_) {
-    if (seq !== taskPicker.seq) return;
-    clearWorkspaceForUnavailableDocument("无法打开该文档。请重新选择在线任务。");
-    if (status) {
-      status.textContent = "无法打开文档，请选择其他任务。";
-      status.classList.add("error");
-    }
-  } finally {
-    if (seq === taskPicker.seq) taskPicker.loading = false;
-  }
+function openTaskDocument(index) {
+  const controller = getDocumentSwitchController();
+  if (controller) return controller.openTaskDocument(index);
+  return undefined;
 }
 
 function openNativeTaskList() {
-  closeTaskPicker();
-  const url = switchDocTargetUrl();
-  if (!url) { toast("没有可用的 memoQ 地址"); return; }
-  window.serapiHost.loadEngine(url, { show: true }).catch(() => toast("打开任务列表失败"));
+  const controller = getDocumentSwitchController();
+  if (controller) controller.openNativeTaskList();
 }
 
-async function performSwitchDocument(mode) {
-  if (switchDocBusy) return;
-  switchDocBusy = true;
-  const button = document.querySelector("#switchDocBtn");
-  if (button) button.disabled = true;
-  try {
-    if (mode === "save") saveDraftsForSwitch();
-    else if (mode === "discard") {
-      for (const seg of dirtySegmentsForSwitch()) discardDraftForSwitch(seg);
-    }
-    await openTaskPicker();
-  } finally {
-    switchDocBusy = false;
-    if (button) button.disabled = false;
-  }
+function performSwitchDocument(mode) {
+  const controller = getDocumentSwitchController();
+  if (controller) return controller.perform(mode);
+  return Promise.resolve();
 }
 
 function closeSwitchDocDialog() {
-  const overlay = document.querySelector("#switchDocOverlay");
-  if (overlay) overlay.hidden = true;
+  const controller = getDocumentSwitchController();
+  if (controller) controller.closeDialog();
 }
 
 function requestSwitchDocument() {
-  const dirty = dirtySegmentsForSwitch();
-  if (!dirty.length) { performSwitchDocument(""); return; }
-  const remembered = rememberedSwitchDocChoice();
-  if (remembered) { performSwitchDocument(remembered); return; }
-  const overlay = document.querySelector("#switchDocOverlay");
-  if (!overlay) return;
-  const body = document.querySelector("#switchDocBody");
-  if (body) {
-    body.textContent = `当前文档有 ${dirty.length} 段未保存的本地草稿。`
-      + "“保存草稿并退出”只保存到本机，不会写回服务器；强制退出会放弃这些本地草稿。";
-  }
-  const remember = document.querySelector("#switchDocRemember");
-  if (remember) remember.checked = false;
-  overlay.hidden = false;
+  const controller = getDocumentSwitchController();
+  if (controller) controller.request();
+}
+
+function rememberSwitchDocChoice(choice) {
+  const controller = getDocumentSwitchController();
+  if (controller) controller.rememberChoice(choice);
 }
 
 function closeHitMenu() {
