@@ -8,7 +8,7 @@
 ## 一、结论先行
 
 - app.js 已完成本轮模块抽取，**已降到 8k 以内**：`7,998` 行（目标 `< 8k` 达成），仍承担 filter run、应用启动等。
-- bridge 已完成 **registry**、37 个非入口模块显式导出和 **build-time bundle**；ESM 源码迁移已开始：`comments.js`、`tag_identity.js`、`symbols.js`、`row_status.js` 已改为 `export` 源，由 `electron/bridge-esm.js` 构建时转经典脚本，其余模块仍为 classic。
+- bridge 已完成 **registry**、37 个非入口模块显式导出和 **build-time bundle**；ESM 源码迁移已开始：`comments.js`、`tag_identity.js`、`symbols.js`、`row_status.js`、`editor_state.js`、`lint.js` 已改为 `export` 源，由 `electron/bridge-esm.js` 构建时转经典脚本，其余模块仍为 classic。
 - P0 写回/确认/权限没有新增语义；相关插入路径已拆分，但必须真机复测。
 - 模块化收尾真机清单已备：`docs/SMOKE.md` E224；未执行前不得标记“已修复”。
 - 正式版仍未发布；`checkpoint/pre-modularization-2026-12-07` 是最近检查点。
@@ -95,6 +95,8 @@
 | local 79f9c95 | bridge `tag_identity.js` 改为 ESM 源 |
 | local 31039c9 | bridge `symbols.js` 改为 ESM 源 |
 | local 9104ea0 | bridge `row_status.js` 改为 ESM 源 |
+| local 47af6bf | bridge `editor_state.js` 改为 ESM 源 |
+| local d128ae1 | bridge `lint.js` 改为 ESM 源 |
 
 ## 三、当前文件与事实
 

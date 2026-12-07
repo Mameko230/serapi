@@ -117,9 +117,19 @@
 | 待发版 | refactor | bridge tag_identity ESM 源 | 79f9c95 | lead | E293（纯重构，115/115） |
 | 待发版 | refactor | bridge symbols ESM 源 | 31039c9 | lead | E294（纯重构，115/115） |
 | 待发版 | refactor | bridge row_status ESM 源 | 9104ea0 | lead | E295（纯重构，115/115） |
+| 待发版 | refactor | bridge editor_state ESM 源 | 47af6bf | lead | E296（纯重构，115/115） |
+| 待发版 | refactor | bridge lint ESM 源 | d128ae1 | lead | E297（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: bridge editor_state / lint ESM（47af6bf / d128ae1）
+
+- 改了什么：`bridge/editor_state.js`、`bridge/lint.js` 改为 `export` 源，保留 `window.__mdState` / `window.__mdLint` 兼容。
+- 边界：编辑器状态读取与 QA 规则分析行为不变；bridge 仍由构建转经典脚本。
+- 守卫：`test_api_client_state.js`、`test_lint.js`、`test_bridge_bundle.js`、`test_bridge_graph.py`、`syntax-contract.js`。
+- 真机：编辑器只读/锁定状态与 QA 告警仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: bridge symbols / row_status ESM（31039c9 / 9104ea0）
 
