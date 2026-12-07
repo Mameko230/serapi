@@ -19,3 +19,7 @@ assert.strictEqual(context.window.__serapiBridgeInjected, true);
 assert.strictEqual(typeof context.window.__serapiBridge.require('editor_detect.js').detectEditor, 'function');
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('BRIDGE_BUILD_TEST: PASS');
+const mainSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'main.js'), 'utf8');
+assert.ok(!mainSource.includes('buildBundle('), 'main must not splice the bridge at runtime');
+assert.ok(mainSource.includes('run npm run build:bridge'), 'main points dev startup at the build step');
+

@@ -3,18 +3,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const manifest = require('./bridge-scripts.json');
-const { transformEsmModule } = require('./bridge-esm');
+const { transformEsmModule, jsLiteral } = require('./bridge-esm');
 
 function readRequired(file) {
   try { return fs.readFileSync(file, 'utf8'); } catch (err) {
     throw new Error(`bridge injection: missing ${file}: ${err.message}`);
   }
-}
-
-function jsLiteral(value) {
-  return JSON.stringify(value)
-    .replace(/\u2028/g, '\\u2028')
-    .replace(/\u2029/g, '\\u2029');
 }
 
 function buildBundle(appDir, i18nPayload) {
