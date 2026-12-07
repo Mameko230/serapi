@@ -14,6 +14,7 @@ const hitsCore = fs.readFileSync(path.join(root, 'workspace', 'hits-core.js'), '
 const filterView = fs.readFileSync(path.join(root, 'workspace', 'filter-view.js'), 'utf8');
 const qaView = fs.readFileSync(path.join(root, 'workspace', 'qa-view.js'), 'utf8');
 const qaFocus = fs.readFileSync(path.join(root, 'workspace', 'qa-focus.js'), 'utf8');
+const termEditor = fs.readFileSync(path.join(root, 'workspace', 'term-editor.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -424,11 +425,11 @@ assert.ok(app.includes('function ensureSegmentVisible') && app.includes('segList
   'selection/jump keeps the active row visible and space markers center in the text line');
 assert.ok(hitsView.includes('hit-tb') && app.includes('detail-tb'),
   'TB hits show their termbase name in the list and detail');
-assert.ok(app.includes('首次使用 Ctrl+Q') && app.includes('if (!memory || !memory.guid)')
-  && app.includes('term-pick-tb'),
+assert.ok(termEditor.includes('首次使用 Ctrl+Q') && termEditor.includes('if (!memory || !memory.guid)')
+  && termEditor.includes('term-pick-tb'),
   'first Ctrl+Q asks for a termbase instead of silently using the primary TB');
 assert.ok(termsAdd.includes('术语已存在') && termsAdd.includes('already\\s+exists?')
-  && app.includes('termAddErrorText') && app.includes('return "术语已存在"'),
+  && termEditor.includes('termAddErrorText') && termEditor.includes('return "术语已存在"'),
   'duplicate term responses collapse to the friendly 术语已存在 message');
 assert.ok(termsApi.includes('/entries/create') && termsAdd.includes('/entries/create')
   && termsApi.includes('__legacyTermQuickAdd'),
@@ -437,11 +438,11 @@ assert.ok(termsAdd.includes('[Terms][0][Example]') && termsApi.includes("'Exampl
   'new-editor term add/edit sends the example fields too');
 assert.ok(app.includes('function adjacentVisibleSegment') && app.includes('moveTargetCaret(delta, caretX)'),
   'single-visual-line target arrows fall through to the adjacent segment');
-assert.ok(app.includes('term-quick-result') && app.includes('afterTermMutation();')
+assert.ok(termEditor.includes('term-quick-result') && termEditor.includes('afterTermMutation();')
   && app.includes('refreshWorkspaceFromEngine();'),
   'Ctrl+Q add invalidates and refreshes the current TM/TB column');
-assert.ok(app.includes('afterTermMutation.timer') && app.includes('termBaseDisplayName(fallback)')
-  && !app.includes('(fallback && fallback.meta)') && css.includes('font: 8px/1.35 var(--font-ui)'),
+assert.ok(app.includes('afterTermMutation.timer') && termEditor.includes('termBaseDisplayName(fallback)')
+  && !termEditor.includes('(fallback && fallback.meta)') && css.includes('font: 8px/1.35 var(--font-ui)'),
   'term edit shows the TB name and mutation refresh survives workspace snapshot replacement');
 assert.ok(allow.methods.includes('invalidateHits') && app.includes('hitsBridgeDirty')
   && app.includes('await host.invokeEngineApi("invalidateHits", [])'),
@@ -567,8 +568,8 @@ assert.ok(html.includes('hitInsertMode') && app.includes('hit_insert_mode')
 }
 assert.ok(app.includes('updateEditorLimitHint') && app.includes('over-limit'), 'over-limit lines get inline feedback');
 assert.ok(app.includes('paneSelectionMemory') && app.includes('selectionchange')
-  && app.includes('selectedTextIn(".source-text") || paneSelectionMemory.source')
-  && app.includes('selectedTextIn(".target-text") || paneSelectionMemory.target'),
+  && termEditor.includes('selectedTextIn(".source-text") || paneSelectionMemory.source')
+  && termEditor.includes('selectedTextIn(".target-text") || paneSelectionMemory.target'),
   'Ctrl+E and Ctrl+Q remember selections from both panes');
 assert.ok(!html.includes('paneSelectionBar') && !app.includes('updatePaneSelectionBar')
   && app.includes('function clearPaneSelections')
@@ -717,7 +718,7 @@ assert.ok(app.includes('HITS_CACHE_LIMIT'), 'TM/TB cache memory is bounded');
 assert.ok(app.includes('HITS_REVALIDATE_AFTER_MS'), 'cached TM/TB results are revalidated in the background');
 assert.ok(app.includes('HITS_AUTO_REFRESH_MS'), 'TM/TB refreshes in the background while a segment stays focused');
 assert.ok(app.includes('function refreshHitsAfterAction') && app.includes('function afterTermMutation')
-  && app.includes('refreshHitsAfterAction(seg, "write"') && app.includes('afterTermMutation();')
+  && app.includes('refreshHitsAfterAction(seg, "write"') && termEditor.includes('afterTermMutation();')
   && app.includes('hitsEpoch') && app.includes('force: true'),
   'writing, term mutations and switching invalidate/reload TM/TB with stale-while-revalidate');
 assert.ok(app.includes('options.background') || app.includes('{ background: true }'), 'background revalidation does not blank the visible TM/TB pane');
