@@ -363,3 +363,14 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 2. Ctrl+Shift+S 在含 Tag 段执行：译文必须出现与原文对应的 Tag pill（标签、顺序），不得只有纯文本。
 3. 在译文删除一个 Tag 后 Ctrl+Z：Tag pill 恢复原标签显示，不得回落为 `rxt`；保存前仍是本地草稿。
 4. 守卫：`tests/test_run_lines.js`、`tests/test_row_core.js`、`tests/test_tag_core.js`；结果记录 E226。
+
+## E246 更新弹窗状态显示（2026-12-08）
+
+1. 手动检查更新：等待时只显示检查状态和关闭入口。
+2. 已是最新时只显示结果、当前版本和关闭入口；失败时显示原因。
+3. 发现新版本才显示版本对比/可用操作；未点击应用内下载时不显示进度。
+4. 关闭后重新检查，旧摘要、按钮状态和进度不残留；晚到进度不能覆盖重开后的状态。
+5. 下载失败/权限回退只打开浏览器，不残留进度。
+
+离线守卫：`node tests/test_update_overlay.js`（合成响应；可用 `SERAPI_TEST_CHROMIUM` 做实际 CSS 可见性检查）。
+

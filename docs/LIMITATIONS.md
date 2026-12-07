@@ -80,6 +80,7 @@
 
 - 未完成真机冒烟不能把版本标成 latest；具体门禁见 `docs/RELEASE_CHECKLIST.md`。
 - 更新检查依赖 GitHub Release；发布正文必须包含版本、已知限制和实际产物 checksum。
+- 应用内下载安装使用带 SHA256 的 Windows 安装包；没有可校验的安装包时，弹窗在下载页可用的情况下改为通过系统浏览器打开。
 - 未签名 macOS 产物不能承诺 Gatekeeper 无提示打开；签名/公证是独立发布任务。
 
 ## 数据与隐私
