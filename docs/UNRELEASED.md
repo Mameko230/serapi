@@ -147,9 +147,19 @@
 | 待发版 | refactor | bridge hits_api ESM 源 | 4d0430c | lead | E323（纯重构，115/115） |
 | 待发版 | refactor | bridge terms_add ESM 源 | 6188862 | lead | E324（纯重构，115/115） |
 | 待发版 | refactor | bridge rows_runtime ESM 源 | 9398f3c | lead | E325（纯重构，115/115） |
+| 待发版 | refactor | bridge preview_context ESM 源 | 29f13a3 | lead | E326（纯重构，115/115） |
+| 待发版 | refactor | bridge rows_api ESM 源 | aded19a | lead | E327（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: bridge preview_context / rows_api ESM（29f13a3 / aded19a）
+
+- 改了什么：`bridge/preview_context.js`、`bridge/rows_api.js` 改为 `export` 源，保留 `window.__mdPreviewContext` / `window.__mdRowsApi` 兼容。
+- 边界：preview meta/comment 解析与 rows 分页/跳转/刷新/状态/扫描行为不变；bridge 仍由构建转经典脚本。
+- 守卫：`test_preview_context.js`、`test_rows_scan.js`、`test_rows_meta_api.js`、`test_row_refresh.js`、`test_row_statuses_api.js`、`test_bridge_bundle.js`。
+- 真机：preview 上下文与 rows 分页仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: bridge terms_add / rows_runtime ESM（6188862 / 9398f3c）
 

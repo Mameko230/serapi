@@ -125,6 +125,8 @@
 | local 4d0430c | bridge `hits_api.js` 改为 ESM 源 |
 | local 6188862 | bridge `terms_add.js` 改为 ESM 源 |
 | local 9398f3c | bridge `rows_runtime.js` 改为 ESM 源 |
+| local 29f13a3 | bridge `preview_context.js` 改为 ESM 源 |
+| local aded19a | bridge `rows_api.js` 改为 ESM 源 |
 
 ## 三、当前文件与事实
 
