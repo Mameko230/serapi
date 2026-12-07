@@ -2824,6 +2824,7 @@ function getPunctuationViewController() {
   if (!factory || typeof factory.create !== "function") return null;
   punctuationViewController = factory.create({
     document,
+    document,
     window,
     storage: localStorage,
     getSegments: () => segments,
@@ -8598,76 +8599,55 @@ document.addEventListener("keydown", (event) => {
   }
 }, true);
 
-const ENGINE_AUTO_CLOSE_KEY = "serapi:engineAutoClose";
-const QUICK_TERM_KEY = "serapi:quickTermMemory";
-const QUICK_TERM_MAP_KEY = "serapi:quickTermMemoryByProject";
+let workspacePreferencesController = null;
+
+function getWorkspacePreferencesController() {
+  if (workspacePreferencesController) return workspacePreferencesController;
+  const factory = window.SerapiWorkspacePreferences;
+  if (!factory || typeof factory.create !== "function") return null;
+  workspacePreferencesController = factory.create({
+    document,
+    window,
+    storage: localStorage,
+    getTagProfileProjectKey: () => tagProfileProjectKey,
+    renderSettingsState,
+  });
+  return workspacePreferencesController;
+}
 
 function engineAutoCloseEnabled() {
-  try { return localStorage.getItem(ENGINE_AUTO_CLOSE_KEY) !== "0"; } catch (_) { return true; }
+  const controller = getWorkspacePreferencesController();
+  return controller ? controller.engineAutoCloseEnabled() : true;
 }
 
 function applyEngineAutoClose(enabled) {
-  try { localStorage.setItem(ENGINE_AUTO_CLOSE_KEY, enabled ? "1" : "0"); } catch (_) {}
-  const box = document.querySelector("#engineAutoClose");
-  if (box) box.checked = !!enabled;
-  if (window.serapiHost && window.serapiHost.setEngineAutoClose) {
-    window.serapiHost.setEngineAutoClose(!!enabled).catch(() => {});
-  }
+  const controller = getWorkspacePreferencesController();
+  if (controller) controller.applyEngineAutoClose(enabled);
 }
 
 function quickTermProjectKey() {
-  return String(tagProfileProjectKey || "").trim() || "default";
+  const controller = getWorkspacePreferencesController();
+  return controller ? controller.quickTermProjectKey() : "default";
 }
 
 function readQuickTermMap() {
-  try {
-    const data = JSON.parse(localStorage.getItem(QUICK_TERM_MAP_KEY) || "{}");
-    return data && typeof data === "object" && !Array.isArray(data) ? data : {};
-  } catch (_) { return {}; }
+  const controller = getWorkspacePreferencesController();
+  return controller ? controller.readQuickTermMap() : {};
 }
 
 function readQuickTermMemory() {
-  const map = readQuickTermMap();
-  const project = quickTermProjectKey();
-  const scoped = map[project];
-  if (scoped && scoped.guid) return scoped;
-  // One-time migration from the old global selection. Only migrate after the
-  // project key is known, and only when the per-project map is empty; never
-  // let the legacy entry leak into every other project.
-  if (project !== "default" && Object.keys(map).length === 0) {
-    try {
-      const data = JSON.parse(localStorage.getItem(QUICK_TERM_KEY) || "null");
-      if (data && data.guid) {
-        map[project] = data;
-        localStorage.setItem(QUICK_TERM_MAP_KEY, JSON.stringify(map));
-        localStorage.removeItem(QUICK_TERM_KEY);
-        return data;
-      }
-    } catch (_) {}
-  }
-  return null;
+  const controller = getWorkspacePreferencesController();
+  return controller ? controller.readQuickTermMemory() : null;
 }
 
 function rememberQuickTerm(tbGuid, tbName) {
-  if (!tbGuid) return;
-  const entry = { guid: String(tbGuid), name: String(tbName || "") };
-  const map = readQuickTermMap();
-  map[quickTermProjectKey()] = entry;
-  try {
-    localStorage.setItem(QUICK_TERM_MAP_KEY, JSON.stringify(map));
-    localStorage.removeItem(QUICK_TERM_KEY);
-  } catch (_) {}
-  renderSettingsState();
+  const controller = getWorkspacePreferencesController();
+  if (controller) controller.rememberQuickTerm(tbGuid, tbName);
 }
 
 function clearQuickTermMemory() {
-  const map = readQuickTermMap();
-  delete map[quickTermProjectKey()];
-  try {
-    localStorage.setItem(QUICK_TERM_MAP_KEY, JSON.stringify(map));
-    localStorage.removeItem(QUICK_TERM_KEY);
-  } catch (_) {}
-  renderSettingsState();
+  const controller = getWorkspacePreferencesController();
+  if (controller) controller.clearQuickTermMemory();
 }
 
 let updateController = null;
