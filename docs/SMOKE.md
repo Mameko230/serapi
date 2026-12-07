@@ -939,6 +939,13 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 4. `punct-strong` 下也不恢复正常引号底色；
 5. 守卫：workspace-contract；结果记录 E185。
 
+## E195 译文 Tag 行内居中（2026-12-07，待真机）
+
+1. 译文行含 Tag 时，Tag 胶囊在行高中垂直居中，不贴基线/不向下沉；
+2. 不同字号/行高下仍居中；
+3. 与 source Tag 视觉高度协调；
+4. 守卫：workspace-contract（`vertical-align: middle`）；结果记录 E195。
+
 ## E194 bridge Tag token 保留 attributes（2026-12-07，待真机）
 
 1. 命中带 `${...}`/`br`/`(item#1)` 的 TM，检查 target token 的 `attrs.attributes`；
