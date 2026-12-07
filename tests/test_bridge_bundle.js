@@ -21,6 +21,8 @@ assert.strictEqual(JSON.stringify(comments.ranges([{ commentId: 1, range: { star
   '[{"from":2,"to":5,"commentId":"1","own":true}]');
 const symbols = context.window.__serapiBridge.require('symbols.js');
 const lint = context.window.__serapiBridge.require('lint.js');
+const termsModel = context.window.__serapiBridge.require('terms_model.js');
+assert.strictEqual(typeof termsModel.termEntryToGui, 'function');
 assert.strictEqual(typeof lint.analyze, 'function');
 assert.strictEqual(symbols.text({ symbols: [{ type: 1, value: 20320 }] }), '你');
 const tagIdentity = context.window.__serapiBridge.require('tag_identity.js');

@@ -7,6 +7,7 @@
   window.__md = { ready: false, api: {}, _cbs: {}, _lastRowKey: '' };
   function log(s) { try { console.log('[serapi] ' + s); } catch (e) {} }
   var newSymbolsApi = (window.__serapiBridge && window.__serapiBridge.require('symbols.js')) || window.__mdSymbols;
+  var newTermsModelApi = (window.__serapiBridge && window.__serapiBridge.require('terms_model.js')) || window.__mdTermsModel;
   new QWebChannel(qt.webChannelTransport, function (channel) {
     var qt = channel.objects.mdBridge;
     window.__md.qt = qt;
@@ -459,7 +460,7 @@
       if (!__termsApi) {
         __termsApi = window.__mdTermsApi.create({
           post: apiPost, fetch: newApiFetch, headers: newApiHeaders, docBase: newDocApiBase, newTermRest: true,
-          model: window.__mdTermsModel,
+          model: newTermsModelApi,
           detectEditor: detectEditor,
           termCore: termCore,
           termProjectGuid: termProjectGuid,
@@ -488,20 +489,20 @@
     function termQuickAddEntry() { return newTermsApi().termQuickAddEntry.apply(null, arguments); }
 
     /* ---- 术语条目结构（读取 PascalCase → 提交 camelCase，均来自真实抓包） ---- */
-    function termMetaList() { return window.__mdTermsModel.termMetaList.apply(null, arguments); }
-    function termMetaName() { return window.__mdTermsModel.termMetaName.apply(null, arguments); }
-    function termMetaValue() { return window.__mdTermsModel.termMetaValue.apply(null, arguments); }
-    function termSetMeta() { return window.__mdTermsModel.termSetMeta.apply(null, arguments); }
-    function termLanguage() { return window.__mdTermsModel.termLanguage.apply(null, arguments); }
-    function termPrimaryTerm() { return window.__mdTermsModel.termPrimaryTerm.apply(null, arguments); }
-    function termExamples() { return window.__mdTermsModel.termExamples.apply(null, arguments); }
-    function termLanguageTerms() { return window.__mdTermsModel.termLanguageTerms.apply(null, arguments); }
-    function termLanguageDetail() { return window.__mdTermsModel.termLanguageDetail.apply(null, arguments); }
-    function termEscapeHtml() { return window.__mdTermsModel.termEscapeHtml.apply(null, arguments); }
-    function termPatchPrettyHtml() { return window.__mdTermsModel.termPatchPrettyHtml.apply(null, arguments); }
-    function termMetaToGui() { return window.__mdTermsModel.termMetaToGui.apply(null, arguments); }
-    function termLanguageToGui() { return window.__mdTermsModel.termLanguageToGui.apply(null, arguments); }
-    function termEntryToGui() { return window.__mdTermsModel.termEntryToGui.apply(null, arguments); }
+    function termMetaList() { return newTermsModelApi.termMetaList.apply(null, arguments); }
+    function termMetaName() { return newTermsModelApi.termMetaName.apply(null, arguments); }
+    function termMetaValue() { return newTermsModelApi.termMetaValue.apply(null, arguments); }
+    function termSetMeta() { return newTermsModelApi.termSetMeta.apply(null, arguments); }
+    function termLanguage() { return newTermsModelApi.termLanguage.apply(null, arguments); }
+    function termPrimaryTerm() { return newTermsModelApi.termPrimaryTerm.apply(null, arguments); }
+    function termExamples() { return newTermsModelApi.termExamples.apply(null, arguments); }
+    function termLanguageTerms() { return newTermsModelApi.termLanguageTerms.apply(null, arguments); }
+    function termLanguageDetail() { return newTermsModelApi.termLanguageDetail.apply(null, arguments); }
+    function termEscapeHtml() { return newTermsModelApi.termEscapeHtml.apply(null, arguments); }
+    function termPatchPrettyHtml() { return newTermsModelApi.termPatchPrettyHtml.apply(null, arguments); }
+    function termMetaToGui() { return newTermsModelApi.termMetaToGui.apply(null, arguments); }
+    function termLanguageToGui() { return newTermsModelApi.termLanguageToGui.apply(null, arguments); }
+    function termEntryToGui() { return newTermsModelApi.termEntryToGui.apply(null, arguments); }
     var __termsAdd = null;
     function newTermsAdd() {
       if (!__termsAdd) {

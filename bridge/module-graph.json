@@ -124,6 +124,7 @@
     "comments.js": "__mdComments",
     "tag_identity.js": "__mdTagIdentity",
     "symbols.js": "__mdSymbols",
-    "lint.js": "__mdLint"
+    "lint.js": "__mdLint",
+    "terms_model.js": "__mdTermsModel"
   }
 }
