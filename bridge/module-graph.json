@@ -192,6 +192,7 @@
     "terms_api.js",
     "new_rows.js",
     "capabilities.js",
-    "filter_workflow.js"
+    "filter_workflow.js",
+    "legacy_api.js"
   ]
 }

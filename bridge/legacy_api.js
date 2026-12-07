@@ -1,8 +1,5 @@
 /* 旧版 /memoqweb/api/<Service>/<Method> 调用：术语/翻译服务共用。 */
-(function () {
-  if (window.__mdLegacyApi) return;
-
-  function post(svc, body) {
+export function post(svc, body) {
     return fetch(location.origin + '/memoqweb/api/' + svc, {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
@@ -13,5 +10,4 @@
     });
   }
 
-  window.__mdLegacyApi = { post: post };
-})();
+window.__mdLegacyApi = { post: post };
