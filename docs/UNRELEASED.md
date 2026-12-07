@@ -101,8 +101,17 @@
 | 待发版 | refactor | punctuation view 渲染/偏好/提示抽取 | 7e5649c | lead | E276（纯重构，103/103） |
 | 待发版 | refactor | 在线任务选择视图抽取 | 92cec5c | lead | E277（纯重构，104/104） |
 | 待发版 | refactor | target 光标测量/跨行导航抽取 | 2b526a3 | lead | E278（纯重构，105/105） |
+| 待发版 | refactor | target 行合并/删除/撤销抽取 | cb887c1 | lead | E279（纯重构，106/106） |
 
 ## 详细记录
+
+### refactor: target edit 抽取（cb887c1）
+
+- 改了什么：Backspace 行合并、结构化删除保留换行块、单步删除撤销移入 `electron/workspace/target-edit.js`；`app.js` 保留 `beforeinput`/keydown 绑定与薄包装。
+- 边界：target 行合并/删除结果、撤销窗口与本地脏标记行为不变；`app.js` 9,589 → 9,522 行，scripts 51 → 52。
+- 守卫：`tests/test_target_edit.js`、workspace contract（行合并/删除/撤销断言迁到模块）、`test_filter_runtime`、52-script graph。
+- 真机：target 编辑/删除/撤销仍按 P0/SMOKE 清单复测。
+
 
 ### refactor: target caret 抽取（2b526a3）
 
