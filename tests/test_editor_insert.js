@@ -22,6 +22,8 @@ const V = context.window.SerapiEditorInsert.create({
   schedulePunctuationView() {},
 });
 assert.strictEqual(V.insertText('x'), false);
+assert.strictEqual(V.insertHtml('<b>x</b>'), false);
 target = { locked: false };
 assert.strictEqual(V.insertText('x'), false);
+assert.strictEqual(V.insertHtml('<b>x</b>'), false);
 console.log('EDITOR_INSERT_TEST: PASS');

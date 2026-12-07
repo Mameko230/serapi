@@ -17,6 +17,7 @@ const qaFocus = fs.readFileSync(path.join(root, 'workspace', 'qa-focus.js'), 'ut
 const termEditor = fs.readFileSync(path.join(root, 'workspace', 'term-editor.js'), 'utf8');
 const termHighlight = fs.readFileSync(path.join(root, 'workspace', 'term-highlight.js'), 'utf8');
 const similarView = fs.readFileSync(path.join(root, 'workspace', 'similar-view.js'), 'utf8');
+const editorInsert = fs.readFileSync(path.join(root, 'workspace', 'editor-insert.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -625,8 +626,8 @@ assert.ok(hitsCore.includes('function hitIdentity') && app.includes('restoreSele
 assert.ok(app.includes('TM target symbols may omit')
   && app.includes('!usedSource.has(candidate)'),
   'TM insert maps tag-stripped target symbols back to source tags');
-assert.ok(app.includes('Programmatic/clipboard insertion must not depend')
-  && app.includes('without any visual layer until the next render')
+assert.ok(editorInsert.includes('Programmatic/clipboard insertion must not depend')
+  && editorInsert.includes('without any visual layer until the next render')
   && app.includes('schedulePunctuationView();'),
   'programmatic paste/insert explicitly repaints punctuation');
 assert.ok(app.includes('updateCssHighlight("quote-pair", [])')

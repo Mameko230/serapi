@@ -58,6 +58,7 @@
 | 待发版 | refactor | settings-view 配置回显抽取 | 待提交 | lead | E233 |
 | 待发版 | refactor | confirm-dialog 确认弹窗抽取 | 待提交 | lead | E234 |
 | 待发版 | refactor | editor-insert 纯文本插入抽取（P0） | 待提交 | lead | E235 |
+| 待发版 | refactor | editor-insert HTML/Tag 插入抽取（P0） | 待提交 | lead | E236 |
 
 ## 详细记录
 
@@ -284,6 +285,13 @@
 - 改了什么：target 编辑器纯文本插入（saved caret/选区、草稿标记、状态提示）抽到 `electron/workspace/editor-insert.js`；app 只保留 wrapper。
 - 影响：app.js 13,345 → 13,316 行；workspace graph 28 scripts。
 - P0：锁定段拒绝、草稿标记、未保存提示语义保持不变。
+
+### refactor: editor-insert HTML/Tag 插入（待提交）
+
+- 改了什么：`insertHtmlAtTarget` 的 Range 插入、caret 恢复、Tag DOM 写入、草稿/标点刷新抽到 `editor-insert.js`；app 只保留 wrapper。
+- 影响：app.js 13,316 → 13,254 行；模块守卫扩到 locked/no-target HTML 插入。
+- P0：Tag DOM/选区/草稿语义未改，待真机复测粘贴 Tag。
+- 守卫：`test_editor_insert.js`、workspace-contract。
 - 守卫：`tests/test_editor_insert.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
 ### docs: ADR-0005 bridge bundle 方案（待提交）
 
