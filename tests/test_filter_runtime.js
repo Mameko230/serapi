@@ -204,6 +204,13 @@ const TEST_CODE = `
   const buttons = () => document.querySelectorAll("#filters .filter");
   const listNumbers = () => Array.from(String(segList.innerHTML).matchAll(/data-no="(\\d+)"/g)).map((m) => Number(m[1]));
   const fail = (message) => { throw new Error(message); };
+  if (selectHits() !== workspaceStore.get("hits")) fail("selectHits is not store-backed");
+  if (selectQaIssues() !== workspaceStore.get("qaIssues")) fail("selectQaIssues is not store-backed");
+  if (selectFilterHits() !== workspaceStore.get("filterHits")) fail("selectFilterHits is not store-backed");
+  const sentinelHits = [{ type: "TM" }];
+  workspaceStore.set("hits", sentinelHits);
+  if (selectHits() !== sentinelHits) fail("selectHits does not follow store writes");
+  workspaceStore.set("hits", []);
   const stats = () => window.__hostStats;
   const nativeState = () => stats().nativeFilter;
   const waitFor = async (desc, check, timeoutMs) => {

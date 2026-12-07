@@ -1456,6 +1456,16 @@ const state = workspaceStore.slice("ui", {
   selectedHit: 0, selectedHitKey: "", contextCollapsed: false,
   filterText: "", filterConditions: [],
 });
+// Read-only selectors. Writes still go through the compatibility setters below
+// so pending call sites can migrate one domain at a time.
+function selectSegments() { return workspaceStore.get("segments"); }
+function selectHits() { return workspaceStore.get("hits"); }
+function selectQaIssues() { return workspaceStore.get("qaIssues"); }
+function selectFilterHits() { return workspaceStore.get("filterHits"); }
+function selectFilterMeta() { return workspaceStore.get("filterMeta"); }
+function selectFilterIsActive() { return workspaceStore.get("filterIsActive"); }
+function selectHitsLoading() { return workspaceStore.get("hitsLoading"); }
+function selectHitsError() { return workspaceStore.get("hitsError"); }
 
 function setSegments(value) {
   workspaceStore.set("segments", value);
@@ -1649,6 +1659,8 @@ function segmentSearchText(seg) {
 }
 
 function visibleSegments() {
+  const filterIsActive = selectFilterIsActive();
+  const filterHits = selectFilterHits();
   // 全文过滤结果（filterHits）是整份文档的真实段号；列表只渲染命中段，
   // 段号/rowId 仍是文档里的原始值。没有过滤时完整骨架照常渲染。
   if (filterIsActive) {
@@ -4009,6 +4021,7 @@ function activeQaRuleCount() {
 }
 
 function renderQA() {
+  const qaIssues = selectQaIssues();
   const seg = segments[state.current];
   quoteQaIssues = seg ? quoteIssuesFromLines(seg.tgtLines || []) : [];
   const allIssues = qaIssues.concat(quoteQaIssues);
@@ -4049,6 +4062,7 @@ function renderQA() {
 }
 
 function visibleHits() {
+  const hits = selectHits();
   const list = state.hitFilter === "all" ? hits.slice() : hits.filter((h) => h.type === state.hitFilter);
   const order = uiConfig.hit_order === "tb" ? "TB" : "TM";
   return list.sort((a, b) => {
@@ -4060,7 +4074,7 @@ function visibleHits() {
 
 function termHighlightTermsForSide(side) {
   const terms = [];
-  for (const hit of hits) {
+  for (const hit of selectHits()) {
     if (!hit || hit.type !== "TB") continue;
     const value = side === "src" ? hit.src : hit.tgt;
     const term = String(value || "").trim();
@@ -4450,10 +4464,11 @@ function hitDomKey(hit) {
 }
 
 function rememberSelectedHitKey() {
-  state.selectedHitKey = hitIdentity(hits[state.selectedHit]);
+  state.selectedHitKey = hitIdentity(selectHits()[state.selectedHit]);
 }
 
 function restoreSelectedHit(key) {
+  const hits = selectHits();
   if (key) {
     const index = hits.findIndex((hit) => hitIdentity(hit) === key);
     if (index >= 0) {
@@ -4470,6 +4485,7 @@ function restoreSelectedHit(key) {
 }
 
 function visibleHitRows() {
+  const hits = selectHits();
   const list = visibleHits();
   return list.map((h) => ({ hit: h, index: hits.indexOf(h) }));
 }
@@ -4595,6 +4611,7 @@ function updateHitRows(rows) {
 }
 
 function renderHits() {
+  const hits = selectHits();
   const list = visibleHits();
   $("#hitCount").textContent = list.length;
   const counts = {
@@ -4908,7 +4925,7 @@ document.querySelector("#similarDetail")?.addEventListener("click", (event) => {
 
 function selectHit(index) {
   state.selectedHit = index;
-  state.selectedHitKey = hitIdentity(hits[index]);
+  state.selectedHitKey = hitIdentity(selectHits()[index]);
   renderHits();
 }
 function requestTbDetail(h) {
@@ -4919,7 +4936,7 @@ function requestTbDetail(h) {
   if (h.detail && typeof h.detail === "object") {
     h._tbDetail = h.detail;
     h._tbDetailLoading = false;
-    if (hits[state.selectedHit] === h) renderHitDetail();
+    if (selectHits()[state.selectedHit] === h) renderHitDetail();
     return;
   }
   h._tbDetailLoading = true;
@@ -4933,7 +4950,7 @@ function requestTbDetail(h) {
     .catch((err) => {
       h._tbDetailLoading = false;
       h._tbDetailError = String(err && err.message || err);
-      if (hits[state.selectedHit] === h) renderHitDetail();
+      if (selectHits()[state.selectedHit] === h) renderHitDetail();
     });
 }
 
@@ -5145,7 +5162,7 @@ function detailHistoryHtml(h) {
 }
 
 function renderHitDetail() {
-  const h = hits[state.selectedHit];
+  const h = selectHits()[state.selectedHit];
   const host = $("#hitDetail");
   if (!h) { host.innerHTML = ""; host.classList.remove("expanded"); return; }
   host.classList.toggle("expanded", hitDetailExpanded);
@@ -5743,7 +5760,7 @@ function stripHitTagMarkers(text) {
 function insertHit(index) {
   // Hit rows store the global hits index. Keyboard shortcuts use the visible
   // order and resolve it back to the global index before calling this.
-  const h = hits[Number(index)];
+  const h = selectHits()[Number(index)];
   if (!h) { toast("没有可插入的命中"); return; }
   const seg = segments[state.current];
   if (h.type === "TM" && seg && Array.isArray(h.tgtTokens) && h.tgtTokens.length) {
@@ -6204,7 +6221,7 @@ async function handleTermEvent(event) {
       detailHit._tbDetailLoading = false;
       if (data.ok === false || data.err) detailHit._tbDetailError = String(data.err || "读取失败");
       else detailHit._tbDetail = data;
-      if (hits[state.selectedHit] === detailHit) renderHitDetail();
+      if (selectHits()[state.selectedHit] === detailHit) renderHitDetail();
       return;
     }
     if (!termPending || termPending.kind !== "entry" || String(termPending.req) !== String(data.req)) return;
@@ -6535,6 +6552,7 @@ function applyQaFocus() {
 }
 
 function focusQA(index) {
+  const qaIssues = selectQaIssues();
   const q = index < qaIssues.length
     ? qaIssues[index]
     : quoteQaIssues[index - qaIssues.length];
@@ -6704,7 +6722,7 @@ function scheduleLiveQaLint(seg, delay) {
       if (!qaGate.isCurrent("qa", generation)) return;
       if (lint && lint.ok && lint.result && lint.result.ok) {
         qaIssues = qaIssuesFromLint(lint.result);
-        live.qa = qaIssues.length;
+        live.qa = selectQaIssues().length;
         renderQA();
       }
     } catch (_) {}
@@ -9960,6 +9978,9 @@ function setFilterBusy(busy, text) {
 }
 
 function renderFilterSummary() {
+  const filterIsActive = selectFilterIsActive();
+  const filterMeta = selectFilterMeta();
+  const filterHits = selectFilterHits();
   if (filterBusy) return;
   if (!filterIsActive || !filterMeta) { setFilterInfo(""); return; }
   const mod = window.SerapiFullFilter;
@@ -11517,7 +11538,7 @@ function initHitMenu() {
     const row = event.target.closest ? event.target.closest(".hit") : null;
     if (!row) return;
     const index = Number(row.dataset.index);
-    const hit = hits[index];
+    const hit = selectHits()[index];
     if (!hit) return;
     event.preventDefault();
     selectHit(index);
@@ -11526,7 +11547,7 @@ function initHitMenu() {
   const detail = document.querySelector("#hitDetail");
   if (detail) {
     detail.addEventListener("contextmenu", (event) => {
-      const hit = hits[state.selectedHit];
+      const hit = selectHits()[state.selectedHit];
       if (!hit || hit.type !== "TB" || !hit.tbGuid || !hit.entryId) return;
       event.preventDefault();
       openHitMenu(hit, event.clientX, event.clientY);
@@ -11541,7 +11562,7 @@ function initHitMenu() {
     const button = event.target.closest ? event.target.closest("[data-hit-action]") : null;
     if (!button) return;
     const action = button.dataset.hitAction;
-    const hit = hits[state.selectedHit];
+    const hit = selectHits()[state.selectedHit];
     closeHitMenu();
     if (!hit) return;
     if (action === "insert") { insertHit(state.selectedHit); return; }
@@ -13880,7 +13901,7 @@ document.addEventListener("keydown", (e) => {
   if (/^[1-9]$/.test(e.key)) {
     e.preventDefault();
     const visible = visibleHits()[Number(e.key) - 1];
-    insertHit(visible ? hits.indexOf(visible) : -1);
+    insertHit(visible ? selectHits().indexOf(visible) : -1);
     return;
   }
   if (e.key.toLowerCase() === "r") {

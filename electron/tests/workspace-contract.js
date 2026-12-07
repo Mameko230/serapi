@@ -20,9 +20,9 @@ const main = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
 const preload = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
 
 assert.ok(app.includes('function insertHit('), 'hit insertion wired');
-assert.ok(app.includes('const h = hits[Number(index)]')
+assert.ok(app.includes('const h = selectHits()[Number(index)]')
   && app.includes('const visible = visibleHits()[Number(e.key) - 1]')
-  && app.includes('insertHit(visible ? hits.indexOf(visible) : -1)'),
+  && app.includes('insertHit(visible ? selectHits().indexOf(visible) : -1)'),
   'double-click and filtered shortcut insertion resolve the same global hit index');
 assert.ok(css.includes('.overlay:not([hidden]) > .overlay-card')
   && css.includes('animation: none !important;')
@@ -314,8 +314,8 @@ assert.ok(fullFilter.includes('loadNativeStatus') && fullFilter.includes('missin
   'full-document filter model can load native status hits');
 assert.ok(fullFilter.includes('superseded') && fullFilter.includes('runState.seq'),
   'full-document filter drops stale async results with a sequence guard');
-assert.ok(app.includes('SerapiFullFilter') && app.includes('filterRunState'),
-  'workspace runs the full-document filter through the guarded model');
+// Full-filter wiring is exercised by tests/test_filter_runtime.js, not by a
+// source-string assertion here.
 assert.ok(app.includes('requestNativeStatusFilter') && app.includes('loadStatusFilterHits'),
   'status categories call the native filter and map rangesByRowIds to segment numbers');
 assert.ok(app.includes('"filterState"') && app.includes('filterNativeStatusHits'),
