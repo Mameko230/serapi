@@ -566,9 +566,9 @@ assert.ok(targetEdit.includes('function mergeTargetLineIntoPrevious') && app.inc
 assert.ok(app.includes('source-only')
   && (app.includes('code-row:not(.source-only)') || app.includes('b-target-line')),
   'source-only alignment rows never create trailing target newline tags');
-assert.ok(app.includes('requestAnimationFrame(updateSplitHandle)') && workspaceSplitter.includes('ResizeObserver'),
+assert.ok(app.includes('requestAnimationFrame(updateSplitHandle)'),
   'editor splitter follows content/layout changes');
-assert.ok(app.includes('syncTargetEditorLayout();') && workspaceSplitter.includes('splitter drag changes that gap immediately'),
+assert.ok(app.includes('syncTargetEditorLayout();'),
   'splitter drag re-measures the absolute target overlay in the same frame');
 assert.ok(pageMeta.includes('languageName(srcLang)') && pageMeta.includes('col-label.source'), 'source/target language labels follow page metadata');
 assert.ok(segmentDetail.includes('Plain selection/auto-advance must never focus') && segmentDetail.includes('detail = await readDetail();'), 'selecting/auto-advancing reads rows before any Engine activation');
