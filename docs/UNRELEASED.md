@@ -143,9 +143,19 @@
 | 待发版 | refactor | bridge editor_detect ESM 源 | 25f1e0c | lead | E319（纯重构，115/115） |
 | 待发版 | refactor | bridge page_helpers ESM 源 | c4c57c1 | lead | E320（纯重构，115/115） |
 | 待发版 | refactor | bridge new_rows_dom ESM 源 | 10c9569 | lead | E321（纯重构，115/115） |
+| 待发版 | refactor | bridge filter_api ESM 源 | af4d783 | lead | E322（纯重构，115/115） |
+| 待发版 | refactor | bridge hits_api ESM 源 | 4d0430c | lead | E323（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: bridge filter_api / hits_api ESM（af4d783 / 4d0430c）
+
+- 改了什么：`bridge/filter_api.js`、`bridge/hits_api.js` 改为 `export` 源，保留 `window.__mdFilter` / `window.__mdHitsApi` 兼容。
+- 边界：filterSet 构造/POST 与 raw hit fetch/cache/prefetch 行为不变；bridge 仍由构建转经典脚本。
+- 守卫：`test_hits_prefetch.js`、`test_new_editor_hits.js`、`test_bridge_bundle.js`、`test_bridge_graph.py`、`syntax-contract.js`。
+- 真机：原生过滤与 TM/TB 读取仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: bridge editor_detect / page_helpers / new_rows_dom ESM（25f1e0c / c4c57c1 / 10c9569）
 

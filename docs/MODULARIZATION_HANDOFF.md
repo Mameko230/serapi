@@ -121,6 +121,8 @@
 | local 25f1e0c | bridge `editor_detect.js` 改为 ESM 源 |
 | local c4c57c1 | bridge `page_helpers.js` 改为 ESM 源 |
 | local 10c9569 | bridge `new_rows_dom.js` 改为 ESM 源 |
+| local af4d783 | bridge `filter_api.js` 改为 ESM 源 |
+| local 4d0430c | bridge `hits_api.js` 改为 ESM 源 |
 
 ## 三、当前文件与事实
 
