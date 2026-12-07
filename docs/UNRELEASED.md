@@ -102,8 +102,17 @@
 | 待发版 | refactor | 在线任务选择视图抽取 | 92cec5c | lead | E277（纯重构，104/104） |
 | 待发版 | refactor | target 光标测量/跨行导航抽取 | 2b526a3 | lead | E278（纯重构，105/105） |
 | 待发版 | refactor | target 行合并/删除/撤销抽取 | cb887c1 | lead | E279（纯重构，106/106） |
+| 待发版 | refactor | 文档切换/草稿选择流程抽取 | 6cd8742 | lead | E280（纯重构，107/107） |
 
 ## 详细记录
+
+### refactor: document switch 抽取（6cd8742）
+
+- 改了什么：切换目标 URL、未保存草稿保存/放弃选择、任务文档打开、切换对话框与原生任务页入口移入 `electron/workspace/document-switch.js`；`app.js` 保留薄包装。
+- 边界：`serapi:switchDocumentChoice` key、任务文档 URL、草稿保护/放弃流程、错误文案不变；`app.js` 9,522 → 9,367 行，scripts 52 → 53。
+- 守卫：`tests/test_document_switch.js`、workspace contract（切换/草稿/无权限断言迁到模块）、`test_filter_runtime`、53-script graph。
+- 真机：任务文档切换/草稿保护仍按 P0/SMOKE 清单复测。
+
 
 ### refactor: target edit 抽取（cb887c1）
 
