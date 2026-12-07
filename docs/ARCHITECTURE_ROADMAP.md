@@ -1,0 +1,33 @@
+# 架构改造路线与状态
+
+> 只记录当前阶段和剩余项，不发版。详细变更见 `docs/UNRELEASED.md`。
+
+## 已完成
+
+- `electron/workspace/tag-core.js`：canonical Tag schema、attributes、key、symbol key、visual key。
+- `electron/workspace/async-core.js`：generation gate；QA 与 TM/TB 请求已接入。
+- `electron/workspace/row-core.js`：token → 视觉行投影。
+- `electron/workspace/editor-dom-core.js`：target 行/根结构规范化与 Tag DOM 读回。
+- `electron/workspace/persistence-core.js`：草稿 schema v2、v1 兼容、未来版本拒绝。
+- `electron/workspace/cache-core.js`：文档行窗口 TTL/LRU。
+- `electron/workspace/error-core.js`：统一 err/error/reason/code 形状与 retryable。
+- `bridge/tag_identity.js`：source-Tag canonical 查找。
+- `bridge/module-graph.json`：bridge 4 组加载顺序契约。
+- `data-tag-id` registry、写回 targetSymbols 验真、Tag/QA canonical 身份。
+
+## 剩余
+
+1. **Workspace store**：把 `segments/state/hits/qa/filter` 收敛到单一 store；DOM 只做投影。
+2. **Document/detail request coordinator**：把文档打开、详情、预取、状态刷新接入统一 generation/cancel。
+3. **Bridge 显式依赖**：逐步把 `window.__md*` 模块改成显式依赖/打包模块；先退役旧编辑器适配器。
+4. **测试去静态化**：把 `workspace-contract` 的注释/变量名断言转成 Tag/row/editor 纯函数或 DOM 行为测试。
+5. **文档归档**：`SMOKE/BUGS/SMOKE_RESULTS/FEATURE_GUARD_INDEX` 只保留当前活跃项，历史移入 archive。
+6. **Persistence**：把 UI config / tag rules / cache schema 也纳入版本化迁移，而不只草稿。
+7. **发布脚本**：合并 packaging/release/architecture 重复静态检查，保留一个资源清单来源。
+
+## 约束
+
+- 不改 P0 不变量语义；
+- 每阶段跑 `tests/run_all.py --full` + 10 个 Electron contracts；
+- 真实行为仍标“已实现，待真机验证”；
+- 不为通过测试提高 `bridge.js` 行数上限。

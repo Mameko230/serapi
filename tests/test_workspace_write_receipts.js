@@ -4,7 +4,11 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 
-const app = fs.readFileSync(path.join(__dirname, '../electron/workspace/app.js'), 'utf8');
+const workspaceDir = path.join(__dirname, '../electron/workspace');
+const app = fs.readFileSync(path.join(workspaceDir, 'app.js'), 'utf8');
+const workspaceCores = ['async-core.js', 'tag-core.js', 'row-core.js', 'editor-dom-core.js',
+  'persistence-core.js', 'cache-core.js', 'error-core.js', 'run-lines.js']
+  .map((fileName) => fs.readFileSync(path.join(workspaceDir, fileName), 'utf8'));
 const rowOps = fs.readFileSync(path.join(__dirname, '../bridge/row_ops.js'), 'utf8');
 const fixture = {
   synthetic: true,
@@ -70,6 +74,7 @@ function harness(storage = new Map()) {
     clearTimeout: (id) => timers.delete(id),
   });
   const run = (code) => vm.runInContext(code, ctx);
+  for (const source of workspaceCores) run(source);
   run(app.slice(0, app.lastIndexOf('document.querySelector("#tmCompareRestore")')));
   run([
     'buildTargetTokensFromDom = () => [{t:"text", v:target.textContent}];',
@@ -285,6 +290,48 @@ test('unscoped legacy draft is neither restored nor removed without document ide
   assert.equal(storage.get('serapi:draft:0:4'), legacy);
 });
 
+test('scoped draft recovery requires a supported schema, exact source and matching baseline', () => {
+  const workspace = harness();
+  const original = row('0', fixture.sourceA, 'baseline');
+  workspace.open('doc-a', [original]);
+  workspace.edit(original, 'new draft');
+  const [[key, serialized]] = workspace.storage;
+  const saved = JSON.parse(serialized);
+  assert.equal(saved.v, 2);
+  assert.equal(saved.source, fixture.sourceA);
+  assert.equal(saved.baseTgt, 'baseline');
+
+  const legacyScoped = { lines: ['new draft'], source: fixture.sourceA, baseTgt: 'baseline' };
+  for (const payload of [saved, legacyScoped]) {
+    const raw = JSON.stringify(payload);
+    workspace.storage.set(key, raw);
+    const changedSource = row('0', fixture.sourceB, 'baseline');
+    workspace.open('doc-a', [changedSource]);
+    assert.equal(workspace.restore(changedSource), false);
+    assert.equal(changedSource.tgt, 'baseline');
+    const changedTarget = row('0', fixture.sourceA, 'server edit');
+    workspace.open('doc-a', [changedTarget]);
+    assert.equal(workspace.restore(changedTarget), false);
+    assert.equal(changedTarget._draftConflict, true);
+    assert.equal(changedTarget.tgt, 'server edit');
+    const reopened = row('0', fixture.sourceA, 'baseline');
+    workspace.open('doc-a', [reopened]);
+    assert.equal(workspace.restore(reopened), true);
+    assert.equal(reopened.tgt, 'new draft');
+    assert.equal(workspace.storage.get(key), raw);
+  }
+
+  for (const payload of [{ ...saved, v: 99 }, { ...saved, source: undefined, srcLen: 4 }]) {
+    const raw = JSON.stringify(payload);
+    workspace.storage.set(key, raw);
+    const reopened = row('0', fixture.sourceA, 'baseline');
+    workspace.open('doc-a', [reopened]);
+    assert.equal(workspace.restore(reopened), false);
+    assert.equal(reopened.tgt, 'baseline');
+    assert.equal(workspace.storage.get(key), raw);
+  }
+});
+
 test('a detached draft timer persists its own row, not the newly selected editor', () => {
   const workspace = harness();
   const first = row('0', fixture.sourceA);
@@ -297,6 +344,32 @@ test('a detached draft timer persists its own row, not the newly selected editor
   workspace.open('doc-a', [reopened]);
   assert.equal(workspace.restore(reopened), true);
   assert.equal(reopened.tgt, 'row one');
+});
+
+test('detached drafts preserve Tag metadata and line boundaries from either row representation', () => {
+  const tag = { t: 'tag', name: 'sample', display: '1', attrs: { type: 'inline-self-closed' } };
+  const prefix = { t: 'text', v: 'alpha ' };
+  const suffix = { t: 'text', v: 'beta' };
+  const tokens = [prefix, tag, { t: 'newline' }, suffix];
+  for (const runs of [tokens, [[prefix, { t: 'tag', token: tag }], [suffix]]]) {
+    const workspace = harness();
+    const first = row('0', fixture.sourceA);
+    const second = row('1', fixture.sourceB);
+    workspace.open('doc-a', [first, second]);
+    workspace.edit(first, 'alpha 1 beta', false);
+    first.tgtLines = ['alpha 1', 'beta'];
+    first.tgtRuns = runs;
+    workspace.run('selectSegment(2);');
+    workspace.fireTimers(280);
+
+    const [raw] = workspace.storage.values();
+    assert.deepEqual(JSON.parse(raw).tokens, tokens);
+    const reopened = row('0', fixture.sourceA);
+    workspace.open('doc-a', [reopened]);
+    assert.equal(workspace.restore(reopened), true);
+    assert.deepEqual([...reopened.tgtLines], ['alpha 1', 'beta']);
+    assert.deepEqual(structuredClone(reopened.tgtRuns[0][1].token), tag);
+  }
 });
 
 test('late write of one row leaves another selected row and note alone', async () => {

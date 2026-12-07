@@ -36,6 +36,9 @@
 | 待发版 | refactor | Tag canonical schema + 单一 QA 身份 | 待提交 | lead | E206 待验 |
 | 待发版 | fix | 跨行选区 Tag 显式高亮；删除选区保持光标位置 | 待提交 | lead | E207 待验 |
 | 待发版 | refactor | data-tag-id、统一 DOM 边界、写回 Tag 验真 | 待提交 | lead | E208 待验 |
+| 待发版 | refactor | 抽取 tag-core/async-core，收敛 QA 代际 | 待提交 | lead | E209 |
+| 待发版 | refactor | 抽取 row/editor-dom/persistence 核心与草稿 schema | 待提交 | lead | E210 |
+| 待发版 | refactor | 抽取 cache/error 核心，hits 接入 generation gate | 待提交 | lead | E211 |
 
 ## 详细记录
 
@@ -108,6 +111,26 @@
 - 影响 P0：P0-02/P0-06。
 - 守卫：workspace-contract；`tests/test_new_editor_actions.js` targetSymbols；SMOKE E208。
 
+### refactor: 抽取 tag-core / async-core（待提交）
+
+- 改了什么：`canonicalTagToken/Attributes/Keys/symbolKeys/signature/visualKey` 移入纯模块 `electron/workspace/tag-core.js`；app 只保留 alias。新增 `async-core.js` generation gate，QA lint 与 TM/TB 请求用代际门禁替代裸 `qaLintSeq`/`hitsLoadSeq`。bridge `tag_identity.js` 抽出 source-Tag 查找；`module-graph.json` 明确 4 组加载顺序。
+- 影响：Tag 领域规则可在 Node 离线测试；app.js 少一层领域实现；QA 异步结果不能覆盖新段；bridge 模块顺序和 group 有显式契约。
+- 守卫：`tests/test_tag_core.js`、`tests/test_async_core.js`、`tests/test_tag_identity.js`、`tests/test_bridge_graph.py`、workspace-contract（无重复实现）。
+- 待继续：row/store/editor 模块拆分、全量 async coordinator、错误 envelope、测试去静态化、文档归档。
+
+### refactor: row/editor-dom/persistence 核心（待提交）
+
+- 改了什么：`tokensToRuns` 移入 `row-core.js`；target 行/根结构规范化、Tag DOM 读回移入 `editor-dom-core.js`；草稿 schema/迁移移入 `persistence-core.js`（v2，兼容 v1，拒绝未来版本）；文档行窗口缓存移入 `cache-core.js` TTL/LRU。
+- 影响：app.js 只保留薄 wrapper；行投影、DOM 边界、草稿 schema、数据窗口缓存可独立测试；为后续 store/editor 拆分做边界。
+- 守卫：`tests/test_row_core.js`、`tests/test_persistence_core.js`、`tests/test_cache_core.js`、workspace-contract（editor-dom 路径）。
+
+### refactor: cache/error 核心与 hits gate（待提交）
+
+- 改了什么：文档行窗口缓存改用 `cache-core.js` TTL/LRU；新增 `error-core.js` 统一 err/error/reason/code 形状并识别 retryable；TM/TB stale 判定改用 `async-core` 的 `hitsGate`，不再裸 `hitsLoadSeq`。
+- 影响：缓存有过期/容量契约；错误文本入口统一；hits 旧响应不能覆盖新段。
+- 守卫：`tests/test_cache_core.js`、`tests/test_error_core.js`、workspace-contract（hitsGate）。
+- 待继续：state store、document/detail 请求协调器、bridge 显式依赖、测试去静态化、文档归档。
+
 ### fix: 慢网确认保持 pending（待提交）
 
 - 改了什么：bridge 轮询最多 30 轮，首次读到确认态可再复核一次；工作区等待回执最多 30 秒。轮询结束仍在处理时提示结果未知，不把受理当成功、不自动重发。
@@ -119,8 +142,9 @@
 
 - 保存只结算已写回的版本；同段后来输入的译文仍可恢复、仍需明确保存。写回和确认都绑定发起时的 Engine 页面及 rowId。
 - 草稿按服务器、项目、文档和段隔离。切文档时只复用仍对应当前 Engine 页面的行窗口，替换工作区前保留旧页最后一次编辑。无归属的旧草稿保留，不自动恢复、迁移或删除。
+- 共用版本化草稿格式；恢复仍须匹配原文和服务端基线。切段后保存也保留内联 Tag 和换行。
 - 确认区分受理、核实成功、失败和结果未知；晚到的回执不覆盖后续编辑。只有回读相同纯文本且权限仍允许时才保留补确认。
-- 守卫：`tests/test_workspace_write_receipts.js`、`tests/test_new_editor_actions.js`、workspace-contract；真机仍待 PR22-SAVE、PR22-DRAFT、PR22-CONFIRM。
+- 守卫：`tests/test_workspace_write_receipts.js`、`tests/test_persistence_core.js`、`tests/test_new_editor_actions.js`、workspace-contract；真机仍待 PR22-SAVE、PR22-DRAFT、PR22-CONFIRM。
 
 ## 贡献者填写模板
 

@@ -7,7 +7,7 @@
 | bug | 根因类别 | 守卫 |
 |---|---|---|
 | 保存 A 等回执时输入 B，A 的回执覆盖 B 并删除 B 的草稿 | 逻辑竞态：用旧快照无条件结算当前编辑；未匹配文档、行和编辑版本 | `tests/test_workspace_write_receipts.js`（延迟回执、再次明确保存、切段/换文档）；SMOKE PR22-SAVE |
-| 同 rowId、同长度且目标为空的两个文档串草稿 | 隔离：草稿槽不含服务器与文档身份；延迟保存读取当时的当前 DOM | 同一运行时测试（同号跨文档/服务器、缓存行作用域、延迟草稿、旧槽保留）；SMOKE PR22-DRAFT |
+| 同 rowId、同长度且目标为空的两个文档串草稿；离开段后保存扁平 Tag 模型失败 | 隔离：旧草稿槽不含文档身份；延迟保存读错当前 DOM，或把扁平 token 当成逐行数组 | `tests/test_workspace_write_receipts.js`（文档隔离、延迟保存、Tag/换行、原文及基线核对）；SMOKE PR22-DRAFT |
 | 确认请求 pending，随后 403，却先显示了成功 | API 语义：把提交当成功；异步结果只按段号匹配；补确认也会乐观更新 | 同一运行时测试及 `tests/test_new_editor_actions.js`（请求关联、回读、403/超时、晚回执）；SMOKE PR22-CONFIRM |
 
 ## 2026-12-04（2.2.1 后 hotfix，待真机）

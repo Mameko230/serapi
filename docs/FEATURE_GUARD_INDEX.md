@@ -9,7 +9,7 @@
 | 功能 | 必须保持的行为 | 离线守卫 | 真机/冒烟 |
 |---|---|---|---|
 | 写回结算 | 只结算该文档、rowId 和编辑版本。不重渲染覆盖后续编辑，不自动写回下一版 | `tests/test_workspace_write_receipts.js` | PR22-SAVE 待验 |
-| 本机草稿 | 按服务器、项目、文档和 rowId 隔离；文档行缓存不能跨页套用；旧槽保留，不猜测归属 | `tests/test_workspace_write_receipts.js` | PR22-DRAFT 待验 |
+| 本机草稿 | 按服务器、项目、文档和 rowId 隔离；核对原文和服务端基线后才恢复；切段仍保留 Tag 和换行；不猜测旧槽归属 | `tests/test_workspace_write_receipts.js`；`tests/test_persistence_core.js` | PR22-DRAFT 待验 |
 | 新版确认 | 受理时可安全跳段，但不报成功；只认同一请求、同一行的核实结果；失败和超时分别交代译文及确认结果 | `tests/test_workspace_write_receipts.js`；`tests/test_new_editor_actions.js` | PR22-CONFIRM 待验 |
 
 ## 2026-12-03 本地（首页 / 会话恢复 / 空态，未发版）
@@ -67,6 +67,9 @@
 | Tag canonical QA | canonicalTagToken/canonicalKey；lint 优先 canonicalKey | `tests/test_lint.js`；workspace-contract | E206 |
 | 选区 Tag/删除光标 | 选中 pill 显式高亮；删除后 caret 留在起点 | workspace-contract；dev 选区 | E207 |
 | Tag DOM/写回验真 | data-tag-id registry；targetSymbols canonical key 对照 | workspace-contract；test_new_editor_actions | E208 |
+| Tag/async 核心 | tag-core 纯模块；QA generation gate；bridge tag_identity/group manifest | `test_tag_core.js`、`test_async_core.js`、`test_tag_identity.js`、`test_bridge_graph.py` | E209 |
+| Row/editor/persistence 核心 | row-core/editor-dom/persistence/cache 纯模块；草稿 schema v2；hits gate | `test_row_core.js`、`test_persistence_core.js`、`test_cache_core.js`、workspace-contract | E210 |
+| Error 核心 | 统一 err/error/reason/code；retryable 判定 | `test_error_core.js`、workspace-contract | E211 |
 | F9 光标 | 插入 Tag 后 caret 必须在新 Tag 后 | workspace-contract；fixture 冒烟 | E182 |
 | 更新限流/下载边界 | Atom 优先、API 回退、ETag/304 缓存、镜像只下载、无断点续传 | `electron/tests/workspace-contract.js` + UPDATE_POLICY | E163 |
 

@@ -6,6 +6,7 @@ const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
 const previewSrc = fs.readFileSync(path.join(ROOT, 'bridge', 'preview_context.js'), 'utf8');
+const tagIdentitySrc = fs.readFileSync(path.join(ROOT, 'bridge', 'tag_identity.js'), 'utf8');
 const segmentSrc = fs.readFileSync(path.join(ROOT, 'bridge', 'segment_view.js'), 'utf8');
 const segmentApiSrc = fs.readFileSync(path.join(ROOT, 'bridge', 'segment_api.js'), 'utf8');
 const rowsStoreSrc = fs.readFileSync(path.join(ROOT, 'bridge', 'rows_store.js'), 'utf8');
@@ -94,6 +95,7 @@ context.window = context;
 context.__md = {};
 vm.createContext(context);
 vm.runInContext(previewSrc, context, { filename: 'preview_context.js' });
+vm.runInContext(tagIdentitySrc, context, { filename: 'tag_identity.js' });
 vm.runInContext(segmentSrc, context, { filename: 'segment_view.js' });
 vm.runInContext(rowsStoreSrc, context, { filename: 'rows_store.js' });
 vm.runInContext(segmentApiSrc, context, { filename: 'segment_api.js' });

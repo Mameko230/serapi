@@ -41,7 +41,7 @@ const HIT_DETAIL_EXPANDED_KEY = "serapi:hitDetailExpanded";
 let hitDetailExpanded = (() => {
   try { return localStorage.getItem(HIT_DETAIL_EXPANDED_KEY) !== "0"; } catch (_) { return true; }
 })();
-let hitsLoadSeq = 0;
+const hitsGate = window.SerapiAsyncCore.createGate();
 let hitsLoading = false;
 let hitsError = "";
 let hitsLoadingKey = '';
@@ -69,7 +69,7 @@ let workspaceSource = "empty";
 let dataSourceAnnounced = false;
 let qaConfig = null;
 let qaLintTimer = 0;
-let qaLintSeq = 0;
+const qaGate = window.SerapiAsyncCore.createGate();
 let ambientWorkSeq = 0;
 let ambientWorkTimer = 0;
 let ambientWorkIdle = 0;
@@ -1164,7 +1164,7 @@ function patchSegmentListRow(seg) {
 
 function scheduleRemoteHitsInvalidation() {
   hitsEpoch += 1;
-  hitsLoadSeq += 1;
+  hitsGate.cancel("hits");
   hitsCache.clear();
   hitsBridgeDirty = true;
   clearTimeout(remoteHitsInvalidateTimer);
@@ -1582,11 +1582,7 @@ function saveDraft(seg, lines, tokens, key = draftKey(seg)) {
   cancelDraftTimer(key);
   const __perfT0 = PERF_ON ? performance.now() : 0;
   try {
-    localStorage.setItem(key, JSON.stringify({
-      lines, tokens: Array.isArray(tokens) ? tokens : null,
-      baseTgt: seg._serverTgt === undefined ? String(seg.tgt || "") : String(seg._serverTgt || ""),
-      source: String(seg.src || ""), at: Date.now(),
-    }));
+    localStorage.setItem(key, window.SerapiPersistenceCore.serializeDraft(seg, lines, tokens));
   } catch (_) { return false; }
   if (PERF_ON) perfAdd("draft", performance.now() - __perfT0, { chars: lines.join(" ").length });
   return true;
@@ -1597,7 +1593,7 @@ function persistSegmentDraft(seg, key = draftKey(seg)) {
   if (segments[state.current] === seg) return saveDraft(seg, draftLinesFromDom(), buildTargetTokensFromDom(), key);
   const lines = Array.isArray(seg.tgtLines) ? seg.tgtLines : [String(seg.tgt || "")];
   const runs = seg.tgtRuns;
-  const tokens = Array.isArray(runs) ? runs.flatMap((line, index) => [
+  const tokens = Array.isArray(runs) ? window.SerapiRuns.toLines(runs).flatMap((line, index) => [
     ...(index ? [{ t: "newline" }] : []),
     ...(line || []).filter(Boolean).map((run) => run.token || run),
   ]) : null;
@@ -1628,12 +1624,11 @@ function restoreDraft(seg) {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return false;
-    const data = JSON.parse(raw);
-    if (!data || !Array.isArray(data.lines)) return false;
-    if (data.source !== String(seg.src || "")) return false;
+    const data = window.SerapiPersistenceCore.normalizeDraft(JSON.parse(raw));
+    if (!data || data.source !== String(seg.src || "")) return false;
     const joined = data.lines.join(" ");
     if (joined === String(seg.tgt || "")) return false;
-    if (data.baseTgt !== undefined && String(seg.tgt || "") !== String(data.baseTgt || "")) {
+    if (String(seg.tgt || "") !== data.baseTgt) {
       // The server row changed since this draft was captured. Do not silently
       // overwrite the newer server version; keep the local draft for recovery.
       seg._draftConflict = true;
@@ -2212,25 +2207,7 @@ function applyWorkspaceCardVisibility() {
 }
 
 function tokensToRuns(tokens) {
-  const lines = [[]];
-  for (const token of tokens || []) {
-    if (!token || typeof token !== "object") continue;
-    if (token.t === "newline") { lines.push([]); continue; }
-    if (token.t === "text") {
-      const v = String(token.v || "");
-      if (!v) continue;
-      const last = lines[lines.length - 1][lines[lines.length - 1].length - 1];
-      if (last && last.t === "text") last.v += v;
-      else lines[lines.length - 1].push({ t: "text", v });
-    } else if (token.t === "tag") {
-      const display = token.display;
-      const label = String((display && display.text) || (typeof display === "string" ? display : "") || token.label || token.name || "tag");
-      const name = String(token.name || (token.attrs && token.attrs.name) || "");
-      if (isNewlineTag(name, label)) { lines.push([]); continue; }
-      lines[lines.length - 1].push({ t: "tag", label, name, token });
-    }
-  }
-  return lines.length ? lines : [[]];
+  return window.SerapiRowCore.tokensToRuns(tokens, isNewlineTag);
 }
 
 function runsFor(seg, side) {
@@ -2679,54 +2656,11 @@ function insertTargetLineBreak(target) {
   }
 }
 function targetLineTokens(lineEl) {
-  const tokens = [];
-  const pushText = (value) => {
-    if (!value) return;
-    const last = tokens[tokens.length - 1];
-    if (last && last.t === "text") last.v += value;
-    else tokens.push({ t: "text", v: value });
-  };
-  const walk = (node) => {
-    if (node.nodeType === 3) {
-      const value = String(node.nodeValue || "").replace(/\u200b/g, "");
-      pushText(value);
-      return;
-    }
-    if (node.nodeType !== 1) return;
-    if (node.tagName === "BR") { tokens.push({ t: "newline" }); return; }
-    if (node.classList && node.classList.contains("tag-pill")) {
-      const token = domTagToken(node.getAttribute("data-tag-id"));
-      if (token && token.t === "tag") tokens.push(canonicalTagToken(token));
-      return;
-    }
-    for (const child of node.childNodes) walk(child);
-  };
-  if (lineEl) {
-    const meaningful = Array.from(lineEl.childNodes).filter((node) => (
-      node.nodeType === 1 || (node.nodeType === 3 && String(node.nodeValue || "").trim())
-    ));
-    // Chrome appends an empty trailing <br> to a contenteditable line. It is a
-    // caret helper, not a translatable newline: counting it here survives into
-    // draft tokens and recreates a phantom third line after switching segments.
-    const trailingCaretBr = meaningful.length
-      && meaningful[meaningful.length - 1].tagName === "BR"
-      ? meaningful[meaningful.length - 1] : null;
-    for (const child of lineEl.childNodes) {
-      if (child === trailingCaretBr) continue;
-      walk(child);
-    }
-  }
-  return tokens;
+  return window.SerapiEditorDom.lineTokens(lineEl, domTagToken);
 }
 
 function buildTargetTokensFromDom() {
-  const lines = targetEditorLines();
-  const tokens = [];
-  lines.forEach((line, i) => {
-    if (i) tokens.push({ t: "newline" });
-    tokens.push(...targetLineTokens(line));
-  });
-  return tokens;
+  return window.SerapiEditorDom.buildTokens(domTagToken);
 }
 
 function sourceTokensFromRuns(seg) {
@@ -2743,127 +2677,16 @@ function sourceTokensFromRuns(seg) {
   return tokens;
 }
 
-function canonicalTagAttributes(token) {
-  const attrs = token && token.attrs && typeof token.attrs === "object" ? token.attrs : {};
-  const raw = token && token.raw && typeof token.raw === "object" ? token.raw : {};
-  const source = attrs.attributes !== undefined ? attrs.attributes
-    : (token && token.attributes !== undefined ? token.attributes : raw.attributes);
-  const out = [];
-  if (Array.isArray(source)) {
-    for (const item of source) {
-      if (!item || typeof item !== "object") continue;
-      let value = item.value;
-      if (value && typeof value === "object") value = value.value;
-      out.push({ name: String(item.name || ""), type: item.type === undefined ? 1 : item.type,
-        value: value === undefined || value === null ? "" : String(value) });
-    }
-  } else if (source && typeof source === "object") {
-    for (const key of Object.keys(source)) {
-      const item = source[key];
-      let value = item && typeof item === "object" ? item.value : item;
-      if (value && typeof value === "object") value = value.value;
-      out.push({ name: String(key), type: item && typeof item === "object" && item.type !== undefined ? item.type : 1,
-        value: value === undefined || value === null ? "" : String(value) });
-    }
-  }
-  out.sort((a, b) => (a.name + "\u0000" + a.value).localeCompare(b.name + "\u0000" + b.value));
-  return out;
-}
-
-function canonicalTagToken(token) {
-  if (!token || token.t !== "tag") return token;
-  const attrs = token.attrs && typeof token.attrs === "object" ? token.attrs : {};
-  const raw = token.raw && typeof token.raw === "object" ? token.raw : {};
-  const name = String(attrs.name || token.name || raw.name || "");
-  const displayRaw = attrs.displayText || token.displayText || token.display || token.label
-    || raw.display || "";
-  let display = String(typeof displayRaw === "object" ? (displayRaw.text || "") : displayRaw).trim();
-  display = display.replace(/^#\S+\s+/, "").trim();
-  const rawType = attrs.type || attrs.tagType || token.tagType || token.type
-    || raw.type || raw.tagType || "";
-  const rawInline = attrs.inlineTagType !== undefined ? attrs.inlineTagType
-    : token.inlineTagType !== undefined ? token.inlineTagType : raw.inlineTagType;
-  let semanticType = /self|empty|standalone/i.test(String(rawType)) ? "inline-self-closed" : "inline-closed";
-  if (Number(rawInline) === 2) semanticType = "inline-self-closed";
-  if (Number(rawType) === 2) semanticType = "inline-self-closed";
-  const inline = semanticType === "inline-self-closed" ? 2 : 1;
-  const attributes = canonicalTagAttributes(token);
-  const output = attrs.output !== undefined ? attrs.output
-    : (raw.output !== undefined ? raw.output : token.output);
-  const next = Object.assign({}, token, {
-    name,
-    display,
-    displayText: display,
-    tagType: semanticType,
-    attrs: Object.assign({}, attrs, {
-      name, type: semanticType, tagType: semanticType,
-      inlineTagType: inline, displayText: display, attributes,
-      output: output === undefined ? attrs.output : output,
-    }),
-    raw: Object.assign({}, raw, {
-      name, inlineTagType: inline,
-      display: typeof raw.display === "object" && raw.display
-        ? Object.assign({}, raw.display, { text: display }) : { text: display },
-      attributes,
-      output: output === undefined ? raw.output : output,
-    }),
-  });
-  next.canonicalKey = "tag:" + JSON.stringify([
-    name, semanticType, display, attributes.map((item) => [item.name, item.value]),
-  ]);
-  return next;
-}
-
-function canonicalizeTagTokens(tokens) {
-  return (Array.isArray(tokens) ? tokens : []).map((token) => (
-    token && token.t === "tag" ? canonicalTagToken(token) : token
-  ));
-}
-
-function canonicalTagKeys(tokens) {
-  return canonicalizeTagTokens(tokens)
-    .filter((token) => token && token.t === "tag")
-    .filter((token) => !isNewlineTag(String(token.name || ""), String(token.display || "")))
-    .map((token) => token.canonicalKey)
-    .sort();
-}
-
-function symbolTagKeys(symbols) {
-  const tokens = [];
-  for (const symbol of (Array.isArray(symbols) ? symbols : [])) {
-    if (!symbol || Number(symbol.type) !== 2) continue;
-    const name = String(symbol.name || "");
-    const rawDisplay = symbol.display && typeof symbol.display === "object"
-      ? symbol.display.text : symbol.display;
-    const display = String(rawDisplay == null ? "" : rawDisplay);
-    if (isNewlineTag(name, display)) continue;
-    tokens.push(canonicalTagToken({
-      t: "tag", name, display,
-      tagType: Number(symbol.inlineTagType) === 2 ? "inline-self-closed" : "inline-closed",
-      attrs: {
-        name, displayText: display,
-        type: Number(symbol.inlineTagType) === 2 ? "inline-self-closed" : "inline-closed",
-        inlineTagType: Number(symbol.inlineTagType) === 2 ? 2 : 1,
-        attributes: Array.isArray(symbol.attributes) ? symbol.attributes : [],
-        output: symbol.output,
-      },
-      raw: symbol,
-    }));
-  }
-  return tokens.map((token) => token.canonicalKey).sort();
-}
-
-function tagSignature(token) {
-  if (!token) return "";
-  if (token.t === "newline" || token.name === "mq:ch") return "newline:mq:ch";
-  return canonicalTagToken(token).canonicalKey;
-}
-
-function tagVisualKey(token) {
-  if (!token) return "";
-  const canonical = canonicalTagToken(token);
-  return String(canonical.name || "") + "\u0000" + String(canonical.display || "");
-}
+const TagCore = window.SerapiTagCore;
+const {
+  canonicalToken: canonicalTagToken,
+  canonicalize: canonicalizeTagTokens,
+  keys: canonicalTagKeys,
+  symbolKeys: symbolTagKeys,
+  signature: tagSignature,
+  visualKey: tagVisualKey,
+  displayValue: tagDisplayValue,
+} = TagCore;
 
 function insertNextTag() {
   const host = window.serapiHost;
@@ -3003,54 +2826,19 @@ function codeRows(seg, qaLine = -1) {
 }
 
 function targetEditorLines() {
-  return Array.from(document.querySelectorAll("#codePane .b-target-editor .target-text"));
+  return window.SerapiEditorDom.lines();
 }
 
 function normalizeTargetEditorLines() {
-  for (const line of targetEditorLines()) {
-    for (const child of Array.from(line.childNodes)) {
-      if (child.nodeType !== 1) continue;
-      if (child.tagName === "BR" || child.classList.contains("tag-pill")) continue;
-      if (child.tagName !== "DIV" && child.tagName !== "P") continue;
-      while (child.firstChild) line.insertBefore(child.firstChild, child);
-      line.removeChild(child);
-    }
-  }
+  window.SerapiEditorDom.normalizeLines();
 }
 
 function normalizeTargetEditorDom() {
-  normalizeTargetEditorRoot();
-  normalizeTargetEditorLines();
+  window.SerapiEditorDom.normalize();
 }
 
 function normalizeTargetEditorRoot() {
-  const editor = document.querySelector("#codePane .b-target-editor");
-  if (!editor) return;
-  // Chrome can leave an anonymous <br>, whitespace text, or a synthesized
-  // block at the root when an editable line is cleared/split. Fold real content
-  // into the last target line so it cannot bypass the line model.
-  for (const child of Array.from(editor.childNodes)) {
-    if (child.nodeType === 1 && child.classList.contains("b-target-line")) continue;
-    if (child.nodeType === 1 && child.tagName === "BR") {
-      editor.removeChild(child);
-      continue;
-    }
-    if (child.nodeType === 3 && !String(child.nodeValue || "").trim()) {
-      editor.removeChild(child);
-      continue;
-    }
-    // Chrome can synthesize a root <div>/<p> or a bare text node after an
-    // empty-line Backspace/Enter. It is outside the line model and would render
-    // with the editor fallback font. Fold its children into the last target
-    // line instead of silently losing typed content.
-    const lines = targetEditorLines();
-    const host = lines[lines.length - 1];
-    if (host) {
-      if (child.nodeType === 3) host.appendChild(document.createTextNode(child.nodeValue || ""));
-      else while (child.firstChild) host.appendChild(child.firstChild);
-    }
-    editor.removeChild(child);
-  }
+  window.SerapiEditorDom.normalizeRoot();
 }
 
 function syncTargetEditorGeometry() {
@@ -3989,14 +3777,7 @@ function repairTargetTagIdentities(seg) {
     }
   }
   if (!srcTags.length) return;
-  const displayOf = (token) => {
-    const attrs = token && token.attrs && typeof token.attrs === "object" ? token.attrs : {};
-    const raw = attrs.displayText || token.displayText || token.display || token.label || "";
-    let display = String(typeof raw === "object" ? (raw.text || "") : raw).trim();
-    display = display.replace(/^#\S+\s+/, "").trim();
-    if (!display) display = tagValueOf(token);
-    return display;
-  };
+  const displayOf = (token) => tagDisplayValue(token) || tagValueOf(token);
   const used = new Set();
   for (const line of toLines(seg.tgtRuns)) {
     for (const run of (Array.isArray(line) ? line : [])) {
@@ -5755,11 +5536,7 @@ function mapHitTokensToSource(seg, tokens) {
   }
   const used = new Map();
   const usedSource = new Set();
-  const displayOf = (token) => {
-    const attrs = token && token.attrs && typeof token.attrs === "object" ? token.attrs : {};
-    const raw = attrs.displayText || token.displayText || token.display || token.label || "";
-    return String(typeof raw === "object" ? (raw.text || "") : raw);
-  };
+  const displayOf = (token) => tagDisplayValue(token);
   const out = [];
   let dropped = 0;
   for (const token of tokens || []) {
@@ -6920,10 +6697,11 @@ function scheduleLiveQaLint(seg, delay) {
   if (!seg || !seg.key || workspaceSource !== "engine-listRows") return;
   clearTimeout(qaLintTimer);
   const key = String(seg.key);
-  const seq = ++qaLintSeq;
+  const generation = qaGate.begin("qa");
   qaLintTimer = setTimeout(async () => {
+    if (!qaGate.isCurrent("qa", generation)) return;
     const live = segments[state.current];
-    if (!live || String(live.key) !== key || seq !== qaLintSeq) return;
+    if (!live || String(live.key) !== key) return;
     const host = window.serapiHost;
     if (!host || !host.lintEngine) return;
     try {
@@ -6942,7 +6720,7 @@ function scheduleLiveQaLint(seg, delay) {
         compareSourceMaxLine: !!projectQa.compareSourceMaxLine,
         weighted: projectQa.weighted !== false,
       });
-      if (seq !== qaLintSeq) return;
+      if (!qaGate.isCurrent("qa", generation)) return;
       if (lint && lint.ok && lint.result && lint.result.ok) {
         qaIssues = qaIssuesFromLint(lint.result);
         live.qa = qaIssues.length;
@@ -7080,7 +6858,7 @@ function refreshHitsAfterAction(seg, reason, delay) {
 
 function afterTermMutation() {
   hitsEpoch += 1;
-  hitsLoadSeq += 1;
+  hitsGate.cancel("hits");
   hitsLoadingKey = "";
   hitsCache.clear();
   hitsBridgeDirty = true;
@@ -7154,7 +6932,7 @@ async function loadHitsForSegment(seg, index, options) {
     return;
   }
   if (hitsLoadingKey === cacheKey) return;
-  const seq = ++hitsLoadSeq;
+  const generation = hitsGate.begin("hits");
   hitsLoadingKey = cacheKey;
   if (!background) {
     hitsError = "";
@@ -7205,7 +6983,8 @@ async function loadHitsForSegment(seg, index, options) {
     if (!normalized || !normalized.ok || !normalized.result || !normalized.result.ok) {
       throw new Error("记忆与术语格式无效");
     }
-    if (seq !== hitsLoadSeq || segments[index] !== seg || state.current !== index) return;
+    if (!hitsGate.isCurrent("hits", generation)
+        || segments[index] !== seg || state.current !== index) return;
     const nextHits = normalized.result.hits || [];
     const arHit = buildAutoreplaceHit(seg, nextHits);
     if (arHit) nextHits.unshift(arHit);
@@ -7236,7 +7015,7 @@ async function loadHitsForSegment(seg, index, options) {
     if (!background && segments[index] === seg && state.current === index) renderHits();
   } finally {
     if (hitsLoadingKey === cacheKey) hitsLoadingKey = "";
-    if (seq === hitsLoadSeq) {
+    if (hitsGate.isCurrent("hits", generation)) {
       hitsLoading = false;
       if (!background && segments[index] === seg && state.current === index) renderHits();
     }
@@ -7536,11 +7315,7 @@ function hydrateTargetTagTokens(tokens, seg) {
       if (run && run.t === "tag" && run.token) sourceTags.push(run.token);
     }
   }
-  const displayOf = (token) => {
-    const attrs = token && token.attrs && typeof token.attrs === "object" ? token.attrs : {};
-    const raw = attrs.displayText || token.displayText || token.display || token.label || "";
-    return String(typeof raw === "object" ? (raw.text || "") : raw);
-  };
+  const displayOf = (token) => tagDisplayValue(token);
   const used = new Set();
   for (const token of Array.isArray(tokens) ? tokens : []) {
     if (!token || token.t !== "tag") continue;
@@ -7585,7 +7360,10 @@ function missingTagAttrs(tokens) {
 }
 
 function writeFailureText(failure) {
-  const raw = String(failure && (failure.err || failure.error || failure.detail || failure.raw || failure.message || failure.code) || "").trim();
+  const normalized = (typeof window !== "undefined" && window.SerapiErrorCore)
+    ? window.SerapiErrorCore.normalize(failure, "write-failed")
+    : { message: String(failure && (failure.err || failure.error || failure.detail || failure.message) || "") };
+  const raw = String(normalized.message || "").trim();
   if (!raw) return "服务端未返回原因";
   if (/缺少\s*attrs|tag.*attrs|attrs.*tag/i.test(raw)) {
     return "Tag 缺少可写回的元数据，请等段详情加载后重试";
@@ -11033,8 +10811,7 @@ function i18nText(key, params, fallback) {
 function toastError(input) {
   const i18n = window.serapiI18n;
   if (i18n && typeof i18n.error === "function") return i18n.error(input);
-  const raw = input && typeof input === "object" ? (input.code || input.error || input.message) : input;
-  return String(raw || "");
+  return window.SerapiErrorCore.text(input, "unknown");
 }
 
 function toast(text) {
@@ -11291,26 +11068,17 @@ function rememberedSwitchDocChoice() {
 
 const taskPicker = { tasks: [], loading: false, expanded: new Set(), seq: 0 };
 const taskPickerCache = { tasks: [], at: 0 };
-const workspaceRowsCache = new Map();
-const WORKSPACE_ROWS_CACHE_MS = 10 * 60 * 1000;
+const workspaceRowsCache = window.SerapiCacheCore.createTtlCache({ max: 4, ttl: 10 * 60 * 1000 });
 let engineReadyWaiters = [];
 
 function rememberWorkspaceRows(docUrl, rows, total) {
   const key = String(docUrl || "");
   if (!key || !Array.isArray(rows) || !rows.length) return;
-  while (workspaceRowsCache.size >= 4) workspaceRowsCache.delete(workspaceRowsCache.keys().next().value);
-  workspaceRowsCache.set(key, { at: Date.now(), rows, total: Number(total) || rows.length });
+  workspaceRowsCache.set(key, { rows, total: Number(total) || rows.length });
 }
 
 function cachedWorkspaceRows(docUrl) {
-  const key = String(docUrl || "");
-  const entry = workspaceRowsCache.get(key);
-  if (!entry) return null;
-  if (Date.now() - entry.at > WORKSPACE_ROWS_CACHE_MS) {
-    workspaceRowsCache.delete(key);
-    return null;
-  }
-  return entry;
+  return workspaceRowsCache.get(String(docUrl || ""));
 }
 
 function settleEngineReadyWaiters() {
