@@ -1,6 +1,15 @@
 # 贡献指南与红线
 
-> 开发 agent 必须遵守 [AGENTS.md](AGENTS.md) 与 [docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md)；以下为面向人的补充说明。
+> 开发 agent 必须遵守 [AGENTS.md](AGENTS.md)、[docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md) 与 [docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md)；以下为面向人的补充说明。
+
+## PR-only 与范围
+
+- `main` 受保护：**禁止直接 commit/push `main`**；所有改动开 PR，由仓库主合并。
+- PR 必须关联 issue，并声明 `Scope` / `Out of scope`；一个 PR 只做一个主题（纯 docs/chore 可由仓库主同意例外）。
+- 不顺手改格式、改名、升级依赖、调整无关 UI 或测试；相邻问题另开 issue。
+- 超过 10 个文件或 400 行净改动，PR 必须说明为什么不能拆，并由仓库主确认。
+- 多个 agent 不要并发修改同一组文件；先声明 write scope，冲突时由仓库主协调。
+- 合入前必须通过 CI、CODEOWNERS 和 required review；落后超过 10 个提交先 rebase。
 
 ## 红线（PR 必须遵守）
 
@@ -26,6 +35,13 @@
 2. 跑 `--fast`；提交前跑 `--full`。
 3. 涉及桥接/选择器：跑 `test_bridge_contract.js`、`test_bridge_graph.py`。
 4. 涉及发布：按 [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) 与 [docs/SMOKE.md](docs/SMOKE.md)。
+
+### 最小验证
+
+- 每个 bug/fix 必须写出可复制的针对性命令，并记录修复前失败、修复后通过。
+- 最小验证不能替代全量门禁：`python scripts/check_arch.py`、`python tests/run_all.py --full`、`cd electron && npm test`。
+- 能离线的行为必须离线测；只能真实服务器验证的，补 `docs/SMOKE.md` 编号，不能直接写“已修复”。
+- A/B/C 对应的验证深度见 [docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md)。
 
 ### 未发版记录（必填）
 

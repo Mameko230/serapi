@@ -68,6 +68,7 @@
 | 待发版 | docs | 模块化交接快照（状态/剩余步骤/恢复命令） | 待提交 | lead | E243 |
 | 待发版 | refactor | editor-input 输入归一化抽取（P0） | 待提交 | lead | E244 |
 | 待发版 | docs | 模块化交接快照更新（#45/#46） | 待提交 | lead | E245 |
+| 待发版 | docs | PR 范围/最小验证/协作规范 | 待提交 | lead | 无（docs-only） |
 
 ## 详细记录
 
@@ -391,3 +392,9 @@
 2. 把用户可见条目移入 `CHANGELOG.md` 的对应版本；
 3. 清空本文件的待发版条目，保留模板；
 4. 更新 `HANDOFF.md` 的当前版本、Release 和待真机。
+
+### docs: PR 范围/最小验证/协作规范（待提交）
+
+- 改了什么：新增 `docs/PR_COLLABORATION.md`，补充 AGENTS/CONTRIBUTING/AGENT_CHECKLIST、PR 模板和 bug issue 模板：PR-only、Scope lock、A/B/C 分层最小验证、agent 交接、真机数据清理。
+- 影响：仅协作规范；运行时行为不变。
+- 守卫：无（docs-only）。

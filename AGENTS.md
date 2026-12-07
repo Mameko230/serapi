@@ -1,6 +1,6 @@
 # AGENTS.md
 
-所有 agent 必须遵守 `ARCHITECTURE.md`、`CONTEXT_STATE.md` 和 [docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md)。
+所有 agent 必须遵守 `ARCHITECTURE.md`、`CONTEXT_STATE.md`、[docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md) 和 [docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md)。
 
 ## 任务开始
 
@@ -10,6 +10,7 @@
 ARCHITECTURE.md
 CONTEXT_STATE.md
 AGENTS.md
+docs/PR_COLLABORATION.md
 docs/adr/README.md + 相关 ADR
 docs/MUST_DO.md / docs/P0_GUARD_INDEX.md（涉及 P0 时）
 docs/UNRELEASED.md
@@ -28,6 +29,8 @@ docs/UNRELEASED.md
 
 每次回答必须明确：**本次属于 A/B/C 哪一类**。
 
+A/B/C 只定边界风险；所有 PR 还必须执行 **Scope lock** 与 **最小验证**，见 [docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md)。
+
 ## 不可违反的规则
 
 1. 提交前跑 `python scripts/check_arch.py`、`python tests/run_all.py --full`、`cd electron && npm test`。
@@ -40,6 +43,9 @@ docs/UNRELEASED.md
 8. 字体默认不写死：UI 用 `--font-ui`/`--font-brand`/`--font-mono` 与字号 token；编辑器用 `--font-src`/`--font-tgt`。只有尺寸强绑定时才允许局部显式值并注明原因。
 9. TM/TB 修改后必须同时失效前端 hits cache 和 Engine raw hits cache（`invalidateHits`），切段或插入前强制重读。
 10. 未发版必须留痕：合入 `main` 的功能/修复/行为变更必须在同一个 PR 更新 `docs/UNRELEASED.md`；`CHANGELOG.md` 和 Release notes 只在发版时整理。
+11. PR-only：禁止直接 commit/push `main`；所有改动开 PR，由仓库主合并。
+12. Scope lock：一个 PR 一个主题；声明 Scope / Out of scope，禁止超范围改动；大 PR 必须说明为什么不能拆。
+13. 最小验证：bug 修复必须有“修复前失败 / 修复后通过”的最小证据；全量门禁仍必须全跑。
 
 ## P0
 
@@ -64,12 +70,16 @@ docs/P0_GUARD_INDEX.md
 
 ```text
 分类：A/B/C
+Scope / Out of scope：...
 改动：...
 边界：触及/未触及 ...
 P0：...
 守卫：...
-测试：...
+最小验证：命令 + 修复前/后结果
+全量门禁：...
+Base / 落后：...
 待真机：...
+回滚：...
 ```
 
 token 纪律：A 类不展开架构；B 类最多两个方案；C 类才写 ADR。  
