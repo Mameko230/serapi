@@ -55,6 +55,23 @@
     return display.replace(/^#\S+\s+/, "").trim();
   }
 
+  // Source tokens from the bridge may carry attributes at top level or under
+  // attrs/raw. The write path must reuse the same raw attributes instead of
+  // sending a bare .rxt.
+  function sourceAttributes(token) {
+    if (!token) return [];
+    if (Array.isArray(token.attributes)) return token.attributes;
+    if (token.attrs && Array.isArray(token.attrs.attributes)) return token.attrs.attributes;
+    if (token.raw && Array.isArray(token.raw.attributes)) return token.raw.attributes;
+    return [];
+  }
+
+  function sourceType(token) {
+    if (!token) return "";
+    const attrs = token.attrs && typeof token.attrs === "object" ? token.attrs : {};
+    return String(token.type || token.tagType || attrs.type || attrs.tagType || "").trim();
+  }
+
   function canonicalToken(token) {
     if (!token || token.t !== "tag") return token;
     const attrs = token.attrs && typeof token.attrs === "object" ? token.attrs : {};
@@ -119,6 +136,10 @@
         ? symbol.display.text : symbol.display;
       const display = String(rawDisplay == null ? "" : rawDisplay);
       if (name === "mq:ch" || display === "br") continue;
+      // memoQ returns an unnamed, attribute-less Tag symbol for a line break
+      // created by Enter. It is not a business Tag and must not enter writeback
+      // identity comparison (name/display empty, attributes absent).
+      if (!name && !display) continue;
       const selfClosed = Number(symbol.inlineTagType) === 2;
       tokens.push(canonicalToken({
         t: "tag", name, display,
@@ -151,6 +172,8 @@
     displayValue,
     canonicalToken,
     canonicalize,
+    sourceAttributes,
+    sourceType,
     keys,
     symbolKeys,
     signature,

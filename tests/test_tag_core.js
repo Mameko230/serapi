@@ -61,6 +61,17 @@ const symbols = [
 ];
 assert.strictEqual(JSON.stringify(T.symbolKeys(symbols)), JSON.stringify([cs.canonicalKey]),
   'newline/symbol text do not enter Tag identity');
+// Enter inserts a line break: memoQ returns an unnamed, attribute-less Tag
+// placeholder. It must not turn 4 business Tags into 5 in writeback validation.
+assert.strictEqual(
+  JSON.stringify(T.symbolKeys(symbols.concat([{ type: 2, name: '', display: { text: '' } }, { type: 2, name: '', display: '', attributes: [{ name: 'x', value: 'y' }] }]))),
+  JSON.stringify([cs.canonicalKey]),
+  'unnamed line-break placeholder is ignored in Tag identity');
 assert.strictEqual(source.attrs.type, 'inline-self-closed', 'canonicalization does not mutate');
 
 console.log('TAG_CORE_TEST: PASS');
+assert.strictEqual(T.sourceAttributes(source.attrs).length, 2, 'source attrs found under attrs.attributes');
+assert.strictEqual(T.sourceAttributes({ attributes: source.attrs.attributes }).length, 2, 'top-level source attrs preserved');
+assert.strictEqual(T.sourceAttributes({ raw: { attributes: source.attrs.attributes } }).length, 2, 'raw source attrs preserved');
+assert.strictEqual(T.sourceType(source), 'inline-self-closed', 'source Tag type is readable');
+

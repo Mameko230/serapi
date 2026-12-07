@@ -5262,9 +5262,9 @@ function hydrateTargetTagTokens(tokens, seg) {
     token.raw = src;
     token.attrs = {
       name: src.name,
-      type: src.type,
+      type: window.SerapiTagCore.sourceType(src) || "inline-self-closed",
       displayText: displayOf(src),
-      attributes: Array.isArray(src.attributes) ? src.attributes : [],
+      attributes: window.SerapiTagCore.sourceAttributes(src),
     };
   }
   return canonicalizeTagTokens(tokens);
