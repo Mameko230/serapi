@@ -112,8 +112,9 @@
         }
       }
       var newlineCursor = 0;
+      var tagIdentity = deps.tagIdentity || window.__mdTagIdentity;
       var sourceTagFor = function (token) {
-        return window.__mdTagIdentity.sourceTagFor(token, sourceTags, sourceUsed);
+        return tagIdentity.sourceTagFor(token, sourceTags, sourceUsed);
       };
       for (var i = 0; i < (tokens || []).length; i++) {
         var tk = tokens[i] || {};

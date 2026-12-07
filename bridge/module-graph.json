@@ -68,6 +68,6 @@
     "row_ops.js": ["symbols.js"],
     "hits.js": ["symbols.js"],
     "rows_api.js": ["rows_store.js"],
-    "bridge.js": []
+    "bridge.js": ["tag_identity.js", "segment_view.js"]
   }
 }
