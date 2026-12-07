@@ -411,3 +411,4 @@ check_arch PASS
 - **已修复**：含 Tag 文档插入换行后保存失败。根因是 `SerapiTagCore.symbolKeys` 未过滤空名换行占位，且 `hydrateTargetTagTokens` 未从 `src.attrs/raw` 复用属性；`ae2029b` 修复后真机 Enter+save 通过（dirty=false，server=edited）。测试文档第 5 段内容已写回原备份，状态仍为 edited，需从 memoQ 历史恢复。详见 `docs/SMOKE_RESULTS.md` 与 `docs/BUGS.md`。
 - 未覆盖：打包版启动、未保存草稿切换、E1–E223 全量历史冒烟。
 - 2026-12-07 真机 E225（B 类）：表单焦点快捷键隔离、设置面板实时回显、跳转上界修复；离线 115/115、contracts 10/10、check_arch PASS；dev 保持运行供验收。
+- 2026-12-07 真机 E226（B 类）：虚拟行状态刷新、Ctrl+Shift+S Tag 复制、Tag undo 显示修复；离线 115/115、contracts 10/10、check_arch PASS；dev 保持运行。

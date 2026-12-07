@@ -663,3 +663,13 @@ memoQ WebTrans 新版术语 API 的 DELETE 端点返回 HTTP 405；Serapi UI 已
 | 设置字号回显 | PASS：16→17，`fontValue` 同步；测试后恢复纸白/16 |
 | 跳转超总段 | PASS：2,150 段文档输入 2,233 被拒并提示 |
 | 正常跳转 | PASS：输入 2,000 正常定位 |
+
+## 2026-12-07 任务切换/Tag 复制修复（E226）
+
+| 项 | 结果 |
+|---|---|
+| 任务切换后状态刷新 | PASS：2,150 段骨架状态查询 ids 2,150→100；rowStatuses 约 635ms→117ms |
+| Ctrl+Shift+S 复制原文 | PASS：译文出现 4 个对应 Tag pill（`${itemName1}` 等），不再纯文本 |
+| 删除 Tag 后 undo | PASS：Tag 标签恢复，不是 `rxt`；本地草稿未保存 |
+| 目标 Tag 初始显示 | PASS：target 默认显示源对应标签，不再 `rxt` |
+| 正常跳转/切换 | PASS：长文档仍为 2,150 段，跳转上界/正常跳转不回归 |

@@ -660,3 +660,31 @@
 - `tests/test_settings_view.js`：getter 配置在替换后仍回显。
 - `tests/test_jump_dialog.js`：越界跳转探测真实 total 并拒绝。
 - `docs/SMOKE.md` E225。
+
+## 2026-12-07 任务切换/Tag 复制/undo 修复（B 类）
+
+### 任务切换后刷新变慢（已修复 183a4eb）
+
+- 现象：从短文档切到 2,150 段长文档后，工作区刷新出现明显停顿。
+- 根因：虚拟占位没有 key，`segmentRowId` 仍用 `rowNo-1` 兜底，`refreshVisibleStatuses` 把 2,150 个虚拟行全部当 rowId 查询；perf log 记录 `rowStatuses rows=2150`，单次约 635ms。
+- 修复：`SerapiRowCore.rowId` 对 `_virtual`/`_loading` 返回 null；状态同步现在只查询真实加载行（同一文档 2,150 骨架实测 ids 2,150→100，rowStatuses 约 117ms）。
+- 说明：Engine 页面导航耗时仍受服务器影响；本次修复的是切换后的工作区状态刷新停顿。
+
+### Ctrl+Shift+S 复制原文不携带 Tag（已修复 4a6ae02）
+
+- 根因：`copySourceToTarget` 从 `srcLines` 生成纯文本 runs，丢弃了 Tag token。
+- 修复：新增 `SerapiRuns.copySource`，按 source run 投影复制 Tag identity/label/newline；真机快捷键复测译文出现 4 个对应 Tag。
+
+### 删除 Tag 后 Ctrl+Z 显示 rxt（已修复 4a6ae02）
+
+- 现象：target 删除 Tag 后 undo，Tag pill 显示 `rxt` 而不是原标签。
+- 根因：target canonical run 没有 `token` 包装时，`renderTagPill`/`tagDisplayLabel` 只读 `run.label`，忽略 `run.display`；undo 恢复的 run 正好是这种形状。
+- 修复：显示回退使用 `tagDisplayValue`/`display`；真机 target 标签恢复为 `${a}` 等源标签，undo 后不再出现 `rxt`。canonical 纯函数测试补 `displayValue`。
+- 注：当前修复在目标用户流程上验证；源文本本身只读，不涉及源行删除。
+
+### 守卫
+
+- `tests/test_row_core.js`：虚拟/加载行无 Engine rowId。
+- `tests/test_run_lines.js`：source→target 复制保留 Tag label/token。
+- `tests/test_tag_core.js`：canonical target display 回退。
+- `docs/SMOKE.md` E226。

@@ -356,3 +356,10 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 3. 设置回显：切换主题、字号、Tag 显示、行内密度等效果后，设置面板的 active 按钮、字号数字和 select 必须同步当前配置；重新打开设置仍一致。
 4. 跳转上界：文档 2,150 段时输入 2,233 段应提示“文档只有 2,150 段，不能跳到第 2,233 段”，不得扩大虚拟骨架或跳入虚拟占位；输入 2,000 仍正常。
 5. 守卫：`tests/test_editor_dom_core.js`、`tests/test_editor_actions.js`、`tests/test_settings_view.js`、`tests/test_jump_dialog.js`；结果记录 E225。
+
+## E226 任务切换刷新 / Ctrl+Shift+S Tag / Tag undo 显示（2026-12-07 真机修复）
+
+1. 任务窗口从 3 段文档切到 2,150 段文档：工作区状态同步只查询真实已加载行；不得把 2,150 个虚拟占位逐行当 rowId 查询。观察 rowStatuses 参数/耗时。
+2. Ctrl+Shift+S 在含 Tag 段执行：译文必须出现与原文对应的 Tag pill（标签、顺序），不得只有纯文本。
+3. 在译文删除一个 Tag 后 Ctrl+Z：Tag pill 恢复原标签显示，不得回落为 `rxt`；保存前仍是本地草稿。
+4. 守卫：`tests/test_run_lines.js`、`tests/test_row_core.js`、`tests/test_tag_core.js`；结果记录 E226。

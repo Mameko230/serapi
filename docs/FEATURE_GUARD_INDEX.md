@@ -410,3 +410,6 @@
 | 表单焦点快捷键隔离 | 输入框内 Backspace/Delete/Arrow/F9 不被正文 target 编辑吞掉 | `tests/test_editor_dom_core.js`、`tests/test_editor_actions.js`、E225 | 真机已复测 |
 | 设置面板实时回显 | 主题/字号等生效后设置 UI 同步 | `tests/test_settings_view.js`、E225 | 真机已复测 |
 | 跳转上界 | 目标 > 真实 total 时拒绝，不扩虚拟骨架 | `tests/test_jump_dialog.js`、E225 | 真机已复测 |
+| 虚拟行状态刷新 | 虚拟占位不产生 rowId，状态同步只查真实加载行 | `tests/test_row_core.js`、E226 | 真机 perf 已核 |
+| Ctrl+Shift+S Tag 复制 | source Tag identity/label/newline 进入 target | `tests/test_run_lines.js`、E226 | 真机快捷键已核 |
+| Tag undo 显示 | undo 后 Tag pill 显示标签而不是 rxt | `tests/test_tag_core.js`、E226 | 真机已核 |
