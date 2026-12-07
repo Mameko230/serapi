@@ -179,6 +179,7 @@
     "rows_store.js",
     "hits.js",
     "api_client.js",
-    "page_info.js"
+    "page_info.js",
+    "page_api.js"
   ]
 }

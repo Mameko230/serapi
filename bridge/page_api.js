@@ -1,8 +1,6 @@
 /* 页面诊断 API：readSource / debugState / selectorSnapshot / editorState。 */
-(function () {
-  if (window.__mdPageApi) return;
-  var newEditorStateApi = (window.__serapiBridge && window.__serapiBridge.require('editor_state.js')) || newEditorStateApi;
-  function create(deps) {
+var newEditorStateApi = (window.__serapiBridge && window.__serapiBridge.require('editor_state.js')) || newEditorStateApi;
+export function create(deps) {
     function readSource() {
       return { ok: false, err: '新版编辑器请使用 readSegment.srcTokens' };
     }
@@ -34,5 +32,4 @@
 
     return { readSource, debugState, selectorSnapshot, editorState };
   }
-  window.__mdPageApi = { create: create };
-})();
+window.__mdPageApi = { create: create };

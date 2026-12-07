@@ -14,10 +14,13 @@ const parts = [
   'window.__MD_PAGE_RULES = '
     + fs.readFileSync(path.join(APP, 'page_rules.json'), 'utf8') + ';',
 ];
-const ESM = new Set(['comments.js', 'tag_identity.js', 'symbols.js', 'row_status.js', 'editor_state.js', 'lint.js', 'terms_model.js', 'rows_store.js', 'hits.js', 'api_client.js', 'page_info.js']);
+const ESM = new Set(['comments.js', 'tag_identity.js', 'symbols.js', 'row_status.js', 'editor_state.js', 'lint.js', 'terms_model.js', 'rows_store.js', 'hits.js', 'api_client.js', 'page_info.js', 'page_api.js']);
 parts.push(...MODULES.map((name) => {
   const source = fs.readFileSync(path.join(APP, name), 'utf8');
-  return ESM.has(name) ? transformEsmModule(source, name) : source;
+  if (!ESM.has(name)) return source;
+  // ESM sources are module-scoped; in this classic test harness wrap them so
+  // top-level helper names (create, analyze, ...) cannot collide across files.
+  return '(function () {\n' + transformEsmModule(source, name) + '\n})();';
 }));
 parts.push(fs.readFileSync(path.join(APP, 'bridge.js'), 'utf8'));
 module.exports = parts.join('\n');
