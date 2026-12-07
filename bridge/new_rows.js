@@ -1,7 +1,5 @@
 /* 新版段列表读取/聚焦/滚动。 */
-(function () {
-  if (window.__mdNewRows) return;
-  function create(deps) {
+export function create(deps) {
     function newListRows() {
       try {
         // 优先行数据 API：连续行号、无虚拟网格缺口。
@@ -91,5 +89,4 @@
 
     return { newListRows, newFocusRow, newScrollTowardRow, newTryFocusPending };
   }
-  window.__mdNewRows = { create: create };
-})();
+window.__mdNewRows = { create: create };

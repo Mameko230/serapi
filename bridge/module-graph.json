@@ -189,6 +189,7 @@
     "segment_api.js",
     "segment_view.js",
     "segment_info.js",
-    "terms_api.js"
+    "terms_api.js",
+    "new_rows.js"
   ]
 }
