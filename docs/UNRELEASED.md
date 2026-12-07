@@ -98,8 +98,17 @@
 | 待发版 | refactor | home/welcome 视图抽取 | 73d62ef | lead | E273（纯重构，100/100） |
 | 待发版 | refactor | concordance 视图抽取 | c400636 | lead | E274（纯重构，101/101） |
 | 待发版 | refactor | punctuation core 标点/引号抽取 | 81926f7 | lead | E275（纯重构，102/102） |
+| 待发版 | refactor | punctuation view 渲染/偏好/提示抽取 | 7e5649c | lead | E276（纯重构，103/103） |
 
 ## 详细记录
+
+### refactor: punctuation view 抽取（7e5649c）
+
+- 改了什么：标点/空格偏好、CSS Highlight 绘制、空格/引号 overlay、标点提示与转换、标点/性能事件绑定移入 `electron/workspace/punctuation-view.js`；`app.js` 保留 schedule/init 薄包装。
+- 边界：`serapi:punctMode/showSpaces/punctTip/perfLite` key、标点视觉与写入路径不变；`app.js` 10,303 → 9,917 行，scripts 48 → 49。
+- 守卫：`tests/test_punctuation_view.js`、workspace contract（标点渲染/提示/overlay 断言迁到模块）、`test_filter_runtime`、49-script graph。
+- 真机：纯前端标点视觉重构，不改写回；Tag/换行仍按 P0/SMOKE 复测。
+
 
 ### refactor: punctuation core 抽取（81926f7）
 

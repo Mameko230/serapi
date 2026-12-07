@@ -3,11 +3,11 @@
 > 更新时间：2026-12-07  
 > `main`：`bdfd739`；工作分支：`refactor/workspace-modules`（基于 main + 8e3c0d8）
 > 对应分支：`refactor/workspace-modules`、`refactor/bridge-modules`  
-> 当前门禁：`check_arch PASS`；离线 `102/102`；Electron contracts `10/10`。
+> 当前门禁：`check_arch PASS`；离线 `103/103`；Electron contracts `10/10`。
 
 ## 一、结论先行
 
-- app.js 已完成一轮模块抽取，但**还不是最终模块化**：`10,303` 行，仍承担 filter run、应用启动等。
+- app.js 已完成一轮模块抽取，但**还不是最终模块化**：`9,917` 行，仍承担 filter run、应用启动等。
 - bridge 已完成 **registry**、37 个非入口模块显式导出和 **build-time bundle**，但**还不是 ESM 源码**：38 个脚本中仍有 0 个非入口模块通过 `window.__md*` 交换。
 - P0 写回/确认/权限没有新增语义；相关插入路径已拆分，但必须真机复测。
 - 正式版仍未发布；`checkpoint/pre-modularization-2026-12-07` 是最近检查点。
@@ -75,6 +75,7 @@
 | local 73d62ef | `home-view`：首页/welcome/记住文档/Engine 路由展示 |
 | local c400636 | `concordance-view`：检索/高亮/详情/插入 |
 | local 81926f7 | `punctuation-core`：标点表/引号配对/转换 |
+| local 7e5649c | `punctuation-view`：标点渲染/偏好/提示 |
 
 ## 三、当前文件与事实
 
@@ -132,6 +133,7 @@ overlay-bindings.js
 home-view.js
 concordance-view.js
 punctuation-core.js
+punctuation-view.js
 tag-profile.js
 similar-patterns.js
 similar.js
