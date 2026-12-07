@@ -1,8 +1,5 @@
 /* 行操作：confirm/reject/lock/split/join，刷新/跳行/查找替换入口。 */
-(function () {
-  if (window.__mdRowOps) return;
-
-  function create(deps) {
+export function create(deps) {
     function newRowAction(rowNo, action, rowIdOverride) {
       var base = deps.docBase();
       if (!base) return { ok: false, err: '新版文档 API 未就绪' };
@@ -255,5 +252,4 @@
     return { api_lockRow, api_clearRow, api_splitRow, api_joinRow, api_confirmSegment, api_rejectSegment, api_refreshRowCache, api_refreshRowCacheByRow, api_jumpToRow, api_openFindReplace };
   }
 
-  window.__mdRowOps = { create: create };
-})();
+window.__mdRowOps = { create: create };
