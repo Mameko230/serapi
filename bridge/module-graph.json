@@ -187,6 +187,7 @@
     "row_focus.js",
     "row_ops.js",
     "segment_api.js",
-    "segment_view.js"
+    "segment_view.js",
+    "segment_info.js"
   ]
 }
