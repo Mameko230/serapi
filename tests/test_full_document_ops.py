@@ -51,6 +51,7 @@ def main():
     app = read("electron/workspace/app.js")
     jump_dialog = read("electron/workspace/jump-dialog.js")
     filter_native = read("electron/workspace/filter-native.js")
+    filter_run = read("electron/workspace/filter-run.js")
     html = read("electron/workspace/index.html")
     full_filter = read("electron/workspace/full-filter.js")
     rows_api = read("bridge/rows_api.js")
@@ -117,7 +118,7 @@ def main():
         "requestNativeStatusFilter", "loadStatusFilterHits", '"filterState"',
         "filterNativeStatusHits", "function clearNativeStatusFilter",
     ):
-        assert token in (app + filter_native), f"app.js 缺少全文过滤接线：{token}"
+        assert token in (app + filter_native + filter_run), f"app.js 缺少全文过滤接线：{token}"
     for gone in (
         "scheduleNativeFilter", "waitNativeFilterState", "loadAllFilteredRows",
         "state.filter === \"attention\"", "function syncNativeFilterInfo",
@@ -136,7 +137,7 @@ def main():
         "切文档必须清空全文过滤缓存"
     assert "function noteFilterStatusChange" in app and "function patchFilterCorpusRow" in app, \
         "本机写回/状态变化只补单行过滤缓存"
-    assert "function nextVisibleSegmentFrom" in app, \
+    assert "function nextVisibleSegmentFrom" in filter_run, \
         "过滤状态下自动跳段只能走命中段"
     assert "不在当前筛选结果中" in (app + jump_dialog), \
         "过滤状态下跳行到非命中段必须明确提示"

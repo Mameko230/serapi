@@ -26,7 +26,7 @@ const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
 const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
-const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const targetCaret = fs.readFileSync(path.join(root, 'workspace', 'target-caret.js'), 'utf8'); const targetEdit = fs.readFileSync(path.join(root, 'workspace', 'target-edit.js'), 'utf8'); const documentSwitch = fs.readFileSync(path.join(root, 'workspace', 'document-switch.js'), 'utf8'); const workspaceSplitter = fs.readFileSync(path.join(root, 'workspace', 'workspace-splitter.js'), 'utf8'); const engineEvents = fs.readFileSync(path.join(root, 'workspace', 'engine-events.js'), 'utf8'); const uiConfigJs = fs.readFileSync(path.join(root, 'workspace', 'ui-config.js'), 'utf8'); const workspacePrefs = fs.readFileSync(path.join(root, 'workspace', 'workspace-preferences.js'), 'utf8'); const filterNative = fs.readFileSync(path.join(root, 'workspace', 'filter-native.js'), 'utf8'); const hitMenu = fs.readFileSync(path.join(root, 'workspace', 'hit-menu.js'), 'utf8');
+const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const targetCaret = fs.readFileSync(path.join(root, 'workspace', 'target-caret.js'), 'utf8'); const targetEdit = fs.readFileSync(path.join(root, 'workspace', 'target-edit.js'), 'utf8'); const documentSwitch = fs.readFileSync(path.join(root, 'workspace', 'document-switch.js'), 'utf8'); const workspaceSplitter = fs.readFileSync(path.join(root, 'workspace', 'workspace-splitter.js'), 'utf8'); const engineEvents = fs.readFileSync(path.join(root, 'workspace', 'engine-events.js'), 'utf8'); const uiConfigJs = fs.readFileSync(path.join(root, 'workspace', 'ui-config.js'), 'utf8'); const workspacePrefs = fs.readFileSync(path.join(root, 'workspace', 'workspace-preferences.js'), 'utf8'); const filterNative = fs.readFileSync(path.join(root, 'workspace', 'filter-native.js'), 'utf8'); const hitMenu = fs.readFileSync(path.join(root, 'workspace', 'hit-menu.js'), 'utf8'); const filterRun = fs.readFileSync(path.join(root, 'workspace', 'filter-run.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -354,7 +354,7 @@ assert.ok(filterNative.includes('requestNativeStatusFilter') && app.includes('lo
 assert.ok(filterNative.includes('"filterState"') && app.includes('filterNativeStatusHits'),
   'native filter results are polled through filterState and kept for local status patches');
 assert.ok(app.includes('function noteFilterStatusChange(no, status, authoritative)')
-  && app.includes('authoritative === true')
+  && filterRun.includes('authoritative === true')
   && app.includes('noteFilterStatusChange(seg.no, "rejected", true)')
   && engineEvents.includes('noteFilterStatusChange(seg.no, mapped, true)'),
   'only authoritative local confirm/reject may prune the complete native filter hit set');
@@ -378,17 +378,17 @@ assert.ok(statusLoaderBody.includes('requestNativeStatusFilter'),
 assert.ok(statusLoaderBody.indexOf('requestNativeStatusFilter')
   < statusLoaderBody.indexOf('loadFullStatusIndex'),
   'full rowStatuses scan is only reached after the native filter attempt fails');
-assert.ok(app.includes('function loadFullTextCorpus') && app.includes('scanRows'),
+assert.ok(filterRun.includes('async function loadFullTextCorpus') && filterRun.includes('scanRows'),
   'source/target filtering scans the whole document corpus once');
-assert.ok(app.includes('function runDocumentFilter') && app.includes('filterTextCorpus'),
+assert.ok(app.includes('function runDocumentFilter') && filterRun.includes('filterTextCorpus'),
   'workspace has one debounced full-document filter driver');
 assert.ok(app.includes('state.statusFilter') && !app.includes('state.filter === "attention"'),
   'workspace status filter state replaces the old local category filter');
 assert.ok(app.includes('function visibleSegments') && app.includes('filterHits[i] - 1'),
   'segment list renders full-document hit row numbers');
-assert.ok(app.includes('function applyDocumentFilterResult') && app.includes('filterSavedScrollTop'),
+assert.ok(filterRun.includes('function applyDocumentFilterResult') && filterRun.includes('filterSavedScrollTop'),
   'clearing the filter restores the full scaffold and scroll position');
-assert.ok(app.includes('正在请求 memoQ 状态过滤') && app.includes('正在读取全文') && app.includes('aria-busy'),
+assert.ok((app + filterRun).includes('正在请求 memoQ 状态过滤') && (app + filterRun).includes('正在读取全文') && (app + filterRun).includes('aria-busy'),
   'category/text filtering shows an explicit loading state with the data source');
 assert.ok(!app.includes('loadAllFilteredRows') && !app.includes('scheduleNativeFilter')
   && !app.includes('waitNativeFilterState'),
@@ -461,7 +461,7 @@ assert.ok(allow.methods.includes('invalidateHits') && app.includes('hitsBridgeDi
   'term mutations clear the bridge raw-hit cache before any row can be reused');
 assert.ok(app.includes('function jumpSelectTarget') && app.includes('jumpSelectTarget(target)'),
   'jump uses one selection path and does not rely on stale virtual-row state');
-assert.ok(app.includes('revealSegmentInList(current.no, "center")'),
+assert.ok(filterRun.includes('revealSegmentInList(current.no, "center")'),
   'clearing a filter recenters the list on the still-focused row');
 assert.ok(app.includes('const total = Math.max(Number(virtualTotal) || 0, Number(documentRowTotal) || 0)')
   && app.includes('if (documentRowTotal > segments.length) ensureVirtualScaffold()'),
@@ -692,7 +692,7 @@ assert.ok(app.includes('Re-activate the existing scaffold') && app.includes('seg
 assert.ok(app.includes('boot binds listeners before empty state') || (app.indexOf('initSegmentScrollLoader();') < app.indexOf('await loadWorkspaceSnapshot();') && app.indexOf('initSplitter();') < app.indexOf('await loadWorkspaceSnapshot();')), 'boot binds listeners before empty state');
 assert.ok(app.includes('paneSelectionRanges') && app.includes('CSS.highlights') && css.includes('::highlight(serapi-source-memory)'), 'source/target selections are retained visually');
 assert.ok(html.includes('id="bgEditorOpacity"') && windowBackground.includes('editorOpacity') && windowBackground.includes('--editor-alpha'), 'background controls expose panel/editor transparency');
-assert.ok(app.includes('function applyDocumentFilterResult') && app.includes('prefetchFilteredBlocks'),
+assert.ok(filterRun.includes('function applyDocumentFilterResult') && filterRun.includes('prefetchFilteredBlocks'),
   'filtered hits can load and render across the whole document');
 assert.ok(jumpDialog.includes('withTimeout') && app.includes('jumpBusy')
   && jumpDialog.includes('setDocumentRowTotal(Math.max(Number(getDocumentRowTotal()) || 0, target))')

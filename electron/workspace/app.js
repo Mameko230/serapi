@@ -7103,78 +7103,61 @@ function loadStatusFilterHits(categoryKey) {
 }
 
 // 统一判定入口：原生命中 / 回退扫描索引 / 文本语料 → 全文命中段号。
-function evaluateDocumentFilter(options) {
-  const mod = window.SerapiFullFilter;
-  const opts = options || {};
-  const native = opts.nativeStatus || null;
-  const nativeNos = native && native.mode === "native" ? native.nos : null;
-  const scan = native && native.mode === "fallback-scan" ? native.statuses : (opts.statuses || null);
-  const result = mod.computeHits({
-    total: opts.total,
-    category: opts.category,
-    query: opts.query,
-    conditions: opts.conditions,
-    statusNos: nativeNos,
-    statusAt: (no) => String((scan && scan.byNo ? scan.byNo.get(no) : "") || ""),
-    rowAt: (no) => (opts.corpus && opts.corpus.byNo ? opts.corpus.byNo.get(no) : null),
-    matcher: window.SerapiFilter ? window.SerapiFilter.matches : null,
+const filterRunContext = {
+  get filterStatusIndex() { return filterStatusIndex; }, set filterStatusIndex(v) { filterStatusIndex = v; },
+  get filterTextCorpus() { return filterTextCorpus; }, set filterTextCorpus(v) { filterTextCorpus = v; },
+  get filterBusy() { return filterBusy; }, set filterBusy(v) { filterBusy = v; },
+  get filterSavedScrollTop() { return filterSavedScrollTop; }, set filterSavedScrollTop(v) { filterSavedScrollTop = v; },
+  get filterHits() { return filterHits; }, set filterHits(v) { filterHits = v; },
+  get filterMeta() { return filterMeta; }, set filterMeta(v) { filterMeta = v; },
+  get filterIsActive() { return filterIsActive; }, set filterIsActive(v) { filterIsActive = v; },
+  get filterNativeStatusActive() { return filterNativeStatusActive; }, set filterNativeStatusActive(v) { filterNativeStatusActive = v; },
+  get filterNativeStatusHits() { return filterNativeStatusHits; }, set filterNativeStatusHits(v) { filterNativeStatusHits = v; },
+  get filterNativeFilterAvailable() { return filterNativeFilterAvailable; }, set filterNativeFilterAvailable(v) { filterNativeFilterAvailable = v; },
+  get filterNativeLastError() { return filterNativeLastError; }, set filterNativeLastError(v) { filterNativeLastError = v; },
+  get filterNativeFallbackNotified() { return filterNativeFallbackNotified; }, set filterNativeFallbackNotified(v) { filterNativeFallbackNotified = v; },
+  get filterNativeClearRetryAt() { return filterNativeClearRetryAt; }, set filterNativeClearRetryAt(v) { filterNativeClearRetryAt = v; },
+  get filterDebounceTimer() { return filterDebounceTimer; }, set filterDebounceTimer(v) { filterDebounceTimer = v; },
+  get filterRecomputeTimer() { return filterRecomputeTimer; }, set filterRecomputeTimer(v) { filterRecomputeTimer = v; },
+  get documentRowTotal() { return documentRowTotal; }, set documentRowTotal(v) { documentRowTotal = v; },
+  get virtualRowsEnabled() { return virtualRowsEnabled; }, set virtualRowsEnabled(v) { virtualRowsEnabled = v; },
+  get virtualTotal() { return virtualTotal; }, set virtualTotal(v) { virtualTotal = v; },
+  get currentDocumentUrl() { return currentDocumentUrl; }, set currentDocumentUrl(v) { currentDocumentUrl = v; },
+  get workspaceSource() { return workspaceSource; }, set workspaceSource(v) { workspaceSource = v; },
+  get segments() { return segments; },
+  get state() { return state; },
+};
+
+let filterRunController = null;
+
+function getFilterRunController() {
+  if (filterRunController) return filterRunController;
+  const factory = window.SerapiFilterRun;
+  if (!factory || typeof factory.create !== "function") return null;
+  filterRunController = factory.create({
+    document, window, ctx: filterRunContext, filterRunState,
+    renderFilterSummary, renderFilterChips, renderFilterConditionEditor, renderFilterButtons,
+    renderSegmentList, renderEditor, selectSegment, revealSegmentInList, toast, i18nText,
+    clearNativeStatusFilter, canUseNativeStatusFilter, loadStatusFilterHits,
+    enableVirtualRows, scheduleDocumentFilterRun,
+    FILTER_STATUS_TTL_MS, FILTER_CORPUS_TTL_MS, FILTER_STATUS_CHUNK, FILTER_SCAN_CHUNK, VIRTUAL_BLOCK_SIZE,
   });
-  if (native && native.mode === "fallback-scan") {
-    result.statusFallback = true;
-    result.statusFallbackReason = String(native.reason || "").slice(0, 120);
-    if (!filterNativeFallbackNotified) {
-      filterNativeFallbackNotified = true;
-      toast(i18nText("workspace.toast.filter_native_unavailable", {},
-        "memoQ 原生状态过滤不可用，已回退全文状态扫描"));
-    }
-  }
-  return result;
+  return filterRunController;
 }
 
-// 该分类对应的归一化状态（本地确认/拒绝后补原生命中用）。
-function normalizedStatusForCategory(key) {
-  const mod = window.SerapiFullFilter;
-  const statuses = mod ? mod.categoryStatuses(key) : null;
-  return statuses && statuses.length ? statuses[0] : "";
-}
-
-function filterDocumentKey() {
-  const fromUrl = String(currentDocumentUrl || virtualDocumentUrl || "");
-  if (fromUrl) return fromUrl;
-  return workspaceSource === "engine-listRows" ? "rows:" + (Number(documentRowTotal) || 0) : "";
-}
-
-function resetDocumentFilterCaches() {
-  const statusCache = filterStatusIndex;
-  statusCache.gen += 1;
-  statusCache.doc = ""; statusCache.at = 0; statusCache.total = 0;
-  statusCache.byNo = new Map(); statusCache.inFlight = null; statusCache.inFlightKey = "";
-  const corpus = filterTextCorpus;
-  corpus.gen += 1;
-  corpus.doc = ""; corpus.at = 0; corpus.total = 0; corpus.patchedAt = 0;
-  corpus.rows = []; corpus.byNo = new Map(); corpus.inFlight = null; corpus.inFlightKey = "";
-}
-
-function setFilterInfo(text, busy) {
-  const el = document.querySelector("#filterInfo");
-  if (!el) return;
-  el.textContent = text || "";
-  el.hidden = !text;
-  el.classList.toggle("busy", !!busy);
-}
-
-function setFilterBusy(busy, text) {
-  filterBusy = !!busy;
-  const list = document.querySelector("#segList");
-  if (list) list.setAttribute("aria-busy", busy ? "true" : "false");
-  if (busy) {
-    setFilterInfo(text || "筛选中…", true);
-    const count = document.querySelector("#segCount");
-    if (count) count.textContent = "…";
-  } else {
-    setFilterInfo("", false);
-  }
-}
+function evaluateDocumentFilter(options) { const c = getFilterRunController(); return c ? c.evaluateDocumentFilter(options) : null; }
+function resetDocumentFilterCaches() { const c = getFilterRunController(); if (c) c.resetDocumentFilterCaches(); }
+function setFilterInfo(text, busy) { const c = getFilterRunController(); if (c) c.setFilterInfo(text, busy); }
+function setFilterBusy(busy, text) { const c = getFilterRunController(); if (c) c.setFilterBusy(busy, text); }
+function loadFullStatusIndex() { const c = getFilterRunController(); return c ? c.loadFullStatusIndex() : Promise.resolve(null); }
+function loadFullTextCorpus() { const c = getFilterRunController(); return c ? c.loadFullTextCorpus() : Promise.resolve(null); }
+function noteFilterStatusChange(no, status, authoritative) { const c = getFilterRunController(); if (c) c.noteFilterStatusChange(no, status, authoritative); }
+function patchFilterCorpusRow(seg) { const c = getFilterRunController(); if (c) c.patchFilterCorpusRow(seg); }
+function noteRowsUpdatedForFilter() { const c = getFilterRunController(); if (c) c.noteRowsUpdatedForFilter(); }
+function clearAppliedFilter(options) { const c = getFilterRunController(); if (c) c.clearAppliedFilter(options); }
+function adjacentVisibleSegment(delta) { const c = getFilterRunController(); return c ? c.adjacentVisibleSegment(delta) : null; }
+function nextVisibleSegmentFrom(startIndex) { const c = getFilterRunController(); return c ? c.nextVisibleSegmentFrom(startIndex) : null; }
+function runDocumentFilter(reason) { const c = getFilterRunController(); return c ? c.runDocumentFilter(reason) : Promise.resolve(); }
 
 const filterView = window.SerapiFilterView.create({
   document: window.document,
@@ -7199,496 +7182,6 @@ function applyFilterConditions() { return filterView.applyConditions(); }
 function openFilterPopover() { return filterView.openPopover(); }
 function closeFilterPopover() { return filterView.closePopover(); }
 
-function filterStatusIndexFresh() {
-  const cache = filterStatusIndex;
-  const doc = filterDocumentKey();
-  const total = Number(documentRowTotal) || 0;
-  return !!doc && cache.doc === doc && cache.total === total && cache.byNo.size > 0
-    && (Date.now() - cache.at) < FILTER_STATUS_TTL_MS;
-}
-
-function filterTextCorpusFresh() {
-  const cache = filterTextCorpus;
-  const doc = filterDocumentKey();
-  const total = Number(documentRowTotal) || 0;
-  return !!doc && cache.doc === doc && cache.total === total && cache.byNo.size > 0
-    && cache.rows.length >= total && (Date.now() - cache.at) < FILTER_CORPUS_TTL_MS;
-}
-
-// 全文状态扫描：整份文档的归一化状态（rowStatuses metaOnly，不读正文）。
-// 缺失行重试一次；仍缺失则按“状态未知”计数，绝不猜状态、也不把局部结果当全文。
-async function loadFullStatusIndex() {
-  const host = window.serapiHost;
-  const doc = filterDocumentKey();
-  const total = Number(documentRowTotal) || 0;
-  if (!host || !host.invokeEngineApi) throw new Error("Engine 未就绪");
-  if (!doc) throw new Error("文档尚未就绪");
-  if (!total) throw new Error("文档总段数未知");
-  if (!(await canUseFreshStatuses(host))) throw new Error("当前编辑器不支持全文状态读取");
-  const cache = filterStatusIndex;
-  if (filterStatusIndexFresh()) return { doc, total, byNo: cache.byNo };
-  const key = doc + "|" + total;
-  if (cache.inFlight && cache.inFlightKey === key) return cache.inFlight;
-  const gen = cache.gen;
-  const collect = (rows) => {
-    const byNo = new Map();
-    for (const row of rows || []) {
-      const status = String((row && row.status) || "");
-      let no = Number(row && row.rowNo);
-      if (!Number.isFinite(no) || no < 1) no = Number(row && row.rowId) + 1;
-      if (Number.isFinite(no) && no >= 1 && status) byNo.set(no, status);
-    }
-    return byNo;
-  };
-  let promise;
-  promise = (async () => {
-    const ids = [];
-    for (let i = 0; i < total; i += 1) ids.push(i);
-    const byNo = new Map();
-    for (let start = 0; start < ids.length; start += FILTER_STATUS_CHUNK) {
-      const chunk = ids.slice(start, start + FILTER_STATUS_CHUNK);
-      const reply = await host.invokeEngineApi("rowStatuses", [chunk]);
-      if (cache.gen !== gen) throw new Error("全文状态扫描已被文档切换取消");
-      if (!reply || !reply.ok || !reply.value || !reply.value.ok || !Array.isArray(reply.value.rows)) {
-        throw new Error("全文状态读取失败" + (reply && reply.error ? "：" + String(reply.error) : ""));
-      }
-      const part = collect(reply.value.rows);
-      for (const [no, status] of part) byNo.set(no, status);
-    }
-    const missing = [];
-    for (let no = 1; no <= total; no += 1) if (!byNo.has(no)) missing.push(no - 1);
-    if (missing.length && missing.length <= FILTER_STATUS_CHUNK) {
-      const reply = await host.invokeEngineApi("rowStatuses", [missing]);
-      if (cache.gen !== gen) throw new Error("全文状态扫描已被文档切换取消");
-      if (reply && reply.ok && reply.value && reply.value.ok && Array.isArray(reply.value.rows)) {
-        const part = collect(reply.value.rows);
-        for (const [no, status] of part) byNo.set(no, status);
-      }
-    }
-    const result = { doc, total, byNo };
-    if (cache.gen === gen) {
-      cache.doc = doc; cache.total = total; cache.byNo = byNo; cache.at = Date.now();
-    }
-    return result;
-  })();
-  cache.inFlight = promise;
-  cache.inFlightKey = key;
-  promise.then(() => {
-    if (cache.inFlight === promise) { cache.inFlight = null; cache.inFlightKey = ""; }
-  }, () => {
-    if (cache.inFlight === promise) { cache.inFlight = null; cache.inFlightKey = ""; }
-  });
-  return promise;
-}
-
-// 全文语料扫描：scanRows（entireRow）一次性读取整份文档，缓存复用；
-// 不替换可见窗口，不改变 virtualRowsEnabled 骨架。条数不足时明确失败，
-// 不允许把“只读了一部分”的结果当成全文过滤结果。
-async function loadFullTextCorpus() {
-  const host = window.serapiHost;
-  const doc = filterDocumentKey();
-  const total = Number(documentRowTotal) || 0;
-  if (!host || !host.invokeEngineApi || !host.sidecar) throw new Error("Engine 未就绪");
-  if (!doc) throw new Error("文档尚未就绪");
-  if (!total) throw new Error("文档总段数未知");
-  const cache = filterTextCorpus;
-  if (filterTextCorpusFresh()) return { doc, total, rows: cache.rows, byNo: cache.byNo };
-  const key = doc + "|" + total;
-  if (cache.inFlight && cache.inFlightKey === key) return cache.inFlight;
-  const gen = cache.gen;
-  let promise;
-  promise = (async () => {
-    const reply = await host.invokeEngineApi("scanRows", [FILTER_SCAN_CHUNK]);
-    if (cache.gen !== gen) throw new Error("全文读取已被文档切换取消");
-    if (!reply || !reply.ok || !reply.value || !reply.value.ok || !Array.isArray(reply.value.rows)) {
-      throw new Error("全文读取失败" + (reply && reply.error ? "：" + String(reply.error) : ""));
-    }
-    const rows = reply.value.rows;
-    if (rows.length < total) {
-      throw new Error(`全文读取不完整（${rows.length}/${total}），已保留上次筛选`);
-    }
-    const normalized = await host.sidecar.call("workspace.normalize", {
-      rows,
-      project: { name: "memoQ", file: "", languages: "", progress: null },
-    });
-    if (cache.gen !== gen) throw new Error("全文读取已被文档切换取消");
-    if (!normalized || !normalized.ok || !normalized.result || !Array.isArray(normalized.result.segments)) {
-      throw new Error("全文归一化失败，已保留上次筛选");
-    }
-    const segs = normalized.result.segments;
-    if (segs.length < total) {
-      throw new Error(`全文归一化不完整（${segs.length}/${total}），已保留上次筛选`);
-    }
-    const byNo = new Map();
-    for (const seg of segs) {
-      const no = Number(seg && seg.no);
-      if (Number.isFinite(no) && no >= 1) byNo.set(no, seg);
-    }
-    if (byNo.size < total) {
-      throw new Error(`全文段号不完整（${byNo.size}/${total}），已保留上次筛选`);
-    }
-    const result = { doc, total, rows: segs, byNo };
-    if (cache.gen === gen) {
-      cache.doc = doc; cache.total = total; cache.rows = segs; cache.byNo = byNo; cache.at = Date.now();
-    }
-    return result;
-  })();
-  cache.inFlight = promise;
-  cache.inFlightKey = key;
-  promise.then(() => {
-    if (cache.inFlight === promise) { cache.inFlight = null; cache.inFlightKey = ""; }
-  }, () => {
-    if (cache.inFlight === promise) { cache.inFlight = null; cache.inFlightKey = ""; }
-  });
-  return promise;
-}
-
-// 本地已确认的状态变化（写回/确认/拒绝/只读刷新）先补进原生命中集合与全文状态
-// 索引/语料，再在缓存上重算命中，避免每次确认都重新请求原生过滤或扫全文。
-function noteFilterStatusChange(no, status, authoritative) {
-  const rowNo = Number(no);
-  const value = String(status || "");
-  if (!Number.isFinite(rowNo) || rowNo < 1 || !value) return;
-  const mod = window.SerapiFullFilter;
-  // 原生状态过滤激活时：只有本机明确的确认/拒绝动作才能改原生命中集合，避免
-  // metaOnly/listRows 的批量状态刷新把完整原生结果逐行剪掉（E104 真机：
-  // TR 2105 被状态刷新剪到 123）。普通刷新只更新状态索引/语料，不猜原生结果。
-  // 分类正在切换时（state 已变、新的原生结果未到）先不补，等新一轮结果落定。
-  if (authoritative === true && filterIsActive && filterMeta
-      && filterMeta.statusSource === "native" && mod
-      && String(state.statusFilter || "all") === String(filterMeta.category || "all")) {
-    const accepted = mod.statusMatches(filterMeta.category, value);
-    const current = Array.isArray(filterNativeStatusHits) ? filterNativeStatusHits : [];
-    const index = current.indexOf(rowNo);
-    if (accepted && index < 0) {
-      filterNativeStatusHits = current.concat([rowNo]).sort((a, b) => a - b);
-    } else if (!accepted && index >= 0) {
-      filterNativeStatusHits = current.slice();
-      filterNativeStatusHits.splice(index, 1);
-    }
-  }
-  const doc = filterDocumentKey();
-  const statusCache = filterStatusIndex;
-  if (statusCache.doc === doc && statusCache.byNo && statusCache.byNo.size) {
-    statusCache.byNo.set(rowNo, value);
-    statusCache.at = Date.now();
-  }
-  const corpus = filterTextCorpus;
-  if (corpus.doc === doc && corpus.byNo && corpus.byNo.size) {
-    const row = corpus.byNo.get(rowNo);
-    if (row) { row.status = value; corpus.patchedAt = Date.now(); }
-  }
-  if (filterIsActive) scheduleFilterRecompute(120);
-}
-
-// 写回成功后把该行正文补进全文语料；文本过滤命中结果无需整份重扫。
-function patchFilterCorpusRow(seg) {
-  const corpus = filterTextCorpus;
-  if (!seg || !corpus.byNo || !corpus.byNo.size) return;
-  const no = Number(seg.no);
-  const row = Number.isFinite(no) ? corpus.byNo.get(no) : null;
-  if (!row) return;
-  for (const key of ["src", "tgt", "srcLines", "tgtLines", "srcRuns", "tgtRuns",
-    "srcTags", "tgtTags", "speaker", "status", "key"]) {
-    if (seg[key] !== undefined) row[key] = seg[key];
-  }
-  corpus.patchedAt = Date.now();
-}
-
-// 引擎自己产生的外部更新（非本机写回）会让全文语料过期；本机刚补过的行不清。
-function noteRowsUpdatedForFilter() {
-  const corpus = filterTextCorpus;
-  if (!corpus.byNo || !corpus.byNo.size) return;
-  if (Date.now() - (Number(corpus.patchedAt) || 0) < 4000) return;
-  corpus.at = 0;
-  if (filterIsActive && (String(state.filterText || "").trim()
-      || (state.filterConditions || []).length)) {
-    scheduleDocumentFilterRun(1200, "external-update");
-  }
-}
-
-function mergeFilterCorpusRowsForHits() {
-  const corpus = filterTextCorpus;
-  if (!corpus.byNo || !corpus.byNo.size) return;
-  for (const no of filterHits) {
-    const seg = segments[no - 1];
-    if (!seg) continue;
-    // 正在编辑/已保存的行保持本地对象，不能被旧语料覆盖。
-    if (seg._dirty || seg._userEdited) continue;
-    if (!seg._virtual && !seg._loading) continue;
-    const row = corpus.byNo.get(no);
-    if (!row) continue;
-    segments[no - 1] = row;
-  }
-}
-
-function markFilterHitStatuses() {
-  const statusMap = filterStatusIndex.byNo;
-  const corpusMap = filterTextCorpus.byNo;
-  // 原生状态过滤命中行的状态就是该分类的归一化状态（未加载块也能显示徽标）。
-  const nativeStatus = filterMeta && filterMeta.statusSource === "native"
-    ? normalizedStatusForCategory(filterMeta.category) : "";
-  for (const no of filterHits) {
-    const seg = segments[no - 1];
-    if (!seg || (!seg._virtual && !seg._loading)) continue;
-    let status = statusMap && statusMap.get(no);
-    if (!status && corpusMap && corpusMap.size) {
-      const row = corpusMap.get(no);
-      if (row && row.status) status = row.status;
-    }
-    if (!status && nativeStatus) status = nativeStatus;
-    if (!status) continue;
-    seg.status = status;
-    seg._filterStatusKnown = true;
-  }
-}
-
-function prefetchFilteredBlocks() {
-  if (!virtualRowsEnabled || !filterIsActive) return;
-  const list = document.querySelector("#segList");
-  if (!list) return;
-  const box = list.getBoundingClientRect();
-  const nodes = list.querySelectorAll(".seg");
-  const blocks = new Set();
-  const limit = Math.min(nodes.length, 300);
-  for (let i = 0; i < limit; i += 1) {
-    const node = nodes[i];
-    const no = Number(node.dataset.no);
-    if (!no) continue;
-    const seg = segments[no - 1];
-    if (!seg || !seg._virtual) continue;
-    const rect = node.getBoundingClientRect();
-    if (rect.bottom < box.top - 240 || rect.top > box.bottom + 480) continue;
-    const blockStart = Math.max(0, Math.floor((no - 1) / VIRTUAL_BLOCK_SIZE) * VIRTUAL_BLOCK_SIZE);
-    blocks.add(blockStart);
-    if (blocks.size >= 6) break;
-  }
-  for (const start of blocks) loadVirtualBlock(start + 1).catch(() => {});
-}
-
-function applyFilterFocus(options) {
-  const opts = options || {};
-  const list = document.querySelector("#segList");
-  const current = segments[state.current];
-  const currentNo = current ? Number(current.no) : 0;
-  const inHits = currentNo > 0 && filterHits.indexOf(currentNo) >= 0;
-  if (opts.recompute) {
-    if (current) renderEditor(current);
-    return;
-  }
-  // 当前段被过滤掉时，像 memoQ 过滤一样落到第一个命中段；否则保持焦点。
-  if (!inHits && filterHits.length) {
-    selectSegment(filterHits[0], "filter");
-    return;
-  }
-  if (list) list.scrollTop = 0;
-  scrollSegmentListTo(currentNo, "nearest");
-}
-
-// 自动跳段/快捷键导航只走当前可见列表：过滤状态下不会跳到被过滤掉的段。
-function adjacentVisibleSegment(delta) {
-  const current = segments[state.current];
-  if (!current) return null;
-  if (filterIsActive) {
-    const pos = filterHits.indexOf(Number(current.no));
-    if (pos < 0) return null;
-    const nextNo = filterHits[pos + delta];
-    return nextNo ? (segments.find((item) => Number(item.no) === Number(nextNo)) || null) : null;
-  }
-  const next = segments[state.current + delta];
-  return next && !next.locked ? next : null;
-}
-
-function nextVisibleSegmentFrom(startIndex) {
-  if (filterIsActive) {
-    const currentNo = segments[startIndex] ? Number(segments[startIndex].no) : 0;
-    let nextNo = 0;
-    for (const no of filterHits) {
-      if (Number(no) > currentNo) { nextNo = Number(no); break; }
-    }
-    return nextNo ? (segments[nextNo - 1] || null) : null;
-  }
-  const start = Number(startIndex);
-  if (!Number.isFinite(start) || start < 0) return null;
-  return segments.slice(start + 1).find((item) => !item.locked) || null;
-}
-
-function applyDocumentFilterResult(result, meta, options) {
-  const mod = window.SerapiFullFilter;
-  const hits = Array.isArray(result && result.hits) ? result.hits.slice() : [];
-  const opts = options || {};
-  const total = Number(meta && meta.total) || Number(documentRowTotal) || segments.length;
-  if (!virtualRowsEnabled && total > segments.length) enableVirtualRows(total, segments);
-  if (!filterIsActive && !opts.keepScroll) {
-    const list = document.querySelector("#segList");
-    filterSavedScrollTop = list ? list.scrollTop : 0;
-  }
-  const statusSource = String((result && result.statusSource) || "");
-  filterIsActive = true;
-  filterHits = hits;
-  filterMeta = {
-    total,
-    category: String((meta && meta.category) || state.statusFilter || "all"),
-    query: String((meta && meta.query) || ""),
-    conditions: (meta && meta.conditions) || [],
-    unknownStatus: Number(result && result.unknownStatus) || 0,
-    missingRows: Number(result && result.missingRows) || 0,
-    statusSource,
-    statusFallback: !!(result && result.statusFallback),
-    statusFallbackReason: String((result && result.statusFallbackReason) || ""),
-  };
-  // 原生命中集合单独保存：过滤中的本地确认/拒绝只补这里，不重发原生过滤。
-  filterNativeStatusHits = statusSource === "native" && Array.isArray(result && result.statusNos)
-    ? result.statusNos.slice() : null;
-  if (statusSource === "native") filterNativeFallbackNotified = false;
-  mergeFilterCorpusRowsForHits();
-  markFilterHitStatuses();
-  setFilterBusy(false);
-  renderSegmentList();
-  renderFilterSummary();
-  applyFilterFocus(opts);
-  prefetchFilteredBlocks();
-}
-
-function clearAppliedFilter(options) {
-  const opts = options || {};
-  const wasActive = filterIsActive;
-  // 清除后迟到的全文扫描结果不能再恢复筛选。
-  if (window.SerapiFullFilter) window.SerapiFullFilter.cancel(filterRunState);
-  // 原生状态过滤只改 memoQ 视图：清除列表的同时把引擎过滤也清掉；清除失败时
-  // clearNativeStatusFilter 会保留刷新守卫，下次清除/切文档重试。
-  if (filterNativeStatusActive || filterNativeStatusBusy) {
-    clearNativeStatusFilter().then((ok) => {
-      if (!ok) {
-        toast(i18nText("workspace.toast.filter_failed",
-          { reason: "清除 memoQ 原生状态过滤失败" }, "清除 memoQ 原生状态过滤失败"));
-      }
-    }).catch(() => {});
-  }
-  filterNativeStatusHits = null;
-  filterNativeFallbackNotified = false;
-  clearTimeout(filterDebounceTimer);
-  filterIsActive = false;
-  filterHits = [];
-  filterMeta = null;
-  clearTimeout(filterRecomputeTimer);
-  setFilterBusy(false);
-  renderSegmentList();
-  renderFilterSummary();
-  const list = document.querySelector("#segList");
-  const current = segments[state.current];
-  // Clearing a filter must bring the list back to the row that is still
-  // focused. Restoring the pre-filter pixel offset puts a deep row (e.g. 1200)
-  // off-screen even though the editor stayed there.
-  if (wasActive && current && !opts.keepScroll) {
-    revealSegmentInList(current.no, "center");
-  } else if (wasActive && list && filterSavedScrollTop !== null && !opts.keepScroll) {
-    list.scrollTop = filterSavedScrollTop;
-  }
-  if (!opts.keepScroll) filterSavedScrollTop = null;
-  if (current) renderEditor(current);
-  if (!opts.silent) setFilterInfo("");
-}
-
-function scheduleFilterRecompute(delay) {
-  clearTimeout(filterRecomputeTimer);
-  filterRecomputeTimer = setTimeout(() => { recomputeDocumentFilter(); }, Math.max(0, Number(delay) || 0));
-}
-
-// 只用现有命中/全文缓存重算命中（状态被本地确认、语料被补丁等场景），
-// 不重新请求原生过滤、也不重扫全文。
-function recomputeDocumentFilter() {
-  if (!filterIsActive) return false;
-  const mod = window.SerapiFullFilter;
-  if (!mod) return false;
-  // 分类正在切换（state 已变、新结果未到）时不按旧分类的原生命中重算，
-  // 否则会拿旧分类的段号套到新分类上短暂显示错误结果。
-  if (filterMeta && String(state.statusFilter || "all") !== String(filterMeta.category || "all")) {
-    return false;
-  }
-  const category = String(state.statusFilter || "all");
-  const query = String(state.filterText || "").trim();
-  const conditions = mod.normalizeConditions(state.filterConditions);
-  const needsStatus = mod.categoryStatuses(category) !== null;
-  const needsText = !!query || conditions.length > 0;
-  if (!needsStatus && !needsText) { clearAppliedFilter(); return true; }
-  const nativeHits = needsStatus && filterMeta && filterMeta.statusSource === "native"
-    && Array.isArray(filterNativeStatusHits) ? filterNativeStatusHits : null;
-  if (needsStatus && !nativeHits
-      && (!filterStatusIndex.byNo || !filterStatusIndex.byNo.size)) return false;
-  if (needsText && (!filterTextCorpus.byNo || !filterTextCorpus.byNo.size)) return false;
-  const total = Number(documentRowTotal) || segments.length;
-  const result = evaluateDocumentFilter({
-    total, category, query, conditions,
-    nativeStatus: nativeHits ? { mode: "native", nos: nativeHits } : null,
-    statuses: nativeHits ? null : { byNo: filterStatusIndex.byNo },
-    corpus: needsText ? { byNo: filterTextCorpus.byNo } : null,
-  });
-  applyDocumentFilterResult(result, { total, category, query, conditions },
-    { keepScroll: true, recompute: true });
-  return true;
-}
-
-async function runDocumentFilter(reason) {
-  const mod = window.SerapiFullFilter;
-  if (!mod) return;
-  const category = String(state.statusFilter || "all");
-  const query = String(state.filterText || "").trim();
-  const conditions = mod.normalizeConditions(state.filterConditions);
-  const needsStatus = mod.categoryStatuses(category) !== null;
-  const needsText = !!query || conditions.length > 0;
-  if (!needsStatus && !needsText) { clearAppliedFilter(); return; }
-  if (workspaceSource !== "engine-listRows") {
-    setFilterBusy(false);
-    setFilterInfo("当前是合成数据，不能执行全文过滤");
-    toast("当前是合成数据，不能执行全文过滤");
-    return;
-  }
-  const total = Number(documentRowTotal) || segments.length;
-  if (!total) {
-    setFilterBusy(false);
-    setFilterInfo("文档尚未就绪，稍后再试");
-    return;
-  }
-  // 分类切回“全部”（或只留文本条件）、或原生能力不可用时，先清掉引擎里的
-  // 原生状态过滤（否则 memoQ 视图仍过滤，listRows 的 total 不是文档总段数）。
-  const nativeStatus = needsStatus && await canUseNativeStatusFilter(window.serapiHost);
-  if (!nativeStatus && (filterNativeStatusActive || filterNativeStatusBusy)) {
-    await clearNativeStatusFilter();
-  }
-  const needsScan = (!nativeStatus && needsStatus && !filterStatusIndexFresh())
-    || (needsText && !filterTextCorpusFresh());
-  const showBusy = nativeStatus || needsScan;
-  await mod.run(filterRunState, {
-    requirements: () => ({
-      nativeStatus,
-      status: needsStatus && !nativeStatus,
-      text: needsText,
-    }),
-    onStart: () => {
-      if (!showBusy) return;
-      // 明确区分“原生状态过滤请求中”和“全文读取中”，用户能看出数据来源。
-      setFilterBusy(true, nativeStatus
-        ? (needsText ? "正在请求 memoQ 状态过滤并读取全文…" : "正在请求 memoQ 状态过滤…")
-        : (needsText ? "正在读取全文…" : "正在读取全文状态…"));
-    },
-    loadNativeStatus: () => loadStatusFilterHits(category),
-    loadStatuses: () => loadFullStatusIndex(),
-    loadCorpus: () => loadFullTextCorpus(),
-    evaluate: ({ nativeStatus: loadedNative, statuses, corpus }) => evaluateDocumentFilter({
-      total, category, query, conditions,
-      nativeStatus: loadedNative, statuses, corpus,
-    }),
-    onApplied: (result) => applyDocumentFilterResult(result, { total, category, query, conditions }),
-    onFailed: (err) => {
-      setFilterBusy(false);
-      const message = String(err && err.message || err).slice(0, 120);
-      const text = i18nText("workspace.toast.filter_failed", { reason: message }, message);
-      setFilterInfo(text);
-      toast(text);
-    },
-  });
-}
 
 function scheduleDocumentFilterRun(delay, reason) {
   clearTimeout(filterDebounceTimer);
