@@ -3,11 +3,11 @@
 > 更新时间：2026-12-07  
 > `main`：`bdfd739`；工作分支：`refactor/workspace-modules`（基于 main + 8e3c0d8）
 > 对应分支：`refactor/workspace-modules`、`refactor/bridge-modules`  
-> 当前门禁：`check_arch PASS`；离线 `87/87`；Electron contracts `10/10`。
+> 当前门禁：`check_arch PASS`；离线 `88/88`；Electron contracts `10/10`。
 
 ## 一、结论先行
 
-- app.js 已完成一轮模块抽取，但**还不是最终模块化**：`12,451` 行，仍承担设置动作、assets、jump/filter run、应用启动等。
+- app.js 已完成一轮模块抽取，但**还不是最终模块化**：`12,408` 行，仍承担设置动作、assets panel UI、jump/filter run、应用启动等。
 - bridge 已完成 **registry** 和 7 个模块的显式导出，但**还不是 ESM/build-time bundle**：38 个脚本中仍有 31 个通过 `window.__md*` 交换。
 - P0 写回/确认/权限没有新增语义；相关插入路径已拆分，但必须真机复测。
 - 正式版仍未发布；`checkpoint/pre-modularization-2026-12-07` 是最近检查点。
@@ -39,6 +39,7 @@
 | local 8e3c0d8 | `editor-actions`：toolbar/keyboard dispatch 抽取 |
 | local 29b1b51 | `onboarding-tour`：引导状态/定位/回放入口抽取 |
 | local 5126613 | `update-center`：检查/弹层/下载/延后状态抽取 |
+| local d6e9839 | `assets-core`：个人词条存储/查找/导入/导出模型 |
 
 ### bridge
 
@@ -96,6 +97,7 @@ editor-input.js
 editor-actions.js
 onboarding-tour.js
 update-center.js
+assets-core.js
 tag-profile.js
 similar-patterns.js
 similar.js

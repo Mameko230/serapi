@@ -76,8 +76,17 @@
 | 待发版 | refactor | bridge row_status 通过 registry 显式导出 | 4f4a307 | lead | E251（纯重构） |
 | 待发版 | refactor | onboarding tour 状态/定位/回放抽取 | 29b1b51 | lead | E252（纯重构，86/86） |
 | 待发版 | refactor | update center 检查/弹层/下载状态抽取 | 5126613 | lead | E253（纯重构，87/87） |
+| 待发版 | refactor | personal assets core 存储/导入导出抽取 | d6e9839 | lead | E254（纯重构，88/88） |
 
 ## 详细记录
+
+### refactor: personal assets core 抽取（d6e9839）
+
+- 改了什么：个人词条 localStorage 存储、查找、JSON 导入归一化、导出 payload 移入 `electron/workspace/assets-core.js`；`app.js` 保留 entries/save/lookup/sanitize/import wrappers。
+- 边界：`serapi:personal` schema、导入上限/去重、导出格式不变；`app.js` 12,451 → 12,408 行，scripts 34 → 35。
+- 守卫：`tests/test_assets_core.js`、existing workspace contract、`test_filter_runtime`、workspace graph。
+- 真机：纯前端模型重构，无新增真机项；资产面板 UI 仍在 app.js，后续继续抽。
+
 
 ### refactor: update center 抽取（5126613）
 
