@@ -28,10 +28,18 @@ const V = context.window.SerapiEditorInsert.create({
   insertTargetLineBreak() {},
   renderTagPill: () => '',
   esc: (v) => String(v),
+  runsFor: () => [[]],
+  targetLineTokens: () => [],
+  projectLines: () => [{ text: '' }],
+  renderEditor() {},
+  renderSegmentList() {},
+  focusTargetLine() {},
+  revealCodeRow() {},
 });
 assert.strictEqual(V.insertText('x'), false);
 assert.strictEqual(V.insertHtml('<b>x</b>'), false);
 assert.strictEqual(V.insertTokenFragment([{ t: 'text', v: 'x' }]), false);
+assert.strictEqual(V.insertLineBreak({}), false);
 target = { locked: false };
 assert.strictEqual(V.insertText('x'), false);
 assert.strictEqual(V.insertHtml('<b>x</b>'), false);

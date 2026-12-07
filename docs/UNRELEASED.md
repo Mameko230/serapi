@@ -62,6 +62,7 @@
 | 待发版 | refactor | editor-insert token fragment 插入（P0） | 待提交 | lead | E237 |
 | 待发版 | refactor | f9-insert 缺失 Tag 插入抽取（P0） | 待提交 | lead | E238 |
 | 待发版 | refactor | hit-insert 命中插入抽取（P0） | 待提交 | lead | E239 |
+| 待发版 | refactor | editor-insert 换行插入抽取（P0） | 待提交 | lead | E240 |
 
 ## 详细记录
 
@@ -312,6 +313,13 @@
 - 改了什么：TM/TB 命中插入的片段/整段/纯文本分支抽到 `electron/workspace/hit-insert.js`；app 只保留 wrapper。
 - 影响：app.js 13,170 → 13,134 行；workspace graph 30 scripts。
 - P0：TM Tag 映射、TB caret 插入、replace 模式语义未改，待真机复测。
+
+### refactor: editor-insert 换行（待提交）
+
+- 改了什么：`insertTargetLineBreak` 的行拆分、runs/text 投影、当前行推进、焦点恢复抽到 `editor-insert.js`；app 只保留 wrapper。
+- 影响：app.js 13,134 → 13,089 行。
+- P0：换行 Tag/行结构/焦点语义未改，待真机复测。
+- 守卫：`test_editor_insert.js`（locked 换行拒绝）、workspace-contract。
 - 守卫：`test_hit_insert.js`、workspace-contract。
 - 守卫：`test_f9_insert.js`、workspace-contract。
 - 守卫：`test_editor_insert.js`、workspace-contract。
