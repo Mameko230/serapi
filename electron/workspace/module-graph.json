@@ -25,7 +25,8 @@
         "hits-core.js",
         "hits-view.js",
         "filter-view.js",
-        "qa-view.js"
+        "qa-view.js",
+        "qa-focus.js"
       ]
     },
     {
@@ -63,6 +64,7 @@
       "hits-view.js",
       "filter-view.js",
       "qa-view.js",
+      "qa-focus.js",
       "tag-profile.js",
       "similar-patterns.js",
       "similar.js"
@@ -77,6 +79,9 @@
       "store-core.js"
     ],
     "qa-view.js": [
+      "store-core.js"
+    ],
+    "qa-focus.js": [
       "store-core.js"
     ]
   }

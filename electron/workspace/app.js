@@ -6401,105 +6401,21 @@ async function performJumpToSegment() {
     jumpBusy = false;
   }
 }
-function clearQaFocusHighlight() {
-  try {
-    if (window.CSS && CSS.highlights) {
-      CSS.highlights.delete("qa-focus");
-      CSS.highlights.delete("qa-source-focus");
-    }
-  } catch (_) {}
-  document.body.classList.remove("qa-focus-mode");
-  document.querySelectorAll("#codePane .code-row.qa-focus, #codePane .code-row.qa-row, #codePane .b-target-line.qa-focus, #codePane .b-target-line.qa-row").forEach((row) => {
-    row.classList.remove("qa-focus", "qa-row");
-  });
-}
+const qaFocusView = window.SerapiQaFocus.create({
+  document: window.document,
+  $,
+  $$,
+  state,
+  getSegments: () => segments,
+  selectQaIssues,
+  getQuoteIssues: () => quoteQaIssues,
+  getFocus: () => qaFocus,
+  setFocus: (value) => { qaFocus = value; },
+});
 
-function rangesForQaMatch(root, needle) {
-  const query = String(needle || "");
-  if (!root || !query) return [];
-  const nodes = [];
-  let joined = "";
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode(node) {
-      const parent = node.parentElement;
-      if (parent && parent.closest(".tag-pill")) return NodeFilter.FILTER_REJECT;
-      return node.nodeValue ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
-    },
-  });
-  while (walker.nextNode()) {
-    const node = walker.currentNode;
-    nodes.push({ node, start: joined.length });
-    joined += String(node.nodeValue || "");
-  }
-  let at = joined.indexOf(query);
-  if (at < 0) at = joined.toLocaleLowerCase().indexOf(query.toLocaleLowerCase());
-  if (at < 0) return [];
-  const end = at + query.length;
-  const ranges = [];
-  for (const entry of nodes) {
-    const nodeEnd = entry.start + entry.node.nodeValue.length;
-    if (nodeEnd <= at || entry.start >= end) continue;
-    const range = document.createRange();
-    range.setStart(entry.node, Math.max(0, at - entry.start));
-    range.setEnd(entry.node, Math.min(entry.node.nodeValue.length, end - entry.start));
-    ranges.push(range);
-  }
-  return ranges;
-}
-
-function applyQaFocus() {
-  const current = segments[state.current];
-  clearQaFocusHighlight();
-  if (!current || !qaFocus || Number(qaFocus.no) !== Number(current.no)) return;
-  const row = $("#codePane").querySelector(`.code-row[data-line="${Number(qaFocus.line)}"]`);
-  const target = $("#codePane").querySelector(`.b-target-line[data-line="${Number(qaFocus.line)}"]`);
-  if (!row && !target) return;
-  $$("#codePane .code-row.current, #codePane .b-target-line.current").forEach((other) => other.classList.remove("current"));
-  if (row) row.classList.add("current", "qa-focus");
-  if (target) target.classList.add("current", "qa-focus");
-  const source = row && row.querySelector(".source-text");
-  const side = qaFocus.side === "source" ? "source" : (qaFocus.side === "target" ? "target" : "");
-  const primary = side === "source" ? source : target;
-  const secondary = side === "source" ? target : source;
-  let ranges = primary ? rangesForQaMatch(primary, qaFocus.match) : [];
-  let highlightName = side === "source" ? "qa-source-focus" : "qa-focus";
-  if (!ranges.length && secondary) {
-    // Missing number/term naturally has a range only on the source side. If the
-    // preferred side has no match, keep the row visible and try the other side.
-    ranges = rangesForQaMatch(secondary, qaFocus.match);
-    highlightName = side === "source" ? "qa-focus" : "qa-source-focus";
-  }
-  document.body.classList.add("qa-focus-mode");
-  if (window.CSS && CSS.highlights && typeof Highlight !== "undefined") {
-    try {
-      if (ranges.length) CSS.highlights.set(highlightName, new Highlight(...ranges));
-    } catch (_) {}
-  }
-}
-
-function focusQA(index) {
-  const qaIssues = selectQaIssues();
-  const q = index < qaIssues.length
-    ? qaIssues[index]
-    : quoteQaIssues[index - qaIssues.length];
-  if (!q) return;
-  const current = segments[state.current];
-  if (!current) return;
-  qaFocus = {
-    no: Number(current.no),
-    index: Number(index),
-    line: Math.max(0, Number(q.line) || 0),
-    match: String(q.match || ""),
-    side: String(q.side || (q.ruleKey === "terms" || q.ruleKey === "digits" ? "source" : "")),
-  };
-  state.currentLine = qaFocus.line;
-  applyQaFocus();
-  const row = $("#codePane").querySelector(`.code-row[data-line="${qaFocus.line}"]`);
-  const target = $("#codePane").querySelector(`.b-target-line[data-line="${qaFocus.line}"]`);
-  const scrollTo = target || row;
-  if (scrollTo) scrollTo.scrollIntoView({ block: "center", behavior: "smooth" });
-  $("#statusNote").textContent = `QA · ${q.rule} · 第 ${current.no} 段`;
-}
+function clearQaFocusHighlight() { return qaFocusView.clearHighlight(); }
+function applyQaFocus() { return qaFocusView.apply(); }
+function focusQA(index) { return qaFocusView.focus(index); }
 
 async function findQuoteOtherSide(issue) {
   const host = window.serapiHost;

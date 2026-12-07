@@ -13,6 +13,7 @@ const hitsView = fs.readFileSync(path.join(root, 'workspace', 'hits-view.js'), '
 const hitsCore = fs.readFileSync(path.join(root, 'workspace', 'hits-core.js'), 'utf8');
 const filterView = fs.readFileSync(path.join(root, 'workspace', 'filter-view.js'), 'utf8');
 const qaView = fs.readFileSync(path.join(root, 'workspace', 'qa-view.js'), 'utf8');
+const qaFocus = fs.readFileSync(path.join(root, 'workspace', 'qa-focus.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -864,13 +865,13 @@ assert.ok(app.includes('hitDetailExpanded') && app.includes('hitDetailToggle')
   && css.includes('.hit-detail.expanded') && css.includes('flex: 0 0 44%; min-height: 260px; max-height: none')
   && css.includes('font-size: 13px') && css.includes('padding: 7px 5px 14px'),
   'TM/TB detail expands to a fixed readable share without touching the glass edge');
-assert.ok(app.includes('function applyQaFocus') && app.includes('rangesForQaMatch')
-  && app.includes('CSS.highlights.set(highlightName') && app.includes('qa-source-focus')
-  && app.includes('side: String(q.side') && app.includes('if (!row && !target) return;'),
+assert.ok(app.includes('function applyQaFocus') && qaFocus.includes('function rangesForMatch')
+  && qaFocus.includes('CSS.highlights.set(highlightName') && qaFocus.includes('qa-source-focus')
+  && qaFocus.includes('side: String(q.side') && qaFocus.includes('if (!row && !target) return;'),
   'QA clicks jump to the warning side and highlight the matching source/target text');
 assert.ok(app.includes('function scheduleLiveQaLint') && app.includes('qaIssuesFromLint'),
   'QA reruns against the live editor after input');
-assert.ok(app.includes('qa-focus-mode') && css.includes('body.qa-focus-mode ::highlight(serapi-term-src)')
+assert.ok(qaFocus.includes('qa-focus-mode') && css.includes('body.qa-focus-mode ::highlight(serapi-term-src)')
   && css.includes('text-decoration: underline dotted') && css.includes('.code-row.over-limit { background: transparent; }'),
   'highlight hierarchy keeps terms/punctuation quiet and suppresses ambient marks in QA focus');
 assert.ok(app.includes('function scheduleAmbientWork') && app.includes('requestIdleCallback')
