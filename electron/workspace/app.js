@@ -7199,6 +7199,7 @@ function closeHitMenu() {
   if (controller) controller.close();
 }
 
+let targetCaretController = null;
 function getTargetCaretController() {
   if (targetCaretController) return targetCaretController;
   const factory = window.SerapiTargetCaret;

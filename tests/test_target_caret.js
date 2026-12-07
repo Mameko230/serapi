@@ -79,3 +79,9 @@ rangeMode = 'probe';
 assert.strictEqual(geometryApi.offsetAtPoint(geometryTarget, 10, 10), 1);
 
 console.log('TARGET_CARET_TEST: PASS');
+// Wrapper regression: app.js must declare the lazily-created controller before
+// getTargetCaretController() reads it.
+const appSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
+assert.ok(appSource.includes('let targetCaretController = null;'),
+  'app.js declares targetCaretController before lazy creation');
+
