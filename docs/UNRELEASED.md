@@ -72,8 +72,26 @@
 | 待发版 | refactor | bridge symbols 通过 registry 显式导出 | dfa0e57 | lead | E247（纯重构） |
 | 待发版 | refactor | bridge lint 通过 registry 显式导出 | 62d71db | lead | E248（纯重构） |
 | 待发版 | refactor | bridge terms_model 通过 registry 显式导出 | 3fea53e | lead | E249（纯重构） |
+| 待发版 | refactor | bridge editor_state 通过 registry 显式导出 | 0487f19 | lead | E250（纯重构） |
+| 待发版 | refactor | bridge row_status 通过 registry 显式导出 | 4f4a307 | lead | E251（纯重构） |
 
 ## 详细记录
+
+### refactor: bridge row_status registry 导出（4f4a307）
+
+- 改了什么：`row_status.js` 加入 bridge `exports`；`bridge.js` 和 `rows_runtime.js` 通过 registry 取 `fromMeta/observe`，保留直接回退。
+- 边界：状态枚举映射与 MutationObserver 行为不变；新增 `rows_runtime → row_status` 显式依赖。
+- 守卫：`tests/test_bridge_bundle.js`、`test_row_status.js`、`test_status_filter.js`、bridge graph。
+- 真机：纯重构，无新增真机项。
+
+
+### refactor: bridge editor_state registry 导出（0487f19）
+
+- 改了什么：`editor_state.js` 加入 bridge `exports`；`editor_detect.js`/`page_api.js` 通过 registry 取 `__mdState`，保留直接回退。
+- 边界：flags/rowRef 逻辑不变；新增显式 requires 顺序（editor_state → editor_detect/page_api）。
+- 守卫：`tests/test_bridge_bundle.js`、`test_api_client_state.js`、bridge graph。
+- 真机：纯重构，无新增真机项。
+
 
 ### refactor: bridge terms_model registry 导出（3fea53e）
 

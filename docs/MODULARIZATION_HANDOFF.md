@@ -8,7 +8,7 @@
 ## 一、结论先行
 
 - app.js 已完成一轮模块抽取，但**还不是最终模块化**：`12,956` 行，仍承担设置动作、overlay、onboarding、应用启动等。
-- bridge 已完成 **registry** 和 5 个模块的显式导出，但**还不是 ESM/build-time bundle**：38 个脚本中仍有 33 个通过 `window.__md*` 交换。
+- bridge 已完成 **registry** 和 7 个模块的显式导出，但**还不是 ESM/build-time bundle**：38 个脚本中仍有 31 个通过 `window.__md*` 交换。
 - P0 写回/确认/权限没有新增语义；相关插入路径已拆分，但必须真机复测。
 - 正式版仍未发布；`checkpoint/pre-modularization-2026-12-07` 是最近检查点。
 
@@ -49,6 +49,8 @@
 | local dfa0e57 | `symbols.js` 通过 registry `exports` 导出 |
 | local 62d71db | `lint.js` 通过 registry `exports` 导出 |
 | local 3fea53e | `terms_model.js` 通过 registry `exports` 导出 |
+| local 0487f19 | `editor_state.js` 通过 registry `exports` 导出 |
+| local 4f4a307 | `row_status.js` 通过 registry `exports` 导出 |
 
 ## 三、当前文件与事实
 
@@ -113,9 +115,11 @@ tag_identity.js    -> __mdTagIdentity
 symbols.js         -> __mdSymbols
 lint.js            -> __mdLint
 terms_model.js     -> __mdTermsModel
+editor_state.js    -> __mdState
+row_status.js      -> __mdRowStatus
 ```
 
-其余 33 个仍直接使用 `window.__md*`。
+其余 31 个仍直接使用 `window.__md*`。
 
 ## 四、下一步顺序（建议）
 
@@ -138,9 +142,8 @@ app 启动与事件 wiring
 按低风险顺序：
 
 ```text
-# symbols.js / lint.js / terms_model.js 已完成；以下按低风险顺序
-editor_state.js
-row_status.js
+# 低风险 bridge 显式导出批次已完成（symbols/lint/terms_model/editor_state/row_status）
+# 下一阶段：bridge build-time bundle / ESM
 ```
 
 每加一个：
