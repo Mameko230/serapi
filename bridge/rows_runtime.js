@@ -1,9 +1,7 @@
 /* 行数据 API / 过滤 / 文档 API 基础运行时。 */
-(function () {
-  if (window.__mdRowsRuntime) return;
-  function bridgeModuleApi(id, globalName) { return (window.__serapiBridge && window.__serapiBridge.require(id)) || window[globalName]; }
+function bridgeModuleApi(id, globalName) { return (window.__serapiBridge && window.__serapiBridge.require(id)) || window[globalName]; }
   var newRowStatusApi = (window.__serapiBridge && window.__serapiBridge.require('row_status.js')) || window.__mdRowStatus;
-  function create(deps) {
+export function create(deps) {
     function newRowsApiState() { return bridgeModuleApi('rows_store.js', '__mdRowsStore').state(); }
     function newRowStatusFromMeta(meta, hasTarget) {
       try {
@@ -175,5 +173,4 @@
 
     return { newRowsApiState, newRowStatusFromMeta, newRowApiEntry, newRowsDeps, newRowsApiStart, newRowsApiJump, newRowsApiJumpAndWait, newRowsApiPrepend, newRowsApiList, newRefreshRowCache, newRowsApiStatuses, newRowsApiMeta, newRowsApiScan, newRowsApiWindow, newRowsApiReset, newFilterState, newFilterSet, newFilterPost, newDocApiBase, newApiNamespace, newRowIdFor, newRowIdForWrite, newApiFetch, newApiHeaders };
   }
-  window.__mdRowsRuntime = { create: create };
-})();
+window.__mdRowsRuntime = { create: create };
