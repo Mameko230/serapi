@@ -82,6 +82,9 @@ assert.ok(Array.isArray(bridgeManifest.scripts) && bridgeManifest.scripts.length
   'bridge manifest covers the memoQ page bundles');
 assert.match(bridgeInject, /qwebchannel-shim/, 'bridge injector uses the QWebChannel shim');
 assert.match(bridgeInject, /page_rules\.json/, 'bridge injector carries page rules');
+assert.match(bridgeInject, /registry\.js/, 'bridge injector loads the module registry');
+assert.match(bridgeInject, /module-graph\.json/, 'bridge injector resolves real module dependencies');
+assert.match(bridgeInject, /__serapiBridge\.start\('bridge\.js'\)/, 'bridge injector starts the entry last');
 
 assert.match(workspace, /id="codePane"/, 'workspace has paired code rows');
 assert.match(workspace, /id="colResizer"/, 'workspace has a source/target splitter');
