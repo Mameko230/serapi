@@ -137,7 +137,7 @@ PR 模板要求写“模块测试文件”，没有直接测试时必须解释�
 - 字体族/字号默认走 token；硬编码只能用于和固定行高/控件高度强绑定的局部值，并注释原因；
 - 新增 selector 进入模块段时，PR 写明所属模块。
 
-字号/字体总审计和分批迁移见 `docs/FONT_AUDIT.md`（后续批次建立）。
+字号/字体总审计和分批迁移见 `docs/FONT_AUDIT.md`；生成命令为 `python scripts/font_audit.py --write`，模块段标记由 `tests/test_style_modules.py` 守卫。
 
 ## 9. 何时写 ADR
 
