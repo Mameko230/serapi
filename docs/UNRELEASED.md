@@ -140,9 +140,20 @@
 | 待发版 | refactor | bridge legacy_api ESM 源 | 83b8a70 | lead | E316（纯重构，115/115） |
 | 待发版 | refactor | bridge row_fetch ESM 源 | 338f26d | lead | E317（纯重构，115/115） |
 | 待发版 | refactor | bridge task_list_api ESM 源 | c2ef8ae | lead | E318（纯重构，115/115） |
+| 待发版 | refactor | bridge editor_detect ESM 源 | 25f1e0c | lead | E319（纯重构，115/115） |
+| 待发版 | refactor | bridge page_helpers ESM 源 | c4c57c1 | lead | E320（纯重构，115/115） |
+| 待发版 | refactor | bridge new_rows_dom ESM 源 | 10c9569 | lead | E321（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: bridge editor_detect / page_helpers / new_rows_dom ESM（25f1e0c / c4c57c1 / 10c9569）
+
+- 改了什么：三个纯查询模块改为 `export` 源，保留 `window.__mdDetect` / `window.__mdPageHelpers` / `window.__mdNewRowsDom` 兼容。
+- 边界：编辑器识别/fingerprint、页面选择器 helpers、新版行 DOM 查询行为不变；bridge 仍由构建转经典脚本。
+- 守卫：`test_bridge_bundle.js`、`test_bridge_build.js`、`test_bridge_graph.py`、`syntax-contract.js`。
+- 真机：编辑器识别与新编辑器行 DOM 查询仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: bridge legacy_api / row_fetch / task_list_api ESM（83b8a70 / 338f26d / c2ef8ae）
 
