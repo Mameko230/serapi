@@ -26,7 +26,7 @@ const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
 const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
-const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const targetCaret = fs.readFileSync(path.join(root, 'workspace', 'target-caret.js'), 'utf8'); const targetEdit = fs.readFileSync(path.join(root, 'workspace', 'target-edit.js'), 'utf8'); const documentSwitch = fs.readFileSync(path.join(root, 'workspace', 'document-switch.js'), 'utf8'); const workspaceSplitter = fs.readFileSync(path.join(root, 'workspace', 'workspace-splitter.js'), 'utf8'); const engineEvents = fs.readFileSync(path.join(root, 'workspace', 'engine-events.js'), 'utf8'); const uiConfigJs = fs.readFileSync(path.join(root, 'workspace', 'ui-config.js'), 'utf8'); const workspacePrefs = fs.readFileSync(path.join(root, 'workspace', 'workspace-preferences.js'), 'utf8'); const filterNative = fs.readFileSync(path.join(root, 'workspace', 'filter-native.js'), 'utf8'); const hitMenu = fs.readFileSync(path.join(root, 'workspace', 'hit-menu.js'), 'utf8'); const filterRun = fs.readFileSync(path.join(root, 'workspace', 'filter-run.js'), 'utf8'); const segmentDetail = fs.readFileSync(path.join(root, 'workspace', 'segment-detail.js'), 'utf8');
+const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const targetCaret = fs.readFileSync(path.join(root, 'workspace', 'target-caret.js'), 'utf8'); const targetEdit = fs.readFileSync(path.join(root, 'workspace', 'target-edit.js'), 'utf8'); const documentSwitch = fs.readFileSync(path.join(root, 'workspace', 'document-switch.js'), 'utf8'); const workspaceSplitter = fs.readFileSync(path.join(root, 'workspace', 'workspace-splitter.js'), 'utf8'); const engineEvents = fs.readFileSync(path.join(root, 'workspace', 'engine-events.js'), 'utf8'); const uiConfigJs = fs.readFileSync(path.join(root, 'workspace', 'ui-config.js'), 'utf8'); const workspacePrefs = fs.readFileSync(path.join(root, 'workspace', 'workspace-preferences.js'), 'utf8'); const filterNative = fs.readFileSync(path.join(root, 'workspace', 'filter-native.js'), 'utf8'); const hitMenu = fs.readFileSync(path.join(root, 'workspace', 'hit-menu.js'), 'utf8'); const filterRun = fs.readFileSync(path.join(root, 'workspace', 'filter-run.js'), 'utf8'); const segmentDetail = fs.readFileSync(path.join(root, 'workspace', 'segment-detail.js'), 'utf8'); const statusSync = fs.readFileSync(path.join(root, 'workspace', 'status-sync.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -906,20 +906,20 @@ assert.ok(punctuationView.includes('anchorRect.left + anchorRect.width / 2'),
 assert.ok(app.includes('function applySegmentInfo')
   && engineEvents.includes('event.type === "segment-info"'),
   'async segment-info events update context/comments after the immediate stub response');
-assert.ok(app.includes('verifyStatusWithTwoSources') && app.includes('statusVerifyTimers'),
+assert.ok(statusSync.includes('verifyStatusWithTwoSources') && statusSync.includes('statusVerifyTimers'),
   'a lower status must be confirmed by two native reads before downgrading locally');
-const verifyAt = app.indexOf('async function verifyStatusWithTwoSources');
-const currentBeforeReader = app.indexOf('let current = segments.find', verifyAt);
-const readerAt = app.indexOf('const readSources', verifyAt);
+const verifyAt = statusSync.indexOf('async function verifyStatusWithTwoSources');
+const currentBeforeReader = statusSync.indexOf('let current = ctx.segments.find', verifyAt);
+const readerAt = statusSync.indexOf('const readSources', verifyAt);
 assert.ok(verifyAt >= 0 && currentBeforeReader > verifyAt && readerAt > currentBeforeReader,
   'status verification initializes current before readSources closes over it');
-assert.ok(app.includes('scheduleStatusForRowIds') && app.includes('refreshStatusesForRowIds'),
+assert.ok(app.includes('scheduleStatusForRowIds') && statusSync.includes('refreshStatusesForRowIds'),
   'Engine status events refresh only the changed rows');
 assert.ok(bridge.includes("source: 'dom-status', rowIds: changed"),
   'the bridge sends changed rowIds with status events');
-assert.ok(app.includes('refreshRowCacheByRow", [current.no]'),
+assert.ok(statusSync.includes('refreshRowCacheByRow", [current.no]'),
   'a stale/missing status row is refreshed from the native row before deciding');
-assert.match(app, /segments\.length > 1200 \? 18000/, 'bulk status reconciliation backs off on long documents');
+assert.match(statusSync, /segments\.length > 1200 \? 18000/, 'bulk status reconciliation backs off on long documents');
 assert.ok(app.includes('seg._userEdited = true'),
   'only real user edits allow a confirmed row to be written again');
 assert.ok(!html.includes('infoSpeaker') && !html.includes('infoContext')
