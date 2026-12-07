@@ -90,6 +90,54 @@ function sanitizeAssetEntries() {
 }
 
 
+    function replaceAll(entries) {
+      try { storage.setItem(key, JSON.stringify(Array.isArray(entries) ? entries : [])); return true; }
+      catch (_) { return false; }
+    }
+
+    function remove(term) {
+      const next = localPersonalEntries().filter((entry) => String(entry.term || "") !== String(term || ""));
+      if (!replaceAll(next)) return null;
+      return next;
+    }
+
+    function update(term, patch) {
+      const entries = localPersonalEntries();
+      const item = entries.find((entry) => String(entry.term || "") === String(term || ""));
+      if (!item) return false;
+      if (patch.newTerm && patch.newTerm !== item.term) item.term = patch.newTerm;
+      if (patch.reading !== undefined) item.reading = String(patch.reading || "");
+      if (patch.tags !== undefined) item.tags = String(patch.tags || "");
+      if (patch.status !== undefined) item.status = String(patch.status || "验证中");
+      if (patch.example !== undefined) item.example = String(patch.example || "");
+      item.translations = item.translations || [];
+      if (patch.translation !== undefined) {
+        if (!item.translations.length) item.translations.push({ text: String(patch.translation), note: "" });
+        else item.translations[0].text = String(patch.translation);
+      }
+      if (patch.note !== undefined && item.translations.length) item.translations[0].note = String(patch.note || "");
+      return replaceAll(entries);
+    }
+
+    function mergeImported(imported) {
+      const entries = sanitizeAssetEntries().slice();
+      for (const entry of imported || []) {
+        const existing = entries.find((item) => String(item.term || "") === entry.term);
+        if (!existing) { entries.push(entry); continue; }
+        existing.reading = existing.reading || entry.reading;
+        existing.tags = existing.tags || entry.tags;
+        existing.status = existing.status || entry.status;
+        existing.example = existing.example || entry.example;
+        existing.translations = Array.isArray(existing.translations) ? existing.translations : [];
+        for (const tr of entry.translations || []) {
+          if (!existing.translations.some((old) => old && old.text === tr.text && String(old.note || "") === tr.note)) {
+            existing.translations.push(tr);
+          }
+        }
+      }
+      return replaceAll(entries) ? entries : null;
+    }
+
     return {
       entries: localPersonalEntries,
       save: saveLocalPersonal,
@@ -97,6 +145,10 @@ function sanitizeAssetEntries() {
       sanitize: sanitizeAssetEntries,
       exportPayload: assetExportPayload,
       normalizeImported: normalizeImportedAssets,
+      replaceAll,
+      remove,
+      update,
+      mergeImported,
     };
   }
 

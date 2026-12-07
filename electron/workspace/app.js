@@ -5212,77 +5212,33 @@ function lookupCurrentWord() {
   lookupSelectedWord(word);
 }
 
-function openAssetCapture(editEntry) {
-  const overlay = document.querySelector("#assetCaptureOverlay");
-  if (!overlay) return;
-  assetEditTerm = editEntry ? String(editEntry.term || "") : null;
-  const seg = segments[state.current];
-  const selected = String((window.getSelection() && window.getSelection().toString()) || "").trim();
-  const term = editEntry ? String(editEntry.term || "") : (selected || currentLookupWord() || "");
-  document.querySelector("#assetTerm").value = term;
-  document.querySelector("#assetReading").value = editEntry ? String(editEntry.reading || "") : "";
-  document.querySelector("#assetNote").value = editEntry ? String((editEntry.translations && editEntry.translations[0] && editEntry.translations[0].note) || "") : "";
-  document.querySelector("#assetTags").value = editEntry ? String(editEntry.tags || "") : "";
-  document.querySelector("#assetStatus").value = editEntry ? String(editEntry.status || "验证中") : "验证中";
-  document.querySelector("#assetExample").value = editEntry ? String(editEntry.example || "") : (seg ? String(seg.src || "").slice(0, 160) : "");
-  document.querySelector("#assetTranslation").value = editEntry
-    ? String((editEntry.translations && editEntry.translations[0] && editEntry.translations[0].text) || "")
-    : (selected && seg ? String(seg.tgt || "") : "");
-  const heading = document.querySelector("#assetCaptureOverlay h2");
-  if (heading) heading.textContent = editEntry ? "编辑个人词条" : "捕获到本地词库";
-  overlay.hidden = false;
-  document.querySelector("#assetTerm").focus();
-  document.querySelector("#assetTerm").select();
+let assetCaptureController = null;
+
+function getAssetCaptureController() {
+  if (assetCaptureController) return assetCaptureController;
+  const factory = window.SerapiAssetCapture;
+  if (!factory || typeof factory.create !== "function") return null;
+  assetCaptureController = factory.create({
+    document,
+    window,
+    getSegments: () => segments,
+    getState: () => state,
+    currentLookupWord,
+    getAssetsCore,
+    toast,
+    refreshAssetsPanel: () => renderAssetsPanel(),
+  });
+  return assetCaptureController;
 }
 
-function updateLocalPersonal(term, patch) {
-  const entries = localPersonalEntries();
-  const item = entries.find((entry) => String(entry.term || "") === String(term || ""));
-  if (!item) return false;
-  if (patch.newTerm && patch.newTerm !== item.term) item.term = patch.newTerm;
-  if (patch.reading !== undefined) item.reading = String(patch.reading || "");
-  if (patch.tags !== undefined) item.tags = String(patch.tags || "");
-  if (patch.status !== undefined) item.status = String(patch.status || "验证中");
-  if (patch.example !== undefined) item.example = String(patch.example || "");
-  item.translations = item.translations || [];
-  if (patch.translation !== undefined) {
-    if (!item.translations.length) item.translations.push({ text: String(patch.translation), note: "" });
-    else item.translations[0].text = String(patch.translation);
-  }
-  if (patch.note !== undefined && item.translations.length) item.translations[0].note = String(patch.note || "");
-  try { localStorage.setItem(PERSONAL_KEY, JSON.stringify(entries)); return true; } catch (_) { return false; }
+function openAssetCapture(editEntry) {
+  const controller = getAssetCaptureController();
+  if (controller) controller.open(editEntry);
 }
 
 async function saveAssetCapture() {
-  const host = window.serapiHost;
-  const term = String((document.querySelector("#assetTerm") || {}).value || "").trim();
-  const translation = String((document.querySelector("#assetTranslation") || {}).value || "").trim();
-  if (!term || !translation) { toast("词条和释义都不能为空"); return; }
-  const reading = String((document.querySelector("#assetReading") || {}).value || "").trim();
-  const note = String((document.querySelector("#assetNote") || {}).value || "").trim();
-  const tags = String((document.querySelector("#assetTags") || {}).value || "").trim();
-  const status = String((document.querySelector("#assetStatus") || {}).value || "验证中").trim();
-  const example = String((document.querySelector("#assetExample") || {}).value || "").trim();
-  if (assetEditTerm) {
-    if (!updateLocalPersonal(assetEditTerm, {
-      newTerm: term, reading, tags, status, example, translation, note,
-    })) { toast("个人词库更新失败"); return; }
-    assetEditTerm = null;
-    document.querySelector("#assetCaptureOverlay").hidden = true;
-    if (!document.querySelector("#assetsPanelOverlay").hidden) renderAssetsPanel();
-    toast("个人词条已更新");
-    return;
-  }
-  if (!saveLocalPersonal({ term, translation, reading, note, tags, status, example })) {
-    toast("个人词库保存失败");
-    return;
-  }
-  if (host && host.sidecar) {
-    host.sidecar.call("dictionary.add", { term, translation, reading, note }).catch(() => {});
-  }
-  document.querySelector("#assetCaptureOverlay").hidden = true;
-  if (!document.querySelector("#assetsPanelOverlay").hidden) renderAssetsPanel();
-  toast("已加入个人词库（本机）");
+  const controller = getAssetCaptureController();
+  if (controller) await controller.save();
 }
 
 let termReqSeq = 0;

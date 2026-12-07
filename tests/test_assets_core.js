@@ -22,6 +22,18 @@ assert.strictEqual(core.entries()[0].translations[0].text, 'A2');
 assert.strictEqual(JSON.stringify(core.lookup('alpha')), JSON.stringify({ word: 'alpha', name: '个人词库（本机）', entry: 'A2' }));
 assert.strictEqual(core.lookup('missing'), null);
 assert.strictEqual(core.sanitize().length, 1);
+assert.strictEqual(core.update('alpha', { translation: 'A3', note: 'n3' }), true);
+assert.strictEqual(core.entries()[0].translations[0].text, 'A3');
+assert.strictEqual(core.update('missing', { translation: 'x' }), false);
+const merged = core.mergeImported([
+  { term: 'beta', translations: [{ text: 'B' }] },
+  { term: 'alpha', translations: [{ text: 'AX' }] },
+]);
+assert.ok(Array.isArray(merged));
+assert.strictEqual(merged.length, 2);
+assert.ok(merged.find((entry) => entry.term === 'alpha').translations.some((tr) => tr.text === 'AX'));
+assert.strictEqual(core.remove('beta').length, 1);
+assert.deepStrictEqual(core.entries().map((entry) => entry.term), ['alpha']);
 
 const payload = core.exportPayload();
 assert.strictEqual(payload.format, 'serapi-personal-assets');
