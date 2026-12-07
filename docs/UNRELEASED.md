@@ -133,9 +133,19 @@
 | 待发版 | refactor | bridge segment_api ESM 源 | 21eb921 | lead | E309（纯重构，115/115） |
 | 待发版 | refactor | bridge segment_view ESM 源 | 82d4f2b | lead | E310（纯重构，115/115） |
 | 待发版 | refactor | bridge segment_info ESM 源 | 43c9a72 | lead | E311（纯重构，115/115） |
+| 待发版 | refactor | bridge terms_api ESM 源 | 0ccf2cc | lead | E312（纯重构，115/115） |
+| 待发版 | refactor | bridge new_rows ESM 源 | 61b4617 | lead | E313（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: bridge terms_api / new_rows ESM（0ccf2cc / 61b4617）
+
+- 改了什么：`bridge/terms_api.js`、`bridge/new_rows.js` 改为 `export` 源，保留 `window.__mdTermsApi` / `window.__mdNewRows` 兼容。
+- 边界：术语列表/详情/创建与新版行列表/聚焦行为不变；bridge 仍由构建转经典脚本。
+- 守卫：`test_term_detail_new.js`、`test_bridge_bundle.js`、`test_bridge_graph.py`、`syntax-contract.js`。
+- 真机：术语编辑与行列表/聚焦仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: bridge segment_view / segment_info ESM（82d4f2b / 43c9a72）
 
