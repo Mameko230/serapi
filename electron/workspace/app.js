@@ -7310,7 +7310,7 @@ function hasTargetUndo() {
 }
 
 document.addEventListener("keydown", (event) => {
-  if (event.defaultPrevented || event.isComposing) return;
+  if (event.defaultPrevented || event.isComposing || window.SerapiEditorDom.isTextEntry(event.target)) return;
   if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
   if (String(event.key || "").toLowerCase() !== "z") return;
   const target = targetElementOf(event.target)
@@ -7322,7 +7322,7 @@ document.addEventListener("keydown", (event) => {
 }, true);
 
 document.addEventListener("beforeinput", (event) => {
-  if (event.defaultPrevented || event.isComposing) return;
+  if (event.defaultPrevented || event.isComposing || window.SerapiEditorDom.isTextEntry(event.target)) return;
   if (event.inputType !== "deleteContentBackward" && event.inputType !== "deleteContentForward") return;
   const sel = window.getSelection && window.getSelection();
   if (!sel || !sel.rangeCount || sel.isCollapsed) return;
@@ -7334,7 +7334,7 @@ document.addEventListener("beforeinput", (event) => {
 }, true);
 
 document.addEventListener("keydown", (event) => {
-  if (event.defaultPrevented || event.isComposing) return;
+  if (event.defaultPrevented || event.isComposing || window.SerapiEditorDom.isTextEntry(event.target)) return;
   if (event.key !== "Backspace" && event.key !== "Delete") return;
   const sel = window.getSelection && window.getSelection();
   const target = targetElementOf(event.target)
@@ -7363,7 +7363,7 @@ document.addEventListener("keydown", (event) => {
 }, true);
 
 document.addEventListener("keydown", (event) => {
-  if (event.defaultPrevented || event.isComposing) return;
+  if (event.defaultPrevented || event.isComposing || window.SerapiEditorDom.isTextEntry(event.target)) return;
   if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
   if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
   const sel = window.getSelection && window.getSelection();
@@ -7596,7 +7596,7 @@ function bindLimitPopover() {
 
 const settingsView = window.SerapiSettingsView.create({
   document: window.document,
-  uiConfig,
+  getUiConfig: () => uiConfig,
   currentProjectProfile,
   fillSettingsWordLimits,
   engineAutoCloseEnabled,

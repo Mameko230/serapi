@@ -91,6 +91,10 @@
     }
 
     function handleKeydown(event) {
+      const entry = event.target && event.target.nodeType === 3
+        ? event.target.parentElement : event.target;
+      if (entry && typeof entry.closest === "function"
+          && entry.closest("input, textarea, select")) return;
       if (deps.perfOn && event.isComposing) {
         deps.perfAdd("keydownComposing", 0, { enter: event.key === "Enter" });
       }

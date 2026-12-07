@@ -180,4 +180,17 @@ e = event({ key: 'r', ctrlKey: true });
 api.handleKeydown(e);
 assert.deepStrictEqual(calls, ['refresh']);
 
+
+reset();
+const textEntry = { tagName: 'INPUT', closest: (sel) => (String(sel).includes('input') ? textEntry : null) };
+e = event({ key: 'F9', target: textEntry });
+api.handleKeydown(e);
+assert.strictEqual(e.prevented, false, 'F9 in a form input is left to the input');
+e = event({ key: '1', ctrlKey: true, target: textEntry });
+api.handleKeydown(e);
+assert.strictEqual(e.prevented, false, 'hit shortcuts in a form input are left to the input');
+e = event({ key: 'Backspace', target: textEntry });
+api.handleKeydown(e);
+assert.strictEqual(e.prevented, false, 'Backspace in a form input is left to the input');
+assert.deepStrictEqual(calls, [], 'no editor action fires from a form input');
 console.log('EDITOR_ACTIONS_TEST: PASS');

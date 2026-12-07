@@ -65,4 +65,57 @@ assert.ok(calls.some((c) => c[0] === 'select' && c[1] === 2));
 assert.ok(calls.some((c) => c[0] === 'reveal'));
 api.close();
 assert.strictEqual(popover.hidden, true);
-console.log('JUMP_DIALOG_TEST: PASS');
+(async () => {
+  // Jump beyond the known document total must probe the real total and reject,
+  // not fabricate a virtual row (real-machine: 2150 rows accepted 2233).
+  const rowsSet = [];
+  const events = [];
+  let selected = 0;
+  context.serapiHost = {
+    invokeEngineApi: async (name) => {
+      if (name === 'windowRows') {
+        return { ok: true, value: { ok: true, total: 3, rows: [{ rowNo: 1 }] } };
+      }
+      return { ok: true, value: { ok: true } };
+    },
+  };
+  const api2 = context.window.SerapiJumpDialog.create({
+    document: { querySelector: (sel) => els.get(sel) || null },
+    window: context,
+    getSegments: () => segments,
+    getState: () => state,
+    getDocumentRowTotal: () => 3,
+    setDocumentRowTotal: (value) => rowsSet.push(value),
+    getJumpBusy: () => busy,
+    setJumpBusy: (value) => { busy = value; },
+    getJumpLockTarget: () => lockTarget,
+    setJumpLockTarget: (value) => { lockTarget = value; },
+    getJumpLockUntil: () => lockUntil,
+    setJumpLockUntil: (value) => { lockUntil = value; },
+    bumpWorkspaceEpoch: () => {},
+    setEngineRefreshQuietUntil: () => {},
+    getFilterIsActive: () => false,
+    getFilterHits: () => [],
+    getVirtualRowsEnabled: () => false,
+    enableVirtualRows: () => events.push('virtual'),
+    selectSegment: () => { selected += 1; },
+    renderSegmentList: () => {},
+    renderEditor: () => {},
+    loadSegmentDetail: () => {},
+    revealSegmentInList: () => {},
+    loadVirtualBlock: async () => {},
+    applySnapshot: () => {},
+    updateDataSource: () => {},
+    refreshWorkspaceFromEngine: async () => {},
+    toast: (msg) => events.push(String(msg)),
+  });
+  els.get('#jumpInput').value = '4';
+  await api2.perform();
+  assert.ok(events.some((msg) => msg.includes('文档只有 3 段')), JSON.stringify(events));
+  assert.strictEqual(selected, 0, 'out-of-range target is not selected');
+  assert.ok(rowsSet.includes(3), JSON.stringify(rowsSet));
+  console.log('JUMP_DIALOG_TEST: PASS');
+})().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

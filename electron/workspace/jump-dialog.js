@@ -93,10 +93,25 @@ async function performJumpToSegment() {
     const loaded = getSegments().find((item) => Number(item.no) === target);
     const host = window.serapiHost;
     if (!host || !host.invokeEngineApi) { deps.toast("Engine 未就绪"); return; }
-    // After switching documents, the bridge can briefly report only the first
-    // 100-row window as `total`. Do not reject a real target against that stale
-    // window; let Engine jump/fetch the target block, then grow the scaffold.
-    setDocumentRowTotal(Math.max(Number(getDocumentRowTotal()) || 0, target));
+    // The first listRows can report only a partial total. If the input is
+    // beyond the known total, probe the real document total before growing a
+    // virtual scaffold; otherwise an out-of-range segment can be fabricated.
+    let total = Number(getDocumentRowTotal()) || 0;
+    if (total && target > total) {
+      const probe = await withTimeout(host.invokeEngineApi("windowRows", [0, 1]), 8000)
+        .catch(() => null);
+      const probed = probe && probe.ok && probe.value && probe.value.ok
+        ? Number(probe.value.total) || 0 : 0;
+      if (probed > 0) {
+        total = probed;
+        setDocumentRowTotal(probed);
+      }
+      if (total && target > total) {
+        deps.toast(`文档只有 ${total} 段，不能跳到第 ${target} 段`);
+        return;
+      }
+    }
+    setDocumentRowTotal(Math.max(total, target));
     if (getFilterIsActive() && getFilterHits().indexOf(target) < 0) {
       deps.toast(`第 ${target} 段不在当前筛选结果中，先清除筛选再跳行`);
       return;

@@ -11,6 +11,7 @@ function button(dataset, active) {
   const classes = new Set(active ? [] : []);
   return {
     dataset,
+    classes,
     classList: { toggle(name, value) { if (value) classes.add(name); else classes.delete(name); toggles.push([dataset, name, value]); } },
   };
 }
@@ -43,4 +44,31 @@ const V = context.window.SerapiSettingsView.create({
 V.render();
 assert.strictEqual(state, '尚未检查');
 assert.ok(toggles.some(([d, c, v]) => d.outer === 'dark' && c === 'active' && v === true));
+
+// Settings must read the live config; applyUiConfig replaces the config object.
+let liveConfig = { editor_font_size: 20, outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow', text_tone: 'standard', ui_font_size: 'comfortable', tag_display: 'short', line_count_mode: 'all', editor_line_style: 'focus', hit_order: 'tb', hit_insert_mode: 'replace' };
+const liveOuter = [button({ outer: 'paper' }, false), button({ outer: 'graphite' }, false)];
+const liveFont = { textContent: '' };
+const liveDoc = {
+  querySelector(sel) {
+    if (sel === '#fontValue') return liveFont;
+    return null;
+  },
+  querySelectorAll(sel) { return sel === '#outerTheme button' ? liveOuter : []; },
+};
+const liveView = context.window.SerapiSettingsView.create({
+  document: liveDoc,
+  getUiConfig: () => liveConfig,
+  currentProjectProfile: () => ({ settings: {} }),
+  fillSettingsWordLimits() {}, engineAutoCloseEnabled: () => false,
+  tbDetailPrefs: {}, readQuickTermMemory: () => null,
+  getLastUpdateInfo: () => null, setUpdateState() {},
+});
+liveView.render();
+assert.strictEqual(liveFont.textContent, '20', 'getter config drives initial font value');
+assert.ok(liveOuter[0].classes.has('active'), 'live config selects paper');
+liveConfig = { ...liveConfig, editor_font_size: 24, outer_theme: 'graphite' };
+liveView.render();
+assert.strictEqual(liveFont.textContent, '24', 'font size follows replaced config');
+assert.ok(liveOuter[1].classes.has('active'), 'theme follows replaced config');
 console.log('SETTINGS_VIEW_TEST: PASS');
