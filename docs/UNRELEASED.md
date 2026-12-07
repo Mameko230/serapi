@@ -83,8 +83,17 @@
 | 待发版 | refactor | font settings / script split 抽取 | 262fe73 | lead | E258（纯重构，92/92） |
 | 待发版 | refactor | window background 持久化/亮度/玻璃层抽取 | c73927e | lead | E259（纯重构，93/93） |
 | 待发版 | refactor | jump dialog / Engine 跳行抽取 | 22d06cb | lead | E260（纯重构，94/94） |
+| 待发版 | refactor | settings 分区导航/事件绑定抽取 | c4ac3ea | lead | E261（纯重构，95/95） |
 
 ## 详细记录
+
+### refactor: settings actions 抽取（c4ac3ea）
+
+- 改了什么：设置分区常量/记忆、打开设置、外观/TB/背景/QA/更新等事件绑定移入 `electron/workspace/settings-actions.js`；`app.js` 保留 init/open/showSection/clearHighlight 薄包装。
+- 边界：设置面板 DOM id、分区记忆 key、外观/TB/背景/更新按钮行为不变；`app.js` 11,516 → 11,383 行，scripts 41 → 42。
+- 守卫：`tests/test_settings_actions.js`、workspace contract、i18n contract（扫描新模块）、`test_filter_runtime`。
+- 真机：纯前端设置重构，无新增真机项。
+
 
 ### refactor: jump dialog 抽取（22d06cb）
 
