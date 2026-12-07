@@ -1,9 +1,7 @@
 /* Fetch exactly one row for the direct-write fallback. Used only when the
    Engine view is stale/unmounted and the target row is absent from the window
    cache; it never changes the active Engine row. */
-(function () {
-  if (window.__mdRowFetch) return;
-  function fetchRow(rowId, deps) {
+export function fetchRow(rowId, deps) {
     try {
       if (!deps || typeof XMLHttpRequest !== 'function') return null;
       var base = deps.docBase && deps.docBase();
@@ -31,5 +29,4 @@
     } catch (e) {}
     return null;
   }
-  window.__mdRowFetch = { fetchRow: fetchRow };
-})();
+window.__mdRowFetch = { fetchRow: fetchRow };
