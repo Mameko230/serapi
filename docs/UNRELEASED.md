@@ -71,8 +71,17 @@
 | 待发版 | refactor | editor action/shortcut dispatch 抽离 | 8e3c0d8 | lead | E246（纯重构，无新增真机项） |
 | 待发版 | refactor | bridge symbols 通过 registry 显式导出 | dfa0e57 | lead | E247（纯重构） |
 | 待发版 | refactor | bridge lint 通过 registry 显式导出 | 62d71db | lead | E248（纯重构） |
+| 待发版 | refactor | bridge terms_model 通过 registry 显式导出 | 3fea53e | lead | E249（纯重构） |
 
 ## 详细记录
+
+### refactor: bridge terms_model registry 导出（3fea53e）
+
+- 改了什么：`terms_model.js` 加入 bridge `exports`；`bridge.js` 通过 registry 取模型 API，保留 `window.__mdTermsModel` 回退。
+- 边界：术语模型字段/转换逻辑不变；38-script 顺序不变。
+- 守卫：`tests/test_bridge_bundle.js`（registry require 与 `termEntryToGui` 存在性）、host contract。
+- 真机：纯重构，无新增真机项。
+
 
 ### refactor: bridge lint registry 导出（62d71db）
 
