@@ -99,8 +99,17 @@
 | 待发版 | refactor | concordance 视图抽取 | c400636 | lead | E274（纯重构，101/101） |
 | 待发版 | refactor | punctuation core 标点/引号抽取 | 81926f7 | lead | E275（纯重构，102/102） |
 | 待发版 | refactor | punctuation view 渲染/偏好/提示抽取 | 7e5649c | lead | E276（纯重构，103/103） |
+| 待发版 | refactor | 在线任务选择视图抽取 | 92cec5c | lead | E277（纯重构，104/104） |
 
 ## 详细记录
+
+### refactor: task picker 抽取（92cec5c）
+
+- 改了什么：在线任务分组/角色进度条/项目折叠/任务列表渲染/缓存刷新移入 `electron/workspace/task-picker.js`；`app.js` 保留共享 picker 状态与 open/close 包装。
+- 边界：任务排序/分组、进度条、缓存 key、`onlineTasksReq` 与打开文档路径不变；`app.js` 9,917 → 9,754 行，scripts 49 → 50。
+- 守卫：`tests/test_task_picker.js`、workspace contract（任务 UI/内存 key 断言迁到模块）、i18n contract、`test_filter_runtime`、50-script graph。
+- 真机：在线任务选择/打开文档仍按 P0/SMOKE 清单复测。
+
 
 ### refactor: punctuation view 抽取（7e5649c）
 
