@@ -155,9 +155,18 @@
 | 待发版 | refactor | bridge 入口 registry-only 查找 | cec533d | lead | E331（纯重构，115/115） |
 | 待发版 | refactor | 移除模块间 window.__md* API 查找 | 2d6832c | lead | E332（纯重构，115/115） |
 | 待发版 | refactor | 生产 bundle 只暴露入口 API | 7b5c319 | lead | E333（纯重构，115/115） |
+| 待发版 | refactor | workspace-contract 静态断言迁移 | 0bd926d | lead | E334（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: workspace-contract 去静态化（0bd926d）
+
+- 改了什么：移除 lint 术语匹配、row observer/refresh、tag identity、direct-write fallback 的源码字符串断言；在 `test_row_status.js` 新增 MutationObserver 行为测试（属性/文本节点命中 row、非 row 文本忽略）。
+- 边界：既有行为测试承担覆盖；contract 行数 1200 → 1184。
+- 守卫：`test_row_status.js`、`test_lint.js`、`test_row_refresh.js`、`test_tag_identity.js`、`test_direct_write.js`、10 contracts。
+- 真机：无新增真机项；P0 仍按 E224。
+
 
 ### refactor: production bundle entry-only surface（7b5c319）
 

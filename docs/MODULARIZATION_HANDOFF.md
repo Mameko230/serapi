@@ -133,6 +133,7 @@
 | local cec533d | bridge 入口改为 registry-only 模块查找 |
 | local 2d6832c | 移除模块间 window.__md* API 查找 |
 | local 7b5c319 | 生产 bundle 只暴露入口 window.__md.api |
+| local 0bd926d | workspace-contract 静态断言迁移 + observer 行为测试 |
 
 ## 三、当前文件与事实
 

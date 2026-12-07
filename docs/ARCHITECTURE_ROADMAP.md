@@ -30,7 +30,7 @@
 1. **app-shell / 剩余视图**：editor action dispatch 已抽（8e3c0d8）；下一步 settings actions、jump/filter run；目标 `app.js < 8k`。
 2. **bridge build-time bundle / ESM**：build-time bundle 已接入打包，发布包只带预构建 bundle；ESM 源码迁移已开始：`comments.js`、`tag_identity.js`、`symbols.js`、`row_status.js`、`editor_state.js`、`lint.js`、`terms_model.js`、`rows_store.js`、`hits.js`、`api_client.js`、`page_info.js`、`page_api.js`、`tags_api.js`、`tm_hits.js`、`concordance_api.js`、`row_focus.js`、`row_ops.js`、`segment_api.js`、`segment_view.js`、`segment_info.js`、`terms_api.js`、`new_rows.js`、`capabilities.js`、`filter_workflow.js`、`legacy_api.js`、`row_fetch.js`、`task_list_api.js`、`editor_detect.js`、`page_helpers.js`、`new_rows_dom.js`、`filter_api.js`、`hits_api.js`、`terms_add.js`、`rows_runtime.js`、`preview_context.js`、`rows_api.js`、`i18n.js` 38/38 模块（含入口 `bridge.js#startBridge`）已改为 export 源，构建时转经典脚本；运行时拼接已移除，`main.js` 只读预构建 `bundle.js`；入口/模块间查找已 registry-only；生产 bundle 已删除模块兼容全局，只暴露入口 `window.__md.api`。
 3. **bridge 剩余 window 模块迁移**：随 bundle/ESM 一并收口。
-4. **测试去静态化**：把 `workspace-contract` 的注释/变量名断言转成 Tag/row/editor 纯函数或 DOM 行为测试。
+4. **测试去静态化**：持续把 `workspace-contract` 的源码字符串断言迁到纯函数/DOM 行为测试；本轮已迁移 lint 术语匹配、row observer、row refresh、tag identity、direct-write fallback 并新增 observer 行为测试（contract 1200→1184 行）。
 5. **文档/发布收尾**：BUGS/SMOKE_RESULTS/FEATURE_GUARD_INDEX 归档；复核版本（旧编辑器退役不建议 patch）。
 6. **P0 真机复测**：Tag 插入、F9、Enter 换行、TM 片段、锁定段、写回/确认、bridge-ready；收尾清单见 `docs/SMOKE.md` E224。
 
