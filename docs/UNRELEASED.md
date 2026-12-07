@@ -174,6 +174,7 @@
 | 待发版 | docs | Round 50 模块化收尾状态归档 | 待提交 | lead | E341（离线 115/115；P0 E224 待真机） |
 | 待发版 | docs | 模块化 P0 检查点归档（待真机 E224） | 待提交 | lead | E336（离线 115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
+| 待发版 | docs | PR 范围/最小验证/协作规范 | 待提交 | lead | 无（docs-only） |
 
 ## 详细记录
 
@@ -1088,3 +1089,9 @@
 2. 把用户可见条目移入 `CHANGELOG.md` 的对应版本；
 3. 清空本文件的待发版条目，保留模板；
 4. 更新 `HANDOFF.md` 的当前版本、Release 和待真机。
+
+### docs: PR 范围/最小验证/协作规范（待提交）
+
+- 改了什么：新增 `docs/PR_COLLABORATION.md`，补充 AGENTS/CONTRIBUTING/AGENT_CHECKLIST、PR 模板和 bug issue 模板：PR-only、Scope lock、A/B/C 分层最小验证、agent 交接、真机数据清理。
+- 影响：仅协作规范；运行时行为不变。
+- 守卫：无（docs-only）。

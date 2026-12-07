@@ -2,7 +2,7 @@
 
 > 目的：在最少 token 消耗下保持质量。核心思想一句话：**让失败发生在便宜的位置——离线测试 < 打包自检 < 真机冒烟 < 用户手上，越靠右越贵。**
 > 适用：Serapi 所有开发 session。冲突时以本清单为准。
-> 仓库固化版本：2026-11-27；最近更新：2026-12-04（2.2.1 / Tag 规范 / 正式 Release）；来源：维护者提供的 `serapi-agent-checklist.md`。
+> 仓库固化版本：2026-11-27；最近更新：2026-12-07（PR 范围 / 最小验证 / 协作规范）；来源：维护者提供的 `serapi-agent-checklist.md`。
 
 ---
 
@@ -15,6 +15,7 @@
 - [ ] 任务分类：A / B / C（C 类先写 ADR，等批准）
 - [ ] `HANDOFF.md` 当前为 2.2.1 主线，按索引取节；1.x/PyQt 历史在 `docs/archive/1.x-pyqt/`；代码在 `archive/1.x-pyqt` 分支/tag，不要从旧代码继续开发
 - [ ] 接收任务时只要三样：最小复现步骤、期望行为、实际行为（+相关日志片段，不要整份日志）
+- [ ] 读 [docs/PR_COLLABORATION.md](PR_COLLABORATION.md)：PR-only、Scope lock、最小验证
 
 ## 1. 提交纪律（小 diff 即省 token）
 
@@ -179,3 +180,16 @@
 - 镜像只服务安装包下载；
 - 当前不做断点续传；详见 [UPDATE_POLICY.md](UPDATE_POLICY.md)；
 - Release body 必须保留 `installer:` 机器行，禁止乱码。
+
+## 13. PR 范围与最小验证（2026-12-07 起）
+
+- [ ] 禁止直接 commit/push `main`；所有改动走 PR，由仓库主合并。
+- [ ] PR 关联 issue，声明 `Scope` / `Out of scope`；只改声明范围。
+- [ ] 一个 PR 只做一个主题；不顺手格式/改名/依赖/无关 UI。
+- [ ] bug 修复先留“修复前失败”证据，再给“修复后通过”证据。
+- [ ] 能离线的必须离线测；只能真机的补 `docs/SMOKE.md`，不写“已修复”。
+- [ ] A/B/C 验证深度按 `docs/PR_COLLABORATION.md`；全量门禁不得省略。
+- [ ] 超过 10 文件或 400 行净改动，PR 说明不能拆的原因。
+- [ ] 多 agent 不并发改同一组文件；先声明 write scope。
+- [ ] Agent 交接写清：分类、Scope、P0、最小验证、全量结果、真机、base/落后、回滚。
+- [ ] 真机写回后恢复测试内容/状态，清理临时 CDP/perf/备份文件。
