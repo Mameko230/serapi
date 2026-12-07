@@ -68,25 +68,7 @@ assert "data_dir" in read(os.path.join("serapi_shared", "assets.py"))
 assert ".serapi" in read(os.path.join("electron", "main.js"))
 assert "serapi_shared.userdata" in read(os.path.join("electron", "sidecar.py"))
 
-# 6) CI tag release builds Electron artifacts and attaches them.
-workflow = read(os.path.join(".github", "workflows", "release.yml"))
-version_match = re.search(r'APP_VERSION\s*=\s*"([^"]+)"', read(os.path.join("serapi_shared", "version.py")))
-assert version_match, "APP_VERSION missing"
-current_version = version_match.group(1)
-# Artifact names must come from APP_VERSION, not from a literal version: the
-# hardcoded form broke the release step on the next tag. The current version is
-# still read here so a typo in version.py is caught by section 6 as well.
-assert current_version, "APP_VERSION missing"
-for token in ['"v*"', "APP_VERSION", "serapi_shared\\version.py", "npm run build:sidecar", "npm run dist",
-              "softprops/action-gh-release",
-              "electron/dist/Serapi-Setup-${{ env.APP_VERSION }}.exe"]:
-    assert token in workflow, f"release.yml missing {token!r}"
-assert re.search(r"\$wanted\s*-ne\s*\$env:APP_VERSION", workflow), \
-    "CI must compare the tag (without v) with APP_VERSION"
-assert "Serapi ${{ env.APP_VERSION }}.exe" not in workflow, \
-    "CI must not build or attach the portable artifact"
-assert "python tests/run_all.py --full" in workflow, "CI should run the full offline suite"
-assert "app\\*.py" not in workflow, "CI must not compile the archived PyQt app"
+# 6) Release workflow details are covered by tests/test_release_workflow.py.
 
 # 7) Release notes mention changes, contributors and the WebTrans delete limit.
 notes = read(os.path.join("docs", "archive", "releases", "RELEASE_2.0.0.md"))
