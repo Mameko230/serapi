@@ -14,7 +14,7 @@ const parts = [
   'window.__MD_PAGE_RULES = '
     + fs.readFileSync(path.join(APP, 'page_rules.json'), 'utf8') + ';',
 ];
-const ESM = new Set(['comments.js', 'tag_identity.js', 'symbols.js', 'row_status.js', 'editor_state.js', 'lint.js', 'terms_model.js', 'rows_store.js', 'hits.js', 'api_client.js']);
+const ESM = new Set(['comments.js', 'tag_identity.js', 'symbols.js', 'row_status.js', 'editor_state.js', 'lint.js', 'terms_model.js', 'rows_store.js', 'hits.js', 'api_client.js', 'page_info.js']);
 parts.push(...MODULES.map((name) => {
   const source = fs.readFileSync(path.join(APP, name), 'utf8');
   return ESM.has(name) ? transformEsmModule(source, name) : source;

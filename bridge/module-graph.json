@@ -178,6 +178,7 @@
     "terms_model.js",
     "rows_store.js",
     "hits.js",
-    "api_client.js"
+    "api_client.js",
+    "page_info.js"
   ]
 }
