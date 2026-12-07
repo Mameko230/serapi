@@ -267,7 +267,7 @@ assert.ok(lintSource.includes('normalizeTerm') && lintSource.includes('latinBoun
 assert.ok(app.includes('tmDiffHtml'), 'TM detail shows source diff');
 assert.ok(app.includes('termDeleteReq'), 'term delete API is wired');
 assert.ok(app.includes('appConfirm'), 'destructive actions use in-app confirmation');
-assert.ok(app.includes('hitsLoadSeq'), 'stale hit responses are ignored');
+assert.ok(app.includes('hitsGate') && app.includes('hitsGate.isCurrent'), 'stale hit responses are ignored');
 assert.ok(app.includes('moveTargetCaret'), 'arrow keys only navigate editor lines');
 assert.ok(app.includes('data-setting') || fs.readFileSync(path.join(root, 'workspace', 'index.html'), 'utf8').includes('data-setting'), 'more menu items point at settings rows');
 assert.ok(allow.methods.includes('activateRow'), 'hits activate the memoQ row first');

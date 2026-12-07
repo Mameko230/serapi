@@ -41,7 +41,7 @@ const HIT_DETAIL_EXPANDED_KEY = "serapi:hitDetailExpanded";
 let hitDetailExpanded = (() => {
   try { return localStorage.getItem(HIT_DETAIL_EXPANDED_KEY) !== "0"; } catch (_) { return true; }
 })();
-let hitsLoadSeq = 0;
+const hitsGate = window.SerapiAsyncCore.createGate();
 let hitsLoading = false;
 let hitsError = "";
 let hitsLoadingKey = '';
@@ -1162,7 +1162,7 @@ function patchSegmentListRow(seg) {
 
 function scheduleRemoteHitsInvalidation() {
   hitsEpoch += 1;
-  hitsLoadSeq += 1;
+  hitsGate.cancel("hits");
   hitsCache.clear();
   hitsBridgeDirty = true;
   clearTimeout(remoteHitsInvalidateTimer);
@@ -6816,7 +6816,7 @@ function refreshHitsAfterAction(seg, reason, delay) {
 
 function afterTermMutation() {
   hitsEpoch += 1;
-  hitsLoadSeq += 1;
+  hitsGate.cancel("hits");
   hitsLoadingKey = "";
   hitsCache.clear();
   hitsBridgeDirty = true;
@@ -6890,7 +6890,7 @@ async function loadHitsForSegment(seg, index, options) {
     return;
   }
   if (hitsLoadingKey === cacheKey) return;
-  const seq = ++hitsLoadSeq;
+  const generation = hitsGate.begin("hits");
   hitsLoadingKey = cacheKey;
   if (!background) {
     hitsError = "";
@@ -6941,7 +6941,8 @@ async function loadHitsForSegment(seg, index, options) {
     if (!normalized || !normalized.ok || !normalized.result || !normalized.result.ok) {
       throw new Error("记忆与术语格式无效");
     }
-    if (seq !== hitsLoadSeq || segments[index] !== seg || state.current !== index) return;
+    if (!hitsGate.isCurrent("hits", generation)
+        || segments[index] !== seg || state.current !== index) return;
     const nextHits = normalized.result.hits || [];
     const arHit = buildAutoreplaceHit(seg, nextHits);
     if (arHit) nextHits.unshift(arHit);
@@ -6972,7 +6973,7 @@ async function loadHitsForSegment(seg, index, options) {
     if (!background && segments[index] === seg && state.current === index) renderHits();
   } finally {
     if (hitsLoadingKey === cacheKey) hitsLoadingKey = "";
-    if (seq === hitsLoadSeq) {
+    if (hitsGate.isCurrent("hits", generation)) {
       hitsLoading = false;
       if (!background && segments[index] === seg && state.current === index) renderHits();
     }
@@ -10980,26 +10981,17 @@ function rememberedSwitchDocChoice() {
 
 const taskPicker = { tasks: [], loading: false, expanded: new Set(), seq: 0 };
 const taskPickerCache = { tasks: [], at: 0 };
-const workspaceRowsCache = new Map();
-const WORKSPACE_ROWS_CACHE_MS = 10 * 60 * 1000;
+const workspaceRowsCache = window.SerapiCacheCore.createTtlCache({ max: 4, ttl: 10 * 60 * 1000 });
 let engineReadyWaiters = [];
 
 function rememberWorkspaceRows(docUrl, rows, total) {
   const key = String(docUrl || "");
   if (!key || !Array.isArray(rows) || !rows.length) return;
-  while (workspaceRowsCache.size >= 4) workspaceRowsCache.delete(workspaceRowsCache.keys().next().value);
-  workspaceRowsCache.set(key, { at: Date.now(), rows, total: Number(total) || rows.length });
+  workspaceRowsCache.set(key, { rows, total: Number(total) || rows.length });
 }
 
 function cachedWorkspaceRows(docUrl) {
-  const key = String(docUrl || "");
-  const entry = workspaceRowsCache.get(key);
-  if (!entry) return null;
-  if (Date.now() - entry.at > WORKSPACE_ROWS_CACHE_MS) {
-    workspaceRowsCache.delete(key);
-    return null;
-  }
-  return entry;
+  return workspaceRowsCache.get(String(docUrl || ""));
 }
 
 function settleEngineReadyWaiters() {

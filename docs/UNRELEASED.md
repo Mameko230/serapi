@@ -108,16 +108,16 @@
 
 ### refactor: 抽取 tag-core / async-core（待提交）
 
-- 改了什么：`canonicalTagToken/Attributes/Keys/symbolKeys/signature/visualKey` 移入纯模块 `electron/workspace/tag-core.js`；app 只保留 alias。新增 `async-core.js` generation gate，QA lint 用代际门禁替代裸 `qaLintSeq`。bridge `tag_identity.js` 抽出 source-Tag 查找；`module-graph.json` 明确 4 组加载顺序。
+- 改了什么：`canonicalTagToken/Attributes/Keys/symbolKeys/signature/visualKey` 移入纯模块 `electron/workspace/tag-core.js`；app 只保留 alias。新增 `async-core.js` generation gate，QA lint 与 TM/TB 请求用代际门禁替代裸 `qaLintSeq`/`hitsLoadSeq`。bridge `tag_identity.js` 抽出 source-Tag 查找；`module-graph.json` 明确 4 组加载顺序。
 - 影响：Tag 领域规则可在 Node 离线测试；app.js 少一层领域实现；QA 异步结果不能覆盖新段；bridge 模块顺序和 group 有显式契约。
 - 守卫：`tests/test_tag_core.js`、`tests/test_async_core.js`、`tests/test_tag_identity.js`、`tests/test_bridge_graph.py`、workspace-contract（无重复实现）。
 - 待继续：row/store/editor 模块拆分、全量 async coordinator、错误 envelope、测试去静态化、文档归档。
 
 ### refactor: row/editor-dom/persistence 核心（待提交）
 
-- 改了什么：`tokensToRuns` 移入 `row-core.js`；target 行/根结构规范化、Tag DOM 读回移入 `editor-dom-core.js`；草稿 schema/迁移移入 `persistence-core.js`（v2，兼容 v1，拒绝未来版本）。
-- 影响：app.js 只保留薄 wrapper；行投影、DOM 边界、草稿 schema 可独立测试；为后续 store/editor 拆分做边界。
-- 守卫：`tests/test_row_core.js`、`tests/test_persistence_core.js`、workspace-contract（editor-dom 路径）。
+- 改了什么：`tokensToRuns` 移入 `row-core.js`；target 行/根结构规范化、Tag DOM 读回移入 `editor-dom-core.js`；草稿 schema/迁移移入 `persistence-core.js`（v2，兼容 v1，拒绝未来版本）；文档行窗口缓存移入 `cache-core.js` TTL/LRU。
+- 影响：app.js 只保留薄 wrapper；行投影、DOM 边界、草稿 schema、数据窗口缓存可独立测试；为后续 store/editor 拆分做边界。
+- 守卫：`tests/test_row_core.js`、`tests/test_persistence_core.js`、`tests/test_cache_core.js`、workspace-contract（editor-dom 路径）。
 - 待继续：异步请求协调器覆盖 hits/detail/document、state store、错误 envelope、bridge 模块显式依赖、测试去静态化、文档归档。
 
 ### fix: 慢网确认保持 pending（待提交）
