@@ -48,6 +48,7 @@
         "target-edit.js",
         "document-switch.js",
         "workspace-splitter.js",
+        "engine-events.js",
         "confirm-dialog.js",
         "editor-insert.js",
         "f9-insert.js",
@@ -118,6 +119,7 @@
       "target-edit.js",
       "document-switch.js",
       "workspace-splitter.js",
+      "engine-events.js",
       "confirm-dialog.js",
       "editor-insert.js",
       "f9-insert.js",
@@ -209,6 +211,7 @@
     "target-caret.js": [],
     "target-edit.js": [],
     "document-switch.js": [],
-    "workspace-splitter.js": []
+    "workspace-splitter.js": [],
+    "engine-events.js": []
   }
 }

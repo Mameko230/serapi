@@ -26,7 +26,7 @@ const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
 const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
-const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const targetCaret = fs.readFileSync(path.join(root, 'workspace', 'target-caret.js'), 'utf8'); const targetEdit = fs.readFileSync(path.join(root, 'workspace', 'target-edit.js'), 'utf8'); const documentSwitch = fs.readFileSync(path.join(root, 'workspace', 'document-switch.js'), 'utf8'); const workspaceSplitter = fs.readFileSync(path.join(root, 'workspace', 'workspace-splitter.js'), 'utf8');
+const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const targetCaret = fs.readFileSync(path.join(root, 'workspace', 'target-caret.js'), 'utf8'); const targetEdit = fs.readFileSync(path.join(root, 'workspace', 'target-edit.js'), 'utf8'); const documentSwitch = fs.readFileSync(path.join(root, 'workspace', 'document-switch.js'), 'utf8'); const workspaceSplitter = fs.readFileSync(path.join(root, 'workspace', 'workspace-splitter.js'), 'utf8'); const engineEvents = fs.readFileSync(path.join(root, 'workspace', 'engine-events.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -356,7 +356,7 @@ assert.ok(app.includes('"filterState"') && app.includes('filterNativeStatusHits'
 assert.ok(app.includes('function noteFilterStatusChange(no, status, authoritative)')
   && app.includes('authoritative === true')
   && app.includes('noteFilterStatusChange(seg.no, "rejected", true)')
-  && app.includes('noteFilterStatusChange(seg.no, mapped, true)'),
+  && engineEvents.includes('noteFilterStatusChange(seg.no, mapped, true)'),
   'only authoritative local confirm/reject may prune the complete native filter hit set');
 assert.ok(app.includes('clearNativeStatusFilter') && app.includes('filterNativeStatusActive'),
   'workspace tracks and clears the engine native filter state');
@@ -472,7 +472,7 @@ assert.ok(app.includes('singleLine') && app.includes('sourceInlineHtml(s, "seg-t
 assert.ok(app.includes('segProgrammaticScrollUntil') && app.includes('function updateSegReturn'),
   'programmatic scroll is distinguished from user scroll and off-screen selection can be restored');
 assert.ok(html.includes('tourLayer') && onboardingTour.includes('const TOUR_KEY') && html.includes('replayTour')
-  && main.includes('engine-document-opened') && app.includes('engine-document-opened'),
+  && main.includes('engine-document-opened') && engineEvents.includes('engine-document-opened'),
   'first-run tour has a settings replay entry and document opens auto-load the workspace');
 assert.ok(app.includes('getOnboardingTourController')
   && onboardingTour.includes('function create(deps)') && onboardingTour.includes('steps: tourSteps'),
@@ -804,8 +804,8 @@ assert.ok(app.includes('confirmSegment", [seg.no, seg.key]')
   && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'row_ops.js'), 'utf8')
     .includes('rowIdOverride'),
   'confirm uses the same rowId as write instead of re-resolving a long-document row number');
-assert.ok(app.includes('d.action === "confirm" && d.pending')
-  && app.includes('确认处理中')
+assert.ok(engineEvents.includes('d.action === "confirm" && d.pending')
+  && engineEvents.includes('确认处理中')
   && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'row_ops.js'), 'utf8')
     .includes('tries < 30')
   && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'row_ops.js'), 'utf8')
@@ -904,7 +904,7 @@ assert.ok(punctuationView.includes('function punctuationRect')
 assert.ok(punctuationView.includes('anchorRect.left + anchorRect.width / 2'),
   'punctuation tooltip is positioned from the punctuation, not the mouse');
 assert.ok(app.includes('function applySegmentInfo')
-  && app.includes('event.type === "segment-info"'),
+  && engineEvents.includes('event.type === "segment-info"'),
   'async segment-info events update context/comments after the immediate stub response');
 assert.ok(app.includes('verifyStatusWithTwoSources') && app.includes('statusVerifyTimers'),
   'a lower status must be confirmed by two native reads before downgrading locally');

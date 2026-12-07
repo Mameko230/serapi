@@ -6716,130 +6716,58 @@ function scheduleDetailSync(delay) {
   }, delay || 700);
 }
 
-function initEngineEvents() {
-  const host = window.serapiHost;
-  if (!host || !host.onEngineEvent) return;
-  host.onEngineEvent((event) => {
-    if (!event) return;
-    if (event.type === "row-content-updated") {
-      queueRemoteContentRows(event.data && event.data.rows);
-      return;
-    }
-    if (event.type === "engine-route") {
-      handleEngineRoute(event.data || {});
-      return;
-    }
-if (event.type === "row-action-result") {
-      const d = event.data || {};
-          }
-    if (event.type === "segment-info") {
-      const d = event.data || {};
-          }
-    if (event.type === "preview-context") {
-      const d = event.data || {};
-      const first = Array.isArray(d.rows) ? d.rows[0] : null;
-          }
-    if (event.type === "engine-nav-failed") {
-      handleEngineNavFailed(event.data && event.data.message);
-      return;
-    }
-    if (event.type === "engine-document-opened") {
-      handleEngineDocumentOpened();
-      return;
-    }
-    if (event.type === "bridge-ready" || event.type === "rows-updated" || event.type === "row-changed") {
-      if (event.type === "bridge-ready" || event.type === "rows-updated") settleEngineReadyWaiters();
-      const evRows = event.data && Array.isArray(event.data.rowIds) ? event.data.rowIds : [];
-            if (event.type === "bridge-ready") { if (!isEngineAuthRequired()) setConnectionState(true); freshStatusAvailable = null; }
-      if (event.type === "bridge-ready") {
-        // 引擎页重载后 bridge 的过滤状态随页面重建；旧的原生过滤标志必须作废，
-        // 否则刷新守卫会永远挡住整文档刷新。
-        filterNativeFilterAvailable = null;
-        filterNativeStatusActive = false;
-        filterNativeStatusBusy = 0;
-        filterNativeStatusHits = null;
-        filterNativeFallbackNotified = false;
-        filterNativeLastError = "";
-      }
-      if (event.type === "bridge-ready" || event.type === "rows-updated") { refreshPageMeta(); refreshTagProfile(false); }
-      if (event.type === "rows-updated" && event.data && Array.isArray(event.data.rowIds)
-          && event.data.rowIds.length) {
-        scheduleStatusForRowIds(event.data.rowIds);
-      }
-      scheduleStatusSync(250);
-      if (event.type === "rows-updated") scheduleLoadedStatusRefresh(300);
-      if (event.type === "rows-updated" || event.type === "row-changed") noteRowsUpdatedForFilter();
-      scheduleDetailSync(750);
-      engineRefreshTries = 0;
-      scheduleEngineRefresh(event.type === "bridge-ready" ? 1200 : 500);
-      return;
-    }
-    if (event.type === "filter-error") {
-      toast("memoQ 过滤失败：" + String((event.data && event.data.err) || "unknown"));
-      return;
-    }
-    if (event.type === "concordance-results") {
-      if (String(event.data && event.data.req) !== String(concordanceState.req)) return;
-      renderConcordanceResults(event.data || {});
-      return;
-    }
-    if (event.type === "concordance-error") {
-      if (String(event.data && event.data.req) !== String(concordanceState.req)) return;
-      clearTimeout(concordanceState.timer);
-      const status = document.querySelector("#concordanceStatus");
-      if (status) status.textContent = "检索失败：" + String((event.data && event.data.err) || "未知错误").slice(0, 140);
-      return;
-    }
-    if (event.type === "row-action-result") {
-      const d = event.data || {};
-      const rowNo = Number(d.rowNo);
-      const seg = segments.find((s2) => Number(s2.no) === rowNo);
-      if (!seg) return;
-      if (d.ok) {
-        const raw = String(d.mappedStatus || d.status || "").toLowerCase();
-        const mapped = d.mappedStatus
-          || (/reviewer2|proofread|r2/.test(raw) ? "reviewer2"
-            : /reviewer1|r1/.test(raw) ? "reviewer1"
-            : /confirm/.test(raw) ? "confirmed" : "edited");
-        seg.status = mapped;
-        seg._hasUnsaved = false;
-        noteFilterStatusChange(seg.no, mapped, true);
-        // 只保护很短一段时间，让随后到达的只读状态刷新收敛；不再永久钉住，
-        // 否则服务端真的回退时左栏会一直显示“已确认”。
-        pendingRowStatus.set(String(seg.key), { status: mapped, until: Date.now() + 5000 });
-        clearDraft(seg);
-        renderSegmentList();
-        if (segments[state.current] === seg) renderEditor(seg);
-        $("#statusNote").textContent = `第 ${seg.no} 段 · ${statusLabel(mapped)}`;
-        toast(`第 ${seg.no} 段 · ${statusLabel(mapped)}`);
-        setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 500);
-      } else if (d.action === "confirm" && d.pending) {
-        // The action was accepted but the native batch job is still reporting
-        // partiallyEdited. Keep the optimistic row and suppress the failure
-        // toast/status downgrade; the watchdog/status refresh will settle it.
-        const key = String(seg.key);
-        pendingRowStatus.set(key, { status: "confirmed", until: Date.now() + 30000 });
-        $("#statusNote").textContent = `第 ${seg.no} 段 · 确认处理中`;
-        toast("确认请求已受理，服务端仍在处理");
-        setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 3000);
-      } else {
-        pendingRowStatus.delete(String(seg.key));
-        renderSegmentList();
-        if (segments[state.current] === seg) renderEditor(seg);
-        $("#statusNote").textContent = `第 ${seg.no} 段 · 确认未生效`;
-        toast("确认未生效：" + String(d.err || "服务端未返回确认状态").slice(0, 100));
-        refreshVisibleStatuses().catch(() => {});
-      }
-      return;
-    }
-    if (/^term-/.test(String(event.type || ""))) { handleTermEvent(event); return; }
-    if (event.type === "segment-info") { applySegmentInfo(event.data || {}); return; }
-    if (event.type === "preview-context") {
-      const data = event.data || {};
-      if (data.ok && Array.isArray(data.rows)) applyPreviewContext(data.rows);
-      return;
-    }
+let engineEventsController = null;
+
+function getEngineEventsController() {
+  if (engineEventsController) return engineEventsController;
+  const factory = window.SerapiEngineEvents;
+  if (!factory || typeof factory.create !== "function") return null;
+  engineEventsController = factory.create({
+    document,
+    window,
+    queueRemoteContentRows,
+    handleEngineRoute,
+    setConnectionState,
+    isEngineAuthRequired,
+    settleEngineReadyWaiters,
+    getSegments: () => segments,
+    getState: () => state,
+    pendingRowStatus,
+    clearDraft,
+    renderSegmentList,
+    renderEditor,
+    refreshVisibleStatuses,
+    statusLabel,
+    $,
+    toast,
+    refreshPageMeta,
+    refreshTagProfile,
+    scheduleStatusForRowIds,
+    scheduleStatusSync,
+    scheduleLoadedStatusRefresh,
+    noteRowsUpdatedForFilter,
+    scheduleDetailSync,
+    scheduleEngineRefresh,
+    renderConcordanceResults,
+    concordanceState,
+    handleTermEvent,
+    applySegmentInfo,
+    applyPreviewContext,
+    setFreshStatusAvailable: (value) => { freshStatusAvailable = value; },
+    setEngineRefreshTries: (value) => { engineRefreshTries = value; },
+    setFilterNativeFilterAvailable: (value) => { filterNativeFilterAvailable = value; },
+    setFilterNativeStatusActive: (value) => { filterNativeStatusActive = value; },
+    setFilterNativeStatusBusy: (value) => { filterNativeStatusBusy = value; },
+    setFilterNativeStatusHits: (value) => { filterNativeStatusHits = value; },
+    setFilterNativeFallbackNotified: (value) => { filterNativeFallbackNotified = value; },
+    setFilterNativeLastError: (value) => { filterNativeLastError = value; },
   });
+  return engineEventsController;
+}
+
+function initEngineEvents() {
+  const controller = getEngineEventsController();
+  if (controller) controller.init();
 }
 
 const detailGate = window.SerapiAsyncCore.createGate();
