@@ -150,9 +150,18 @@
 | 待发版 | refactor | bridge preview_context ESM 源 | 29f13a3 | lead | E326（纯重构，115/115） |
 | 待发版 | refactor | bridge rows_api ESM 源 | aded19a | lead | E327（纯重构，115/115） |
 | 待发版 | refactor | bridge i18n ESM 源（非入口 37/37） | 4a3a8a8 | lead | E328（纯重构，115/115） |
+| 待发版 | refactor | bridge 入口 ESM 源（38/38） | 4f07be1 | lead | E329（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: bridge entry ESM（4f07be1）
+
+- 改了什么：`bridge/bridge.js` 由 IIFE 改为 `export function startBridge()` + 末尾 `startBridge()`；bridge 38/38 模块均为 ESM 源。
+- 边界：构建仍输出单经典脚本，registry 启动与 `window.__md` API 不变；`window.__md*` 兼容层尚未移除，运行时拼接仍在。
+- 守卫：`test_bridge_bundle.js`、`test_bridge_contract.js`、`test_capabilities.js`、`test_bridge_graph.py`、`syntax-contract.js`。
+- 真机：bridge 启动与页面 API 仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: bridge i18n ESM（4a3a8a8）
 
