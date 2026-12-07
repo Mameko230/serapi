@@ -95,6 +95,8 @@
 | E203 空译文退格字号 | ◐ 行首 preventDefault + target 字体 fallback；真机待验 |
 | E204 F9 写回 Tag identity | ◐ sourceTagFor name/display 回退 canonical symbol；真机待验 |
 | E205 已坏 .rxt 修复显示 | ✅ dev 第4段 pills 恢复为 `${Playername}` / `(item#1)`；写回待真机 |
+| E206 Tag canonical QA | ✅ dev 第4段 QA tags 0；lint canonical 守卫通过 |
+| E207 选区 Tag/删除光标 | ◐ pill 选中态 dev 2/2；删除光标真机待验 |
 | E133 20%/0% 筛选与圆角 | ◐ 已加筛选 z-index、muted 按钮、编辑器 clip-path/squircle；待真机确认 |
 | E135 玻璃性能 | ◐ 已移除常驻/阅读层 backdrop-filter；待 0%/20% 光标实测 |
 | E136 TM/TB 详情展开 | ◐ 已加 max-height/滚动/展开按钮/底部留白；待真机确认 |

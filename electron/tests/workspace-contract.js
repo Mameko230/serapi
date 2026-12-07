@@ -970,6 +970,17 @@ assert.ok(app.includes('function repairTargetTagIdentities')
   && app.includes('repairTargetTagIdentities(seg)')
   && app.includes('toLines(seg.tgtRuns)'),
   'target tags written as bare .rxt are repaired from source identity on render');
+assert.ok(app.includes('function canonicalTagToken') && app.includes('canonicalKey')
+  && app.includes('source: canonicalizeTagTokens(sourceTokensFromRuns(live))')
+  && app.includes('target: canonicalizeTagTokens(buildTargetTokensFromDom())'),
+  'QA compares one canonical Tag identity instead of raw source/target shapes');
+assert.ok(app.includes('markSelectionTags') && app.includes('selection-covered')
+  && css.includes('.tag-pill.selection-covered'),
+  'cross-line selections visibly mark covered Tag pills');
+assert.ok(app.includes('const startNode = range.startContainer')
+  && app.includes('Math.min(Number(range.startOffset) || 0')
+  && app.includes('original selection start'),
+  'deleting a text selection keeps the caret at the deletion start, not line head');
 assert.ok(app.includes('nextAfterReject') && app.includes('selectSegment(nextAfterReject.no, "auto-advance")'),
   'successful reject advances to the next visible segment');
 const overlayBlockStart = css.indexOf('.overlay {');

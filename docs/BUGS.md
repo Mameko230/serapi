@@ -37,6 +37,9 @@
 | 空译文退格后大字变小字 | 首行行首 Backspace 走浏览器默认，删除/拆开 `.b-target-line`，光标落入无 target 字体的根节点 | 行首也 preventDefault；target editor 增加字体 fallback；SMOKE E203 |
 | F9 确认后 Tag 变 .rxt / 左栏 mq:rxt | 写回 `sourceTagFor` 要求 raw 完全相等，F9 hydrated token 匹配失败，生成无 output 的裸 symbol | name+display 回退复用 canonical source symbol；test_newline_write_attrs；SMOKE E204 |
 | 已写坏的 .rxt 目标 Tag 无法恢复显示 | 目标 token display/attrs 为空，render 只显示 name `rxt` | `repairTargetTagIdentities` 按源 Tag name+顺序补回 display/attrs/raw；SMOKE E205 |
+| QA 同值 Tag 同时缺/多 | source/target tagType 数字/字符串、inlineTagType、attrs 形态不同，lint raw key 不等 | canonicalTagToken + canonicalKey；lint 优先 canonicalKey；SMOKE E206 |
+| 跨行选区看不出选中 Tag | `contenteditable=false` pill 不被原生选区绘制 | selectionchange 给覆盖的 pill 加 `.selection-covered`；SMOKE E207 |
+| 删除选中的几个字后光标回行首 | `deleteTargetRangePreservingLines` 固定 `setStart(startLine,0)` | 使用原 selection start text offset；SMOKE E207 |
 | QA 缺/多 Tag 总跳到第 1 行 | lint Tag 差额统一 `add('tags', 0, ...)`，未按 token 所在视觉行定位 | 按 newline 切分统计每行 Tag，新增 `side`/line；test_lint 覆盖；SMOKE E196 |
 
 ## 2026-12-04（issue #13 / #16）

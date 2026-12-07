@@ -2688,42 +2688,94 @@ function sourceTokensFromRuns(seg) {
   return tokens;
 }
 
+function canonicalTagAttributes(token) {
+  const attrs = token && token.attrs && typeof token.attrs === "object" ? token.attrs : {};
+  const raw = token && token.raw && typeof token.raw === "object" ? token.raw : {};
+  const source = attrs.attributes !== undefined ? attrs.attributes
+    : (token && token.attributes !== undefined ? token.attributes : raw.attributes);
+  const out = [];
+  if (Array.isArray(source)) {
+    for (const item of source) {
+      if (!item || typeof item !== "object") continue;
+      let value = item.value;
+      if (value && typeof value === "object") value = value.value;
+      out.push({ name: String(item.name || ""), type: item.type === undefined ? 1 : item.type,
+        value: value === undefined || value === null ? "" : String(value) });
+    }
+  } else if (source && typeof source === "object") {
+    for (const key of Object.keys(source)) {
+      const item = source[key];
+      let value = item && typeof item === "object" ? item.value : item;
+      if (value && typeof value === "object") value = value.value;
+      out.push({ name: String(key), type: item && typeof item === "object" && item.type !== undefined ? item.type : 1,
+        value: value === undefined || value === null ? "" : String(value) });
+    }
+  }
+  out.sort((a, b) => (a.name + "\u0000" + a.value).localeCompare(b.name + "\u0000" + b.value));
+  return out;
+}
+
+function canonicalTagToken(token) {
+  if (!token || token.t !== "tag") return token;
+  const attrs = token.attrs && typeof token.attrs === "object" ? token.attrs : {};
+  const raw = token.raw && typeof token.raw === "object" ? token.raw : {};
+  const name = String(attrs.name || token.name || raw.name || "");
+  const displayRaw = attrs.displayText || token.displayText || token.display || token.label
+    || raw.display || "";
+  let display = String(typeof displayRaw === "object" ? (displayRaw.text || "") : displayRaw).trim();
+  display = display.replace(/^#\S+\s+/, "").trim();
+  const rawType = attrs.type || attrs.tagType || token.tagType || token.type
+    || raw.type || raw.tagType || "";
+  const rawInline = attrs.inlineTagType !== undefined ? attrs.inlineTagType
+    : token.inlineTagType !== undefined ? token.inlineTagType : raw.inlineTagType;
+  let semanticType = /self|empty|standalone/i.test(String(rawType)) ? "inline-self-closed" : "inline-closed";
+  if (Number(rawInline) === 2) semanticType = "inline-self-closed";
+  if (Number(rawType) === 2) semanticType = "inline-self-closed";
+  const inline = semanticType === "inline-self-closed" ? 2 : 1;
+  const attributes = canonicalTagAttributes(token);
+  const output = attrs.output !== undefined ? attrs.output
+    : (raw.output !== undefined ? raw.output : token.output);
+  const next = Object.assign({}, token, {
+    name,
+    display,
+    displayText: display,
+    tagType: semanticType,
+    attrs: Object.assign({}, attrs, {
+      name, type: semanticType, tagType: semanticType,
+      inlineTagType: inline, displayText: display, attributes,
+      output: output === undefined ? attrs.output : output,
+    }),
+    raw: Object.assign({}, raw, {
+      name, type: raw.type === undefined ? 2 : raw.type,
+      tagType: raw.tagType === undefined ? (semanticType === "inline-self-closed" ? 1 : 1) : raw.tagType,
+      inlineTagType: inline, display: typeof raw.display === "object" && raw.display
+        ? Object.assign({}, raw.display, { text: display }) : { text: display },
+      attributes,
+      output: output === undefined ? raw.output : output,
+    }),
+  });
+  next.canonicalKey = "tag:" + JSON.stringify([
+    name, semanticType, display, attributes.map((item) => [item.name, item.value]),
+  ]);
+  return next;
+}
+
+function canonicalizeTagTokens(tokens) {
+  return (Array.isArray(tokens) ? tokens : []).map((token) => (
+    token && token.t === "tag" ? canonicalTagToken(token) : token
+  ));
+}
+
 function tagSignature(token) {
   if (!token) return "";
   if (token.t === "newline" || token.name === "mq:ch") return "newline:mq:ch";
-  const attrs = token.attrs && typeof token.attrs === "object" ? token.attrs : {};
-  const displayRaw = attrs.displayText || token.displayText || token.display || token.label || "";
-  const display = typeof displayRaw === "object" ? (displayRaw.text || "") : displayRaw;
-  const attrValues = {};
-  const rawAttrs = attrs.attributes || token.attributes;
-  if (Array.isArray(rawAttrs)) {
-    for (const item of rawAttrs) if (item && typeof item === "object") attrValues[String(item.name || "")] = String(item.value || "");
-  } else if (rawAttrs && typeof rawAttrs === "object") {
-    for (const key of Object.keys(rawAttrs)) {
-      const item = rawAttrs[key];
-      attrValues[key] = String(item && typeof item === "object" ? (item.value || "") : item);
-    }
-  }
-  return "sig:" + JSON.stringify({
-    name: String(attrs.name || token.name || ""),
-    type: String(attrs.type || token.tagType || token.type || ""),
-    display: String(display),
-    attributes: attrValues,
-    kind: String(token.kind || token.tagKind || ""),
-  });
+  return canonicalTagToken(token).canonicalKey;
 }
 
 async function tagVisualKey(token) {
   if (!token) return "";
-  const attrs = token.attrs && typeof token.attrs === "object" ? token.attrs : {};
-  const name = String(token.name || attrs.name || "");
-  const raw = token.display || attrs.displayText || token.label || "";
-  let display = String(typeof raw === "object" ? (raw.text || "") : raw).trim();
-  // data-label is the rendered pill text and may carry the "#1 " prefix while
-  // the source token's display/value has only the value. Compare the value.
-  display = display.replace(/^#\S+\s+/, "").trim();
-  if (!display) display = tagValueOf(token);
-  return name + "\u0000" + display;
+  const canonical = canonicalTagToken(token);
+  return String(canonical.name || "") + "\u0000" + String(canonical.display || "");
 }
 
 function insertNextTag() {
@@ -2732,8 +2784,8 @@ function insertNextTag() {
   if (!host || !seg) return;
   if (workspaceSource !== "engine-listRows") { toast("当前没有连接到 memoQ"); return; }
   const sourceTags = [];
-  for (const line of runsFor(seg, "src")) for (const run of line) if (run.t === "tag" && run.token) sourceTags.push(run.token);
-  const targetTags = buildTargetTokensFromDom().filter((token) => token.t === "tag");
+  for (const line of runsFor(seg, "src")) for (const run of line) if (run.t === "tag" && run.token) sourceTags.push(canonicalTagToken(run.token));
+  const targetTags = canonicalizeTagTokens(buildTargetTokensFromDom()).filter((token) => token.t === "tag");
   const have = {};
   const haveVisual = {};
   for (const token of targetTags) {
@@ -2880,7 +2932,19 @@ function normalizeTargetEditorRoot() {
     }
     if (child.nodeType === 3 && !String(child.nodeValue || "").trim()) {
       editor.removeChild(child);
+      continue;
     }
+    // Chrome can synthesize a root <div>/<p> or a bare text node after an
+    // empty-line Backspace/Enter. It is outside the line model and would render
+    // with the editor fallback font. Fold its children into the last target
+    // line instead of silently losing typed content.
+    const lines = targetEditorLines();
+    const host = lines[lines.length - 1];
+    if (host) {
+      if (child.nodeType === 3) host.appendChild(document.createTextNode(child.nodeValue || ""));
+      else while (child.firstChild) host.appendChild(child.firstChild);
+    }
+    editor.removeChild(child);
   }
 }
 
@@ -3817,7 +3881,7 @@ function repairTargetTagIdentities(seg) {
   const srcTags = [];
   for (const line of toLines(seg.srcRuns)) {
     for (const run of (Array.isArray(line) ? line : [])) {
-      if (run && run.t === "tag" && run.token) srcTags.push(run.token);
+      if (run && run.t === "tag" && run.token) srcTags.push(canonicalTagToken(run.token));
     }
   }
   if (!srcTags.length) return;
@@ -3854,18 +3918,18 @@ function repairTargetTagIdentities(seg) {
       const source = srcTags[match];
       used.add(match);
       const sourceDisplay = displayOf(source) || display || name;
-      token.raw = source;
-      token.attrs = {
+      const canonical = canonicalTagToken({
+        t: "tag",
         name: String(source.name || (source.attrs && source.attrs.name) || name),
-        type: String(source.tagType || (source.attrs && source.attrs.type) || "inline-closed"),
-        displayText: sourceDisplay,
-        attributes: Array.isArray(source.attrs && source.attrs.attributes)
-          ? source.attrs.attributes : (Array.isArray(source.attributes) ? source.attributes : []),
-      };
-      token.display = sourceDisplay;
-      token.displayText = sourceDisplay;
-      run.label = sourceDisplay;
-      run.name = token.attrs.name;
+        display: sourceDisplay,
+        tagType: source.tagType,
+        attrs: source.attrs,
+        raw: source.raw || source,
+      });
+      Object.assign(token, canonical);
+      run.token = token;
+      run.label = canonical.display;
+      run.name = canonical.name;
     }
   }
 }
@@ -5329,6 +5393,26 @@ function markTargetLine(rowEl) {
   state.currentLine = line;
 }
 
+function markSelectionTags() {
+  const selection = window.getSelection && window.getSelection();
+  const pills = document.querySelectorAll("#targetEditor .tag-pill");
+  if (!selection || !selection.rangeCount || selection.isCollapsed) {
+    pills.forEach((pill) => pill.classList.remove("selection-covered"));
+    return;
+  }
+  const ranges = [];
+  for (let i = 0; i < selection.rangeCount; i += 1) ranges.push(selection.getRangeAt(i));
+  pills.forEach((pill) => {
+    let covered = false;
+    for (const range of ranges) {
+      try {
+        if (range.intersectsNode(pill)) { covered = true; break; }
+      } catch (_) {}
+    }
+    pill.classList.toggle("selection-covered", covered);
+  });
+}
+
 function rememberTargetSelection() {
   const selection = window.getSelection && window.getSelection();
   if (!selection || !selection.rangeCount) return;
@@ -5342,6 +5426,7 @@ function rememberTargetSelection() {
 document.addEventListener("selectionchange", () => {
   const t0 = PERF_ON ? performance.now() : 0;
   rememberTargetSelection();
+  markSelectionTags();
   if (document.body.classList.contains("target-select-all") && !selectionCoversAllTargets()) {
     document.body.classList.remove("target-select-all");
   }
@@ -6740,8 +6825,8 @@ function scheduleLiveQaLint(seg, delay) {
       const lint = await host.lintEngine({
         rules: config.rules,
         options: config.options,
-        source: sourceTokensFromRuns(live),
-        target: buildTargetTokensFromDom(),
+        source: canonicalizeTagTokens(sourceTokensFromRuns(live)),
+        target: canonicalizeTagTokens(buildTargetTokensFromDom()),
         terms: qaTermsFromHits(),
         lineLimit: Number(projectQa.lineLimit) || 0,
         rowLimit: Number(projectQa.rowLimit) || 0,
@@ -7382,7 +7467,7 @@ function hydrateTargetTagTokens(tokens, seg) {
       attributes: Array.isArray(src.attributes) ? src.attributes : [],
     };
   }
-  return tokens;
+  return canonicalizeTagTokens(tokens);
 }
 
 function missingTagAttrs(tokens) {
@@ -11936,14 +12021,27 @@ function deleteTargetRangePreservingLines(range) {
     last.setEnd(range.endContainer, range.endOffset);
     last.deleteContents();
   }
-  // Keep a collapsed caret at the deletion point and let the normal input
-  // handler update the target token model.
+  // Keep a collapsed caret at the original selection start. Collapsing to
+  // (startLine, 0) made every same-line Backspace/Delete jump back to the line
+  // head after deleting a few selected characters.
   const sel = window.getSelection();
   const caret = document.createRange();
-  caret.setStart(startLine, 0);
+  const startNode = range.startContainer;
+  if (startNode && startLine.contains(startNode)) {
+    if (startNode.nodeType === 3) {
+      caret.setStart(startNode, Math.min(Number(range.startOffset) || 0,
+        String(startNode.nodeValue || "").length));
+    } else {
+      const children = startNode.childNodes || [];
+      caret.setStart(startNode, Math.min(Number(range.startOffset) || 0, children.length));
+    }
+  } else {
+    caret.setStart(startLine, 0);
+  }
   caret.collapse(true);
   sel.removeAllRanges();
   sel.addRange(caret);
+  savedTargetRange = caret.cloneRange();
   markTargetLine(startLine);
   editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
   return true;

@@ -13,6 +13,7 @@
 - 慢网确认保持 pending，避免“确认未生效”与状态跳动。
 - F9 忽略行尾 caret-helper BR，并按可见 Tag 去重。
 - 空译文首行退格保持 target 字号/结构；F9 写回复用 canonical source Tag symbol；已写坏的 `.rxt` 目标 Tag 按源 Tag 修复显示。
+- Tag canonical schema + 单一 QA 身份；跨行选区 Tag 显式高亮；删除选区后光标保留在起点。
 
 ## 条目
 
@@ -27,6 +28,8 @@
 | 待发版 | fix | 空译文首行退格保持 target 字号/结构 | 待提交 | lead | E203 待验 |
 | 待发版 | fix | F9 写回复用 canonical source Tag symbol | 待提交 | lead | E204 待验 |
 | 待发版 | fix | 已坏的 `.rxt` 目标 Tag 用源 Tag 身份修复显示 | 待提交 | lead | E205 待验 |
+| 待发版 | refactor | Tag canonical schema + 单一 QA 身份 | 待提交 | lead | E206 待验 |
+| 待发版 | fix | 跨行选区 Tag 显式高亮；删除选区保持光标位置 | 待提交 | lead | E207 待验 |
 
 ## 详细记录
 
@@ -78,6 +81,19 @@
 - 改了什么：`renderEditor` 前调用 `repairTargetTagIdentities`；目标 Tag 缺 attributes/display 时，按 name+顺序配对源 Tag，补回 display、attrs、raw。支持 `tgtRuns` 为扁平 token 数组或分行数组。
 - 影响：已经写成 `.rxt`/`mq:rxt` 的旧行打开后显示源值；用户下一次保存/确认会按 canonical symbol 写回，不必手动删掉重插。
 - 守卫：workspace-contract；dev 冒烟：第4段目标 pills 由 `rxt` 恢复为 `${Playername}` / `(item#1)`；SMOKE E205。
+
+### refactor: Tag canonical schema + 单一 QA 身份（待提交）
+
+- 改了什么：新增 `canonicalTagToken` / `canonicalizeTagTokens`，统一 display、tagType（数字/字符串→open/self）、inline、attributes 排序、output/raw；生成 `canonicalKey`。F9、显示修复、hydrate、QA 全部使用该身份；lint 优先使用 `canonicalKey`，不再按 raw 形状比较。
+- 影响：source/target 同一个可见 Tag 不再因为 numeric/string tagType、inlineTagType 缺失或 attrs 形态不同而同时报缺/多。
+- 影响 P0：P0-06。
+- 守卫：`tests/test_lint.js` canonicalKey；workspace-contract；dev 第4段 QA tags 从 2 条降为 0；SMOKE E206。
+
+### fix: 跨行选区 Tag 高亮与删除光标（待提交）
+
+- 改了什么：selectionchange 时给被选区覆盖的 target Tag pill 加 `.selection-covered`；删除选区后的 caret 落在原选区起点（文本 offset clamp），不再强制 `startLine,0`；根节点异常 `<div>`/裸文本折回最后 target line。
+- 影响：跨行选中含 Tag 时能看到 Tag 被选中；删除几个字后光标留在删除点，不再飞回行首。
+- 守卫：workspace-contract；dev selection 冒烟（2/2 pills covered）；SMOKE E207。
 
 ### fix: 慢网确认保持 pending（待提交）
 

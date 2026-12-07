@@ -46,6 +46,18 @@ ret = L.analyze({ source: [tag('2', 'open', 'i'), txt('x'), tag('2', 'close', 'i
 assert.strictEqual(ret.warnings.length, 2, ret.warnings);
 assert.ok(ret.warnings.every((w) => w.rule === 'tags'));
 
+// 3a) canonicalKey supplied by the workspace is the single QA identity even
+// when numeric/string tagType shapes differ between source and target.
+ret = L.analyze({
+  source: [{ t: 'tag', name: 'mq:rxt', canonicalKey: 'tag:same',
+             display: '${x}', attrs: { tagType: 1 } }],
+  target: [{ t: 'tag', name: 'mq:rxt', canonicalKey: 'tag:same',
+             display: '${x}', attrs: { tagType: 'inline-self-closed' } }],
+  rules: { tags: true },
+});
+assert.deepStrictEqual(JSON.parse(JSON.stringify(ret.warnings)), [],
+  'canonical Tag identity must suppress shape-only missing/extra warnings');
+
 // 3b) tag 数字编号不同但 name/kind/attrs 一致：不应误报
 ret = L.analyze({
   source: [{ t: 'tag', id: '1', tagKind: 'open', name: 'mq:rxt' }, txt('x')],
