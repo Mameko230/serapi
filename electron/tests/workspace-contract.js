@@ -39,8 +39,11 @@ assert.ok(app.includes('function sanitizeTargetClipboardHtml')
   && app.includes('document.addEventListener("copy"')
   && app.includes('internalTagClipboard') && app.includes('clipboardTokensFromHtml'),
   'Tag copy/paste keeps canonical tokens and a document-wide fallback');
-assert.ok(css.includes('#targetEditor .tag-pill { user-select: text;'),
-  'target Tag pills are selectable for copy');
+assert.ok(css.includes('#targetEditor .tag-pill,')
+  && css.includes('#codePane .source-text .tag-pill { user-select: text;'),
+  'target and source Tag pills are selectable for copy');
+assert.ok(app.includes('document.querySelectorAll("#codePane .tag-pill")'),
+  'source pill selection gets the same covered style');
 assert.ok(app.includes('if (event && event.isComposing) return;'),
   'target input normalization is deferred until IME composition ends');
 assert.ok(app.includes('const sourceTags = []')

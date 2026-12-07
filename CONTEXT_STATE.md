@@ -11,12 +11,14 @@
 ## 验证状态
 
 ```text
-python tests/run_all.py --full    67/67 passed
+python tests/run_all.py --full    68/68 passed
 Electron contracts                10/10 passed
 python scripts/check_arch.py      PASS（治理文件 + 6 个快速门禁）
 ```
 
 ## 当前架构事实
+
+- workspace 模块图：`electron/workspace/module-graph.json`（17 scripts），source/target Tag 剪贴板已抽到 `clipboard-core.js`。
 
 - workspace 领域核心：`tag-core`、`async-core`、`row-core`、`editor-dom-core`、`persistence-core`、`cache-core`、`error-core`、`store-core`。
 - 状态：`state`、`segments`、`hits`、hits loading/error/epoch、`qaIssues`、filter 状态由 store 接管；读取已有 selector。
@@ -37,6 +39,7 @@ python scripts/check_arch.py      PASS（治理文件 + 6 个快速门禁）
 - Tag copy 已支持 target/source pill、document 捕获和 token cache；仍待真实键盘复测。若是从 memoQ 原生编辑器跨页面复制，不在当前修复范围。
 - F9 后标点重复需要真实中文输入法复测。
 - store 写路径仍用兼容 setter，后续逐步 action 化。
+- source Tag 鼠标拖选已加 CSS/covered 样式，等待用户真机确认。
 - bridge 真正打包、workspace-contract 静态断言继续迁移、BUGS/SMOKE_RESULTS 归档未完成。
 - `legacy_api.js` / QTermService 仅作为新版术语 REST 的服务层 fallback，不是旧编辑器 DOM 适配。
 

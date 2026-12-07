@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "name": "base",
+      "modules": [
+        "autoreplace.js",
+        "filter-query.js",
+        "full-filter.js",
+        "run-lines.js"
+      ]
+    },
+    {
+      "name": "core",
+      "modules": [
+        "async-core.js",
+        "store-core.js",
+        "tag-core.js",
+        "row-core.js",
+        "editor-dom-core.js",
+        "persistence-core.js",
+        "cache-core.js",
+        "error-core.js",
+        "clipboard-core.js"
+      ]
+    },
+    {
+      "name": "domain",
+      "modules": [
+        "tag-profile.js",
+        "similar-patterns.js",
+        "similar.js"
+      ]
+    },
+    {
+      "name": "app",
+      "modules": ["app.js"]
+    }
+  ],
+  "requires": {
+    "clipboard-core.js": [],
+    "app.js": [
+      "autoreplace.js",
+      "filter-query.js",
+      "full-filter.js",
+      "run-lines.js",
+      "async-core.js",
+      "store-core.js",
+      "tag-core.js",
+      "row-core.js",
+      "editor-dom-core.js",
+      "persistence-core.js",
+      "cache-core.js",
+      "error-core.js",
+      "clipboard-core.js",
+      "tag-profile.js",
+      "similar-patterns.js",
+      "similar.js"
+    ]
+  }
+}

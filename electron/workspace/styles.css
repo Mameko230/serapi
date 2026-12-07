@@ -575,11 +575,13 @@ body.dark .line-limit.row-over { background: rgba(74, 48, 32, .72); color: #f0b2
 }
 .b-target-editor .b-target-line .tag-pill { vertical-align: middle; }
 /* Pills must be selectable or Ctrl+C can only copy the surrounding text. */
-#targetEditor .tag-pill { user-select: text; -webkit-user-select: text; }
+#targetEditor .tag-pill,
+#codePane .source-text .tag-pill { user-select: text; -webkit-user-select: text; }
 /* contenteditable=false pills are not painted by the native selection. Give
    them an explicit selected state so cross-line selections show the Tag that
    Backspace/Delete will remove. */
-.b-target-editor .tag-pill.selection-covered {
+.b-target-editor .tag-pill.selection-covered,
+#codePane .source-text .tag-pill.selection-covered {
   background: color-mix(in srgb, var(--jade) 24%, transparent);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--jade) 62%, transparent);
   border-radius: 4px;

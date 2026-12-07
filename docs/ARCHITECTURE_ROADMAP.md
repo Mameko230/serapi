@@ -13,6 +13,8 @@
 - `electron/workspace/persistence-core.js`：草稿 schema v2、v1 兼容、未来版本拒绝。
 - `electron/workspace/cache-core.js`：文档行窗口 TTL/LRU。
 - `electron/workspace/error-core.js`：统一 err/error/reason/code 形状与 retryable。
+- `electron/workspace/clipboard-core.js`：Tag 剪贴板 token/HTML 解析（source/target 通用）。
+- `electron/workspace/module-graph.json`：workspace 17 脚本顺序/依赖契约。
 - `electron/workspace/store-core.js`：可观察 store slice；`state`、`segments`、`hits`、`hitsLoading/error/epoch`、`qaIssues`、`filterHits/meta/active` 已由 store 接管。
 - `bridge/tag_identity.js`：source-Tag canonical 查找。
 - `bridge/module-graph.json`：bridge 4 组加载顺序 + 关键模块 requires 契约。

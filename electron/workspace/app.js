@@ -5305,7 +5305,7 @@ function markTargetLine(rowEl) {
 
 function markSelectionTags() {
   const selection = window.getSelection && window.getSelection();
-  const pills = document.querySelectorAll("#targetEditor .tag-pill");
+  const pills = document.querySelectorAll("#codePane .tag-pill");
   if (!selection || !selection.rangeCount || selection.isCollapsed) {
     pills.forEach((pill) => pill.classList.remove("selection-covered"));
     return;
@@ -5790,116 +5790,19 @@ function insertPlainTextAtTarget(text) {
   return true;
 }
 
-function clipboardTokensFromHtml(html) {
-  if (!html || !/data-tag-id=/i.test(String(html))) return [];
-  let doc;
-  try {
-    doc = new DOMParser().parseFromString(String(html), "text/html");
-  } catch (_) { return []; }
-  const tokens = [];
-  const pushText = (value) => {
-    if (!value) return;
-    const last = tokens[tokens.length - 1];
-    if (last && last.t === "text") last.v += value;
-    else tokens.push({ t: "text", v: value });
-  };
-  const pushBreak = () => {
-    if (tokens.length && tokens[tokens.length - 1].t !== "newline") {
-      tokens.push({ t: "newline" });
-    }
-  };
-  const walk = (node) => {
-    if (node.nodeType === 3) {
-      pushText(String(node.nodeValue || "").replace(/\u200b/g, ""));
-      return;
-    }
-    if (node.nodeType !== 1) return;
-    const tag = String(node.tagName || "").toUpperCase();
-    if (tag === "SCRIPT" || tag === "STYLE") return;
-    if (tag === "BR") { pushBreak(); return; }
-    if (node.getAttribute && node.getAttribute("data-tag-id")) {
-      const token = domTagToken(node.getAttribute("data-tag-id"));
-      if (token) tokens.push(token);
-      return;
-    }
-    for (const child of node.childNodes) walk(child);
-    if ((tag === "DIV" || tag === "P") && tokens.length) pushBreak();
-  };
-  for (const child of doc.body.childNodes) walk(child);
-  while (tokens.length && tokens[tokens.length - 1].t === "newline") tokens.pop();
-  return tokens;
-}
+const clipboardCore = window.SerapiClipboardCore.create({
+  document: window.document,
+  DOMParser: window.DOMParser,
+  resolveTag: domTagToken,
+  renderTag: (token) => renderTagPill({
+    t: "tag", label: hitTokenLabel(token), name: String(token.name || ""), token,
+  }),
+  escape: esc,
+});
 
-function sanitizeTargetClipboardHtml(html) {
-  if (!html || !/data-tag-id=/i.test(String(html))) return "";
-  let doc;
-  try {
-    doc = new DOMParser().parseFromString(String(html), "text/html");
-  } catch (_) { return ""; }
-  const out = [];
-  const pushBreak = () => { if (out[out.length - 1] !== "<br>") out.push("<br>"); };
-  const walk = (node) => {
-    if (node.nodeType === 3) {
-      out.push(esc(String(node.nodeValue || "")).replace(/\r?\n/g, "<br>"));
-      return;
-    }
-    if (node.nodeType !== 1) return;
-    const tag = String(node.tagName || "").toUpperCase();
-    if (tag === "SCRIPT" || tag === "STYLE") return;
-    if (tag === "BR") { pushBreak(); return; }
-    if (node.getAttribute && node.getAttribute("data-tag-id")) {
-      const token = domTagToken(node.getAttribute("data-tag-id"));
-      if (token) {
-        const name = String(token.name || (token.attrs && token.attrs.name) || "");
-        out.push(renderTagPill({ t: "tag", label: hitTokenLabel(token), name, token }));
-      } else {
-        out.push(esc(String(node.textContent || "")));
-      }
-      return;
-    }
-    for (const child of node.childNodes) walk(child);
-    if ((tag === "DIV" || tag === "P") && out.length) pushBreak();
-  };
-  for (const child of doc.body.childNodes) walk(child);
-  while (out[out.length - 1] === "<br>") out.pop();
-  return out.join("");
-}
-
-function clipboardTokensFromRange(range) {
-  const holder = document.createElement("div");
-  holder.appendChild(range.cloneContents());
-  const tokens = [];
-  const pushText = (value) => {
-    if (!value) return;
-    const last = tokens[tokens.length - 1];
-    if (last && last.t === "text") last.v += value;
-    else tokens.push({ t: "text", v: value });
-  };
-  const pushBreak = () => {
-    if (tokens.length && tokens[tokens.length - 1].t !== "newline") {
-      tokens.push({ t: "newline" });
-    }
-  };
-  const walk = (node) => {
-    if (node.nodeType === 3) {
-      pushText(String(node.nodeValue || "").replace(/\u200b/g, ""));
-      return;
-    }
-    if (node.nodeType !== 1) return;
-    const tag = String(node.tagName || "").toUpperCase();
-    if (tag === "BR") { pushBreak(); return; }
-    if (node.getAttribute && node.getAttribute("data-tag-id")) {
-      const token = domTagToken(node.getAttribute("data-tag-id"));
-      if (token) tokens.push(token);
-      return;
-    }
-    for (const child of node.childNodes) walk(child);
-    if ((tag === "DIV" || tag === "P") && tokens.length) pushBreak();
-  };
-  for (const child of holder.childNodes) walk(child);
-  while (tokens.length && tokens[tokens.length - 1].t === "newline") tokens.pop();
-  return tokens;
-}
+function clipboardTokensFromRange(range) { return clipboardCore.tokensFromRange(range); }
+function clipboardTokensFromHtml(html) { return clipboardCore.tokensFromHtml(html); }
+function sanitizeTargetClipboardHtml(html) { return clipboardCore.sanitizeHtml(html); }
 
 function selectedTargetContainsTag(event) {
   const sel = window.getSelection && window.getSelection();

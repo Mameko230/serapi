@@ -70,6 +70,7 @@
 | Store selector/去重 | hits/qa/filter 只读 selector；release 检查去重 | `test_filter_runtime.js`、`test_release_workflow.py` | E217 |
 | 锁定/Tag 剪贴板/IME | 锁定行只读、Tag copy/paste、composition 延后归一化 | `test_filter_runtime.js`、workspace-contract | E218 |
 | 架构治理 | ARCHITECTURE/ADR/CONTEXT_STATE/A-B-C/check-arch/CODEOWNERS | `test_governance.py`、`scripts/check_arch.py` | E219 |
+| 剪贴板/工作区图 | clipboard-core；source/target pill 可选；workspace module-graph | `test_workspace_graph.py`、workspace-contract | E220 |
 | F9 光标 | 插入 Tag 后 caret 必须在新 Tag 后 | workspace-contract；fixture 冒烟 | E182 |
 | 更新限流/下载边界 | Atom 优先、API 回退、ETag/304 缓存、镜像只下载、无断点续传 | `electron/tests/workspace-contract.js` + UPDATE_POLICY | E163 |
 
