@@ -177,6 +177,7 @@
     "lint.js",
     "terms_model.js",
     "rows_store.js",
-    "hits.js"
+    "hits.js",
+    "api_client.js"
   ]
 }

@@ -22,7 +22,7 @@ function ctx(extra) {
 // 1) base path / CSRF / XHR header
 const a = ctx();
 vm.createContext(a);
-vm.runInContext(fs.readFileSync(path.join(ROOT, 'api_client.js'), 'utf8'), a,
+vm.runInContext(readBridgeSource('api_client.js'), a,
   { filename: 'api_client.js' });
 assert.strictEqual(a.__mdApiClient.docBase(), '/memoqweb/editor/api/editor/projects/p/docs/d');
 assert.strictEqual(a.__mdApiClient.translationBase(),

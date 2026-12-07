@@ -1,14 +1,11 @@
 /* Serapi 页面 API 客户端：base path / CSRF / Bearer / JSON 请求。
  * 独立模块，便于单测；bridge.js 保留同名 fallback，旧测试仍可单独加载 bridge.js。 */
-(function () {
-  if (window.__mdApiClient) return;
-
-  function namespaceBase(ns) {
+export function namespaceBase(ns) {
     var m = /^(\/memoqweb\/editor)(\/projects\/[^/]+\/docs\/[^/]+)/.exec(location.pathname);
     return m ? (m[1] + '/api/' + ns + m[2]) : null;
   }
 
-  function headers(extra) {
+export function headers(extra) {
     var h = { 'X-Requested-With': 'XMLHttpRequest' };
     try {
       var m = /(?:^|;\s*)X-CSRF-TOKEN=([^;]+)/.exec(document.cookie || '');
@@ -26,14 +23,14 @@
     return h;
   }
 
-  function rawFetch(url, init) {
+export function rawFetch(url, init) {
     init = init || {};
     init.credentials = init.credentials || 'same-origin';
     init.headers = headers(init.headers || {});
     return fetch(url, init);
   }
 
-  function request(method, url, body, opts) {    var init = {
+export function request(method, url, body, opts) {    var init = {
       method: String(method || 'GET').toUpperCase(),
       credentials: 'same-origin',
       headers: headers((opts && opts.headers) || {}),
@@ -57,12 +54,11 @@
     });
   }
 
-  window.__mdApiClient = {
+window.__mdApiClient = {
     namespaceBase: namespaceBase,
     docBase: function () { return namespaceBase('editor'); },
     translationBase: function () { return namespaceBase('translation'); },
     headers: headers,
     fetch: rawFetch,
     request: request,
-  };
-})();
+};
