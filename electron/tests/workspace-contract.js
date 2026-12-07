@@ -22,6 +22,7 @@ const f9Insert = fs.readFileSync(path.join(root, 'workspace', 'f9-insert.js'), '
 const hitInsert = fs.readFileSync(path.join(root, 'workspace', 'hit-insert.js'), 'utf8');
 const editorInput = fs.readFileSync(path.join(root, 'workspace', 'editor-input.js'), 'utf8');
 const editorActions = fs.readFileSync(path.join(root, 'workspace', 'editor-actions.js'), 'utf8');
+const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-tour.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -466,21 +467,24 @@ assert.ok(app.includes('singleLine') && app.includes('sourceInlineHtml(s, "seg-t
   'left segment list never renders source line breaks and keeps a fixed row height');
 assert.ok(app.includes('segProgrammaticScrollUntil') && app.includes('function updateSegReturn'),
   'programmatic scroll is distinguished from user scroll and off-screen selection can be restored');
-assert.ok(html.includes('tourLayer') && app.includes('const TOUR_KEY') && html.includes('replayTour')
+assert.ok(html.includes('tourLayer') && onboardingTour.includes('const TOUR_KEY') && html.includes('replayTour')
   && main.includes('engine-document-opened') && app.includes('engine-document-opened'),
   'first-run tour has a settings replay entry and document opens auto-load the workspace');
-assert.ok(app.includes('settings.hidden = true') && app.includes('positionTour();')
+assert.ok(app.includes('getOnboardingTourController')
+  && onboardingTour.includes('function create(deps)') && onboardingTour.includes('steps: tourSteps'),
+  'onboarding tour is extracted into onboarding-tour.js with a thin app wrapper');
+assert.ok(onboardingTour.includes('settings.hidden = true') && onboardingTour.includes('positionTour();')
   && !css.includes('transition: left .18s ease'),
   'replay returns to the workspace and the spotlight positions without a slide transition');
-assert.ok(app.includes('const DETAILED_TOUR_STEPS') && app.includes('TOUR_MODE_KEY')
-  && app.includes('switchTourMode') && html.includes('id="tourSwitch"')
+assert.ok(onboardingTour.includes('const DETAILED_TOUR_STEPS') && onboardingTour.includes('TOUR_MODE_KEY')
+  && onboardingTour.includes('switchTourMode') && html.includes('id="tourSwitch"')
   && html.includes('id="tourFeatures"') && html.includes('id="tourChapter"')
-  && app.includes('const TOUR_ICONS') && css.includes('.tour-fi')
-  && (app.match(/chapter: "0[1-6] ·/g) || []).length === 14
+  && onboardingTour.includes('const TOUR_ICONS') && css.includes('.tour-fi')
+  && (onboardingTour.match(/chapter: "0[1-6] ·/g) || []).length === 14
   && css.includes('.tour-features') && css.includes('.tour-chapter')
-  && !app.includes('350ms') && !html.includes('350ms'),
+  && !onboardingTour.includes('350ms') && !html.includes('350ms'),
   'detailed onboarding is the default, switches to the four-step tour, and keeps copy free of timing trivia');
-assert.ok(app.includes('if (event.key === "Escape")') && app.includes('advanceTour(-1)'),
+assert.ok(onboardingTour.includes('if (event.key === "Escape")') && onboardingTour.includes('advanceTour(-1)'),
   'the onboarding tour closes with Escape and supports back/forward');
 assert.ok(html.includes('id="showContextCard"') && html.includes('id="showDictCard"')
   && app.includes('show_context_card') && app.includes('show_dict_card')
