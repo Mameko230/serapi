@@ -37,7 +37,12 @@ function buildBundle(appDir, i18nPayload) {
     parts.push('try {');
     parts.push(source);
     parts.push(`} catch (e) { try { console.error('[serapi:inject] ${name} ' + (e && e.message)); } catch (_) {} }`);
-    if (exportsMap[name]) parts.push(`return window[${JSON.stringify(exportsMap[name])}];`);
+    if (exportsMap[name]) {
+      const globalName = JSON.stringify(exportsMap[name]);
+      parts.push(`const __serapiModuleApi = window[${globalName}];`);
+      parts.push(`try { delete window[${globalName}]; } catch (_) {}`);
+      parts.push('return __serapiModuleApi;');
+    }
     parts.push('});');
   });
   parts.push("window.__serapiBridge.start('bridge.js');");

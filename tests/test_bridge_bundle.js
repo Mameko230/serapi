@@ -62,3 +62,10 @@ assert.strictEqual(typeof detect.detectEditor, 'function');
 assert.strictEqual(typeof detect.fingerprintHash, 'function');
 assert.strictEqual(tagIdentity.displayOf({ display: '${x}' }), '${x}');
 console.log('BRIDGE_BUNDLE_TEST: PASS');
+for (const globalName of ['__mdComments', '__mdSymbols', '__mdLint', '__mdRowsStore', '__mdFilter', 'serapiT']) {
+  assert.strictEqual(context.window[globalName], undefined,
+    'production bundle must not expose module global ' + globalName);
+}
+assert.ok(context.window.__md && context.window.__md.api,
+  'only the entry window.__md API is exposed');
+
