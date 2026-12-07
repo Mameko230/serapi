@@ -63,7 +63,10 @@
     "extraResources": [
       {
         "from": "../bridge",
-        "to": "bridge"
+        "to": "bridge",
+        "filter": [
+          "bundle.js"
+        ]
       },
       {
         "from": "vendor/serapi-sidecar",

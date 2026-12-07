@@ -17,6 +17,9 @@ for (const name of ['Cookies', 'Local State', 'Preferences', 'Login Data']) {
 if (!fs.existsSync(path.join(unpacked, 'Serapi.exe'))) {
   errors.push('missing Serapi.exe');
 }
+if (!fs.existsSync(path.join(unpacked, 'resources', 'bridge', 'bundle.js'))) {
+  errors.push('missing prebuilt bridge bundle');
+}
 if (errors.length) {
   console.error('UNSAFE PACKAGE: local user data found:', errors.join(', '));
   process.exit(1);

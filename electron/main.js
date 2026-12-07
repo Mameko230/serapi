@@ -1036,6 +1036,7 @@ function loadBridgeBundle() {
     if (!source.includes("__serapiBridge.start('bridge.js')")) throw new Error('generated bundle missing bridge start');
     return `window.__SERAPI_I18N = ${jsLiteral(payload)};\n${source}`;
   } catch (err) {
+    if (app.isPackaged) throw new Error('packaged bridge bundle missing: ' + (err && err.message));
     // Dev checkouts may not have run the build step yet; keep the runtime
     // builder as a fallback but log once so a packaging miss is visible.
     console.warn('[serapi] prebuilt bridge bundle unavailable:', err && err.message);
