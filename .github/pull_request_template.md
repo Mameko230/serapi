@@ -9,6 +9,17 @@
 
 - Closes / Refs：
 
+## 模块
+
+- Module(s)：
+- Source-of-truth module：
+- Writable modules：
+- Read-only modules：
+- 公开 API / event / 跨模块依赖变化：无 / 有（说明）
+- app.js 行数变化：0 / +N / -N（原因：）
+- [ ] 功能逻辑落在 owner module，`app.js` 只做组合根/wiring
+- [ ] 未修改 Source-of-truth module 之外的状态所有权
+
 ## 改动范围
 
 - Scope：
@@ -20,9 +31,9 @@
 
 ## 变更分级
 
-- [ ] A 类：单模块局部改动，未触碰公共模型/IPC/存储/写回语义
-- [ ] B 类：跨模块或新增依赖，未违反红线（说明两个方案和选择理由）
-- [ ] C 类：触碰 P0/canonical/IPC/存储迁移/兼容层（已写 `docs/adr/NNNN-*.md` 并获批）
+- [ ] A 类：只改一个 owner module，未改公开面/跨模块依赖，未碰公共模型/IPC/存储/写回语义，未在 `app.js` 加业务逻辑
+- [ ] B 类：跨两个及以上模块，或改公开 API/event/跨模块依赖，未违反红线（说明两个方案和选择理由）
+- [ ] C 类：触碰 P0/canonical/IPC/存储迁移/兼容层，或新增/删除模块边界、移动状态所有权（已写 `docs/adr/NNNN-*.md` 并获批）
 
 ## 变更说明
 
@@ -51,6 +62,8 @@
 ## 守卫
 
 - [ ] 新增/修改回归测试：`tests/...`
+- [ ] 模块测试文件：`tests/test_<module>.js` / `electron/tests/<module>-contract.js`
+- [ ] 跨模块功能有集成测试或明确 SMOKE 编号
 - [ ] 或已写 `docs/SMOKE.md` 冒烟编号：`N...`
 - [ ] 已在 `docs/BUGS.md` 登记（如为 bug）
 - [ ] 已在 `docs/FEATURE_GUARD_INDEX.md` 登记

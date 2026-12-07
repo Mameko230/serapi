@@ -13,15 +13,18 @@
 
 - [ ] 只读固定简报：交接文档 + `docs/UNRELEASED.md` + `docs/LIMITATIONS.md` + `docs/SMOKE.md` + `docs/BUGS.md`，按需展开，不全仓重读
 - [ ] 任务分类：A / B / C（C 类先写 ADR，等批准）
+- [ ] 先确定 owner module / Source-of-truth module；功能不默认写进 `app.js`
 - [ ] `HANDOFF.md` 当前为 2.2.1 主线，按索引取节；1.x/PyQt 历史在 `docs/archive/1.x-pyqt/`；代码在 `archive/1.x-pyqt` 分支/tag，不要从旧代码继续开发
 - [ ] 接收任务时只要三样：最小复现步骤、期望行为、实际行为（+相关日志片段，不要整份日志）
-- [ ] 读 [docs/PR_COLLABORATION.md](PR_COLLABORATION.md)：PR-only、Scope lock、最小验证
+- [ ] 读 [docs/PR_COLLABORATION.md](PR_COLLABORATION.md) 和 [docs/MODULE_GOVERNANCE.md](MODULE_GOVERNANCE.md)：PR-only、模块 owner、Scope lock、最小验证
 
 ## 1. 提交纪律（小 diff 即省 token）
 
 - [ ] **行为保持的重构**与**新功能/新 API 接线**不得混入同一提交
 - [ ] 重构提交只做搬代码，搬完即跑全量测试，绿即合入
 - [ ] 单个提交控制在可一次审完的体量；一次 session 一个主题
+- [ ] 功能改动先找 owner module；`app.js` 只做组合根/wiring，不在里面加业务逻辑
+- [ ] 跨模块改动先说明 Source-of-truth module、公开面变化和失败归属
 
 ## 2. 三层防线（质量门禁，按顺序执行）
 

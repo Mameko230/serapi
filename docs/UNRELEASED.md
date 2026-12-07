@@ -180,6 +180,7 @@
 | 待发版 | docs | 删除退役旧版 E11–E83 冒烟归档 | 待提交 | lead | 无（docs cleanup） |
 | 待发版 | fix | 更新弹窗按检查结果切换显示并清理旧状态 | 6a90add | guanwei | tests/test_update_overlay.js；SMOKE E246 |
 | 待发版 | fix | bridge readSegment 未挂载行不再返回活动行 | 89d2c1f | guanwei | electron/tests/bridge-contract.js |
+| 待发版 | docs | 模块治理规范 + PR 模板/AGENTS/协作规范模块维度 | 待提交 | lead | 无（规范） |
 
 ## 详细记录
 

@@ -28,6 +28,7 @@ REQUIRED = [
     "docs/adr/0002-workspace-store-and-gates.md",
     "docs/adr/0003-retire-legacy-editor.md",
     "docs/adr/0004-persistence-schema-versions.md",
+    "docs/MODULE_GOVERNANCE.md",
     ".github/CODEOWNERS",
     ".github/pull_request_template.md",
     "scripts/check_arch.py",

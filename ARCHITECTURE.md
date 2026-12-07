@@ -93,5 +93,6 @@ cd electron && npm test
 ## 8. 决策与协作
 
 - 关键目录由 `.github/CODEOWNERS` 保护；
+- 模块 owner、公开面、状态所有权和依赖方向见 `docs/MODULE_GOVERNANCE.md`；
 - B/C 类通过 PR，PR 模板强制填写分级、边界、依赖、ADR、守卫和检查结果；
 - 上下文压缩只恢复 `ARCHITECTURE.md`、`CONTEXT_STATE.md`、`AGENTS.md` 和相关 ADR，不依赖聊天记忆。
