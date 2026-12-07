@@ -78,8 +78,17 @@
 | 待发版 | refactor | update center 检查/弹层/下载状态抽取 | 5126613 | lead | E253（纯重构，87/87） |
 | 待发版 | refactor | personal assets core 存储/导入导出抽取 | d6e9839 | lead | E254（纯重构，88/88） |
 | 待发版 | refactor | personal asset capture 弹窗抽取 | 33cf6c5 | lead | E255（纯重构，89/89） |
+| 待发版 | refactor | personal assets panel 历史/导入导出/列表抽取 | 89f9876 | lead | E256（纯重构，90/90） |
 
 ## 详细记录
+
+### refactor: personal assets panel 抽取（89f9876）
+
+- 改了什么：资产历史、JSON 导入/导出、列表/详情渲染、面板开关移入 `electron/workspace/assets-panel.js`；`app.js` 保留 open/close/render/import/export/rememberQuery 薄包装。
+- 边界：历史 key、导入确认文案、空态 CTA、列表/详情 DOM 不变；`app.js` 12,364 → 12,174 行，scripts 36 → 37。
+- 守卫：`tests/test_assets_panel.js`、workspace contract（导入格式/空态断言迁到模块）、i18n contract 扫描新模块、`test_filter_runtime`。
+- 真机：纯前端面板重构，无新增真机项。
+
 
 ### refactor: personal asset capture 弹窗抽取（33cf6c5）
 
