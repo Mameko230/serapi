@@ -26,7 +26,7 @@ const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
 const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
-const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const targetCaret = fs.readFileSync(path.join(root, 'workspace', 'target-caret.js'), 'utf8'); const targetEdit = fs.readFileSync(path.join(root, 'workspace', 'target-edit.js'), 'utf8'); const documentSwitch = fs.readFileSync(path.join(root, 'workspace', 'document-switch.js'), 'utf8'); const workspaceSplitter = fs.readFileSync(path.join(root, 'workspace', 'workspace-splitter.js'), 'utf8'); const engineEvents = fs.readFileSync(path.join(root, 'workspace', 'engine-events.js'), 'utf8'); const uiConfigJs = fs.readFileSync(path.join(root, 'workspace', 'ui-config.js'), 'utf8'); const workspacePrefs = fs.readFileSync(path.join(root, 'workspace', 'workspace-preferences.js'), 'utf8');
+const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const targetCaret = fs.readFileSync(path.join(root, 'workspace', 'target-caret.js'), 'utf8'); const targetEdit = fs.readFileSync(path.join(root, 'workspace', 'target-edit.js'), 'utf8'); const documentSwitch = fs.readFileSync(path.join(root, 'workspace', 'document-switch.js'), 'utf8'); const workspaceSplitter = fs.readFileSync(path.join(root, 'workspace', 'workspace-splitter.js'), 'utf8'); const engineEvents = fs.readFileSync(path.join(root, 'workspace', 'engine-events.js'), 'utf8'); const uiConfigJs = fs.readFileSync(path.join(root, 'workspace', 'ui-config.js'), 'utf8'); const workspacePrefs = fs.readFileSync(path.join(root, 'workspace', 'workspace-preferences.js'), 'utf8'); const filterNative = fs.readFileSync(path.join(root, 'workspace', 'filter-native.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -349,9 +349,9 @@ assert.ok(fullFilter.includes('superseded') && fullFilter.includes('runState.seq
   'full-document filter drops stale async results with a sequence guard');
 // Full-filter wiring is exercised by tests/test_filter_runtime.js, not by a
 // source-string assertion here.
-assert.ok(app.includes('requestNativeStatusFilter') && app.includes('loadStatusFilterHits'),
+assert.ok(filterNative.includes('requestNativeStatusFilter') && app.includes('loadStatusFilterHits'),
   'status categories call the native filter and map rangesByRowIds to segment numbers');
-assert.ok(app.includes('"filterState"') && app.includes('filterNativeStatusHits'),
+assert.ok(filterNative.includes('"filterState"') && app.includes('filterNativeStatusHits'),
   'native filter results are polled through filterState and kept for local status patches');
 assert.ok(app.includes('function noteFilterStatusChange(no, status, authoritative)')
   && app.includes('authoritative === true')
@@ -369,10 +369,10 @@ assert.ok(app.includes('filterNativeStatusActive || filterNativeStatusBusy')
 assert.ok(app.includes('function loadFullStatusIndex') && app.includes('rowStatuses')
   && app.includes('FILTER_STATUS_CHUNK'),
   'fallback status scan still exists for native-unavailable cases');
-const statusLoaderStart = app.indexOf('async function loadStatusFilterHits');
-const statusLoaderEnd = app.indexOf('function evaluateDocumentFilter', statusLoaderStart);
+const statusLoaderStart = filterNative.indexOf('async function loadStatusFilterHits');
+const statusLoaderEnd = filterNative.indexOf('    return {', statusLoaderStart);
 const statusLoaderBody = statusLoaderStart >= 0 && statusLoaderEnd > statusLoaderStart
-  ? app.slice(statusLoaderStart, statusLoaderEnd) : '';
+  ? filterNative.slice(statusLoaderStart, statusLoaderEnd) : '';
 assert.ok(statusLoaderBody.includes('requestNativeStatusFilter'),
   'native status filter is the normal category path');
 assert.ok(statusLoaderBody.indexOf('requestNativeStatusFilter')

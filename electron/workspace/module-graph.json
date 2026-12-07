@@ -51,6 +51,7 @@
         "engine-events.js",
         "ui-config.js",
         "workspace-preferences.js",
+        "filter-native.js",
         "confirm-dialog.js",
         "editor-insert.js",
         "f9-insert.js",
@@ -124,6 +125,7 @@
       "engine-events.js",
       "ui-config.js",
       "workspace-preferences.js",
+      "filter-native.js",
       "confirm-dialog.js",
       "editor-insert.js",
       "f9-insert.js",
@@ -218,6 +220,9 @@
     "workspace-splitter.js": [],
     "engine-events.js": [],
     "ui-config.js": [],
-    "workspace-preferences.js": []
+    "workspace-preferences.js": [],
+    "filter-native.js": [
+      "full-filter.js"
+    ]
   }
 }

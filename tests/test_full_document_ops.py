@@ -50,6 +50,7 @@ def main():
 
     app = read("electron/workspace/app.js")
     jump_dialog = read("electron/workspace/jump-dialog.js")
+    filter_native = read("electron/workspace/filter-native.js")
     html = read("electron/workspace/index.html")
     full_filter = read("electron/workspace/full-filter.js")
     rows_api = read("bridge/rows_api.js")
@@ -116,17 +117,17 @@ def main():
         "requestNativeStatusFilter", "loadStatusFilterHits", '"filterState"',
         "filterNativeStatusHits", "function clearNativeStatusFilter",
     ):
-        assert token in app, f"app.js 缺少全文过滤接线：{token}"
+        assert token in (app + filter_native), f"app.js 缺少全文过滤接线：{token}"
     for gone in (
         "scheduleNativeFilter", "waitNativeFilterState", "loadAllFilteredRows",
         "state.filter === \"attention\"", "function syncNativeFilterInfo",
     ):
         assert gone not in app, f"app.js 不应再出现旧过滤路径：{gone}"
-    assert "filterReq" in app and '"filterState"' in app, \
+    assert "filterReq" in (app + filter_native) and '"filterState"' in (app + filter_native), \
         "状态分类必须调用原生 filterRef/filterState"
-    status_loader = app.find("async function loadStatusFilterHits")
-    status_loader_end = app.find("function evaluateDocumentFilter", status_loader)
-    status_loader_body = app[status_loader:status_loader_end] if status_loader >= 0 else ""
+    status_loader = filter_native.find("async function loadStatusFilterHits")
+    status_loader_end = filter_native.find("// 统一判定入口", status_loader)
+    status_loader_body = filter_native[status_loader:status_loader_end] if status_loader >= 0 else ""
     assert "requestNativeStatusFilter" in status_loader_body, \
         "状态分类正常路径必须是原生 filter"
     assert status_loader_body.find("requestNativeStatusFilter") < status_loader_body.find("loadFullStatusIndex"), \
