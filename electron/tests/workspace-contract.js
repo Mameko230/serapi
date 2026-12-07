@@ -26,7 +26,7 @@ const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
 const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
-const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8');
+const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -291,7 +291,7 @@ assert.ok(termHighlight.includes('termsForSide')
   && termHighlight.includes('updateRoot')
   && termHighlight.includes('pending.roots')
   && editorInput.includes('scheduleTermHighlights({ targetOnly: true, root: el, side: "tgt" })')
-  && app.includes('compositionend'),
+  && punctuationView.includes('compositionend'),
   'TB terms are side-specific and target typing updates only the edited root');
 const lintSource = fs.readFileSync(path.join(root, '..', 'bridge', 'lint.js'), 'utf8');
 assert.ok(lintSource.includes('normalizeTerm') && lintSource.includes('latinBoundary')
@@ -427,13 +427,13 @@ assert.ok(fontSettings.includes('FONT_SETTINGS_KEY') && fontSettings.includes('b
   && fontSettings.includes('function applyFontSettings') && fontSettings.includes('fontLanguageTitle')
   && html.includes('uiFontCustom') && html.includes('sourceFontCustom') && html.includes('targetFontCustom'),
   'fonts are stored by language and reused in either pane via custom-friendly selects');
-assert.ok(html.includes('punctTipToggle') && app.includes('punctTipEnabled'),
+assert.ok(html.includes('punctTipToggle') && punctuationView.includes('punctTipEnabled'),
   'punctuation conversion popup has a visibility switch');
 assert.ok(app.includes('function caretVisualLineInfo') && app.includes('visual.line < visual.total - 1')
   && app.includes('content.getClientRects()') && app.includes('lineTops'),
   'ArrowUp/Down measures the target text itself, not a grid-stretched cell height');
 assert.ok(app.includes('function ensureSegmentVisible') && app.includes('segListUserScrollAt')
-  && app.includes('revealSegmentInList') && app.includes('rect.height * 0.52'),
+  && app.includes('revealSegmentInList') && punctuationView.includes('rect.height * 0.52'),
   'selection/jump keeps the active row visible and space markers center in the text line');
 assert.ok(hitsView.includes('hit-tb') && app.includes('detail-tb'),
   'TB hits show their termbase name in the list and detail');
@@ -615,8 +615,8 @@ assert.ok(app.includes('function focusTargetLineAtX') && app.includes('caretView
   'cross-row/segment arrow navigation preserves the caret viewport x');
 assert.ok(app.includes('lineHeight * 0.55') && app.includes('tag pill and the surrounding text'),
   'tag pills and text on one visual line are not counted as separate lines');
-assert.ok(app.includes('function sameHighlightRanges') && app.includes('function updateCssHighlight')
-  && app.includes('function reconcilePunctuationOverlay') && app.includes('scheduleHighlightView'),
+assert.ok(punctuationView.includes('function sameHighlightRanges') && punctuationView.includes('function updateCssHighlight')
+  && punctuationView.includes('function reconcilePunctuationOverlay') && punctuationView.includes('scheduleHighlightView'),
   'highlight passes reuse unchanged ranges and reconcile overlay nodes');
 assert.ok(f9Insert.includes('data-f9-insert') && f9Insert.includes('range.insertNode(wrapper)')
   && f9Insert.includes('caret.setStartAfter(inserted)'),
@@ -629,8 +629,8 @@ assert.ok(punctuationCore.includes('function isSpaceChar') && punctuationCore.in
   && punctuationCore.includes('function punctKind') && punctuationCore.includes('cp >= 0xff01 && cp <= 0xff5e')
   && punctuationCore.includes('PUNCT_FULL') && punctuationCore.includes('，') && punctuationCore.includes('\\u00a0'),
   'punctuation covers CJK/ASCII long tail and NBSP, with full/half conversion');
-assert.ok(app.includes('requestAnimationFrame(syncTargetEditorLayout)')
-  && app.includes('window.addEventListener("resize"'),
+assert.ok(punctuationView.includes('requestAnimationFrame(deps.syncTargetEditorLayout)')
+  && punctuationView.includes('window.addEventListener("resize"'),
   'target overlay re-measures after resize/fullscreen');
 assert.ok(hitsCore.includes('function hitIdentity') && app.includes('restoreSelectedHit(preserveSelectedKey)')
   && hitsView.includes('function updateRows') && hitsView.includes('lastSignature'),
@@ -642,10 +642,10 @@ assert.ok(editorInsert.includes('Programmatic/clipboard insertion must not depen
   && editorInsert.includes('without any visual layer until the next render')
   && app.includes('schedulePunctuationView();'),
   'programmatic paste/insert explicitly repaints punctuation');
-assert.ok(app.includes('updateCssHighlight("quote-pair", [])')
+assert.ok(punctuationView.includes('updateCssHighlight("quote-pair", [])')
   && css.includes('::highlight(quote-pair)') && css.includes('background-color: transparent;'),
   'paired quotes are quiet by default; only unpaired/error quotes are marked');
-assert.ok(app.includes('activeSeg._detailLoading'),
+assert.ok(punctuationView.includes('activeSeg._detailLoading'),
   'provisional segment render does not paint a second highlight pass');
 assert.ok(app.includes('function deleteTargetRangePreservingLines')
   && app.includes('function restoreTargetUndo') && app.includes('targetUndoState')
@@ -898,10 +898,10 @@ assert.ok(qaFocus.includes('qa-focus-mode') && css.includes('body.qa-focus-mode 
 assert.ok(app.includes('function scheduleAmbientWork') && app.includes('requestIdleCallback')
   && app.includes('cancelAmbientWork'),
   'ambient highlights and side panels are idle work that can be cancelled on row switch');
-assert.ok(app.includes('function punctuationRect')
-  && app.includes('event.clientX < rect.left - pad'),
+assert.ok(punctuationView.includes('function punctuationRect')
+  && punctuationView.includes('event.clientX < rect.left - pad'),
   'punctuation tooltip only triggers inside the glyph box');
-assert.ok(app.includes('anchorRect.left + anchorRect.width / 2'),
+assert.ok(punctuationView.includes('anchorRect.left + anchorRect.width / 2'),
   'punctuation tooltip is positioned from the punctuation, not the mouse');
 assert.ok(app.includes('function applySegmentInfo')
   && app.includes('event.type === "segment-info"'),
@@ -1130,13 +1130,13 @@ assert.ok(css.includes('.rail > .hits-section { flex: 1 1 auto; min-height: 180p
   'long segment info is capped and collapsible without hiding TM/TB');
 assert.ok(html.includes('id="punctMode"') && html.includes('id="showSpacesToggle"'),
   'punctuation and space visualization have explicit controls');
-assert.ok(app.includes('renderPunctuationView') && app.includes('CSS.highlights'),
+assert.ok((app + punctuationView).includes('renderPunctuationView') && punctuationView.includes('CSS.highlights'),
   'punctuation is highlighted without mutating the editable DOM');
-assert.ok(app.includes('space-dot') && css.includes('#7aa7e8'),
+assert.ok(punctuationView.includes('space-dot') && css.includes('#7aa7e8'),
   'spaces use the PyQt6-style blue dot overlay');
 assert.ok(html.includes('id="perfLiteToggle"') && css.includes('body.perf-lite'),
   'low-spec users can disable blur/background without changing text');
-assert.ok(app.includes('const sameTarget =') && app.includes('scheduleHidePunctTip'),
+assert.ok(punctuationView.includes('const sameTarget =') && punctuationView.includes('scheduleHidePunctTip'),
   'punctuation popover stays still so its convert button is clickable');
 assert.ok(app.includes('host.applyWindowChrome'),
   'theme changes repaint the native caption instead of keeping the old symbol color');
