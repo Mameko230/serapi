@@ -106,8 +106,17 @@
 | 待发版 | refactor | 分栏拖拽/比例持久化抽取 | ebba0c8 | lead | E281（纯重构，108/108） |
 | 待发版 | refactor | Engine 事件路由抽取 | ce60ee8 | lead | E282（纯重构，109/109） |
 | 待发版 | refactor | 主题/UI 配置应用抽取 | 3ba0a3c | lead | E283（纯重构，110/110） |
+| 待发版 | refactor | 快捷术语/Engine 自动关闭偏好抽取 | 71d1d89 | lead | E284（纯重构，111/111） |
 
 ## 详细记录
+
+### refactor: workspace preferences 抽取（71d1d89）
+
+- 改了什么：项目级快捷术语记忆（含旧全局值一次性迁移）与 Engine 自动关闭开关移入 `electron/workspace/workspace-preferences.js`；`app.js` 保留薄包装。
+- 边界：`serapi:quickTermMemoryByProject`/`serapi:engineAutoClose` key、项目作用域和设置刷新不变；`app.js` 9,196 → 9,176 行，scripts 56 → 57。
+- 守卫：`tests/test_workspace_preferences.js`、workspace contract（快捷术语断言迁移到模块）、`test_filter_runtime`、57-script graph。
+- 真机：纯本地偏好重构，无新增真机项。
+
 
 ### refactor: ui-config 抽取（3ba0a3c）
 
