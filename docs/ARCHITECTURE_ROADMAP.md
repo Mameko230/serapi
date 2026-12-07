@@ -17,7 +17,7 @@
 - `electron/workspace/clipboard-core.js`：Tag 剪贴板 token/HTML 解析（source/target 通用）。
 - `electron/workspace/module-graph.json`：workspace 30 脚本顺序/依赖契约。
 - app 已抽视图/动作：`hits-core`、`hits-view`、`filter-view`、`qa-view`、`qa-focus`、`term-editor`、`term-highlight`、`similar-view`、`settings-view`、`confirm-dialog`、`editor-insert`、`f9-insert`、`hit-insert`、`editor-input`、`editor-actions`。
-- bridge：`registry.js` 按真实 requires 启动；`comments.js`/`tag_identity.js` 已通过 registry `exports` 导出。
+- bridge：`registry.js` 按真实 requires 启动；`comments.js`/`tag_identity.js`/`symbols.js` 已通过 registry `exports` 导出。
 - `electron/workspace/store-core.js`：可观察 store slice；`state`、`segments`、`hits`、`hitsLoading/error/epoch`、`qaIssues`、`filterHits/meta/active` 已由 store 接管。
 - `bridge/tag_identity.js`：source-Tag canonical 查找。
 - `bridge/module-graph.json`：bridge 4 组加载顺序 + 关键模块 requires 契约。
@@ -28,7 +28,7 @@
 ## 下一步（按顺序）
 
 1. **app-shell / 剩余视图**：editor action dispatch 已抽（8e3c0d8）；下一步 settings actions、update overlay、onboarding、assets、jump/filter run；目标 `app.js < 8k`。
-2. **bridge 纯模块导出**：symbols、lint、terms_model、editor_state、row_status；每个模块一个 PR。
+2. **bridge 纯模块导出**：lint、terms_model、editor_state、row_status；每个模块一个 PR。
 3. **bridge build-time bundle / ESM**：ADR-0005 已 accepted；最后移除运行时 38 模块拼接和 `window.__md*` 查找。
 4. **测试去静态化**：把 `workspace-contract` 的注释/变量名断言转成 Tag/row/editor 纯函数或 DOM 行为测试。
 5. **文档/发布收尾**：BUGS/SMOKE_RESULTS/FEATURE_GUARD_INDEX 归档；复核版本（旧编辑器退役不建议 patch）。

@@ -69,8 +69,17 @@
 | 待发版 | refactor | editor-input 输入归一化抽取（P0） | 待提交 | lead | E244 |
 | 待发版 | docs | 模块化交接快照更新（#45/#46） | 待提交 | lead | E245 |
 | 待发版 | refactor | editor action/shortcut dispatch 抽离 | 8e3c0d8 | lead | E246（纯重构，无新增真机项） |
+| 待发版 | refactor | bridge symbols 通过 registry 显式导出 | dfa0e57 | lead | E247（纯重构） |
 
 ## 详细记录
+
+### refactor: bridge symbols registry 导出（dfa0e57）
+
+- 改了什么：`symbols.js` 加入 `bridge/module-graph.json` 的 `exports`；`bridge.js` 通过 `window.__serapiBridge.require('symbols.js')` 取 API，保留无 registry 时的 `window.__mdSymbols` 回退。
+- 边界：38 个 bridge 脚本顺序不变；只改变模块获取路径，不改符号/token/写回语义。
+- 守卫：`tests/test_bridge_bundle.js`（bundle 中 require 得到 symbols）、`test_bridge_graph.py`、`test_symbols.js`、host contract。
+- 真机：纯重构，无新增真机项。
+
 
 ### refactor: editor action dispatch 抽离（8e3c0d8）
 
