@@ -8,35 +8,44 @@
       if (!base) return fail('新版文档 API 未就绪');
       var headers = deps.headers();
       headers['Content-Type'] = 'application/json';
-      // memoQ treats a quoted phrase as "these words, in this order". For the
-      // exact shortcut we send the phrase quoted and ask the API to honor
-      // quotes; the workspace also filters the returned rows literally.
-      var query = exact ? '"' + String(text).replace(/"/g, '""') + '"' : text;
-      var body = {
-        side: direction === 'target' ? 1 : 0,
-        searchText: {
-          input: query, isCaseSensitive: false, findWithAnyNumber: false,
-          useQuotes: !!exact, useWildcards: false,
-        },
-        resources: { liveDocs: null, transMemory: null },
-        oppositeSideFilter: '',
-        oppositeSideSegment: null,
-        sort: { orderBy: 'lastChangedAtDesc', groupBy: 'transMemory' },
-        metaToPin: ['resourceTypeName'],
-        tagView: 'short',
-        requestWeb: {},
-      };
-      deps.fetch(base + '/concordance', {
-        method: 'POST', credentials: 'same-origin', headers: headers,
-        body: JSON.stringify(body),
-      }).then(function (r) {
-        return r.json().then(function (j) {
-          if (r.status !== 200 || !j || !j.contextId) {
-            throw new Error((j && (j.detail || j.title)) || ('HTTP ' + r.status));
-          }
-          return String(j.contextId);
+      // memoQ's concordance search rejects literal quote characters. "Exact"
+      // is therefore expressed by useQuotes + the workspace's literal result
+      // filter, never by wrapping the query in quotes.
+      var query = String(text);
+      function createContext(useQuotes) {
+        var body = {
+          side: direction === 'target' ? 1 : 0,
+          searchText: {
+            input: query, isCaseSensitive: false, findWithAnyNumber: false,
+            useQuotes: !!useQuotes, useWildcards: false,
+          },
+          resources: { liveDocs: null, transMemory: null },
+          oppositeSideFilter: '',
+          oppositeSideSegment: null,
+          sort: { orderBy: 'lastChangedAtDesc', groupBy: 'transMemory' },
+          metaToPin: ['resourceTypeName'],
+          tagView: 'short',
+          requestWeb: {},
+        };
+        return deps.fetch(base + '/concordance', {
+          method: 'POST', credentials: 'same-origin', headers: headers,
+          body: JSON.stringify(body),
+        }).then(function (r) {
+          return r.json().then(function (j) {
+            if (r.status !== 200 || !j || !j.contextId) {
+              throw new Error((j && (j.detail || j.title)) || ('HTTP ' + r.status));
+            }
+            return String(j.contextId);
+          });
         });
-      }).then(function (contextId) {
+      }
+      var contextPromise = createContext(!!exact);
+      if (exact) {
+        // Older server builds reject useQuotes. Fall back to a normal phrase
+        // query; renderConcordanceResults still filters rows literally.
+        contextPromise = contextPromise.catch(function () { return createContext(false); });
+      }
+      contextPromise.then(function (contextId) {
         var url = base + '/concordance?' + new URLSearchParams({
           contextId: contextId, skip: '0', take: '50',
         }).toString();
