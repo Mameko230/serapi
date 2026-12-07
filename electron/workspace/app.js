@@ -4905,51 +4905,22 @@ function activeTargetText() {
   return document.querySelector("#codePane .target-text");
 }
 
-function insertTextAtTarget(text) {
-  let el = activeTargetText();
-  if (!el) return false;
-  const seg = segments[state.current];
-  if (seg && seg.locked) return false;
-  const savedEl = targetElementForRange(savedTargetRange);
-  let range = null;
-  if (savedEl && savedEl.isConnected) {
-    el = savedEl;
-    range = savedTargetRange.cloneRange();
-  }
-  const focusHost = el.closest ? el.closest(".b-target-editor") : null;
-  (focusHost || el).focus();
-  const sel = window.getSelection();
-  if (range && el.contains(range.commonAncestorContainer)) {
-    sel.removeAllRanges();
-    sel.addRange(range);
-    document.execCommand("insertText", false, text);
-    rememberTargetSelection();
-  } else if (sel && sel.rangeCount && el.contains(sel.anchorNode)) {
-    document.execCommand("insertText", false, text);
-    rememberTargetSelection();
-  } else {
-    range = document.createRange();
-    range.selectNodeContents(el);
-    range.collapse(false);
-    sel.removeAllRanges();
-    sel.addRange(range);
-    document.execCommand("insertText", false, text);
-    rememberTargetSelection();
-  }
-  if (seg) {
-    seg.tgtLines = draftLinesFromDom();
-    seg.tgt = seg.tgtLines.join(" ");
-    seg._dirty = true;
-    seg._userEdited = true;
-    seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-    saveDraftSoon(seg);
-  }
-  $("#statusNote").textContent = "草稿 · 有未保存修改";
-  $("#targetState").textContent = "草稿";
-  if (autosaveNote()) autosaveNote().textContent = "草稿保存中…";
-  schedulePunctuationView();
-  return true;
-}
+const editorInsert = window.SerapiEditorInsert.create({
+  document: window.document,
+  state,
+  getSegments: () => segments,
+  activeTargetText,
+  targetElementForRange,
+  getSavedRange: () => savedTargetRange,
+  rememberTargetSelection,
+  draftLinesFromDom,
+  saveDraftSoon,
+  $,
+  autosaveNote,
+  schedulePunctuationView,
+});
+
+function insertTextAtTarget(text) { return editorInsert.insertText(text); }
 
 function hitTagStats(hit) { return window.SerapiHitsCore.hitTagStats(hit, isNewlineTag); }
 
