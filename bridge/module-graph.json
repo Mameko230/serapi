@@ -136,6 +136,7 @@
     "lint.js": "__mdLint",
     "terms_model.js": "__mdTermsModel",
     "editor_state.js": "__mdState",
-    "row_status.js": "__mdRowStatus"
+    "row_status.js": "__mdRowStatus",
+    "editor_detect.js": "__mdDetect"
   }
 }

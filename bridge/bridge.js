@@ -9,6 +9,7 @@
   var newSymbolsApi = (window.__serapiBridge && window.__serapiBridge.require('symbols.js')) || window.__mdSymbols;
   var newTermsModelApi = (window.__serapiBridge && window.__serapiBridge.require('terms_model.js')) || window.__mdTermsModel;
   var newRowStatusApi = (window.__serapiBridge && window.__serapiBridge.require('row_status.js')) || window.__mdRowStatus;
+  function newDetectApi() { return (window.__serapiBridge && window.__serapiBridge.require('editor_detect.js')) || window.__mdDetect; }
   new QWebChannel(qt.webChannelTransport, function (channel) {
     var qt = channel.objects.mdBridge;
     window.__md.qt = qt;
@@ -150,10 +151,10 @@
     function newScrollTowardRow(rowNo) { return newNewRows().newScrollTowardRow(rowNo); }
     function newTryFocusPending() { return newNewRows().newTryFocusPending(); }
 
-    function fingerprintHash(v) { return window.__mdDetect.fingerprintHash(v); }
-    function newEditFlags(view) { return window.__mdDetect.newEditFlags(view); }
-    function newEditorVersion() { return window.__mdDetect.newEditorVersion(); }
-    function detectEditor() { return window.__mdDetect.detectEditor(); }
+    function fingerprintHash(v) { return newDetectApi().fingerprintHash(v); }
+    function newEditFlags(view) { return newDetectApi().newEditFlags(view); }
+    function newEditorVersion() { return newDetectApi().newEditorVersion(); }
+    function detectEditor() { return newDetectApi().detectEditor(); }
     var __capabilities = null;
     function newCapabilities() {
       if (!__capabilities) {

@@ -30,5 +30,8 @@ assert.strictEqual(symbols.text({ symbols: [{ type: 1, value: 20320 }] }), '你'
 const rowStatus = context.window.__serapiBridge.require('row_status.js');
 assert.strictEqual(rowStatus.fromMeta({ status: 'rejected' }, true), 'rejected');
 const tagIdentity = context.window.__serapiBridge.require('tag_identity.js');
+const detect = context.window.__serapiBridge.require('editor_detect.js');
+assert.strictEqual(typeof detect.detectEditor, 'function');
+assert.strictEqual(typeof detect.fingerprintHash, 'function');
 assert.strictEqual(tagIdentity.displayOf({ display: '${x}' }), '${x}');
 console.log('BRIDGE_BUNDLE_TEST: PASS');

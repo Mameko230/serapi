@@ -3,7 +3,7 @@
   if (window.__mdPageHelpers) return;
     var PAGE = window.__MD_PAGE_RULES || {};
 
-    function page() { return PAGE[window.__mdDetect.detectEditor()] || null; }
+    function page() { var detect = (window.__serapiBridge && window.__serapiBridge.require('editor_detect.js')) || window.__mdDetect; return PAGE[detect.detectEditor()] || null; }
     function pageGridEl() {
       var p = page();
       return (p && p.grid) ? document.querySelector(p.grid) : null;
