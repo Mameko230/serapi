@@ -9925,31 +9925,28 @@ function setFilterBusy(busy, text) {
   }
 }
 
-function renderFilterSummary() {
-  const filterIsActive = selectFilterIsActive();
-  const filterMeta = selectFilterMeta();
-  const filterHits = selectFilterHits();
-  if (filterBusy) return;
-  if (!filterIsActive || !filterMeta) { setFilterInfo(""); return; }
-  const mod = window.SerapiFullFilter;
-  const total = Number(filterMeta.total) || Number(documentRowTotal) || segments.length;
-  const parts = [];
-  let label = mod && filterMeta.category !== "all" ? mod.categoryLabel(filterMeta.category) : "";
-  // 回退必须显式：扫描结果不能冒充原生 filterSet.status 结果。
-  if (label && filterMeta.statusSource === "scan") {
-    label += filterMeta.statusFallback ? "（回退全文扫描）" : "（扫描兜底）";
-  }
-  if (label) parts.push("状态 " + label);
-  const query = String(filterMeta.query || "").trim();
-  if (query) parts.push("关键词 " + (query.length > 12 ? query.slice(0, 12) + "…" : query));
-  const condCount = Array.isArray(filterMeta.conditions) ? filterMeta.conditions.length : 0;
-  if (condCount) parts.push("条件 " + condCount);
-  parts.push("全文 " + Number(total).toLocaleString() + " 段");
-  parts.push("命中 " + filterHits.length.toLocaleString() + " 段");
-  if (filterMeta.unknownStatus) parts.push(filterMeta.unknownStatus + " 段状态未知未计入");
-  if (filterMeta.missingRows) parts.push(filterMeta.missingRows + " 段正文缺失未计入");
-  setFilterInfo(parts.join(" · "));
-}
+const filterView = window.SerapiFilterView.create({
+  document: window.document,
+  state,
+  esc,
+  fullFilter: window.SerapiFullFilter,
+  isBusy: () => filterBusy,
+  setFilterInfo,
+  documentRowTotal: () => documentRowTotal,
+  getSegments: () => segments,
+  filterActive: selectFilterIsActive,
+  filterMeta: selectFilterMeta,
+  filterHits: selectFilterHits,
+  scheduleRun: scheduleDocumentFilterRun,
+});
+
+function renderFilterSummary() { return filterView.renderSummary(); }
+function filterConditionRow(condition, index) { return filterView.conditionRow(condition, index); }
+function renderFilterConditionEditor() { return filterView.renderConditionEditor(); }
+function renderFilterChips() { return filterView.renderChips(); }
+function applyFilterConditions() { return filterView.applyConditions(); }
+function openFilterPopover() { return filterView.openPopover(); }
+function closeFilterPopover() { return filterView.closePopover(); }
 
 function filterStatusIndexFresh() {
   const cache = filterStatusIndex;
@@ -10517,82 +10514,6 @@ function toggleFilterBar() {
   // now focuses it instead of toggling a redundant header button.
   filterBar.hidden = false;
   if (filterText) { filterText.focus(); filterText.select(); }
-}
-
-function filterFieldOptions(selected) {
-  const labels = window.SerapiFilter ? window.SerapiFilter.FIELD_LABELS : {};
-  return (window.SerapiFilter ? window.SerapiFilter.FIELDS : ["source", "target", "full", "tag", "speaker"])
-    .map((field) => `<option value="${field}"${field === selected ? " selected" : ""}>${labels[field] || field}</option>`).join("");
-}
-
-function filterOpOptions(selected) {
-  const labels = window.SerapiFilter ? window.SerapiFilter.OP_LABELS : {};
-  return (window.SerapiFilter ? window.SerapiFilter.OPS : ["contains", "notContains", "regex"])
-    .map((op) => `<option value="${op}"${op === selected ? " selected" : ""}>${labels[op] || op}</option>`).join("");
-}
-
-function filterConditionRow(condition, index) {
-  const c = window.SerapiFilter ? window.SerapiFilter.normalizeCondition(condition) : condition;
-  return `<div class="filter-condition" data-index="${index}">
-    <span class="filter-condition-no">${index + 1}</span>
-    <select data-filter-field>${filterFieldOptions(c.field)}</select>
-    <select data-filter-op>${filterOpOptions(c.op)}</select>
-    <input data-filter-value value="${esc(c.value)}" placeholder="输入条件" autocomplete="off">
-    <button class="filter-condition-remove" type="button" data-filter-remove="${index}" title="删除条件">×</button>
-  </div>`;
-}
-
-function renderFilterConditionEditor() {
-  const list = document.querySelector("#filterConditionList");
-  if (!list) return;
-  list.innerHTML = state.filterConditions.map(filterConditionRow).join("");
-}
-
-function renderFilterChips() {
-  const chips = document.querySelector("#filterChips");
-  const count = document.querySelector("#filterConditionCount");
-  const advanced = document.querySelector("#filterAdvanced");
-  const conditions = state.filterConditions.filter((c) => c.value);
-  if (count) { count.textContent = String(conditions.length); count.hidden = !conditions.length; }
-  if (advanced) advanced.classList.toggle("active", conditions.length > 0);
-  if (!chips) return;
-  chips.hidden = !conditions.length;
-  if (!conditions.length) { chips.innerHTML = ""; return; }
-  chips.innerHTML = conditions.map((condition, index) => {
-    const field = window.SerapiFilter.FIELD_LABELS[condition.field] || condition.field;
-    const op = window.SerapiFilter.OP_LABELS[condition.op] || condition.op;
-    return `<button class="filter-chip" type="button" data-filter-chip="${index}" title="移除条件"><span>${index + 1}</span>${esc(field)}${esc(op)} <b>${esc(condition.value)}</b> ×</button>`;
-  }).join("");
-}
-
-function applyFilterConditions() {
-  const list = document.querySelector("#filterConditionList");
-  const next = [];
-  if (list) {
-    list.querySelectorAll(".filter-condition").forEach((row) => {
-      const field = row.querySelector("[data-filter-field]")?.value;
-      const op = row.querySelector("[data-filter-op]")?.value;
-      const value = String(row.querySelector("[data-filter-value]")?.value || "").trim();
-      if (value) next.push({ field, op, value });
-    });
-  }
-  state.filterConditions = next;
-  renderFilterChips();
-  renderFilterConditionEditor();
-  scheduleDocumentFilterRun(0, "conditions");
-}
-
-function openFilterPopover() {
-  const popover = document.querySelector("#filterPopover");
-  if (!popover) return;
-  renderFilterConditionEditor();
-  popover.hidden = false;
-  document.querySelector("#filterText")?.focus();
-}
-
-function closeFilterPopover() {
-  const popover = document.querySelector("#filterPopover");
-  if (popover) popover.hidden = true;
 }
 
 filterText?.addEventListener("input", () => {
