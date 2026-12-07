@@ -5,14 +5,14 @@
 
 - 更新时间：2026-12-07
 - 分支：`main`
-- 最近提交：`3643b4d`（#44 bridge tag_identity registry 导出）
+- 最近提交：`44409ba`（#46 editor-input 抽取）
 - 当前目标：完成 app.js / bridge 的真正模块化；**详细交接见 `docs/MODULARIZATION_HANDOFF.md`**
 - 工作分支：`refactor/workspace-modules`、`refactor/bridge-modules`（均已落后 main，继续前先 reset）
 
 ## 验证状态
 
 ```text
-python tests/run_all.py --full    83/83 passed
+python tests/run_all.py --full    84/84 passed
 Electron contracts                10/10 passed
 python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 ```
@@ -20,7 +20,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 ## 当前架构事实
 
 - workspace 模块图：`electron/workspace/module-graph.json`（31 scripts）；`app.js` 13,073 行。
-- 已抽 workspace 模块：clipboard/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert 等，完整列表见 `docs/MODULARIZATION_HANDOFF.md`。
+- 已抽 workspace 模块：clipboard/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input 等，完整列表见 `docs/MODULARIZATION_HANDOFF.md`。
 - bridge 图：38 scripts；`registry.js` 按真实 requires 启动；`comments.js`/`tag_identity.js` 已通过 registry `exports` 导出，其余 36 个仍用 `window.__md*`。
 - workspace 领域核心：`tag-core`、`async-core`、`row-core`、`editor-dom-core`、`persistence-core`、`cache-core`、`error-core`、`store-core`。
 - 状态：`state`、`segments`、`hits`、hits loading/error/epoch、`qaIssues`、filter 状态由 store 接管；读取已有 selector。
