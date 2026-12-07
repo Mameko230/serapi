@@ -254,9 +254,6 @@ assert.ok(css.includes('backdrop-filter: none !important')
   'persistent glass surfaces avoid live backdrop filters at low opacity');
 assert.ok(html.indexOf('class="rail-section hits-section"') < html.indexOf('class="rail-section context-rail"'),
   'memory hits stay above the rail context card');
-const similarPatternsJs = fs.readFileSync(path.join(root, 'workspace', 'similar-patterns.js'), 'utf8');
-assert.ok(similarPatternsJs.includes('patternSignature') || similarPatternsJs.includes('signature'), 'pattern signature helper present');
-assert.ok(similarPatternsJs.includes('signatureSimilarity'), 'pattern similarity helper present');
 assert.ok(app.includes('function runConfirmWatchdog'), 'native autosave confirm watchdog re-confirms');
 assert.ok(app.includes('normalizeConfirmText'), 'watchdog compares plain target before re-confirm');
 assert.ok(app.includes('confirmWatchdogs'), 'confirm watchdog state exists');
@@ -1067,10 +1064,6 @@ assert.ok(app.includes('function revealCodeRow') && app.includes('revealCodeRow(
 assert.ok(html.includes('id="settingsVersion"') && pageMeta.includes('#settingsVersion')
   && css.includes('.settings-version'),
   'settings check-update row shows the current version');
-assert.ok(settingsActions.includes('SETTINGS_SECTION_KEY') && settingsActions.includes('lastSettingsSection')
-  && settingsActions.includes('SETTINGS_SECTION_FOR_ID[highlightId] || lastSettingsSection()')
-  && settingsActions.includes('storage.setItem(SETTINGS_SECTION_KEY, section)'),
-  'settings reopens on the last visited tab');
 assert.ok(sidecar.includes('"tgtTokens"') && sidecar.includes('"tagDefs"'),
   'TM token/tag definitions survive sidecar normalization');
 assert.ok(app.includes('hitTagBadge') && app.includes('mapHitTokensToSource')

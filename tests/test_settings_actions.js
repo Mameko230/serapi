@@ -52,4 +52,9 @@ api.open('settingFontSize');
 assert.strictEqual(overlay.hidden, false);
 assert.deepStrictEqual(calls, ['render', 'qaInit']);
 assert.strictEqual(panels.find((p) => p.dataset.settingsPanel === 'editor').hidden, false);
+api.showSection('background');
+api.open();
+assert.strictEqual(panels.find((p) => p.dataset.settingsPanel === 'background').hidden, false,
+  'reopening settings restores the last visited section');
+assert.strictEqual(storage.getItem('serapi:lastSettingsSection'), 'background');
 console.log('SETTINGS_ACTIONS_TEST: PASS');
