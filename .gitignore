@@ -38,3 +38,4 @@ design/promo/raw/
 # Local third-party agent skills (not part of the app)
 .agents/
 .preview-layouts/
+/bridge/bundle.js

@@ -18,7 +18,7 @@ installSafeConsole();
 if (process.platform === 'win32') {
   try { app.setAppUserModelId('com.serapi.app'); } catch (_) {}
 }
-const { buildBundle } = require('./bridge-inject');
+const { buildBundle, jsLiteral } = require('./bridge-inject');
 const externalEngine = require('./external-engine');
 const netTrust = require('./net-trust');
 const { describeLoadError } = require('./engine-errors');
@@ -1029,6 +1029,20 @@ function shouldInject(url) {
   return /^https?:\/\//.test(url);
 }
 
+function loadBridgeBundle() {
+  const payload = getI18nPayload('inject');
+  try {
+    const source = fs.readFileSync(path.join(APP_DIR, 'bundle.js'), 'utf8');
+    if (!source.includes("__serapiBridge.start('bridge.js')")) throw new Error('generated bundle missing bridge start');
+    return `window.__SERAPI_I18N = ${jsLiteral(payload)};\n${source}`;
+  } catch (err) {
+    // Dev checkouts may not have run the build step yet; keep the runtime
+    // builder as a fallback but log once so a packaging miss is visible.
+    console.warn('[serapi] prebuilt bridge bundle unavailable:', err && err.message);
+    return buildBundle(APP_DIR, payload);
+  }
+}
+
 async function injectBridge(targetView) {
   const target = targetView || engine;
   if (!target || target.__serapiInjected) return;
@@ -1037,7 +1051,7 @@ async function injectBridge(targetView) {
   target.__serapiInjected = true;
   if (target === engine) engineInjected = true;
   try {
-    if (!bridgeBundle) bridgeBundle = buildBundle(APP_DIR, getI18nPayload('inject'));
+    if (!bridgeBundle) bridgeBundle = loadBridgeBundle();
     await target.webContents.executeJavaScript(bridgeBundle, true);
     console.log('[serapi] engine bridge injected');
     if (process.env.SERAPI_REAL_DIAG === '1') {

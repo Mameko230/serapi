@@ -1,0 +1,21 @@
+// Build-time bridge bundle: generated artifact is classic-parseable and complete.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { buildBundleArtifact } = require(path.join(__dirname, '..', 'electron', 'scripts', 'build-bridge-bundle.cjs'));
+
+const tmp = fs.mkdtempSync(path.join(__dirname, '.tmp-bridge-'));
+const out = path.join(tmp, 'bundle.js');
+const { source } = buildBundleArtifact(path.join(__dirname, '..', 'bridge'), out);
+assert.strictEqual(fs.readFileSync(out, 'utf8'), source);
+assert.ok(source.includes("__serapiBridge.start('bridge.js')"));
+assert.ok(!source.includes('window.__SERAPI_I18N ='), 'locale payload is prefixed by main.js, not baked in');
+new vm.Script(source, { filename: 'generated-bridge-bundle.js' });
+const context = { window: {}, console: { error() {}, warn() {} }, setTimeout, clearTimeout, setInterval, clearInterval };
+vm.createContext(context);
+vm.runInContext(source, context, { filename: 'generated-bridge-bundle.js' });
+assert.strictEqual(context.window.__serapiBridgeInjected, true);
+assert.strictEqual(typeof context.window.__serapiBridge.require('editor_detect.js').detectEditor, 'function');
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log('BRIDGE_BUILD_TEST: PASS');
