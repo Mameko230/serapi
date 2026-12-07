@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "updated": "2026-12-08",
+  "note": "High-risk module ownership map. The readable version is docs/MODULE_OWNERSHIP.md. Add modules here before changing their public surface or state ownership.",
+  "modules": [
+    {
+      "module": "filter",
+      "owner": "workspace-filter",
+      "files": [
+        "electron/workspace/filter-run.js",
+        "electron/workspace/filter-native.js",
+        "electron/workspace/filter-query.js"
+      ],
+      "public": ["create(deps)"],
+      "state": "filter conditions, native filter state, full-document filter run/cache",
+      "deps": ["store-core.js"],
+      "tests": ["tests/test_filter_run.js", "tests/test_filter_native.js", "tests/test_filter_query.js"],
+      "smoke": ["E104", "E105"],
+      "p0": false
+    },
+    {
+      "module": "hits",
+      "owner": "workspace-hits",
+      "files": [
+        "electron/workspace/hits-core.js",
+        "electron/workspace/hits-view.js"
+      ],
+      "public": ["create(deps)"],
+      "state": "hit identity/order, hits render, prefetch timing",
+      "deps": ["store-core.js", "tag-core.js"],
+      "tests": ["tests/test_hits_core.js", "tests/test_hits_view.js", "tests/test_hits.js"],
+      "smoke": ["E101"],
+      "p0": false
+    },
+    {
+      "module": "segment-detail",
+      "owner": "workspace-detail",
+      "files": ["electron/workspace/segment-detail.js"],
+      "public": ["create(deps)"],
+      "state": "segment detail/context cache and request generation",
+      "deps": ["cache-core.js", "async-core.js"],
+      "tests": ["tests/test_segment_detail.js"],
+      "smoke": ["E92", "E94"],
+      "p0": false
+    },
+    {
+      "module": "status",
+      "owner": "workspace-status",
+      "files": [
+        "electron/workspace/status-sync.js",
+        "electron/workspace/page-meta.js"
+      ],
+      "public": ["create(deps)"],
+      "state": "row status projection/refresh, page metadata",
+      "deps": ["store-core.js", "row-core.js"],
+      "tests": ["tests/test_status_filter.js", "tests/test_row_status.js"],
+      "smoke": ["E104"],
+      "p0": true
+    },
+    {
+      "module": "tag",
+      "owner": "workspace-tag",
+      "files": ["electron/workspace/tag-core.js"],
+      "public": ["canonical token helpers"],
+      "state": "canonical Tag identity and token conversion",
+      "deps": [],
+      "tests": ["tests/test_tag_core.js", "tests/test_tag_identity.js"],
+      "smoke": ["E218", "E223"],
+      "p0": true
+    },
+    {
+      "module": "target-editor",
+      "owner": "workspace-editor",
+      "files": [
+        "electron/workspace/target-edit.js",
+        "electron/workspace/target-caret.js",
+        "electron/workspace/editor-insert.js"
+      ],
+      "public": ["create(deps)"],
+      "state": "target caret/line editing and token insertion",
+      "deps": ["tag-core.js", "store-core.js"],
+      "tests": ["tests/test_target_edit.js", "tests/test_target_caret.js", "tests/test_editor_insert.js"],
+      "smoke": ["E224", "E225"],
+      "p0": true
+    },
+    {
+      "module": "update",
+      "owner": "workspace-update",
+      "files": ["electron/workspace/update-center.js"],
+      "public": ["create(deps)"],
+      "state": "update check/overlay/download progress",
+      "deps": [],
+      "tests": ["tests/test_update_center.js", "tests/test_update_overlay.js"],
+      "smoke": ["E246"],
+      "p0": false
+    },
+    {
+      "module": "bridge-read",
+      "owner": "bridge",
+      "files": [
+        "bridge/segment_api.js",
+        "bridge/row_ops.js"
+      ],
+      "public": ["readSegment", "writeSegment"],
+      "state": "mounted-view read/write and row identity guards",
+      "deps": ["bridge/registry.js"],
+      "tests": ["electron/tests/bridge-contract.js", "tests/test_direct_write.js"],
+      "smoke": ["E84"],
+      "p0": true
+    }
+  ]
+}

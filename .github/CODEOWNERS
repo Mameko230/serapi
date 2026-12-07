@@ -5,6 +5,9 @@
 /CONTEXT_STATE.md @Mameko230
 /AGENTS.md @Mameko230
 /docs/adr/ @Mameko230
+/docs/MODULE_GOVERNANCE.md @Mameko230
+/docs/MODULE_OWNERSHIP.md @Mameko230
+/docs/module-owners.json @Mameko230
 /docs/MUST_DO.md @Mameko230
 /docs/P0_GUARD_INDEX.md @Mameko230
 /electron/workspace/ @Mameko230
@@ -13,3 +16,21 @@
 /electron/preload.js @Mameko230
 /electron/sidecar.py @Mameko230
 /scripts/check_arch.py @Mameko230
+
+# High-risk module contracts. Keep the per-module review path explicit even
+# while the only GitHub review account is the repository owner.
+/electron/workspace/filter-run.js @Mameko230
+/electron/workspace/filter-native.js @Mameko230
+/electron/workspace/filter-query.js @Mameko230
+/electron/workspace/hits-core.js @Mameko230
+/electron/workspace/hits-view.js @Mameko230
+/electron/workspace/segment-detail.js @Mameko230
+/electron/workspace/status-sync.js @Mameko230
+/electron/workspace/page-meta.js @Mameko230
+/electron/workspace/tag-core.js @Mameko230
+/electron/workspace/target-edit.js @Mameko230
+/electron/workspace/target-caret.js @Mameko230
+/electron/workspace/editor-insert.js @Mameko230
+/electron/workspace/update-center.js @Mameko230
+/bridge/segment_api.js @Mameko230
+/bridge/row_ops.js @Mameko230

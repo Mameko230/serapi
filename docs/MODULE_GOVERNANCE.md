@@ -45,7 +45,7 @@ bridge 模块通过 `bridge/registry.js` 的 exports 暴露，必须遵守 regis
 
 ## 2. 模块契约
 
-每个高风险模块必须有模块契约。先落在 `docs/MODULE_OWNERSHIP.md`（模块 owner 表），成熟后再考虑机器可读字段。契约至少写：
+每个高风险模块必须有模块契约。先落在 `docs/MODULE_OWNERSHIP.md`（模块 owner 表），机器可读版本是 `docs/module-owners.json`；成熟后再考虑更多自动校验字段。契约至少写：
 
 ```text
 module:       模块名
