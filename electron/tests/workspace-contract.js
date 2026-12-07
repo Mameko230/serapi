@@ -26,7 +26,7 @@ const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
 const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
-const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8');
+const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -109,9 +109,9 @@ assert.ok(app.includes('function selectedTokensFromRoot')
   && app.includes('function mapFragmentTokensToSource')
   && app.includes('function insertTokenFragmentAtTarget')
   && hitInsert.includes('insertTokenFragmentAtTarget(mappedFragment.tokens)')
-  && app.includes('insertTokenFragmentAtTarget(mapped.tokens)')
-  && app.includes('data-conc-side="tgt"')
-  && app.includes('data-token-index='),
+  && concordanceView.includes('insertTokenFragmentAtTarget(mapped.tokens)')
+  && concordanceView.includes('data-conc-side="tgt"')
+  && concordanceView.includes('data-token-index='),
   'TM/concordance fragment insertion uses the same token path');
 assert.ok(assetsPanel.includes('showAssetImportFormat')
   && assetsPanel.includes('只能导入 Serapi 个人词库 JSON 文件')
@@ -655,10 +655,10 @@ assert.ok(app.includes('h.detail && typeof h.detail === "object"')
   && app.includes('sourceLang: projectInfo.sourceLang')
   && app.includes('h.detail'),
   'TB detail reuses hit metadata before requesting the old endpoint');
-assert.ok(app.includes('concordanceHighlightHtml') && app.includes('ci-hit') && app.includes('cd-meta-grid')
-  && app.includes('cd-file') && !app.includes('匹配 <b>'), 'concordance prioritizes editor/time/project/TM file over match rate');
+assert.ok(concordanceView.includes('concordanceHighlightHtml') && concordanceView.includes('ci-hit') && concordanceView.includes('cd-meta-grid')
+  && concordanceView.includes('cd-file') && !concordanceView.includes('匹配 <b>'), 'concordance prioritizes editor/time/project/TM file over match rate');
 assert.ok(html.includes('concordance-body') && html.includes('concordance-detail') && html.includes('concordanceDirection'), 'concordance uses the approved split results/detail layout');
-assert.ok(app.includes('concordanceTokenHtml') && app.includes('renderTagPill(run, tagRuleFor(run.token), pairInfo.get(tk), true)'), 'concordance tags reuse the editor tag rendering');
+assert.ok(concordanceView.includes('concordanceTokenHtml') && concordanceView.includes('renderTagPill(run, deps.tagRuleFor(run.token), pairInfo.get(tk), true)'), 'concordance tags reuse the editor tag rendering');
 assert.ok((app + overlayBindings).includes('openAssetCapture();') && !(app + overlayBindings).includes('else lookupCurrentWord();'), 'Ctrl+D captures a personal asset instead of dictionary lookup');
 assert.ok(!termsAdd.includes('newTermApi') && !termsAdd.includes('termContextReq = function'), 'terms_add must not shadow the working term context API');
 assert.ok(app.includes('function loadMoreSegments') && app.includes('initSegmentScrollLoader'), 'segment list loads adjacent windows near scroll edges');
@@ -1196,5 +1196,5 @@ assert.ok(assetsPanel.includes('导入第一个术语表') && assetsPanel.includ
   && assetsPanel.includes('先看看示例格式') && assetsPanel.includes('没有匹配词条')
   && qaView.includes('添加第一条检查规则') && qaView.includes('还没有启用检查规则')
   && hitsView.includes('记忆与术语读取失败') && hitsView.includes('data-hits-retry')
-  && app.includes('缩短关键词') && app.includes('切换方向') && app.includes('清空检索'),
+  && concordanceView.includes('缩短关键词') && concordanceView.includes('切换方向') && concordanceView.includes('清空检索'),
   'empty states expose their requested actions and distinguish empty from failure');

@@ -40,6 +40,7 @@
         "similar-overlay.js",
         "overlay-bindings.js",
         "home-view.js",
+        "concordance-view.js",
         "confirm-dialog.js",
         "editor-insert.js",
         "f9-insert.js",
@@ -102,6 +103,7 @@
       "similar-overlay.js",
       "overlay-bindings.js",
       "home-view.js",
+      "concordance-view.js",
       "confirm-dialog.js",
       "editor-insert.js",
       "f9-insert.js",
@@ -183,6 +185,7 @@
     "tag-rules-editor.js": [],
     "similar-overlay.js": [],
     "overlay-bindings.js": [],
-    "home-view.js": []
+    "home-view.js": [],
+    "concordance-view.js": []
   }
 }
