@@ -21,6 +21,10 @@
 | TM 设置“覆盖整段”时 TB 插入也覆盖整段 | `insertHit` 的 plain TM/TB 分支共用 `wholeInsertMode()` | TB 固定走 caret/selection 插入，只有 TM 读取整句模式；workspace-contract；SMOKE E184 |
 | 插 Tag 后确认，目标变成裸 `.rxt` | DOM tag token 只有扁平 `displayText/attributes`，bridge 只读 `attrs`，写回创建空 mq:rxt | 写前 hydrate 到 source canonical symbol；bridge sourceTagFor 兼容扁平字段；test_newline_write_attrs + SMOKE E186 |
 | 精确语词检索报 `errorInfo` | memoQ 服务端不接受精确检索参数；无法稳定支持 | 已移除精确检索入口和 Ctrl+Shift+K 文案；保留 Ctrl+K 普通检索；workspace-contract + SMOKE E188 |
+| 标点漏检 `/`、`／` 和 NBSP 空格 | 标点用短白名单；空格只识别 U+0020/U+3000；粘贴后只依赖 input 事件刷新 | 扩充 CJK/ASCII/Unicode 标点与全半角转换；NBSP 归为空格；插入后显式 schedulePunctuationView；SMOKE E189 |
+| 全屏后译文和原文叠在一起 | target editor 绝对定位，resize 只刷新标点，不重新测量 overlay | resize/onWindowState 调 syncTargetEditorLayout；SMOKE E190 |
+| TM 详情看不到 Tag/换行 | 详情 token 校验把 tag label 与纯文本比较，必然失败后回退纯文本 | 只比较 text token；通过后完整 token 渲染，换行 tag 也用 pill；SMOKE E191 |
+| 选中非默认 TM 被刷新打回第一个 | loadHitsForSegment 各路径无条件 selectedHit=0；renderHits 整栏 innerHTML | identity 恢复选中；签名跳过同内容；keyed 行复用；SMOKE E192 |
 
 ## 2026-12-04（issue #13 / #16）
 

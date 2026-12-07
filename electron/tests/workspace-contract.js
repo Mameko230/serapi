@@ -582,8 +582,23 @@ assert.ok(app.includes('data-f9-insert') && app.includes('range.insertNode(wrapp
   && app.includes('caret.setStartAfter(inserted)'),
   'F9 inserts inside the target line and places the caret after the pill');
 assert.ok(app.includes('function hitDetailTokensMatch')
-  && app.includes('hitDetailFallback(hit, "src")'),
-  'TM detail falls back to the selected hit text when token payload is stale');
+  && app.includes('hitDetailFallback(hit, "src")')
+  && app.includes('filter((token) => token && token.t === "text")'),
+  'TM detail validates text tokens and keeps tag/newline rendering');
+assert.ok(app.includes('function isSpaceChar') && app.includes('function punctReplacement')
+  && app.includes('function punctKind') && app.includes('cp >= 0xff01 && cp <= 0xff5e')
+  && app.includes('PUNCT_FULL') && app.includes('／') && app.includes('\\u00a0'),
+  'punctuation covers CJK/ASCII long tail and NBSP, with full/half conversion');
+assert.ok(app.includes('requestAnimationFrame(syncTargetEditorLayout)')
+  && app.includes('window.addEventListener("resize"'),
+  'target overlay re-measures after resize/fullscreen');
+assert.ok(app.includes('function hitIdentity') && app.includes('restoreSelectedHit(preserveSelectedKey)')
+  && app.includes('function updateHitRows') && app.includes('lastHitsRenderSignature'),
+  'TM hits preserve selection and reconcile rows without full repaint');
+assert.ok(app.includes('Programmatic/clipboard insertion must not depend')
+  && app.includes('without any visual layer until the next render')
+  && app.includes('schedulePunctuationView();'),
+  'programmatic paste/insert explicitly repaints punctuation');
 assert.ok(app.includes('updateCssHighlight("quote-pair", [])')
   && css.includes('::highlight(quote-pair)') && css.includes('background-color: transparent;'),
   'paired quotes are quiet by default; only unpaired/error quotes are marked');

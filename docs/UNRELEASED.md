@@ -29,6 +29,10 @@
 | 待发版 | fix | 正常配对引号不再显示底色 | 待提交 | lead | E185 待验 |
 | 待发版 | fix | Tag 写回前补齐 canonical source symbol | 待提交 | lead | E186 待验 |
 | 待发版 | fix | 移除精确语词检索与 Ctrl+Shift+K 文案 | 待提交 | lead | E188 待验 |
+| 待发版 | fix | 补全标点覆盖与粘贴刷新 | 待提交 | lead | E189 待验 |
+| 待发版 | fix | 全屏/窗口切换重新同步 target overlay | 待提交 | lead | E190 待验 |
+| 待发版 | fix | TM 详情保留 Tag/换行样式 | 待提交 | lead | E191 待验 |
+| 待发版 | perf | TM 刷新保留选中并做行级差异更新 | 待提交 | lead | E192 待验 |
 
 ## 详细记录
 
@@ -118,6 +122,30 @@
 - 改了什么：删除精确按钮、`concordanceState.exact`、Ctrl+Shift+K 分支、帮助面板快捷键行；bridge `concordanceReq` 不再接受 exact，服务端查询不再发送引号或 `useQuotes`。
 - 影响：Ctrl+K 普通语词检索保留；精确检索入口和相关提示全部消失。
 - 守卫：`tests/test_concordance_new.js`、`test_concordance_direction.js`、workspace-contract；SMOKE E188。
+
+### fix: 补全标点覆盖与粘贴刷新（待提交）
+
+- 改了什么：标点检测从硬编码短表扩展到 CJK/全角/半角/Unicode 长尾；CJK/ASCII 引号继续走引号系统；补 `/` `／`、CJK 括号、符号和全半角转换；NBSP 作为半角空格；粘贴/程序化插入显式刷新标点层。
+- 影响：复制含半角空格、`/` 等标点的内容后立即出现空格蓝点/标点样式，无需等下一次渲染。
+- 守卫：workspace-contract；SMOKE E189。
+
+### fix: 全屏/窗口切换重新同步 target overlay（待提交）
+
+- 改了什么：`resize` 和 `onWindowState` 触发 `syncTargetEditorLayout()`，重新测量 target editor 与行号层。
+- 影响：全屏/还原后译文列不再和原文列叠在一起。
+- 守卫：fixture resize 实测 overlay left/width 与 target gap 一致；SMOKE E190。
+
+### fix: TM 详情保留 Tag/换行样式（待提交）
+
+- 改了什么：`hitDetailTokensMatch` 只比较 text token 与命中 display；通过后使用完整 token 渲染；换行 Tag 也渲染成 Tag pill。
+- 影响：TM 详情和 Ctrl+K 一样能看到 Tag/换行样式，不再回退成纯文本。
+- 守卫：fixture TM token 渲染实测 tag-pill；SMOKE E191。
+
+### perf: TM 刷新保留选中并做行级差异更新（待提交）
+
+- 改了什么：命中增加稳定 identity；刷新前后恢复选中；`renderHits` 只在签名变化时提交，复用行节点，保留滚动/焦点；有旧数据时前台刷新不再先清空显示 loading。
+- 影响：选中非默认 TM 后不会被后台刷新打回第一条；20s 自动刷新内容不变时无视觉重建。
+- 守卫：fixture 选中第 2 条后后台 force 刷新仍选中第 2 条，首节点复用；workspace-contract；SMOKE E192。
 
 ## 贡献者填写模板
 
