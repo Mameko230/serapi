@@ -73,6 +73,7 @@
 | 剪贴板/工作区图 | clipboard-core；source/target pill 可选；workspace module-graph | `test_workspace_graph.py`、workspace-contract | E220 |
 | Bridge graph | 全量 bridge requires + hits 顺序 | `test_bridge_graph.py`、packaging | E221 |
 | Hits core | hit identity/排序/Tag 统计纯模块 | `test_hits_core.js`、workspace graph | E222 |
+| Bridge bundle ADR | 三阶段 bundle/ESM 方案 | `test_governance.py`、check_arch | E224 |
 | F9 光标 | 插入 Tag 后 caret 必须在新 Tag 后 | workspace-contract；fixture 冒烟 | E182 |
 | 更新限流/下载边界 | Atom 优先、API 回退、ETag/304 缓存、镜像只下载、无断点续传 | `electron/tests/workspace-contract.js` + UPDATE_POLICY | E163 |
 

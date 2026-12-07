@@ -46,6 +46,7 @@
 | 待发版 | refactor | clipboard-core 抽取；source Tag 鼠标选区修复 | 待提交 | lead | E220 |
 | 待发版 | refactor | bridge manifest 全量依赖/顺序校验 | 待提交 | lead | E221 |
 | 待发版 | refactor | hits-core 抽取（hit identity/stats） | 待提交 | lead | E222 |
+| 待发版 | docs | ADR-0005 bridge bundle 方案 | 待提交 | lead | E224 |
 
 ## 详细记录
 
@@ -206,6 +207,11 @@
 - 改了什么：把 `visibleHits`、`hitIdentity`、`hitDomKey`、`hitTagStats`、`hitTokenLabel` 抽到 `electron/workspace/hits-core.js`；app 保留 wrapper；workspace module graph 18 scripts。
 - 影响：hits 排序/identity/Tag 统计可独立测试；app.js 14,342 → 14,303 行。
 - 守卫：`tests/test_hits_core.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
+### docs: ADR-0005 bridge bundle 方案（待提交）
+
+- 改了什么：新增 `docs/adr/0005-bridge-bundling.md`（proposed），记录 bridge 从 38 脚本 → 单 IIFE bundle → ESM 的三阶段、构建/测试/回滚边界。
+- 影响：无运行时改动；后续 bridge 打包需要先批准本 ADR。
+- 守卫：`tests/test_governance.py`（ADR 状态/owner/guards）、check_arch。
 - 备注：这是流程/治理改动，属于 B 类；未改运行时数据模型、IPC 或存储。
 
 ### fix: 慢网确认保持 pending（待提交）
