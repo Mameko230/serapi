@@ -939,6 +939,21 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 4. `punct-strong` 下也不恢复正常引号底色；
 5. 守卫：workspace-contract；结果记录 E185。
 
+## E204 F9 写回 canonical Tag（2026-12-07，待真机）
+
+1. 第 4 段用 F9 插入 `${Playername}` / `(item#1)` 后确认；
+2. 左栏仍显示 Tag 值，不出现 `mq:rxt`；
+3. 译文框仍显示 Pill，不出现 `.rxt`；
+4. 刷新文档后 Tag 身份/属性仍一致；
+5. 守卫：`tests/test_newline_write_attrs.js`、workspace-contract；结果记录 E204。
+
+## E203 空译文退格字号（2026-12-07，待真机）
+
+1. 清空译文第一行，在空行行首再按 Backspace：光标不缩小、不丢行；
+2. 随后输入文字仍为正常 target 字号；
+3. 第二行空行退格仍按合并上一行处理；
+4. 守卫：workspace-contract；结果记录 E203。
+
 ## E202 F9 分行/重复 Tag（2026-12-07，待真机）
 
 1. 删除第二行 Tag 后按 F9：不重复插入同形 #1，插入缺失的另一个 Tag；

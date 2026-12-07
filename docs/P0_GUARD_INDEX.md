@@ -16,7 +16,7 @@
 | P0-03 | 不丢译文：切段/滚动/刷新/重启后已保存内容仍在 | `tests/test_save_flow.py`；`tests/test_segment_sync.py`；SMOKE E55/E65 | 真实长文档保存后刷新/切文档回读 | 🧪 |
 | P0-04 | 确认不错行：写回和确认使用同一 rowId | `tests/test_row_actions.py`；`electron/tests/workspace-contract.js`；row_ops 接受并校验显式 rowId | SMOKE E68/E87；确认后服务器状态回读 | 🧪 |
 | P0-05 | 不无意改状态：无编辑时已确认行保持已确认 | `tests/test_row_status.py`；`tests/test_status_bridge.js`；`tests/test_row_statuses_api.js`；workspace contract 无修改不写回 + 不永久 pin + rowIds/双源校验断言；`tests/test_similar.js`（相似句只进本地草稿，不自动保存） | SMOKE E57/E71/E80/E88；自动跳转/Engine 直接编辑后检查状态 | 🧪 |
-| P0-06 | 换行 Tag 不丢/不多：对齐行不产生尾部 Tag；编号与源 tag 一致 | `tests/test_newline_runs.js`；`tests/test_newline_tags.py`；`tests/test_newline_write_attrs.js`（view 节点 + PUT symbol 都带源 output）；`tests/test_sidecar_hit_tokens.py`（TM Tag 保留） | SMOKE E56/E72/E82；真实多换行 Tag/TM 插入对比 | 🧪 |
+| P0-06 | 换行 Tag 不丢/不多：对齐行不产生尾部 Tag；编号与源 tag 一致 | `tests/test_newline_runs.js`；`tests/test_newline_tags.py`；`tests/test_newline_write_attrs.js`（view 节点 + PUT symbol 都带源 output；F9 hydrated token 回退 canonical symbol）；`tests/test_sidecar_hit_tokens.py`（TM Tag 保留） | SMOKE E56/E72/E82；真实多换行 Tag/TM 插入对比 | 🧪 |
 | P0-07 | 不绕过权限：只读/锁定/跟踪修改/WritePolicy 必须拒绝 | `tests/test_write_policy.py`；`tests/test_save_flow.py` | 真实只读/锁定/跟踪修改文档冒烟 | 🧪 |
 | P0-08 | 不泄露隐私：真实 URL/GUID/项目名/正文不进提交、日志、截图、fixture | `tests/test_api_fixtures.py` 的 synthetic/URL/GUID 检查；`tests/test_process_guards.py` 账本守卫 | 提交前人工脱敏检查；截图/日志抽查 | 🧪 |
 | P0-09 | 失败不破坏内容：写回/确认失败不清空本地编辑 | `tests/test_save_flow.py`；`tests/test_incremental_sync.py`；workspace-contract（Tag attrs 预检/分阶段失败文案） | 真实写回失败后切段再回来，内容仍在；E168 | 🧪 |

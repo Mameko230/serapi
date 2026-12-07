@@ -34,6 +34,8 @@
 | 慢网确认未生效/状态跳动 | bridge 仅轮询4.8s，partiallyEdited 被判失败；UI 清 pending 后刷新降级，watchdog 又重复确认 | 轮询约16s + pending 结果 + watchdog pending 守卫；SMOKE E201 |
 | F9 后切段多出第三行 | `targetLineTokens` 把 Chrome 行尾 caret-helper `<br>` 计入 newline，draft tokens 多一条换行 | 忽略行尾 BR；SMOKE E202 |
 | F9 插入重复 Tag | F9 只按 exact signature 统计已有 Tag；TM/旧写回剥掉 attrs 后同形 Tag 被当成缺失 | 增加 name+display 视觉匹配；SMOKE E202 |
+| 空译文退格后大字变小字 | 首行行首 Backspace 走浏览器默认，删除/拆开 `.b-target-line`，光标落入无 target 字体的根节点 | 行首也 preventDefault；target editor 增加字体 fallback；SMOKE E203 |
+| F9 确认后 Tag 变 .rxt / 左栏 mq:rxt | 写回 `sourceTagFor` 要求 raw 完全相等，F9 hydrated token 匹配失败，生成无 output 的裸 symbol | name+display 回退复用 canonical source symbol；test_newline_write_attrs；SMOKE E204 |
 | QA 缺/多 Tag 总跳到第 1 行 | lint Tag 差额统一 `add('tags', 0, ...)`，未按 token 所在视觉行定位 | 按 newline 切分统计每行 Tag，新增 `side`/line；test_lint 覆盖；SMOKE E196 |
 
 ## 2026-12-04（issue #13 / #16）

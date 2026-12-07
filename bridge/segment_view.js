@@ -118,16 +118,30 @@
         var display = attrs.displayText || token.displayText || token.display || token.label;
         if (display && typeof display === 'object') display = display.text;
         var raw = token.raw;
+        var fallbackIndex = -1;
         for (var si = 0; si < (sourceTags || []).length; si++) {
           if (sourceUsed[si]) continue;
           var st = sourceTags[si] || {};
-          if (String(st.name || '') === name && String(st.type) === '2') {
-            var sourceDisplay = st.display && typeof st.display === 'object' ? st.display.text : st.display;
-            if (raw && JSON.stringify(st) !== JSON.stringify(raw)) continue;
-            if (!raw && display && sourceDisplay && String(sourceDisplay) !== String(display)) continue;
+          if (String(st.name || '') !== name || String(st.type) !== '2') continue;
+          var sourceDisplay = st.display && typeof st.display === 'object' ? st.display.text : st.display;
+          if (raw && JSON.stringify(st) === JSON.stringify(raw)) {
             sourceUsed[si] = true;
             return st;
           }
+          // F9/TM can hydrate a tag from DOM with a slightly different raw
+          // shape. Match its visible value and still reuse the source symbol:
+          // otherwise the PUT writes a bare .rxt with no output/NumID and
+          // memoQ renders the row as ".rxt" after confirm.
+          if (fallbackIndex < 0 && display && sourceDisplay
+              && String(sourceDisplay) === String(display)) {
+            fallbackIndex = si;
+          } else if (fallbackIndex < 0 && !display) {
+            fallbackIndex = si;
+          }
+        }
+        if (fallbackIndex >= 0) {
+          sourceUsed[fallbackIndex] = true;
+          return sourceTags[fallbackIndex];
         }
         return null;
       }

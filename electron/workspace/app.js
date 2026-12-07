@@ -11925,7 +11925,14 @@ document.addEventListener("keydown", (event) => {
   if (event.key !== "Backspace" || !sel.isCollapsed) return;
   if (caretTextOffset(target) !== 0) return;
   const row = target.closest("#codePane .code-row") || target.closest(".b-target-line");
-  if (!row || Number(row.dataset.line) <= 0) return;
+  // At the start of the first target row there is nothing to merge. Letting the
+  // browser perform its default Backspace can delete/split the .b-target-line
+  // block and leave the caret in a bare root <div>, which then inherits the
+  // small UI font. Keep the editable line structure intact.
+  if (!row || Number(row.dataset.line) <= 0) {
+    event.preventDefault();
+    return;
+  }
   event.preventDefault();
   mergeTargetLineIntoPrevious(target);
 }, true);

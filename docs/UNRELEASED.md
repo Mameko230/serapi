@@ -12,6 +12,7 @@
 - 段列表移动时减少高亮二次绘制。
 - 慢网确认保持 pending，避免“确认未生效”与状态跳动。
 - F9 忽略行尾 caret-helper BR，并按可见 Tag 去重。
+- 空译文首行退格保持 target 字号/结构；F9 写回复用 canonical source Tag symbol。
 
 ## 条目
 
@@ -23,6 +24,8 @@
 | 待发版 | fix | 段列表移动时减少高亮二次绘制 | 待提交 | lead | E200 待验 |
 | 待发版 | fix | 慢网确认保持 pending，避免确认未生效/状态跳动 | 待提交 | lead | E201 待验 |
 | 待发版 | fix | F9 忽略 caret-helper BR，并按可见 Tag 去重 | 待提交 | lead | E202 待验 |
+| 待发版 | fix | 空译文首行退格保持 target 字号/结构 | 待提交 | lead | E203 待验 |
+| 待发版 | fix | F9 写回复用 canonical source Tag symbol | 待提交 | lead | E204 待验 |
 
 ## 详细记录
 
@@ -55,6 +58,19 @@
 - 影响：Enter 分行后 F9/切段回来不再多出第三行；TM 插入/旧写回剥掉 attrs 时，F9 不会把已有 #1 Tag 再插一遍。
 - 影响 P0：P0-06（Tag 不丢不多）；仍以真机复现为准。
 - 守卫：workspace-contract（trailingCaretBr/tagVisualKey）；SMOKE E202，待真机复现验证。
+
+### fix: 空译文首行退格保持 target 字号/结构（待提交）
+
+- 改了什么：Backspace 在 target 行首时，行号0 也 preventDefault，不再让浏览器删除/拆开 `.b-target-line`；`.b-target-editor` 增加 target 字体 fallback，异常根节点也不会显示成 UI 小字。
+- 影响：空译文栏再按退格不再把光标/后续输入缩成小字；首行结构保持不变。
+- 守卫：workspace-contract；SMOKE E203。
+
+### fix: F9 写回复用 canonical source Tag symbol（待提交）
+
+- 改了什么：`newTokenSymbols.sourceTagFor` 在 raw 不完全相同、或 token 没有 raw 时，按 name+display 回退匹配 sourceTags，复用原始 symbol 的 output/NumID/attributes；不再生成裸 `.rxt`。
+- 影响：F9 插入后确认/写回，memoQ 仍显示 `${Playername}` 等源 Tag 身份，左栏不出现 `mq:rxt`、译文框不出现 `.rxt`。
+- 影响 P0：P0-06。
+- 守卫：`tests/test_newline_write_attrs.js`（hydrated F9 token）；workspace-contract；SMOKE E204。
 
 ### fix: 慢网确认保持 pending（待提交）
 
