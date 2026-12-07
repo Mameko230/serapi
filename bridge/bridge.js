@@ -108,7 +108,7 @@
     function newApiNamespace() { return newRowsRuntime().newApiNamespace.apply(null, arguments); }
     function newRowIdFor() { return newRowsRuntime().newRowIdFor.apply(null, arguments); }
     function newRowIdForWrite() { return newRowsRuntime().newRowIdForWrite.apply(null, arguments); }
-    function newFetchRowForWrite(rowId) { return window.__mdRowFetch ? window.__mdRowFetch.fetchRow(rowId, { docBase: newDocApiBase, headers: newApiHeaders, rowEntry: newRowApiEntry }) : null; }
+    function newFetchRowForWrite(rowId) { var rowFetch = (window.__serapiBridge && window.__serapiBridge.require('row_fetch.js')) || window.__mdRowFetch; return rowFetch ? rowFetch.fetchRow(rowId, { docBase: newDocApiBase, headers: newApiHeaders, rowEntry: newRowApiEntry }) : null; }
 
     function newApiFetch() { return newRowsRuntime().newApiFetch.apply(null, arguments); }
     function newApiHeaders() { return newRowsRuntime().newApiHeaders.apply(null, arguments); }

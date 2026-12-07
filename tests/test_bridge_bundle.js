@@ -31,6 +31,8 @@ const rowStatus = context.window.__serapiBridge.require('row_status.js');
 assert.strictEqual(rowStatus.fromMeta({ status: 'rejected' }, true), 'rejected');
 const tagIdentity = context.window.__serapiBridge.require('tag_identity.js');
 const detect = context.window.__serapiBridge.require('editor_detect.js');
+const rowFetch = context.window.__serapiBridge.require('row_fetch.js');
+assert.strictEqual(typeof rowFetch.fetchRow, 'function');
 assert.strictEqual(typeof detect.detectEditor, 'function');
 assert.strictEqual(typeof detect.fingerprintHash, 'function');
 assert.strictEqual(tagIdentity.displayOf({ display: '${x}' }), '${x}');
