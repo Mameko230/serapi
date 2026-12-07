@@ -15,6 +15,8 @@
     const $ = deps.$;
     const autosaveNote = deps.autosaveNote;
     const schedulePunctuationView = deps.schedulePunctuationView;
+    const tokensToRuns = deps.tokensToRuns;
+    const buildTargetTokensFromDom = deps.buildTargetTokensFromDom;
 
     function insertText(text) {
       let el = activeTargetText();
@@ -62,7 +64,73 @@
       return true;
     }
 
-    return { insertText };
+function insertHtmlAtTarget(html) {
+  let el = activeTargetText();
+  if (!el) return false;
+  const seg = getSegments()[state.current];
+  if (seg && seg.locked) return false;
+  const savedEl = targetElementForRange(savedTargetRange);
+  let range = null;
+  if (savedEl && savedEl.isConnected) {
+    el = savedEl;
+    range = savedTargetRange.cloneRange();
+  }
+  const focusHost = el.closest ? el.closest(".b-target-editor") : null;
+  const editor = focusHost || document.querySelector("#codePane #targetEditor");
+  (editor || el).focus();
+  const sel = window.getSelection();
+  if (!range || !el.contains(range.commonAncestorContainer)) {
+    if (sel && sel.rangeCount && el.contains(sel.anchorNode)) {
+      range = sel.getRangeAt(0);
+    } else {
+      range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+    }
+  }
+  if (editor && range.commonAncestorContainer === editor) {
+    const lines = editor.querySelectorAll(".b-target-line");
+    const hostLine = lines[lines.length - 1];
+    if (hostLine) {
+      range = document.createRange();
+      range.selectNodeContents(hostLine);
+      range.collapse(false);
+    }
+  }
+  const template = document.createElement("template");
+  template.innerHTML = String(html || "");
+  const fragment = template.content;
+  const last = fragment.lastChild;
+  range.deleteContents();
+  range.insertNode(fragment);
+  if (last) {
+    const caret = document.createRange();
+    caret.setStartAfter(last);
+    caret.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(caret);
+  }
+  rememberTargetSelection();
+  if (seg) {
+    seg.tgtRuns = tokensToRuns(buildTargetTokensFromDom());
+    seg.tgtLines = draftLinesFromDom();
+    seg.tgt = seg.tgtLines.join(" ");
+    seg._dirty = true;
+    seg._userEdited = true;
+    seg._localEditSeq = (seg._localEditSeq || 0) + 1;
+    saveDraftSoon(seg);
+  }
+  // Programmatic/clipboard insertion must not depend on a browser-generated
+  // input event; otherwise pasted punctuation and spaces can enter the DOM
+  // without any visual layer until the next render.
+  $("#statusNote").textContent = "草稿 · 有未保存修改";
+  $("#targetState").textContent = "草稿";
+  if (autosaveNote()) autosaveNote().textContent = "草稿保存中…";
+  schedulePunctuationView();
+  return true;
+}
+
+    return { insertText, insertHtml: insertHtmlAtTarget };
   }
 
   window.SerapiEditorInsert = { create };
