@@ -963,8 +963,8 @@ assert.ok(app.includes('trailingCaretBr') && app.includes('phantom third line')
   'F9 ignores caret-helper BRs and does not duplicate visually present tags');
 assert.ok(app.includes('bare root <div>') && app.includes('Number(row.dataset.line) <= 0')
   && css.includes('font-size: var(--editor-fs, 16px)')
-  && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'segment_view.js'), 'utf8')
-    .includes('memoQ renders the row as ".rxt"'),
+  && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'tag_identity.js'), 'utf8')
+    .includes('PUT writes a bare .rxt'),
   'empty-line Backspace preserves target line typography and F9 writes reuse canonical source symbols');
 assert.ok(app.includes('function repairTargetTagIdentities')
   && app.includes('repairTargetTagIdentities(seg)')
@@ -977,11 +977,11 @@ assert.ok(app.includes('symbolTagKeys') && app.includes('写回后的 Tag 与服
   && app.includes('normalizeTargetEditorDom')
   && app.includes('seg.tgtRuns = canonicalizeTagTokens(buildTargetTokensFromDom())'),
   'write verifies returned Tag symbols; browser input goes through one structural boundary');
-assert.ok(app.includes('function tagVisualKey(token)')
-  && !app.includes('async function tagVisualKey'),
-  'F9 visual identity is synchronous');
-assert.ok(app.includes('function canonicalTagToken') && app.includes('canonicalKey')
-  && app.includes('source: canonicalizeTagTokens(sourceTokensFromRuns(live))')
+assert.ok(html.includes('tag-core.js') && app.includes('window.SerapiTagCore')
+  && !app.includes('function canonicalTagToken')
+  && !app.includes('function tagVisualKey'),
+  'Tag canonical core is a pure module, not duplicated in app.js');
+assert.ok(app.includes('source: canonicalizeTagTokens(sourceTokensFromRuns(live))')
   && app.includes('target: canonicalizeTagTokens(buildTargetTokensFromDom())'),
   'QA compares one canonical Tag identity instead of raw source/target shapes');
 assert.ok(app.includes('markSelectionTags') && app.includes('selection-covered')

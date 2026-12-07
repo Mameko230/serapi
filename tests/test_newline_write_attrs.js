@@ -7,7 +7,7 @@ const vm = require('vm');
 
 const context = { window: {}, console, Promise, XMLHttpRequest: function () {} };
 vm.createContext(context);
-for (const file of ['segment_view.js', 'segment_api.js']) {
+for (const file of ['tag_identity.js', 'segment_view.js', 'segment_api.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'bridge', file), 'utf8'), context);
 }
 const viewApi = context.window.__mdSegmentView.create({});

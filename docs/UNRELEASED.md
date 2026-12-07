@@ -32,6 +32,7 @@
 | 待发版 | refactor | Tag canonical schema + 单一 QA 身份 | 待提交 | lead | E206 待验 |
 | 待发版 | fix | 跨行选区 Tag 显式高亮；删除选区保持光标位置 | 待提交 | lead | E207 待验 |
 | 待发版 | refactor | data-tag-id、统一 DOM 边界、写回 Tag 验真 | 待提交 | lead | E208 待验 |
+| 待发版 | refactor | 抽取 tag-core/async-core，收敛 QA 代际 | 待提交 | lead | E209 |
 
 ## 详细记录
 
@@ -103,6 +104,13 @@
 - 影响：DOM 不再承担 Tag 元数据真相源；浏览器生成的根/块节点在进入 model 前被回收；服务端把 Tag 写坏时不再显示成功。同步删除 targetLineTokens/openTagProfile 的 legacy `data-token` JSON 回退。
 - 影响 P0：P0-02/P0-06。
 - 守卫：workspace-contract；`tests/test_new_editor_actions.js` targetSymbols；SMOKE E208。
+
+### refactor: 抽取 tag-core / async-core（待提交）
+
+- 改了什么：`canonicalTagToken/Attributes/Keys/symbolKeys/signature/visualKey` 移入纯模块 `electron/workspace/tag-core.js`；app 只保留 alias。新增 `async-core.js` generation gate，QA lint 用代际门禁替代裸 `qaLintSeq`。bridge `tag_identity.js` 抽出 source-Tag 查找；`module-graph.json` 明确 4 组加载顺序。
+- 影响：Tag 领域规则可在 Node 离线测试；app.js 少一层领域实现；QA 异步结果不能覆盖新段；bridge 模块顺序和 group 有显式契约。
+- 守卫：`tests/test_tag_core.js`、`tests/test_async_core.js`、`tests/test_tag_identity.js`、`tests/test_bridge_graph.py`、workspace-contract（无重复实现）。
+- 待继续：row/store/editor 模块拆分、全量 async coordinator、错误 envelope、测试去静态化、文档归档。
 
 ### fix: 慢网确认保持 pending（待提交）
 

@@ -6,6 +6,7 @@
     "editor_detect.js",
     "row_status.js",
     "symbols.js",
+    "tag_identity.js",
     "comments.js",
     "segment_info.js",
     "concordance_api.js",
