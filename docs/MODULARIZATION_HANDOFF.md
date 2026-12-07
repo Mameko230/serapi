@@ -132,6 +132,7 @@
 | local 34e592f | 移除运行时 bridge 拼接，main 只读预构建 bundle |
 | local cec533d | bridge 入口改为 registry-only 模块查找 |
 | local 2d6832c | 移除模块间 window.__md* API 查找 |
+| local 7b5c319 | 生产 bundle 只暴露入口 window.__md.api |
 
 ## 三、当前文件与事实
 

@@ -154,9 +154,18 @@
 | 待发版 | refactor | 移除运行时 bridge 拼接 | 34e592f | lead | E330（纯重构，115/115） |
 | 待发版 | refactor | bridge 入口 registry-only 查找 | cec533d | lead | E331（纯重构，115/115） |
 | 待发版 | refactor | 移除模块间 window.__md* API 查找 | 2d6832c | lead | E332（纯重构，115/115） |
+| 待发版 | refactor | 生产 bundle 只暴露入口 API | 7b5c319 | lead | E333（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: production bundle entry-only surface（7b5c319）
+
+- 改了什么：`bridge-inject` 在模块 factory 返回后把 `window.__md*` 兼容全局捕获到 registry 并删除；生产 bundle 只保留入口 `window.__md.api`/内部 `window.__md` 状态。
+- 边界：模块源码仍写兼容全局，供经典离线测试直接加载；生产 bundle 不再暴露。bridge 启动顺序、API 行为不变。
+- 守卫：`test_bridge_bundle.js` 断言 `__mdComments/__mdSymbols/__mdLint/__mdRowsStore/__mdFilter/serapiT` 不存在、`window.__md.api` 存在；10 contracts。
+- 真机：bridge 启动与入口 API 仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: remove bridge module global API lookups（2d6832c）
 
