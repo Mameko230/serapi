@@ -31,6 +31,7 @@
         "term-highlight.js",
         "similar-view.js",
         "settings-view.js",
+        "settings-word-limits.js",
         "confirm-dialog.js",
         "editor-insert.js",
         "f9-insert.js",
@@ -84,6 +85,7 @@
       "term-highlight.js",
       "similar-view.js",
       "settings-view.js",
+      "settings-word-limits.js",
       "confirm-dialog.js",
       "editor-insert.js",
       "f9-insert.js",
@@ -151,6 +153,9 @@
     ],
     "assets-panel.js": [
       "assets-core.js"
+    ],
+    "settings-word-limits.js": [
+      "store-core.js"
     ]
   }
 }
