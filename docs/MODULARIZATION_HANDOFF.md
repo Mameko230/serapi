@@ -3,11 +3,11 @@
 > 更新时间：2026-12-07  
 > `main`：`bdfd739`；工作分支：`refactor/workspace-modules`（基于 main + 8e3c0d8）
 > 对应分支：`refactor/workspace-modules`、`refactor/bridge-modules`  
-> 当前门禁：`check_arch PASS`；离线 `107/107`；Electron contracts `10/10`。
+> 当前门禁：`check_arch PASS`；离线 `108/108`；Electron contracts `10/10`。
 
 ## 一、结论先行
 
-- app.js 已完成一轮模块抽取，但**还不是最终模块化**：`9,367` 行，仍承担 filter run、应用启动等。
+- app.js 已完成一轮模块抽取，但**还不是最终模块化**：`9,305` 行，仍承担 filter run、应用启动等。
 - bridge 已完成 **registry**、37 个非入口模块显式导出和 **build-time bundle**，但**还不是 ESM 源码**：38 个脚本中仍有 0 个非入口模块通过 `window.__md*` 交换。
 - P0 写回/确认/权限没有新增语义；相关插入路径已拆分，但必须真机复测。
 - 正式版仍未发布；`checkpoint/pre-modularization-2026-12-07` 是最近检查点。
@@ -80,6 +80,7 @@
 | local 2b526a3 | `target-caret`：target 光标测量/跨行导航 |
 | local cb887c1 | `target-edit`：行合并/结构化删除/单步撤销 |
 | local 6cd8742 | `document-switch`：草稿选择/任务文档打开/切换对话框 |
+| local ebba0c8 | `workspace-splitter`：分栏比例/拖拽/句柄几何 |
 
 ## 三、当前文件与事实
 
@@ -142,6 +143,7 @@ task-picker.js
 target-caret.js
 target-edit.js
 document-switch.js
+workspace-splitter.js
 tag-profile.js
 similar-patterns.js
 similar.js

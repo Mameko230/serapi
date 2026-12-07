@@ -103,8 +103,17 @@
 | 待发版 | refactor | target 光标测量/跨行导航抽取 | 2b526a3 | lead | E278（纯重构，105/105） |
 | 待发版 | refactor | target 行合并/删除/撤销抽取 | cb887c1 | lead | E279（纯重构，106/106） |
 | 待发版 | refactor | 文档切换/草稿选择流程抽取 | 6cd8742 | lead | E280（纯重构，107/107） |
+| 待发版 | refactor | 分栏拖拽/比例持久化抽取 | ebba0c8 | lead | E281（纯重构，108/108） |
 
 ## 详细记录
+
+### refactor: workspace splitter 抽取（ebba0c8）
+
+- 改了什么：分栏比例、拖拽/键盘/双击调整、handle 几何、ResizeObserver 绑定移入 `electron/workspace/workspace-splitter.js`；`app.js` 保留 apply/init/update 薄包装。
+- 边界：`serapi:split` key、28–65% 限制、target overlay 重测不变；`app.js` 9,367 → 9,305 行，scripts 53 → 54。
+- 守卫：`tests/test_workspace_splitter.js`、workspace/host contract（splitter 断言迁移到模块）、`test_filter_runtime`、54-script graph。
+- 真机：分栏/编辑器几何仍按 P0/SMOKE 清单复测。
+
 
 ### refactor: document switch 抽取（6cd8742）
 
