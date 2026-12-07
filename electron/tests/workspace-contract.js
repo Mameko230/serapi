@@ -26,7 +26,7 @@ const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
 const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
-const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8');
+const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const targetCaret = fs.readFileSync(path.join(root, 'workspace', 'target-caret.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -429,8 +429,8 @@ assert.ok(fontSettings.includes('FONT_SETTINGS_KEY') && fontSettings.includes('b
   'fonts are stored by language and reused in either pane via custom-friendly selects');
 assert.ok(html.includes('punctTipToggle') && punctuationView.includes('punctTipEnabled'),
   'punctuation conversion popup has a visibility switch');
-assert.ok(app.includes('function caretVisualLineInfo') && app.includes('visual.line < visual.total - 1')
-  && app.includes('content.getClientRects()') && app.includes('lineTops'),
+assert.ok(targetCaret.includes('function caretVisualLineInfo') && app.includes('visual.line < visual.total - 1')
+  && targetCaret.includes('content.getClientRects()') && targetCaret.includes('lineTops'),
   'ArrowUp/Down measures the target text itself, not a grid-stretched cell height');
 assert.ok(app.includes('function ensureSegmentVisible') && app.includes('segListUserScrollAt')
   && app.includes('revealSegmentInList') && punctuationView.includes('rect.height * 0.52'),
@@ -494,7 +494,7 @@ assert.ok(html.includes('id="showContextCard"') && html.includes('id="showDictCa
   && app.includes('show_context_card') && app.includes('show_dict_card')
   && app.includes('applyWorkspaceCardVisibility'),
   'context and dictionary cards have persisted visibility toggles (dictionary defaults off)');
-assert.ok(app.includes('const offset = delta < 0 ? String(target.textContent || "").length : 0')
+assert.ok(targetCaret.includes('const offset = delta < 0 ? String(target.textContent || "").length : 0')
   && app.includes('seg._focusAtLastLine'),
   'ArrowUp across rows lands on the previous row last visual line');
 assert.ok(app.includes('scheduleLiveQaLint(chosen, 320)')
@@ -601,19 +601,19 @@ assert.ok(app.includes('syncTargetEditorLayout();') && app.includes('splitter dr
   'splitter drag re-measures the absolute target overlay in the same frame');
 assert.ok(app.includes('languageName(srcLang)') && app.includes('col-label.source'), 'source/target language labels follow page metadata');
 assert.ok(app.includes('Plain selection/auto-advance must never focus') && app.includes('detail = await readDetail();'), 'selecting/auto-advancing reads rows before any Engine activation');
-assert.ok(app.includes('const rows = Array.from(document.querySelectorAll("#codePane .code-row"))') && app.includes('moveTargetCaret'), 'Arrow keys move between paired code rows');
+assert.ok(targetCaret.includes('const rows = Array.from(document.querySelectorAll("#codePane .code-row"))') && app.includes('moveTargetCaret'), 'Arrow keys move between paired code rows');
 assert.ok(html.includes('id="tmCompare"') && html.includes('id="tmCompareRestore"')
   && app.includes('function tmHitSameDocument') && hitsView.includes('data-hit-jump')
   && app.includes('function restoreTmCompare') && html.includes('TM 跳转对比'),
   'same-document TM hits expose a jump action and a restorable compare pane');
-assert.ok(app.includes('candidate.classList.contains("source-only")')
-  && app.includes('for (let i = index + delta; i >= 0 && i < rows.length; i += delta)')
+assert.ok(targetCaret.includes('candidate.classList.contains("source-only")')
+  && targetCaret.includes('for (let i = index + delta; i >= 0 && i < rows.length; i += delta)')
   && app.includes('const lastLine = targetRows.length'),
   'arrow navigation skips source-only scaffold rows and focuses editable target bounds');
-assert.ok(app.includes('function focusTargetLineAtX') && app.includes('caretViewportX')
-  && app.includes('_focusX') && app.includes('caretOffsetAtViewportPoint'),
+assert.ok(targetCaret.includes('function focusTargetLineAtX') && targetCaret.includes('caretViewportX')
+  && app.includes('_focusX') && targetCaret.includes('caretOffsetAtViewportPoint'),
   'cross-row/segment arrow navigation preserves the caret viewport x');
-assert.ok(app.includes('lineHeight * 0.55') && app.includes('tag pill and the surrounding text'),
+assert.ok(targetCaret.includes('lineHeight * 0.55') && targetCaret.includes('tag pill and the surrounding text'),
   'tag pills and text on one visual line are not counted as separate lines');
 assert.ok(punctuationView.includes('function sameHighlightRanges') && punctuationView.includes('function updateCssHighlight')
   && punctuationView.includes('function reconcilePunctuationOverlay') && punctuationView.includes('scheduleHighlightView'),
@@ -964,9 +964,9 @@ assert.ok(css.includes('.line-text.source-text { color: var(--body); }'),
   'editor source text uses a near-body color instead of the faint grey');
 assert.ok(!app.includes('#segList .seg-src') && !app.includes('#segList .seg-tgt'),
   'segment list rows never receive term highlight ranges');
-assert.ok(app.includes('el.focus({ preventScroll: true })')
+assert.ok((app + targetCaret).includes('el.focus({ preventScroll: true })')
   && app.includes('target.focus({ preventScroll: true })')
-  && app.includes('const nodes = caretTextNodes(target)')
+  && (app + targetCaret).includes('const nodes = caretTextNodes(target)')
   && app.includes('only touch the DOM when the active row actually changes'),
   'arrow navigation keeps focus and avoids same-row class repaints');
 assert.ok(app.includes('const preserveCaret =')
