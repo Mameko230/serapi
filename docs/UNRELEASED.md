@@ -107,8 +107,17 @@
 | 待发版 | refactor | Engine 事件路由抽取 | ce60ee8 | lead | E282（纯重构，109/109） |
 | 待发版 | refactor | 主题/UI 配置应用抽取 | 3ba0a3c | lead | E283（纯重构，110/110） |
 | 待发版 | refactor | 快捷术语/Engine 自动关闭偏好抽取 | 71d1d89 | lead | E284（纯重构，111/111） |
+| 待发版 | refactor | 原生状态过滤/回退扫描抽取 | 1a8ac03 | lead | E285（纯重构，112/112） |
 
 ## 详细记录
+
+### refactor: filter-native 抽取（1a8ac03）
+
+- 改了什么：原生状态过滤能力探测、`filterReq/filterState` 轮询、清除守卫与 `rowStatuses` 全文回退移入 `electron/workspace/filter-native.js`；`app.js` 保留薄包装和 filter native 状态。
+- 边界：`filterState`/`clearFilterReq` 轮询、超时、fallback 标记与取消守卫不变；`app.js` 9,176 → 9,084 行，scripts 57 → 58。
+- 守卫：`tests/test_filter_native.js`、workspace contract（原生过滤/回退断言迁移到模块）、`test_full_document_ops.py`、`test_filter_runtime`、58-script graph。
+- 真机：原生状态过滤仍按 P0/SMOKE 清单在 memoQ 真机复测。
+
 
 ### refactor: workspace preferences 抽取（71d1d89）
 

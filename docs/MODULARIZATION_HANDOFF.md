@@ -3,11 +3,11 @@
 > 更新时间：2026-12-07  
 > `main`：`bdfd739`；工作分支：`refactor/workspace-modules`（基于 main + 8e3c0d8）
 > 对应分支：`refactor/workspace-modules`、`refactor/bridge-modules`  
-> 当前门禁：`check_arch PASS`；离线 `111/111`；Electron contracts `10/10`。
+> 当前门禁：`check_arch PASS`；离线 `112/112`；Electron contracts `10/10`。
 
 ## 一、结论先行
 
-- app.js 已完成一轮模块抽取，但**还不是最终模块化**：`9,176` 行，仍承担 filter run、应用启动等。
+- app.js 已完成一轮模块抽取，但**还不是最终模块化**：`9,084` 行，仍承担 filter run、应用启动等。
 - bridge 已完成 **registry**、37 个非入口模块显式导出和 **build-time bundle**，但**还不是 ESM 源码**：38 个脚本中仍有 0 个非入口模块通过 `window.__md*` 交换。
 - P0 写回/确认/权限没有新增语义；相关插入路径已拆分，但必须真机复测。
 - 正式版仍未发布；`checkpoint/pre-modularization-2026-12-07` 是最近检查点。
@@ -84,6 +84,7 @@
 | local ce60ee8 | `engine-events`：Engine 事件路由/状态补丁 |
 | local 3ba0a3c | `ui-config`：主题/字号/卡片显示配置应用 |
 | local 71d1d89 | `workspace-preferences`：项目级快捷术语/Engine 自动关闭 |
+| local 1a8ac03 | `filter-native`：原生状态过滤/清除/全文回退 |
 
 ## 三、当前文件与事实
 
@@ -150,6 +151,7 @@ workspace-splitter.js
 engine-events.js
 ui-config.js
 workspace-preferences.js
+filter-native.js
 tag-profile.js
 similar-patterns.js
 similar.js
