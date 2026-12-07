@@ -191,6 +191,7 @@
     "segment_info.js",
     "terms_api.js",
     "new_rows.js",
-    "capabilities.js"
+    "capabilities.js",
+    "filter_workflow.js"
   ]
 }
