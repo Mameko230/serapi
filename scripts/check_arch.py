@@ -29,6 +29,8 @@ REQUIRED = [
     "docs/adr/0003-retire-legacy-editor.md",
     "docs/adr/0004-persistence-schema-versions.md",
     "docs/MODULE_GOVERNANCE.md",
+    "docs/MODULE_OWNERSHIP.md",
+    "docs/module-owners.json",
     ".github/CODEOWNERS",
     ".github/pull_request_template.md",
     "scripts/check_arch.py",

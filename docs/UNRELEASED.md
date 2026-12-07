@@ -181,6 +181,7 @@
 | 待发版 | fix | 更新弹窗按检查结果切换显示并清理旧状态 | 6a90add | guanwei | tests/test_update_overlay.js；SMOKE E246 |
 | 待发版 | fix | bridge readSegment 未挂载行不再返回活动行 | 89d2c1f | guanwei | electron/tests/bridge-contract.js |
 | 待发版 | docs | 模块治理规范 + PR 模板/AGENTS/协作规范模块维度 | 待提交 | lead | 无（规范） |
+| 待发版 | docs | 建立高风险模块 owner 表与 CODEOWNERS 路径 | 待提交 | lead | 无（规范/守卫索引） |
 
 ## 详细记录
 
