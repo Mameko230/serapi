@@ -111,9 +111,19 @@
 | 待发版 | refactor | 命中右键菜单/术语操作抽取 | 8e64aef | lead | E287（纯重构，113/113） |
 | 待发版 | refactor | 全文过滤主链抽取 | 2b67011 | lead | E288（纯重构，114/114） |
 | 待发版 | refactor | 段详情读取/缓存/预取抽取 | 974f884 | lead | E289（纯重构，115/115） |
+| 待发版 | refactor | 状态校验/批量刷新抽取 | b30818d | lead | E290（纯重构，115/115） |
+| 待发版 | refactor | 页面元数据/虚拟块加载抽取 | 4d2dddb | lead | E291（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: status-sync / page-meta / virtual-block 抽取（b30818d / 4d2dddb）
+
+- 改了什么：状态双源校验、批量状态刷新、可见行同步移入 `status-sync.js`；页面/项目元数据、语言标签与 build stamp 移入 `page-meta.js`；虚拟行块加载与有界缓存移入 `virtual-block.js`。`app.js` 保留薄包装。
+- 结果：`app.js` 8,381 → **7,998 行**，达成 `< 8k` 目标；scripts 61 → 64。
+- 守卫：workspace/host contract 对应断言迁移到模块、`test_filter_runtime`、`test_segment_detail`、64-script graph；`tests/run_all.py --full` 115/115。
+- 真机：状态/虚拟块/页面元数据仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: segment-detail 抽取（974f884）
 

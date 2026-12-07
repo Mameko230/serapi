@@ -7,7 +7,7 @@
 
 ## 一、结论先行
 
-- app.js 已完成一轮模块抽取，但**还不是最终模块化**：`8,381` 行，仍承担 filter run、应用启动等。
+- app.js 已完成本轮模块抽取，**已降到 8k 以内**：`7,998` 行（目标 `< 8k` 达成），仍承担 filter run、应用启动等。
 - bridge 已完成 **registry**、37 个非入口模块显式导出和 **build-time bundle**，但**还不是 ESM 源码**：38 个脚本中仍有 0 个非入口模块通过 `window.__md*` 交换。
 - P0 写回/确认/权限没有新增语义；相关插入路径已拆分，但必须真机复测。
 - 模块化收尾真机清单已备：`docs/SMOKE.md` E224；未执行前不得标记“已修复”。
@@ -89,6 +89,8 @@
 | local 8e64aef | `hit-menu`：命中右键菜单/复制/术语编辑删除 |
 | local 2b67011 | `filter-run`：全文过滤评估/扫描/应用/状态补丁 |
 | local 974f884 | `segment-detail`：详情读取/缓存/预取 |
+| local b30818d | `status-sync`：状态校验/批量刷新/可见行同步 |
+| local 4d2dddb | `page-meta`/`virtual-block`：页面元数据、虚拟块加载 |
 
 ## 三、当前文件与事实
 
@@ -159,6 +161,9 @@ filter-native.js
 hit-menu.js
 filter-run.js
 segment-detail.js
+status-sync.js
+page-meta.js
+virtual-block.js
 tag-profile.js
 similar-patterns.js
 similar.js
