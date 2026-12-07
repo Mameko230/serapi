@@ -18,6 +18,7 @@ const termEditor = fs.readFileSync(path.join(root, 'workspace', 'term-editor.js'
 const termHighlight = fs.readFileSync(path.join(root, 'workspace', 'term-highlight.js'), 'utf8');
 const similarView = fs.readFileSync(path.join(root, 'workspace', 'similar-view.js'), 'utf8');
 const editorInsert = fs.readFileSync(path.join(root, 'workspace', 'editor-insert.js'), 'utf8');
+const f9Insert = fs.readFileSync(path.join(root, 'workspace', 'f9-insert.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -55,9 +56,9 @@ assert.ok(app.includes('document.querySelectorAll("#codePane .tag-pill")'),
   'source pill selection gets the same covered style');
 assert.ok(app.includes('if (event && event.isComposing) return;'),
   'target input normalization is deferred until IME composition ends');
-assert.ok(app.includes('const sourceTags = []')
-  && app.includes('if (!missing)') && app.includes('isNewlineTag(tokenName, tokenDisplay)')
-  && app.includes('range.insertNode(wrapper)'),
+assert.ok(f9Insert.includes('const sourceTags = []')
+  && f9Insert.includes('if (!missing)') && f9Insert.includes('isNewlineTag(tokenName, tokenDisplay)')
+  && f9Insert.includes('range.insertNode(wrapper)'),
   'F9 restores one missing tag, skips real newlines, and inserts inside the target line');
 assert.ok(app.includes('lines[Math.min(Math.max(0, state.currentLine), lines.length - 1)]')
   && app.includes('A prior native delete can remove the line blocks themselves'),
@@ -606,8 +607,8 @@ assert.ok(app.includes('lineHeight * 0.55') && app.includes('tag pill and the su
 assert.ok(app.includes('function sameHighlightRanges') && app.includes('function updateCssHighlight')
   && app.includes('function reconcilePunctuationOverlay') && app.includes('scheduleHighlightView'),
   'highlight passes reuse unchanged ranges and reconcile overlay nodes');
-assert.ok(app.includes('data-f9-insert') && app.includes('range.insertNode(wrapper)')
-  && app.includes('caret.setStartAfter(inserted)'),
+assert.ok(f9Insert.includes('data-f9-insert') && f9Insert.includes('range.insertNode(wrapper)')
+  && f9Insert.includes('caret.setStartAfter(inserted)'),
   'F9 inserts inside the target line and places the caret after the pill');
 assert.ok(app.includes('function hitDetailTokensMatch')
   && app.includes('hitDetailFallback(hit, "src")')
