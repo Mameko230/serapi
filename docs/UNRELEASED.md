@@ -153,9 +153,18 @@
 | 待发版 | refactor | bridge 入口 ESM 源（38/38） | 4f07be1 | lead | E329（纯重构，115/115） |
 | 待发版 | refactor | 移除运行时 bridge 拼接 | 34e592f | lead | E330（纯重构，115/115） |
 | 待发版 | refactor | bridge 入口 registry-only 查找 | cec533d | lead | E331（纯重构，115/115） |
+| 待发版 | refactor | 移除模块间 window.__md* API 查找 | 2d6832c | lead | E332（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: remove bridge module global API lookups（2d6832c）
+
+- 改了什么：`hits.js`、`hits_api.js`、`page_helpers.js`、`rows_runtime.js` 通过 `__serapiBridge.require` 解析依赖，不再 `|| window.__md*` 回退；经典测试 harness 使用显式 registry/export shim。
+- 边界：模块仍写入 `window.__md*` 兼容全局，测试可读取；没有读取其他模块全局 API。
+- 守卫：`tests/test_bridge_build.js` 禁止四个模块回退全局、`test_hits.js`/`test_hits_prefetch.js` 使用 shim、10 contracts。
+- 真机：命中/页面选择器/rows runtime 仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: bridge entry registry-only lookups（cec533d）
 

@@ -131,6 +131,7 @@
 | local 4f07be1 | bridge 入口改为 ESM 源（38/38） |
 | local 34e592f | 移除运行时 bridge 拼接，main 只读预构建 bundle |
 | local cec533d | bridge 入口改为 registry-only 模块查找 |
+| local 2d6832c | 移除模块间 window.__md* API 查找 |
 
 ## 三、当前文件与事实
 

@@ -5,7 +5,7 @@
 
 - 更新时间：2026-12-07
 - 分支：`refactor/workspace-modules`（从 `main` reset）
-- 最近提交：`cec533d`（入口改为 registry-only 查找）
+- 最近提交：`2d6832c`（模块间全局 API 查找移除）
 - 当前目标：完成 app.js / bridge 的真正模块化；**详细交接见 `docs/MODULARIZATION_HANDOFF.md`**
 - 工作分支：`refactor/workspace-modules`（当前含 8e3c0d8）、`refactor/bridge-modules`（待从最新 main reset）
 
