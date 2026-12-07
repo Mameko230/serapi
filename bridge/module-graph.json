@@ -175,6 +175,7 @@
     "row_status.js",
     "editor_state.js",
     "lint.js",
-    "terms_model.js"
+    "terms_model.js",
+    "rows_store.js"
   ]
 }

@@ -3,12 +3,13 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readBridgeSource } = require('./_bridge_source');
 
 const c = { location: { pathname: '/p/docs/d' } };
 c.window = c;
 c.__md = {};
 vm.createContext(c);
-vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'bridge', 'rows_store.js'), 'utf8'),
+vm.runInContext(readBridgeSource('rows_store.js'),
   c, { filename: 'rows_store.js' });
 const R = c.__mdRowsStore;
 

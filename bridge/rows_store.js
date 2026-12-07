@@ -1,9 +1,6 @@
 /* 新版 rows 缓存状态：分页窗口的纯数据部分（状态、单行映射、列表投影）。
  * 网络请求仍由 bridge 发起，模块只负责可测试的行缓存模型。 */
-(function () {
-  if (window.__mdRowsStore) return;
-
-  function state() {
+export function state() {
     var docKey = location.pathname;
     var st = window.__md._rowsApi;
     if (!st || st.doc !== docKey) {
@@ -15,18 +12,18 @@
     return st;
   }
 
-  function reset() {
+export function reset() {
     window.__md._rowsApi = null;
   }
 
-  function segmentSymbols(seg) {
+export function segmentSymbols(seg) {
     if (!seg) return [];
     if (seg.symbols) return seg.symbols;
     if (seg.segment && seg.segment.symbols) return seg.segment.symbols;
     return [];
   }
 
-  function tagSymbols(seg) {
+export function tagSymbols(seg) {
     var out = [];
     var symbols = segmentSymbols(seg);
     for (var i = 0; i < symbols.length; i++) {
@@ -38,14 +35,14 @@
     return out;
   }
 
-  function symbolText(value) {
+export function symbolText(value) {
     if (typeof value === 'number') {
       try { return String.fromCodePoint(value); } catch (e) {}
     }
     return String(value == null ? '' : value);
   }
 
-  function sourceRuns(seg) {
+export function sourceRuns(seg) {
     var symbols = segmentSymbols(seg);
     var out = [];
     var buf = '';
@@ -85,7 +82,7 @@
     return out;
   }
 
-  function entry(raw, plainText, rowStatus) {
+export function entry(raw, plainText, rowStatus) {
     var id = Number(raw && raw.id);
     if (!isFinite(id) || id < 0) return null;
     var meta = (raw && raw.meta) || {};
@@ -105,7 +102,7 @@
     };
   }
 
-  function list(st, filteredTotal, rowTotal) {
+export function list(st, filteredTotal, rowTotal) {
     var out = [];
     for (var k in st.rows) {
       if (Object.prototype.hasOwnProperty.call(st.rows, k)) out.push(st.rows[k]);
@@ -121,5 +118,4 @@
     };
   }
 
-  window.__mdRowsStore = { state: state, reset: reset, entry: entry, list: list };
-})();
+window.__mdRowsStore = { state: state, reset: reset, entry: entry, list: list };
