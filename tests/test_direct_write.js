@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const source = fs.readFileSync(path.join(__dirname, '..', 'bridge', 'segment_api.js'), 'utf8');
+const source = require('./_bridge_source').readBridgeSource('segment_api.js');
 const context = { window: {}, console };
 vm.createContext(context);
 vm.runInContext(source, context);

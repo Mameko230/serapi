@@ -185,6 +185,7 @@
     "tm_hits.js",
     "concordance_api.js",
     "row_focus.js",
-    "row_ops.js"
+    "row_ops.js",
+    "segment_api.js"
   ]
 }
