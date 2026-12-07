@@ -1,6 +1,7 @@
 /* 新版命中 API：按 rowId 拉取并映射为 Serapi 命中模型。 */
 (function () {
   if (window.__mdHitsApi) return;
+  function newHitsMapper() { return (window.__serapiBridge && window.__serapiBridge.require('hits.js')) || window.__mdHits; }
   function create(deps) {
     function hitsForRow(rowNo) {
       var base = deps.docBase();
@@ -8,7 +9,7 @@
       return { rowId: deps.rowId(rowNo), base: base };
     }
     function mapEntries(entries) {
-      return window.__mdHits.map(entries || [], deps.currentSourceTokens());
+      return newHitsMapper().map(entries || [], deps.currentSourceTokens());
     }
     // 新版命中走文档 API（与面板同源）：不依赖面板是否可见/是否已刷新，
     // 行 id 直接用 data-row-id（0 起），请求错行也不会污染。

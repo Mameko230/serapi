@@ -28,5 +28,5 @@ for name, requires in (graph.get("requires") or {}).items():
 exports = graph.get("exports") or {}
 for name, global_name in exports.items():
     assert name in index, f"unknown exported module: {name}"
-    assert isinstance(global_name, str) and global_name.startswith("__md"), f"invalid export global: {name}"
+    assert isinstance(global_name, str) and global_name.startswith("__md") or global_name == "serapiT", f"invalid export global: {name}"
 print("BRIDGE_GRAPH_TEST: PASS", len(flat))

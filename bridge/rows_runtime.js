@@ -1,9 +1,10 @@
 /* 行数据 API / 过滤 / 文档 API 基础运行时。 */
 (function () {
   if (window.__mdRowsRuntime) return;
+  function bridgeModuleApi(id, globalName) { return (window.__serapiBridge && window.__serapiBridge.require(id)) || window[globalName]; }
   var newRowStatusApi = (window.__serapiBridge && window.__serapiBridge.require('row_status.js')) || window.__mdRowStatus;
   function create(deps) {
-    function newRowsApiState() { return window.__mdRowsStore.state(); }
+    function newRowsApiState() { return bridgeModuleApi('rows_store.js', '__mdRowsStore').state(); }
     function newRowStatusFromMeta(meta, hasTarget) {
       try {
         if (newRowStatusApi && newRowStatusApi.fromMeta) {
@@ -26,7 +27,7 @@
       if (/edited/.test(low)) return hasTarget ? 'edited' : 'untranslated';
       return hasTarget ? 'edited' : 'untranslated';
     }
-    function newRowApiEntry(raw) { return window.__mdRowsStore.entry(raw, deps.symbolsPlainText, newRowStatusFromMeta); }
+    function newRowApiEntry(raw) { return bridgeModuleApi('rows_store.js', '__mdRowsStore').entry(raw, deps.symbolsPlainText, newRowStatusFromMeta); }
     function newRowsDeps() {
       return {
         state: newRowsApiState, filterState: newFilterState, rowTotal: deps.rowTotal,
@@ -88,7 +89,7 @@
       // validation stays stuck at 100 rows on long documents.
       var domTotal = deps.rowTotal();
       if (!filteredTotal && domTotal && domTotal > st.total) st.total = domTotal;
-      return window.__mdRowsStore.list(st, filteredTotal, domTotal); }
+      return bridgeModuleApi('rows_store.js', '__mdRowsStore').list(st, filteredTotal, domTotal); }
     // 写回/确认后刷新单行缓存：段列表走 API 缓存，不刷新会一直显示保存前的旧译文。
     function newRefreshRowCache(rowId) {
       return window.__mdRowsApi.refresh(newRowsDeps(), rowId);
@@ -112,19 +113,19 @@
        → {rangesByRowIds:[{key: rowId, value:[ranges]}]}；key 就是命中的 0 基 rowId，
        空 filterSet 表示清除过滤。只改视图，不改文档内容。
        状态过滤结果通过只读 filterState API 轮询（POST 只返回 pending + req）。 */
-    function newRowsApiReset() { window.__mdRowsStore.reset(); }
-    function newFilterState() { return window.__mdFilter.state(); }
+    function newRowsApiReset() { bridgeModuleApi('rows_store.js', '__mdRowsStore').reset(); }
+    function newFilterState() { return bridgeModuleApi('filter_api.js', '__mdFilter').state(); }
     function newFilterSet(sourceText, targetText, regex, statuses) {
-      return window.__mdFilter.set(sourceText, targetText, regex, statuses);
+      return bridgeModuleApi('filter_api.js', '__mdFilter').set(sourceText, targetText, regex, statuses);
     }
-    function newFilterPost(filterSet, onDone) { return window.__mdFilter.post({ docBase: newDocApiBase, headers: newApiHeaders, fetch: newApiFetch }, filterSet, onDone); }
+    function newFilterPost(filterSet, onDone) { return bridgeModuleApi('filter_api.js', '__mdFilter').post({ docBase: newDocApiBase, headers: newApiHeaders, fetch: newApiFetch }, filterSet, onDone); }
     function newDocApiBase() {
       return newApiNamespace('editor');
     }
     function newApiNamespace(ns) {
       try {
-        if (window.__mdApiClient && window.__mdApiClient.namespaceBase) {
-          return window.__mdApiClient.namespaceBase(ns);
+        var apiClient = bridgeModuleApi('api_client.js', '__mdApiClient'); if (apiClient && apiClient.namespaceBase) {
+          return apiClient.namespaceBase(ns);
         }
       } catch (e) {}
       // /memoqweb/editor/projects/<prj>/docs/<doc> → /memoqweb/editor/api/<ns>/projects/...
@@ -147,16 +148,16 @@
     }
     function newApiFetch(url, init) {
       try {
-        if (window.__mdApiClient && window.__mdApiClient.fetch) {
-          return window.__mdApiClient.fetch(url, init || {});
+        apiClient = bridgeModuleApi('api_client.js', '__mdApiClient'); if (apiClient && apiClient.fetch) {
+          return apiClient.fetch(url, init || {});
         }
       } catch (e) {}
       return fetch(url, init);
     }
     function newApiHeaders() {
       try {
-        if (window.__mdApiClient && window.__mdApiClient.headers) {
-          return window.__mdApiClient.headers();
+        apiClient = bridgeModuleApi('api_client.js', '__mdApiClient'); if (apiClient && apiClient.headers) {
+          return apiClient.headers();
         }
       } catch (e) {}
       // 新版 POST 需要 CSRF + XHR 标记（与页面 axios 封装一致），否则 400。

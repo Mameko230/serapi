@@ -161,6 +161,11 @@
     "concordance_api.js": "__mdConcordance",
     "tm_hits.js": "__mdTmHits",
     "task_list_api.js": "__mdOnlineTasks",
-    "rows_api.js": "__mdRowsApi"
+    "rows_api.js": "__mdRowsApi",
+    "i18n.js": "serapiT",
+    "api_client.js": "__mdApiClient",
+    "hits.js": "__mdHits",
+    "rows_store.js": "__mdRowsStore",
+    "filter_api.js": "__mdFilter"
   }
 }
