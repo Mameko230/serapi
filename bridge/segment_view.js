@@ -112,9 +112,9 @@
         }
       }
       var newlineCursor = 0;
-      var tagIdentity = deps.tagIdentity || window.__mdTagIdentity;
+      var tagIdentity = deps.tagIdentity;
       var sourceTagFor = function (token) {
-        return tagIdentity.sourceTagFor(token, sourceTags, sourceUsed);
+        return tagIdentity ? tagIdentity.sourceTagFor(token, sourceTags, sourceUsed) : null;
       };
       for (var i = 0; i < (tokens || []).length; i++) {
         var tk = tokens[i] || {};

@@ -159,7 +159,7 @@ const api = context.window.__mdPreviewContext.create({
     'source/translation table labels are excluded');
 
   // 换行 tag 写回必须复用原文 tag 的 name/attributes（数字编号不强制）。
-  const view = context.window.__mdSegmentView.create({});
+  const view = context.window.__mdSegmentView.create({ tagIdentity: context.window.__mdTagIdentity });
   const srcNl = { type: 2, tagType: 1, inlineTagType: 2, name: 'mq:ch',
                   display: { isSpecial: true, text: 'br' },
                   attributes: [{ type: 1, name: 'val', value: '\n' }] };
