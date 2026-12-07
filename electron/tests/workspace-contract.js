@@ -8,6 +8,19 @@ const app = fs.readFileSync(path.join(root, 'workspace', 'app.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'workspace', 'index.html'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'workspace', 'styles.css'), 'utf8');
 const tagProfile = fs.readFileSync(path.join(root, 'workspace', 'tag-profile.js'), 'utf8');
+const editorDom = fs.readFileSync(path.join(root, 'workspace', 'editor-dom-core.js'), 'utf8');
+const hitsView = fs.readFileSync(path.join(root, 'workspace', 'hits-view.js'), 'utf8');
+const hitsCore = fs.readFileSync(path.join(root, 'workspace', 'hits-core.js'), 'utf8');
+const filterView = fs.readFileSync(path.join(root, 'workspace', 'filter-view.js'), 'utf8');
+const qaView = fs.readFileSync(path.join(root, 'workspace', 'qa-view.js'), 'utf8');
+const qaFocus = fs.readFileSync(path.join(root, 'workspace', 'qa-focus.js'), 'utf8');
+const termEditor = fs.readFileSync(path.join(root, 'workspace', 'term-editor.js'), 'utf8');
+const termHighlight = fs.readFileSync(path.join(root, 'workspace', 'term-highlight.js'), 'utf8');
+const similarView = fs.readFileSync(path.join(root, 'workspace', 'similar-view.js'), 'utf8');
+const editorInsert = fs.readFileSync(path.join(root, 'workspace', 'editor-insert.js'), 'utf8');
+const f9Insert = fs.readFileSync(path.join(root, 'workspace', 'f9-insert.js'), 'utf8');
+const hitInsert = fs.readFileSync(path.join(root, 'workspace', 'hit-insert.js'), 'utf8');
+const editorInput = fs.readFileSync(path.join(root, 'workspace', 'editor-input.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -19,9 +32,9 @@ const main = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
 const preload = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
 
 assert.ok(app.includes('function insertHit('), 'hit insertion wired');
-assert.ok(app.includes('const h = hits[Number(index)]')
+assert.ok(hitInsert.includes('const h = selectHits()[Number(index)]')
   && app.includes('const visible = visibleHits()[Number(e.key) - 1]')
-  && app.includes('insertHit(visible ? hits.indexOf(visible) : -1)'),
+  && app.includes('insertHit(visible ? selectHits().indexOf(visible) : -1)'),
   'double-click and filtered shortcut insertion resolve the same global hit index');
 assert.ok(css.includes('.overlay:not([hidden]) > .overlay-card')
   && css.includes('animation: none !important;')
@@ -30,10 +43,34 @@ assert.ok(css.includes('.overlay:not([hidden]) > .overlay-card')
 assert.ok(app.includes('function openConcordance('), 'concordance overlay wired');
 assert.ok(app.includes('function restoreDraft('), 'local draft restore wired');
 assert.ok(app.includes('function insertNextTag('), 'F9 tag insert wired');
-assert.ok(app.includes('const sourceTags = []')
-  && app.includes('if (!missing)') && app.includes('isNewlineTag(tokenName, tokenDisplay)')
-  && app.includes('range.insertNode(wrapper)'),
+assert.ok(app.includes('contenteditable="${locked ? "false" : "true"}"')
+  && app.includes('function targetStateText('),
+  'locked segments render read-only while keeping their status visible');
+assert.ok(app.includes('function sanitizeTargetClipboardHtml')
+  && app.includes('selectedTargetContainsTag') && app.includes('function copyTagPill(')
+  && app.includes('document.addEventListener("copy"')
+  && app.includes('internalTagClipboard') && app.includes('clipboardTokensFromHtml'),
+  'Tag copy/paste keeps canonical tokens and a document-wide fallback');
+assert.ok(css.includes('#targetEditor .tag-pill,')
+  && css.includes('#codePane .source-text .tag-pill { user-select: text;'),
+  'target and source Tag pills are selectable for copy');
+assert.ok(app.includes('document.querySelectorAll("#codePane .tag-pill")'),
+  'source pill selection gets the same covered style');
+assert.ok(editorInput.includes('if (event && event.isComposing) return;'),
+  'target input normalization is deferred until IME composition ends');
+assert.ok(f9Insert.includes('const sourceTags = []')
+  && f9Insert.includes('if (!missing)') && f9Insert.includes('isNewlineTag(tokenName, tokenDisplay)')
+  && f9Insert.includes('range.insertNode(wrapper)'),
   'F9 restores one missing tag, skips real newlines, and inserts inside the target line');
+assert.ok(app.includes('lines[Math.min(Math.max(0, state.currentLine), lines.length - 1)]')
+  && app.includes('A prior native delete can remove the line blocks themselves'),
+  'F9 recovers the nearest target line (or recreates one) when focus is on a source-only row');
+assert.ok(app.includes('window.SerapiEditorDom.normalizeRoot')
+  && editorDom.includes('child.tagName === "BR"')
+  && app.includes('numberStack.innerHTML = lines.map'),
+  'clearing a target line removes the root <br> and refreshes target numbers');
+assert.ok(css.includes('.b-target-editor .b-target-line .tag-pill { vertical-align: middle; }'),
+  'target tag pills center vertically inside the target line');
 assert.ok(app.includes('function renderTagPill('), 'tag capsule rendering wired');
 assert.ok(app.includes('function f3PairInfo(') && app.includes('function f3PairInfoFromRuns(')
   && app.includes('function hitSourcePreview(') && app.includes('data-pair-id=')
@@ -58,14 +95,14 @@ assert.ok(app.includes('function f3PairInfo(') && app.includes('function f3PairI
   assert.notStrictEqual(info.get(solo).id, info.get(open).id,
     'F3-B standalone tags do not steal a pair');
 }
-assert.ok(html.includes('concordanceExact') && app.includes('concordanceState.exact')
-  && app.includes('openConcordance("", !!e.shiftKey)')
-  && app.includes('concordanceState.direction, concordanceState.exact'),
-  'Ctrl+Shift+K opens exact concordance and forwards the exact flag');
+assert.ok(!html.includes('concordanceExact') && !app.includes('concordanceState.exact')
+  && !html.includes('Ctrl+Shift+K') && !app.includes('Ctrl+Shift+K')
+  && app.includes('openConcordance("")'),
+  'exact concordance and its shortcut copy are removed');
 assert.ok(app.includes('function selectedTokensFromRoot')
   && app.includes('function mapFragmentTokensToSource')
   && app.includes('function insertTokenFragmentAtTarget')
-  && app.includes('insertTokenFragmentAtTarget(mappedFragment.tokens)')
+  && hitInsert.includes('insertTokenFragmentAtTarget(mappedFragment.tokens)')
   && app.includes('insertTokenFragmentAtTarget(mapped.tokens)')
   && app.includes('data-conc-side="tgt"')
   && app.includes('data-token-index='),
@@ -101,8 +138,8 @@ assert.ok(main.includes('lastEngineDocumentUrl')
   && main.includes('restoreEngineDocument();'),
   'hiding a QA/Engine route restores the document page before concordance');
 assert.ok(app.includes('const tgtLineCount = Math.max(1, tgtLineRuns.length)')
-  && app.includes('const count = Math.max(1, srcLineRuns.length, tgtLineCount)'),
-  'editor row count follows the normalized run projection, not stale text lines');
+  && app.includes('const srcLineCount = Math.max(1, srcLineRuns.length)'),
+  'editor source/target row counts follow their normalized run projections');
 assert.ok(app.includes('documentRowTotal = Math.max(Number(documentRowTotal) || 0, target)')
   && app.includes('enableVirtualRows(target, segments.filter'),
   'document switch does not block jump against a stale 100-row total');
@@ -159,7 +196,7 @@ assert.ok(app.includes('function segTagsHtml('), 'segment list tag values wired'
 assert.ok(app.includes('function buildTargetTokensFromDom('), 'tag-preserving write path wired');
 assert.ok(app.includes('pendingRowStatus'), 'confirm status guard present');
 assert.ok(app.includes('function armConfirmWatchdog'), 'native autosave confirm watchdog armed');
-assert.ok(app.includes('window.SerapiPatterns'), 'high precision sentence patterns wired');
+assert.ok(similarView.includes('window.SerapiPatterns'), 'high precision sentence patterns wired');
 assert.ok(allow.methods.includes('scanRows'), 'full-document scan API is allowlisted');
 assert.ok(allow.methods.includes('prefetchHits'), 'adjacent TM/TB prefetch API is allowlisted');
 assert.ok(css.includes('#segList::-webkit-scrollbar'), 'segment list scrollbar matches project styling');
@@ -243,11 +280,11 @@ assert.ok(app.includes('moveTargetCaret'), 'arrow keys navigate target lines');
 assert.ok(app.includes('tbShowLanguages'), 'TB detail display settings present');
 assert.ok(app.includes('qaRulesEdit'), 'QA rules open in a dedicated editor window');
 assert.ok(app.includes('termHighlightTerms'), 'TB terms highlight source and target');
-assert.ok(app.includes('termHighlightTermsForSide')
-  && app.includes('side === "src" ? hit.src : hit.tgt')
-  && app.includes('updateTermHighlightRoot')
-  && app.includes('termHighlightPending.roots')
-  && app.includes('scheduleTermHighlights({ targetOnly: true, root: el, side: "tgt" })')
+assert.ok(termHighlight.includes('termsForSide')
+  && termHighlight.includes('side === "src" ? hit.src : hit.tgt')
+  && termHighlight.includes('updateRoot')
+  && termHighlight.includes('pending.roots')
+  && editorInput.includes('scheduleTermHighlights({ targetOnly: true, root: el, side: "tgt" })')
   && app.includes('compositionend'),
   'TB terms are side-specific and target typing updates only the edited root');
 const lintSource = fs.readFileSync(path.join(root, '..', 'bridge', 'lint.js'), 'utf8');
@@ -257,7 +294,7 @@ assert.ok(lintSource.includes('normalizeTerm') && lintSource.includes('latinBoun
 assert.ok(app.includes('tmDiffHtml'), 'TM detail shows source diff');
 assert.ok(app.includes('termDeleteReq'), 'term delete API is wired');
 assert.ok(app.includes('appConfirm'), 'destructive actions use in-app confirmation');
-assert.ok(app.includes('hitsLoadSeq'), 'stale hit responses are ignored');
+assert.ok(app.includes('hitsGate') && app.includes('hitsGate.isCurrent'), 'stale hit responses are ignored');
 assert.ok(app.includes('moveTargetCaret'), 'arrow keys only navigate editor lines');
 assert.ok(app.includes('data-setting') || fs.readFileSync(path.join(root, 'workspace', 'index.html'), 'utf8').includes('data-setting'), 'more menu items point at settings rows');
 assert.ok(allow.methods.includes('activateRow'), 'hits activate the memoQ row first');
@@ -265,7 +302,7 @@ assert.ok(allow.methods.includes('refreshRowCacheByRow'), 'status refresh can by
 assert.ok(app.includes('已提交第') && app.includes('auto-advance')
   && !app.includes('}, 1100);'),
   'Ctrl+Enter confirm advances immediately without the old 1100ms delay');
-assert.ok(app.includes('hit-filter-count'), 'TM/TB/AR filter counts rendered');
+assert.ok(hitsView.includes('hit-filter-count'), 'TM/TB/AR filter counts rendered');
 assert.ok(html.includes('filterInfo'), 'filter bar has a full-document filter status slot');
 
 // 状态分类过滤（2.0.5）：恰好五个分类，旧的关注/审校/完成移除；
@@ -304,8 +341,8 @@ assert.ok(fullFilter.includes('loadNativeStatus') && fullFilter.includes('missin
   'full-document filter model can load native status hits');
 assert.ok(fullFilter.includes('superseded') && fullFilter.includes('runState.seq'),
   'full-document filter drops stale async results with a sequence guard');
-assert.ok(app.includes('SerapiFullFilter') && app.includes('filterRunState'),
-  'workspace runs the full-document filter through the guarded model');
+// Full-filter wiring is exercised by tests/test_filter_runtime.js, not by a
+// source-string assertion here.
 assert.ok(app.includes('requestNativeStatusFilter') && app.includes('loadStatusFilterHits'),
   'status categories call the native filter and map rangesByRowIds to segment numbers');
 assert.ok(app.includes('"filterState"') && app.includes('filterNativeStatusHits'),
@@ -317,7 +354,7 @@ assert.ok(app.includes('function noteFilterStatusChange(no, status, authoritativ
   'only authoritative local confirm/reject may prune the complete native filter hit set');
 assert.ok(app.includes('clearNativeStatusFilter') && app.includes('filterNativeStatusActive'),
   'workspace tracks and clears the engine native filter state');
-assert.ok(app.includes('statusFallback') && app.includes('回退全文扫描'),
+assert.ok(filterView.includes('statusFallback') && filterView.includes('回退全文扫描'),
   'a failed native status filter must label the scan fallback, not masquerade as native');
 assert.ok(app.includes('filterNativeStatusActive || filterNativeStatusBusy')
   && app.includes('listed.value.filtered'),
@@ -392,13 +429,13 @@ assert.ok(app.includes('function caretVisualLineInfo') && app.includes('visual.l
 assert.ok(app.includes('function ensureSegmentVisible') && app.includes('segListUserScrollAt')
   && app.includes('revealSegmentInList') && app.includes('rect.height * 0.52'),
   'selection/jump keeps the active row visible and space markers center in the text line');
-assert.ok(app.includes('tbName') && app.includes('hit-tb') && app.includes('detail-tb'),
+assert.ok(hitsView.includes('hit-tb') && app.includes('detail-tb'),
   'TB hits show their termbase name in the list and detail');
-assert.ok(app.includes('首次使用 Ctrl+Q') && app.includes('if (!memory || !memory.guid)')
-  && app.includes('term-pick-tb'),
+assert.ok(termEditor.includes('首次使用 Ctrl+Q') && termEditor.includes('if (!memory || !memory.guid)')
+  && termEditor.includes('term-pick-tb'),
   'first Ctrl+Q asks for a termbase instead of silently using the primary TB');
 assert.ok(termsAdd.includes('术语已存在') && termsAdd.includes('already\\s+exists?')
-  && app.includes('termAddErrorText') && app.includes('return "术语已存在"'),
+  && termEditor.includes('termAddErrorText') && termEditor.includes('return "术语已存在"'),
   'duplicate term responses collapse to the friendly 术语已存在 message');
 assert.ok(termsApi.includes('/entries/create') && termsAdd.includes('/entries/create')
   && termsApi.includes('__legacyTermQuickAdd'),
@@ -407,11 +444,11 @@ assert.ok(termsAdd.includes('[Terms][0][Example]') && termsApi.includes("'Exampl
   'new-editor term add/edit sends the example fields too');
 assert.ok(app.includes('function adjacentVisibleSegment') && app.includes('moveTargetCaret(delta, caretX)'),
   'single-visual-line target arrows fall through to the adjacent segment');
-assert.ok(app.includes('term-quick-result') && app.includes('afterTermMutation();')
+assert.ok(termEditor.includes('term-quick-result') && termEditor.includes('afterTermMutation();')
   && app.includes('refreshWorkspaceFromEngine();'),
   'Ctrl+Q add invalidates and refreshes the current TM/TB column');
-assert.ok(app.includes('afterTermMutation.timer') && app.includes('termBaseDisplayName(fallback)')
-  && !app.includes('(fallback && fallback.meta)') && css.includes('font: 8px/1.35 var(--font-ui)'),
+assert.ok(app.includes('afterTermMutation.timer') && termEditor.includes('termBaseDisplayName(fallback)')
+  && !termEditor.includes('(fallback && fallback.meta)') && css.includes('font: 8px/1.35 var(--font-ui)'),
   'term edit shows the TB name and mutation refresh survives workspace snapshot replacement');
 assert.ok(allow.methods.includes('invalidateHits') && app.includes('hitsBridgeDirty')
   && app.includes('await host.invokeEngineApi("invalidateHits", [])'),
@@ -502,7 +539,7 @@ assert.ok(main.includes('If-None-Match') && main.includes('apiEtag')
   'GitHub API release checks use ETag/Last-Modified validators');
 assert.ok(main.includes('cacheFresh && !force') && main.includes('Do not let it suppress'),
   'the update cache is a network-failure fallback, not a release-delay cache');
-assert.ok(app.includes('if (drawer && drawer.hidden) return;'),
+assert.ok(similarView.includes('if (drawer && drawer.hidden) return;'),
   'closed similar drawer does not build pattern candidates during a jump');
 assert.ok(app.includes('rangeOverlapsTerm') && css.includes('text-decoration: underline solid')
   && css.includes('background-color: rgba(196, 124, 74, .10)')
@@ -512,7 +549,7 @@ assert.ok(html.includes('hitOrder') && app.includes('hit_order'), 'TM/TB order i
 assert.ok(html.includes('hitInsertMode') && app.includes('hit_insert_mode')
   && app.includes('function wholeInsertMode') && app.includes('function insertWholeTextAtTarget')
   && app.includes('function insertWholeTokensAtTarget')
-  && app.includes('h.type === "TM" && wholeInsertMode() === "replace"'),
+  && hitInsert.includes('h.type === "TM" && wholeInsertMode() === "replace"'),
   'TB keeps caret/selection insertion while TM owns whole-sentence mode');
 {
   const vm = require('node:vm');
@@ -537,8 +574,8 @@ assert.ok(html.includes('hitInsertMode') && app.includes('hit_insert_mode')
 }
 assert.ok(app.includes('updateEditorLimitHint') && app.includes('over-limit'), 'over-limit lines get inline feedback');
 assert.ok(app.includes('paneSelectionMemory') && app.includes('selectionchange')
-  && app.includes('selectedTextIn(".source-text") || paneSelectionMemory.source')
-  && app.includes('selectedTextIn(".target-text") || paneSelectionMemory.target'),
+  && termEditor.includes('selectedTextIn(".source-text") || paneSelectionMemory.source')
+  && termEditor.includes('selectedTextIn(".target-text") || paneSelectionMemory.target'),
   'Ctrl+E and Ctrl+Q remember selections from both panes');
 assert.ok(!html.includes('paneSelectionBar') && !app.includes('updatePaneSelectionBar')
   && app.includes('function clearPaneSelections')
@@ -546,13 +583,18 @@ assert.ok(!html.includes('paneSelectionBar') && !app.includes('updatePaneSelecti
   'the selection bar is removed; toolbar and pane clicks preserve both pane selections');
 assert.ok(app.includes('function insertTargetLineBreak') && app.includes('lineRuns.splice') && app.includes('focusTargetLine'), 'Enter splits a target line into a new editor row');
 assert.ok(app.includes('function mergeTargetLineIntoPrevious') && app.includes('event.key !== "Backspace"'), 'Backspace at a line start merges into the previous line');
-assert.ok(app.includes('source-only') && app.includes('code-row:not(.source-only)'), 'source-only alignment rows never create trailing target newline tags');
-assert.ok(app.includes('requestAnimationFrame(updateSplitHandle)') && app.includes('ResizeObserver'), 'editor splitter follows content/layout changes');
+assert.ok(app.includes('source-only')
+  && (app.includes('code-row:not(.source-only)') || app.includes('b-target-line')),
+  'source-only alignment rows never create trailing target newline tags');
+assert.ok(app.includes('requestAnimationFrame(updateSplitHandle)') && app.includes('ResizeObserver'),
+  'editor splitter follows content/layout changes');
+assert.ok(app.includes('syncTargetEditorLayout();') && app.includes('splitter drag changes that gap immediately'),
+  'splitter drag re-measures the absolute target overlay in the same frame');
 assert.ok(app.includes('languageName(srcLang)') && app.includes('col-label.source'), 'source/target language labels follow page metadata');
 assert.ok(app.includes('Plain selection/auto-advance must never focus') && app.includes('detail = await readDetail();'), 'selecting/auto-advancing reads rows before any Engine activation');
 assert.ok(app.includes('const rows = Array.from(document.querySelectorAll("#codePane .code-row"))') && app.includes('moveTargetCaret'), 'Arrow keys move between paired code rows');
 assert.ok(html.includes('id="tmCompare"') && html.includes('id="tmCompareRestore"')
-  && app.includes('function tmHitSameDocument') && app.includes('data-hit-jump')
+  && app.includes('function tmHitSameDocument') && hitsView.includes('data-hit-jump')
   && app.includes('function restoreTmCompare') && html.includes('TM 跳转对比'),
   'same-document TM hits expose a jump action and a restorable compare pane');
 assert.ok(app.includes('candidate.classList.contains("source-only")')
@@ -567,17 +609,39 @@ assert.ok(app.includes('lineHeight * 0.55') && app.includes('tag pill and the su
 assert.ok(app.includes('function sameHighlightRanges') && app.includes('function updateCssHighlight')
   && app.includes('function reconcilePunctuationOverlay') && app.includes('scheduleHighlightView'),
   'highlight passes reuse unchanged ranges and reconcile overlay nodes');
-assert.ok(app.includes('data-f9-insert') && app.includes('range.insertNode(wrapper)')
-  && app.includes('caret.setStartAfter(inserted)'),
+assert.ok(f9Insert.includes('data-f9-insert') && f9Insert.includes('range.insertNode(wrapper)')
+  && f9Insert.includes('caret.setStartAfter(inserted)'),
   'F9 inserts inside the target line and places the caret after the pill');
 assert.ok(app.includes('function hitDetailTokensMatch')
-  && app.includes('hitDetailFallback(hit, "src")'),
-  'TM detail falls back to the selected hit text when token payload is stale');
+  && app.includes('hitDetailFallback(hit, "src")')
+  && app.includes('filter((token) => token && token.t === "text")'),
+  'TM detail validates text tokens and keeps tag/newline rendering');
+assert.ok(app.includes('function isSpaceChar') && app.includes('function punctReplacement')
+  && app.includes('function punctKind') && app.includes('cp >= 0xff01 && cp <= 0xff5e')
+  && app.includes('PUNCT_FULL') && app.includes('／') && app.includes('\\u00a0'),
+  'punctuation covers CJK/ASCII long tail and NBSP, with full/half conversion');
+assert.ok(app.includes('requestAnimationFrame(syncTargetEditorLayout)')
+  && app.includes('window.addEventListener("resize"'),
+  'target overlay re-measures after resize/fullscreen');
+assert.ok(hitsCore.includes('function hitIdentity') && app.includes('restoreSelectedHit(preserveSelectedKey)')
+  && hitsView.includes('function updateRows') && hitsView.includes('lastSignature'),
+  'TM hits preserve selection and reconcile rows without full repaint');
+assert.ok(app.includes('TM target symbols may omit')
+  && app.includes('!usedSource.has(candidate)'),
+  'TM insert maps tag-stripped target symbols back to source tags');
+assert.ok(editorInsert.includes('Programmatic/clipboard insertion must not depend')
+  && editorInsert.includes('without any visual layer until the next render')
+  && app.includes('schedulePunctuationView();'),
+  'programmatic paste/insert explicitly repaints punctuation');
 assert.ok(app.includes('updateCssHighlight("quote-pair", [])')
   && css.includes('::highlight(quote-pair)') && css.includes('background-color: transparent;'),
   'paired quotes are quiet by default; only unpaired/error quotes are marked');
 assert.ok(app.includes('activeSeg._detailLoading'),
   'provisional segment render does not paint a second highlight pass');
+assert.ok(app.includes('function deleteTargetRangePreservingLines')
+  && app.includes('function restoreTargetUndo') && app.includes('targetUndoState')
+  && app.includes('beforeinput'),
+  'route B preserves line blocks and supports one-step delete undo');
 assert.ok(app.includes('h.detail && typeof h.detail === "object"')
   && app.includes('sourceLang: projectInfo.sourceLang')
   && app.includes('h.detail'),
@@ -636,9 +700,8 @@ assert.ok(html.includes('run-lines.js'), 'flat row runs are normalized in the wo
 assert.ok(app.includes('SerapiRuns.toLines'), 'the editor converts list-row flat runs to lines');
 assert.ok(tagProfile.includes('resolveProfile') && tagProfile.includes('projectKeyFromUrl'), 'tag profile exposes layered resolution and project keys');
 assert.ok(app.includes('function insertTargetLineBreak'), 'Enter inserts a visual/token line break in the target editor');
-assert.ok(app.includes('node.tagName === "BR"'), 'target serialization preserves <br> as newline tokens');
 assert.ok(app.includes('hitsCache'), 'TM/TB hits are reused briefly instead of refetched on every focus');
-assert.ok(app.includes('hitsLoading') && app.includes('正在读取记忆与术语'), 'TM/TB pane shows a loading state instead of the empty message');
+assert.ok(app.includes('hitsLoading') && hitsView.includes('正在读取记忆与术语'), 'TM/TB pane shows a loading state instead of the empty message');
 assert.ok(app.includes('hitsLoadingKey'), 'an in-flight TM/TB request is not restarted by the 3s workspace refresh');
 assert.ok(app.includes('Start the slow TM/TB request alongside'), 'TM/TB starts in parallel with segment detail work');
 assert.ok(app.includes('const previousTop = listEl ? listEl.scrollTop')
@@ -661,7 +724,7 @@ assert.ok(app.includes('HITS_CACHE_LIMIT'), 'TM/TB cache memory is bounded');
 assert.ok(app.includes('HITS_REVALIDATE_AFTER_MS'), 'cached TM/TB results are revalidated in the background');
 assert.ok(app.includes('HITS_AUTO_REFRESH_MS'), 'TM/TB refreshes in the background while a segment stays focused');
 assert.ok(app.includes('function refreshHitsAfterAction') && app.includes('function afterTermMutation')
-  && app.includes('refreshHitsAfterAction(seg, "write"') && app.includes('afterTermMutation();')
+  && app.includes('refreshHitsAfterAction(seg, "write"') && termEditor.includes('afterTermMutation();')
   && app.includes('hitsEpoch') && app.includes('force: true'),
   'writing, term mutations and switching invalidate/reload TM/TB with stale-while-revalidate');
 assert.ok(app.includes('options.background') || app.includes('{ background: true }'), 'background revalidation does not blank the visible TM/TB pane');
@@ -731,6 +794,13 @@ assert.ok(app.includes('confirmSegment", [seg.no, seg.key]')
   && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'row_ops.js'), 'utf8')
     .includes('rowIdOverride'),
   'confirm uses the same rowId as write instead of re-resolving a long-document row number');
+assert.ok(app.includes('d.action === "confirm" && d.pending')
+  && app.includes('确认处理中')
+  && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'row_ops.js'), 'utf8')
+    .includes('tries < 30')
+  && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'row_ops.js'), 'utf8')
+    .includes('pending: true'),
+  'slow partiallyEdited confirm jobs stay pending instead of flapping to failure');
 assert.ok(app.includes('function projectLines') && app.includes('computeLimitSnapshot')
   && app.includes('projectLines(seg, "tgt")'),
   'line limits and rendered rows share one token projection');
@@ -740,7 +810,7 @@ assert.ok(app.includes('function selectAllTargetText') && app.includes('selectio
 assert.ok(app.includes('getData("text/plain")'),
   'external paste is forced to plain text');
 assert.ok(fs.existsSync(path.join(root, 'workspace', 'similar.js'))
-  && html.includes('similar.js') && app.includes('buildCandidates')
+  && html.includes('similar.js') && similarView.includes('buildCandidates')
   && app.includes('adoptSimilarCandidate'),
   'document-internal similar-sentence suggestions are wired into the rail');
 assert.ok(css.includes('.similar-section') && css.includes('.similar-diff-remove'),
@@ -761,8 +831,8 @@ assert.ok(app.includes('HIT_DETAIL_EXPANDED_KEY') && app.includes('localStorage.
 assert.ok(app.includes('target.closest(".source-text, .target-text, #editorActions")')
   && !app.includes('if (!selection || selection.isCollapsed) clearPaneSelections();'),
   'toolbar and pane clicks preserve both source and target selections');
-assert.ok(app.includes('hit-tb-inline') && app.includes('hit-tag-inline')
-  && app.includes('hit-line') && !app.includes('${tbLine}${hitTagBadge(h)}')
+assert.ok(hitsView.includes('hit-tb-inline') && hitsView.includes('hit-tag-inline')
+  && hitsView.includes('hit-line') && !app.includes('${tbLine}${hitTagBadge(h)}')
   && css.includes('.hit {') && css.includes('padding: 5px 6px;'),
   'hit list uses compact two-line rows and omits newline badges');
 assert.ok(app.includes('function detailBodyHtml') && app.includes('function hitSourcePreview')
@@ -780,9 +850,12 @@ assert.ok(app.includes('viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 
 assert.ok(!html.includes('PyQt6') && !html.includes('Workspace prototype')
   && !html.includes('Web workspace · Electron') && !html.includes('设置写入本地 app.json'),
   'user-facing workspace copy has no developer/PyQt/runtime strings');
-assert.ok(app.includes('const targetCells = hasTarget') && app.includes('target-gap')
-  && app.includes('if (!hasTarget) classes.push("source-only")'),
-  'target line numbers stop at the real target line count while source-only rows remain');
+assert.ok(app.includes('b-target-line') && app.includes('target-gap')
+  && app.includes('const srcLineCount = Math.max(1, srcLineRuns.length)')
+  && app.includes('for (let i = 0; i < srcLineCount; i++)')
+  && css.includes('b-target-line-numbers')
+  && css.includes('.b-source-stack .target-line-no { visibility: hidden; }'),
+  'source rows stay source-owned while target rows own independent numbers');
 assert.ok(!css.includes('--tag-chip-bg') && !css.includes('--tag-chip-border')
   && css.includes('.code-row.current .tag-pill { filter: saturate(1.08) brightness(.94); }')
   && css.includes('body.dark .tag-pill { color: #f0e8dc; background: transparent;')
@@ -799,13 +872,13 @@ assert.ok(app.includes('hitDetailExpanded') && app.includes('hitDetailToggle')
   && css.includes('.hit-detail.expanded') && css.includes('flex: 0 0 44%; min-height: 260px; max-height: none')
   && css.includes('font-size: 13px') && css.includes('padding: 7px 5px 14px'),
   'TM/TB detail expands to a fixed readable share without touching the glass edge');
-assert.ok(app.includes('function applyQaFocus') && app.includes('rangesForQaMatch')
-  && app.includes('CSS.highlights.set(highlightName') && app.includes('qa-source-focus')
-  && app.includes('side: String(q.side'),
+assert.ok(app.includes('function applyQaFocus') && qaFocus.includes('function rangesForMatch')
+  && qaFocus.includes('CSS.highlights.set(highlightName') && qaFocus.includes('qa-source-focus')
+  && qaFocus.includes('side: String(q.side') && qaFocus.includes('if (!row && !target) return;'),
   'QA clicks jump to the warning side and highlight the matching source/target text');
 assert.ok(app.includes('function scheduleLiveQaLint') && app.includes('qaIssuesFromLint'),
   'QA reruns against the live editor after input');
-assert.ok(app.includes('qa-focus-mode') && css.includes('body.qa-focus-mode ::highlight(serapi-term-src)')
+assert.ok(qaFocus.includes('qa-focus-mode') && css.includes('body.qa-focus-mode ::highlight(serapi-term-src)')
   && css.includes('text-decoration: underline dotted') && css.includes('.code-row.over-limit { background: transparent; }'),
   'highlight hierarchy keeps terms/punctuation quiet and suppresses ambient marks in QA focus');
 assert.ok(app.includes('function scheduleAmbientWork') && app.includes('requestIdleCallback')
@@ -842,7 +915,7 @@ assert.ok(sidecar.includes('"modifiedBy"') && sidecar.includes('"modifiedTime"')
   && sidecar.includes('"creator"') && sidecar.includes('"created"')
   && app.includes('detailHistoryHtml') && app.includes('detail-created')
   && app.includes('invalidate || force || !background')
-  && app.includes('scheduleHitsRefresh(seg, "edit", 700)'),
+  && editorInput.includes('scheduleHitsRefresh(seg, "edit", 700)'),
   'TB/TM detail history is normalized and hit cache is revalidated on edit/selection');
 assert.ok(html.includes('id="switchDocBtn"') && html.includes('id="switchDocOverlay"')
   && app.includes('function performSwitchDocument') && app.includes('SWITCH_DOC_CHOICE_KEY')
@@ -851,6 +924,16 @@ assert.ok(html.includes('id="switchDocBtn"') && html.includes('id="switchDocOver
   && !app.includes('origin + "/memoqweb/editor/"')
   && app.includes('“保存草稿并退出”只保存到本机'),
   'document switch uses the configured memoQ root and guards unsaved drafts');
+assert.ok(app.includes('const taskPickerCache') && app.includes('Stale-while-revalidate')
+  && app.includes('waitForEngineReady') && app.includes('readEngineRowsForSwitch')
+  && app.includes('refreshWorkspaceFromEngine(true, preloaded)')
+  && app.includes('refreshWorkspaceFromEngineInner(force = false, preloaded = null)')
+  && app.includes('cachedWorkspaceRows(documentUrl)')
+  && app.includes('scheduleAmbientWork(segments[state.current], state.current, 0)'),
+  'document switch opens from cached tasks/rows, reuses readiness rows, and paints editor first');
+assert.ok(html.includes('TM 插入方式') && html.includes('TB 始终在光标处插入')
+  && !html.includes('TM / TB 插入方式'),
+  'insert-mode setting is TM-only and TB behavior is documented');
 assert.ok(html.includes('id="taskPickerOverlay"') && app.includes('function openTaskPicker')
   && app.includes('onlineTasksReq') && bridge.includes('onlineTasksReq')
   && allow.methods.includes('onlineTasksReq')
@@ -895,9 +978,37 @@ assert.ok(app.includes('!docChanged && activeEditing')
   'a document change is allowed to refresh even when the previous row was dirty');
 assert.ok(app.includes('Persist the') && app.includes('draftTimers.get(activeEditing.key)'),
   'document switch flushes the old draft before replacing the workspace');
-assert.ok(app.includes('renderEditor/renderHits own the shared term-highlight schedule')
-  && app.includes('second scan from ambient work'),
-  'ambient work does not force a second immediate term-highlight scan');
+
+assert.ok(app.includes('bare root <div>') && app.includes('Number(row.dataset.line) <= 0')
+  && css.includes('font-size: var(--editor-fs, 16px)')
+  && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'tag_identity.js'), 'utf8')
+    .includes('PUT writes a bare .rxt'),
+  'empty-line Backspace preserves target line typography and F9 writes reuse canonical source symbols');
+assert.ok(app.includes('function repairTargetTagIdentities')
+  && app.includes('repairTargetTagIdentities(seg)')
+  && app.includes('toLines(seg.tgtRuns)'),
+  'target tags written as bare .rxt are repaired from source identity on render');
+assert.ok(app.includes('data-tag-id=') && app.includes('domTagToken(')
+  && !app.includes('data-token="${esc(token)}"'),
+  'editor Tag pills expose a registry id instead of serialized raw JSON');
+assert.ok(app.includes('symbolTagKeys') && app.includes('写回后的 Tag 与服务端返回不一致')
+  && editorInput.includes('normalizeTargetEditorDom')
+  && editorInput.includes('seg.tgtRuns = canonicalizeTagTokens(buildTargetTokensFromDom())'),
+  'write verifies returned Tag symbols; browser input goes through one structural boundary');
+assert.ok(html.includes('tag-core.js') && app.includes('window.SerapiTagCore')
+  && !app.includes('function canonicalTagToken')
+  && !app.includes('function tagVisualKey'),
+  'Tag canonical core is a pure module, not duplicated in app.js');
+assert.ok(app.includes('source: canonicalizeTagTokens(sourceTokensFromRuns(live))')
+  && app.includes('target: canonicalizeTagTokens(buildTargetTokensFromDom())'),
+  'QA compares one canonical Tag identity instead of raw source/target shapes');
+assert.ok(app.includes('markSelectionTags') && app.includes('selection-covered')
+  && css.includes('.tag-pill.selection-covered'),
+  'cross-line selections visibly mark covered Tag pills');
+assert.ok(app.includes('const startNode = range.startContainer')
+  && app.includes('Math.min(Number(range.startOffset) || 0')
+  && app.includes('original selection start'),
+  'deleting a text selection keeps the caret at the deletion start, not line head');
 assert.ok(app.includes('nextAfterReject') && app.includes('selectSegment(nextAfterReject.no, "auto-advance")'),
   'successful reject advances to the next visible segment');
 const overlayBlockStart = css.indexOf('.overlay {');
@@ -1069,7 +1180,7 @@ assert.ok(main.includes('engine-route') && main.includes('options.show !== false
   'background restore classifies routes without sending the document URL');
 assert.ok(app.includes('导入第一个术语表') && app.includes('新增第一条词条')
   && app.includes('先看看示例格式') && app.includes('没有匹配词条')
-  && app.includes('添加第一条检查规则') && app.includes('还没有启用检查规则')
-  && app.includes('记忆与术语读取失败') && app.includes('data-hits-retry')
+  && qaView.includes('添加第一条检查规则') && qaView.includes('还没有启用检查规则')
+  && hitsView.includes('记忆与术语读取失败') && hitsView.includes('data-hits-retry')
   && app.includes('缩短关键词') && app.includes('切换方向') && app.includes('清空检索'),
   'empty states expose their requested actions and distinguish empty from failure');

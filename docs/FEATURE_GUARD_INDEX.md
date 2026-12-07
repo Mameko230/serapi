@@ -42,15 +42,55 @@
 | Engine QA 返回 | 隐藏 QA/Engine 路由后恢复同一文档；语词检索不得落到 QA 页 | workspace-contract（`restoreEngineDocument` / `concordanceReq` 等待） | E170 |
 | 方向键视觉行 | `codeRows` 只按规范化 run 行数生成行；幽灵行不得进入方向键路径 | workspace-contract（codeRows 行数回归） | E171 |
 | 切换文档跳转 | 初始 100 行窗口不得拒绝真实目标；Engine 显式跳转窗口可按目标探测 | `tests/test_new_editor_rows_api.js` + workspace-contract | E172 |
-| TM/TB 插入方式 | 默认光标处插入；可选覆盖整段；片段插入始终按选区 | `tests/test_hit_order_config.py` + sidecar/workspace contract | E173 |
-| 精确语词检索 | Ctrl+Shift+K 打开精确模式；发送引号短语并过滤非字面结果；普通 Ctrl+K 不变 | concordance 新/旧测试 + workspace-contract | E174 |
+| TM 插入方式 | 默认光标处插入；可选覆盖整段；TB 始终光标/选区插入；片段插入始终按选区 | `tests/test_hit_order_config.py` + sidecar/workspace contract | E173/E184 |
+| 语词检索 | Ctrl+K 普通检索；精确模式已移除，旧 Ctrl+Shift+K 入口删除 | concordance 新/旧测试 + workspace-contract | E188 |
 | 英文字体边界 | 英文字体只作用于拉丁文字；中文/日文引号跟随语言字体；不改 token/写回 | workspace-contract（script splitter + `.font-latin`） | E175 |
 | 段内引号配对 | 段内配对、边界空心 amber、段内错误实心 amber；QA 按需“找另一头” | workspace-contract（pairing/QA 断言） | E176 |
 | 同文档 TM 跳转 | 同文档命中显示跳转；按文本匹配来源段；左栏保留原段/跳转段并可恢复 | hits/sidecar/workspace contracts | E177 |
 | 方向键跳过 source-only | 方向键只停在可编辑 target 行；无 target 才切段 | workspace-contract | E178 |
 | 术语详情 401 | 命中 detail 优先；新版详情走 REST；旧接口只给旧版 | hits/sidecar/terms 测试 | E179 |
 | 方向键横向位置 | 跨行/跨段保留 caret x；目标视觉行映射 offset | workspace-contract；SMOKE | E180 |
-| 高亮调度 | 单一 rAF；range diff；overlay 节点复用 | workspace-contract；dev 冒烟 | E181 |
+| 高亮调度 | 单一 rAF；range diff；overlay 节点复用；ambient 不二次扫标点 | workspace-contract；dev 冒烟 | E181/E200 |
+| 分栏同步 | 拖动分界线同帧重测 target overlay/行号 | workspace-contract | E199 |
+| F9 分行/去重 | 行尾 caret-helper BR 不计 newline；已有同形 Tag 不重复插 | workspace-contract | E202 |
+| 空译文退格 | 首行行首不交给浏览器删行；target editor 字体 fallback | workspace-contract | E203 |
+| F9 写回 Tag | hydrated F9 token 按 name/display 复用 source symbol | `test_newline_write_attrs.js`；workspace-contract | E204 |
+| 已坏 Tag 修复 | 目标 display/attrs 缺失时按源 Tag name+顺序补回显示 | workspace-contract；dev 第4段 | E205 |
+| Tag canonical QA | canonicalTagToken/canonicalKey；lint 优先 canonicalKey | `tests/test_lint.js`；workspace-contract | E206 |
+| 选区 Tag/删除光标 | 选中 pill 显式高亮；删除后 caret 留在起点 | workspace-contract；dev 选区 | E207 |
+| Tag DOM/写回验真 | data-tag-id registry；targetSymbols canonical key 对照 | workspace-contract；test_new_editor_actions | E208 |
+| Tag/async 核心 | tag-core 纯模块；QA generation gate；bridge tag_identity/group manifest | `test_tag_core.js`、`test_async_core.js`、`test_tag_identity.js`、`test_bridge_graph.py` | E209 |
+| Row/editor/persistence 核心 | row-core/editor-dom/persistence/cache 纯模块；草稿 schema v2；hits gate | `test_row_core.js`、`test_persistence_core.js`、`test_cache_core.js`、`test_editor_dom_core.js`、workspace-contract | E210 |
+| Error/请求协调 | error 核心；detail/context/hits generation gate；bridge requires 顺序 | `test_error_core.js`、`test_bridge_graph.py`、workspace-contract | E211 |
+| Store/请求协调 | UI/segments store slice；状态写入可订阅 | `test_store_core.js`、`test_async_core.js` | E212 |
+| 旧编辑器退役 | 只识别新版 WebTrans；旧 bridge 模块/测试/fixture 删除 | `test_capabilities.js`、`test_bridge_graph.py`、新版 contracts | E213 |
+| Hits store/CI 契约 | hits loading/error/epoch store-backed；CI 检查合并到 release test | `test_filter_runtime.js`、`test_release_workflow.py` | E214 |
+| Tag rules schema/归档 | Tag 规则 `{v:2,rules}`；历史 Release 移入 archive/releases | `test_persistence_core.js`、`test_release_ready.py` | E215 |
+| Sidecar config schema | UI config `schema:2`，旧配置读入升级 | `test_hit_order_config.py` | E216 |
+| Store selector/去重 | hits/qa/filter 只读 selector；release 检查去重 | `test_filter_runtime.js`、`test_release_workflow.py` | E217 |
+| 锁定/Tag 剪贴板/IME | 锁定行只读、Tag copy/paste、composition 延后归一化 | `test_filter_runtime.js`、workspace-contract | E218 |
+| 架构治理 | ARCHITECTURE/ADR/CONTEXT_STATE/A-B-C/check-arch/CODEOWNERS | `test_governance.py`、`scripts/check_arch.py` | E219 |
+| 剪贴板/工作区图 | clipboard-core；source/target pill 可选；workspace module-graph | `test_workspace_graph.py`、workspace-contract | E220 |
+| Bridge graph | 全量 bridge requires + hits 顺序 | `test_bridge_graph.py`、packaging | E221 |
+| Hits core | hit identity/排序/Tag 统计纯模块 | `test_hits_core.js`、workspace graph | E222 |
+| Hits view | hit 行渲染/增量协调 | `test_hits_view.js`、workspace graph | E225 |
+| Filter view | 摘要/条件编辑器/chips | `test_filter_view.js`、workspace graph | E226 |
+| QA view | QA 列表/空状态/quote-find | `test_qa_view.js`、workspace graph | E227 |
+| Bridge registry | define/require/start + real deps | `test_bridge_registry.js`、`test_bridge_bundle.js`、host-contract | E228 |
+| QA focus | QA 行高亮/跳转 | `test_qa_focus.js`、workspace graph | E229 |
+| Term editor | 术语新增/编辑/快速添加/事件 | `test_term_editor.js`、workspace graph | E230 |
+| Term highlight | TB 术语 CSS Highlight 范围/增量 | `test_term_highlight.js`、workspace graph | E231 |
+| Similar view | 相似句候选/卡片/详情渲染 | `test_similar_view.js`、workspace graph | E232 |
+| Settings view | 设置配置回显 | `test_settings_view.js`、workspace graph | E233 |
+| Confirm dialog | 确认弹窗 pending resolver | `test_confirm_dialog.js`、workspace graph | E234 |
+| Editor insert | 纯文本/HTML Tag/token fragment 插入/锁定拒绝 | `test_editor_insert.js`、workspace graph | E235/E236/E237 |
+| F9 insert | 缺失 Tag/newline 跳过/caret | `test_f9_insert.js`、workspace graph | E238 |
+| Hit insert | TM/TB 命中插入分支 | `test_hit_insert.js`、workspace graph | E239 |
+| Line break | target 换行/行结构 | `test_editor_insert.js`、workspace graph | E240 |
+| Editor input | IME/locked/投影/失效 | `test_editor_input.js`、workspace graph | E244 |
+| Bridge registry exports | comments/tag_identity require API | `test_bridge_bundle.js`、test_comments、test_tag_identity | E241/E242 |
+| Modularization handoff | 当前状态/剩余步骤/恢复命令 | `test_governance.py`、check_arch | E243 |
+| Bridge bundle ADR | 三阶段 bundle/ESM 方案 | `test_governance.py`、check_arch | E224 |
 | F9 光标 | 插入 Tag 后 caret 必须在新 Tag 后 | workspace-contract；fixture 冒烟 | E182 |
 | 更新限流/下载边界 | Atom 优先、API 回退、ETag/304 缓存、镜像只下载、无断点续传 | `electron/tests/workspace-contract.js` + UPDATE_POLICY | E163 |
 
@@ -231,7 +271,7 @@
 | 单行译文方向键 | 译文只有一视觉行时，末行 ↑/↓ 应切相邻段而不是吞键 | workspace-contract（`adjacentVisibleSegment`） | E119 |
 | 空格标记 | 空格蓝点垂直居中，尺寸足够小，不压字 | workspace-contract（`rect.height * 0.52`） | E119 |
 | 一键更新 | 每次启动自动检查；Atom feed 优先 + 15 分钟缓存；有新版本直接弹窗并显示更新摘要；API 403 显示 reset 时间；下载后校验 SHA256，静默安装；直连失败才走镜像 | workspace-contract（`maybeAutoUpdateCheck`/`updateNotes`/`releaseSummary`/`fetchLatestRelease`/`UPDATE_CACHE_PATH`/`retryAt`） | E119/E121/E125 |
-| 手动更新弹窗 | 检查中、已最新、失败和有更新各显示对应内容；只有启动应用内下载才显示进度；重新检查不带旧摘要、按钮状态或进度 | tests/test_update_overlay.js | E24 |
+| 手动更新弹窗 | 检查中、已最新、失败和有更新各显示对应内容；只有启动应用内下载才显示进度；重开或进入安装后忽略迟到进度事件 | `tests/test_update_overlay.js` | E246 |
 | Windows 正式发布 | tag 只构建 Windows，直接 `prerelease:false` + `make_latest:true`；不再等待 macOS；release notes 含更新摘要 | `tests/test_release_workflow.py` + `docs/RELEASE_WINDOWS_PRERELEASE.md` | E121 |
 | 术语库名称与刷新 | TB 显示真实库名，未知时隐藏而不是显示“术语库”；新增/修改/快捷添加后清缓存并刷新当前 TM/TB | workspace-contract（`hit-tb`、`term-quick-result`→`afterTermMutation`） | E119/E120 |
 | Ctrl+K 详情 | 显示编辑者、编辑时间、项目、TM 来源文件名；不显示匹配率 | workspace-contract（`cd-meta-grid`/`cd-file`） | E120 |
@@ -270,6 +310,7 @@
 | 长文档列表视口锚点 | 状态/块/过滤重渲染不得把跳转后的列表拉回顶部；保留顶部段号与偏移 | workspace-contract（`previousTop`/anchorOffset） | SMOKE E111（待真机复测） |
 | 确认状态映射与切行保护 | `translated`/`translatedConfirmed` 归入确认；批量确认轮询认可；写回/拒绝异步返回不得覆盖已切换的编辑器 | `tests/test_row_status.js`；workspace-contract；SMOKE E111 | E111（真机二次确认收敛） |
 | 确认 watchdog / row cache | 确认后服务端被 autosave 改回 edited 时，短周期复核并用同一 rowId 重确认；`refreshRowCacheByRow` 用 1 基 rowNo；`rowStatuses` 标量 rowId 必须归一为单元素数组 | `tests/test_row_status.js`（标量 `"2099"` 不拆字符）；workspace-contract；只读 `__statusProbe` | E111（深层段 2100 trace） |
+| 慢网确认 pending | batch confirm 在 partiallyEdited 停留时轮询约16s；超时返回 pending，不显示未生效；watchdog 在 pending 窗口不重复确认 | `bridge/row_ops.js`；workspace-contract（pending/tries<30） | E201（待真机） |
 | 项目术语库记忆 | Ctrl+E/Ctrl+Q 按项目保存默认术语库；旧全局键迁移回退；项目 key 脱敏 | workspace-contract（`QUICK_TERM_MAP_KEY`/`quickTermProjectKey`） | E112（待双项目真机） |
 | 首次可编辑性能 | segmentInfo/QA 不挡编辑器；列表重绘延后；`detailFirstEditable` 可观测 | workspace-contract（`detailFirstEditable`/顺序）；`SERAPI_PERF` | E113（初步 172ms） |
 | Ctrl+Enter 自动前进 | 写回/确认成功后立即切段，不再固定 1100ms；下一段自动聚焦；详情预取 | workspace-contract（`已提交第`/`auto-advance`/无 `1100`）；SMOKE E116 | E116（dev 285ms） |

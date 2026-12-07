@@ -202,7 +202,7 @@
       }
       try {
         var kind = deps.detect();
-        if (kind !== 'old' && kind !== 'new') return deps.fail('term-entry', req, '编辑术语仅新版/旧版支持');
+        if (kind !== 'new') return deps.fail('term-entry', req, '新版编辑器尚未就绪');
         var isNew = kind === 'new';
         var prjReg = String(params.projectGuid || (deps.projectGuid && deps.projectGuid()) || '');
         if (isNew && deps.newTermRest && !window.__md.__legacyTermEdit) {

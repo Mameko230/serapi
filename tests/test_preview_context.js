@@ -6,6 +6,7 @@ const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
 const previewSrc = fs.readFileSync(path.join(ROOT, 'bridge', 'preview_context.js'), 'utf8');
+const tagIdentitySrc = fs.readFileSync(path.join(ROOT, 'bridge', 'tag_identity.js'), 'utf8');
 const segmentSrc = fs.readFileSync(path.join(ROOT, 'bridge', 'segment_view.js'), 'utf8');
 const segmentApiSrc = fs.readFileSync(path.join(ROOT, 'bridge', 'segment_api.js'), 'utf8');
 const rowsStoreSrc = fs.readFileSync(path.join(ROOT, 'bridge', 'rows_store.js'), 'utf8');
@@ -94,6 +95,7 @@ context.window = context;
 context.__md = {};
 vm.createContext(context);
 vm.runInContext(previewSrc, context, { filename: 'preview_context.js' });
+vm.runInContext(tagIdentitySrc, context, { filename: 'tag_identity.js' });
 vm.runInContext(segmentSrc, context, { filename: 'segment_view.js' });
 vm.runInContext(rowsStoreSrc, context, { filename: 'rows_store.js' });
 vm.runInContext(segmentApiSrc, context, { filename: 'segment_api.js' });
@@ -157,7 +159,7 @@ const api = context.window.__mdPreviewContext.create({
     'source/translation table labels are excluded');
 
   // 换行 tag 写回必须复用原文 tag 的 name/attributes（数字编号不强制）。
-  const view = context.window.__mdSegmentView.create({});
+  const view = context.window.__mdSegmentView.create({ tagIdentity: context.window.__mdTagIdentity });
   const srcNl = { type: 2, tagType: 1, inlineTagType: 2, name: 'mq:ch',
                   display: { isSpecial: true, text: 'br' },
                   attributes: [{ type: 1, name: 'val', value: '\n' }] };

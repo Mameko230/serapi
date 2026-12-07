@@ -36,11 +36,7 @@ function load(kind, elements, oldBarText) {
   return context.__md.api.documentStats();
 }
 
-const oldStats = load('old', [], 'Doc： 75% 翻译：0 R1：3 编辑：1');
-assert.strictEqual(oldStats.ok, true);
-assert.strictEqual(oldStats.mode, 'percent');
-assert.strictEqual(oldStats.text, '75%');
-assert.strictEqual(oldStats.done, undefined, '旧版不得反推完成字数');
+// Old-editor percent stats retired with the old adapter.
 
 const nativeLabel = { tagName: 'SPAN', textContent: '43613/121741 (35%)' };
 const newStats = load('new', [

@@ -1,5 +1,5 @@
 // Serapi Web Workspace — real Engine rows only; empty state uses welcome.
-let segments = [];
+
 // Server-side row model: full row-number scaffold + blocks loaded near viewport.
 const VIRTUAL_BLOCK_SIZE = 100;
 const SEG_WINDOW_THRESHOLD = 500;
@@ -32,21 +32,16 @@ let qaFocus = null;
 let contextLines = [];
 let previewRows = {};
 let previewContextDoc = "";
-let qaIssues = [];
 let quoteQaIssues = [];
-let hits = [];
 let tmCompareState = null;
+let targetUndoState = null;
 const HIT_DETAIL_EXPANDED_KEY = "serapi:hitDetailExpanded";
 let hitDetailExpanded = (() => {
   try { return localStorage.getItem(HIT_DETAIL_EXPANDED_KEY) !== "0"; } catch (_) { return true; }
 })();
-let hitsLoadSeq = 0;
-let hitsLoading = false;
-let hitsError = "";
-let hitsLoadingKey = '';
+const hitsGate = window.SerapiAsyncCore.createGate();
 const hitsCache = new Map();
 const hitsRefreshTimers = new Map();
-let hitsEpoch = 0;
 const HITS_CACHE_LIMIT = 24;
 const HITS_CACHE_TTL_MS = 60000;
 const HITS_REVALIDATE_AFTER_MS = 5000;
@@ -68,7 +63,7 @@ let workspaceSource = "empty";
 let dataSourceAnnounced = false;
 let qaConfig = null;
 let qaLintTimer = 0;
-let qaLintSeq = 0;
+const qaGate = window.SerapiAsyncCore.createGate();
 let ambientWorkSeq = 0;
 let ambientWorkTimer = 0;
 let ambientWorkIdle = 0;
@@ -97,9 +92,10 @@ function scheduleAmbientWork(seg, index, delay) {
     renderContext();
     renderQA();
     renderSegmentInfoExtras();
-    // renderEditor/renderHits own the shared term-highlight schedule; never do
-    // an immediate second scan from ambient work.
-    schedulePunctuationView();
+    // renderEditor/renderHits own the shared punctuation/term schedule. Ambient
+    // work must never start a second punctuation scan after the first paint:
+    // that is the extra pass that made segment-list navigation look like
+    // highlight jitter.
     if (PERF_ON) perfAdd("ambientWork", performance.now() - t0, { rows: segments.length });
   };
   const start = () => {
@@ -399,10 +395,11 @@ function defaultTagRules() {
 
 function loadTagRules() {
   try {
-    const raw = JSON.parse(localStorage.getItem(TAG_RULES_KEY) || "{}");
+    const saved = window.SerapiPersistenceCore.normalizeTagRules(
+      JSON.parse(localStorage.getItem(TAG_RULES_KEY) || "{}"));
     const out = defaultTagRules();
     for (const key of Object.keys(out)) {
-      if (Array.isArray(raw[key])) out[key] = raw[key];
+      if (saved && Array.isArray(saved[key])) out[key] = saved[key];
     }
     // Old saved rule sets predate the literal-newline tag. Keep the built-in
     // recognition even when localStorage already has a newlineTags array.
@@ -752,6 +749,11 @@ function normalizeStatus(status) {
 function statusLabel(status) {
   return statusLabels[normalizeStatus(status)] || "—";
 }
+
+function targetStateText(seg) {
+  if (!seg) return "—";
+  return seg.locked ? `${statusLabel(seg.status)} · 锁定` : statusLabel(seg.status);
+}
 function statusClassOf(status) {
   return statusClass[normalizeStatus(status)] || "edited";
 }
@@ -970,7 +972,7 @@ function applySnapshot(snapshot) {
   // 一次旧快照批量降级成“已编辑”；真实降级由 refreshVisibleStatuses() 的
   // 服务端只读状态刷新来确认（它会绕过这里）。
   const previousStatus = new Map(segments.map((seg) => [String(seg.key), seg.status]));
-  segments = snapshot.segments;
+  setSegments(snapshot.segments);
   let snapshotChanges = 0;
   for (const seg of segments) {
     const prev = previousStatus.get(String(seg.key));
@@ -991,6 +993,8 @@ function applySnapshot(snapshot) {
   state.current = Math.max(0, Math.min(segments.length - 1, Number(snapshot.current) || 0));
   state.currentLine = Math.max(0, Number(snapshot.currentLine) || 0);
   state.selectedHit = 0;
+  state.selectedHitKey = "";
+  resetHitsRenderSignature();
   renderNativeProgress();
   document.querySelector("#contextPanel").hidden = contextLines.length === 0;
   const dictionary = snapshot.dictionary || null;
@@ -1091,7 +1095,7 @@ function enableVirtualRows(total, loadedRows) {
   }
   const next = new Array(total);
   for (let i = 1; i <= total; i += 1) next[i - 1] = byNo.get(i) || makeVirtualPlaceholder(i);
-  segments = next;
+  setSegments(next);
   virtualRowsEnabled = true;
   virtualTotal = total;
   virtualDocumentUrl = currentDocumentUrl;
@@ -1158,7 +1162,7 @@ function patchSegmentListRow(seg) {
 
 function scheduleRemoteHitsInvalidation() {
   hitsEpoch += 1;
-  hitsLoadSeq += 1;
+  hitsGate.cancel("hits");
   hitsCache.clear();
   hitsBridgeDirty = true;
   clearTimeout(remoteHitsInvalidateTimer);
@@ -1217,7 +1221,7 @@ function applyRemoteSegment(remote) {
       renderEditor(target);
       scheduleLiveQaLint(target, 320);
     }
-    $("#targetState").textContent = statusLabel(target.status);
+    $("#targetState").textContent = targetStateText(target);
     $("#statusNote").textContent = `第 ${target.no} 段 · ${statusLabel(target.status)}`;
     if (becameConfirmed) refreshHitsAfterAction(target, "remote-confirm", 150);
     if (sourceChanged) refreshHitsAfterAction(target, "remote-source", 150);
@@ -1341,7 +1345,20 @@ async function loadVirtualBlockNow(rowNo, background) {
         virtualBlockStale.delete(key);
       }
     }
-    renderSegmentList();
+    // Hover prefetch often loads blocks outside the visible window. Rebuilding
+    // the whole list then replaces current/hover rows and makes their highlight
+    // flicker. Only repaint when the loaded block intersects rendered rows;
+    // otherwise keep the DOM and let the next scroll/window change render it.
+    let intersectsRendered = !list;
+    if (list) {
+      const blockFirst = blockStart + 1;
+      const blockLast = blockStart + VIRTUAL_BLOCK_SIZE;
+      for (const node of list.querySelectorAll(".seg")) {
+        const no = Number(node.dataset.no) || 0;
+        if (no >= blockFirst && no <= blockLast) { intersectsRendered = true; break; }
+      }
+    }
+    if (intersectsRendered) renderSegmentList();
     if (list) list.scrollTop = top;
     // Do not re-render a normal editor during background block loads: it would
     // steal the caret. Resolve only an editor that is currently showing the
@@ -1420,7 +1437,45 @@ async function loadWorkspaceSnapshot() {
   return loadEngineSnapshot();
 }
 
-const state = { current: 2, currentLine: 3, statusFilter: "all", hitFilter: "all", selectedHit: 0, contextCollapsed: false, filterText: "", filterConditions: [] };
+const workspaceStore = window.SerapiStoreCore.createStore({ ui: {} });
+function bindStoreGlobal(name, key, initial) {
+  workspaceStore.set(key, initial);
+  Object.defineProperty(window, name, {
+    configurable: true,
+    get() { return workspaceStore.get(key); },
+    set(value) { workspaceStore.set(key, value); },
+  });
+}
+bindStoreGlobal("segments", "segments", []);
+bindStoreGlobal("hits", "hits", []);
+bindStoreGlobal("qaIssues", "qaIssues", []);
+bindStoreGlobal("filterHits", "filterHits", []);
+bindStoreGlobal("filterMeta", "filterMeta", null);
+bindStoreGlobal("filterIsActive", "filterIsActive", false);
+bindStoreGlobal("hitsLoading", "hitsLoading", false);
+bindStoreGlobal("hitsError", "hitsError", "");
+bindStoreGlobal("hitsLoadingKey", "hitsLoadingKey", "");
+bindStoreGlobal("hitsEpoch", "hitsEpoch", 0);
+const state = workspaceStore.slice("ui", {
+  current: 2, currentLine: 3, statusFilter: "all", hitFilter: "all",
+  selectedHit: 0, selectedHitKey: "", contextCollapsed: false,
+  filterText: "", filterConditions: [],
+});
+// Read-only selectors. Writes still go through the compatibility setters below
+// so pending call sites can migrate one domain at a time.
+function selectSegments() { return workspaceStore.get("segments"); }
+function selectHits() { return workspaceStore.get("hits"); }
+function selectQaIssues() { return workspaceStore.get("qaIssues"); }
+function selectFilterHits() { return workspaceStore.get("filterHits"); }
+function selectFilterMeta() { return workspaceStore.get("filterMeta"); }
+function selectFilterIsActive() { return workspaceStore.get("filterIsActive"); }
+function selectHitsLoading() { return workspaceStore.get("hitsLoading"); }
+function selectHitsError() { return workspaceStore.get("hitsError"); }
+
+function setSegments(value) {
+  workspaceStore.set("segments", value);
+  return value;
+}
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -1535,19 +1590,14 @@ function draftKey(seg) {
 }
 
 function draftLinesFromDom() {
-  return Array.from(document.querySelectorAll("#codePane .code-row:not(.source-only) .target-text"))
-    .map((el) => String(el.textContent || ""));
+  return targetEditorLines().map((el) => String(el.textContent || ""));
 }
 
 function saveDraft(seg, lines, tokens) {
   if (!seg || !Array.isArray(lines)) return;
   const __perfT0 = PERF_ON ? performance.now() : 0;
   try {
-    localStorage.setItem(draftKey(seg), JSON.stringify({
-      lines, tokens: Array.isArray(tokens) ? tokens : null,
-      baseTgt: seg._serverTgt === undefined ? String(seg.tgt || "") : String(seg._serverTgt || ""),
-      srcLen: String(seg.src || "").length, at: Date.now(),
-    }));
+    localStorage.setItem(draftKey(seg), window.SerapiPersistenceCore.serializeDraft(seg, lines, tokens));
   } catch (_) {}
   if (PERF_ON) perfAdd("draft", performance.now() - __perfT0, { chars: lines.join(" ").length });
 }
@@ -1569,8 +1619,8 @@ function restoreDraft(seg) {
   try {
     const raw = localStorage.getItem(draftKey(seg));
     if (!raw) return false;
-    const data = JSON.parse(raw);
-    if (!data || !Array.isArray(data.lines)) return false;
+    const data = window.SerapiPersistenceCore.normalizeDraft(JSON.parse(raw));
+    if (!data) return false;
     if (String(data.srcLen) !== String(String(seg.src || "").length)) return false;
     const joined = data.lines.join(" ");
     if (joined === String(seg.tgt || "")) return false;
@@ -1614,6 +1664,8 @@ function segmentSearchText(seg) {
 }
 
 function visibleSegments() {
+  const filterIsActive = selectFilterIsActive();
+  const filterHits = selectFilterHits();
   // 全文过滤结果（filterHits）是整份文档的真实段号；列表只渲染命中段，
   // 段号/rowId 仍是文档里的原始值。没有过滤时完整骨架照常渲染。
   if (filterIsActive) {
@@ -1804,18 +1856,23 @@ function segmentRowHtml(s, active) {
     const badge = known
       ? `<span class="badge ${statusClassOf(s.status)}">${esc(statusLabel(s.status))}</span>`
       : "加载中";
-    return `<div class="seg ${active ? "active" : ""} loading" data-no="${s.no}">
+    const lock = s.locked
+      ? '<span class="seg-lock" title="memoQ 已锁定此行" aria-label="已锁定">锁定</span>' : "";
+    return `<div class="seg ${active ? "active" : ""} loading${s.locked ? " locked" : ""}" data-no="${s.no}"${s.locked ? ' data-locked="1"' : ""}>
       <div class="seg-no">${s.no}</div><div class="seg-indicator"></div>
       <div class="seg-txt"><div class="seg-src seg-skeleton"></div><div class="seg-tgt seg-skeleton short"></div>
-        <div class="seg-meta"><span class="badge">${badge}</span></div>
+        <div class="seg-meta"><span class="badge">${badge}</span>${lock}</div>
       </div></div>`;
   }
   const rate = s.rate === null ? "—" : s.rate + "%";
   const qa = s.qa ? `<span class="seg-qas">● ${s.qa}</span>` : "";
-  return `<div class="seg ${active ? "active" : ""}" data-no="${s.no}" data-status="${normalizeStatus(s.status)}">
+  const lock = s.locked
+    ? `<span class="seg-lock" title="memoQ 已锁定此行" aria-label="已锁定">锁定</span>`
+    : "";
+  return `<div class="seg ${active ? "active" : ""}${s.locked ? " locked" : ""}" data-no="${s.no}" data-status="${normalizeStatus(s.status)}"${s.locked ? ' data-locked="1"' : ""}>
     <div class="seg-no">${s.no}</div><div class="seg-indicator"></div>
     <div class="seg-txt"><div class="seg-src">${sourceInlineHtml(s, "seg-tag", true)}</div><div class="seg-tgt">${targetInlineHtml(s, "seg-tag", true)}</div>
-      <div class="seg-meta"><span class="badge ${statusClassOf(s.status)}">${statusLabel(s.status)}</span>${qa}<span class="seg-rate">${rate}</span></div>
+      <div class="seg-meta"><span class="badge ${statusClassOf(s.status)}">${statusLabel(s.status)}</span>${lock}${qa}<span class="seg-rate">${rate}</span></div>
     </div></div>`;
 }
 
@@ -2153,25 +2210,7 @@ function applyWorkspaceCardVisibility() {
 }
 
 function tokensToRuns(tokens) {
-  const lines = [[]];
-  for (const token of tokens || []) {
-    if (!token || typeof token !== "object") continue;
-    if (token.t === "newline") { lines.push([]); continue; }
-    if (token.t === "text") {
-      const v = String(token.v || "");
-      if (!v) continue;
-      const last = lines[lines.length - 1][lines[lines.length - 1].length - 1];
-      if (last && last.t === "text") last.v += v;
-      else lines[lines.length - 1].push({ t: "text", v });
-    } else if (token.t === "tag") {
-      const display = token.display;
-      const label = String((display && display.text) || (typeof display === "string" ? display : "") || token.label || token.name || "tag");
-      const name = String(token.name || (token.attrs && token.attrs.name) || "");
-      if (isNewlineTag(name, label)) { lines.push([]); continue; }
-      lines[lines.length - 1].push({ t: "tag", label, name, token });
-    }
-  }
-  return lines.length ? lines : [[]];
+  return window.SerapiRowCore.tokensToRuns(tokens, isNewlineTag);
 }
 
 function runsFor(seg, side) {
@@ -2368,9 +2407,33 @@ function f3PairInfoFromRuns(lines, side) {
   return f3PairInfo(tokens, side);
 }
 
+const domTagRegistry = new Map();
+let domTagSeq = 0;
+
+function registerDomTagToken(token) {
+  const canonical = canonicalTagToken(token || { t: "tag", name: "", display: "" });
+  const id = `tg-${++domTagSeq}`;
+  domTagRegistry.set(id, canonical);
+  // Keep hit-detail renders from growing the registry forever while leaving
+  // plenty of headroom for the current editor/hit DOM.
+  if (domTagRegistry.size > 20000) {
+    const excess = domTagRegistry.size - 12000;
+    let removed = 0;
+    for (const key of domTagRegistry.keys()) {
+      domTagRegistry.delete(key);
+      if (++removed >= excess) break;
+    }
+  }
+  return id;
+}
+
+function domTagToken(id) {
+  return id ? domTagRegistry.get(String(id)) || null : null;
+}
+
 function renderTagPill(run, rule, pairInfo, focusable) {
   const r = rule || tagRuleFor(run.token || {});
-  const token = JSON.stringify(run.token || { t: "tag", name: run.name || "", display: { text: run.label || "" } });
+  const token = registerDomTagToken(run.token || { t: "tag", name: run.name || "", display: { text: run.label || "" } });
   const style = r.kind === "color" && r.color ? ` style="--tag-accent:${esc(r.color)}"` : "";
   const icon = tagIconSrc(r);
   const info = pairInfo || {
@@ -2394,7 +2457,7 @@ function renderTagPill(run, rule, pairInfo, focusable) {
   const classes = ["tag-pill", "f3-tag", tagPillClass(run, r)];
   if (info.close) classes.push("f3-close");
   if (["color", "bold", "italic", "underline"].includes(r.kind)) classes.push("f3-mapped");
-  return `<span class="${classes.join(" ")}"${style} contenteditable="false"${focusable ? ' tabindex="0"' : ""} title="${esc(displayLabel)}" data-label="${esc(displayLabel)}" data-token="${esc(token)}" data-pair-id="${esc(info.id || "")}" data-tag-depth="${depth}"><span class="f3-dot" aria-hidden="true"></span>${depthHtml}${content}</span>`;
+  return `<span class="${classes.join(" ")}"${style} contenteditable="false"${focusable ? ' tabindex="0"' : ""} title="${esc(displayLabel)}" data-label="${esc(displayLabel)}" data-tag-id="${esc(token)}" data-pair-id="${esc(info.id || "")}" data-tag-depth="${depth}"><span class="f3-dot" aria-hidden="true"></span>${depthHtml}${content}</span>`;
 }
 
 let f3PairHoverBound = false;
@@ -2496,7 +2559,7 @@ function renderRuns(lineRuns, pairInfo, side) {
     else if (rule.kind === "italic") state.italic = !isClose;
     else if (rule.kind === "underline") state.underline = !isClose;
     else if (rule.kind === "color") state.color = isClose ? null : rule.color;
-    out += renderTagPill(run, rule, info);
+    out += renderTagPill(run, rule, info, side === "target");
   }
   return out;
 }
@@ -2516,7 +2579,7 @@ function revealCodeRow(row) {
 }
 
 function focusTargetLine(lineIndex, atStart = true) {
-  const target = document.querySelector(`#codePane .code-row[data-line="${lineIndex}"] .target-text`);
+  const target = document.querySelector(`#codePane .b-target-line[data-line="${lineIndex}"]`);
   if (!target) return false;
   target.focus({ preventScroll: true });
   const range = document.createRange();
@@ -2542,99 +2605,14 @@ function focusTargetLine(lineIndex, atStart = true) {
   return true;
 }
 
-function insertTargetLineBreak(target) {
-  if (!target) return;
-  target.focus();
-  const seg = segments[state.current];
-  const row = target.closest("#codePane .code-row");
-  if (!seg || !row) return;
-  const lineIndex = Math.max(0, Number(row.dataset.line) || 0);
-  const sel = window.getSelection();
-  let range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
-  if (!range || !target.contains(range.commonAncestorContainer)) {
-    range = document.createRange();
-    range.selectNodeContents(target);
-    range.collapse(false);
-  }
-  try {
-    if (!range.collapsed) range.deleteContents();
-    // Remove the old caret-helper BR; the split below creates a real new row.
-    while (target.lastChild && target.lastChild.tagName === "BR") target.removeChild(target.lastChild);
-    const after = document.createRange();
-    after.setStart(range.startContainer, range.startOffset);
-    after.setEnd(target, target.childNodes.length);
-    const fragment = after.extractContents();
-    const holder = document.createElement("div");
-    holder.appendChild(fragment);
-    const beforeText = String(target.textContent || "").replace(/\u200b/g, "");
-    const afterText = String(holder.textContent || "").replace(/\u200b/g, "");
-    const beforeTokens = targetLineTokens(target);
-    const afterTokens = targetLineTokens(holder);
-    let lineRuns = runsFor(seg, "tgt");
-    if (!Array.isArray(lineRuns) || !lineRuns.length) lineRuns = [[]];
-    lineRuns = lineRuns.slice();
-    while (lineRuns.length <= lineIndex) lineRuns.push([]);
-    lineRuns.splice(lineIndex, 1, beforeTokens, afterTokens);
-    let textLines = projectLines(seg, "tgt").map((line) => line.text);
-    while (textLines.length <= lineIndex) textLines.push("");
-    textLines.splice(lineIndex, 1, beforeText, afterText);
-    seg.tgtRuns = lineRuns;
-    seg.tgtLines = textLines;
-    seg.tgt = textLines.join(" ");
-    seg._dirty = true;
-    seg._userEdited = true;
-    seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-    state.currentLine = lineIndex + 1;
-    renderEditor(seg);
-    renderSegmentList();
-    saveDraftSoon(seg);
-    $("#statusNote").textContent = `第 ${seg.no} 段 · 已插入第 ${lineIndex + 2} 行`;
-    requestAnimationFrame(() => focusTargetLine(lineIndex + 1, true));
-  } catch (_) {
-    // Last-resort fallback: keep the caret in the same line instead of losing it.
-    try { document.execCommand("insertLineBreak"); } catch (_) {}
-  }
-}
+function insertTargetLineBreak(target) { return editorInsert.insertLineBreak(target); }
+
 function targetLineTokens(lineEl) {
-  const tokens = [];
-  const pushText = (value) => {
-    if (!value) return;
-    const last = tokens[tokens.length - 1];
-    if (last && last.t === "text") last.v += value;
-    else tokens.push({ t: "text", v: value });
-  };
-  const walk = (node) => {
-    if (node.nodeType === 3) {
-      const value = String(node.nodeValue || "").replace(/\u200b/g, "");
-      pushText(value);
-      return;
-    }
-    if (node.nodeType !== 1) return;
-    if (node.tagName === "BR") { tokens.push({ t: "newline" }); return; }
-    if (node.classList && node.classList.contains("tag-pill")) {
-      try {
-        const token = JSON.parse(node.getAttribute("data-token") || "{}");
-        if (token && token.t === "tag") tokens.push(token);
-      } catch (_) {}
-      return;
-    }
-    for (const child of node.childNodes) walk(child);
-  };
-  if (lineEl) {
-    for (const child of lineEl.childNodes) walk(child);
-    // Browsers may append a trailing <br>; it is only a caret helper.
-  }
-  return tokens;
+  return window.SerapiEditorDom.lineTokens(lineEl, domTagToken);
 }
 
 function buildTargetTokensFromDom() {
-  const lines = Array.from(document.querySelectorAll("#codePane .code-row:not(.source-only) .target-text"));
-  const tokens = [];
-  lines.forEach((line, i) => {
-    if (i) tokens.push({ t: "newline" });
-    tokens.push(...targetLineTokens(line));
-  });
-  return tokens;
+  return window.SerapiEditorDom.buildTokens(domTagToken);
 }
 
 function sourceTokensFromRuns(seg) {
@@ -2651,112 +2629,45 @@ function sourceTokensFromRuns(seg) {
   return tokens;
 }
 
-function tagSignature(token) {
-  if (!token) return "";
-  if (token.t === "newline" || token.name === "mq:ch") return "newline:mq:ch";
-  const attrs = token.attrs && typeof token.attrs === "object" ? token.attrs : {};
-  const displayRaw = attrs.displayText || token.displayText || token.display || token.label || "";
-  const display = typeof displayRaw === "object" ? (displayRaw.text || "") : displayRaw;
-  const attrValues = {};
-  const rawAttrs = attrs.attributes || token.attributes;
-  if (Array.isArray(rawAttrs)) {
-    for (const item of rawAttrs) if (item && typeof item === "object") attrValues[String(item.name || "")] = String(item.value || "");
-  } else if (rawAttrs && typeof rawAttrs === "object") {
-    for (const key of Object.keys(rawAttrs)) {
-      const item = rawAttrs[key];
-      attrValues[key] = String(item && typeof item === "object" ? (item.value || "") : item);
-    }
-  }
-  return "sig:" + JSON.stringify({
-    name: String(attrs.name || token.name || ""),
-    type: String(attrs.type || token.tagType || token.type || ""),
-    display: String(display),
-    attributes: attrValues,
-    kind: String(token.kind || token.tagKind || ""),
-  });
-}
+const TagCore = window.SerapiTagCore;
+const {
+  canonicalToken: canonicalTagToken,
+  canonicalize: canonicalizeTagTokens,
+  keys: canonicalTagKeys,
+  symbolKeys: symbolTagKeys,
+  signature: tagSignature,
+  visualKey: tagVisualKey,
+  displayValue: tagDisplayValue,
+} = TagCore;
 
-async function insertNextTag() {
-  const host = window.serapiHost;
-  const seg = segments[state.current];
-  if (!host || !seg) return;
-  if (workspaceSource !== "engine-listRows") { toast("当前没有连接到 memoQ"); return; }
-  const sourceTags = [];
-  for (const line of runsFor(seg, "src")) for (const run of line) if (run.t === "tag" && run.token) sourceTags.push(run.token);
-  const targetTags = buildTargetTokensFromDom().filter((token) => token.t === "tag");
-  const have = {};
-  for (const token of targetTags) {
-    const sig = tagSignature(token);
-    have[sig] = (have[sig] || 0) + 1;
-  }
-  let missing = null;
-  let remaining = 0;
-  for (const token of sourceTags) {
-    const sig = tagSignature(token);
-    const tokenName = String(token.name || (token.attrs && token.attrs.name) || "");
-    const tokenDisplay = String(token.display && token.display.text || token.display
-      || (token.attrs && token.attrs.displayText) || "");
-    if (sig === "newline:mq:ch" || isNewlineTag(tokenName, tokenDisplay)) continue;
-    if (have[sig] > 0) { have[sig] -= 1; continue; }
-    if (!missing) missing = token;
-    remaining += 1;
-  }
-  if (!missing) { toast("没有缺少的 Tag"); return; }
-  const rawDisplay = missing.display || (missing.attrs && missing.attrs.displayText) || missing.name || "tag";
-  const display = String(typeof rawDisplay === "object" ? (rawDisplay.text || "") : rawDisplay);
-  const run = { t: "tag", label: display, name: String(missing.name || ""), token: missing };
-  const html = renderTagPill(run);
-  const target = activeTargetText();
-  if (!target) { toast("请先点进译文行"); return; }
-  target.focus();
-  // Wrap the inserted pill so the caret can be placed after the new node even
-  // when execCommand leaves the selection before the non-editable span.
-  const marker = `f9-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-  const wrapped = typeof html === "string"
-    ? `<span data-f9-insert="${marker}">${html}</span>` : html;
-  const sel = window.getSelection();
-  const wrapper = document.createElement("span");
-  wrapper.setAttribute("data-f9-insert", marker);
-  wrapper.innerHTML = wrapped;
-  let range = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
-  if (!range || !target.contains(range.commonAncestorContainer)) {
-    range = document.createRange();
-    range.selectNodeContents(target);
-    range.collapse(false);
-  }
-  try {
-    if (!range.collapsed) range.deleteContents();
-    range.insertNode(wrapper);
-  } catch (_) {
-    target.appendChild(wrapper);
-  }
-  let inserted = wrapper;
-  wrapper.removeAttribute("data-f9-insert");
-  const pill = wrapper.querySelector ? wrapper.querySelector(".tag-pill") : null;
-  if (pill && pill !== wrapper && wrapper.parentNode) {
-    wrapper.parentNode.replaceChild(pill, wrapper);
-    inserted = pill;
-  }
-  if (inserted) {
-    const caret = document.createRange();
-    caret.setStartAfter(inserted);
-    caret.collapse(true);
-    sel.removeAllRanges();
-    sel.addRange(caret);
-    savedTargetRange = caret.cloneRange();
-    markTargetLine(target.closest(".code-row"));
-    requestAnimationFrame(() => revealCodeRow(target.closest(".code-row")));
-  }
-  seg.tgtLines = draftLinesFromDom();
-  seg.tgt = seg.tgtLines.join(" ");
-  seg.tgtRuns = tokensToRuns(buildTargetTokensFromDom());
-  seg._dirty = true;
-  seg._userEdited = true;
-  seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-  saveDraftSoon(seg);
-  $("#statusNote").textContent = `已插入 Tag · 还剩 ${Math.max(0, remaining - 1)} 个`;
-  if (autosaveNote()) autosaveNote().textContent = "草稿保存中…";
-}
+const f9Insert = window.SerapiF9Insert.create({
+  document: window.document,
+  state,
+  getSegments: () => segments,
+  getWorkspaceSource: () => workspaceSource,
+  setSavedRange: (value) => { savedTargetRange = value; },
+  normalizeTargetEditorDom,
+  buildTargetTokensFromDom,
+  draftLinesFromDom,
+  tokensToRuns,
+  saveDraftSoon,
+  activeTargetText,
+  markTargetLine,
+  revealCodeRow,
+  renderTagPill,
+  toast,
+  $,
+  autosaveNote,
+  runsFor,
+  canonicalTagToken,
+  canonicalizeTagTokens,
+  tagSignature,
+  tagVisualKey,
+  isNewlineTag,
+});
+
+function insertNextTag() { return f9Insert.insertNextTag(); }
+
 function codeRows(seg, qaLine = -1) {
   const srcLineRuns = runsFor(seg, "src");
   const tgtLineRuns = runsFor(seg, "tgt");
@@ -2765,30 +2676,122 @@ function codeRows(seg, qaLine = -1) {
   // Render rows from the normalized run projection. `srcLines`/`tgtLines` can
   // still contain a stale extra line after token/newline normalization; using
   // their raw max created phantom rows that ArrowUp/Down could enter.
+  const srcLineCount = Math.max(1, srcLineRuns.length);
   const tgtLineCount = Math.max(1, tgtLineRuns.length);
-  const count = Math.max(1, srcLineRuns.length, tgtLineCount);
   const rows = [];
-  for (let i = 0; i < count; i++) {
+  const targets = [];
+  const targetNumbers = [];
+  // Source rows are owned only by the source. Target newline tags may create
+  // more target rows, but they must not manufacture blank source rows.
+  for (let i = 0; i < srcLineCount; i++) {
     const classes = ["code-row"];
     if (i === state.currentLine) classes.push("current");
     if (i === qaLine) classes.push("qa-row");
-    const hasTarget = i < tgtLineCount;
-    if (!hasTarget) classes.push("source-only");
     const srcRuns = srcLineRuns[i] || [];
-    const tgtRuns = hasTarget ? (tgtLineRuns[i] || []) : [];
-    const targetCells = hasTarget
-      ? `<div class="line-no">${String(i + 1).padStart(2, "0")}</div>
-      <div class="line-text target-text" contenteditable="true" spellcheck="false">${renderRuns(tgtRuns, tgtPairInfo, "target")}</div>`
-      : '<div class="line-no target-gap" aria-hidden="true"></div><div class="line-text target-gap" aria-hidden="true"></div>';
     rows.push(`<div class="${classes.join(" ")}" data-line="${i}">
       <div class="line-no">${String(i + 1).padStart(2, "0")}</div>
       <div class="line-text source-text">${renderRuns(srcRuns, srcPairInfo, "source")}</div>
       <div class="row-divider"></div>
-      ${targetCells}
+      <div class="line-no target-line-no">${String(i + 1).padStart(2, "0")}</div>
+      <div class="line-text target-gap" data-target-gap aria-hidden="true"></div>
       <span class="line-limit" data-line="${i}" aria-hidden="true"></span>
     </div>`);
   }
-  return rows.join("");
+  for (let i = 0; i < tgtLineCount; i++) {
+    const tgtRuns = tgtLineRuns[i] || [];
+    targets.push(`<div class="line-text target-text target-line b-target-line${i === state.currentLine ? " current" : ""}${i === qaLine ? " qa-row" : ""}" data-line="${i}" spellcheck="false">${renderRuns(tgtRuns, tgtPairInfo, "target")}</div>`);
+    targetNumbers.push(`<div class="b-target-line-number" data-line="${i}">${String(i + 1).padStart(2, "0")}</div>`);
+  }
+  // Route B: one target contenteditable for the whole segment. Source rows and
+  // target line numbers stay in the read-only grid; the editor overlay supplies
+  // the target text column and lets a native selection cross line blocks.
+  const locked = !!seg.locked;
+  const targetEditor = `<div class="target-editor b-target-editor${locked ? " locked" : ""}" id="targetEditor" contenteditable="${locked ? "false" : "true"}" spellcheck="false" aria-label="译文编辑区"${locked ? ' aria-readonly="true" data-locked="1"' : ""}>${targets.join("")}</div>`;
+  const targetNumberStack = `<div class="b-target-line-numbers" aria-hidden="true">${targetNumbers.join("")}</div>`;
+  return `<div class="b-source-stack">${rows.join("")}</div>${targetNumberStack}${targetEditor}`;
+}
+
+function targetEditorLines() {
+  return window.SerapiEditorDom.lines();
+}
+
+function normalizeTargetEditorLines() {
+  window.SerapiEditorDom.normalizeLines();
+}
+
+function normalizeTargetEditorDom() {
+  window.SerapiEditorDom.normalize();
+}
+
+function normalizeTargetEditorRoot() {
+  window.SerapiEditorDom.normalizeRoot();
+}
+
+function syncTargetEditorGeometry() {
+  const pane = document.querySelector("#codePane");
+  const editor = document.querySelector("#codePane .b-target-editor");
+  if (!pane || !editor) return null;
+  normalizeTargetEditorRoot();
+  const gaps = Array.from(pane.querySelectorAll(".target-gap[data-target-gap]"));
+  const rows = Array.from(pane.querySelectorAll(".code-row"));
+  const lines = targetEditorLines();
+  if (!gaps.length || !lines.length) {
+    const numberStack = pane.querySelector(".b-target-line-numbers");
+    if (numberStack) numberStack.replaceChildren();
+    return null;
+  }
+  const paneRect = pane.getBoundingClientRect();
+  const first = gaps[0].getBoundingClientRect();
+  const numberCol = pane.querySelector(".target-line-no");
+  const numberStack = pane.querySelector(".b-target-line-numbers");
+  editor.style.left = `${Math.round(first.left - paneRect.left + pane.scrollLeft)}px`;
+  editor.style.top = `${Math.round(first.top - paneRect.top + pane.scrollTop)}px`;
+  editor.style.width = `${Math.round(first.width)}px`;
+  if (numberCol && numberStack) {
+    const numberRect = numberCol.getBoundingClientRect();
+    numberStack.style.left = `${Math.round(numberRect.left - paneRect.left + pane.scrollLeft)}px`;
+    numberStack.style.top = `${Math.round(first.top - paneRect.top + pane.scrollTop)}px`;
+    numberStack.style.width = `${Math.round(numberRect.width)}px`;
+  }
+  return { pane, editor, gaps, rows, lines, numberStack, first };
+}
+
+function syncTargetEditorLayout() {
+  const layout = syncTargetEditorGeometry();
+  if (!layout) return;
+  const { pane, editor, lines, rows, numberStack, first } = layout;
+  if (numberStack) {
+    // Rebuild from the live line blocks. Native edits can add/remove target
+    // rows without a full renderEditor, and stale numbers are worse than none.
+    numberStack.innerHTML = lines.map((line, index) => (
+      `<div class="b-target-line-number" data-line="${line.dataset.line ?? index}">${String(index + 1).padStart(2, "0")}</div>`
+    )).join("");
+  }
+  // Measure natural heights before assigning shared heights; otherwise a
+  // previously forced height feeds back into the next measurement.
+  rows.forEach((row) => { row.style.height = "auto"; });
+  lines.forEach((line) => { line.style.height = "auto"; });
+  rows.forEach((row, index) => {
+    const line = lines[index];
+    if (!line) return;
+    const h = Math.max(36, Math.round(Math.max(row.getBoundingClientRect().height,
+      line.getBoundingClientRect().height)));
+    row.style.height = h + "px";
+    line.style.height = h + "px";
+  });
+  const editorHeight = lines.reduce((sum, line) => sum + line.getBoundingClientRect().height, 0);
+  editor.style.height = `${editorHeight}px`;
+  if (numberStack) {
+    const numbers = Array.from(numberStack.children);
+    numbers.forEach((number, index) => {
+      const line = lines[index];
+      if (line) number.style.height = `${Math.round(line.getBoundingClientRect().height)}px`;
+    });
+  }
+  // Absolute target rows do not contribute scroll height; the source stack must
+  // reserve the taller of source/target so added newline-tag rows stay visible.
+  const stack = pane.querySelector(".b-source-stack");
+  if (stack) stack.style.minHeight = `${editorHeight}px`;
 }
 
 document.addEventListener("click", (event) => {
@@ -2799,8 +2802,7 @@ document.addEventListener("click", (event) => {
 
 function openTagProfileFromPill(pill) {
   if (!pill || !window.SerapiTagProfile) return;
-  let token = null;
-  try { token = JSON.parse(pill.dataset.token || "null"); } catch (_) { return; }
+  const token = domTagToken(pill.dataset.tagId);
   if (!token) return;
   const name = String(token.name || (token.attrs && token.attrs.name) || "");
   const display = String(token.display && (token.display.text || token.display) || "");
@@ -2996,17 +2998,25 @@ function selRowsUpTo(index) {
 /* ---- 标点/空格显形：只做视觉层，不改正文。
    CSS Custom Highlight 负责标点下划线；绝对定位 overlay 负责空格蓝点。
    overlay 是 pointer-events:none，不进入 contenteditable，也不参与写回。 */
-const PUNCT_FULL = new Set("、。，．！？：；（）［］｛｝〜～…—・");
-const PUNCT_HALF = new Set(", .!?:;()[]{}~");
+const PUNCT_FULL = new Set("、。，．！？：；（）［］｛｝〜～…—・〈〉《》【】〔〕〖〗〘〙〚〛‥");
+const PUNCT_HALF = new Set(", .!?:;()[]{}~/\\|<>");
+const QUOTE_PUNCT = new Set("“”‘’「」『』\"'＂＇");
 const PUNCT_PAIR_FULL_TO_HALF = {
   "、": ",", "。": ".", "，": ",", "．": ".", "！": "!", "？": "?", "：": ":",
   "；": ";", "（": "(", "）": ")", "［": "[", "］": "]", "｛": "{", "｝": "}",
-  "〜": "~", "～": "~", "・": "·", "…": "...", "—": "-",
+  "〜": "~", "～": "~", "・": "·", "…": "...", "‥": "..", "—": "-",
+  "〈": "<", "〉": ">", "《": "<", "》": ">", "【": "[", "】": "]",
+  "〔": "(", "〕": ")", "〖": "[", "〗": "]", "〘": "[", "〙": "]",
+  "〚": "[", "〛": "]", "／": "/", "＼": "\\", "｜": "|", "＜": "<", "＞": ">",
+  "＃": "#", "＆": "&", "＊": "*", "＋": "+", "－": "-", "＝": "=", "＠": "@",
+  "＿": "_", "｀": "`", "＄": "$", "％": "%", "＾": "^",
 };
 const PUNCT_PAIR_HALF_TO_FULL = {
   ",": "，", ".": "。", "!": "！", "?": "？", ":": "：", ";": "；",
   "(": "（", ")": "）", "[": "［", "]": "］", "{": "｛", "}": "｝",
-  "~": "～", "-": "—", "·": "・",
+  "~": "～", "-": "—", "·": "・", "/": "／", "\\": "＼", "|": "｜",
+  "<": "＜", ">": "＞", "#": "＃", "&": "＆", "*": "＊", "+": "＋",
+  "=": "＝", "@": "＠", "_": "＿", "`": "｀", "$": "＄", "%": "％", "^": "＾",
 };
 const PUNCT_NAMES = {
   "～": "全角波浪号", "~": "半角波浪号", "〜": "波型 dash", "・": "全角中点",
@@ -3014,7 +3024,14 @@ const PUNCT_NAMES = {
   "!": "半角感叹号", "？": "全角问号", "?": "半角问号", "：": "全角冒号",
   ":": "半角冒号", "，": "全角逗号", ",": "半角逗号", "。": "句号",
   ".": "半角句点", "、": "顿号", "「": "左引号", "」": "右引号",
+  "/": "半角斜杠", "／": "全角斜杠", "\\": "半角反斜杠", "＼": "全角反斜杠",
+  "|": "半角竖线", "｜": "全角竖线", "<": "半角小于号", ">": "半角大于号",
+  "＜": "全角小于号", "＞": "全角大于号", "《": "书名号", "》": "书名号",
+  "【": "方头括号", "】": "方头括号", "〔": "龟甲括号", "〕": "龟甲括号",
 };
+function isSpaceChar(ch) {
+  return ch === " " || ch === "　" || ch === "\u00a0";
+}
 
 const QUOTE_OPEN_TO_CLOSE = { "“": "”", "‘": "’", "「": "」", "『": "』" };
 const QUOTE_CLOSE_TO_OPEN = { "”": "“", "’": "‘", "」": "「", "』": "『" };
@@ -3200,9 +3217,35 @@ function applyPunctuationMode() {
 }
 
 function punctKind(ch) {
-  if (ch === " " || ch === "　") return "space";
+  if (!ch) return "";
+  if (isSpaceChar(ch)) return "space";
+  if (QUOTE_PUNCT.has(ch)) return "";
   if (PUNCT_FULL.has(ch)) return "full";
   if (PUNCT_HALF.has(ch)) return "half";
+  const cp = ch.codePointAt(0);
+  // CJK punctuation / fullwidth forms. The explicit sets above are still
+  // needed for conversion names, but this catches the long tail automatically.
+  if ((cp >= 0xff01 && cp <= 0xff5e)
+      || (cp >= 0x3000 && cp <= 0x303f)
+      || (cp >= 0xfe10 && cp <= 0xfe19)
+      || (cp >= 0xfe30 && cp <= 0xfe4f)
+      || (cp >= 0xfe50 && cp <= 0xfe6b)) return "full";
+  if (ch === "·") return "half";
+  if (/\p{P}/u.test(ch) || /[|<>$+^=]/.test(ch)) return cp < 0x80 ? "half" : "full";
+  return "";
+}
+
+function punctReplacement(ch, kind) {
+  if (kind === "space") return isSpaceChar(ch) && ch !== " " ? " " : "　";
+  const table = kind === "full" ? PUNCT_PAIR_FULL_TO_HALF : PUNCT_PAIR_HALF_TO_FULL;
+  if (table[ch]) return table[ch];
+  const cp = ch.codePointAt(0);
+  if (kind === "full" && cp >= 0xff01 && cp <= 0xff5e) {
+    return String.fromCodePoint(cp - 0xfee0);
+  }
+  if (kind === "half" && cp >= 0x21 && cp <= 0x7e) {
+    return String.fromCodePoint(cp + 0xfee0);
+  }
   return "";
 }
 
@@ -3346,7 +3389,7 @@ function renderPunctuationView() {
       const text = node.nodeValue || "";
       for (let i = 0; i < text.length && dots < 800; i++) {
         const ch = text[i];
-        if (ch !== " " && ch !== "　") continue;
+        if (!isSpaceChar(ch)) continue;
         const range = document.createRange();
         range.setStart(node, i);
         range.setEnd(node, i + 1);
@@ -3427,12 +3470,9 @@ function showPunctTip(node, offset, ch, anchorRect) {
   const kind = punctKind(ch);
   const code = "U+" + ch.codePointAt(0).toString(16).toUpperCase().padStart(4, "0");
   const name = (PUNCT_NAMES[ch] || (kind === "space" ? "空白字符" : "标点"))
-    + (kind === "space" ? (ch === "　" ? "（全角）" : "（半角）") : "");
+    + (kind === "space" ? (ch === "　" ? "（全角）" : ch === "\u00a0" ? "（不换行空格）" : "（半角）") : "");
   const target = node.parentElement && node.parentElement.closest('[contenteditable="true"]');
-  let replacement = "";
-  if (kind === "space") replacement = ch === " " ? "　" : " ";
-  else if (kind === "full") replacement = PUNCT_PAIR_FULL_TO_HALF[ch] || "";
-  else if (kind === "half") replacement = PUNCT_PAIR_HALF_TO_FULL[ch] || "";
+  const replacement = punctReplacement(ch, kind);
   document.querySelector("#punctTipCode").textContent = code;
   document.querySelector("#punctTipName").textContent = name;
   const convert = document.querySelector("#punctConvert");
@@ -3578,7 +3618,18 @@ function initPunctuationUI() {
   }
   document.addEventListener("compositionstart", () => { punctComposing = true; hidePunctTip(); });
   document.addEventListener("compositionend", () => { punctComposing = false; schedulePunctuationView(); scheduleTermHighlights({ targetOnly: true }); });
-  window.addEventListener("resize", schedulePunctuationView);
+  window.addEventListener("resize", () => {
+    schedulePunctuationView();
+    // Fullscreen/maximize changes the source/target column widths. The target
+    // editor is an absolutely positioned overlay, so it must be re-measured.
+    requestAnimationFrame(syncTargetEditorLayout);
+  });
+  if (window.ResizeObserver) {
+    const layoutObserver = new ResizeObserver(() => requestAnimationFrame(syncTargetEditorLayout));
+    layoutObserver.observe(document.body);
+    const pane = document.querySelector("#codePane");
+    if (pane) layoutObserver.observe(pane);
+  }
   document.querySelector("#codePane")?.addEventListener("scroll", hidePunctTip, { passive: true });
   schedulePunctuationView();
 }
@@ -3597,9 +3648,67 @@ function renderVirtualEditor(seg) {
   if (preview) { preview.hidden = true; preview.innerHTML = ""; }
 }
 
+function repairTargetTagIdentities(seg) {
+  if (!seg || !Array.isArray(seg.tgtRuns)) return;
+  const toLines = (runs) => {
+    if (window.SerapiRuns && typeof window.SerapiRuns.toLines === "function") {
+      try { return window.SerapiRuns.toLines(runs || []); } catch (_) {}
+    }
+    return Array.isArray(runs) && Array.isArray(runs[0]) ? runs : [runs || []];
+  };
+  const srcTags = [];
+  for (const line of toLines(seg.srcRuns)) {
+    for (const run of (Array.isArray(line) ? line : [])) {
+      if (run && run.t === "tag" && run.token) srcTags.push(canonicalTagToken(run.token));
+    }
+  }
+  if (!srcTags.length) return;
+  const displayOf = (token) => tagDisplayValue(token) || tagValueOf(token);
+  const used = new Set();
+  for (const line of toLines(seg.tgtRuns)) {
+    for (const run of (Array.isArray(line) ? line : [])) {
+      if (!run || run.t !== "tag" || !run.token) continue;
+      const token = run.token;
+      const attrs = token.attrs && typeof token.attrs === "object" ? token.attrs : {};
+      const name = String(token.name || attrs.name || "");
+      const display = displayOf(token);
+      const hasAttrs = Array.isArray(attrs.attributes) && attrs.attributes.length > 0;
+      if (hasAttrs && display && display !== name) continue;
+      const genericDisplay = !display || display === name || display === "rxt";
+      let match = -1;
+      for (let i = 0; i < srcTags.length; i += 1) {
+        if (used.has(i)) continue;
+        const candidate = srcTags[i];
+        if (String(candidate.name || (candidate.attrs && candidate.attrs.name) || "") !== name) continue;
+        const candidateDisplay = displayOf(candidate);
+        if (!genericDisplay && candidateDisplay && candidateDisplay !== display) continue;
+        match = i;
+        break;
+      }
+      if (match < 0) continue;
+      const source = srcTags[match];
+      used.add(match);
+      const sourceDisplay = displayOf(source) || display || name;
+      const canonical = canonicalTagToken({
+        t: "tag",
+        name: String(source.name || (source.attrs && source.attrs.name) || name),
+        display: sourceDisplay,
+        tagType: source.tagType,
+        attrs: source.attrs,
+        raw: source.raw || source,
+      });
+      Object.assign(token, canonical);
+      run.token = token;
+      run.label = canonical.display;
+      run.name = canonical.name;
+    }
+  }
+}
+
 function renderEditor(seg) {
   if (!seg) return;
   if (seg._virtual || seg._loading) { renderVirtualEditor(seg); return; }
+  repairTargetTagIdentities(seg);
   const __perfT0 = PERF_ON ? performance.now() : 0;
   // Status/detail refreshes can re-render the same editable row while the
   // translator is arrowing through it. Capture a collapsed caret and restore
@@ -3611,66 +3720,34 @@ function renderEditor(seg) {
     && segments[state.current] === seg && previousEditorKey === String(seg.key)
     && selectionBefore && selectionBefore.isCollapsed);
   const preserveLine = preserveCaret
-    ? Math.max(0, Number(activeBefore.closest(".code-row")?.dataset.line) || 0) : 0;
+    ? Math.max(0, Number(activeBefore.dataset.line) || 0) : 0;
   const preserveOffset = preserveCaret ? caretTextOffset(activeBefore) : 0;
   $("#editorRow").textContent = "第 " + seg.no + " 段";
   $("#editorKey").textContent = seg.key;
   const limitSnapshot = computeLimitSnapshot(seg);
   const qaLine = qaFocus && Number(qaFocus.no) === Number(seg.no) ? Number(qaFocus.line) : -1;
   $("#codePane").innerHTML = codeRows(seg, qaLine);
+  syncTargetEditorLayout();
+  requestAnimationFrame(syncTargetEditorLayout);
   applyLimitSnapshot(seg, limitSnapshot);
   applyQaFocus();
-  $$("#codePane .target-text").forEach((el) => el.addEventListener("input", (event) => {
-    const __perfT0 = PERF_ON ? performance.now() : 0;
-    document.body.classList.remove("target-select-all");
-    qaFocus = null;
-    clearQaFocusHighlight();
-    $("#statusNote").textContent = "草稿 · 有未保存修改";
-    $("#targetState").textContent = "草稿";
-    pendingRowStatus.delete(String(seg.key));
-    seg._dirty = true;
-    seg._userEdited = true;
-    seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-    const row = el.closest(".code-row");
-    const rowIndex = row ? Number(row.dataset.line) : 0;
-    if (row && row.classList.contains("source-only")) {
-      let lineRuns = runsFor(seg, "tgt");
-      if (!Array.isArray(lineRuns) || !lineRuns.length) lineRuns = [[]];
-      lineRuns = lineRuns.slice();
-      let textLines = Array.isArray(seg.tgtLines) ? seg.tgtLines.slice() : [];
-      while (lineRuns.length <= rowIndex) lineRuns.push([]);
-      while (textLines.length <= rowIndex) textLines.push("");
-      selRowsUpTo(rowIndex).forEach((r) => r.classList.remove("source-only"));
-      lineRuns[rowIndex] = targetLineTokens(el);
-      seg.tgtRuns = lineRuns;
-      seg.tgtLines = textLines;
-    }
-    // Keep the model in sync with all target cells, not only the edited one.
-    const targetRows = Array.from(document.querySelectorAll("#codePane .code-row:not(.source-only)"));
-    seg.tgtRuns = targetRows.map((r) => targetLineTokens(r.querySelector(".target-text")));
-    seg.tgtLines = draftLinesFromDom();
-    seg.tgt = seg.tgtLines.join(" ");
-    applyLimitSnapshot(seg, computeLimitSnapshot(seg));
-    schedulePunctuationView();
-    if (!(event && event.isComposing)) {
-      scheduleTermHighlights({ targetOnly: true, root: el, side: "tgt" });
-    }
-    saveDraftSoon(seg);
-    scheduleLiveQaLint(seg, 320);
-    // TM/TB rates can change after the target edit. Keep the list responsive:
-    // debounce, keep old rows visible, and invalidate the Engine row cache.
-    if (!(event && event.isComposing)) scheduleHitsRefresh(seg, "edit", 700);
-    if (PERF_ON) perfAdd("input", performance.now() - __perfT0,
-      { lines: targetRows.length, composing: !!(event && event.isComposing) });
-  }));
-  $$("#codePane .code-row").forEach((row) => {
-    row.addEventListener("click", () => {
-      state.currentLine = Number(row.dataset.line);
-      $$("#codePane .code-row.current").forEach((r) => r.classList.remove("current"));
-      row.classList.add("current");
+  const onTargetInput = (event, fallbackLine) => editorInput.handle(event, fallbackLine, seg);
+  $$("#codePane .target-text").forEach((el) => el.addEventListener("input", (event) => onTargetInput(event, el)));
+  const targetInputHost = document.querySelector("#codePane .b-target-editor");
+  if (targetInputHost) {
+    targetInputHost.addEventListener("input", (event) => {
+      if (!targetElementOf(event.target)) onTargetInput(event);
     });
+  }
+  $$("#codePane .code-row").forEach((row) => {
+    row.addEventListener("click", () => markTargetLine(row));
   });
-  $("#targetState").textContent = statusLabel(seg.status);
+  $$("#codePane .b-target-line").forEach((line) => {
+    line.addEventListener("click", () => markTargetLine(line));
+  });
+  $("#targetState").textContent = targetStateText(seg);
+  $("#statusNote").textContent = seg.locked
+    ? `第 ${seg.no} 段 · memoQ 已锁定（只读）` : `第 ${seg.no} 段 · ${statusLabel(seg.status)}`;
   renderSegmentInfoExtras();
   const totalRows = Number(documentRowTotal) || (segments.length ? segments[segments.length - 1].no : seg.no);
   document.querySelector("#statusCurrent").textContent = `${seg.no} / ${totalRows}`;
@@ -3681,7 +3758,7 @@ function renderEditor(seg) {
   if (preserveCaret) {
     requestAnimationFrame(() => {
       if (segments[state.current] !== seg) return;
-      const target = document.querySelector(`#codePane .code-row[data-line="${preserveLine}"] .target-text`);
+      const target = document.querySelector(`#codePane .b-target-line[data-line="${preserveLine}"]`);
       if (target) placeCaretInTarget(target, preserveOffset);
     });
   }
@@ -3690,11 +3767,7 @@ function renderEditor(seg) {
     requestAnimationFrame(() => {
       const live = segments[state.current];
       if (!live || String(live.key) !== String(seg.key)) return;
-      // Source-only scaffold rows can trail the target rows. Focusing the
-      // last DOM row then targets a cell that does not exist, so ArrowUp into
-      // a segment appears to do nothing. Use the last editable target line.
-      const targetRows = Array.from(document.querySelectorAll("#codePane .code-row"))
-        .filter((row) => !row.classList.contains("source-only") && row.querySelector(".target-text"));
+      const targetRows = targetEditorLines();
       const firstLine = targetRows.length ? Number(targetRows[0].dataset.line) || 0 : 0;
       const lastLine = targetRows.length
         ? Number(targetRows[targetRows.length - 1].dataset.line) || 0 : 0;
@@ -3808,253 +3881,42 @@ function activeQaRuleCount() {
   return Object.keys(merged).filter((key) => merged[key] !== false).length;
 }
 
-function renderQA() {
-  const seg = segments[state.current];
-  quoteQaIssues = seg ? quoteIssuesFromLines(seg.tgtLines || []) : [];
-  const allIssues = qaIssues.concat(quoteQaIssues);
-  const errors = allIssues.filter((q) => q.severity === "error").length;
-  const warnings = allIssues.filter((q) => q.severity === "warn").length;
-  $("#qaCount").textContent = allIssues.length;
-  const qualityBadge = document.querySelector("#railQualityCount");
-  if (qualityBadge) qualityBadge.textContent = allIssues.length ? String(allIssues.length) : "";
-  const severity = $("#qaSeverity");
-  severity.innerHTML = allIssues.length
-    ? `${errors ? '<i class="dot error"></i>' + errors + " 错误 " : ""}${warnings ? '<i class="dot warn"></i>' + warnings + " 警告" : ""}`
-    : "无问题";
-  if (!allIssues.length && !activeQaRuleCount()) {
-    $("#qaSeverity").textContent = "未启用规则";
-    $("#qaList").innerHTML = `<div class="empty-state compact">
-      <svg viewBox="0 0 24 24"><path d="m12 3 2.6 5.2 5.7.8-4.1 4 1 5.7-5.2-2.7-5.2 2.7 1-5.7-4.1-4 5.7-.8z"/></svg>
-      <b>还没有启用检查规则</b><span>打开规则面板，选择需要提醒的项目。</span>
-      <div class="empty-actions"><button class="primary-btn" type="button" data-qa-empty="open">添加第一条检查规则</button></div></div>`;
-    document.querySelector("[data-qa-empty='open']")?.addEventListener("click", () => openQaSettings());
-  } else {
-    $("#qaList").innerHTML = allIssues.length ? allIssues.map((q, i) => `<div class="qa-item ${q.severity}" data-index="${i}" tabindex="0">
-      <div class="qa-icon">!</div><div class="qa-line">${q.line + 1}</div>
-      <div><div class="qa-rule">${q.rule}</div><div class="qa-msg">${esc(q.msg)}</div>
-      ${q.quoteFind ? `<button class="qa-quote-find" type="button" data-quote-find="${i}">找另一头</button>` : ""}</div></div>`).join("") : '<div class="rail-empty">当前段没有质量问题</div>';
-  }
-  $$("#qaList .qa-item").forEach((el) => {
-    el.addEventListener("click", () => focusQA(Number(el.dataset.index)));
-    el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); focusQA(Number(el.dataset.index)); } });
-  });
-  $$("#qaList [data-quote-find]").forEach((btn) => {
-    btn.addEventListener("click", (event) => {
-      event.stopPropagation();
-      const index = Number(btn.dataset.quoteFind) - qaIssues.length;
-      const issue = quoteQaIssues[index];
-      if (issue) findQuoteOtherSide(issue);
-    });
-  });
-}
+const qaView = window.SerapiQaView.create({
+  document: window.document,
+  $,
+  $$,
+  state,
+  esc,
+  getSegments: () => segments,
+  selectQaIssues,
+  getQuoteIssues: () => quoteQaIssues,
+  setQuoteIssues: (value) => { quoteQaIssues = value; },
+  quoteIssuesFromLines,
+  activeRuleCount: activeQaRuleCount,
+  focusQA,
+  findQuoteOtherSide,
+  openQaSettings,
+});
+
+function renderQA() { return qaView.render(); }
 
 function visibleHits() {
-  const list = state.hitFilter === "all" ? hits.slice() : hits.filter((h) => h.type === state.hitFilter);
-  const order = uiConfig.hit_order === "tb" ? "TB" : "TM";
-  return list.sort((a, b) => {
-    const ar = a && a.type === order ? 0 : 1;
-    const br = b && b.type === order ? 0 : 1;
-    return ar - br;
-  });
+  return window.SerapiHitsCore.visibleHits(selectHits(), state.hitFilter, uiConfig.hit_order);
 }
 
-function termHighlightTermsForSide(side) {
-  const terms = [];
-  for (const hit of hits) {
-    if (!hit || hit.type !== "TB") continue;
-    const value = side === "src" ? hit.src : hit.tgt;
-    const term = String(value || "").trim();
-    if (term.length >= 2 && !terms.includes(term)) terms.push(term);
-  }
-  return terms.sort((a, b) => b.length - a.length).slice(0, 80);
-}
+const termHighlight = window.SerapiTermHighlight.create({
+  document: window.document,
+  selectHits,
+  scheduleHighlightView,
+  Range: window.Range,
+  Highlight: window.Highlight,
+});
 
-function termHighlightTerms() {
-  const terms = [];
-  for (const side of ["src", "tgt"]) {
-    for (const term of termHighlightTermsForSide(side)) {
-      if (!terms.includes(term)) terms.push(term);
-    }
-  }
-  return terms.sort((a, b) => b.length - a.length).slice(0, 80);
-}
-
-let termHighlightSourceRanges = [];
-let termHighlightTargetRanges = [];
-let termHighlightRanges = [];
-let termHighlightSourceTerms = [];
-let termHighlightTargetTerms = [];
-let termHighlightSrcMap = new Map();
-let termHighlightTgtMap = new Map();
-let termHighlightSrc = null;
-let termHighlightTgt = null;
-let termHighlightInitialized = false;
-const termHighlightPending = { force: false, targetOnly: false, roots: new Map() };
-
-function termHighlightSideName(side) {
-  return side === "src" ? "serapi-term-src" : "serapi-term-tgt";
-}
-
-function termHighlightObject(side) {
-  let highlight = side === "src" ? termHighlightSrc : termHighlightTgt;
-  if (!highlight) {
-    highlight = new Highlight();
-    if (side === "src") termHighlightSrc = highlight;
-    else termHighlightTgt = highlight;
-  }
-  const name = termHighlightSideName(side);
-  if (CSS.highlights.get(name) !== highlight) CSS.highlights.set(name, highlight);
-  return highlight;
-}
-
-function termHighlightMap(side) {
-  return side === "src" ? termHighlightSrcMap : termHighlightTgtMap;
-}
-
-function termHighlightRoots(side) {
-  return Array.from(document.querySelectorAll(
-    side === "src" ? "#codePane .source-text" : "#codePane .target-text"));
-}
-
-function sameTermRangeList(left, right) {
-  if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
-  for (let i = 0; i < left.length; i += 1) {
-    const a = left[i];
-    const b = right[i];
-    if (!a || !b || a.startContainer !== b.startContainer || a.startOffset !== b.startOffset
-        || a.endContainer !== b.endContainer || a.endOffset !== b.endOffset) return false;
-  }
-  return true;
-}
-
-function refreshTermRangeIndex() {
-  termHighlightSourceRanges = [];
-  for (const ranges of termHighlightSrcMap.values()) termHighlightSourceRanges.push(...ranges);
-  termHighlightTargetRanges = [];
-  for (const ranges of termHighlightTgtMap.values()) termHighlightTargetRanges.push(...ranges);
-  termHighlightRanges = termHighlightSourceRanges.concat(termHighlightTargetRanges);
-}
-
-function rebuildTermHighlightSide(side, terms) {
-  const highlight = termHighlightObject(side);
-  const map = termHighlightMap(side);
-  try { highlight.clear(); } catch (_) {}
-  map.clear();
-  for (const root of termHighlightRoots(side)) {
-    if (!root.isConnected) continue;
-    const ranges = [];
-    termRangesIn(root, terms, ranges);
-    if (!ranges.length) continue;
-    map.set(root, ranges);
-    for (const range of ranges) highlight.add(range);
-  }
-  return map.size > 0;
-}
-
-function updateTermHighlightRoot(side, root, terms) {
-  if (!root || !root.isConnected) return false;
-  const map = termHighlightMap(side);
-  const oldRanges = map.get(root) || [];
-  const nextRanges = [];
-  termRangesIn(root, terms, nextRanges);
-  if (sameTermRangeList(oldRanges, nextRanges)) return false;
-  const highlight = termHighlightObject(side);
-  for (const range of oldRanges) {
-    try { highlight.delete(range); } catch (_) {}
-  }
-  for (const range of nextRanges) highlight.add(range);
-  if (nextRanges.length) map.set(root, nextRanges);
-  else map.delete(root);
-  return true;
-}
-
-function rangeOverlapsTerm(range) {
-  for (const term of termHighlightRanges) {
-    try {
-      if (range.compareBoundaryPoints(Range.START_TO_END, term) < 0
-          && range.compareBoundaryPoints(Range.END_TO_START, term) > 0) return true;
-    } catch (_) {}
-  }
-  return false;
-}
-
-function termRangesIn(root, terms, out) {
-  if (!root) return;
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode(node) {
-      const parent = node.parentElement;
-      if (parent && parent.closest(".tag-pill")) return NodeFilter.FILTER_REJECT;
-      return node.nodeValue ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
-    },
-  });
-  while (walker.nextNode() && out.length < 300) {
-    const node = walker.currentNode;
-    const text = String(node.nodeValue || "");
-    const lower = text.toLocaleLowerCase();
-    for (const term of terms) {
-      const needle = term.toLocaleLowerCase();
-      let from = 0;
-      while (from <= lower.length - needle.length && out.length < 300) {
-        const at = lower.indexOf(needle, from);
-        if (at < 0) break;
-        const range = document.createRange();
-        range.setStart(node, at);
-        range.setEnd(node, at + needle.length);
-        out.push(range);
-        from = at + Math.max(1, needle.length);
-      }
-    }
-  }
-}
-
-function applyTermHighlights(options) {
-  if (!window.CSS || !CSS.highlights || typeof Highlight === "undefined") return;
-  const opts = options || {};
-  const sourceTerms = termHighlightTermsForSide("src");
-  const targetTerms = termHighlightTermsForSide("tgt");
-  const termsChanged = sourceTerms.join("\u0001") !== termHighlightSourceTerms.join("\u0001")
-    || targetTerms.join("\u0001") !== termHighlightTargetTerms.join("\u0001");
-  const force = !!opts.force || !termHighlightInitialized;
-  let changed = false;
-  if (force || termsChanged) {
-    rebuildTermHighlightSide("src", sourceTerms);
-    rebuildTermHighlightSide("tgt", targetTerms);
-    changed = true;
-  } else if (opts.roots && opts.roots.size) {
-    for (const [root, side] of opts.roots) {
-      if (updateTermHighlightRoot(side, root, side === "src" ? sourceTerms : targetTerms)) changed = true;
-    }
-  } else if (opts.targetOnly) {
-    for (const root of termHighlightRoots("tgt")) {
-      if (updateTermHighlightRoot("tgt", root, targetTerms)) changed = true;
-    }
-  }
-  termHighlightSourceTerms = sourceTerms;
-  termHighlightTargetTerms = targetTerms;
-  termHighlightInitialized = true;
-  if (!changed) return;
-  refreshTermRangeIndex();
-  scheduleHighlightView();
-}
-
-function scheduleTermHighlights(options) {
-  const opts = options || {};
-  if (opts.force) termHighlightPending.force = true;
-  if (opts.targetOnly) termHighlightPending.targetOnly = true;
-  if (opts.root) termHighlightPending.roots.set(opts.root, opts.side || "tgt");
-  clearTimeout(termHighlightTimer);
-  termHighlightTimer = setTimeout(() => {
-    const pending = {
-      force: termHighlightPending.force,
-      targetOnly: termHighlightPending.targetOnly,
-      roots: new Map(termHighlightPending.roots),
-    };
-    termHighlightPending.force = false;
-    termHighlightPending.targetOnly = false;
-    termHighlightPending.roots.clear();
-    applyTermHighlights(pending);
-  }, 35);
-}
+function termHighlightTermsForSide(side) { return termHighlight.termsForSide(side); }
+function termHighlightTerms() { return termHighlight.terms(); }
+function rangeOverlapsTerm(range) { return termHighlight.overlapsTerm(range); }
+function applyTermHighlights(options) { return termHighlight.apply(options); }
+function scheduleTermHighlights(options) { return termHighlight.schedule(options); }
 
 function termBaseDisplayName(hit) {
   if (!hit) return "";
@@ -4231,79 +4093,80 @@ async function jumpToTmHit(hit) {
   toast(`已跳到 TM 对应段 #${targetNo}；左栏可对比，点“恢复原左栏”返回`);
 }
 
-function renderHits() {
-  const list = visibleHits();
-  $("#hitCount").textContent = list.length;
-  const counts = {
-    all: hits.length,
-    TM: hits.filter((h) => h.type === "TM").length,
-    TB: hits.filter((h) => h.type === "TB").length,
-    AR: hits.filter((h) => h.type === "AR").length,
-  };
-  $$("#hitFilters .mini-filter").forEach((btn) => {
-    const type = btn.dataset.type;
-    const label = type === "all" ? "全部" : type;
-    btn.innerHTML = `${label}<span class="hit-filter-count">${counts[type] || 0}</span>`;
-  });
-  const hitList = $("#hitList");
-  if (!list.length && hitsLoading) {
-    hitList.innerHTML = '<div class="rail-empty">正在读取记忆与术语…</div>';
-    renderHitDetail();
-    return;
-  }
-  if (!list.length && hitsError) {
-    hitList.innerHTML = `<div class="empty-state compact">
-      <svg viewBox="0 0 24 24"><path d="M12 3 3 20h18z"/><path d="M12 9v5M12 17h.01"/></svg>
-      <b>记忆与术语读取失败</b><span>${esc(hitsError)}</span>
-      <div class="empty-actions"><button class="primary-btn" type="button" data-hits-retry>重试</button><button class="text-btn" type="button" data-hits-open>打开 memoQ</button></div></div>`;
-    bindHitsEmptyActions();
-    renderHitDetail();
-    return;
-  }
-  const inlineError = hitsError && hits.length
-    ? `<div class="hits-error-inline">刷新失败：${esc(hitsError)} <button class="text-btn" type="button" data-hits-retry>重试</button></div>`
-    : "";
-  const empty = hits.length
-    ? `<div class="empty-state compact"><b>当前筛选没有命中</b><span>当前段有 ${hits.length} 条命中，但都不属于这个类型。</span><div class="empty-actions"><button class="ghost-btn" type="button" data-hits-clear-filter>查看全部</button></div></div>`
-    : `<div class="empty-state compact"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg><b>当前段没有记忆或术语命中</b><span>可以继续翻译，或打开 memoQ 选择其他段。</span><div class="empty-actions"><button class="ghost-btn" type="button" data-hits-open>打开 memoQ</button></div></div>`;
-  hitList.innerHTML = inlineError + (list.length ? list.map((h, i) => {
-    const idx = hits.indexOf(h);
-    const typeClass = `hit-type-${String(h.type || "").toLowerCase()}`;
-    const rateText = h.type === "TM" ? String(h.rate || "TM") : h.type;
-    const tbLabel = h.type === "TB" ? termBaseDisplayName(h) : "";
-    const tags = hitTagStats(h);
-    const inlineTag = tags.tags ? `<span class="hit-tag-inline" title="该命中带 Tag">Tag ×${tags.tags}</span>` : "";
-    const jump = tmHitSameDocument(h)
-      ? `<button class="hit-jump" type="button" data-hit-jump="${idx}" title="跳到同一文档中的对应段">跳转</button>` : "";
-    return `<div class="hit ${typeClass} ${idx === state.selectedHit ? "selected" : ""}" data-index="${idx}" tabindex="0" title="Ctrl+${i + 1} 插入">
-      <div class="hit-no">${i + 1}</div>
-      <div class="hit-rate ${h.type === "TB" ? "tb" : (h.type === "AR" ? "ar" : "")}">${rateText}</div>
-      <div class="hit-text">
-        <div class="hit-line"><div class="hit-src">${esc(h.src)}</div>${tbLabel ? `<span class="hit-tb-inline">· ${esc(tbLabel)}</span>` : ""}</div>
-        <div class="hit-line"><div class="hit-tgt">${esc(h.tgt)}</div>${inlineTag}${jump}</div>
-      </div></div>`;
-  }).join("") : empty);
-  $$("#hitList .hit").forEach((el) => {
-    const choose = () => selectHit(Number(el.dataset.index));
-    el.addEventListener("click", choose);
-    el.addEventListener("dblclick", (e) => { e.preventDefault(); insertHit(Number(el.dataset.index)); });
-    el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(); } });
-  });
-  $$("#hitList [data-hit-jump]").forEach((btn) => {
-    btn.addEventListener("click", (event) => {
-      event.stopPropagation();
-      const hit = hits[Number(btn.dataset.hitJump)];
-      if (hit) jumpToTmHit(hit);
-    });
-  });
-  bindHitsEmptyActions();
-  renderHitDetail();
-  // Hits carry the TB terms used by the editor highlight pass. Schedule a
-  // coalesced pass here (shared with renderEditor's timer), but never do an
-  // immediate second scan from ambient work.
-  scheduleTermHighlights();
-  requestTermBaseNames();
+function hitIdentity(hit) { return window.SerapiHitsCore.hitIdentity(hit); }
+
+function hitDomKey(hit) { return window.SerapiHitsCore.hitDomKey(hit); }
+
+function rememberSelectedHitKey() {
+  state.selectedHitKey = hitIdentity(selectHits()[state.selectedHit]);
 }
+
+function restoreSelectedHit(key) {
+  const hits = selectHits();
+  if (key) {
+    const index = hits.findIndex((hit) => hitIdentity(hit) === key);
+    if (index >= 0) {
+      state.selectedHit = index;
+      state.selectedHitKey = key;
+      return;
+    }
+    state.selectedHit = 0;
+  } else {
+    const index = Math.max(0, Math.min(hits.length - 1, Number(state.selectedHit) || 0));
+    state.selectedHit = index;
+  }
+  state.selectedHitKey = hitIdentity(hits[state.selectedHit]);
+}
+
+function visibleHitRows() {
+  const hits = selectHits();
+  const list = visibleHits();
+  return list.map((h) => ({ hit: h, index: hits.indexOf(h) }));
+}
+
+function hitsRenderSignature(rows) {
+  return [
+    state.selectedHit,
+    state.hitFilter,
+    state.filterText,
+    state.filterConditions.map((x) => JSON.stringify(x)).join("|"),
+    hitsLoading ? "1" : "0",
+    hitsError,
+    rows.map(({ hit, index }) => [
+      index, hitIdentity(hit), hit.rate || "", hit.type || "",
+      hitTagStats(hit).tags, hitTagStats(hit).newlines,
+    ].join("\u0002")).join("\u0003"),
+  ].join("\u0001");
+}
+
+const hitsView = window.SerapiHitsView.create({
+  document: window.document,
+  $,
+  state,
+  selectHits,
+  visibleHits,
+  visibleHitRows,
+  hitsRenderSignature,
+  hitTagStats,
+  hitDomKey,
+  termBaseDisplayName,
+  tmHitSameDocument,
+  esc,
+  selectHit,
+  insertHit,
+  jumpToTmHit,
+  renderHitDetail,
+  bindHitsEmptyActions: () => bindHitsEmptyActions(),
+  scheduleTermHighlights: () => scheduleTermHighlights(),
+  requestTermBaseNames: () => requestTermBaseNames(),
+  isLoading: () => hitsLoading,
+  getError: () => hitsError,
+});
+
+function bindHitRow(el) { return hitsView.bindHitRow(el); }
+function updateHitRows(rows) { return hitsView.updateRows(rows); }
+function renderHits() { return hitsView.renderHits(); }
+function resetHitsRenderSignature() { return hitsView.reset(); }
 
 function bindHitsEmptyActions() {
   document.querySelector("[data-hits-retry]")?.addEventListener("click", () => {
@@ -4320,124 +4183,25 @@ function bindHitsEmptyActions() {
   });
 }
 
-function rememberSimilarSegments() {
-  for (const seg of segments) {
-    if (!seg || !String(seg.src || "").trim()) continue;
-    similarSeen.set(String(seg.no), seg);
-  }
-}
+const similarView = window.SerapiSimilarView.create({
+  document: window.document,
+  esc,
+  runsFor,
+  getSegments: () => segments,
+  getCurrent: () => segments[state.current],
+  getSeen: () => similarSeen,
+  getFullCorpus: () => similarFullCorpus,
+  getCandidates: () => similarCandidates,
+  setCandidates: (value) => { similarCandidates = value; },
+  getSelected: () => similarSelected,
+  setSelected: (value) => { similarSelected = value; },
+  getDetailOpen: () => similarDetailOpen,
+  setDetailOpen: (value) => { similarDetailOpen = value; },
+});
 
-function similarDiffHtml(currentSource, candidateSource) {
-  const ops = window.SerapiSimilar
-    ? window.SerapiSimilar.diffOps(currentSource, candidateSource) : [];
-  return ops.map((op) => {
-    if (op.t === "equal") return esc(op.v);
-    const cls = op.t === "remove" ? "similar-diff-remove" : "similar-diff-add";
-    return `<span class="${cls}">${esc(op.v)}</span>`;
-  }).join("");
-}
-
-function similarTemplateFor(candidate, current) {
-  if (!window.SerapiSimilar || !candidate || !current) return null;
-  const candidateTags = runsFor(candidate.candidateSeg, "tgt")
-    .some((line) => line.some((run) => run && run.t === "tag"));
-  if (candidateTags) return null;
-  return window.SerapiSimilar.clauseTemplate(
-    current.src || "", current.tgt || "",
-    candidate.candidateSeg.src || "", candidate.candidateSeg.tgt || "",
-  );
-}
-
-function scheduleSimilarRefresh(delay = 120) {
-  clearTimeout(similarRefreshTimer);
-  similarRefreshTimer = setTimeout(renderSimilar, delay);
-}
-
-function renderSimilar() {
-  const current = segments[state.current];
-  const listEl = document.querySelector("#similarList");
-  const detailEl = document.querySelector("#similarDetail");
-  const countEl = document.querySelector("#similarCount");
-  const scopeEl = document.querySelector("#similarScope");
-  if (!listEl || !detailEl) return;
-  // The drawer is closed by default. Building pattern candidates over a long
-  // corpus costs seconds; do it only when the user can actually see the list.
-  const drawer = document.querySelector("#similarOverlay");
-  if (drawer && drawer.hidden) return;
-  rememberSimilarSegments();
-  if (!current || !window.SerapiSimilar) {
-    similarCandidates = [];
-    similarDetailOpen = false;
-    if (countEl) countEl.textContent = "0";
-    listEl.innerHTML = '<div class="similar-empty">没有当前段</div>';
-    detailEl.innerHTML = "";
-    detailEl.hidden = true;
-    return;
-  }
-  const corpus = Array.isArray(similarFullCorpus) && similarFullCorpus.length
-    ? similarFullCorpus : Array.from(similarSeen.values());
-  // Prefer grammatical skeleton groups. The lexical similarity path is kept
-  // only as a fallback for old documents without the pattern module.
-  similarCandidates = window.SerapiPatterns
-    ? window.SerapiPatterns.buildCandidates(corpus, current.no, {
-        limit: 6, maxLength: 6, threshold: 0.68,
-      })
-    : window.SerapiSimilar.buildCandidates(corpus, current.no, { limit: 6 });
-  similarSelected = Math.max(0, Math.min(similarSelected, similarCandidates.length - 1));
-  if (countEl) countEl.textContent = String(similarCandidates.length);
-  const toggle = document.querySelector("#similarToggle");
-  if (toggle) {
-    toggle.classList.toggle("has-hits", similarCandidates.length > 0);
-    toggle.title = similarCandidates.length
-      ? `发现 ${similarCandidates.length} 组高置信度句式，点击查看`
-      : "查找同句式组";
-  }
-  if (scopeEl) scopeEl.textContent = `已看 ${corpus.length} 段`;
-  if (!similarCandidates.length) {
-    similarDetailOpen = false;
-    listEl.innerHTML = '<div class="similar-empty">当前已加载/滚动过的段里没有相似句；继续加载后会自动更新。</div>';
-    detailEl.innerHTML = "";
-    detailEl.hidden = true;
-    return;
-  }
-  listEl.innerHTML = similarCandidates.map((candidate, index) => {
-    const selected = index === similarSelected ? " selected" : "";
-    const currentLine = candidate.group[candidate.offset] || candidate.group[0] || {};
-    return `<div class="similar-card${selected}" data-index="${index}" tabindex="0" title="组相似 ${Math.round(candidate.score * 100)}%">
-      <div class="similar-card-top"><span class="similar-score">${Math.round(candidate.score * 100)}%</span><span>第 ${candidate.startNo}–${candidate.endNo} 段</span><span>· ${candidate.length} 句</span></div>
-      <div class="similar-preview">${esc(currentLine.src || "")}</div>
-      <div class="similar-preview target">${esc(currentLine.tgt || "（该段暂无译文）")}</div>
-    </div>`;
-  }).join("");
-  const candidate = similarCandidates[similarSelected];
-  if (!candidate) { detailEl.innerHTML = ""; detailEl.hidden = true; return; }
-  if (!similarDetailOpen) {
-    detailEl.innerHTML = "";
-    detailEl.hidden = true;
-    return;
-  }
-  detailEl.hidden = false;
-  const template = similarTemplateFor(candidate, current);
-  const groupHtml = candidate.group.map((row, index) => {
-    const isCurrent = index === candidate.offset;
-    const src = isCurrent
-      ? similarDiffHtml(current.src || "", row.src || "")
-      : esc(row.src || "");
-    return `<div class="similar-line${isCurrent ? " current" : ""}">
-      <span class="similar-no">${row.no}</span>
-      <div class="similar-src">${src}</div>
-      <div class="similar-tgt">${esc(row.tgt || "—")}</div>
-    </div>`;
-  }).join("");
-  detailEl.innerHTML = `<div class="similar-detail-head"><b>第 ${candidate.startNo}–${candidate.endNo} 段</b><span>组相似 ${Math.round(candidate.score * 100)}%</span><span>当前对应第 ${candidate.candidateNo} 段</span><span class="spacer"></span><button class="similar-close" data-similar-action="close">收起</button></div>
-    <div class="similar-group">${groupHtml}</div>
-    ${template ? `<div class="similar-template-preview">模板：${esc(template.text).replace(/〔([^〕]*)〕/g, '<span class="similar-placeholder">〔$1〕</span>')}</div>` : ""}
-    <div class="similar-actions">
-      <button class="similar-adopt" data-similar-action="adopt">采用当前句</button>
-      ${template ? '<button class="similar-template" data-similar-action="template">采用模板</button>' : ""}
-      <button class="similar-copy" data-similar-action="copy">复制译文</button>
-    </div>`;
-}
+function renderSimilar() { return similarView.render(); }
+function scheduleSimilarRefresh(delay) { return similarView.schedule(delay); }
+function similarTemplateFor(candidate, current) { return similarView.templateFor(candidate, current); }
 
 async function adoptSimilarCandidate(action) {
   if (action === "close") {
@@ -4536,6 +4300,7 @@ document.querySelector("#similarDetail")?.addEventListener("click", (event) => {
 
 function selectHit(index) {
   state.selectedHit = index;
+  state.selectedHitKey = hitIdentity(selectHits()[index]);
   renderHits();
 }
 function requestTbDetail(h) {
@@ -4546,7 +4311,7 @@ function requestTbDetail(h) {
   if (h.detail && typeof h.detail === "object") {
     h._tbDetail = h.detail;
     h._tbDetailLoading = false;
-    if (hits[state.selectedHit] === h) renderHitDetail();
+    if (selectHits()[state.selectedHit] === h) renderHitDetail();
     return;
   }
   h._tbDetailLoading = true;
@@ -4560,7 +4325,7 @@ function requestTbDetail(h) {
     .catch((err) => {
       h._tbDetailLoading = false;
       h._tbDetailError = String(err && err.message || err);
-      if (hits[state.selectedHit] === h) renderHitDetail();
+      if (selectHits()[state.selectedHit] === h) renderHitDetail();
     });
 }
 
@@ -4772,7 +4537,7 @@ function detailHistoryHtml(h) {
 }
 
 function renderHitDetail() {
-  const h = hits[state.selectedHit];
+  const h = selectHits()[state.selectedHit];
   const host = $("#hitDetail");
   if (!h) { host.innerHTML = ""; host.classList.remove("expanded"); return; }
   host.classList.toggle("expanded", hitDetailExpanded);
@@ -4801,6 +4566,10 @@ function renderHitDetail() {
 }
 
 let savedTargetRange = null;
+// In-app fallback for clipboard managers that drop text/html. Copying a Tag
+// stores the canonical tokens here; a matching paste uses tokens directly
+// instead of letting the browser reconstruct line blocks from HTML.
+let internalTagClipboard = null;
 
 function targetElementOf(node) {
   if (!node) return null;
@@ -4809,7 +4578,7 @@ function targetElementOf(node) {
 }
 
 function targetTextElements() {
-  return Array.from(document.querySelectorAll("#codePane .code-row:not(.source-only) .target-text"));
+  return targetEditorLines();
 }
 
 function selectAllTargetText() {
@@ -4843,7 +4612,7 @@ function selectionCoversAllTargets() {
 
 function clearAllTargetText() {
   const seg = segments[state.current];
-  if (!seg) return false;
+  if (!seg || seg.locked) return false;
   document.body.classList.remove("target-select-all");
   seg.tgtRuns = [[]];
   seg.tgtLines = [""];
@@ -4872,14 +4641,41 @@ function clearAllTargetText() {
 
 function markTargetLine(rowEl) {
   if (!rowEl) return;
-  // Selectionchange fires on every caret move. Re-adding the same .current
-  // class forced a style/repaint pass and made arrow navigation look like a
-  // flash, so only touch the DOM when the active row actually changes.
-  if (!rowEl.classList.contains("current")) {
+  const line = Math.max(0, Number(rowEl.dataset.line) || 0);
+  // only touch the DOM when the active row actually changes
+  // Route B has a source row and a target line block per data-line; keep both
+  // current markers in sync without forcing a repaint when nothing changes.
+  const sourceRow = document.querySelector(`#codePane .code-row[data-line="${line}"]`);
+  const targetLine = document.querySelector(`#codePane .b-target-line[data-line="${line}"]`);
+  if (sourceRow && !sourceRow.classList.contains("current")) {
     $$("#codePane .code-row.current").forEach((row) => row.classList.remove("current"));
-    rowEl.classList.add("current");
+    sourceRow.classList.add("current");
   }
-  state.currentLine = Math.max(0, Number(rowEl.dataset.line) || 0);
+  if (targetLine && !targetLine.classList.contains("current")) {
+    $$("#codePane .b-target-line.current").forEach((item) => item.classList.remove("current"));
+    targetLine.classList.add("current");
+  }
+  state.currentLine = line;
+}
+
+function markSelectionTags() {
+  const selection = window.getSelection && window.getSelection();
+  const pills = document.querySelectorAll("#codePane .tag-pill");
+  if (!selection || !selection.rangeCount || selection.isCollapsed) {
+    pills.forEach((pill) => pill.classList.remove("selection-covered"));
+    return;
+  }
+  const ranges = [];
+  for (let i = 0; i < selection.rangeCount; i += 1) ranges.push(selection.getRangeAt(i));
+  pills.forEach((pill) => {
+    let covered = false;
+    for (const range of ranges) {
+      try {
+        if (range.intersectsNode(pill)) { covered = true; break; }
+      } catch (_) {}
+    }
+    pill.classList.toggle("selection-covered", covered);
+  });
 }
 
 function rememberTargetSelection() {
@@ -4889,12 +4685,13 @@ function rememberTargetSelection() {
   const target = targetElementOf(range.startContainer);
   if (!target) return;
   savedTargetRange = range.cloneRange();
-  markTargetLine(target.closest(".code-row"));
+  markTargetLine(target.closest(".b-target-line") || target);
 }
 
 document.addEventListener("selectionchange", () => {
   const t0 = PERF_ON ? performance.now() : 0;
   rememberTargetSelection();
+  markSelectionTags();
   if (document.body.classList.contains("target-select-all") && !selectionCoversAllTargets()) {
     document.body.classList.remove("target-select-all");
   }
@@ -4925,68 +4722,86 @@ function activeTargetText() {
   }
   const savedTarget = targetElementForRange(savedTargetRange);
   if (savedTarget && savedTarget.isConnected) return savedTarget;
-  return document.querySelector("#codePane .code-row.current .target-text")
-    || document.querySelector("#codePane .target-text");
+  normalizeTargetEditorRoot();
+  const direct = document.querySelector(`#codePane .b-target-line[data-line="${state.currentLine}"]`);
+  if (direct) return direct;
+  const lines = targetEditorLines();
+  if (lines.length) {
+    // Source-only rows can leave the active line beyond the last target line.
+    // Fall back to the nearest target line instead of rejecting F9.
+    return lines[Math.min(Math.max(0, state.currentLine), lines.length - 1)];
+  }
+  const editor = document.querySelector("#codePane #targetEditor");
+  if (editor) {
+    // A prior native delete can remove the line blocks themselves. Keep F9
+    // usable by restoring one empty editable line at the caret.
+    const line = document.createElement("div");
+    line.className = "line-text target-text target-line b-target-line current";
+    line.dataset.line = "0";
+    line.setAttribute("spellcheck", "false");
+    editor.appendChild(line);
+    syncTargetEditorLayout();
+    return line;
+  }
+  return document.querySelector("#codePane .target-text");
 }
 
-function insertTextAtTarget(text) {
-  let el = activeTargetText();
-  if (!el) return false;
-  const seg = segments[state.current];
-  const savedEl = targetElementForRange(savedTargetRange);
-  let range = null;
-  if (savedEl && savedEl.isConnected) {
-    el = savedEl;
-    range = savedTargetRange.cloneRange();
-  }
-  el.focus();
-  const sel = window.getSelection();
-  if (range && el.contains(range.commonAncestorContainer)) {
-    sel.removeAllRanges();
-    sel.addRange(range);
-    document.execCommand("insertText", false, text);
-    rememberTargetSelection();
-  } else if (sel && sel.rangeCount && el.contains(sel.anchorNode)) {
-    document.execCommand("insertText", false, text);
-    rememberTargetSelection();
-  } else {
-    range = document.createRange();
-    range.selectNodeContents(el);
-    range.collapse(false);
-    sel.removeAllRanges();
-    sel.addRange(range);
-    document.execCommand("insertText", false, text);
-    rememberTargetSelection();
-  }
-  if (seg) {
-    seg.tgtLines = draftLinesFromDom();
-    seg.tgt = seg.tgtLines.join(" ");
-    seg._dirty = true;
-    seg._userEdited = true;
-    seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-    saveDraftSoon(seg);
-  }
-  $("#statusNote").textContent = "草稿 · 有未保存修改";
-  $("#targetState").textContent = "草稿";
-  if (autosaveNote()) autosaveNote().textContent = "草稿保存中…";
-  return true;
-}
+const editorInsert = window.SerapiEditorInsert.create({
+  document: window.document,
+  state,
+  getSegments: () => segments,
+  activeTargetText,
+  targetElementForRange,
+  getSavedRange: () => savedTargetRange,
+  rememberTargetSelection,
+  draftLinesFromDom,
+  saveDraftSoon,
+  $,
+  autosaveNote,
+  schedulePunctuationView,
+  tokensToRuns,
+  buildTargetTokensFromDom,
+  runsFor,
+  targetLineTokens,
+  projectLines,
+  renderEditor,
+  renderSegmentList,
+  focusTargetLine,
+  revealCodeRow,
+  targetTextElements,
+  selectionCoversAllTargets,
+  clearAllTargetText,
+  insertTargetLineBreak,
+  renderTagPill,
+  esc,
+});
 
-function hitTagStats(hit) {
-  const tokens = hit && Array.isArray(hit.tgtTokens) ? hit.tgtTokens : [];
-  let tags = 0;
-  let newlines = 0;
-  for (const token of tokens) {
-    if (!token) continue;
-    if (token.t === "newline") { newlines += 1; continue; }
-    if (token.t !== "tag") continue;
-    const name = String(token.name || (token.attrs && token.attrs.name) || "");
-    const display = String(token.display || (token.attrs && token.attrs.displayText) || "");
-    if (isNewlineTag(name, display)) newlines += 1;
-    else tags += 1;
-  }
-  return { tags, newlines };
-}
+function insertTextAtTarget(text) { return editorInsert.insertText(text); }
+
+const editorInput = window.SerapiEditorInput.create({
+  document: window.document,
+  state,
+  $,
+  targetElementOf,
+  targetEditorLines,
+  normalizeTargetEditorDom,
+  buildTargetTokensFromDom,
+  canonicalizeTagTokens,
+  syncTargetEditorLayout,
+  applyLimitSnapshot,
+  computeLimitSnapshot,
+  schedulePunctuationView,
+  scheduleTermHighlights,
+  saveDraftSoon,
+  scheduleLiveQaLint,
+  scheduleHitsRefresh,
+  clearQaFocus: () => { qaFocus = null; clearQaFocusHighlight(); },
+  deletePendingRowStatus: (key) => pendingRowStatus.delete(String(key)),
+  perfAdd,
+  perfOn: PERF_ON,
+});
+
+function hitTagStats(hit) { return window.SerapiHitsCore.hitTagStats(hit, isNewlineTag); }
 
 function hitTagBadge(hit) {
   const stats = hitTagStats(hit);
@@ -4997,11 +4812,7 @@ function hitTagBadge(hit) {
   return `<span class="hit-tag-badge" title="该命中带 Tag；插入时按当前原文映射">${bits.join(" · ")}</span>`;
 }
 
-function hitTokenLabel(token) {
-  const display = token.display;
-  return String((display && display.text) || (typeof display === "string" ? display : "")
-    || token.label || token.name || (token.attrs && token.attrs.name) || "tag");
-}
+function hitTokenLabel(token) { return window.SerapiHitsCore.hitTokenLabel(token); }
 
 function hitTokenPreview(tokens, side, fallback) {
   if (!Array.isArray(tokens) || !tokens.length) return detailBodyHtml(fallback || "");
@@ -5015,14 +4826,14 @@ function hitTokenPreview(tokens, side, fallback) {
       const label = hitTokenLabel(token);
       const name = String(token.name || (token.attrs && token.attrs.name) || "");
       const display = String(token.display || (token.attrs && token.attrs.displayText) || "");
-      content = isNewlineTag(name, display)
-        ? '<span class="tm-newline f3-newline">&#8629;</span>'
-        : renderTagPill(
-          { t: "tag", label, name, token },
-          tagRuleFor(token),
-          pairInfo.get(token),
-          true,
-        );
+      // Match Ctrl+K: every tag, including mq:ch/newline, keeps its Tag pill
+      // identity and label in the detail pane.
+      content = renderTagPill(
+        { t: "tag", label, name, token },
+        tagRuleFor(token),
+        pairInfo.get(token),
+        true,
+      );
     }
     return content ? `<span class="f3-token" data-token-index="${index}">${content}</span>` : "";
   }).join("");
@@ -5036,32 +4847,45 @@ function hitDetailFallback(hit, side) {
 function hitDetailTokensMatch(hit, side, tokens) {
   const expected = side === "src" ? (hit && hit.src) : (hit && hit.tgt);
   if (expected == null || !Array.isArray(tokens) || !tokens.length) return false;
-  const actual = tokens.map((token) => {
-    if (!token) return "";
-    if (token.t === "text") return String(token.v || "");
-    if (token.t === "tag") return String(hitTokenLabel(token));
-    if (token.t === "newline") return "\n";
-    return "";
-  }).join("");
-  return actual.replace(/\s+/g, " ").trim() === String(expected).replace(/\s+/g, " ").trim();
+  const actual = tokens
+    .filter((token) => token && token.t === "text")
+    .map((token) => String(token.v || ""))
+    .join("");
+  // hit.src/tgt is the TM list's display string and may include tag labels.
+  // Strip those labels before comparing; text-only comparison keeps tag/newline
+  // tokens available for rendering instead of falling back to plain text.
+  let display = String(expected);
+  for (const token of tokens) {
+    if (token && token.t === "tag") {
+      const label = String(hitTokenLabel(token));
+      if (label) display = display.split(label).join("");
+    }
+  }
+  return actual.replace(/\s+/g, " ").trim() === display.replace(/\s+/g, " ").trim();
 }
 
 function hitSourcePreview(hit) {
-  const tokens = (hit && hit.srcDetailTokens && hit.srcDetailTokens.length)
-    ? hit.srcDetailTokens : (hit && hit.srcTokens);
-  if (!hitDetailTokensMatch(hit, "src", tokens)) {
-    return detailBodyHtml(hitDetailFallback(hit, "src"));
+  const tokens = hit && hit.srcTokens;
+  if (hitDetailTokensMatch(hit, "src", tokens)) {
+    return hitTokenPreview(tokens, "src-hit", hit && hit.src || "");
   }
-  return hitTokenPreview(tokens, "src-hit", hit && hit.src || "");
+  const detailTokens = hit && hit.srcDetailTokens;
+  if (hitDetailTokensMatch(hit, "src", detailTokens)) {
+    return hitTokenPreview(detailTokens, "src-hit", hit && hit.src || "");
+  }
+  return detailBodyHtml(hitDetailFallback(hit, "src"));
 }
 
 function hitTargetPreview(hit) {
-  const tokens = (hit && hit.tgtDetailTokens && hit.tgtDetailTokens.length)
-    ? hit.tgtDetailTokens : (hit && hit.tgtTokens);
-  if (!hitDetailTokensMatch(hit, "tgt", tokens)) {
-    return detailBodyHtml(hitDetailFallback(hit, "tgt"));
+  const tokens = hit && hit.tgtTokens;
+  if (hitDetailTokensMatch(hit, "tgt", tokens)) {
+    return hitTokenPreview(tokens, "tgt-hit", hit && hit.tgt || "");
   }
-  return hitTokenPreview(tokens, "tgt-hit", hit && hit.tgt || "");
+  const detailTokens = hit && hit.tgtDetailTokens;
+  if (hitDetailTokensMatch(hit, "tgt", detailTokens)) {
+    return hitTokenPreview(detailTokens, "tgt-hit", hit && hit.tgt || "");
+  }
+  return detailBodyHtml(hitDetailFallback(hit, "tgt"));
 }
 
 function mapHitTokensToSource(seg, tokens) {
@@ -5078,6 +4902,8 @@ function mapHitTokensToSource(seg, tokens) {
     bySig.get(sig).push(tag);
   }
   const used = new Map();
+  const usedSource = new Set();
+  const displayOf = (token) => tagDisplayValue(token);
   const out = [];
   let dropped = 0;
   for (const token of tokens || []) {
@@ -5089,62 +4915,34 @@ function mapHitTokensToSource(seg, tokens) {
     if (token.t === "newline") { out.push({ t: "newline" }); continue; }
     if (token.t !== "tag") continue;
     const name = String(token.name || (token.attrs && token.attrs.name) || "");
-    const display = String(token.display || (token.attrs && token.attrs.displayText) || "");
+    const display = displayOf(token);
     if (isNewlineTag(name, display)) { out.push({ t: "newline" }); continue; }
     const sig = tagSignature(token);
     const candidates = bySig.get(sig) || [];
     const index = used.get(sig) || 0;
-    const sourceTag = candidates[index];
+    let sourceTag = candidates[index];
+    if (sourceTag) {
+      used.set(sig, index + 1);
+      usedSource.add(sourceTag);
+    } else {
+      // TM target symbols may omit the source attributes array. In that case
+      // the exact signature is intentionally different, but name+display still
+      // identifies the source tag unambiguously.
+      const label = hitTokenLabel(token);
+      sourceTag = pool.find((candidate) => (
+        !usedSource.has(candidate)
+        && String(candidate.name || "") === name
+        && displayOf(candidate) === label
+      ));
+      if (sourceTag) usedSource.add(sourceTag);
+    }
     if (!sourceTag) { dropped += 1; continue; }
-    used.set(sig, index + 1);
     out.push({ t: "tag", label: hitTokenLabel(token), name, token: sourceTag });
   }
   return { tokens: out, dropped };
 }
 
-function insertHtmlAtTarget(html) {
-  let el = activeTargetText();
-  if (!el) return false;
-  const seg = segments[state.current];
-  const savedEl = targetElementForRange(savedTargetRange);
-  let range = null;
-  if (savedEl && savedEl.isConnected) {
-    el = savedEl;
-    range = savedTargetRange.cloneRange();
-  }
-  el.focus();
-  const sel = window.getSelection();
-  if (range && el.contains(range.commonAncestorContainer)) {
-    sel.removeAllRanges();
-    sel.addRange(range);
-    document.execCommand("insertHTML", false, html);
-    rememberTargetSelection();
-  } else if (sel && sel.rangeCount && el.contains(sel.anchorNode)) {
-    document.execCommand("insertHTML", false, html);
-    rememberTargetSelection();
-  } else {
-    range = document.createRange();
-    range.selectNodeContents(el);
-    range.collapse(false);
-    sel.removeAllRanges();
-    sel.addRange(range);
-    document.execCommand("insertHTML", false, html);
-    rememberTargetSelection();
-  }
-  if (seg) {
-    seg.tgtRuns = tokensToRuns(buildTargetTokensFromDom());
-    seg.tgtLines = draftLinesFromDom();
-    seg.tgt = seg.tgtLines.join(" ");
-    seg._dirty = true;
-    seg._userEdited = true;
-    seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-    saveDraftSoon(seg);
-  }
-  $("#statusNote").textContent = "草稿 · 有未保存修改";
-  $("#targetState").textContent = "草稿";
-  if (autosaveNote()) autosaveNote().textContent = "草稿保存中…";
-  return true;
-}
+function insertHtmlAtTarget(html) { return editorInsert.insertHtml(html); }
 
 function selectedTokensFromRoot(root, tokens) {
   if (!root || !Array.isArray(tokens) || !tokens.length) return null;
@@ -5200,29 +4998,7 @@ function insertWholeTokensAtTarget(tokens) {
   return insertTokensAtTarget(tokens);
 }
 
-function insertTokenFragmentAtTarget(tokens) {
-  if (!Array.isArray(tokens) || !tokens.length) return false;
-  if (!targetTextElements().length) return false;
-  if (selectionCoversAllTargets()) {
-    clearAllTargetText();
-    rememberTargetSelection();
-  }
-  const lines = tokensToRuns(tokens);
-  for (let i = 0; i < lines.length; i += 1) {
-    if (i > 0) {
-      insertTargetLineBreak(activeTargetText());
-      rememberTargetSelection();
-    }
-    const html = (lines[i] || []).map((run) => run.t === "tag"
-      ? renderTagPill(run)
-      : esc(run.v || "")).join("");
-    if (html && !insertHtmlAtTarget(html)) return false;
-  }
-  $("#statusNote").textContent = "草稿 · 已插入 TM 片段";
-  $("#targetState").textContent = "草稿";
-  if (autosaveNote()) autosaveNote().textContent = "草稿保存中…";
-  return true;
-}
+function insertTokenFragmentAtTarget(tokens) { return editorInsert.insertTokenFragment(tokens); }
 
 function insertTokensAtTarget(tokens) {
   const seg = segments[state.current];
@@ -5256,6 +5032,7 @@ function insertTokensAtTarget(tokens) {
 }
 
 function insertPlainTextAtTarget(text) {
+  if ((segments[state.current] || {}).locked) return false;
   const clean = String(text || "").replace(/\r\n?/g, "\n");
   if (!clean) return false;
   if (!targetTextElements().length) return false;
@@ -5269,15 +5046,117 @@ function insertPlainTextAtTarget(text) {
   }
   $("#statusNote").textContent = "草稿 · 已粘贴纯文本";
   $("#targetState").textContent = "草稿";
+  schedulePunctuationView();
   return true;
 }
+
+const clipboardCore = window.SerapiClipboardCore.create({
+  document: window.document,
+  DOMParser: window.DOMParser,
+  resolveTag: domTagToken,
+  renderTag: (token) => renderTagPill({
+    t: "tag", label: hitTokenLabel(token), name: String(token.name || ""), token,
+  }),
+  escape: esc,
+});
+
+function clipboardTokensFromRange(range) { return clipboardCore.tokensFromRange(range); }
+function clipboardTokensFromHtml(html) { return clipboardCore.tokensFromHtml(html); }
+function sanitizeTargetClipboardHtml(html) { return clipboardCore.sanitizeHtml(html); }
+
+function selectedTargetContainsTag(event) {
+  const sel = window.getSelection && window.getSelection();
+  if (!sel || !sel.rangeCount || sel.isCollapsed) return false;
+  const editor = document.querySelector("#codePane");
+  if (!editor || !editor.contains(sel.anchorNode) || !editor.contains(sel.focusNode)) return false;
+  const range = sel.getRangeAt(0);
+  const holder = document.createElement("div");
+  holder.appendChild(range.cloneContents());
+  let html = holder.innerHTML;
+  let text = String(sel.toString() || "");
+  let tokens = clipboardTokensFromRange(range);
+  if (!holder.querySelector("[data-tag-id]")) {
+    // Selecting the contents of a single contenteditable=false pill clones its
+    // children, not the pill itself. Keep the Tag identity for that case too.
+    let node = range.commonAncestorContainer;
+    if (node.nodeType === 3) node = node.parentElement;
+    const pill = node && node.closest ? node.closest(".tag-pill") : null;
+    if (!pill || !editor.contains(pill)) return false;
+    html = pill.outerHTML;
+    text = String(pill.textContent || "").trim();
+    const token = domTagToken(pill.getAttribute("data-tag-id"));
+    tokens = token ? [token] : [];
+  }
+  if (!event.clipboardData) return false;
+  event.preventDefault();
+  event.clipboardData.setData("text/plain", text);
+  event.clipboardData.setData("text/html", html);
+  if (tokens.length) {
+    internalTagClipboard = { at: Date.now(), text, tokens };
+    event.clipboardData.setData("application/x-serapi-fragment",
+      JSON.stringify({ v: 1, tokens }));
+  }
+  return true;
+}
+
+async function copyTagPill(pill) {
+  if (!pill) return;
+  const token = domTagToken(pill.getAttribute("data-tag-id"));
+  if (!token) return;
+  const html = renderTagPill({ t: "tag", label: hitTokenLabel(token), name: String(token.name || ""), token });
+  const text = String(pill.textContent || "").trim();
+  try {
+    if (navigator.clipboard && window.ClipboardItem) {
+      await navigator.clipboard.write([new window.ClipboardItem({
+        "text/plain": new Blob([text], { type: "text/plain" }),
+        "text/html": new Blob([html], { type: "text/html" }),
+      })]);
+    } else if (navigator.clipboard) {
+      await navigator.clipboard.writeText(text);
+    }
+    toast("已复制 Tag");
+    internalTagClipboard = { at: Date.now(), text, tokens: [token] };
+  } catch (_) { toast("复制失败"); }
+}
+
+document.addEventListener("copy", (event) => {
+  if (!selectedTargetContainsTag(event)) internalTagClipboard = null;
+}, true);
+window.addEventListener("blur", () => { internalTagClipboard = null; });
+
+document.querySelector("#codePane")?.addEventListener("keydown", (event) => {
+  if (!(event.ctrlKey || event.metaKey) || String(event.key).toLowerCase() !== "c") return;
+  const pill = document.activeElement;
+  if (!pill || !pill.classList || !pill.classList.contains("tag-pill")) return;
+  event.preventDefault();
+  copyTagPill(pill);
+}, true);
 
 document.querySelector("#codePane")?.addEventListener("paste", (event) => {
   const target = targetElementOf(event.target);
   if (!target) return;
   event.preventDefault();
-  const text = event.clipboardData && event.clipboardData.getData
-    ? event.clipboardData.getData("text/plain") : "";
+  const data = event.clipboardData;
+  const text = data && data.getData ? data.getData("text/plain") : "";
+  const cached = internalTagClipboard;
+  if (cached && Date.now() - cached.at < 30000
+      && (!text || text === cached.text)
+      && insertTokenFragmentAtTarget(cached.tokens)) return;
+  const fragment = data && data.getData ? data.getData("application/x-serapi-fragment") : "";
+  if (fragment) {
+    try {
+      const parsed = JSON.parse(fragment);
+      if (parsed && parsed.v === 1 && Array.isArray(parsed.tokens) && parsed.tokens.length
+          && insertTokenFragmentAtTarget(parsed.tokens)) return;
+    } catch (_) {}
+  }
+  const html = data && data.getData ? data.getData("text/html") : "";
+  if (html) {
+    const tokens = clipboardTokensFromHtml(html);
+    if (tokens.length && insertTokenFragmentAtTarget(tokens)) return;
+  }
+  const tagHtml = html ? sanitizeTargetClipboardHtml(html) : "";
+  if (tagHtml && insertHtmlAtTarget(tagHtml)) return;
   if (text) insertPlainTextAtTarget(text);
 }, true);
 
@@ -5285,61 +5164,25 @@ function stripHitTagMarkers(text) {
   return String(text || "").replace(/\[[^\[\]]{1,48}\]/g, "");
 }
 
-function insertHit(index) {
-  // Hit rows store the global hits index. Keyboard shortcuts use the visible
-  // order and resolve it back to the global index before calling this.
-  const h = hits[Number(index)];
-  if (!h) { toast("没有可插入的命中"); return; }
-  const seg = segments[state.current];
-  if (h.type === "TM" && seg && Array.isArray(h.tgtTokens) && h.tgtTokens.length) {
-    const selected = selectedTokensFromRoot(
-      document.querySelector('#hitDetail [data-hit-side="tgt"]'),
-      h.tgtTokens,
-    );
-    if (selected && selected.length) {
-      const mappedFragment = mapFragmentTokensToSource(seg, selected);
-      if (!insertTokenFragmentAtTarget(mappedFragment.tokens)) {
-        toast("请先点进译文行");
-        return;
-      }
-      toast(mappedFragment.dropped
-        ? `已插入 TM 片段（跳过 ${mappedFragment.dropped} 个原文没有的 Tag）`
-        : "已插入 TM 片段");
-      return;
-    }
-    const stats = hitTagStats(h);
-    if (stats.tags || stats.newlines) {
-      const mapped = mapFragmentTokensToSource(seg, h.tgtTokens);
-      if (!mapped.tokens.length) {
-        toast("该 TM 的 Tag 与当前原文不对应，没有可插入内容");
-        return;
-      }
-      const insertWhole = wholeInsertMode() === "replace";
-      const inserted = insertWhole
-        ? insertWholeTokensAtTarget(mapped.tokens)
-        : insertTokensAtTarget(mapped.tokens);
-      if (!inserted) { toast("请先点进译文行"); return; }
-      toast(mapped.dropped
-        ? `已插入 TM（跳过 ${mapped.dropped} 个原文没有的 Tag）`
-        : `已插入 TM（${stats.tags} 个 Tag${stats.newlines ? `，含 ${stats.newlines} 个换行` : ""}）`);
-      return;
-    }
-  }
-  // Plain TM/TB: keep the old text insertion path (no tags to map).
-  const text = h.type === "TM"
-    ? String(h.tgtPlain || stripHitTagMarkers(h.tgt || "")).trim()
-    : String(h.tgt || "");
-  if (!text) { toast("该命中没有译文"); return; }
-  // TM has a caret/replace preference. TB always inserts at the caret or over
-  // the user's current selection; it must not inherit the TM whole-sentence
-  // setting.
-  const insertWhole = h.type === "TM" && wholeInsertMode() === "replace";
-  const inserted = insertWhole
-    ? insertWholeTextAtTarget(text)
-    : insertTextAtTarget(text);
-  if (!inserted) { toast("请先点进译文行"); return; }
-  toast(`已插入 ${h.type === "TB" ? "术语" : "TM"} 命中`);
-}
+const hitInsert = window.SerapiHitInsert.create({
+  document: window.document,
+  selectHits,
+  getSegments: () => segments,
+  state,
+  toast,
+  selectedTokensFromRoot,
+  mapFragmentTokensToSource,
+  insertTokenFragmentAtTarget,
+  hitTagStats,
+  wholeInsertMode,
+  insertWholeTokensAtTarget,
+  insertTokensAtTarget,
+  insertWholeTextAtTarget,
+  insertTextAtTarget,
+  stripHitTagMarkers,
+});
+
+function insertHit(index) { return hitInsert.insertHit(index); }
 
 function currentLookupWord() {
   const sel = window.getSelection();
@@ -5530,313 +5373,40 @@ document.addEventListener("pointerdown", (event) => {
   clearPaneSelections();
 }, true);
 
-function termAddErrorText(raw, fallback) {
-  const text = String(raw || fallback || "unknown").trim();
-  if (/术语已存在|already\s+exists?|already\s+present|duplicate|exists?\s+already|term.*exist|已存在|既に存在|már\s+létezik/i.test(text)) {
-    return "术语已存在";
-  }
-  return "添加失败：" + text;
-}
+const termEditor = window.SerapiTermEditor.create({
+  document: window.document,
+  esc,
+  toast,
+  state,
+  nextTermReq,
+  termBaseDisplayName,
+  readQuickTermMemory,
+  rememberQuickTerm,
+  selectedTextIn,
+  paneSelectionMemory,
+  getSegments: () => segments,
+  getHits: () => hits,
+  setHits: (value) => { hits = value; },
+  getTermBaseNames: () => termBaseNameByGuid,
+  setTermBaseLookup: (pending, done) => { termBaseLookupPending = pending; termBaseLookupDone = done; },
+  getTbDetailPending: () => tbDetailPending,
+  getTermDeletePending: () => termDeletePending,
+  setTermDeletePending: (value) => { termDeletePending = value; },
+  selectHits,
+  renderHits,
+  renderHitDetail,
+  scheduleTermHighlights,
+  clearPaneSelections,
+  afterTermMutation,
+  refreshWorkspaceFromEngine,
+});
 
-function setTermStatus(text, error) {
-  const el = document.querySelector("#termStatus");
-  if (!el) return;
-  el.textContent = String(text || "");
-  el.classList.toggle("error", !!error);
-}
-
-function closeTermEditor() {
-  const overlay = document.querySelector("#termOverlay");
-  if (overlay) overlay.hidden = true;
-  termPending = null;
-  termQuickContext = null;
-  termEditing = null;
-}
-
-function setTermMode(editing) {
-  const title = document.querySelector("#termTitle");
-  const submit = document.querySelector("#termSubmit");
-  const base = document.querySelector("#termBase");
-  if (title) title.textContent = editing ? "编辑术语" : "添加术语";
-  if (submit) submit.textContent = editing ? "保存修改" : "添加到术语库";
-  if (base) base.disabled = !!editing;
-}
-
-async function openTermEdit(tbGuid, entryId, fallback) {
-  const overlay = document.querySelector("#termOverlay");
-  if (!overlay || !tbGuid || entryId === undefined || entryId === null || entryId === "") {
-    toast("缺少术语条目信息，无法编辑");
-    return;
-  }
-  overlay.hidden = false;
-  termEditing = { tbGuid: String(tbGuid), entryId: String(entryId), readOnly: false };
-  setTermMode(true);
-  const select = document.querySelector("#termBase");
-  const tbLabel = termBaseDisplayName(fallback) || (fallback && fallback.tbName) || "术语库";
-  if (select) select.innerHTML = `<option value="${esc(String(tbGuid))}">${esc(tbLabel)}</option>`;
-  document.querySelector("#termSource").value = String(fallback && fallback.src || "");
-  document.querySelector("#termTarget").value = String(fallback && fallback.tgt || "");
-  for (const id of ["#termSourceDef", "#termTargetDef", "#termSourceExample", "#termTargetExample"]) {
-    const el = document.querySelector(id);
-    if (el) el.value = "";
-  }
-  setTermStatus("正在读取术语条目…");
-  const req = nextTermReq();
-  termPending = { kind: "entry", req, tbGuid: String(tbGuid), entryId: String(entryId) };
-  try {
-    const reply = await window.serapiHost.invokeEngineApi("termEntryReq", [req, {
-      tbGuid: String(tbGuid), entryId: String(entryId),
-    }]);
-    if (!reply || !reply.ok) setTermStatus("读取术语条目失败", true);
-  } catch (err) {
-    setTermStatus("读取术语条目失败：" + String(err && err.message || err), true);
-  }
-}
-
-function renderTermBases(items, selected) {
-  const select = document.querySelector("#termBase");
-  if (!select) return;
-  const list = Array.isArray(items) ? items : [];
-  select.innerHTML = list.map((item) => {
-    const label = String(item.name || item.guid || "");
-    const readonly = item.readOnly ? "（只读）" : "";
-    return `<option value="${esc(item.guid || "")}">${esc(label + readonly)}</option>`;
-  }).join("");
-  const memory = readQuickTermMemory();
-  const preferred = memory && list.some((item) => String(item.guid || "") === String(memory.guid))
-    ? memory.guid : selected;
-  if (preferred) select.value = String(preferred);
-  if (!list.length) setTermStatus("没有可用的 memoQ 术语库", true);
-}
-
-async function openTermEditor() {
-  const overlay = document.querySelector("#termOverlay");
-  if (!overlay) return;
-  const source = selectedTextIn(".source-text") || paneSelectionMemory.source;
-  const target = selectedTextIn(".target-text") || paneSelectionMemory.target;
-  document.querySelector("#termSource").value = source;
-  document.querySelector("#termTarget").value = target;
-  for (const id of ["#termSourceDef", "#termTargetDef", "#termSourceExample", "#termTargetExample"]) {
-    const el = document.querySelector(id);
-    if (el) el.value = "";
-  }
-  termEditing = null;
-  setTermMode(false);
-  const select = document.querySelector("#termBase");
-  if (select) { select.disabled = false; select.innerHTML = '<option value="">正在读取术语库…</option>'; }
-  setTermStatus("正在读取当前项目的术语库…");
-  overlay.hidden = false;
-  const req = nextTermReq();
-  termPending = { kind: "context", req };
-  try {
-    const reply = await window.serapiHost.invokeEngineApi("termContextReq", [req]);
-    if (!reply || !reply.ok) setTermStatus("读取术语库失败：" + String(reply && (reply.error || reply.value && reply.value.err) || "unknown"), true);
-  } catch (err) {
-    setTermStatus("读取术语库失败：" + String(err && err.message || err), true);
-  }
-  document.querySelector("#termSource")?.focus();
-}
-
-async function submitTermAdd() {
-  const source = String((document.querySelector("#termSource") || {}).value || "").trim();
-  const target = String((document.querySelector("#termTarget") || {}).value || "").trim();
-  const tbGuid = String((document.querySelector("#termBase") || {}).value || "").trim();
-  if (!source || !target) { setTermStatus("原文术语和译文术语都需要填写", true); return; }
-  if (!tbGuid) { setTermStatus("请选择目标术语库", true); return; }
-  const params = {
-    source, target, tbGuid,
-    sourceDefinition: String((document.querySelector("#termSourceDef") || {}).value || "").trim(),
-    targetDefinition: String((document.querySelector("#termTargetDef") || {}).value || "").trim(),
-    sourceExample: String((document.querySelector("#termSourceExample") || {}).value || "").trim(),
-    targetExample: String((document.querySelector("#termTargetExample") || {}).value || "").trim(),
-  };
-  const req = nextTermReq();
-  if (termEditing) {
-    termPending = { kind: "edit", req };
-    setTermStatus("正在保存术语修改…");
-    try {
-      const reply = await window.serapiHost.invokeEngineApi("termEditReq", [req, {
-        tbGuid: termEditing.tbGuid, entryId: termEditing.entryId,
-        source: params.source, target: params.target,
-        sourceDefinition: params.sourceDefinition, targetDefinition: params.targetDefinition,
-        sourceExample: params.sourceExample, targetExample: params.targetExample,
-      }]);
-      if (!reply || !reply.ok) {
-        setTermStatus("保存失败：" + String(reply && (reply.error || reply.value && reply.value.err) || "unknown"), true);
-        termPending = null;
-      }
-    } catch (err) {
-      setTermStatus("保存失败：" + String(err && err.message || err), true);
-      termPending = null;
-    }
-    return;
-  }
-  termPending = { kind: "add", req };
-  setTermStatus("正在写入 memoQ 术语库…");
-  try {
-    const reply = await window.serapiHost.invokeEngineApi("termAddReq", [req, params]);
-    if (!reply || !reply.ok) {
-      setTermStatus(termAddErrorText(reply && (reply.error || reply.value && reply.value.err)), true);
-      termPending = null;
-    }
-  } catch (err) {
-    setTermStatus(termAddErrorText(err && err.message), true);
-    termPending = null;
-  }
-}
-
-async function quickAddTerm() {
-  const source = selectedTextIn(".source-text") || paneSelectionMemory.source;
-  const target = selectedTextIn(".target-text") || paneSelectionMemory.target;
-  if (!source || !target) {
-    if (source || target) {
-      toast(source ? "已记住原文，请在译文选中对应术语" : "已记住译文，请在原文选中对应术语");
-      openTermEditor();
-      return;
-    }
-    toast("Ctrl+Q：请分别在原文和译文里选中术语");
-    return;
-  }
-  const memory = readQuickTermMemory();
-  if (!memory || !memory.guid) {
-    // First Ctrl+Q must not guess memoQ's primary termbase. Open the normal
-    // term editor so the user explicitly chooses; a successful add remembers it.
-    toast("首次使用 Ctrl+Q：请选择要写入的术语库");
-    openTermEditor();
-    return;
-  }
-  const req = nextTermReq();
-  termQuickContext = { req, source, target };
-  try {
-    const reply = await window.serapiHost.invokeEngineApi("termQuickAddReq", [req, { source, target, tbGuid: memory.guid }]);
-    if (!reply || !reply.ok) toast("快速添加术语失败：" + String(reply && (reply.error || reply.value && reply.value.err) || "unknown"));
-  } catch (err) {
-    toast("快速添加术语失败：" + String(err && err.message || err));
-  }
-}
-
-async function handleTermEvent(event) {
-  const data = event.data || {};
-  if (event.type === "term-context") {
-    const items = Array.isArray(data.items) ? data.items : [];
-    for (const item of items) {
-      if (item && item.guid) termBaseNameByGuid[String(item.guid)] = String(item.name || "");
-    }
-    termBaseLookupPending = false;
-    termBaseLookupDone = true;
-    if (!termPending || termPending.kind !== "context" || String(termPending.req) !== String(data.req)) {
-      if (hits.some((hit) => hit && hit.type === "TB")) renderHits();
-      return;
-    }
-    renderTermBases(items, data.selected || "");
-    setTermStatus("选择术语库后点击添加。");
-    return;
-  }
-  if (event.type === "term-pick-tb") {
-    const items = Array.isArray(data.items) ? data.items : [];
-    if (!items.length) { toast("没有可用的术语库"); return; }
-    // A remembered library can be stale or the editor may not expose a way to
-    // target it through quick-add. Never silently fall back to the primary TB;
-    // let the user choose explicitly in the normal editor.
-    toast(data.stale ? "上次的术语库已不可用，请重新选择" : "请选择要写入的术语库");
-    openTermEditor();
-    return;
-  }
-  if (event.type === "term-detail" || event.type === "term-entry") {
-    const detailHit = tbDetailPending.get(String(data.req));
-    if (detailHit) {
-      tbDetailPending.delete(String(data.req));
-      detailHit._tbDetailLoading = false;
-      if (data.ok === false || data.err) detailHit._tbDetailError = String(data.err || "读取失败");
-      else detailHit._tbDetail = data;
-      if (hits[state.selectedHit] === detailHit) renderHitDetail();
-      return;
-    }
-    if (!termPending || termPending.kind !== "entry" || String(termPending.req) !== String(data.req)) return;
-    // New-editor term-entry events are successful payloads without an explicit
-    // ok flag; only emit failure when an err is present or ok is false.
-    if (data.ok === false || data.err) {
-      setTermStatus("读取术语条目失败：" + String(data.err || "memoQ 拒绝"), true);
-      return;
-    }
-    if (data.tbGuid) termEditing.tbGuid = String(data.tbGuid);
-    if (data.entryId !== undefined) termEditing.entryId = String(data.entryId);
-    termEditing.readOnly = !!data.readOnly;
-    document.querySelector("#termSource").value = String(data.source || "");
-    document.querySelector("#termTarget").value = String(data.target || "");
-    document.querySelector("#termSourceDef").value = String(data.sourceDefinition || "");
-    document.querySelector("#termTargetDef").value = String(data.targetDefinition || "");
-    document.querySelector("#termSourceExample").value = String(data.sourceExample || "");
-    document.querySelector("#termTargetExample").value = String(data.targetExample || "");
-    const submit = document.querySelector("#termSubmit");
-    if (submit) submit.disabled = !!data.readOnly;
-    setTermStatus(data.readOnly ? "该术语库为只读，无法保存" : "修改后点击保存。", !!data.readOnly);
-    return;
-  }
-  if (event.type === "term-edit-result") {
-    if (!termPending || termPending.kind !== "edit" || String(termPending.req) !== String(data.req)) return;
-    if (data.ok) {
-      closeTermEditor();
-      clearPaneSelections();
-      afterTermMutation();
-      toast("术语修改已保存");
-      refreshWorkspaceFromEngine();
-    } else {
-      setTermStatus("保存失败：" + String(data.err || "memoQ 拒绝"), true);
-      termPending = null;
-    }
-    return;
-  }
-  if (event.type === "term-add-result") {
-    if (!termPending || termPending.kind !== "add" || String(termPending.req) !== String(data.req)) return;
-    if (data.ok) {
-      const select = document.querySelector("#termBase");
-      const option = select && select.selectedOptions && select.selectedOptions[0];
-      rememberQuickTerm(select && select.value, option ? option.textContent.replace(/（只读）$/, "") : "");
-      closeTermEditor();
-      clearPaneSelections();
-      afterTermMutation();
-      toast("术语已写入 memoQ 术语库");
-      refreshWorkspaceFromEngine();
-    } else {
-      setTermStatus(termAddErrorText(data.err, "memoQ 拒绝添加"), true);
-      termPending = null;
-    }
-    return;
-  }
-  if (event.type === "term-quick-result") {
-    if (data.ok) {
-      afterTermMutation();
-      refreshWorkspaceFromEngine();
-      toast("术语已添加到 memoQ" + (data.tbName ? "：" + data.tbName : ""));
-    } else {
-      toast(termAddErrorText(data.err));
-    }
-    return;
-  }
-  if (event.type === "term-quick-err") {
-    toast(termAddErrorText(data.err));
-  }
-  if (event.type === "term-delete") {
-    if (!termDeletePending || String(termDeletePending.req) !== String(data.req)) return;
-    const hit = termDeletePending.hit;
-    termDeletePending = null;
-    if (data.ok) {
-      hits = hits.filter((item) => !(item.type === "TB" && hit && item.tbGuid === hit.tbGuid && String(item.entryId) === String(hit.entryId)));
-      if (state.selectedHit >= hits.length) state.selectedHit = Math.max(0, hits.length - 1);
-      renderHits();
-      scheduleTermHighlights();
-      toast("术语条目已删除");
-      const seg = segments[state.current];
-      if (seg) {
-        try { await window.serapiHost.invokeEngineApi("refreshRowCacheByRow", [seg.no]); } catch (_) {}
-        afterTermMutation();
-      }
-    } else {
-      toast("删除失败：" + String(data.err || "memoQ 拒绝"));
-    }
-  }
-}
+function openTermEditor() { return termEditor.openEditor(); }
+function quickAddTerm() { return termEditor.quickAdd(); }
+function openTermEdit(tbGuid, entryId, fallback) { return termEditor.openEdit(tbGuid, entryId, fallback); }
+function submitTermAdd() { return termEditor.submitAdd(); }
+function handleTermEvent(event) { return termEditor.handleEvent(event); }
+function closeTermEditor() { return termEditor.close(); }
 
 async function openFindReplace() {
   const host = window.serapiHost;
@@ -6003,101 +5573,21 @@ async function performJumpToSegment() {
     jumpBusy = false;
   }
 }
-function clearQaFocusHighlight() {
-  try {
-    if (window.CSS && CSS.highlights) {
-      CSS.highlights.delete("qa-focus");
-      CSS.highlights.delete("qa-source-focus");
-    }
-  } catch (_) {}
-  document.body.classList.remove("qa-focus-mode");
-  document.querySelectorAll("#codePane .code-row.qa-focus, #codePane .code-row.qa-row").forEach((row) => {
-    row.classList.remove("qa-focus", "qa-row");
-  });
-}
+const qaFocusView = window.SerapiQaFocus.create({
+  document: window.document,
+  $,
+  $$,
+  state,
+  getSegments: () => segments,
+  selectQaIssues,
+  getQuoteIssues: () => quoteQaIssues,
+  getFocus: () => qaFocus,
+  setFocus: (value) => { qaFocus = value; },
+});
 
-function rangesForQaMatch(root, needle) {
-  const query = String(needle || "");
-  if (!root || !query) return [];
-  const nodes = [];
-  let joined = "";
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode(node) {
-      const parent = node.parentElement;
-      if (parent && parent.closest(".tag-pill")) return NodeFilter.FILTER_REJECT;
-      return node.nodeValue ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
-    },
-  });
-  while (walker.nextNode()) {
-    const node = walker.currentNode;
-    nodes.push({ node, start: joined.length });
-    joined += String(node.nodeValue || "");
-  }
-  let at = joined.indexOf(query);
-  if (at < 0) at = joined.toLocaleLowerCase().indexOf(query.toLocaleLowerCase());
-  if (at < 0) return [];
-  const end = at + query.length;
-  const ranges = [];
-  for (const entry of nodes) {
-    const nodeEnd = entry.start + entry.node.nodeValue.length;
-    if (nodeEnd <= at || entry.start >= end) continue;
-    const range = document.createRange();
-    range.setStart(entry.node, Math.max(0, at - entry.start));
-    range.setEnd(entry.node, Math.min(entry.node.nodeValue.length, end - entry.start));
-    ranges.push(range);
-  }
-  return ranges;
-}
-
-function applyQaFocus() {
-  const current = segments[state.current];
-  clearQaFocusHighlight();
-  if (!current || !qaFocus || Number(qaFocus.no) !== Number(current.no)) return;
-  const row = $("#codePane").querySelector(`.code-row[data-line="${Number(qaFocus.line)}"]`);
-  if (!row) return;
-  $$("#codePane .code-row.current").forEach((other) => other.classList.remove("current"));
-  row.classList.add("current", "qa-focus");
-  const target = row.querySelector(".target-text");
-  const source = row.querySelector(".source-text");
-  const side = qaFocus.side === "source" ? "source" : (qaFocus.side === "target" ? "target" : "");
-  const primary = side === "source" ? source : target;
-  const secondary = side === "source" ? target : source;
-  let ranges = primary ? rangesForQaMatch(primary, qaFocus.match) : [];
-  let highlightName = side === "source" ? "qa-source-focus" : "qa-focus";
-  if (!ranges.length && secondary) {
-    // Missing number/term naturally has a range only on the source side. If the
-    // preferred side has no match, keep the row visible and try the other side.
-    ranges = rangesForQaMatch(secondary, qaFocus.match);
-    highlightName = side === "source" ? "qa-focus" : "qa-source-focus";
-  }
-  document.body.classList.add("qa-focus-mode");
-  if (window.CSS && CSS.highlights && typeof Highlight !== "undefined") {
-    try {
-      if (ranges.length) CSS.highlights.set(highlightName, new Highlight(...ranges));
-    } catch (_) {}
-  }
-}
-
-function focusQA(index) {
-  const q = index < qaIssues.length
-    ? qaIssues[index]
-    : quoteQaIssues[index - qaIssues.length];
-  if (!q) return;
-  const current = segments[state.current];
-  if (!current) return;
-  qaFocus = {
-    no: Number(current.no),
-    index: Number(index),
-    line: Math.max(0, Number(q.line) || 0),
-    match: String(q.match || ""),
-    side: String(q.side || (q.ruleKey === "terms" || q.ruleKey === "digits" ? "source" : "")),
-  };
-  state.currentLine = qaFocus.line;
-  applyQaFocus();
-  const row = $("#codePane").querySelector(`.code-row[data-line="${qaFocus.line}"]`);
-  if (row) row.scrollIntoView({ block: "center", behavior: "smooth" });
-  $("#statusNote").textContent = `QA · ${q.rule} · 第 ${current.no} 段`;
-}
+function clearQaFocusHighlight() { return qaFocusView.clearHighlight(); }
+function applyQaFocus() { return qaFocusView.apply(); }
+function focusQA(index) { return qaFocusView.focus(index); }
 
 async function findQuoteOtherSide(issue) {
   const host = window.serapiHost;
@@ -6220,10 +5710,11 @@ function scheduleLiveQaLint(seg, delay) {
   if (!seg || !seg.key || workspaceSource !== "engine-listRows") return;
   clearTimeout(qaLintTimer);
   const key = String(seg.key);
-  const seq = ++qaLintSeq;
+  const generation = qaGate.begin("qa");
   qaLintTimer = setTimeout(async () => {
+    if (!qaGate.isCurrent("qa", generation)) return;
     const live = segments[state.current];
-    if (!live || String(live.key) !== key || seq !== qaLintSeq) return;
+    if (!live || String(live.key) !== key) return;
     const host = window.serapiHost;
     if (!host || !host.lintEngine) return;
     try {
@@ -6232,8 +5723,8 @@ function scheduleLiveQaLint(seg, delay) {
       const lint = await host.lintEngine({
         rules: config.rules,
         options: config.options,
-        source: sourceTokensFromRuns(live),
-        target: buildTargetTokensFromDom(),
+        source: canonicalizeTagTokens(sourceTokensFromRuns(live)),
+        target: canonicalizeTagTokens(buildTargetTokensFromDom()),
         terms: qaTermsFromHits(),
         lineLimit: Number(projectQa.lineLimit) || 0,
         rowLimit: Number(projectQa.rowLimit) || 0,
@@ -6242,10 +5733,10 @@ function scheduleLiveQaLint(seg, delay) {
         compareSourceMaxLine: !!projectQa.compareSourceMaxLine,
         weighted: projectQa.weighted !== false,
       });
-      if (seq !== qaLintSeq) return;
+      if (!qaGate.isCurrent("qa", generation)) return;
       if (lint && lint.ok && lint.result && lint.result.ok) {
         qaIssues = qaIssuesFromLint(lint.result);
-        live.qa = qaIssues.length;
+        live.qa = selectQaIssues().length;
         renderQA();
       }
     } catch (_) {}
@@ -6380,7 +5871,7 @@ function refreshHitsAfterAction(seg, reason, delay) {
 
 function afterTermMutation() {
   hitsEpoch += 1;
-  hitsLoadSeq += 1;
+  hitsGate.cancel("hits");
   hitsLoadingKey = "";
   hitsCache.clear();
   hitsBridgeDirty = true;
@@ -6436,12 +5927,13 @@ async function loadHitsForSegment(seg, index, options) {
   const invalidate = !!(options && options.invalidate);
   const cacheKey = hitsCacheKeyFor(seg);
   const cached = hitsCache.get(cacheKey);
+  const preserveSelectedKey = state.selectedHitKey;
   if (cached && !force && Date.now() - cached.at < HITS_CACHE_TTL_MS && !background) {
     hits = cached.hits;
     hitsLoading = false;
     hitsError = "";
     if (hitsLoadingKey === cacheKey) hitsLoadingKey = "";
-    state.selectedHit = 0;
+    restoreSelectedHit(preserveSelectedKey);
     renderHits();
     scheduleTermHighlights();
     if (segments[state.current] === seg) scheduleLiveQaLint(seg, 0);
@@ -6453,14 +5945,15 @@ async function loadHitsForSegment(seg, index, options) {
     return;
   }
   if (hitsLoadingKey === cacheKey) return;
-  const seq = ++hitsLoadSeq;
+  const generation = hitsGate.begin("hits");
   hitsLoadingKey = cacheKey;
   if (!background) {
-    hits = [];
     hitsError = "";
-    hitsLoading = true;
-    state.selectedHit = 0;
-    renderHits();
+    const hasRows = hits.length > 0;
+    hitsLoading = !hasRows;
+    // Stale-while-revalidate: keep the current rows visible while a foreground
+    // refresh is in flight. Only a truly empty row shows the loading skeleton.
+    if (!hasRows) renderHits();
   }
   try {
     // A term mutation invalidates the Engine-side raw hit cache too. Do this
@@ -6503,7 +5996,8 @@ async function loadHitsForSegment(seg, index, options) {
     if (!normalized || !normalized.ok || !normalized.result || !normalized.result.ok) {
       throw new Error("记忆与术语格式无效");
     }
-    if (seq !== hitsLoadSeq || segments[index] !== seg || state.current !== index) return;
+    if (!hitsGate.isCurrent("hits", generation)
+        || segments[index] !== seg || state.current !== index) return;
     const nextHits = normalized.result.hits || [];
     const arHit = buildAutoreplaceHit(seg, nextHits);
     if (arHit) nextHits.unshift(arHit);
@@ -6513,13 +6007,15 @@ async function loadHitsForSegment(seg, index, options) {
     if (segments[index] === seg && state.current === index) scheduleHitsAutoRefresh(seg, index, cacheKey);
     if (!background) {
       hits = nextHits;
-      state.selectedHit = 0;
+      hitsLoading = false;
+      restoreSelectedHit(preserveSelectedKey);
       renderHits();
       scheduleTermHighlights();
       scheduleLiveQaLint(seg, 0);
     } else if (segments[index] === seg && state.current === index) {
       hits = nextHits;
-      state.selectedHit = 0;
+      hitsLoading = false;
+      restoreSelectedHit(preserveSelectedKey);
       renderHits();
       scheduleTermHighlights();
       scheduleLiveQaLint(seg, 0);
@@ -6532,7 +6028,7 @@ async function loadHitsForSegment(seg, index, options) {
     if (!background && segments[index] === seg && state.current === index) renderHits();
   } finally {
     if (hitsLoadingKey === cacheKey) hitsLoadingKey = "";
-    if (seq === hitsLoadSeq) {
+    if (hitsGate.isCurrent("hits", generation)) {
       hitsLoading = false;
       if (!background && segments[index] === seg && state.current === index) renderHits();
     }
@@ -6555,10 +6051,13 @@ function applyPreviewContext(rows) {
   if (segments[state.current]) renderContext();
 }
 
+const contextGate = window.SerapiAsyncCore.createGate();
+
 async function loadContextForSegment(seg, index) {
   if (workspaceSource !== "engine-listRows") return;
   const host = window.serapiHost;
   if (!host || !host.invokeEngineApi) return;
+  const generation = contextGate.begin("context");
   try {
     const docKey = String(currentDocumentUrl || "current-document");
     const force = !previewContextDoc || previewContextDoc !== docKey;
@@ -6570,7 +6069,7 @@ async function loadContextForSegment(seg, index) {
       }
     }
     const started = await host.invokeEngineApi("previewContextReq", [force]);
-    if (segments[index] !== seg) return;
+    if (!contextGate.isCurrent("context", generation) || segments[index] !== seg) return;
     if (started && started.ok && started.value && Array.isArray(started.value.rows)) {
       applyPreviewContext(started.value.rows);
     }
@@ -6832,11 +6331,7 @@ function hydrateTargetTagTokens(tokens, seg) {
       if (run && run.t === "tag" && run.token) sourceTags.push(run.token);
     }
   }
-  const displayOf = (token) => {
-    const attrs = token && token.attrs && typeof token.attrs === "object" ? token.attrs : {};
-    const raw = attrs.displayText || token.displayText || token.display || token.label || "";
-    return String(typeof raw === "object" ? (raw.text || "") : raw);
-  };
+  const displayOf = (token) => tagDisplayValue(token);
   const used = new Set();
   for (const token of Array.isArray(tokens) ? tokens : []) {
     if (!token || token.t !== "tag") continue;
@@ -6870,7 +6365,7 @@ function hydrateTargetTagTokens(tokens, seg) {
       attributes: Array.isArray(src.attributes) ? src.attributes : [],
     };
   }
-  return tokens;
+  return canonicalizeTagTokens(tokens);
 }
 
 function missingTagAttrs(tokens) {
@@ -6881,7 +6376,10 @@ function missingTagAttrs(tokens) {
 }
 
 function writeFailureText(failure) {
-  const raw = String(failure && (failure.err || failure.error || failure.detail || failure.raw || failure.message || failure.code) || "").trim();
+  const normalized = (typeof window !== "undefined" && window.SerapiErrorCore)
+    ? window.SerapiErrorCore.normalize(failure, "write-failed")
+    : { message: String(failure && (failure.err || failure.error || failure.detail || failure.message) || "") };
+  const raw = String(normalized.message || "").trim();
   if (!raw) return "服务端未返回原因";
   if (/缺少\s*attrs|tag.*attrs|attrs.*tag/i.test(raw)) {
     return "Tag 缺少可写回的元数据，请等段详情加载后重试";
@@ -6969,6 +6467,16 @@ async function saveCurrentSegment(confirm) {
         $("#statusNote").textContent = `写回译文失败：${reason} · 草稿已保留`;
         return;
       }
+      const returnedSymbols = write.value && write.value.targetSymbols;
+      if (Array.isArray(returnedSymbols) && (returnedSymbols.length || write.value.direct === true)) {
+        const expectedKeys = canonicalTagKeys(tokens);
+        const actualKeys = symbolTagKeys(returnedSymbols);
+        if (JSON.stringify(expectedKeys) !== JSON.stringify(actualKeys)) {
+          toast("写回后的 Tag 与服务端返回不一致（草稿已保留，请重试）");
+          $("#statusNote").textContent = "写回后 Tag 校验失败 · 草稿已保留";
+          return;
+        }
+      }
     }
     if (!confirm) {
       // 等只读状态刷新先落地，避免旧缓存快照把刚写入的行短暂显示回旧状态。
@@ -6998,7 +6506,7 @@ async function saveCurrentSegment(confirm) {
       // confirmSegment returns "pending"; the real status arrives through a
       // bridge row-action-result event. Keep the optimistic state briefly and
       // suppress list refreshes that would race the native action.
-      pendingRowStatus.set(String(seg.key), { status: "confirmed", until: Date.now() + 12000 });
+      pendingRowStatus.set(String(seg.key), { status: "confirmed", until: Date.now() + 20000 });
       engineRefreshQuietUntil = Date.now() + 2500;
     }
     seg.tgtLines = tgtLines;
@@ -7071,7 +6579,7 @@ async function saveCurrentSegment(confirm) {
   }
 }
 
-const concordanceState = { req: 0, items: [], selected: 0, text: "", query: "", direction: "source", exact: false, timer: null };
+const concordanceState = { req: 0, items: [], selected: 0, text: "", query: "", direction: "source", timer: null };
 
 function setConcordanceDirection(direction) {
   concordanceState.direction = direction === "target" ? "target" : "source";
@@ -7080,21 +6588,11 @@ function setConcordanceDirection(direction) {
   });
 }
 
-function setConcordanceExact(exact) {
-  concordanceState.exact = !!exact;
-  const button = document.querySelector("#concordanceExact");
-  if (button) {
-    button.classList.toggle("active", concordanceState.exact);
-    button.setAttribute("aria-pressed", String(concordanceState.exact));
-  }
-}
-
-function openConcordance(prefill, exact) {
+function openConcordance(prefill) {
   const overlay = document.querySelector("#concordanceOverlay");
   const input = document.querySelector("#concordanceQuery");
   if (!overlay || !input) return;
   overlay.hidden = false;
-  setConcordanceExact(!!exact);
   const sel = window.getSelection && window.getSelection();
   const node = sel && sel.anchorNode;
   const anchor = node && (node.nodeType === 3 ? node.parentElement : node);
@@ -7127,14 +6625,14 @@ async function runConcordance() {
   concordanceState.selected = 0;
   const list = document.querySelector("#concordanceList");
   if (list) list.innerHTML = "";
-  if (status) status.textContent = concordanceState.exact ? "精确检索中…" : "检索中…";
+  if (status) status.textContent = "检索中…";
   clearTimeout(concordanceState.timer);
   concordanceState.timer = setTimeout(() => {
     if (status && concordanceState.req === req) status.textContent = "检索超时，请重试";
   }, 12000);
   try {
     const reply = await host.invokeEngineApi("concordanceReq", [
-      req, text, concordanceState.direction, concordanceState.exact,
+      req, text, concordanceState.direction,
     ]);
     if (!reply || !reply.ok) {
       if (status) status.textContent = "检索失败：" + String((reply && reply.error) || "Engine API 不可用");
@@ -7230,22 +6728,12 @@ function renderConcordanceResults(data) {
   const list = document.querySelector("#concordanceList");
   const status = document.querySelector("#concordanceStatus");
   const count = document.querySelector("#concordanceCount");
-  let items = Array.isArray(data && data.items) ? data.items : [];
+  const items = Array.isArray(data && data.items) ? data.items : [];
   if (typeof data.text === "string" && data.text.trim()) concordanceState.query = data.text.trim();
-  if (concordanceState.exact && concordanceState.query) {
-    // Keep an offline guard on top of the server's quoted search: a result must
-    // contain the literal query, not a stemmed/expanded variant.
-    const needle = concordanceState.query;
-    items = items.filter((item) => {
-      const source = String(item && item.src || "");
-      const target = String(item && item.tgt || "");
-      return source.includes(needle) || target.includes(needle);
-    });
-  }
-  const total = concordanceState.exact ? items.length : Number(data && data.total || items.length);
+  const total = Number(data && data.total || items.length);
   concordanceState.items = items;
   concordanceState.selected = 0;
-  if (status) status.textContent = items.length ? `共 ${total} 条${concordanceState.exact ? "精确" : ""}语词检索结果` : "没有匹配的翻译记忆片段";
+  if (status) status.textContent = items.length ? `共 ${total} 条语词检索结果` : "没有匹配的翻译记忆片段";
   if (count) count.textContent = String(total);
   const queryLabel = document.querySelector("#concordanceQueryLabel");
   if (queryLabel && concordanceState.query) queryLabel.textContent = concordanceState.query;
@@ -7848,7 +7336,7 @@ function saveTagRulesEditor() {
     next[key] = parseRuleLines(key, el ? el.value : "");
   }
   tagRules = next;
-  try { localStorage.setItem(TAG_RULES_KEY, JSON.stringify(next)); } catch (_) {}
+  try { localStorage.setItem(TAG_RULES_KEY, window.SerapiPersistenceCore.serializeTagRules(next)); } catch (_) {}
   closeTagRules();
   if (segments.length) renderEditor(segments[state.current]);
   toast("Tag 规则已保存");
@@ -7898,11 +7386,6 @@ document.querySelector("#concordanceClose")?.addEventListener("click", closeConc
     });
   });
   document.querySelector("#concordanceRun")?.addEventListener("click", runConcordance);
-  document.querySelector("#concordanceExact")?.addEventListener("click", () => {
-    setConcordanceExact(!concordanceState.exact);
-    const input = document.querySelector("#concordanceQuery");
-    if (String(input && input.value || "").trim()) runConcordance();
-  });
   document.querySelector("#concordanceInsert")?.addEventListener("click", () => insertConcordance(false));
   document.querySelector("#concordanceInsertFragment")?.addEventListener("click", () => insertConcordance(true));
   const input = document.querySelector("#concordanceQuery");
@@ -7986,7 +7469,7 @@ document.querySelector("#concordanceClose")?.addEventListener("click", closeConc
     overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.hidden = true; });
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && confirmResolver) { e.preventDefault(); finishConfirm(false); return; }
+    if (e.key === "Escape" && confirmDialog.hasPending()) { e.preventDefault(); finishConfirm(false); return; }
     if (e.key === "Escape") {
       closeConcordance();
       const help = document.querySelector("#helpOverlay");
@@ -8094,6 +7577,16 @@ async function runConfirmWatchdog(state) {
         clearConfirmWatchdog(key);
     return;
   }
+  // A confirm accepted by memoQ can sit in partiallyEdited for many seconds.
+  // Do not issue a second confirm while the optimistic/pending window is
+  // active: duplicate confirms are what made the status jump between
+  // confirmed and edited (and produced the "确认未生效" toast).
+  const pending = pendingRowStatus.get(key);
+  if (pending && Date.now() < pending.until) {
+    state.timer = setTimeout(() => runConfirmWatchdog(state),
+      Math.min(2000, Math.max(250, pending.until - Date.now())));
+    return;
+  }
   try {
     let status = "";
     const meta = await host.invokeEngineApi("rowStatuses", [[seg.key]]).catch(() => null);
@@ -8158,7 +7651,9 @@ function armConfirmWatchdog(seg, expectedText, localSeq) {
   // through the whole autosave window; a transient edited must be re-confirmed
   // before the user checks the web editor. A second pass still covers the
   // late Engine autosave.
-  state.timer = setTimeout(() => runConfirmWatchdog(state), 600);
+  // Let the bridge's own accepted-confirm poll settle first; the pending guard
+  // above then prevents a duplicate confirm while the native job is running.
+  state.timer = setTimeout(() => runConfirmWatchdog(state), 3000);
   }
 
 function rowsSignature(rows) {
@@ -8180,7 +7675,7 @@ function scheduleEngineRefresh(delay = 700) {
   engineRefreshTimer = setTimeout(refreshWorkspaceFromEngine, delay);
 }
 
-async function refreshWorkspaceFromEngineInner(force = false) {
+async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) {
   const host = window.serapiHost;
   if (!host || !host.invokeEngineApi || !host.sidecar || engineRefreshInFlight || jumpBusy) return false;
   if (Date.now() < engineRefreshQuietUntil) return false;
@@ -8190,7 +7685,10 @@ async function refreshWorkspaceFromEngineInner(force = false) {
   engineRefreshInFlight = true;
   try {
     let info = null;
-    try { info = await host.info(); } catch (_) {}
+    if (preloaded && preloaded.docUrl) info = { engineUrl: preloaded.docUrl };
+    else {
+      try { info = await host.info(); } catch (_) {}
+    }
     const docUrl = String((info && info.engineUrl) || "");
     const docChanged = !!docUrl && docUrl !== currentDocumentUrl;
     // A dirty row belongs to the previous document. Once the Engine has
@@ -8236,7 +7734,9 @@ async function refreshWorkspaceFromEngineInner(force = false) {
     // 文档总段数。工作区列表由 filterHits 驱动，暂停整文档刷新，绝不拿命中数
     // 覆盖文档总段数/骨架。
     if (filterNativeStatusActive || filterNativeStatusBusy) return false;
-    const listed = await host.invokeEngineApi("listRows", []);
+    const listed = (preloaded && Array.isArray(preloaded.rows))
+      ? { ok: true, value: { ok: true, rows: preloaded.rows, total: preloaded.total } }
+      : await host.invokeEngineApi("listRows", []);
     if (listed && listed.ok && listed.value && listed.value.ok && listed.value.filtered) {
       // 残留的原生过滤（工作区重载/清除超时，可能 0 命中）：先清掉再刷新，不能
       // 把命中数当成文档总段数。清除失败时节流重试。
@@ -8251,6 +7751,7 @@ async function refreshWorkspaceFromEngineInner(force = false) {
         && Array.isArray(listed.value.rows) && listed.value.rows.length) {
       const rows = listed.value.rows;
       documentRowTotal = Number(listed.value.total) || rows.length;
+      rememberWorkspaceRows(docUrl, rows, documentRowTotal);
       if (documentRowTotal > segments.length) ensureVirtualScaffold();
       // A page reload can race the first periodic refresh: the full scaffold is
       // already in memory, but the document URL has not been seeded yet and the
@@ -8336,16 +7837,16 @@ async function refreshWorkspaceFromEngineInner(force = false) {
           const idx = segments.findIndex((seg) => seg.key === preservedKey);
           if (idx >= 0) state.current = idx;
         }
+        // Two-phase swap: the segment list and editable body are the first
+        // pixels the translator needs. Hits/context/QA/info can settle in the
+        // next idle slice instead of delaying the new document's first frame.
         renderSegmentList();
-        renderContext();
         renderEditor(segments[state.current]);
-        renderQA();
-        renderHits();
         updateDataSource();
         lastRowsSignature = signature;
-        // 快照状态来自行缓存；立即用服务端只读状态校正一次，避免旧缓存把
-        // 已确认行批量降级成已编辑（左栏 6 行误报的直接来源）。
-        setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 0);
+        scheduleAmbientWork(segments[state.current], state.current, 0);
+        // Status is a read-only reconciliation, never part of the first paint.
+        setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 320);
         loadSegmentDetail(state.current);
         engineRefreshTries = 0;
         toast(`memoQ 文档已就绪：${segments.length} 段`);
@@ -8364,10 +7865,10 @@ async function refreshWorkspaceFromEngineInner(force = false) {
   return false;
 }
 
-async function refreshWorkspaceFromEngine(force = false) {
+async function refreshWorkspaceFromEngine(force = false, preloaded = null) {
   const __perfT0 = PERF_ON ? performance.now() : 0;
   try {
-    return await refreshWorkspaceFromEngineInner(force);
+    return await refreshWorkspaceFromEngineInner(force, preloaded);
   } finally {
     if (PERF_ON) perfAdd("workspaceRefresh", performance.now() - __perfT0, { force: !!force });
   }
@@ -8518,7 +8019,7 @@ async function legacySyncRowStatuses(host) {
       renderSegmentList();
       const current = segments[state.current];
       if (current) {
-        $("#targetState").textContent = statusLabel(current.status);
+        $("#targetState").textContent = targetStateText(current);
         $("#statusNote").textContent = `第 ${current.no} 段 · ${statusLabel(current.status)}`;
       }
     }
@@ -8535,7 +8036,7 @@ function applyVerifiedStatus(seg, status) {
   renderSegmentList();
   const current = segments[state.current];
   if (current && String(current.key) === String(seg.key)) {
-    $("#targetState").textContent = statusLabel(current.status);
+    $("#targetState").textContent = targetStateText(current);
     $("#statusNote").textContent = `第 ${current.no} 段 · ${statusLabel(current.status)}`;
   }
   return true;
@@ -8716,7 +8217,7 @@ async function refreshStatusesForRowIds(rowIds) {
       renderSegmentList();
       const current = segments[state.current];
       if (current) {
-        $("#targetState").textContent = statusLabel(current.status);
+        $("#targetState").textContent = targetStateText(current);
         $("#statusNote").textContent = `第 ${current.no} 段 · ${statusLabel(current.status)}`;
       }
     }
@@ -8783,7 +8284,7 @@ async function refreshVisibleStatuses() {
       renderSegmentList();
       const current = segments[state.current];
       if (current) {
-        $("#targetState").textContent = statusLabel(current.status);
+        $("#targetState").textContent = targetStateText(current);
         $("#statusNote").textContent = `第 ${current.no} 段 · ${statusLabel(current.status)}`;
       }
     }
@@ -8899,6 +8400,7 @@ if (event.type === "row-action-result") {
       return;
     }
     if (event.type === "bridge-ready" || event.type === "rows-updated" || event.type === "row-changed") {
+      if (event.type === "bridge-ready" || event.type === "rows-updated") settleEngineReadyWaiters();
       const evRows = event.data && Array.isArray(event.data.rowIds) ? event.data.rowIds : [];
             if (event.type === "bridge-ready") { if (!engineAuthRequired) setConnectionState(true); freshStatusAvailable = null; }
       if (event.type === "bridge-ready") {
@@ -8963,6 +8465,15 @@ if (event.type === "row-action-result") {
         $("#statusNote").textContent = `第 ${seg.no} 段 · ${statusLabel(mapped)}`;
         toast(`第 ${seg.no} 段 · ${statusLabel(mapped)}`);
         setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 500);
+      } else if (d.action === "confirm" && d.pending) {
+        // The action was accepted but the native batch job is still reporting
+        // partiallyEdited. Keep the optimistic row and suppress the failure
+        // toast/status downgrade; the watchdog/status refresh will settle it.
+        const key = String(seg.key);
+        pendingRowStatus.set(key, { status: "confirmed", until: Date.now() + 30000 });
+        $("#statusNote").textContent = `第 ${seg.no} 段 · 确认处理中`;
+        toast("确认请求已受理，服务端仍在处理");
+        setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 3000);
       } else {
         pendingRowStatus.delete(String(seg.key));
         renderSegmentList();
@@ -8982,6 +8493,8 @@ if (event.type === "row-action-result") {
     }
   });
 }
+
+const detailGate = window.SerapiAsyncCore.createGate();
 
 async function loadSegmentDetail(index) {
   if (workspaceSource !== "engine-listRows") return;
@@ -9009,10 +8522,17 @@ async function loadSegmentDetail(index) {
     loadContextForSegment(seg, index);
     return;
   }
+  const detailGeneration = detailGate.begin("detail");
   seg._detailLoaded = true;
   seg._detailLoading = true;
   seg._detailUnavailable = false;
-  if (segments[state.current] === seg) renderEditor(seg);
+  // selectSegment/refresh already painted this row before requesting detail.
+  // Replacing the editor DOM here only to paint the same provisional content
+  // creates a second highlight range set (and a visible jitter) for no data
+  // change. Only render when the editor is not showing this row's body yet.
+  const alreadyPainted = segments[state.current] === seg
+    && !!document.querySelector("#codePane .b-target-editor");
+  if (segments[state.current] === seg && !alreadyPainted) renderEditor(seg);
   const editSeqAtRead = Number(seg._localEditSeq) || 0;
   if (workspaceSource === "engine-listRows") {
     qaIssues = [];
@@ -9048,6 +8568,8 @@ async function loadSegmentDetail(index) {
     // If the virtual grid has not rendered this row, keep the loading
     // placeholder instead of activating or showing old detail.
     detail = await readDetail();
+    if (!detailGate.isCurrent("detail", detailGeneration)
+        || segments[state.current] !== seg) return;
     if (!detail) {
       seg._detailLoaded = false;
       seg._detailLoading = false;
@@ -9098,7 +8620,7 @@ async function loadSegmentDetail(index) {
     // take hundreds of ms to lay out; never put it in front of the editor.
     if (!localEditing) renderEditor(seg);
     else {
-      $("#targetState").textContent = statusLabel(seg.status);
+      $("#targetState").textContent = targetStateText(seg);
       applyLimitSnapshot(seg, computeLimitSnapshot(seg));
     }
     if (PERF_ON) perfAdd("detailFirstEditable", performance.now() - __detailT0);
@@ -9116,7 +8638,7 @@ async function loadSegmentDetail(index) {
     }, 60);
     if (localEditing) {
       // Keep the caret/content exactly where the translator left it.
-      $("#targetState").textContent = statusLabel(seg.status);
+      $("#targetState").textContent = targetStateText(seg);
       applyLimitSnapshot(seg, computeLimitSnapshot(seg));
     }
     if (restoredDraft) toast("已恢复本地草稿");
@@ -9127,6 +8649,7 @@ async function loadSegmentDetail(index) {
       ? `第 ${seg.no} 段 · 本地编辑已保留`
       : `第 ${seg.no} 段 · 已载入译文`;
   } catch (_) {
+    if (!detailGate.isCurrent("detail", detailGeneration)) return;
     seg._detailLoaded = false;
     seg._detailLoading = false;
     seg._detailUnavailable = true;
@@ -9176,6 +8699,8 @@ function selectSegment(no, source) {
   hits = [];
   hitsLoading = true;
   state.selectedHit = 0;
+  state.selectedHitKey = "";
+  resetHitsRenderSignature();
   const chosen = segments[idx];
   if (chosen) {
     if (source === "auto-advance") chosen._focusOnRender = true;
@@ -9244,9 +8769,6 @@ const FILTER_NATIVE_CLEAR_TIMEOUT_MS = 2500;
 const filterRunState = window.SerapiFullFilter ? window.SerapiFullFilter.createRunState() : { seq: 0 };
 let filterStatusIndex = { doc: "", at: 0, total: 0, byNo: new Map(), inFlight: null, inFlightKey: "", gen: 0 };
 let filterTextCorpus = { doc: "", at: 0, total: 0, rows: [], byNo: new Map(), inFlight: null, inFlightKey: "", gen: 0 };
-let filterHits = [];
-let filterMeta = null;
-let filterIsActive = false;
 let filterBusy = false;
 let filterSavedScrollTop = null;
 let filterDebounceTimer = 0;
@@ -9469,28 +8991,28 @@ function setFilterBusy(busy, text) {
   }
 }
 
-function renderFilterSummary() {
-  if (filterBusy) return;
-  if (!filterIsActive || !filterMeta) { setFilterInfo(""); return; }
-  const mod = window.SerapiFullFilter;
-  const total = Number(filterMeta.total) || Number(documentRowTotal) || segments.length;
-  const parts = [];
-  let label = mod && filterMeta.category !== "all" ? mod.categoryLabel(filterMeta.category) : "";
-  // 回退必须显式：扫描结果不能冒充原生 filterSet.status 结果。
-  if (label && filterMeta.statusSource === "scan") {
-    label += filterMeta.statusFallback ? "（回退全文扫描）" : "（扫描兜底）";
-  }
-  if (label) parts.push("状态 " + label);
-  const query = String(filterMeta.query || "").trim();
-  if (query) parts.push("关键词 " + (query.length > 12 ? query.slice(0, 12) + "…" : query));
-  const condCount = Array.isArray(filterMeta.conditions) ? filterMeta.conditions.length : 0;
-  if (condCount) parts.push("条件 " + condCount);
-  parts.push("全文 " + Number(total).toLocaleString() + " 段");
-  parts.push("命中 " + filterHits.length.toLocaleString() + " 段");
-  if (filterMeta.unknownStatus) parts.push(filterMeta.unknownStatus + " 段状态未知未计入");
-  if (filterMeta.missingRows) parts.push(filterMeta.missingRows + " 段正文缺失未计入");
-  setFilterInfo(parts.join(" · "));
-}
+const filterView = window.SerapiFilterView.create({
+  document: window.document,
+  state,
+  esc,
+  fullFilter: window.SerapiFullFilter,
+  isBusy: () => filterBusy,
+  setFilterInfo,
+  documentRowTotal: () => documentRowTotal,
+  getSegments: () => segments,
+  filterActive: selectFilterIsActive,
+  filterMeta: selectFilterMeta,
+  filterHits: selectFilterHits,
+  scheduleRun: scheduleDocumentFilterRun,
+});
+
+function renderFilterSummary() { return filterView.renderSummary(); }
+function filterConditionRow(condition, index) { return filterView.conditionRow(condition, index); }
+function renderFilterConditionEditor() { return filterView.renderConditionEditor(); }
+function renderFilterChips() { return filterView.renderChips(); }
+function applyFilterConditions() { return filterView.applyConditions(); }
+function openFilterPopover() { return filterView.openPopover(); }
+function closeFilterPopover() { return filterView.closePopover(); }
 
 function filterStatusIndexFresh() {
   const cache = filterStatusIndex;
@@ -10060,82 +9582,6 @@ function toggleFilterBar() {
   if (filterText) { filterText.focus(); filterText.select(); }
 }
 
-function filterFieldOptions(selected) {
-  const labels = window.SerapiFilter ? window.SerapiFilter.FIELD_LABELS : {};
-  return (window.SerapiFilter ? window.SerapiFilter.FIELDS : ["source", "target", "full", "tag", "speaker"])
-    .map((field) => `<option value="${field}"${field === selected ? " selected" : ""}>${labels[field] || field}</option>`).join("");
-}
-
-function filterOpOptions(selected) {
-  const labels = window.SerapiFilter ? window.SerapiFilter.OP_LABELS : {};
-  return (window.SerapiFilter ? window.SerapiFilter.OPS : ["contains", "notContains", "regex"])
-    .map((op) => `<option value="${op}"${op === selected ? " selected" : ""}>${labels[op] || op}</option>`).join("");
-}
-
-function filterConditionRow(condition, index) {
-  const c = window.SerapiFilter ? window.SerapiFilter.normalizeCondition(condition) : condition;
-  return `<div class="filter-condition" data-index="${index}">
-    <span class="filter-condition-no">${index + 1}</span>
-    <select data-filter-field>${filterFieldOptions(c.field)}</select>
-    <select data-filter-op>${filterOpOptions(c.op)}</select>
-    <input data-filter-value value="${esc(c.value)}" placeholder="输入条件" autocomplete="off">
-    <button class="filter-condition-remove" type="button" data-filter-remove="${index}" title="删除条件">×</button>
-  </div>`;
-}
-
-function renderFilterConditionEditor() {
-  const list = document.querySelector("#filterConditionList");
-  if (!list) return;
-  list.innerHTML = state.filterConditions.map(filterConditionRow).join("");
-}
-
-function renderFilterChips() {
-  const chips = document.querySelector("#filterChips");
-  const count = document.querySelector("#filterConditionCount");
-  const advanced = document.querySelector("#filterAdvanced");
-  const conditions = state.filterConditions.filter((c) => c.value);
-  if (count) { count.textContent = String(conditions.length); count.hidden = !conditions.length; }
-  if (advanced) advanced.classList.toggle("active", conditions.length > 0);
-  if (!chips) return;
-  chips.hidden = !conditions.length;
-  if (!conditions.length) { chips.innerHTML = ""; return; }
-  chips.innerHTML = conditions.map((condition, index) => {
-    const field = window.SerapiFilter.FIELD_LABELS[condition.field] || condition.field;
-    const op = window.SerapiFilter.OP_LABELS[condition.op] || condition.op;
-    return `<button class="filter-chip" type="button" data-filter-chip="${index}" title="移除条件"><span>${index + 1}</span>${esc(field)}${esc(op)} <b>${esc(condition.value)}</b> ×</button>`;
-  }).join("");
-}
-
-function applyFilterConditions() {
-  const list = document.querySelector("#filterConditionList");
-  const next = [];
-  if (list) {
-    list.querySelectorAll(".filter-condition").forEach((row) => {
-      const field = row.querySelector("[data-filter-field]")?.value;
-      const op = row.querySelector("[data-filter-op]")?.value;
-      const value = String(row.querySelector("[data-filter-value]")?.value || "").trim();
-      if (value) next.push({ field, op, value });
-    });
-  }
-  state.filterConditions = next;
-  renderFilterChips();
-  renderFilterConditionEditor();
-  scheduleDocumentFilterRun(0, "conditions");
-}
-
-function openFilterPopover() {
-  const popover = document.querySelector("#filterPopover");
-  if (!popover) return;
-  renderFilterConditionEditor();
-  popover.hidden = false;
-  document.querySelector("#filterText")?.focus();
-}
-
-function closeFilterPopover() {
-  const popover = document.querySelector("#filterPopover");
-  if (popover) popover.hidden = true;
-}
-
 filterText?.addEventListener("input", () => {
   state.filterText = filterText.value;
   // memoQ 式响应：停止输入后只触发一次全文过滤，旧请求由序号守卫丢弃。
@@ -10257,8 +9703,7 @@ function i18nText(key, params, fallback) {
 function toastError(input) {
   const i18n = window.serapiI18n;
   if (i18n && typeof i18n.error === "function") return i18n.error(input);
-  const raw = input && typeof input === "object" ? (input.code || input.error || input.message) : input;
-  return String(raw || "");
+  return window.SerapiErrorCore.text(input, "unknown");
 }
 
 function toast(text) {
@@ -10293,7 +9738,14 @@ function applySplit(value) {
     body.style.setProperty("--src-fr", split.value + "fr");
     body.style.setProperty("--tgt-fr", (100 - split.value) + "fr");
   }
-  requestAnimationFrame(updateSplitHandle);
+  requestAnimationFrame(() => {
+    updateSplitHandle();
+    // During a drag, geometry-only updates keep up with the pointer; the full
+    // number/height rebuild waits for pointerup or a keyboard/double-click.
+    if (!document.querySelector("#colResizer")?.classList.contains("dragging")) {
+      syncTargetEditorLayout();
+    }
+  });
 }
 function updateSplitHandle() {
   const handle = document.querySelector("#colResizer");
@@ -10307,6 +9759,10 @@ function updateSplitHandle() {
   const source = first.querySelector(".source-text");
   if (!source) return;
   handle.style.left = (source.getBoundingClientRect().right - bodyRect.left + 8) + "px";
+  // The target editor is an absolute overlay measured from .target-gap. A
+  // splitter drag changes that gap immediately, so geometry must be re-measured
+  // in the same frame or it stays at the previous column.
+  syncTargetEditorGeometry();
   schedulePunctuationView();
 }
 function initSplitter() {
@@ -10337,6 +9793,8 @@ function initSplitter() {
     try { localStorage.setItem("serapi:split", String(Math.round(split.value))); } catch (_) {}
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", stop);
+    // Rebuild row heights/numbers once at the end, not on every pointer frame.
+    syncTargetEditorLayout();
   };
   handle.addEventListener("pointerdown", (e) => {
     dragging = true;
@@ -10429,28 +9887,10 @@ function applyUiConfig(config) {
   if (typeof segments !== "undefined" && segments.length) renderEditor(segments[state.current]);
 }
 
-let confirmResolver = null;
-function appConfirm(options) {
-  const overlay = document.querySelector("#confirmOverlay");
-  if (!overlay) return Promise.resolve(false);
-  const opts = options || {};
-  document.querySelector("#confirmTitle").textContent = String(opts.title || "确认操作");
-  document.querySelector("#confirmBody").textContent = String(opts.body || "");
-  document.querySelector("#confirmOk").textContent = String(opts.okText || "确定");
-  overlay.hidden = false;
-  return new Promise((resolve) => {
-    if (confirmResolver) confirmResolver(false);
-    confirmResolver = resolve;
-  });
-}
+const confirmDialog = window.SerapiConfirmDialog.create({ document: window.document });
 
-function finishConfirm(value) {
-  const overlay = document.querySelector("#confirmOverlay");
-  if (overlay) overlay.hidden = true;
-  const resolve = confirmResolver;
-  confirmResolver = null;
-  if (resolve) resolve(!!value);
-}
+function appConfirm(options) { return confirmDialog.ask(options); }
+function finishConfirm(value) { return confirmDialog.finish(value); }
 
 const SWITCH_DOC_CHOICE_KEY = "serapi:switchDocumentChoice";
 let switchDocBusy = false;
@@ -10509,6 +9949,47 @@ function rememberedSwitchDocChoice() {
 }
 
 const taskPicker = { tasks: [], loading: false, expanded: new Set(), seq: 0 };
+const taskPickerCache = { tasks: [], at: 0 };
+const workspaceRowsCache = window.SerapiCacheCore.createTtlCache({ max: 4, ttl: 10 * 60 * 1000 });
+let engineReadyWaiters = [];
+
+function rememberWorkspaceRows(docUrl, rows, total) {
+  const key = String(docUrl || "");
+  if (!key || !Array.isArray(rows) || !rows.length) return;
+  workspaceRowsCache.set(key, { rows, total: Number(total) || rows.length });
+}
+
+function cachedWorkspaceRows(docUrl) {
+  return workspaceRowsCache.get(String(docUrl || ""));
+}
+
+function settleEngineReadyWaiters() {
+  const waiters = engineReadyWaiters;
+  engineReadyWaiters = [];
+  for (const waiter of waiters) {
+    clearTimeout(waiter.timer);
+    waiter.resolve(true);
+  }
+}
+
+function waitForEngineReady(seq, timeoutMs) {
+  return new Promise((resolve) => {
+    if (!window.serapiHost || !window.serapiHost.info) { resolve(false); return; }
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(!!value);
+    };
+    const timer = setTimeout(() => finish(false), Math.max(1000, Number(timeoutMs) || 15000));
+    const waiter = { seq, resolve: () => finish(true), timer };
+    engineReadyWaiters.push(waiter);
+    window.serapiHost.info().then((info) => {
+      if (info && info.engineBridgeReady) finish(true);
+    }).catch(() => {});
+  });
+}
 const TASK_STATUS_LABELS = {
   trNotStarted: "未开始", trInProgress: "编辑中", trConfirmed: "已确认",
   r1NotStarted: "R1 未开始", r1InProgress: "R1 编辑中", r1Confirmed: "R1 已确认",
@@ -10663,19 +10144,41 @@ async function openTaskPicker() {
     if (window.serapiHost && window.serapiHost.hideEngine) await window.serapiHost.hideEngine();
   } catch (_) {}
   overlay.hidden = false;
-  taskPicker.tasks = [];
-  taskPicker.expanded.clear();
-  taskPicker.loading = true;
   const status = document.querySelector("#taskPickerStatus");
   const list = document.querySelector("#taskPickerList");
-  if (status) { status.textContent = "正在读取在线任务…"; status.classList.remove("error"); }
-  if (list) list.innerHTML = "";
+  // Stale-while-revalidate: a cached task list opens instantly and can be
+  // selected immediately; the network refresh updates it in the background.
+  const cachedTasks = Array.isArray(taskPickerCache.tasks) ? taskPickerCache.tasks : [];
+  if (cachedTasks.length) {
+    taskPicker.tasks = cachedTasks.slice();
+    taskPicker.loading = false;
+    taskPicker.expanded.clear();
+    const lastKey = lastTaskProjectKey();
+    if (lastKey) {
+      const remembered = taskPicker.tasks.find((task) =>
+        taskProjectMemoryKey(task.projectGuid) === lastKey);
+      if (remembered) taskPicker.expanded.add(String(remembered.projectGuid));
+    }
+    renderTaskPicker();
+    if (status) status.textContent = "正在刷新在线任务…";
+  } else {
+    taskPicker.tasks = [];
+    taskPicker.expanded.clear();
+    taskPicker.loading = true;
+    if (status) { status.textContent = "正在读取在线任务…"; status.classList.remove("error"); }
+    if (list) list.innerHTML = "";
+  }
+  const refreshSeq = ++taskPicker.seq;
   try {
     const reply = await window.serapiHost.invokeEngineApi("onlineTasksReq", []);
     if (!reply || !reply.ok || !reply.value || !reply.value.ok) {
       throw new Error(reply && (reply.error || (reply.value && reply.value.error)) || "读取失败");
     }
-    taskPicker.tasks = Array.isArray(reply.value.tasks) ? reply.value.tasks : [];
+    if (refreshSeq !== taskPicker.seq) return;
+    const nextTasks = Array.isArray(reply.value.tasks) ? reply.value.tasks : [];
+    taskPickerCache.tasks = nextTasks.slice();
+    taskPickerCache.at = Date.now();
+    taskPicker.tasks = nextTasks;
     taskPicker.expanded.clear();
     const lastKey = lastTaskProjectKey();
     if (lastKey) {
@@ -10685,10 +10188,16 @@ async function openTaskPicker() {
     }
     renderTaskPicker();
   } catch (error) {
-    if (status) { status.textContent = "读取在线任务失败：" + String(error && error.message || error); status.classList.add("error"); }
-    if (list) list.innerHTML = '<div class="task-picker-empty">可以打开原生任务页继续选择。</div>';
+    if (refreshSeq !== taskPicker.seq) return;
+    if (!taskPicker.tasks.length) {
+      if (status) { status.textContent = "读取在线任务失败：" + String(error && error.message || error); status.classList.add("error"); }
+      if (list) list.innerHTML = '<div class="task-picker-empty">可以打开原生任务页继续选择。</div>';
+    } else if (status) {
+      status.textContent = "在线任务刷新失败，显示上次列表";
+      status.classList.add("error");
+    }
   } finally {
-    taskPicker.loading = false;
+    if (refreshSeq === taskPicker.seq) taskPicker.loading = false;
   }
 }
 
@@ -10702,7 +10211,7 @@ function sameEnginePath(left, right) {
 
 function clearWorkspaceForUnavailableDocument(message) {
   clearTmCompare();
-  segments = [];
+  setSegments([]);
   state.current = 0;
   state.currentLine = 0;
   documentRowTotal = 0;
@@ -10772,6 +10281,30 @@ async function waitForTaskDocument(documentUrl, seq) {
   return false;
 }
 
+async function readEngineRowsForSwitch(documentUrl, seq) {
+  const host = window.serapiHost;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    if (seq !== taskPicker.seq) return null;
+    let info = null;
+    try { info = await host.info(); } catch (_) {}
+    if (sameEnginePath(info && info.engineUrl, documentUrl)) {
+      const listed = await host.invokeEngineApi("listRows", []).catch(() => null);
+      if (listed && listed.ok && listed.value && listed.value.ok
+          && Array.isArray(listed.value.rows) && listed.value.rows.length) {
+        rememberWorkspaceRows(documentUrl, listed.value.rows,
+          Number(listed.value.total) || listed.value.rows.length);
+        return {
+          rows: listed.value.rows,
+          total: Number(listed.value.total) || listed.value.rows.length,
+          docUrl: documentUrl,
+        };
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, attempt < 2 ? 180 : 320));
+  }
+  return null;
+}
+
 async function openTaskDocument(index) {
   const task = taskPicker.tasks[Number(index)];
   if (!task || !task.projectGuid || !task.documentGuid || taskPicker.loading) return;
@@ -10792,7 +10325,7 @@ async function openTaskDocument(index) {
     const loaded = await window.serapiHost.loadEngine(documentUrl, { show: false });
     if (seq !== taskPicker.seq) return;
     if (!loaded || !loaded.ok) throw new Error("load-engine-failed");
-    const ready = await waitForTaskDocument(documentUrl, seq);
+    const ready = await waitForEngineReady(seq, 15000);
     if (seq !== taskPicker.seq) return;
     if (!ready) {
       clearWorkspaceForUnavailableDocument("memoQ 返回无权查看该文档，或文档已被移除。请重新选择在线任务。");
@@ -10802,10 +10335,36 @@ async function openTaskDocument(index) {
       }
       return;
     }
+    const cachedRows = cachedWorkspaceRows(documentUrl);
+    const preloaded = cachedRows
+      ? { rows: cachedRows.rows, total: cachedRows.total, docUrl: documentUrl }
+      : await readEngineRowsForSwitch(documentUrl, seq);
+    if (seq !== taskPicker.seq) return;
+    if (!preloaded) {
+      // Legacy fallback for a bridge that reports ready before listRows is
+      // materialized. This path is slower but preserves the original safety.
+      const fallback = await waitForTaskDocument(documentUrl, seq);
+      if (seq !== taskPicker.seq) return;
+      if (!fallback) {
+        clearWorkspaceForUnavailableDocument("memoQ 返回无权查看该文档，或文档已被移除。请重新选择在线任务。");
+        if (status) {
+          status.textContent = "无法打开：memoQ 返回无权查看或文档已不可用。请选择其他任务。";
+          status.classList.add("error");
+        }
+        return;
+      }
+    }
+    if (status) status.textContent = "正在载入工作区…";
     closeTaskPicker();
-    // The document is already confirmed by listRows; a refresh hiccup must not
-    // turn a successfully opened document into the unavailable state.
-    await refreshWorkspaceFromEngine(true).catch(() => {});
+    // Cached rows paint the same document immediately; a fresh listRows then
+    // revalidates in the background. Without cache, readiness rows are passed
+    // through so the workspace does not issue a second listRows round-trip.
+    await refreshWorkspaceFromEngine(true, preloaded).catch(() => {});
+    if (cachedRows) {
+      setTimeout(() => {
+        refreshWorkspaceFromEngine().catch(() => {});
+      }, 350);
+    }
   } catch (_) {
     if (seq !== taskPicker.seq) return;
     clearWorkspaceForUnavailableDocument("无法打开该文档。请重新选择在线任务。");
@@ -10896,7 +10455,7 @@ function initHitMenu() {
     const row = event.target.closest ? event.target.closest(".hit") : null;
     if (!row) return;
     const index = Number(row.dataset.index);
-    const hit = hits[index];
+    const hit = selectHits()[index];
     if (!hit) return;
     event.preventDefault();
     selectHit(index);
@@ -10905,7 +10464,7 @@ function initHitMenu() {
   const detail = document.querySelector("#hitDetail");
   if (detail) {
     detail.addEventListener("contextmenu", (event) => {
-      const hit = hits[state.selectedHit];
+      const hit = selectHits()[state.selectedHit];
       if (!hit || hit.type !== "TB" || !hit.tbGuid || !hit.entryId) return;
       event.preventDefault();
       openHitMenu(hit, event.clientX, event.clientY);
@@ -10920,7 +10479,7 @@ function initHitMenu() {
     const button = event.target.closest ? event.target.closest("[data-hit-action]") : null;
     if (!button) return;
     const action = button.dataset.hitAction;
-    const hit = hits[state.selectedHit];
+    const hit = selectHits()[state.selectedHit];
     closeHitMenu();
     if (!hit) return;
     if (action === "insert") { insertHit(state.selectedHit); return; }
@@ -11003,7 +10562,7 @@ function placeCaretInTarget(el, offset) {
   const selection = window.getSelection();
   selection.removeAllRanges();
   selection.addRange(range);
-  markTargetLine(el.closest(".code-row"));
+  markTargetLine(el.closest(".b-target-line") || el);
   savedTargetRange = range.cloneRange();
   const row = el.closest(".code-row");
   requestAnimationFrame(() => revealCodeRow(row));
@@ -11130,7 +10689,7 @@ function caretOffsetAtViewportPoint(target, x, y) {
 }
 
 function focusTargetLineAtX(lineIndex, x, atLastLine) {
-  const target = document.querySelector(`#codePane .code-row[data-line="${lineIndex}"] .target-text`);
+  const target = document.querySelector(`#codePane .b-target-line[data-line="${lineIndex}"]`);
   if (!target) return focusTargetLine(lineIndex, !atLastLine);
   const row = target.closest(".code-row");
   if (row) revealCodeRow(row);
@@ -11184,7 +10743,7 @@ function moveTargetCaret(delta, x) {
 
 function mergeTargetLineIntoPrevious(target) {
   const seg = segments[state.current];
-  const row = target && target.closest("#codePane .code-row");
+  const row = target && (target.closest("#codePane .code-row") || target.closest(".b-target-line"));
   const rowIndex = row ? Number(row.dataset.line) : -1;
   if (!seg || rowIndex <= 0) return false;
   let lineRuns = runsFor(seg, "tgt");
@@ -11213,16 +10772,140 @@ function mergeTargetLineIntoPrevious(target) {
   return true;
 }
 
+function captureTargetUndo() {
+  const seg = segments[state.current];
+  if (!seg) return;
+  targetUndoState = {
+    key: String(seg.key || seg.no),
+    lines: Array.isArray(seg.tgtLines) ? seg.tgtLines.slice() : [],
+    runs: JSON.parse(JSON.stringify(Array.isArray(seg.tgtRuns) ? seg.tgtRuns : [])),
+    tgt: String(seg.tgt || ""),
+    at: Date.now(),
+  };
+}
+
+function restoreTargetUndo() {
+  const saved = targetUndoState;
+  const seg = segments[state.current];
+  if (!saved || !seg || seg.locked || String(seg.key || seg.no) !== saved.key) return false;
+  targetUndoState = null;
+  seg.tgtLines = saved.lines.slice();
+  seg.tgtRuns = JSON.parse(JSON.stringify(saved.runs));
+  seg.tgt = saved.tgt;
+  seg._dirty = true;
+  seg._userEdited = true;
+  seg._localEditSeq = (seg._localEditSeq || 0) + 1;
+  renderEditor(seg);
+  saveDraftSoon(seg);
+  $("#statusNote").textContent = `第 ${seg.no} 段 · 已撤销上一步删除`;
+  return true;
+}
+
+function deleteTargetRangePreservingLines(range) {
+  captureTargetUndo();
+  const target = targetElementOf(range.startContainer);
+  const editor = target && target.closest(".b-target-editor");
+  if (!editor) return false;
+  const lineFor = (node) => {
+    const el = node && (node.nodeType === 3 ? node.parentElement : node);
+    return el && el.closest ? el.closest(".b-target-line") : null;
+  };
+  const startLine = lineFor(range.startContainer);
+  const endLine = lineFor(range.endContainer);
+  if (!startLine || !endLine) return false;
+  if (startLine === endLine) {
+    range.deleteContents();
+  } else {
+    const first = document.createRange();
+    first.setStart(range.startContainer, range.startOffset);
+    first.setEnd(startLine, startLine.childNodes.length);
+    first.deleteContents();
+    const lines = targetEditorLines();
+    const startIndex = lines.indexOf(startLine);
+    const endIndex = lines.indexOf(endLine);
+    for (let i = startIndex + 1; i < endIndex; i += 1) {
+      while (lines[i].firstChild) lines[i].removeChild(lines[i].firstChild);
+    }
+    const last = document.createRange();
+    last.setStart(endLine, 0);
+    last.setEnd(range.endContainer, range.endOffset);
+    last.deleteContents();
+  }
+  // Keep a collapsed caret at the original selection start. Collapsing to
+  // (startLine, 0) made every same-line Backspace/Delete jump back to the line
+  // head after deleting a few selected characters.
+  const sel = window.getSelection();
+  const caret = document.createRange();
+  const startNode = range.startContainer;
+  if (startNode && startLine.contains(startNode)) {
+    if (startNode.nodeType === 3) {
+      caret.setStart(startNode, Math.min(Number(range.startOffset) || 0,
+        String(startNode.nodeValue || "").length));
+    } else {
+      const children = startNode.childNodes || [];
+      caret.setStart(startNode, Math.min(Number(range.startOffset) || 0, children.length));
+    }
+  } else {
+    caret.setStart(startLine, 0);
+  }
+  caret.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(caret);
+  savedTargetRange = caret.cloneRange();
+  markTargetLine(startLine);
+  editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+  return true;
+}
+
 document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.isComposing) return;
-  if (event.key !== "Backspace") return;
-  const target = targetElementOf(event.target);
-  if (!target) return;
+  if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+  if (String(event.key || "").toLowerCase() !== "z") return;
+  const target = targetElementOf(event.target)
+    || targetElementOf(window.getSelection && window.getSelection().anchorNode);
+  if (!target || !target.closest(".b-target-editor")) return;
+  if (!targetUndoState || Date.now() - targetUndoState.at > 15000) return;
+  event.preventDefault();
+  restoreTargetUndo();
+}, true);
+
+document.addEventListener("beforeinput", (event) => {
+  if (event.defaultPrevented || event.isComposing) return;
+  if (event.inputType !== "deleteContentBackward" && event.inputType !== "deleteContentForward") return;
   const sel = window.getSelection && window.getSelection();
-  if (!sel || !sel.rangeCount || !sel.isCollapsed) return;
+  if (!sel || !sel.rangeCount || sel.isCollapsed) return;
+  let anchorTarget = targetElementOf(sel.anchorNode) || targetElementOf(sel.focusNode);
+  if (!anchorTarget) anchorTarget = targetEditorLines()[state.currentLine];
+  if (!anchorTarget || !anchorTarget.closest(".b-target-editor")) return;
+  event.preventDefault();
+  deleteTargetRangePreservingLines(sel.getRangeAt(0));
+}, true);
+
+document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || event.isComposing) return;
+  if (event.key !== "Backspace" && event.key !== "Delete") return;
+  const sel = window.getSelection && window.getSelection();
+  const target = targetElementOf(event.target)
+    || targetElementOf(sel && sel.anchorNode)
+    || targetEditorLines()[state.currentLine];
+  if (!target) return;
+  if (!sel || !sel.rangeCount) return;
+  if (!sel.isCollapsed && target.closest(".b-target-editor")) {
+    event.preventDefault();
+    deleteTargetRangePreservingLines(sel.getRangeAt(0));
+    return;
+  }
+  if (event.key !== "Backspace" || !sel.isCollapsed) return;
   if (caretTextOffset(target) !== 0) return;
-  const row = target.closest("#codePane .code-row");
-  if (!row || Number(row.dataset.line) <= 0) return;
+  const row = target.closest("#codePane .code-row") || target.closest(".b-target-line");
+  // At the start of the first target row there is nothing to merge. Letting the
+  // browser perform its default Backspace can delete/split the .b-target-line
+  // block and leave the caret in a bare root <div>, which then inherits the
+  // small UI font. Keep the editable line structure intact.
+  if (!row || Number(row.dataset.line) <= 0) {
+    event.preventDefault();
+    return;
+  }
   event.preventDefault();
   mergeTargetLineIntoPrevious(target);
 }, true);
@@ -11231,9 +10914,41 @@ document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.isComposing) return;
   if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
   if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-  const target = targetElementOf(event.target);
+  const sel = window.getSelection && window.getSelection();
+  const target = targetElementOf(event.target)
+    || targetElementOf(sel && sel.anchorNode)
+    || targetEditorLines()[state.currentLine];
   if (!target) return;
   const delta = event.key === "ArrowDown" ? 1 : -1;
+  const editor = target.closest(".b-target-editor");
+  if (editor) {
+    const lineEl = target.closest(".b-target-line");
+    const lines = targetEditorLines();
+    const lineNo = lineEl ? Number(lineEl.dataset.line) || 0 : 0;
+    const visual = caretVisualLineInfo(target);
+    if (visual) {
+      if (delta > 0 && visual.line < visual.total - 1) return;
+      if (delta < 0 && visual.line > 0) return;
+    }
+    event.preventDefault();
+    const caretX = caretViewportX();
+    if (delta > 0 && lineNo < lines.length - 1) {
+      focusTargetLineAtX(Number(lines[lineNo + 1].dataset.line) || lineNo + 1, caretX, false);
+      return;
+    }
+    if (delta < 0 && lineNo > 0) {
+      focusTargetLineAtX(Number(lines[lineNo - 1].dataset.line) || lineNo - 1, caretX, true);
+      return;
+    }
+    const next = adjacentVisibleSegment(delta);
+    if (next) {
+      next._focusOnRender = true;
+      next._focusAtLastLine = delta < 0;
+      next._focusX = caretX;
+      selectSegment(next.no, "auto-advance");
+    }
+    return;
+  }
   const visual = caretVisualLineInfo(target);
   // A wrapped editor line has several visual lines. Let the browser move the
   // caret inside this line until it reaches the first/last visual line.
@@ -11351,7 +11066,6 @@ function deferUpdateReminder() {
 }
 
 function updateProgressUi(data) {
-  if (!updateDownloadAttempt) return;
   const text = document.querySelector("#updateProgressText");
   const pct = document.querySelector("#updateProgressPct");
   const bar = document.querySelector("#updateProgressBar");
@@ -11410,6 +11124,7 @@ async function startUpdateDownload(update) {
       return;
     }
     if (updateDownloadAttempt !== attempt) return;
+    updateDownloadAttempt = null;
     if (button) { button.disabled = true; button.textContent = "正在安装…"; }
     updateProgressUi({ phase: "installing", percent: 100 });
   } catch (err) {
@@ -11421,9 +11136,9 @@ async function startUpdateDownload(update) {
 function initUpdateProgress() {
   if (initUpdateProgress.bound) return;
   initUpdateProgress.bound = true;
-  if (window.serapiHost && window.serapiHost.onUpdateProgress) {
-    window.serapiHost.onUpdateProgress(updateProgressUi);
-  }
+  window.serapiHost?.onUpdateProgress?.((data) => {
+    if (updateDownloadAttempt) updateProgressUi(data);
+  });
 }
 
 function closeUpdateOverlay() {
@@ -11467,8 +11182,9 @@ function openUpdateOverlay(update, manual) {
   if (!update) return;
   const host = window.serapiHost;
   const installer = update.installer;
-  const canInstall = !!(installer?.url && installer.digest && host?.downloadUpdate);
-  const canOpenRelease = !!(update.url && host?.openExternal);
+  const hasInstaller = !!(installer?.url && installer.digest);
+  const canInstall = hasInstaller && !!host?.downloadUpdate;
+  const canOpenRelease = !hasInstaller && !!(update.url && host?.openExternal);
   const detail = canInstall
     ? "点击“下载并安装”后自动下载、校验 SHA256，并调用 Windows 安装程序静默安装。"
     : canOpenRelease ? "将通过系统浏览器打开 GitHub Release 页面。" : "暂无可用的下载方式。";
@@ -11484,17 +11200,13 @@ function openUpdateOverlay(update, manual) {
   // Avoid painting the settings scrim and the update scrim in the same frame.
   if (manual) closeSettingsOnUpdateOpen();
   overlay.hidden = false;
-  const bind = (selector, handler) => {
-    const el = document.querySelector(selector);
-    if (el) el.onclick = handler;
-  };
-  bind("#updateLater", deferUpdateReminder);
-  bind("#updateSkipNow", () => {
+  overlay.querySelector("#updateLater").onclick = deferUpdateReminder;
+  overlay.querySelector("#updateSkipNow").onclick = () => {
     try { if (update.latest) localStorage.setItem(UPDATE_SKIP_KEY, update.latest); } catch (_) {}
     closeUpdateOverlay();
     toast(`已跳过 ${update.latest || "此版本"}`);
     setUpdateState(`新版本 ${update.latest || ""} 已跳过`);
-  });
+  };
   const download = overlay.querySelector("#updateDownload");
   download.disabled = false;
   download.hidden = !canInstall && !canOpenRelease;
@@ -12019,58 +11731,19 @@ function bindSettingsWordLimits() {
   });
 }
 
-function renderSettingsState() {
-  const font = document.querySelector("#fontValue");
-  if (font) font.textContent = String(uiConfig.editor_font_size);
-  document.querySelectorAll("#outerTheme button").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.outer === uiConfig.outer_theme);
-  });
-  document.querySelectorAll("#editorTheme button").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.editor === uiConfig.editor_theme);
-  });
-  const tagPalette = document.querySelector("#tagPalette");
-  if (tagPalette) tagPalette.value = uiConfig.tag_palette;
-  document.querySelectorAll("#textTone button").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.texttone === (uiConfig.text_tone || "standard"));
-  });
-  document.querySelectorAll("#uiFontSize button").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.uifont === (uiConfig.ui_font_size || "standard"));
-  });
-  document.querySelectorAll("#tagDisplay button").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.tagdisplay === uiConfig.tag_display);
-  });
-  document.querySelectorAll("#lineCountMode button").forEach((btn) => {
-    btn.classList.toggle("active", (btn.dataset.linecount || "all") === (uiConfig.line_count_mode || "all"));
-  });
-  document.querySelectorAll("#lineStyle button").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.line === uiConfig.editor_line_style);
-  });
-  document.querySelectorAll("#hitOrder button").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.hitOrder === uiConfig.hit_order);
-  });
-  document.querySelectorAll("#hitInsertMode button").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.hitInsert === (uiConfig.hit_insert_mode || "caret"));
-  });
-  const currentSettings = (typeof currentProjectProfile === "function")
-    ? (currentProjectProfile().settings || {}) : {};
-  fillSettingsWordLimits(currentSettings);
-  const autoClose = document.querySelector("#engineAutoClose");
-  if (autoClose) autoClose.checked = engineAutoCloseEnabled();
-  const showContextCard = document.querySelector("#showContextCard");
-  if (showContextCard) showContextCard.checked = uiConfig.show_context_card !== false;
-  const showDictCard = document.querySelector("#showDictCard");
-  if (showDictCard) showDictCard.checked = uiConfig.show_dict_card === true;
-  const tbLangs = document.querySelector("#tbShowLanguages");
-  if (tbLangs) tbLangs.checked = !!tbDetailPrefs.languages;
-  const tbDefs = document.querySelector("#tbShowDefinitions");
-  if (tbDefs) tbDefs.checked = !!tbDetailPrefs.definitions;
-  const tbExamples = document.querySelector("#tbShowExamples");
-  if (tbExamples) tbExamples.checked = !!tbDetailPrefs.examples;
-  const memory = readQuickTermMemory();
-  const memoryEl = document.querySelector("#quickTermMemory");
-  if (memoryEl) memoryEl.textContent = memory ? (memory.name || memory.guid).slice(0, 40) : "未记忆";
-  if (!lastUpdateInfo) setUpdateState("尚未检查");
-}
+const settingsView = window.SerapiSettingsView.create({
+  document: window.document,
+  uiConfig,
+  currentProjectProfile,
+  fillSettingsWordLimits,
+  engineAutoCloseEnabled,
+  tbDetailPrefs,
+  readQuickTermMemory,
+  getLastUpdateInfo: () => lastUpdateInfo,
+  setUpdateState,
+});
+
+function renderSettingsState() { return settingsView.render(); }
 
 async function saveUiConfig(patch) {
   applyUiConfig({ ...uiConfig, ...patch });
@@ -13087,9 +12760,9 @@ document.addEventListener("keydown", (e) => {
     toggleFilterBar();
     return;
   }
-  if (e.key.toLowerCase() === "k") {
+  if (e.key.toLowerCase() === "k" && !e.shiftKey) {
     e.preventDefault();
-    openConcordance("", !!e.shiftKey);
+    openConcordance("");
     return;
   }
   if (e.key.toLowerCase() === "d") {
@@ -13105,7 +12778,7 @@ document.addEventListener("keydown", (e) => {
   if (/^[1-9]$/.test(e.key)) {
     e.preventDefault();
     const visible = visibleHits()[Number(e.key) - 1];
-    insertHit(visible ? hits.indexOf(visible) : -1);
+    insertHit(visible ? selectHits().indexOf(visible) : -1);
     return;
   }
   if (e.key.toLowerCase() === "r") {
@@ -13348,6 +13021,8 @@ async function bootWorkspace() {
       const data = state || {};
       document.body.classList.toggle("is-maximized", !!data.maximized);
       document.body.classList.toggle("is-fullscreen", !!data.fullScreen);
+      requestAnimationFrame(syncTargetEditorLayout);
+      requestAnimationFrame(schedulePunctuationView);
     });
   }
   initSimilarOverlay();

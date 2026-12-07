@@ -204,6 +204,21 @@ const TEST_CODE = `
   const buttons = () => document.querySelectorAll("#filters .filter");
   const listNumbers = () => Array.from(String(segList.innerHTML).matchAll(/data-no="(\\d+)"/g)).map((m) => Number(m[1]));
   const fail = (message) => { throw new Error(message); };
+  if (selectHits() !== workspaceStore.get("hits")) fail("selectHits is not store-backed");
+  if (selectQaIssues() !== workspaceStore.get("qaIssues")) fail("selectQaIssues is not store-backed");
+  if (selectFilterHits() !== workspaceStore.get("filterHits")) fail("selectFilterHits is not store-backed");
+  const sentinelHits = [{ type: "TM" }];
+  workspaceStore.set("hits", sentinelHits);
+  if (selectHits() !== sentinelHits) fail("selectHits does not follow store writes");
+  workspaceStore.set("hits", []);
+  const lockRow = segmentRowHtml({ no: 1, status: "reviewer1", locked: true, src: "", tgt: "" }, false);
+  if (!lockRow.includes('data-locked="1"') || !lockRow.includes("锁定")) fail("locked row is not marked");
+  const lockEditor = codeRows({
+    no: 1, key: "lock-test", status: "reviewer1", locked: true,
+    srcRuns: [[{ t: "text", v: "a" }]], tgtRuns: [[{ t: "text", v: "b" }]],
+    srcLines: ["a"], tgtLines: ["b"],
+  }, -1);
+  if (!lockEditor.includes('contenteditable="false"')) fail("locked segment editor is still editable");
   const stats = () => window.__hostStats;
   const nativeState = () => stats().nativeFilter;
   const waitFor = async (desc, check, timeoutMs) => {
@@ -711,7 +726,7 @@ function main() {
   context.__makeHost = () => buildHost(hostStats);
   context.__layout = layout;
 
-  const scripts = ['autoreplace.js', 'filter-query.js', 'full-filter.js', 'run-lines.js',
+  const scripts = ['async-core.js', 'store-core.js', 'tag-core.js', 'row-core.js', 'editor-dom-core.js', 'persistence-core.js', 'cache-core.js', 'error-core.js', 'clipboard-core.js', 'hits-core.js', 'hits-view.js', 'filter-view.js', 'qa-view.js', 'qa-focus.js', 'term-editor.js', 'term-highlight.js', 'similar-view.js', 'settings-view.js', 'confirm-dialog.js', 'editor-insert.js', 'f9-insert.js', 'hit-insert.js', 'editor-input.js', 'autoreplace.js', 'filter-query.js', 'full-filter.js', 'run-lines.js',
     'tag-profile.js', 'similar-patterns.js', 'similar.js', 'app.js']
     .map((name) => fs.readFileSync(path.join(WORKSPACE, name), 'utf8')).join('\n;\n');
   // 在 app.js 的同一作用域里注入 host stub 与运行时用例。

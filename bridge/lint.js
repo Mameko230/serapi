@@ -129,24 +129,33 @@
   }
 
   function tagKey(t) {
+    // The workspace canonicalizes both sides and supplies canonicalKey. Use it
+    // as the single semantic identity so numeric/string tagType shapes cannot
+    // produce both "missing tag" and "extra tag" for the same visible Tag.
+    if (t.canonicalKey) return 'canonical:' + t.canonicalKey;
     // memoQ 新版 tag 的 NumID 是按段分配的，源/译可能不同；QA 只比较
     // 标签名 + 类型 + 属性值，避免把“编号不同”误报成缺 tag。
     if (t.t === 'newline') return 'name:mq:ch:newline';
     var attrs = t.attrs || {};
     var raw = t.raw || {};
     var name = scalarValue(t.name || attrs.name || raw.name || t.display);
-    var tagType = scalarValue(attrs.tagType !== undefined ? attrs.tagType
-                  : (raw.tagType !== undefined ? raw.tagType : t.tagType));
-    var inline = scalarValue(attrs.inlineTagType !== undefined ? attrs.inlineTagType
-                 : (raw.inlineTagType !== undefined ? raw.inlineTagType : ''));
+    var typeValue = scalarValue(attrs.type !== undefined ? attrs.type
+                  : attrs.tagType !== undefined ? attrs.tagType
+                  : raw.type !== undefined ? raw.type
+                  : raw.tagType !== undefined ? raw.tagType : t.tagType);
+    var inline = Number(attrs.inlineTagType !== undefined ? attrs.inlineTagType
+                 : (raw.inlineTagType !== undefined ? raw.inlineTagType : 0));
+    var selfClosed = /self|empty|standalone/i.test(String(typeValue)) || inline === 2
+      || Number(typeValue) === 2;
+    var tagType = selfClosed ? 'inline-self-closed' : 'inline-closed';
     var attributes = attrs.attributes !== undefined ? attrs.attributes
                    : (raw.attributes !== undefined ? raw.attributes : '');
     var display = attrs.display !== undefined ? attrs.display : raw.display;
     var dispText = scalarValue(display);
     if (!dispText && attrs.displayText !== undefined) dispText = scalarValue(attrs.displayText);
     var kind = scalarValue(t.tagKind || t.kind || attrs.tagKind || raw.tagKind);
-    return 'name:' + name + ':' + tagType + ':' + inline
-      + ':' + kind + ':' + attrSignature(attributes) + ':' + dispText;
+    return 'name:' + name + ':' + tagType + ':' + kind
+      + ':' + attrSignature(attributes) + ':' + dispText;
   }
 
   function tagCounts(tokens) {
@@ -159,6 +168,32 @@
       map[k].count++;
     }
     return { map: map, order: order };
+  }
+
+  // Tags per visual line. Text tokens are irrelevant here; a newline token
+  // advances the line, while a mq:ch tag stays on the line where it occurs.
+  function tagLineMaps(tokens) {
+    var lines = [{}];
+    var line = 0;
+    for (var i = 0; i < (tokens || []).length; i++) {
+      var t = tokens[i];
+      if (!t) continue;
+      if (t.t === 'newline') { line += 1; lines[line] = {}; continue; }
+      if (t.t !== 'tag') continue;
+      var k = tagKey(t);
+      lines[line][k] = (lines[line][k] || 0) + 1;
+    }
+    return lines;
+  }
+
+  function firstTagMismatch(srcMaps, tgtMaps, key, sourceHasMore) {
+    var count = Math.max(srcMaps.length, tgtMaps.length);
+    for (var i = 0; i < count; i++) {
+      var a = (srcMaps[i] && srcMaps[i][key]) || 0;
+      var b = (tgtMaps[i] && tgtMaps[i][key]) || 0;
+      if (sourceHasMore ? (a > b) : (b > a)) return i;
+    }
+    return 0;
   }
 
   function weightedLength(s) {
@@ -234,6 +269,8 @@
     /* 2. Tag 差额：按 (id, kind) 计数；原文有、译文无 = 缺，反之 = 多。 */
     if (enabled('tags')) {
       var sc = tagCounts(src), tc = tagCounts(tgt);
+      var srcTagMaps = tagLineMaps(src);
+      var tgtTagMaps = tagLineMaps(tgt);
       sc.order.forEach(function (k) {
         var a = sc.map[k].count, b = (tc.map[k] || { count: 0 }).count;
         if (a > b) {
@@ -242,10 +279,14 @@
           var isNewline = t.t === 'newline' || String(info.name || t.name || '') === 'mq:ch';
           // 换行 tag 的视觉/原生行数一致时，不再因 token 表示差异报假警。
           if (isNewline && srcLines.length === tgtLines.length) return;
-          add('tags', 0, isNewline ? '行数不相等'
+          var missingLine = isNewline
+            ? Math.max(0, Math.min(srcLines.length - 1, tgtLines.length))
+            : firstTagMismatch(srcTagMaps, tgtTagMaps, k, true);
+          add('tags', missingLine, isNewline ? '行数不相等'
                 : '缺少 tag ' + tagHuman(info, t) + '（' + (a - b) + ' 个）',
               { tag: t.name || '', tagId: t.id, tagNo: info.no, tagValue: info.value,
-                tagLabel: tagHuman(info, t), tagMissing: true, tagCount: a - b, tagNewline: isNewline });
+                tagLabel: tagHuman(info, t), tagMissing: true, tagCount: a - b,
+                tagNewline: isNewline, side: 'source' });
         }
       });
       tc.order.forEach(function (k) {
@@ -255,10 +296,14 @@
           var info2 = tagDisplayInfo(t2);
           var isNewline2 = t2.t === 'newline' || String(info2.name || t2.name || '') === 'mq:ch';
           if (isNewline2 && srcLines.length === tgtLines.length) return;
-          add('tags', 0, isNewline2 ? '行数不相等'
+          var extraLine = isNewline2
+            ? Math.max(0, Math.min(srcLines.length, tgtLines.length - 1))
+            : firstTagMismatch(srcTagMaps, tgtTagMaps, k, false);
+          add('tags', extraLine, isNewline2 ? '行数不相等'
                 : '多出 tag ' + tagHuman(info2, t2) + '（' + (b - a) + ' 个）',
               { tag: t2.name || '', tagId: t2.id, tagNo: info2.no, tagValue: info2.value,
-                tagLabel: tagHuman(info2, t2), tagMissing: false, tagCount: b - a, tagNewline: isNewline2 });
+                tagLabel: tagHuman(info2, t2), tagMissing: false, tagCount: b - a,
+                tagNewline: isNewline2, side: 'target' });
         }
       });
     }

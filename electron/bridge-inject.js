@@ -18,22 +18,32 @@ function jsLiteral(value) {
 
 function buildBundle(appDir, i18nPayload) {
   const shim = readRequired(path.join(__dirname, 'qwebchannel-shim.js'));
+  const registry = readRequired(path.join(appDir, 'registry.js'));
   const pageRules = readRequired(path.join(appDir, 'page_rules.json'));
+  const graph = JSON.parse(readRequired(path.join(appDir, 'module-graph.json')));
+  const requires = graph.requires || {};
+  const exportsMap = graph.exports || {};
   const parts = [
     '/* serapi electron bridge bundle */',
     shim,
     `window.__MD_PAGE_RULES = ${pageRules};`,
+    registry,
   ];
   if (i18nPayload) {
     parts.push(`window.__SERAPI_I18N = ${jsLiteral(i18nPayload)};`);
   }
   manifest.scripts.forEach((name) => {
     const source = readRequired(path.join(appDir, name));
+    const deps = Array.isArray(requires[name]) ? requires[name] : [];
     parts.push(`/* ---- ${name} ---- */`);
+    parts.push(`window.__serapiBridge.define(${JSON.stringify(name)}, ${JSON.stringify(deps)}, function () {`);
     parts.push('try {');
     parts.push(source);
     parts.push(`} catch (e) { try { console.error('[serapi:inject] ${name} ' + (e && e.message)); } catch (_) {} }`);
+    if (exportsMap[name]) parts.push(`return window[${JSON.stringify(exportsMap[name])}];`);
+    parts.push('});');
   });
+  parts.push("window.__serapiBridge.start('bridge.js');");
   parts.push('window.__serapiBridgeInjected = true;');
   return parts.join('\n');
 }

@@ -45,6 +45,10 @@ with tempfile.TemporaryDirectory() as tmp:
         bad_font = sidecar._config_update({"ui_font_size": "huge"})
         assert not bad_font.get("ok")
         assert bad_font.get("error") == "bad-ui-font-size"
+        target.write_text('{"schema": 1, "memoq_url": "demo"}', encoding="utf-8")
+        assert sidecar._load_config().get("schema") == sidecar.CONFIG_SCHEMA_VERSION
+        sidecar._save_config({"memoq_url": "demo"})
+        assert sidecar._load_config().get("schema") == sidecar.CONFIG_SCHEMA_VERSION
     finally:
         sidecar._config_path = old_path
 

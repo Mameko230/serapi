@@ -2,11 +2,28 @@
 
 记录已修复或待修复的 bug、根因类别和守卫位置。守卫必须能在同一类问题再次出现时失败。
 
+
+## 2026-12-07（Tag 后续，模块化后处理）
+
+| bug | 根因类别 | 守卫 |
+|---|---|---|
+| 复制 source Tag 到 target 后，memoQ 网页显示 Tag 编号与原文不一致；F9 正常 | 待查：复制 token 的 raw/canonical attrs 与 target 写回编号映射可能不一致 | 待补回归；SMOKE E223；暂不阻塞模块化 |
+| 复制 Tag 后短时显示 mq:rxt，随后恢复正常；memoQ 网页正确 | 待查：Tag pill 显示名在 detail/hydration 前回退到 name | 待补回归；SMOKE E223；暂不阻塞模块化 |
+
+## 2026-12-07（smoke 回归，待真机）
+
+| bug | 根因类别 | 守卫 |
+|---|---|---|
+| memoQ 锁定行左栏无锁定标记，译文仍可编辑 | 列表只在状态 badge 中显示 R1，target editor 固定 contenteditable=true | `segmentRowHtml` 锁定 badge/class；`codeRows` 锁定 contenteditable=false；`tests/test_filter_runtime.js` 行为断言；SMOKE E218 |
+| 编辑器内 Tag 复制/粘贴后只剩文本或行结构错乱 | copy 事件目标为 document，handler 却挂在 #codePane；pill 的 `user-select:none` 阻止鼠标选中；paste 直接插 HTML 行块会被浏览器重排 | copy 改为 document 捕获、target/source pill 可选、内部 token cache + `clipboardTokensFromHtml` 走 token 插入；workspace-contract；SMOKE E218 |
+| TM/TB 面板偶发读取失败，错误为 `Cannot read properties of undefined (reading 'map')` | store slice 对已存在的 ui 对象不合并默认值，`state.filterConditions` 为 undefined，renderHits 签名抛错 | `store-core.slice` 合并 defaults；`tests/test_store_core.js`；`tests/test_filter_runtime.js` |
+| F9 插入 Tag 后输入句号偶发重复 | IME composition 期间 normalizeTargetEditorDom 改动正在合成的文本节点 | input 事件在 `isComposing` 时延后结构归一化；workspace-contract 守卫；SMOKE E218 |
+
 ## 2026-12-06（v2.2.2 手动检查更新，待真机）
 
 | bug | 根因类别 | 守卫 |
 |---|---|---|
-| 已是最新版本仍出现版本对比、下载进度和更新操作 | 逻辑错误：弹窗区块未按检查结果切换，且 CSS 的 flex/grid 覆盖了 hidden | tests/test_update_overlay.js（合成响应与 Chromium 显示回归）；SMOKE E24 |
+| 已是最新版本仍出现版本对比、下载进度和更新操作 | 逻辑错误：弹窗区块未按检查结果切换，且 CSS 的 flex/grid 覆盖了 hidden | `tests/test_update_overlay.js`（合成响应与 Chromium 显示回归）；SMOKE E246 |
 
 ## 2026-12-04（2.2.1 后 hotfix，待真机）
 
@@ -26,6 +43,29 @@
 | TM 详情原文显示当前焦点行而非选中命中 | TM list 用 `segments.source.text`，详情用 `symbols`；symbols 可能是当前焦点行 | 生成 display-only `srcDetailTokens/tgtDetailTokens`，详情优先使用；hits/sidecar/workspace contract；SMOKE E183 |
 | TM 设置“覆盖整段”时 TB 插入也覆盖整段 | `insertHit` 的 plain TM/TB 分支共用 `wholeInsertMode()` | TB 固定走 caret/selection 插入，只有 TM 读取整句模式；workspace-contract；SMOKE E184 |
 | 插 Tag 后确认，目标变成裸 `.rxt` | DOM tag token 只有扁平 `displayText/attributes`，bridge 只读 `attrs`，写回创建空 mq:rxt | 写前 hydrate 到 source canonical symbol；bridge sourceTagFor 兼容扁平字段；test_newline_write_attrs + SMOKE E186 |
+| 精确语词检索报 `errorInfo` | memoQ 服务端不接受精确检索参数；无法稳定支持 | 已移除精确检索入口和 Ctrl+Shift+K 文案；保留 Ctrl+K 普通检索；workspace-contract + SMOKE E188 |
+| 标点漏检 `/`、`／` 和 NBSP 空格 | 标点用短白名单；空格只识别 U+0020/U+3000；粘贴后只依赖 input 事件刷新 | 扩充 CJK/ASCII/Unicode 标点与全半角转换；NBSP 归为空格；插入后显式 schedulePunctuationView；SMOKE E189 |
+| 全屏后译文和原文叠在一起 | target editor 绝对定位，resize 只刷新标点，不重新测量 overlay | resize/onWindowState 调 syncTargetEditorLayout；SMOKE E190 |
+| TM 详情看不到 Tag/换行 | 详情 token 校验把 tag label 与纯文本比较，必然失败后回退纯文本 | 只比较 text token；通过后完整 token 渲染，换行 tag 也用 pill；SMOKE E191 |
+| 选中非默认 TM 被刷新打回第一个 | loadHitsForSegment 各路径无条件 selectedHit=0；renderHits 整栏 innerHTML | identity 恢复选中；签名跳过同内容；keyed 行复用；SMOKE E192 |
+| 插入带 Tag 的 TM 后 Tag 消失 | TM target symbols 缺 source attributes，exact signature 不同，映射被 dropped | bridge tokens 保留 raw attributes + 去掉伪 tagKind；映射 exact 优先、name+display fallback 保留；SMOKE E193/E194 |
+| 译文 Tag 视觉下沉 | target line 行高高于 source，固定 px vertical-align 不随行高居中 | target Tag 改 `vertical-align: middle`；fixture 居中校验；SMOKE E195 |
+| 切换文档慢且空白 | 任务列表每次网络加载；文档就绪靠 350ms 轮询；就绪后重复 info/listRows；全量同步渲染 | 任务/行窗口缓存、bridge-ready 事件、preloaded 透传、两阶段渲染；SMOKE E197 |
+| 设置写着 TM/TB 插入方式 | TB 已固定光标/选区插入，设置实际只影响 TM | 文案改为“TM 插入方式”；SMOKE E198 |
+| 拖动分界线译文列不跟随 | `applySplit/updateSplitHandle` 只改 CSS 栅格，未重测绝对定位 target overlay | updateSplitHandle 调用 syncTargetEditorLayout；SMOKE E199 |
+| 段列表移动高亮抖动 | ambient 额外 punctuation 扫描、detail 重复 renderEditor、虚拟 hover 不可见块重建整列表 | 去掉 ambient 扫描、避免重复 renderEditor、仅相交块重绘；SMOKE E200 |
+| 慢网确认未生效/状态跳动 | bridge 仅轮询4.8s，partiallyEdited 被判失败；UI 清 pending 后刷新降级，watchdog 又重复确认 | 轮询约16s + pending 结果 + watchdog pending 守卫；SMOKE E201 |
+| F9 后切段多出第三行 | `targetLineTokens` 把 Chrome 行尾 caret-helper `<br>` 计入 newline，draft tokens 多一条换行 | 忽略行尾 BR；SMOKE E202 |
+| F9 插入重复 Tag | F9 只按 exact signature 统计已有 Tag；TM/旧写回剥掉 attrs 后同形 Tag 被当成缺失 | 增加 name+display 视觉匹配；SMOKE E202 |
+| 空译文退格后大字变小字 | 首行行首 Backspace 走浏览器默认，删除/拆开 `.b-target-line`，光标落入无 target 字体的根节点 | 行首也 preventDefault；target editor 增加字体 fallback；SMOKE E203 |
+| F9 确认后 Tag 变 .rxt / 左栏 mq:rxt | 写回 `sourceTagFor` 要求 raw 完全相等，F9 hydrated token 匹配失败，生成无 output 的裸 symbol | name+display 回退复用 canonical source symbol；test_newline_write_attrs；SMOKE E204 |
+| 已写坏的 .rxt 目标 Tag 无法恢复显示 | 目标 token display/attrs 为空，render 只显示 name `rxt` | `repairTargetTagIdentities` 按源 Tag name+顺序补回 display/attrs/raw；SMOKE E205 |
+| QA 同值 Tag 同时缺/多 | source/target tagType 数字/字符串、inlineTagType、attrs 形态不同，lint raw key 不等 | canonicalTagToken + canonicalKey；lint 优先 canonicalKey；SMOKE E206 |
+| 跨行选区看不出选中 Tag | `contenteditable=false` pill 不被原生选区绘制 | selectionchange 给覆盖的 pill 加 `.selection-covered`；SMOKE E207 |
+| 删除选中的几个字后光标回行首 | `deleteTargetRangePreservingLines` 固定 `setStart(startLine,0)` | 使用原 selection start text offset；SMOKE E207 |
+| Tag 元数据存在 DOM data-token | DOM 是第二真相源，JSON 可能过期/被浏览器改写 | data-tag-id + registry；SMOKE E208 |
+| 写回后 Tag 被服务端改写仍显示成功 | 只校验 HTTP/文本，未比较返回 symbols | 返回 targetSymbols，canonical key 对照；SMOKE E208 |
+| QA 缺/多 Tag 总跳到第 1 行 | lint Tag 差额统一 `add('tags', 0, ...)`，未按 token 所在视觉行定位 | 按 newline 切分统计每行 Tag，新增 `side`/line；test_lint 覆盖；SMOKE E196 |
 
 ## 2026-12-04（issue #13 / #16）
 

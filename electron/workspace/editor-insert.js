@@ -1,0 +1,228 @@
+/* Plain-text insertion at the active target caret. P0 behavior is unchanged. */
+(function () {
+  if (window.SerapiEditorInsert) return;
+
+  function create(deps) {
+    const document = deps.document;
+    const state = deps.state;
+    const getSegments = deps.getSegments;
+    const activeTargetText = deps.activeTargetText;
+    const targetElementForRange = deps.targetElementForRange;
+    const getSavedRange = deps.getSavedRange;
+    const rememberTargetSelection = deps.rememberTargetSelection;
+    const draftLinesFromDom = deps.draftLinesFromDom;
+    const saveDraftSoon = deps.saveDraftSoon;
+    const $ = deps.$;
+    const autosaveNote = deps.autosaveNote;
+    const schedulePunctuationView = deps.schedulePunctuationView;
+    const tokensToRuns = deps.tokensToRuns;
+    const buildTargetTokensFromDom = deps.buildTargetTokensFromDom;
+    const targetTextElements = deps.targetTextElements;
+    const selectionCoversAllTargets = deps.selectionCoversAllTargets;
+    const clearAllTargetText = deps.clearAllTargetText;
+    const insertTargetLineBreak = deps.insertTargetLineBreak;
+    const renderTagPill = deps.renderTagPill;
+    const esc = deps.esc;
+    const runsFor = deps.runsFor;
+    const targetLineTokens = deps.targetLineTokens;
+    const projectLines = deps.projectLines;
+    const renderEditor = deps.renderEditor;
+    const renderSegmentList = deps.renderSegmentList;
+    const focusTargetLine = deps.focusTargetLine;
+    const revealCodeRow = deps.revealCodeRow;
+
+    function insertText(text) {
+      let el = activeTargetText();
+      if (!el) return false;
+      const seg = getSegments()[state.current];
+      if (seg && seg.locked) return false;
+      const savedEl = targetElementForRange(getSavedRange());
+      let range = null;
+      if (savedEl && savedEl.isConnected) {
+        el = savedEl;
+        range = getSavedRange().cloneRange();
+      }
+      const focusHost = el.closest ? el.closest(".b-target-editor") : null;
+      (focusHost || el).focus();
+      const sel = window.getSelection();
+      if (range && el.contains(range.commonAncestorContainer)) {
+        sel.removeAllRanges();
+        sel.addRange(range);
+        document.execCommand("insertText", false, text);
+        rememberTargetSelection();
+      } else if (sel && sel.rangeCount && el.contains(sel.anchorNode)) {
+        document.execCommand("insertText", false, text);
+        rememberTargetSelection();
+      } else {
+        range = document.createRange();
+        range.selectNodeContents(el);
+        range.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(range);
+        document.execCommand("insertText", false, text);
+        rememberTargetSelection();
+      }
+      if (seg) {
+        seg.tgtLines = draftLinesFromDom();
+        seg.tgt = seg.tgtLines.join(" ");
+        seg._dirty = true;
+        seg._userEdited = true;
+        seg._localEditSeq = (seg._localEditSeq || 0) + 1;
+        saveDraftSoon(seg);
+      }
+      $("#statusNote").textContent = "草稿 · 有未保存修改";
+      $("#targetState").textContent = "草稿";
+      if (autosaveNote()) autosaveNote().textContent = "草稿保存中…";
+      schedulePunctuationView();
+      return true;
+    }
+
+function insertHtmlAtTarget(html) {
+  let el = activeTargetText();
+  if (!el) return false;
+  const seg = getSegments()[state.current];
+  if (seg && seg.locked) return false;
+  const savedEl = targetElementForRange(savedTargetRange);
+  let range = null;
+  if (savedEl && savedEl.isConnected) {
+    el = savedEl;
+    range = savedTargetRange.cloneRange();
+  }
+  const focusHost = el.closest ? el.closest(".b-target-editor") : null;
+  const editor = focusHost || document.querySelector("#codePane #targetEditor");
+  (editor || el).focus();
+  const sel = window.getSelection();
+  if (!range || !el.contains(range.commonAncestorContainer)) {
+    if (sel && sel.rangeCount && el.contains(sel.anchorNode)) {
+      range = sel.getRangeAt(0);
+    } else {
+      range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+    }
+  }
+  if (editor && range.commonAncestorContainer === editor) {
+    const lines = editor.querySelectorAll(".b-target-line");
+    const hostLine = lines[lines.length - 1];
+    if (hostLine) {
+      range = document.createRange();
+      range.selectNodeContents(hostLine);
+      range.collapse(false);
+    }
+  }
+  const template = document.createElement("template");
+  template.innerHTML = String(html || "");
+  const fragment = template.content;
+  const last = fragment.lastChild;
+  range.deleteContents();
+  range.insertNode(fragment);
+  if (last) {
+    const caret = document.createRange();
+    caret.setStartAfter(last);
+    caret.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(caret);
+  }
+  rememberTargetSelection();
+  if (seg) {
+    seg.tgtRuns = tokensToRuns(buildTargetTokensFromDom());
+    seg.tgtLines = draftLinesFromDom();
+    seg.tgt = seg.tgtLines.join(" ");
+    seg._dirty = true;
+    seg._userEdited = true;
+    seg._localEditSeq = (seg._localEditSeq || 0) + 1;
+    saveDraftSoon(seg);
+  }
+  // Programmatic/clipboard insertion must not depend on a browser-generated
+  // input event; otherwise pasted punctuation and spaces can enter the DOM
+  // without any visual layer until the next render.
+  $("#statusNote").textContent = "草稿 · 有未保存修改";
+  $("#targetState").textContent = "草稿";
+  if (autosaveNote()) autosaveNote().textContent = "草稿保存中…";
+  schedulePunctuationView();
+  return true;
+}
+
+function insertTokenFragmentAtTarget(tokens) {
+  if (!Array.isArray(tokens) || !tokens.length) return false;
+  if (!targetTextElements().length) return false;
+  if (selectionCoversAllTargets()) {
+    clearAllTargetText();
+    rememberTargetSelection();
+  }
+  const lines = tokensToRuns(tokens);
+  for (let i = 0; i < lines.length; i += 1) {
+    if (i > 0) {
+      insertTargetLineBreak(activeTargetText());
+      rememberTargetSelection();
+    }
+    const html = (lines[i] || []).map((run) => run.t === "tag"
+      ? renderTagPill(run)
+      : esc(run.v || "")).join("");
+    if (html && !insertHtmlAtTarget(html)) return false;
+  }
+  $("#statusNote").textContent = "草稿 · 已插入 TM 片段";
+  $("#targetState").textContent = "草稿";
+  if (autosaveNote()) autosaveNote().textContent = "草稿保存中…";
+  return true;
+}
+
+function insertLineBreak(target) {
+  if ((getSegments()[state.current] || {}).locked) return false;
+  if (!target) return;
+  target.focus();
+  const seg = getSegments()[state.current];
+  const row = target.closest("#codePane .code-row") || target.closest(".b-target-line");
+  if (!seg || !row) return;
+  const lineIndex = Math.max(0, Number(row.dataset.line) || 0);
+  const sel = window.getSelection();
+  let range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+  if (!range || !target.contains(range.commonAncestorContainer)) {
+    range = document.createRange();
+    range.selectNodeContents(target);
+    range.collapse(false);
+  }
+  try {
+    if (!range.collapsed) range.deleteContents();
+    // Remove the old caret-helper BR; the split below creates a real new row.
+    while (target.lastChild && target.lastChild.tagName === "BR") target.removeChild(target.lastChild);
+    const after = document.createRange();
+    after.setStart(range.startContainer, range.startOffset);
+    after.setEnd(target, target.childNodes.length);
+    const fragment = after.extractContents();
+    const holder = document.createElement("div");
+    holder.appendChild(fragment);
+    const beforeText = String(target.textContent || "").replace(/\u200b/g, "");
+    const afterText = String(holder.textContent || "").replace(/\u200b/g, "");
+    const beforeTokens = targetLineTokens(target);
+    const afterTokens = targetLineTokens(holder);
+    let lineRuns = runsFor(seg, "tgt");
+    if (!Array.isArray(lineRuns) || !lineRuns.length) lineRuns = [[]];
+    lineRuns = lineRuns.slice();
+    while (lineRuns.length <= lineIndex) lineRuns.push([]);
+    lineRuns.splice(lineIndex, 1, beforeTokens, afterTokens);
+    let textLines = projectLines(seg, "tgt").map((line) => line.text);
+    while (textLines.length <= lineIndex) textLines.push("");
+    textLines.splice(lineIndex, 1, beforeText, afterText);
+    seg.tgtRuns = lineRuns;
+    seg.tgtLines = textLines;
+    seg.tgt = textLines.join(" ");
+    seg._dirty = true;
+    seg._userEdited = true;
+    seg._localEditSeq = (seg._localEditSeq || 0) + 1;
+    state.currentLine = lineIndex + 1;
+    renderEditor(seg);
+    renderSegmentList();
+    saveDraftSoon(seg);
+    $("#statusNote").textContent = `第 ${seg.no} 段 · 已插入第 ${lineIndex + 2} 行`;
+    requestAnimationFrame(() => focusTargetLine(lineIndex + 1, true));
+  } catch (_) {
+    // Last-resort fallback: keep the caret in the same line instead of losing it.
+    try { document.execCommand("insertLineBreak"); } catch (_) {}
+  }
+}
+    return { insertText, insertHtml: insertHtmlAtTarget, insertTokenFragment: insertTokenFragmentAtTarget, insertLineBreak: insertLineBreak };
+  }
+
+  window.SerapiEditorInsert = { create };
+})();

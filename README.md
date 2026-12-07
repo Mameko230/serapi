@@ -6,7 +6,7 @@ Serapi 是 Windows 上的桌面程序，配合 memoQ WebTrans 使用。它是独
 
 [下载 Windows 版](https://github.com/Mameko230/serapi/releases/latest) · [三步开始](#三步开始) · [它解决什么问题](#它解决什么问题)
 
-免费 · 开源（MIT） · v2.2.2 · Windows 10/11
+免费 · 开源（MIT） · v2.2.3 · Windows 10/11
 
 ![Serapi 工作区（演示数据）](assets/serapi-demo.png)
 
@@ -103,8 +103,8 @@ Tag 会显示成看得懂的样子：换行直接换行，粗体、颜色标记�
 **需要装 Python 吗？**
 用安装包不需要。只有从源码运行才需要。
 
-**新版和旧版 memoQ 都能用吗？**
-以新版为主；旧版也能用，但旧版编辑器缺少部分新功能。
+**支持哪些 memoQ 编辑器？**
+只支持新版 WebTrans 编辑器。旧版编辑器适配已退役。
 
 **支持哪些系统？**
 目前提供 Windows 10/11 的安装包。macOS 版还在测试，没有正式下载。
@@ -230,7 +230,6 @@ npm test
 - 实时检查只检查当前段：数字、Tag 差额、全半角数字、术语、行长/行数；不检查 Tag 位置，也不跨段比较术语。
 - memoQ WebTrans 新版不提供术语删除接口，Serapi 不显示删除入口，请到 memoQ 自己的术语库界面删除。
 - 结构操作（lock/clear/split/join）已有接口，但 UI 入口尚未开放。
-- 旧版编辑器保留基础能力；个别新版功能在旧版不可用。
 
 详见 [docs/LIMITATIONS.md](docs/LIMITATIONS.md)。
 

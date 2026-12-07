@@ -3,20 +3,17 @@
   if (window.__mdConcordance) return;
 
   function create(deps) {
-    function newReq(reqId, text, direction, exact, fail) {
+    function newReq(reqId, text, direction, fail) {
       var base = deps.docBase();
       if (!base) return fail('新版文档 API 未就绪');
       var headers = deps.headers();
       headers['Content-Type'] = 'application/json';
-      // memoQ treats a quoted phrase as "these words, in this order". For the
-      // exact shortcut we send the phrase quoted and ask the API to honor
-      // quotes; the workspace also filters the returned rows literally.
-      var query = exact ? '"' + String(text).replace(/"/g, '""') + '"' : text;
+      var query = String(text);
       var body = {
         side: direction === 'target' ? 1 : 0,
         searchText: {
           input: query, isCaseSensitive: false, findWithAnyNumber: false,
-          useQuotes: !!exact, useWildcards: false,
+          useQuotes: false, useWildcards: false,
         },
         resources: { liveDocs: null, transMemory: null },
         oppositeSideFilter: '',
@@ -93,61 +90,14 @@
       return { ok: true, req: reqId };
     }
 
-    function concordanceReq(reqId, text, direction, exact) {
+    function concordanceReq(reqId, text, direction) {
       text = String(text || '').trim();
       direction = direction === 'target' ? 'target' : 'source';
-      exact = !!exact;
       function fail(err) {
         try { deps.push('concordance-error', { req: reqId, err: String(err).slice(0, 220) }); } catch (e) {}
       }
       if (!text) return fail('请输入检索词');
-      if (deps.detect() === 'new') return newReq(reqId, text, direction, exact, fail);
-      if (deps.detect() !== 'old') return fail('语词检索仅新版/旧版支持');
-      var core = window.WebTrans && window.WebTrans.Core;
-      var doc = core && core.docInstanceId;
-      if (!doc) return fail('Core.docInstanceId 未找到（请先打开文档）');
-      var flag = core.concordanceSettings && core.concordanceSettings.ConcordanceFlag;
-      flag = typeof flag === 'number' ? flag : 0;
-      // 原生对话框 #search-in-target 的值是 16：译文检索使用 flag 位 16。
-      // target 是“过滤译文”输入框，不是检索方向；译文查询同样必须填写 text。
-      if (direction === 'target') flag = flag | 16;
-      var query = exact ? '"' + text.replace(/"/g, '""') + '"' : text;
-      deps.apiPost('TranslationService/GetConcordanceResults', {
-        docInstanceId: doc,
-        concordanceParams: { text: query, target: '', limit: 50,
-                             concordanceFlag: flag }
-      }).then(function (r) {
-        var b = r.body || {};
-        if (b.SessionExpired) return fail('会话过期，请重新登录 memoQ');
-        if (r.status !== 200 || !b.Success) {
-          return fail('HTTP ' + r.status + ' ' + String(b.ErrorDetails || b.ErrorMessage || '').slice(0, 160));
-        }
-        var val = b.Value || {};
-        var raw = val.Items || [];
-        var items = [];
-        for (var i = 0; i < raw.length; i++) {
-          var item = raw[i] || {};
-          var sw = item.SourceSegmentWithHighlights || {};
-          var tw = item.TargetSegmentWithHighlights || {};
-          var meta = item.MetaInfo || {};
-          var concSeg = sw.WebSegment || {};
-          var concTags = concSeg.ITaglist;
-          var concTagArr = concTags && concTags.toArray ? concTags.toArray() : (concTags || []);
-          items.push({
-            src: concSeg.EditorString || '',
-            tgt: tw.WebSegment && tw.WebSegment.EditorString || '',
-            tagDefs: deps.parseTagArr(concTagArr),
-            res: meta.Resource || '', doc: meta.Document || '',
-            user: meta.User || '', time: String(meta.Time || '').slice(0, 19),
-            project: meta.Project || '', client: meta.Client || '',
-            domain: meta.Domain || '', subject: meta.Subject || '',
-            created: String(meta.Created || '').slice(0, 40)
-          });
-        }
-        try { deps.push('concordance-results', { req: reqId, text: text,
-                        total: Number(val.TotalHits || 0), items: items }); } catch (e) {}
-      }).catch(function (e) { fail(e.message || e); });
-      return { ok: true, req: reqId };
+      return newReq(reqId, text, direction, fail);
     };
 
     return { req: concordanceReq };

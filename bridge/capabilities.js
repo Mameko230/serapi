@@ -12,33 +12,7 @@
       }
       var reasons = {};
       try {
-        if (kind === 'old') {
-          var p = deps.page();
-          var ctrl = deps.oldGridCtrl();
-          var gcm = ctrl && ctrl.gridContentManager;
-          f.listRows = !!gcm;
-          f.tmHits = f.listRows;
-          f.segmentInfo = f.listRows;
-          f.readSegment = true;
-          f.writeSegment = true;
-          f.rowChanged = true;
-          f.docStats = !!(p && p.statusBar && document.querySelector(p.statusBar));
-          f.confirm = !!deps.pageConfirmInput();
-          f.reject = f.confirm;
-          f.concordance = !!(window.WebTrans && WebTrans.Core);
-          try {
-            var core = deps.termCore();
-            f.terms = !!(core && core.lastUsedTBGuid);
-            f.termEdit = f.terms;
-            f.termQuickAdd = !!core;
-          } catch (e) {}
-          try {
-            var fe = deps.pageFilterInput('source');
-            var fs = (fe && window.angular) ? angular.element(fe).scope() : null;
-            f.filter = !!(fs && fs.ctrl
-              && typeof fs.ctrl.filterForSourceOrTarget === 'function');
-          } catch (e) {}
-        } else if (kind === 'new') {
+        if (kind === 'new') {
           f.rowChanged = true;
           f.docStats = true;
           f.version = deps.version();
@@ -97,33 +71,15 @@
       } catch (e) {
         reasons.error = String(e.message || e);
       }
-      if (!f.listRows) {
-        reasons.listRows = (kind === 'new')
-          ? '新版编辑器：段列表尚未渲染（等待文档网格）'
-          : '需要旧版编辑器（段列表）';
-      }
-      if (!f.tmHits) {
-        reasons.tmHits = (kind === 'new')
-          ? '新版编辑器：文档 API 尚未就绪'
-          : '需要旧版编辑器（TM/TB 命中）';
-      }
-      if (!f.segmentInfo) {
-        reasons.segmentInfo = (kind === 'new')
-          ? '新版编辑器：注释接口尚未就绪'
-          : '需要旧版编辑器（段信息）';
-      }
-      if (!f.terms) reasons.terms = '需要旧版编辑器与已加载术语库';
-      if (!f.termEdit) reasons.termEdit = '需要旧版编辑器或新版文档项目（术语编辑）';
-      if (!f.filter) {
-        reasons.filter = (kind === 'new')
-          ? '新版编辑器：过滤接口尚未就绪'
-          : '需要旧版编辑器的原生过滤面板';
-      }
-      if (!f.concordance) reasons.concordance = '需要旧版编辑器或新版文档 API（语词检索）';
-      if (!f.findReplace && deps.detect() === 'new') {
-        reasons.findReplace = '需要新版编辑器（原生查找替换）';
-      }
-      if (!f.confirm) reasons.confirm = '需要旧版编辑器（原生确认）';
+      if (!f.listRows) reasons.listRows = '新版编辑器：段列表尚未渲染（等待文档网格）';
+      if (!f.tmHits) reasons.tmHits = '新版编辑器：文档 API 尚未就绪';
+      if (!f.segmentInfo) reasons.segmentInfo = '新版编辑器：注释接口尚未就绪';
+      if (!f.terms) reasons.terms = '新版编辑器：术语库尚未就绪';
+      if (!f.termEdit) reasons.termEdit = '新版编辑器：文档项目尚未就绪';
+      if (!f.filter) reasons.filter = '新版编辑器：过滤接口尚未就绪';
+      if (!f.concordance) reasons.concordance = '新版编辑器：文档 API 尚未就绪（语词检索）';
+      if (!f.findReplace) reasons.findReplace = '需要新版编辑器（原生查找替换）';
+      if (!f.confirm) reasons.confirm = '新版编辑器：确认接口尚未就绪';
       if (!f.readSegment) reasons.readSegment = '当前段编辑器尚未就绪';
       return { ok: !!kind, editor: kind, features: f, reasons: reasons,
                fingerprint: pageFingerprint() };
@@ -140,20 +96,7 @@
       var markers = { version: p.version };
       var missing = [];
       try {
-        if (kind === 'old') {
-          var grid = deps.pageGridEl();
-          var ctrl = deps.oldGridCtrl();
-          var gcm = ctrl && ctrl.gridContentManager;
-          markers.grid = !!grid;
-          markers.gridContentManager = !!gcm;
-          markers.editorRows = deps.pageEditorRows().length;
-          markers.statusBar = !!document.querySelector(p.statusBar);
-          markers.filterPane = !!deps.pageFilterInput('source');
-          markers.confirm = !!deps.pageConfirmInput();
-          markers.cachedRows = gcm ? deps.oldCachedRows(ctrl).length : 0;
-          if (!markers.grid) missing.push('grid');
-          if (!markers.gridContentManager) missing.push('gridContentManager');
-        } else if (kind === 'new') {
+        if (kind === 'new') {
           var pms = deps.pagePmList();
           markers.proseMirror = pms.length;
           markers.reactFiber = 0;

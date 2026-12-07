@@ -102,6 +102,8 @@ async function assertUpdateOverlay(equal, visible) {
   checking();
   finishCheck({ ...release, notes: '' });
   await reopened;
+  progress({ synthetic: true, phase: 'download', percent: 85 });
+  expect(foundTitle, installerDetail, versionRow, actions);
   finishDownload({ synthetic: true, ok: true });
   await pendingDownload;
   expect(foundTitle, installerDetail, versionRow, actions);
@@ -116,8 +118,15 @@ async function assertUpdateOverlay(equal, visible) {
   equal(visible(progressBox), false, 'no progress remains after switching to browser');
   equal(download.textContent, '重试下载', 'download failure leaves a retry action');
 
+  const successfulDownload = download.onclick();
+  finishDownload({ synthetic: true, ok: true });
+  await successfulDownload;
+  progress({ synthetic: true, phase: 'download', percent: 90 });
+  equal(select('#updateProgressPct').textContent, '100%', 'late progress cannot replace completion');
+  equal(select('#updateProgressText').textContent, '正在启动安装程序…', 'completed progress stays in install state');
+
   const browserCheck = runUpdateCheck(true);
-  finishCheck({ ...release, installer: null, notes: '' });
+  finishCheck({ ...release, installer: { url: release.installer.url }, notes: '' });
   await browserCheck;
   expect(foundTitle, '将通过系统浏览器打开 GitHub Release 页面。', versionRow, actions);
   equal(download.textContent, '打开下载页', 'browser-only action');
@@ -126,6 +135,16 @@ async function assertUpdateOverlay(equal, visible) {
   equal(opened, release.url, 'browser-only action opens the release page');
   equal(request, null, 'browser-only action does not start a download');
   equal(visible(progressBox), false, 'browser-only action never shows progress');
+
+  window.serapiHost.downloadUpdate = undefined;
+  const unavailableCheck = runUpdateCheck(true);
+  finishCheck({ ...release, notes: '' });
+  await unavailableCheck;
+  expect(foundTitle, '暂无可用的下载方式。', versionRow, actions);
+  equal(visible('#updateDownload'), false, 'no action when the required host method is missing');
+  opened = null;
+  await download.onclick();
+  equal(opened, null, 'unavailable installer action does not open a browser');
 }
 
 const exercise = '(' + assertUpdateOverlay.toString() + ')';

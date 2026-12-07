@@ -1,0 +1,21 @@
+// TTL/LRU cache primitive for document row windows.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+let clock = 0;
+const context = { window: {}, console, Map, String, Number, Math };
+vm.createContext(context);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'cache-core.js'), 'utf8'), context);
+const C = context.window.SerapiCacheCore.createTtlCache({ max: 2, ttl: 100, now: () => clock });
+C.set('a', 1);
+C.set('b', 2);
+assert.strictEqual(C.get('a'), 1);
+C.set('c', 3);
+assert.strictEqual(C.peek('a'), null, 'LRU evicts oldest');
+assert.strictEqual(C.peek('b'), 2);
+clock = 150;
+assert.strictEqual(C.get('b'), null, 'TTL expires');
+assert.strictEqual(C.get('c'), null);
+assert.strictEqual(C.size(), 0);
+console.log('CACHE_CORE_TEST: PASS');

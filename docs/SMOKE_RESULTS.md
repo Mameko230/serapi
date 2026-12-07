@@ -63,8 +63,8 @@
 | E170 QA 页面返回后语词检索 | ◐ 已加隐藏 Engine 时恢复文档路由 + concordance 等待；真实 QA 路由待验 |
 | E171 F9 后方向键 | ◐ `codeRows` 改为按规范化 run 行数生成，新增行数回归；真实长段/折行待验 |
 | E172 切换文档跳转 | ◐ bridge 允许显式目标探测 stale 100-row total，工作区不再用旧 total 拒绝；真实切文档待验 |
-| E173 TM/TB 插入方式 | ◐ 设置项、持久化、覆盖整段路径和片段例外已接入；真实 TM/TB/语词检索待验 |
-| E174 精确语词检索 | ◐ Ctrl+Shift+K / 精确按钮 / 引号短语和字面过滤已接入；真实 TM 待验 |
+| E173 TM 插入方式 | ◐ 仅 TM 读取整句模式；TB 固定光标/选区；设置文案已更新；真机待验 |
+| E174 精确语词检索 | 已移除；入口和快捷键文案删除，保留普通 Ctrl+K |
 | E175 英文字体与引号 | ◐ 脚本切分和 `.font-latin` 已接入；真实字体/混排待验 |
 | E176 引号配对 | ◐ 段内配对、空心边界 amber、QA 找另一头已接入；真实长引用待验 |
 | E177 同文档 TM 跳转 | ◐ 同文档检测、文本匹配、左栏对比/恢复已接入；真实 TM 字段待验 |
@@ -77,6 +77,27 @@
 | E184 TB/TM 插入隔离 | ◐ TB 固定 caret/selection，TM 才读整句模式；真机待验 |
 | E185 正常引号无底色 | ◐ quote-pair 透明；未配对 amber 保留；真机待验 |
 | E186 Tag 写回 canonical | ◐ flat tag hydrate 已接入；待真机确认第 5 段不再出现 `.rxt` |
+| E188 精确检索入口移除 | ◐ 精确按钮/Ctrl+Shift+K 文案已删；普通 Ctrl+K 待真机 |
+| E189 标点/粘贴/NBSP | ◐ fixture `/`、`／`、NBSP 分类和粘贴刷新通过；真机待验 |
+| E190 全屏 overlay | ◐ fixture resize 后 overlay left/width 跟随 target gap；真机待验 |
+| E191 TM 详情 Tag | ◐ fixture tag token 渲染出 pill；真机待验 |
+| E192 TM 刷新稳定 | ◐ fixture 选中第 2 条后 force 刷新仍选中，首节点复用；真机待验 |
+| E193 TM Tag 插入 | ◐ fixture/真实段映射 dropped=0，target Tag 保留；真机待验 |
+| E194 bridge Tag attributes | ◐ tokens 保留 raw attributes，tagKind 不再固定 empty；真机待验 |
+| E195 译文 Tag 居中 | ◐ `vertical-align: middle`，fixture 中心偏差 0；真机待验 |
+| E196 QA Tag 行定位 | ◐ lint 按行统计 Tag 并输出 side/line；test_lint 覆盖；真机待验 |
+| E197 切换文档性能 | ◐ 任务/行缓存、bridge-ready、preloaded、两阶段渲染已接；真机待验 |
+| E198 设置 TM-only | ◐ 标题/说明已改；真机待验 |
+| E199 分界线同步译文列 | ◐ updateSplitHandle 已接 sync；真机待验 |
+| E200 段列表高亮稳定 | ◐ 去掉 ambient 二次扫描/重复 renderEditor/不可见块重绘；真机待验 |
+| E201 慢网确认 pending | ◐ bridge 约16s + pending + watchdog 守卫；真机待验 |
+| E202 F9 分行/重复 Tag | ◐ 忽略行尾 BR + name/display 去重；真机待验 |
+| E203 空译文退格字号 | ◐ 行首 preventDefault + target 字体 fallback；真机待验 |
+| E204 F9 写回 Tag identity | ◐ sourceTagFor name/display 回退 canonical symbol；真机待验 |
+| E205 已坏 .rxt 修复显示 | ✅ dev 第4段 pills 恢复为 `${Playername}` / `(item#1)`；写回待真机 |
+| E206 Tag canonical QA | ✅ dev 第4段 QA tags 0；lint canonical 守卫通过 |
+| E207 选区 Tag/删除光标 | ◐ pill 选中态 dev 2/2；删除光标真机待验 |
+| E208 data-tag-id/写回验真 | ◐ registry/DOM 边界/targetSymbols 对照已接；真机待验 |
 | E133 20%/0% 筛选与圆角 | ◐ 已加筛选 z-index、muted 按钮、编辑器 clip-path/squircle；待真机确认 |
 | E135 玻璃性能 | ◐ 已移除常驻/阅读层 backdrop-filter；待 0%/20% 光标实测 |
 | E136 TM/TB 详情展开 | ◐ 已加 max-height/滚动/展开按钮/底部留白；待真机确认 |
@@ -213,7 +234,7 @@
 
 - 未在安装包上逐项重跑 N1–N29；打包版只验证启动、页面桥接和测试文档加载。
 - 安装器静默安装在当前 Windows 环境受 UAC/安装器启动问题影响，未完成干净环境安装验证；便携版已启动验证。
-- 旧版编辑器 O1–O4 未在本轮重跑。
+- 旧版编辑器已退役（E213），O1–O4 不再适用。
 
 ## 2026-11-27 · 新版编辑器 · 1.2.1
 
@@ -236,7 +257,7 @@
 
 - 未在安装包上逐项重跑 N1–N29；打包版只验证启动、页面桥接和测试文档加载。
 - 安装器静默安装在当前 Windows 环境受 UAC/安装器启动问题影响，未完成干净环境安装验证；便携版已启动验证。
-- 旧版编辑器 O1–O4 未在本轮重跑。
+- 旧版编辑器已退役（E213），O1–O4 不再适用。
 
 ## 2026-11-27 · 新版编辑器 · 1.2.0 修复轮
 

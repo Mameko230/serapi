@@ -1,0 +1,21 @@
+// Generation gate: stale async work cannot commit after a newer request.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const context = { window: {}, console, Map, String };
+vm.createContext(context);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'async-core.js'), 'utf8'), context);
+const gate = context.window.SerapiAsyncCore.createGate();
+const first = gate.begin('qa');
+const second = gate.begin('qa');
+assert.strictEqual(gate.isCurrent('qa', first), false, 'older request is stale');
+assert.strictEqual(gate.isCurrent('qa', second), true, 'newest request is current');
+assert.strictEqual(gate.finish('qa', first), false, 'stale finish does not clear newest');
+assert.strictEqual(gate.isCurrent('qa', second), true);
+assert.strictEqual(gate.finish('qa', second), true);
+assert.strictEqual(gate.isCurrent('qa', second), false);
+gate.begin('hits');
+gate.cancelAll();
+assert.strictEqual(gate.activeKey('hits'), false);
+console.log('ASYNC_CORE_TEST: PASS');

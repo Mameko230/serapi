@@ -2,43 +2,17 @@
 (function () {
   if (window.__mdPageApi) return;
   function create(deps) {
-    function readSource(rowIdx) {
-      var kind = deps.detect();
-      try {
-        if (kind === 'old') {
-          var p = deps.page();
-          var rowEls = deps.pageEditorRows();
-          var tr = rowEls[Math.max(1, rowIdx || 1) - 1];
-          var td = tr && tr.querySelector((p && p.originalCell) || 'td.original-segment-grid');
-          var root = td && td.querySelector((p && p.contentRoot) || '.content-container');
-          if (!root) return { ok: false, err: '原文格未找到（行未渲染？）' };
-          return { ok: true, tokens: deps.oldExtractTokens(root, null) };
-        }
-        return { ok: false, err: 'readSource 仅旧版支持' };
-      } catch (e) { return { ok: false, err: 'readSource ERR ' + e.message }; }
+    function readSource() {
+      return { ok: false, err: '新版编辑器请使用 readSegment.srcTokens' };
     }
 
     // 诊断：返回编辑器内部状态（往返测试排障用）
     function debugState() {
       var kind = deps.detect();
       try {
-        if (kind === 'old') {
-          var ed = deps.oldActiveEditor();
-          if (!ed) return { kind: kind, hasEd: false };
-          return {
-            kind: kind, hasEd: true,
-            str: ed.getText ? ed.getText(true) : null,
-            len: ed.getContentLength ? ed.getContentLength() : null,
-            cursor: ed.getCursorPosition ? ed.getCursorPosition() : null,
-            readOnly: !!(ed.settings && ed.settings.isReadOnly),
-          }
-        }
-        if (kind === 'new') {
-          var v = deps.activeView() || deps.anyView();
-          if (!v) return { kind: kind, hasEd: false };
-          return { kind: kind, hasEd: true, str: v.state.doc.toString(), rowId: v.state.doc.attrs.rowId };
-        }
-        return { kind: kind };
+        var v = deps.activeView() || deps.anyView();
+        if (!v) return { kind: kind, hasEd: false };
+        return { kind: kind, hasEd: true, str: v.state.doc.toString(), rowId: v.state.doc.attrs.rowId };
       } catch (e) { return { kind: kind, err: e.message }; }
     }
 

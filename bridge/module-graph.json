@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "name": "core",
+      "modules": [
+        "i18n.js",
+        "api_client.js",
+        "editor_state.js",
+        "editor_detect.js",
+        "row_status.js",
+        "symbols.js",
+        "tag_identity.js",
+        "comments.js"
+      ]
+    },
+    {
+      "name": "domain",
+      "modules": [
+        "segment_info.js",
+        "concordance_api.js",
+        "row_ops.js",
+        "tm_hits.js",
+        "segment_api.js",
+        "segment_view.js",
+        "capabilities.js"
+      ]
+    },
+    {
+      "name": "rows-and-api",
+      "modules": [
+        "new_rows.js",
+        "row_focus.js",
+        "page_info.js",
+        "page_api.js",
+        "tags_api.js",
+        "terms_add.js",
+        "filter_workflow.js",
+        "new_rows_dom.js",
+        "page_helpers.js",
+        "rows_runtime.js",
+        "hits.js",
+        "hits_api.js",
+        "lint.js",
+        "rows_store.js",
+        "rows_api.js",
+        "filter_api.js",
+        "legacy_api.js",
+        "terms_model.js",
+        "terms_api.js",
+        "preview_context.js",
+        "row_fetch.js",
+        "task_list_api.js"
+      ]
+    },
+    {
+      "name": "entry",
+      "modules": [
+        "bridge.js"
+      ]
+    }
+  ],
+  "requires": {
+    "tag_identity.js": [],
+    "segment_view.js": [
+      "tag_identity.js"
+    ],
+    "segment_api.js": [
+      "symbols.js"
+    ],
+    "row_ops.js": [
+      "symbols.js"
+    ],
+    "hits.js": [
+      "symbols.js"
+    ],
+    "rows_api.js": [
+      "rows_store.js"
+    ],
+    "bridge.js": [
+      "i18n.js",
+      "api_client.js",
+      "editor_state.js",
+      "editor_detect.js",
+      "row_status.js",
+      "symbols.js",
+      "tag_identity.js",
+      "comments.js",
+      "segment_info.js",
+      "concordance_api.js",
+      "row_ops.js",
+      "tm_hits.js",
+      "segment_api.js",
+      "segment_view.js",
+      "capabilities.js",
+      "new_rows.js",
+      "row_focus.js",
+      "page_info.js",
+      "page_api.js",
+      "tags_api.js",
+      "terms_add.js",
+      "filter_workflow.js",
+      "new_rows_dom.js",
+      "page_helpers.js",
+      "rows_runtime.js",
+      "hits.js",
+      "hits_api.js",
+      "lint.js",
+      "rows_store.js",
+      "rows_api.js",
+      "filter_api.js",
+      "legacy_api.js",
+      "terms_model.js",
+      "terms_api.js",
+      "preview_context.js",
+      "row_fetch.js",
+      "task_list_api.js"
+    ],
+    "hits_api.js": [
+      "hits.js"
+    ]
+  },
+  "exports": {
+    "comments.js": "__mdComments",
+    "tag_identity.js": "__mdTagIdentity"
+  }
+}

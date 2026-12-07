@@ -103,6 +103,9 @@ def main():
         assert api in allowlist, f"过滤 API 未加入 allowlist：{api}"
 
     # 工作区必须用原生状态 filter + 命中段号驱动，不能退回局部过滤/旧 reload 策略。
+    filter_view = read("electron/workspace/filter-view.js")
+    assert "statusFallback" in filter_view and "回退全文扫描" in filter_view, \
+        "filter-view.js 必须保留显式扫描回退标注"
     for token in (
         "SerapiFullFilter", "filterRunState", "function loadFullStatusIndex",
         "function loadFullTextCorpus", "scanRows", "rowStatuses",
@@ -111,7 +114,6 @@ def main():
         "function clearAppliedFilter", "正在读取全文", "aria-busy",
         "requestNativeStatusFilter", "loadStatusFilterHits", '"filterState"',
         "filterNativeStatusHits", "function clearNativeStatusFilter",
-        "statusFallback", "回退全文扫描",
     ):
         assert token in app, f"app.js 缺少全文过滤接线：{token}"
     for gone in (

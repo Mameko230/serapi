@@ -204,29 +204,6 @@
           }).catch(function (e) { deps.fail('term-context', req, e.message || e); });
           return { ok: true };
         }
-        if (kind !== 'old') return deps.fail('term-context', req, '添加术语仅旧版支持');
-        var core = deps.termCore();
-        var prj = deps.termProjectGuid(core);
-        deps.post('TranslationService/ListServerProjectTBs', {
-          projectGuid: prj, targetLanguage: core.targetLangCode,
-        }).then(function (r) {
-          var b = r.body || {};
-          if (b.SessionExpired) throw new Error('会话过期，请重新登录 memoQ');
-          if (r.status !== 200 || b.Success === false) {
-            throw new Error(b.ErrorDetails || b.ErrorMessage || ('HTTP ' + r.status));
-          }
-          var raw = Array.isArray(b) ? b : (Array.isArray(b.Value) ? b.Value : []);
-          var items = raw.map(function (f) {
-            return { guid: String(f.TBGuid || ''), name: String(f.TBName || f.TBGuid || ''),
-                     primary: !!f.IsPrimary };
-          }).filter(function (f) { return !!f.guid; });
-          var selected = String(core.lastUsedTBGuid || '');
-          if (!selected) {
-            var primary = items.filter(function (f) { return f.primary; })[0];
-            selected = primary ? primary.guid : (items.length ? items[0].guid : '');
-          }
-          deps.push('term-context', { req: req, items: items, selected: selected });
-        }).catch(function (e) { deps.fail('term-context', req, e.message || e); });
       } catch (e) { deps.fail('term-context', req, e.message || e); }
       return { ok: true };
     }
@@ -265,8 +242,8 @@
       }
       try {
         var kind = deps.detectEditor();
-        if (kind !== 'old' && kind !== 'new') {
-          return deps.fail('term-detail', req, '术语详情仅新版/旧版支持');
+        if (kind !== 'new') {
+          return deps.fail('term-detail', req, '新版编辑器尚未就绪');
         }
         var isNew = kind === 'new';
         var legacyTermEdit = !!(window.__md && window.__md.__legacyTermEdit);
@@ -453,7 +430,7 @@
       }
       try {
         var kind = deps.detectEditor();
-        if (kind !== 'old' && kind !== 'new') {
+        if (kind !== 'new') {
           return deps.fail('term-edit-result', req, '编辑术语仅新版/旧版支持');
         }
         var isNew = kind === 'new';
@@ -581,8 +558,8 @@
       }
       try {
         var kind = deps.detectEditor();
-        if (kind !== 'old' && kind !== 'new') {
-          return deps.fail('term-quick-err', req, '快速添加术语仅新版/旧版支持');
+        if (kind !== 'new') {
+          return deps.fail('term-quick-err', req, '新版编辑器尚未就绪');
         }
         if (kind === 'new' && !window.__md.__legacyTermQuickAdd && deps.docBase
             && !String(params.tbGuid || '').trim()) {

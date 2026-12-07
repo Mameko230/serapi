@@ -292,7 +292,8 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
   assert.strictEqual(hitTag.name, 'mq:rxt');
   assert.strictEqual(hitTag.display, '1');
   assert.strictEqual(hitTag.tagType, 'inline-closed');
-  assert.strictEqual(hitTag.tagKind, 'empty');
+  assert.strictEqual(hitTag.tagKind, undefined);
+  assert.ok(Array.isArray(hitTag.attrs.attributes) && hitTag.attrs.attributes.length > 0);
 
   // 4) HTTP 失败：推 tm-err，不推空命中。
   state.entries = [];

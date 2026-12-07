@@ -7,10 +7,10 @@ const vm = require('vm');
 
 const context = { window: {}, console, Promise, XMLHttpRequest: function () {} };
 vm.createContext(context);
-for (const file of ['segment_view.js', 'segment_api.js']) {
+for (const file of ['tag_identity.js', 'segment_view.js', 'segment_api.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'bridge', file), 'utf8'), context);
 }
-const viewApi = context.window.__mdSegmentView.create({});
+const viewApi = context.window.__mdSegmentView.create({ tagIdentity: context.window.__mdTagIdentity });
 assert(viewApi && typeof viewApi.newWriteSegment === 'function');
 
 const createdTags = [];
@@ -91,5 +91,20 @@ const flatRxtSymbols = viewApi.newTokenSymbols(
 );
 assert.deepStrictEqual(JSON.parse(JSON.stringify(flatRxtSymbols)), [rawRxt],
   'flat source-tag tokens reuse the canonical source symbol');
+
+// F9 can carry a hydrated source token whose `raw` is not byte-identical to
+// the cached source symbol (extra fields/NumID order). Name+display must still
+// recover the canonical symbol instead of writing a bare .rxt.
+const hydratedF9Token = {
+  t: 'tag', name: 'mq:rxt', display: { text: '${x}' },
+  attrs: {
+    name: 'mq:rxt', type: 'inline-closed', displayText: '${x}',
+    attributes: rawRxt.attributes,
+  },
+  raw: { ...rawRxt, output: '99', extraCacheField: 'diff' },
+};
+const f9Symbols = viewApi.newTokenSymbols([hydratedF9Token], null, [rawRxt]);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(f9Symbols)), [rawRxt],
+  'F9 hydrated tag falls back to canonical source symbol by name/display');
 
 console.log('NEWLINE_WRITE_ATTRS_TEST: PASS');

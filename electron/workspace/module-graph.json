@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "name": "base",
+      "modules": [
+        "autoreplace.js",
+        "filter-query.js",
+        "full-filter.js",
+        "run-lines.js"
+      ]
+    },
+    {
+      "name": "core",
+      "modules": [
+        "async-core.js",
+        "store-core.js",
+        "tag-core.js",
+        "row-core.js",
+        "editor-dom-core.js",
+        "persistence-core.js",
+        "cache-core.js",
+        "error-core.js",
+        "clipboard-core.js",
+        "hits-core.js",
+        "hits-view.js",
+        "filter-view.js",
+        "qa-view.js",
+        "qa-focus.js",
+        "term-editor.js",
+        "term-highlight.js",
+        "similar-view.js",
+        "settings-view.js",
+        "confirm-dialog.js",
+        "editor-insert.js",
+        "f9-insert.js",
+        "hit-insert.js",
+        "editor-input.js"
+      ]
+    },
+    {
+      "name": "domain",
+      "modules": [
+        "tag-profile.js",
+        "similar-patterns.js",
+        "similar.js"
+      ]
+    },
+    {
+      "name": "app",
+      "modules": [
+        "app.js"
+      ]
+    }
+  ],
+  "requires": {
+    "clipboard-core.js": [],
+    "app.js": [
+      "autoreplace.js",
+      "filter-query.js",
+      "full-filter.js",
+      "run-lines.js",
+      "async-core.js",
+      "store-core.js",
+      "tag-core.js",
+      "row-core.js",
+      "editor-dom-core.js",
+      "persistence-core.js",
+      "cache-core.js",
+      "error-core.js",
+      "clipboard-core.js",
+      "hits-core.js",
+      "hits-view.js",
+      "filter-view.js",
+      "qa-view.js",
+      "qa-focus.js",
+      "term-editor.js",
+      "term-highlight.js",
+      "similar-view.js",
+      "settings-view.js",
+      "confirm-dialog.js",
+      "editor-insert.js",
+      "f9-insert.js",
+      "hit-insert.js",
+      "editor-input.js",
+      "tag-profile.js",
+      "similar-patterns.js",
+      "similar.js"
+    ],
+    "hits-core.js": [
+      "tag-core.js"
+    ],
+    "hits-view.js": [
+      "hits-core.js"
+    ],
+    "filter-view.js": [
+      "store-core.js"
+    ],
+    "qa-view.js": [
+      "store-core.js"
+    ],
+    "qa-focus.js": [
+      "store-core.js"
+    ],
+    "term-editor.js": [
+      "store-core.js"
+    ],
+    "term-highlight.js": [
+      "store-core.js"
+    ],
+    "similar-view.js": [
+      "store-core.js"
+    ],
+    "settings-view.js": [
+      "store-core.js"
+    ],
+    "confirm-dialog.js": [],
+    "editor-insert.js": [
+      "store-core.js"
+    ],
+    "f9-insert.js": [
+      "tag-core.js",
+      "editor-dom-core.js"
+    ],
+    "hit-insert.js": [
+      "hits-core.js",
+      "editor-insert.js"
+    ],
+    "editor-input.js": [
+      "editor-dom-core.js",
+      "tag-core.js"
+    ]
+  }
+}

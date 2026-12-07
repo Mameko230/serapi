@@ -45,8 +45,9 @@ const tagged = R.entry({ id: 0, source: { symbols: [color, amount] }, target: { 
 assert.strictEqual(tagged.srcRuns[1].token.display, '{coins}');
 assert.deepStrictEqual(tagged.srcRuns[1].token.raw, amount);
 assert.deepStrictEqual(tagged.tgtRuns[0].token.raw, color);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'bridge', 'tag_identity.js'), 'utf8'), c);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'bridge', 'segment_view.js'), 'utf8'), c);
-const view = c.__mdSegmentView.create({});
+const view = c.__mdSegmentView.create({ tagIdentity: c.__mdTagIdentity });
 const symbols = view.newTokenSymbols([tagged.srcRuns[1].token, tagged.tgtRuns[0].token], null, [color, amount]);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(symbols)), [amount, color],
   'same-name placeholders must retain their own attrs when saved in the new order');

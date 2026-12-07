@@ -6,11 +6,20 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BRIDGE = ROOT / "bridge" / "bridge.js"
-BRIDGE_MAX_LINES = 835
+APP = ROOT / "electron" / "workspace" / "app.js"
+WORKSPACE_CONTRACT = ROOT / "electron" / "tests" / "workspace-contract.js"
+BRIDGE_MAX_LINES = 650
+APP_MAX_LINES = 14500
+WORKSPACE_CONTRACT_MAX_LINES = 1200
 
 text = BRIDGE.read_text(encoding="utf-8")
 lines = len(text.splitlines())
 assert lines <= BRIDGE_MAX_LINES, f"bridge.js {lines} lines exceeds {BRIDGE_MAX_LINES}"
+app_lines = len(APP.read_text(encoding="utf-8").splitlines())
+assert app_lines <= APP_MAX_LINES, f"app.js {app_lines} lines exceeds {APP_MAX_LINES}"
+contract_lines = len(WORKSPACE_CONTRACT.read_text(encoding="utf-8").splitlines())
+assert contract_lines <= WORKSPACE_CONTRACT_MAX_LINES, (
+    f"workspace-contract.js {contract_lines} lines exceeds {WORKSPACE_CONTRACT_MAX_LINES}")
 raw_fetch = len(re.findall(r"(?<!\.)\bfetch\(", text))
 assert raw_fetch <= 4, f"bridge.js has {raw_fetch} raw fetch calls; use api_client.js"
 assert "fetch(base" not in text and "fetch(packed.base" not in text
@@ -20,4 +29,4 @@ for name in manifest.get("scripts") or []:
     assert (ROOT / "bridge" / name).exists(), name
 assert (ROOT / "bridge" / "page_rules.json").exists()
 assert not (ROOT / "app").exists(), "PyQt6 app/ must be archived"
-print("ARCH_LIMITS_TEST: PASS", lines, len(manifest.get("scripts") or []))
+print("ARCH_LIMITS_TEST: PASS", lines, len(manifest.get("scripts") or []), app_lines, contract_lines)

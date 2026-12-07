@@ -1,4 +1,4 @@
-# Serapi 交接文件（2.2.2 主线）
+# Serapi 交接文件（2.2.3 主线）
 
 > 给新工作区/新会话用。**不要**把真实 memoQ URL、项目/文档/术语库 GUID、用户名、原文/译文、抓包样例写进本文件、提交、Issue 或 fixture。
 >
@@ -7,12 +7,20 @@
 ## 身份与状态
 
 - 项目：**Serapi**，GitHub 仓库 `Mameko230/serapi`（public）
-- 当前版本：`2.2.2`，单一来源 `serapi_shared/version.py` 的 `APP_VERSION`
+- 当前版本：`2.2.3`，单一来源 `serapi_shared/version.py` 的 `APP_VERSION`
 - 未发版变更账本：[docs/UNRELEASED.md](docs/UNRELEASED.md)（贡献者必填；CHANGELOG 只收已发版）
-- 最新 Release/tag：`v2.2.2`（Windows Setup-only）
-- 当前 `main`：2.2.2 Setup-only、脚本感知字体、段内引号配对、精确语词检索、TM 插入方式（以 `git log -1` 为准）
+- 最新 Release/tag：`v2.2.3`（Windows Setup-only）
+- 当前 `main`：2.2.3 Setup-only、跨行选择 B、标点长尾覆盖、TM 右栏稳定刷新、Tag canonical 写回（以 `git log -1` 为准）
 - 技术栈：Electron 45 宿主 + 本地 workspace + memoQ Engine BrowserView + Python stdio sidecar
 - PyQt6 / 1.x 源码：已归档到 `archive/1.x-pyqt` 分支和 `archive-1.x-pyqt-2026-12-01` tag；main 不再包含 `app/`。
+
+## 2026-12-07 2.2.3 当前状态
+
+- Release/tag：`v2.2.3`（Windows Setup-only，latest）。
+- Setup：`Serapi-Setup-2.2.3.exe`，`130,793,413 bytes`，SHA256 `9FEB69D8319044D8DD59AFBA51C6FB0FEB31C94C16201720BDFB5EB6A69784F4`。
+- Release：<https://github.com/Mameko230/serapi/releases/tag/v2.2.3>；body 保留机器可读 `installer:` 行。
+- 本版包含：跨行选择 B、标点长尾覆盖/NBSP/粘贴刷新、全屏 overlay 同步、TM 详情 Tag、TM 插入 Tag 映射、bridge canonical Tag attributes、TM 右栏稳定刷新、QA Tag 行定位、F9 修复、TB/TM 插入隔离、精确检索移除。
+- 真机待验：E189–E196；本 patch 未覆盖全部 N1–N29。
 
 ## 2026-12-04 2.2.2 当前状态
 
@@ -203,6 +211,6 @@ npm test
 4. `electron/workspace/app.js` / `index.html` / `styles.css`
 5. `bridge/rows_api.js`、`bridge/segment_api.js`、`bridge/row_ops.js`
 6. `electron/sidecar.py`、`serapi_shared/version.py`
-7. `docs/RELEASE_2.0.4.md`、`docs/SMOKE_RESULTS.md`、`docs/BUGS.md`
+7. `docs/archive/releases/RELEASE_2.0.4.md`、`docs/SMOKE_RESULTS.md`、`docs/BUGS.md`
 
 本文件不要整篇塞进上下文；按索引取节。

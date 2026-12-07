@@ -1,126 +1,389 @@
 # 未发版变更
 
-> 基线：`v2.2.2` / `b8dbc78`
-> 最后更新：2026-12-06
+> 基线：`v2.2.3` / `0e1727e`
+> 最后更新：2026-12-07
 > 维护规则：**每个合入 `main` 的功能或修复，作者在同一个 PR 里加一条**。`CHANGELOG.md` 和 `docs/RELEASE_$ver.md` 只在发版时由 release manager 从本文件整理，不在这里写发布历史。
 
 ## 待发版摘要
 
-- 同一文档的 TM 命中显示“跳转”；跳转后左栏保留原段/跳转段对比，可一键恢复原左栏。
-- 上下方向键跳过 source-only scaffold 行，减少切行/切段误跳。
-- 术语详情优先复用命中里的 TB detail；新版详情改走文档 REST，避免旧 QTermService 的 HTTP 401。
-- 上下键跨行/跨段保留光标横向位置，不再跳到行头/行尾。
-- 标点/引号/术语高亮统一调度并做 range/overlay diff，避免 TB、QA 先后到达时重复刷新。
 - 手动检查更新时，只有发现新版本才显示版本对比和更新操作，启动应用内下载后才显示进度。
+- 切换文档：任务/行窗口缓存、bridge-ready 事件、preloaded 透传、两阶段渲染。
+- 设置文案：TM 插入方式（TB 始终光标/选区插入）。
+- 分界线拖动同步 target overlay。
+- 段列表移动时减少高亮二次绘制。
+- 慢网确认保持 pending，避免“确认未生效”与状态跳动。
+- F9 忽略行尾 caret-helper BR，并按可见 Tag 去重。
+- 空译文首行退格保持 target 字号/结构；F9 写回复用 canonical source Tag symbol；已写坏的 `.rxt` 目标 Tag 按源 Tag 修复显示。
+- Tag canonical schema + 单一 QA 身份；跨行选区 Tag 显式高亮；删除选区后光标保留在起点。
+- Tag DOM 改 data-tag-id registry；统一 DOM 结构边界；写回后 Tag canonical key 验真。
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
-| 待发版 | fix | 手动检查更新弹窗按状态显示，不残留旧内容 | dfbe379 | guanwei-xd | `tests/test_update_overlay.js`；E24 待验 |
-| 待发版 | feat | 同一文档 TM 命中跳转与左栏对比 | 702cf19 | lead | E177 待验 |
-| 待发版 | fix | 上下键跳过 source-only 行 | 702cf19 | lead | E178 待验 |
-| 待发版 | fix | 术语详情复用命中 detail / 新版 REST 回退 | 77be699 | lead | E179 待验 |
-| 待发版 | fix | 上下键跨行保留横向位置 | 77be699 | lead | E180 待验 |
-| 待发版 | fix | 带 Tag 的行按 line-height 分组视觉行 | add048e | lead | E180 待验 |
-| 待发版 | perf | 高亮统一调度与 diff | 77be699 | lead | E181 待验 |
-| 待发版 | fix | 段详情加载前不重复绘制高亮 | 334cf6a | lead | E181 待验 |
-| 待发版 | fix | F9 插入 Tag 后光标停在 Tag 后面 | 9e765dc | lead | E182 待验 |
-| 待发版 | fix | TM 详情原文固定为选中命中 | 329ba97 | lead | E183 待验 |
-| 待发版 | fix | TB 插入不受 TM 整句模式影响 | d255a20 | lead | E184 待验 |
-| 待发版 | fix | 正常配对引号不再显示底色 | 待提交 | lead | E185 待验 |
-| 待发版 | fix | Tag 写回前补齐 canonical source symbol | 待提交 | lead | E186 待验 |
+| 待发版 | fix | 手动检查更新弹窗按状态显示，不残留旧内容 | #23 | guanwei-xd | `tests/test_update_overlay.js`；E246 待验 |
+| 待发版 | perf | 切换文档缓存/事件驱动/两阶段渲染 | 待提交 | lead | E197 待验 |
+| 待发版 | fix | 设置改为“TM 插入方式”，明确 TB 始终光标插入 | 待提交 | lead | E198 待验 |
+| 待发版 | fix | 拖动分界线同步 target overlay | 待提交 | lead | E199 待验 |
+| 待发版 | fix | 段列表移动时减少高亮二次绘制 | 待提交 | lead | E200 待验 |
+| 待发版 | fix | 慢网确认保持 pending，避免确认未生效/状态跳动 | 待提交 | lead | E201 待验 |
+| 待发版 | fix | F9 忽略 caret-helper BR，并按可见 Tag 去重 | 待提交 | lead | E202 待验 |
+| 待发版 | fix | 空译文首行退格保持 target 字号/结构 | 待提交 | lead | E203 待验 |
+| 待发版 | fix | F9 写回复用 canonical source Tag symbol | 待提交 | lead | E204 待验 |
+| 待发版 | fix | 已坏的 `.rxt` 目标 Tag 用源 Tag 身份修复显示 | 待提交 | lead | E205 待验 |
+| 待发版 | refactor | Tag canonical schema + 单一 QA 身份 | 待提交 | lead | E206 待验 |
+| 待发版 | fix | 跨行选区 Tag 显式高亮；删除选区保持光标位置 | 待提交 | lead | E207 待验 |
+| 待发版 | refactor | data-tag-id、统一 DOM 边界、写回 Tag 验真 | 待提交 | lead | E208 待验 |
+| 待发版 | refactor | 抽取 tag-core/async-core，收敛 QA 代际 | 待提交 | lead | E209 |
+| 待发版 | refactor | 抽取 row/editor-dom/persistence 核心与草稿 schema | 待提交 | lead | E210 |
+| 待发版 | refactor | 抽取 cache/error 核心，hits 接入 generation gate | 待提交 | lead | E211 |
+| 待发版 | refactor | 单一 UI/segments store；detail/context gate | 待提交 | lead | E212 |
+| 待发版 | refactor | 全面退役旧编辑器适配 | 待提交 | lead | E213 |
+| 待发版 | refactor | hits 派生状态入 store；CI 契约合并 | 待提交 | lead | E214 |
+| 待发版 | refactor | Tag rules schema v2；历史 Release 归档 | 待提交 | lead | E215 |
+| 待发版 | refactor | sidecar config schema v2 | 待提交 | lead | E216 |
+| 待发版 | refactor | 只读 selector；测试/发布检查去重 | 待提交 | lead | E217 |
+| 待发版 | fix | 锁定行只读、Tag 复制、store 默认值、IME 标点 | 待提交 | lead | E218 |
+| 待发版 | chore | 架构宪法、ADR、CONTEXT_STATE、check-arch、CODEOWNERS | 待提交 | lead | E219 |
+| 待发版 | refactor | clipboard-core 抽取；source Tag 鼠标选区修复 | 待提交 | lead | E220 |
+| 待发版 | refactor | bridge manifest 全量依赖/顺序校验 | 待提交 | lead | E221 |
+| 待发版 | refactor | hits-core 抽取（hit identity/stats） | 待提交 | lead | E222 |
+| 待发版 | docs | ADR-0005 bridge bundle 方案 | 待提交 | lead | E224 |
+| 待发版 | refactor | hits-view 行渲染/协调抽取 | 待提交 | lead | E225 |
+| 待发版 | refactor | filter-view 摘要/条件编辑器抽取 | 待提交 | lead | E226 |
+| 待发版 | refactor | qa-view 列表渲染抽取 | 待提交 | lead | E227 |
+| 待发版 | refactor | bridge runtime registry（define/require/start） | 待提交 | lead | E228 |
+| 待发版 | refactor | qa-focus 高亮/跳转抽取 | 待提交 | lead | E229 |
+| 待发版 | refactor | term-editor 对话框/事件抽取 | 待提交 | lead | E230 |
+| 待发版 | refactor | term-highlight 高亮引擎抽取 | 待提交 | lead | E231 |
+| 待发版 | refactor | similar-view 抽屉渲染抽取 | 待提交 | lead | E232 |
+| 待发版 | refactor | settings-view 配置回显抽取 | 待提交 | lead | E233 |
+| 待发版 | refactor | confirm-dialog 确认弹窗抽取 | 待提交 | lead | E234 |
+| 待发版 | refactor | editor-insert 纯文本插入抽取（P0） | 待提交 | lead | E235 |
+| 待发版 | refactor | editor-insert HTML/Tag 插入抽取（P0） | 待提交 | lead | E236 |
+| 待发版 | refactor | editor-insert token fragment 插入（P0） | 待提交 | lead | E237 |
+| 待发版 | refactor | f9-insert 缺失 Tag 插入抽取（P0） | 待提交 | lead | E238 |
+| 待发版 | refactor | hit-insert 命中插入抽取（P0） | 待提交 | lead | E239 |
+| 待发版 | refactor | editor-insert 换行插入抽取（P0） | 待提交 | lead | E240 |
+| 待发版 | refactor | bridge comments 模块化导出（registry boundary） | 待提交 | lead | E241 |
+| 待发版 | refactor | bridge tag_identity registry 导出 | 待提交 | lead | E242 |
+| 待发版 | docs | 模块化交接快照（状态/剩余步骤/恢复命令） | 待提交 | lead | E243 |
+| 待发版 | refactor | editor-input 输入归一化抽取（P0） | 待提交 | lead | E244 |
+| 待发版 | docs | 模块化交接快照更新（#45/#46） | 待提交 | lead | E245 |
 
 ## 详细记录
 
-### feat: 同一文档 TM 命中跳转与左栏对比（702cf19）
+### perf: 切换文档缓存/事件驱动/两阶段渲染（待提交）
 
-- 改了什么：TM 命中带 `documentName` 时显示“跳转”；先按原文/译文匹配当前文档段，必要时按需读全文语料；跳转后左栏显示“原段/跳转段”对比卡。
-- 恢复：对比卡提供“恢复原左栏”，回到查询前段、行和段列表滚动位置。
-- 边界：只在 `hit.doc` 与当前文档名相同的时候显示；不自动插入、不改写、不抢当前编辑草稿。
-- 守卫：`tests/test_hits.js`、sidecar-contract、workspace-contract；SMOKE E177。
-- 待真机：真实 memoQ TM 的 `documentName` 字段、重复句、跨窗口。
+- 改了什么：任务列表 stale-while-revalidate；文档打开等待 `bridge-ready` 事件而非 350ms 轮询；就绪时只取一次 `listRows` 并透传给工作区；按文档 URL 缓存行窗口 10 分钟；切换后先渲染段列表/编辑区，TM/TB/context/QA/状态刷新转 idle；状态刷新延后 320ms。
+- 影响：减少重复 `listRows/info`、缩短文档就绪后的空白时间，切回已打开文档先显示缓存再后台 revalidate。
+- 守卫：workspace-contract（taskPickerCache/waitForEngineReady/readEngineRowsForSwitch/preloaded）；SMOKE E197。
 
-### fix: 上下键跳过 source-only 行（702cf19）
+### fix: 设置改为“TM 插入方式”（待提交）
 
-- 改了什么：`moveTargetCaret` 持续向方向键方向找下一个可编辑 `.target-text`，跳过 `.source-only` scaffold 行；没有可编辑行时才进入相邻段。
-- 行为影响：原文比译文多行时，上下键不再把 source-only 行当段边界。
-- 守卫：workspace-contract；SMOKE E178。
-- 待真机：折行、原文多行/译文单行、段首段尾连续按上下键。
+- 改了什么：设置标题从“TM / TB 插入方式”改为“TM 插入方式”；说明明确 TB 始终在光标处插入、有选区覆盖选区；TM 才读取整句/覆盖整段模式。
+- 守卫：workspace-contract；SMOKE E198。
 
-### fix: 术语详情复用命中 detail / 新版 REST 回退（77be699）
+### fix: 拖动分界线同步 target overlay（待提交）
 
-- 改了什么：`normalize_hits` 保留 TB `detail`；工作区优先用它，不再额外请求旧详情接口；新版详情缺失时走文档 REST `resources/termbases/<tb>/entries/<id>`。
-- 影响：修复新版 TB 详情在命中已显示后仍报 HTTP 401 的问题；不改变写回。
-- 守卫：`tests/test_hits.js`、`tests/test_term_detail_new.js`、sidecar/workspace contract；SMOKE E179。
-- 待真机：新版文档 TB、只读术语库、会话过期 401。
+- 改了什么：`updateSplitHandle` 在更新分界线后调用几何同步，拖动中只更新 target overlay 的 left/top/width，pointerup 再重建行高/行号；双击/方向键调整分栏时走完整 `syncTargetEditorLayout()`。
+- 影响：分界线移动时译文列跟随，不再停在旧 left/width。
+- 守卫：workspace-contract（splitter drag re-measures）；SMOKE E199。
 
-### fix: 上下键跨行保留横向位置（77be699）
+### fix: 段列表移动时减少高亮二次绘制（待提交）
 
-- 改了什么：跨 `.code-row`/跨段时记录 caret viewport x；目标视觉行用 `caretRangeFromPoint` 映射 offset；跨段通过 `_focusX` 传递；视觉行按 line-height 容差分组，Tag pill 与同行文字不再被算成多行。
-- 影响：行中间按上下键仍落在对应横向位置；目标行更短时自然落到最近字符/行尾；带 Tag 的行可以正常走出本行。
-- 守卫：workspace-contract（`focusTargetLineAtX` / `caretViewportX` / line-height 分组）；SMOKE E180。
-- 待真机：折行、原文多行/译文单行、段首段尾、连续上下键。
+- 改了什么：ambient work 不再额外调用 `schedulePunctuationView`；`loadSegmentDetail` 已渲染当前正文时不重复 `renderEditor`；虚拟块 hover 预取只在加载块与可见行相交时重建段列表。
+- 影响：键盘/鼠标移动段列表时，标点/术语高亮不再同段多轮提交，左栏 current/hover 行也不因不可见块预取而闪烁。
+- 守卫：workspace-contract；SMOKE E200。
 
-### fix: 段详情加载前不重复绘制高亮（334cf6a）
+### fix: F9 忽略 caret-helper BR / 可见 Tag 去重（待提交）
 
-- 改了什么：`renderPunctuationView` 在当前段 `_detailLoading` 时直接返回；等 readSegment 完成、权威 DOM 替换后再统一绘制一次。
-- 影响：短段切长段、TB/QA 异步到达时，provisional DOM 不再先画一次高亮再被替换；真机测试段切换从 2 次 `punct-full` set 降为 1 次，overlay mutation 0。
-- 守卫：workspace-contract；SMOKE E181。
+- 改了什么：`targetLineTokens` 不再把行尾 Chrome caret-helper `<br>` 计为 `newline`；F9 差额比较在 exact signature 之外增加 name+display 视觉匹配，目标已有同形 Tag 时不重复插入。
+- 影响：Enter 分行后 F9/切段回来不再多出第三行；TM 插入/旧写回剥掉 attrs 时，F9 不会把已有 #1 Tag 再插一遍。
+- 影响 P0：P0-06（Tag 不丢不多）；仍以真机复现为准。
+- 守卫：workspace-contract（trailingCaretBr/tagVisualKey）；SMOKE E202，待真机复现验证。
 
-### perf: 高亮统一调度与 diff（77be699）
+### fix: 空译文首行退格保持 target 字号/结构（待提交）
 
-- 改了什么：`updateCssHighlight` 复用未变化的 range；overlay 节点按 key 复用，不再每次 `innerHTML=""`；term highlight 也走 `scheduleHighlightView` 单一入口。
-- 影响：TB、QA 先后到达时不再整批替换已有引号/标点高亮；空 `quote-boundary/error` 不再重复 set。
-- 守卫：workspace-contract；SMOKE E181；dev 冒烟记录 range/overlay 变更次数。
-- 待真机：长段、术语高亮 + 引号、TB/QA 异步刷新、滚动。
+- 改了什么：Backspace 在 target 行首时，行号0 也 preventDefault，不再让浏览器删除/拆开 `.b-target-line`；`.b-target-editor` 增加 target 字体 fallback，异常根节点也不会显示成 UI 小字。
+- 影响：空译文栏再按退格不再把光标/后续输入缩成小字；首行结构保持不变。
+- 守卫：workspace-contract；SMOKE E203。
 
-### fix: 带 Tag 的行按 line-height 分组视觉行（add048e）
+### fix: F9 写回复用 canonical source Tag symbol（待提交）
 
-- 改了什么：`caretVisualLineInfo` 不再按精确 rect top 去重，按 `lineHeight * 0.55` 容差把同一视觉行的文字与 Tag pill 合并。
-- 影响：带 Tag 的单行不再被算成 2–3 个视觉行；上下键可以正常走到相邻 target 行/段。
-- 守卫：workspace-contract；SMOKE E180；真机测试文档已验证（Tag 行从第 1 行走到第 2 行）。
-- 待真机：更多 Tag 形态、连续上下键、行尾/行首。
+- 改了什么：`newTokenSymbols.sourceTagFor` 在 raw 不完全相同、或 token 没有 raw 时，按 name+display 回退匹配 sourceTags，复用原始 symbol 的 output/NumID/attributes；不再生成裸 `.rxt`。
+- 影响：F9 插入后确认/写回，memoQ 仍显示 `${Playername}` 等源 Tag 身份，左栏不出现 `mq:rxt`、译文框不出现 `.rxt`。
+- 影响 P0：P0-06。
+- 守卫：`tests/test_newline_write_attrs.js`（hydrated F9 token）；workspace-contract；SMOKE E204。
 
-### fix: F9 插入 Tag 后光标停在 Tag 后面（9e765dc）
+### fix: 已坏的 `.rxt` 目标 Tag 修复显示（待提交）
 
-- 改了什么：F9 不再用 `execCommand("insertHTML")`，直接在 target line 的 Range 上 `insertNode` 临时包装节点；插入后解包成 Tag pill，并把 collapsed caret 放到 pill 后。
-- 影响：行首/行尾边界插入不会跑到 target line 外；不会出现“一处 Tag + 一处游离 Tag”；Backspace 删除 Tag 后胶囊结构不被包装层破坏。
-- 守卫：workspace-contract（`data-f9-insert` / `setStartAfter`）；fixture 实测 offset 从原位置 3 到插入后 11；SMOKE E182。
+- 改了什么：`renderEditor` 前调用 `repairTargetTagIdentities`；目标 Tag 缺 attributes/display 时，按 name+顺序配对源 Tag，补回 display、attrs、raw。支持 `tgtRuns` 为扁平 token 数组或分行数组。
+- 影响：已经写成 `.rxt`/`mq:rxt` 的旧行打开后显示源值；用户下一次保存/确认会按 canonical symbol 写回，不必手动删掉重插。
+- 守卫：workspace-contract；dev 冒烟：第4段目标 pills 由 `rxt` 恢复为 `${Playername}` / `(item#1)`；SMOKE E205。
 
-### fix: TM 详情原文固定为选中命中（待提交）
+### refactor: Tag canonical schema + 单一 QA 身份（待提交）
 
-- 改了什么：`hits.js` 对 `segments.source/target` 的 display text 与 symbols 不一致的命中，生成只读 `srcDetailTokens/tgtDetailTokens`；sidecar 透传，详情面板优先使用这组 token，不再拿 symbols 里可能属于当前焦点行的内容。
-- 影响：TM 列表原文正确时，详情原文也显示同一个选中命中；插入/Tag plan 仍使用原始 tokens。
-- 守卫：`tests/test_hits.js` + sidecar/workspace contract；SMOKE E183。
-- 待真机：不同原文 TM、带 Tag 的 TM、切换焦点后详情不漂移。
+- 改了什么：新增 `canonicalTagToken` / `canonicalizeTagTokens`，统一 display、tagType（数字/字符串→open/self）、inline、attributes 排序、output/raw；生成 `canonicalKey`。F9、显示修复、hydrate、QA 全部使用该身份；lint 优先使用 `canonicalKey`，不再按 raw 形状比较。
+- 影响：source/target 同一个可见 Tag 不再因为 numeric/string tagType、inlineTagType 缺失或 attrs 形态不同而同时报缺/多。
+- 影响 P0：P0-06。
+- 守卫：`tests/test_lint.js` canonicalKey；workspace-contract；dev 第4段 QA tags 从 2 条降为 0；SMOKE E206。
 
-### fix: TB 插入不受 TM 整句模式影响（待提交）
+### fix: 跨行选区 Tag 高亮与删除光标（待提交）
 
-- 改了什么：`insertHit` 只有 `h.type === "TM"` 时才读取 `wholeInsertMode()`；TB 始终走 `insertTextAtTarget`，即光标处插入，存在选区时覆盖选区。
-- 影响：设置里把 TM 改成“覆盖整段”后，TB 插入仍然是光标/选区语义，不会清空整段。
-- 守卫：workspace-contract；SMOKE E184。
+- 改了什么：selectionchange 时给被选区覆盖的 target Tag pill 加 `.selection-covered`；删除选区后的 caret 落在原选区起点（文本 offset clamp），不再强制 `startLine,0`；根节点异常 `<div>`/裸文本折回最后 target line。
+- 影响：跨行选中含 Tag 时能看到 Tag 被选中；删除几个字后光标留在删除点，不再飞回行首。
+- 守卫：workspace-contract；dev selection 冒烟（2/2 pills covered）；SMOKE E207。
 
-### fix: 正常配对引号不再显示底色（待提交）
+### refactor: data-tag-id、统一 DOM 边界、写回 Tag 验真（待提交）
 
-- 改了什么：`quote-pair` 不再创建可见 range；CSS 高亮改为透明。未配对/类型不匹配的 `quote-boundary`、`quote-error` 仍保留 amber 点与浅背景。
-- 影响：正常引号默认无底色；只有引号配对有问题时才有提醒。
-- 守卫：workspace-contract；SMOKE E185。
+- 改了什么：Tag pill 不再序列化整段 raw JSON，改用 `data-tag-id` + 内存 registry；`targetLineTokens` 只从 registry 取 canonical token。`normalizeTargetEditorDom` 成为 input/根节点/行内块的统一结构边界。写回结果携带 `targetSymbols`，App 用 `symbolTagKeys` 与写回 tokens 的 canonical keys 比较，不一致时保留草稿并报错。
+- 影响：DOM 不再承担 Tag 元数据真相源；浏览器生成的根/块节点在进入 model 前被回收；服务端把 Tag 写坏时不再显示成功。同步删除 targetLineTokens/openTagProfile 的 legacy `data-token` JSON 回退。
+- 影响 P0：P0-02/P0-06。
+- 守卫：workspace-contract；`tests/test_new_editor_actions.js` targetSymbols；SMOKE E208。
 
-### fix: Tag 写回前补齐 canonical source symbol（待提交）
+### refactor: 抽取 tag-core / async-core（待提交）
 
-- 改了什么：写回前 `hydrateTargetTagTokens` 把 DOM 中扁平 source tag 字段补成 `attrs/raw`；bridge `sourceTagFor` 同时识别 `displayText/label` 扁平字段，优先复用原文原始 symbol。
-- 影响：F9/插入后的 Tag 不会写成裸 `.rxt`；memoQ 目标保留源 Tag 的 NumID、属性与 display text。
-- 守卫：`tests/test_newline_write_attrs.js`、workspace-contract；SMOKE E186。
-- 待真机：第 5 段插 Tag 后 Ctrl+Enter 确认，engine 目标 Tag 显示与原文一致。
+- 改了什么：`canonicalTagToken/Attributes/Keys/symbolKeys/signature/visualKey` 移入纯模块 `electron/workspace/tag-core.js`；app 只保留 alias。新增 `async-core.js` generation gate，QA lint 与 TM/TB 请求用代际门禁替代裸 `qaLintSeq`/`hitsLoadSeq`。bridge `tag_identity.js` 抽出 source-Tag 查找；`module-graph.json` 明确 4 组加载顺序。
+- 影响：Tag 领域规则可在 Node 离线测试；app.js 少一层领域实现；QA 异步结果不能覆盖新段；bridge 模块顺序和 group 有显式契约。
+- 守卫：`tests/test_tag_core.js`、`tests/test_async_core.js`、`tests/test_tag_identity.js`、`tests/test_bridge_graph.py`、workspace-contract（无重复实现）。
+- 待继续：row/store/editor 模块拆分、全量 async coordinator、错误 envelope、测试去静态化、文档归档。
+
+### refactor: row/editor-dom/persistence 核心（待提交）
+
+- 改了什么：`tokensToRuns` 移入 `row-core.js`；target 行/根结构规范化、Tag DOM 读回移入 `editor-dom-core.js`；草稿 schema/迁移移入 `persistence-core.js`（v2，兼容 v1，拒绝未来版本）；文档行窗口缓存移入 `cache-core.js` TTL/LRU。
+- 影响：app.js 只保留薄 wrapper；行投影、DOM 边界、草稿 schema、数据窗口缓存可独立测试；为后续 store/editor 拆分做边界。
+- 守卫：`tests/test_row_core.js`、`tests/test_persistence_core.js`、`tests/test_cache_core.js`、`tests/test_editor_dom_core.js`、workspace-contract（editor-dom 路径）。
+
+### refactor: cache/error 核心与 hits gate（待提交）
+
+- 改了什么：文档行窗口缓存改用 `cache-core.js` TTL/LRU；新增 `error-core.js` 统一 err/error/reason/code 形状并识别 retryable；TM/TB stale 判定改用 `async-core` 的 `hitsGate`，不再裸 `hitsLoadSeq`；segment detail 和 preview context 接入 detail/context generation gate；bridge graph 增加关键模块 `requires` 顺序校验，`segment_view` 通过 bridge 注入的 `tagIdentity` 依赖取 source-Tag 查找。
+- 影响：缓存有过期/容量契约；错误文本入口统一；hits/detail/context 旧响应不能覆盖新段。
+- 守卫：`tests/test_cache_core.js`、`tests/test_error_core.js`、`tests/test_bridge_graph.py`、workspace-contract（hitsGate）。
+- 待继续：bridge 真正显式依赖/打包、测试去静态化、文档归档。
+
+### refactor: 单一 UI/segments store 与请求 gate（待提交）
+
+- 改了什么：`store-core.js` 提供可观察 store slice；`state` 改为 store 的 `ui` slice，所有原有 `state.current/selectedHit` 访问保持不变；`segments`、`hits`、`qaIssues`、`filterHits/meta/active` 通过 store-backed global accessor 接管，原有读写代码不改；detail/context 请求接入 generation gate。
+- 影响：UI/段/命中/QA/过滤状态写入可订阅/测试；旧 detail/context 响应不能落到新段。
+- 守卫：`tests/test_store_core.js`、`tests/test_async_core.js`、workspace-contract；`test_filter_runtime` 验证 workspace 真实运行。
+
+### refactor: 全面退役旧编辑器适配（待提交）
+
+- 改了什么：`detectEditor` 只识别新版 `/memoqweb/editor/`；删除 `old_editor.js`、`old_rows.js`、`row_list_old.js` 及 bridge 里的旧工厂/旧写回；capabilities/page API/info/row focus/filter/concordance/tm hits/segment info/tags 的旧分支已收敛为新版路径；旧编辑器测试和 fixture 删除；README/LIMITATIONS 改为“仅新版 WebTrans”。
+- 影响：旧 `Translation.aspx` 不再被识别或适配；页面能力/错误文案只描述新版；bridge 脚本 41→38，少一层旧 DOM/grid 兼容。
+- 守卫：`tests/test_capabilities.js`（仅新版）、`tests/test_bridge_graph.py`（38 模块）、新版 actions/hits/rows/filter/term 测试；旧适配专用测试已删除。
+- 待继续：terms 的 legacy QTermService fallback 仍保留（新版 REST 不可用时的服务层回退，不属于旧编辑器 DOM 适配）；如需彻底删除，需先确认新版术语接口覆盖。
+
+### refactor: hits 派生状态入 store / CI 契约合并（待提交）
+
+- 改了什么：`hitsLoading/hitsError/hitsLoadingKey/hitsEpoch` 由 store-backed global 接管；`test_ci_workflow.py` 的 CI 检查合并进 `test_release_workflow.py`，删除重复测试文件。
+- 影响：TM/TB loading/error/epoch 也是可观察 store 状态；CI/release 门禁不再两处维护同一 YAML 断言。
+- 守卫：`test_filter_runtime.js`、`test_release_workflow.py`；全量 66/66。
+
+### refactor: Tag rules schema v2 / 历史 Release 归档（待提交）
+
+- 改了什么：`persistence-core.js` 增加 `normalizeTagRules/serializeTagRules`，Tag 规则保存为 `{v:2,rules}`，兼容旧裸对象；2.2.1 及以前的 Release 说明移动到 `docs/archive/releases/`；SMOKE E11–E103 移到 `docs/archive/SMOKE_E11_E103.md`（E104/E105/E146 保持活跃）；测试/交接文档路径同步。
+- 影响：Tag 规则和草稿一样有 schema 版本；docs 根目录只保留当前 2.2.x Release 与活跃冒烟，历史可追溯。
+- 守卫：`test_persistence_core.js`（v1 裸对象/v2 包装/未来空规则）、`test_release_ready.py`、`test_full_document_ops.py`、`test_motion_spec.py`；全量 66/66。
+
+### refactor: sidecar config schema v2（待提交）
+
+- 改了什么：`sidecar.py` 增加 `CONFIG_SCHEMA_VERSION=2`，默认配置带 `schema`，旧配置读入时升级并在下次保存写回；未知旧键仍保留。
+- 影响：UI config 与草稿、Tag rules 一样有版本号；未来可在 `_load_config` 里按 schema 做迁移。
+- 守卫：`test_hit_order_config.py`（旧 schema 1 读入升级、保存后仍为 2）。
+
+### refactor: 只读 selector / 测试与发布检查去重（待提交）
+
+- 改了什么：`app.js` 增加 `selectHits/selectQaIssues/selectFilterHits/filterMeta/filterIsActive` 等只读 selector；hits 的渲染/选择/插入、QA 渲染/定位、filter 列表/摘要优先走 selector，写仍走兼容 setter；`test_filter_runtime` 校验 selector 与 store 同源；删除 full-filter 的一条源码字符串断言，改由运行时测试覆盖；`test_release_ready.py` 删除与 `test_release_workflow.py` 重复的 release.yml 断言。
+- 影响：读路径开始显式依赖 store，后续可继续把写路径改成 action；release 门禁只维护一份流程断言。
+- 守卫：`tests/test_filter_runtime.js`、`electron/tests/workspace-contract.js`、`tests/test_release_workflow.py`。
+
+### fix: smoke 回归修复（待提交）
+
+- 改了什么：锁定行增加左栏 badge/`data-locked`，target editor 变为只读并拦截 F9/Enter/paste/write；Tag copy/paste 改为 document 捕获、target/source pill 可选，并用内部 token cache + HTML token 解析保留 canonical 身份；store slice 对已存在的 `ui` 对象合并默认值，修复 `filterConditions.map` 导致的 TM/TB 假失败；IME composition 期间不归一化 target DOM，避免同一标点提交两次。
+- 影响：锁定位与 memoQ 一致；Tag 可在编辑器内复制粘贴；TM/TB 不再因 store 默认值缺失显示读取失败；中文/英文标点输入不重复。
+- 守卫：`test_filter_runtime.js`（锁定行/编辑器、store selector）、`test_store_core.js`、workspace-contract（copy/paste/composition wiring）、SMOKE E218。
+- 真机：待用户按 E218 冒烟。
+
+### chore: 开发规范落地（待提交）
+
+- 改了什么：新增 `ARCHITECTURE.md`（红线/依赖方向/ADR 条件）、`CONTEXT_STATE.md`（短快照）、`docs/adr/0001-0004`（canonical Tag、store/gate、旧编辑器退役、持久化 schema）；`AGENTS.md` 增加 A/B/C 分级和交付格式；PR 模板增加分级/边界/依赖/ADR/check_arch；新增 `scripts/check_arch.py` 统一门禁和 `.github/CODEOWNERS`；CI 增加 Architecture guard。
+- 影响：B/C 类改动有明确升级路径；关键目录有 owner；架构约束不再只靠聊天记录；`test_architecture_limits.py` 增加 app/workspace-contract 只降不升上限。
+- 守卫：`tests/test_governance.py`、`tests/test_architecture_limits.py`、`scripts/check_arch.py`。
+
+### refactor: clipboard-core 抽取与 source Tag 选区（待提交）
+
+- 改了什么：将 Tag 剪贴板的 Range/HTML 解析和 HTML sanitize 抽到 `electron/workspace/clipboard-core.js`；app 只保留 copy/paste wiring；新增 `electron/workspace/module-graph.json` 和 `tests/test_workspace_graph.py`；source `.tag-pill` 也允许 `user-select:text` 并获得 `selection-covered` 样式。
+- 影响：app.js 约 14,439 → 14,342 行；source→target 鼠标拖选可进入选区并保留 Tag；workspace 脚本顺序/依赖开始由 manifest 校验。
+- 守卫：`tests/test_workspace_graph.py`、`tests/test_filter_runtime.js`、workspace-contract；SMOKE E218。
+- 待真机：source 鼠标拖选复制粘贴。
+
+### refactor: bridge manifest 依赖/顺序硬化（待提交）
+
+- 改了什么：`hits.js` 调整到 `hits_api.js` 之前，`hits_api.js` 显式依赖 `hits.js`；`bridge.js` 显式声明依赖全部 37 个模块；`test_bridge_graph.py` 继续校验扁平顺序、模块存在和依赖先后。
+- 影响：bridge 加载顺序从“约定”变成可验证契约；不会改变页面 API。
+- 守卫：`tests/test_bridge_graph.py`、`tests/test_packaging.py`、check_arch。
+
+### refactor: hits-core 抽取（待提交）
+
+- 改了什么：把 `visibleHits`、`hitIdentity`、`hitDomKey`、`hitTagStats`、`hitTokenLabel` 抽到 `electron/workspace/hits-core.js`；app 保留 wrapper；workspace module graph 18 scripts。
+- 影响：hits 排序/identity/Tag 统计可独立测试；app.js 14,342 → 14,303 行。
+- 守卫：`tests/test_hits_core.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
+
+### refactor: hits-view 抽取（待提交）
+
+- 改了什么：把 hit 行渲染/增量协调 `bindHitRow/updateRows/renderHits` 抽到 `electron/workspace/hits-view.js`，通过注入 store/selectors/insertHit/toast 工作；app 只保留 wrapper。
+- 影响：hits DOM 渲染与命中模型分离；app.js 14,303 → 14,143 行；workspace graph 19 scripts。
+- 守卫：`tests/test_hits_view.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
+
+### refactor: filter-view 抽取（待提交）
+
+- 改了什么：把 filter summary、condition row/editor、chips、apply/open/close 抽到 `electron/workspace/filter-view.js`；app 只保留 wrapper。
+- 影响：过滤 UI 与 full-filter 引擎分离；app.js 14,143 → 14,064 行；workspace graph 20 scripts。
+- 守卫：`tests/test_filter_view.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
+
+### refactor: qa-view 抽取（待提交）
+
+- 改了什么：QA 计数/severity/空状态/列表行/quote-find 绑定抽到 `electron/workspace/qa-view.js`；app 只保留 wrapper。
+- 影响：QA 渲染与 issue 采集/聚焦动作分离；app.js 14,064 → 14,042 行；workspace graph 21 scripts。
+- 守卫：`tests/test_qa_view.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
+
+### refactor: bridge runtime registry（待提交）
+
+- 改了什么：新增 `bridge/registry.js` 的 `define/require/start`；`bridge-inject.js` 用真实 `module-graph.requires` 包装 38 个模块，并按依赖启动 `bridge.js`；保留现有 `window.__md*` 别名。
+- 影响：bridge 依赖顺序/缺依赖/环从“注入后失败”变成 registry 启动时可定位；注入仍是单个 classic script，行为不变。
+- 守卫：`tests/test_bridge_registry.js`、`tests/test_bridge_bundle.js`、`test_bridge_graph.py`、host-contract、packaging。
+
+### refactor: qa-focus 抽取（待提交）
+
+- 改了什么：QA 行 current 标记、CSS Custom Highlight 范围、按钮跳转抽到 `electron/workspace/qa-focus.js`；app 只保留 wrapper。
+- 影响：app.js 14,042 → 13,958 行；workspace graph 22 scripts。
+- 守卫：`tests/test_qa_focus.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
+
+### refactor: term-editor 抽取（待提交）
+
+- 改了什么：术语新增/编辑/快速添加对话框与 `term-*` 事件处理抽到 `electron/workspace/term-editor.js`；app 只保留 wrapper；pending/editing 状态进入模块。
+- 影响：app.js 13,958 → 13,685 行；workspace graph 23 scripts。
+- 守卫：`tests/test_term_editor.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
+
+### refactor: term-highlight 抽取（待提交）
+
+- 改了什么：TB 术语 CSS Custom Highlight 的 term 集合、range 索引、增量 root 更新、35ms 调度抽到 `electron/workspace/term-highlight.js`；app 只保留 wrapper。
+- 影响：app.js 13,685 → 13,501 行；workspace graph 24 scripts。
+- 守卫：`tests/test_term_highlight.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
+
+### refactor: similar-view 抽取（待提交）
+
+- 改了什么：相似句抽屉的 corpus 记忆、候选构建、diff 卡片/详情渲染与 120ms 调度抽到 `electron/workspace/similar-view.js`；app 只保留 wrapper 和采用动作。
+- 影响：app.js 13,501 → 13,402 行；workspace graph 25 scripts。
+- 守卫：`tests/test_similar_view.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
+
+### refactor: settings-view 抽取（待提交）
+
+- 改了什么：设置面板的 UI config 回显、主题/字号/Tag/行号/命中顺序开关、TB 详情偏好、快速术语记忆、更新状态回显抽到 `electron/workspace/settings-view.js`；写配置仍留在 app。
+- 影响：app.js 13,402 → 13,363 行；workspace graph 26 scripts。
+- 守卫：`tests/test_settings_view.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
+
+### refactor: confirm-dialog 抽取（待提交）
+
+- 改了什么：`appConfirm`/`finishConfirm` 的 pending resolver 与确认弹窗 DOM 写入抽到 `electron/workspace/confirm-dialog.js`；Escape 检查改 `hasPending()`。
+- 影响：app.js 13,363 → 13,345 行；workspace graph 27 scripts。
+- 守卫：`tests/test_confirm_dialog.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
+
+### refactor: editor-insert 抽取（待提交）
+
+- 改了什么：target 编辑器纯文本插入（saved caret/选区、草稿标记、状态提示）抽到 `electron/workspace/editor-insert.js`；app 只保留 wrapper。
+- 影响：app.js 13,345 → 13,316 行；workspace graph 28 scripts。
+- P0：锁定段拒绝、草稿标记、未保存提示语义保持不变。
+
+### refactor: editor-insert HTML/Tag 插入（待提交）
+
+- 改了什么：`insertHtmlAtTarget` 的 Range 插入、caret 恢复、Tag DOM 写入、草稿/标点刷新抽到 `editor-insert.js`；app 只保留 wrapper。
+- 影响：app.js 13,316 → 13,254 行；模块守卫扩到 locked/no-target HTML 插入。
+- P0：Tag DOM/选区/草稿语义未改，待真机复测粘贴 Tag。
+
+### refactor: editor-insert token fragment（待提交）
+
+- 改了什么：TM 片段多行 token 插入（换行 Tag、Tag pill、状态提示）并入 `editor-insert.js`；app 只保留 wrapper。
+- 影响：app.js 13,254 → 13,238 行。
+- P0：多行 token/换行 Tag/选区清空语义未改，待真机复测 TM 片段插入。
+
+### refactor: f9-insert 抽取（待提交）
+
+- 改了什么：F9 缺失 Tag 计算/visual 去重/newline Tag 跳过/DOM 插入/caret 恢复抽到 `electron/workspace/f9-insert.js`；app 只保留 wrapper。
+- 影响：app.js 13,238 → 13,170 行；workspace graph 29 scripts。
+- P0：F9 不丢/不重 Tag、newline Tag 跳过、caret 位置语义未改，待真机复测。
+
+### refactor: hit-insert 抽取（待提交）
+
+- 改了什么：TM/TB 命中插入的片段/整段/纯文本分支抽到 `electron/workspace/hit-insert.js`；app 只保留 wrapper。
+- 影响：app.js 13,170 → 13,134 行；workspace graph 30 scripts。
+- P0：TM Tag 映射、TB caret 插入、replace 模式语义未改，待真机复测。
+
+### refactor: editor-insert 换行（待提交）
+
+- 改了什么：`insertTargetLineBreak` 的行拆分、runs/text 投影、当前行推进、焦点恢复抽到 `editor-insert.js`；app 只保留 wrapper。
+- 影响：app.js 13,134 → 13,089 行。
+- P0：换行 Tag/行结构/焦点语义未改，待真机复测。
+
+### refactor: bridge comments registry 导出（待提交）
+
+- 改了什么：`bridge/module-graph.json` 增加 `exports`；`bridge-inject` 的 factory 返回导出 API；`bridge.js` 的 comments 路径改为 `__serapiBridge.require`。
+- 影响：comments 成为第一个真正走 registry 边界的 bridge 模块；其余 37 个仍用 `window.__md*`。
+- 守卫：`tests/test_comments.js`、`test_bridge_bundle.js`（require API）、`test_bridge_registry.js`、host-contract。
+
+### refactor: bridge tag_identity registry 导出（待提交）
+
+- 改了什么：`tag_identity.js` 加入 `exports`；`bridge.js` 的 segment_view 依赖改用 registry require，保留测试回退。
+- 影响：Tag 写回身份查找走显式模块边界；其余 36 个仍用 `window.__md*`。
+- 守卫：`tests/test_tag_identity.js`、`test_bridge_bundle.js`、`test_newline_write_attrs.js`、host-contract。
+
+### docs: 模块化交接快照（待提交）
+
+- 改了什么：新增 `docs/MODULARIZATION_HANDOFF.md`；更新 `CONTEXT_STATE.md`、`docs/ARCHITECTURE_ROADMAP.md`，记录 #25–#44、当前 app/bridge 事实、剩余步骤、分支恢复和门禁命令。
+- 影响：纯文档，无运行时变动。
+- 守卫：`tests/test_governance.py`、`scripts/check_arch.py`。
+
+### refactor: editor-input 抽取（待提交）
+
+- 改了什么：target 浏览器 input 归一化（IME defer、locked、runs/tgt 投影、标点/术语/hits 刷新）抽到 `electron/workspace/editor-input.js`；app 只保留绑定。
+- 影响：app.js 13,089 → 13,073 行；workspace graph 31 scripts。
+- P0：IME composition、locked、草稿标记、hits 失效语义未改，待真机复测。
+- 守卫：`tests/test_editor_input.js`、workspace-contract。
+
+### docs: 模块化交接快照更新（待提交）
+
+- 改了什么：`docs/MODULARIZATION_HANDOFF.md` 更新到 #46、84/84；`CONTEXT_STATE.md`/`ARCHITECTURE_ROADMAP.md` 同步 editor-input 和剩余动作。
+- 影响：纯文档。
+- 守卫：`test_governance.py`、check_arch。
+- 守卫：`test_editor_insert.js`（locked 换行拒绝）、workspace-contract。
+- 守卫：`test_hit_insert.js`、workspace-contract。
+- 守卫：`test_f9_insert.js`、workspace-contract。
+- 守卫：`test_editor_insert.js`、workspace-contract。
+- 守卫：`test_editor_insert.js`、workspace-contract。
+- 守卫：`tests/test_editor_insert.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
+### docs: ADR-0005 bridge bundle 方案（待提交）
+
+- 改了什么：新增 `docs/adr/0005-bridge-bundling.md`（proposed），记录 bridge 从 38 脚本 → 单 IIFE bundle → ESM 的三阶段、构建/测试/回滚边界。
+- 影响：无运行时改动；后续 bridge 打包需要先批准本 ADR。
+- 守卫：`tests/test_governance.py`（ADR 状态/owner/guards）、check_arch。
+- 备注：这是流程/治理改动，属于 B 类；未改运行时数据模型、IPC 或存储。
+
+### fix: 慢网确认保持 pending（待提交）
+
+- 改了什么：bridge 确认轮询从 12×400ms 扩到约16s；超时返回 `pending:true` 而非立即失败。工作区收到 pending 后保留乐观状态、显示“确认处理中”，不删 pending、不刷新降级；confirm watchdog 在 pending 窗口内不重复确认；初始 pending 20s，watchdog 延迟 3s。
+- 影响：memoQ 的 batch job 在网络慢/autosave 窗口内停留在 `partiallyEdited` 时，不再显示“确认未生效”、不再 confirmed↔edited 反复跳动。
+- 影响 P0：P0-02/P0-04/P0-05；最终状态仍以服务端确认/只读刷新为准。
+- 守卫：workspace-contract（pending/tries<30）；SMOKE E201，待真机。
 
 ## 贡献者填写模板
 
 ```markdown
-| 待发版 | feat/fix/perf/docs | 一句话标题 | `PR #` / `commit` | 作者 | E编号/无 |
+| 待发版 | feat/fix/perf/docs | 一句话标题 | `PR #` / `commit` | 作者 | E编号/日期 |
 ```
 
-并在“详细记录”补：改了什么、用户可见影响/P0 影响、守卫、待真机、需要同步的文档。
+并在“详细记录”补：改了什么、用户可见影响、P0 影响、守卫、待真机、需要同步的文档。
 
 ## Release manager 收尾
 
@@ -129,5 +392,4 @@
 1. 从本文件整理 `## 待发版摘要` 到 `docs/RELEASE_$ver.md`；
 2. 把用户可见条目移入 `CHANGELOG.md` 的对应版本；
 3. 清空本文件的待发版条目，保留模板；
-4. 更新 `HANDOFF.md` 的当前版本、Release 和待真机；
-5. 确认 `tests/test_release_ready.py` 通过。
+4. 更新 `HANDOFF.md` 的当前版本、Release 和待真机。

@@ -46,6 +46,18 @@ ret = L.analyze({ source: [tag('2', 'open', 'i'), txt('x'), tag('2', 'close', 'i
 assert.strictEqual(ret.warnings.length, 2, ret.warnings);
 assert.ok(ret.warnings.every((w) => w.rule === 'tags'));
 
+// 3a) canonicalKey supplied by the workspace is the single QA identity even
+// when numeric/string tagType shapes differ between source and target.
+ret = L.analyze({
+  source: [{ t: 'tag', name: 'mq:rxt', canonicalKey: 'tag:same',
+             display: '${x}', attrs: { tagType: 1 } }],
+  target: [{ t: 'tag', name: 'mq:rxt', canonicalKey: 'tag:same',
+             display: '${x}', attrs: { tagType: 'inline-self-closed' } }],
+  rules: { tags: true },
+});
+assert.deepStrictEqual(JSON.parse(JSON.stringify(ret.warnings)), [],
+  'canonical Tag identity must suppress shape-only missing/extra warnings');
+
 // 3b) tag 数字编号不同但 name/kind/attrs 一致：不应误报
 ret = L.analyze({
   source: [{ t: 'tag', id: '1', tagKind: 'open', name: 'mq:rxt' }, txt('x')],
@@ -76,6 +88,28 @@ assert.strictEqual(ret.warnings[0].tagCount, 1);
 assert.ok(ret.warnings[0].message.indexOf('item01') >= 0, ret.warnings[0].message);
 assert.strictEqual(ret.warnings[0].tagLabel, 'item01');
 assert.ok(ret.warnings[0].message.indexOf('mq:') < 0, ret.warnings[0].message);
+assert.strictEqual(ret.warnings[0].line, 0);
+assert.strictEqual(ret.warnings[0].side, 'source');
+
+// 3d-2) missing/extra tag warnings locate the visual line, not always line 0.
+const missingLineTag = { t: 'tag', id: 'line-tag', name: 'mq:rxt',
+  attrs: { output: '9', attributes: [{ name: 'val', value: '{line}' }] } };
+ret = L.analyze({
+  source: [txt('first'), { t: 'newline' }, missingLineTag, txt('tail')],
+  target: [txt('first'), { t: 'newline' }, txt('tail')],
+  rules: { tags: true },
+});
+assert.strictEqual(ret.warnings.length, 1, ret.warnings);
+assert.strictEqual(ret.warnings[0].line, 1, ret.warnings[0]);
+assert.strictEqual(ret.warnings[0].side, 'source', ret.warnings[0]);
+ret = L.analyze({
+  source: [txt('first'), { t: 'newline' }, txt('tail')],
+  target: [txt('first'), { t: 'newline' }, missingLineTag, txt('tail')],
+  rules: { tags: true },
+});
+assert.strictEqual(ret.warnings.length, 1, ret.warnings);
+assert.strictEqual(ret.warnings[0].line, 1, ret.warnings[0]);
+assert.strictEqual(ret.warnings[0].side, 'target', ret.warnings[0]);
 
 // 3e) 缺少的是换行 tag 时，提示用户“行数不相等”，而不是缺一个神秘 tag。
 ret = L.analyze({

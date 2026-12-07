@@ -52,10 +52,8 @@
     }
 
     /* ================= 编辑器类型识别 ================= */
-    function detectEditor() {      var p = location.pathname || '';
-      if (p.indexOf('/memoqweb/editor/') >= 0) return 'new';
-      if (p.indexOf('Translation.aspx') >= 0) return 'old';
-      return null;
+    function detectEditor() {
+      return (location.pathname || '').indexOf('/memoqweb/editor/') >= 0 ? 'new' : null;
     }
 
     /* ================= 能力探测（启动时一次性告知 Qt 侧） ================= */

@@ -4,20 +4,14 @@
 
   function create(deps) {
     function readSegment(rowId) {
-      var kind = deps.detect();
       try {
-        if (kind === 'new') {
-          // 切行时可能存在“滚动后行还没渲染”的挂起目标：每次读取前再尝试聚焦一次
-          deps.tryFocus();
-          var view = (rowId !== undefined && rowId !== null && deps.findViewByRow(rowId))
-            || deps.activeView() || deps.anyView();
-          if (!view) return { ok: false, err: '新版编辑器 view 未找到（先点进一个段）' };
-          var r = deps.readView(view);
-          r.ok = true;
-          return r;
-        }
-        if (kind === 'old') { var r2 = deps.oldRead(rowId !== undefined && rowId !== null); return r2; }
-        return { ok: false, err: '不在编辑器页面' };
+        deps.tryFocus();
+        var view = (rowId !== undefined && rowId !== null && deps.findViewByRow(rowId))
+          || deps.activeView() || deps.anyView();
+        if (!view) return { ok: false, err: '新版编辑器 view 未找到（先点进一个段）' };
+        var r = deps.readView(view);
+        r.ok = true;
+        return r;
       } catch (e) { return { ok: false, err: 'read ERR ' + e.message }; }
     }
 
@@ -96,7 +90,8 @@
                 direct: true,
               });
             } catch (ePush) {}
-                        return { ok: true, status: st, rowNo: rowNo, rowId: requestedRid, direct: true };
+                        return { ok: true, status: st, rowNo: rowNo, rowId: requestedRid, direct: true,
+                                 targetSymbols: (writtenRow.target && writtenRow.target.symbols) || [] };
           }
           var view = (requestedRid && deps.findViewByRow(requestedRid))
             || deps.activeView() || deps.anyView();
@@ -222,10 +217,10 @@
               mappedStatus: mapped, tgt: fullTgt.slice(0, 60), tgtFull: fullTgt,
             });
           } catch (e) {}
-                    return { ok: true, status: status, rowNo: rowNo, rowId: String(rid) };
+                    return { ok: true, status: status, rowNo: rowNo, rowId: String(rid),
+                             targetSymbols: (row.target && row.target.symbols) || [] };
         }
-        if (kind === 'old') return deps.oldWrite(tokens || [], rowId !== undefined && rowId !== null);
-        return { ok: false, err: '不在编辑器页面' };
+        return { ok: false, err: '不在新版编辑器页面' };
       } catch (e) { return { ok: false, err: 'write ERR ' + e.message }; }
     }
 

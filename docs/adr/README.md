@@ -1,0 +1,27 @@
+# Architecture Decision Records
+
+只记录跨模块、公共模型、IPC、存储迁移、写回语义、兼容层退役等决定。
+
+## 状态
+
+```text
+proposed     提议中，尚未批准
+accepted     已采纳，当前代码按此执行
+deprecated   不再推荐，但仍有兼容代码
+superseded   被更新的 ADR 取代
+```
+
+每个 ADR 必须写 `Owner`、`Date`、`Status`、`Guards`。  
+新 ADR 从 `template.md` 复制；C 类改动先写 `proposed`，批准后改 `accepted`。
+
+## 索引
+
+| ADR | 主题 | 状态 |
+|---|---|---|
+| 0001 | Canonical Tag 与 DOM registry | accepted |
+| 0002 | Workspace store 与 generation gate | accepted |
+| 0003 | 退役旧编辑器适配 | accepted |
+| 0004 | 持久化 schema 版本化 | accepted |
+| 0005 | Bridge 单 bundle 到 ESM | accepted |
+
+> 这 4 个是追溯记录（retro-ADR），用于固定已经落地但此前只存在于 commit/roadmap 的决定。

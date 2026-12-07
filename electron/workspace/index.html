@@ -272,7 +272,6 @@
       <div class="concordance-search">
         <svg class="icon sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>
         <input id="concordanceQuery" type="search" autocomplete="off" spellcheck="false" placeholder="输入要检索的词，或选中译文后按 Ctrl+K">
-        <button class="mini-filter concordance-exact" id="concordanceExact" type="button" aria-pressed="false" title="只匹配完整短语（Ctrl+Shift+K）">精确</button>
         <div class="segmented concordance-direction" id="concordanceDirection" aria-label="检索方向">
           <button type="button" class="active" data-direction="source">原文</button>
           <button type="button" data-direction="target">译文</button>
@@ -487,7 +486,6 @@
     </div>
     <div class="help-grid">
       <div><b>Ctrl+K</b><span>语词检索</span></div>
-      <div><b>Ctrl+Shift+K</b><span>精确语词检索</span></div>
       <div><b>Ctrl+D</b><span>查当前选区/光标词</span></div>
       <div><b>Ctrl+1…9</b><span>插入第 N 条命中</span></div>
       <div><b>双击命中</b><span>插入该条译文</span></div>
@@ -712,7 +710,7 @@
             </div>
           </div>
           <div class="setting-row" id="settingHitInsertMode">
-            <div><div class="setting-title">TM / TB 插入方式</div><div class="setting-note">整句插入时使用；片段插入仍按选区</div></div>
+            <div><div class="setting-title">TM 插入方式</div><div class="setting-note">只影响 TM 整句插入；TB 始终在光标处插入，有选区时覆盖选区；片段插入仍按选区</div></div>
             <div class="segmented" id="hitInsertMode">
               <button data-hit-insert="caret">光标处插入</button><button data-hit-insert="replace">覆盖整段</button>
             </div>
@@ -840,6 +838,29 @@
 <script src="filter-query.js"></script>
 <script src="full-filter.js"></script>
 <script src="run-lines.js"></script>
+<script src="async-core.js"></script>
+<script src="store-core.js"></script>
+<script src="tag-core.js"></script>
+<script src="row-core.js"></script>
+<script src="editor-dom-core.js"></script>
+<script src="persistence-core.js"></script>
+<script src="cache-core.js"></script>
+<script src="error-core.js"></script>
+<script src="clipboard-core.js"></script>
+<script src="hits-core.js"></script>
+<script src="hits-view.js"></script>
+<script src="filter-view.js"></script>
+<script src="qa-view.js"></script>
+<script src="qa-focus.js"></script>
+<script src="term-editor.js"></script>
+<script src="term-highlight.js"></script>
+<script src="similar-view.js"></script>
+<script src="settings-view.js"></script>
+<script src="confirm-dialog.js"></script>
+<script src="editor-insert.js"></script>
+<script src="f9-insert.js"></script>
+<script src="hit-insert.js"></script>
+<script src="editor-input.js"></script>
 <script src="tag-profile.js"></script>
 <script src="similar-patterns.js"></script>
 <script src="similar.js"></script>

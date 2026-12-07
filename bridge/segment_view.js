@@ -112,25 +112,10 @@
         }
       }
       var newlineCursor = 0;
-      function sourceTagFor(token) {
-        var attrs = token.attrs || {};
-        var name = String(attrs.name || token.name || '');
-        var display = attrs.displayText || token.displayText || token.display || token.label;
-        if (display && typeof display === 'object') display = display.text;
-        var raw = token.raw;
-        for (var si = 0; si < (sourceTags || []).length; si++) {
-          if (sourceUsed[si]) continue;
-          var st = sourceTags[si] || {};
-          if (String(st.name || '') === name && String(st.type) === '2') {
-            var sourceDisplay = st.display && typeof st.display === 'object' ? st.display.text : st.display;
-            if (raw && JSON.stringify(st) !== JSON.stringify(raw)) continue;
-            if (!raw && display && sourceDisplay && String(sourceDisplay) !== String(display)) continue;
-            sourceUsed[si] = true;
-            return st;
-          }
-        }
-        return null;
-      }
+      var tagIdentity = deps.tagIdentity;
+      var sourceTagFor = function (token) {
+        return tagIdentity ? tagIdentity.sourceTagFor(token, sourceTags, sourceUsed) : null;
+      };
       for (var i = 0; i < (tokens || []).length; i++) {
         var tk = tokens[i] || {};
         if (tk.t === 'text') {
