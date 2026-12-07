@@ -156,9 +156,18 @@
 | 待发版 | refactor | 移除模块间 window.__md* API 查找 | 2d6832c | lead | E332（纯重构，115/115） |
 | 待发版 | refactor | 生产 bundle 只暴露入口 API | 7b5c319 | lead | E333（纯重构，115/115） |
 | 待发版 | refactor | workspace-contract 静态断言迁移 | 0bd926d | lead | E334（纯重构，115/115） |
+| 待发版 | refactor | workspace-contract preview/term 去静态化 | 62dee64 | lead | E335（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: workspace-contract preview/term 去静态化（62dee64）
+
+- 改了什么：删除 preview parser 的 `files.map/files.length/files[0]` 源码断言，以及术语重复提示、`/entries/create`、Example 字段的源码字符串断言；改由 `test_preview_context.js`、`test_term_duplicate.js`、`test_new_term_edit.js`、`test_term_quick_add_new.js` 覆盖。
+- 边界：仅测试守卫迁移，无运行时代码变化；workspace-contract 1,184 → 1,170 行。
+- 守卫：上述 4 个行为测试 + 10 contracts。
+- 真机：无新增真机项；P0 仍按 E224。
+
 
 ### refactor: workspace-contract 去静态化（0bd926d）
 
