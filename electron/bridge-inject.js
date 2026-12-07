@@ -22,6 +22,7 @@ function buildBundle(appDir, i18nPayload) {
   const pageRules = readRequired(path.join(appDir, 'page_rules.json'));
   const graph = JSON.parse(readRequired(path.join(appDir, 'module-graph.json')));
   const requires = graph.requires || {};
+  const exportsMap = graph.exports || {};
   const parts = [
     '/* serapi electron bridge bundle */',
     shim,
@@ -39,6 +40,7 @@ function buildBundle(appDir, i18nPayload) {
     parts.push('try {');
     parts.push(source);
     parts.push(`} catch (e) { try { console.error('[serapi:inject] ${name} ' + (e && e.message)); } catch (_) {} }`);
+    if (exportsMap[name]) parts.push(`return window[${JSON.stringify(exportsMap[name])}];`);
     parts.push('});');
   });
   parts.push("window.__serapiBridge.start('bridge.js');");

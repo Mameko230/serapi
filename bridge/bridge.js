@@ -109,10 +109,10 @@
     function newApiFetch() { return newRowsRuntime().newApiFetch.apply(null, arguments); }
     function newApiHeaders() { return newRowsRuntime().newApiHeaders.apply(null, arguments); }
     function newCommentTexts(items) {
-      return window.__mdComments.texts(items);
+      return (window.__serapiBridge ? window.__serapiBridge.require("comments.js") : window.__mdComments).texts(items);
     }
     window.__md.api.commentRanges = function (items) {
-      return window.__mdComments.ranges(items || []);
+      return (window.__serapiBridge ? window.__serapiBridge.require("comments.js") : window.__mdComments).ranges(items || []);
     };
     // 新版段信息：上下文/原始 ID 新版接口不暴露（行 meta 只有状态字段），
     // 注释由 TranslationDocument /comments 接口按 rowId 拉取（只读）。

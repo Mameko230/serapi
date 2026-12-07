@@ -19,7 +19,7 @@ python scripts/check_arch.py      PASS（治理文件 + 6 个快速门禁）
 ## 当前架构事实
 
 - workspace 模块图：`electron/workspace/module-graph.json`（30 scripts），source/target Tag 剪贴板已抽到 `clipboard-core.js`。
-- bridge 图：`bridge/module-graph.json` 已为全部 37 个依赖模块声明 requires，`hits.js` 先于 `hits_api.js`；注入由 `bridge/registry.js` 按图启动。
+- bridge 图：`bridge/module-graph.json` 已为全部 37 个依赖模块声明 requires，`hits.js` 先于 `hits_api.js`；注入由 `bridge/registry.js` 按图启动；`comments.js` 已通过 registry `exports` 导出，bridge.js 用 require 获取。
 
 - workspace 领域核心：`tag-core`、`async-core`、`row-core`、`editor-dom-core`、`persistence-core`、`cache-core`、`error-core`、`store-core`。
 - 状态：`state`、`segments`、`hits`、hits loading/error/epoch、`qaIssues`、filter 状态由 store 接管；读取已有 selector。
