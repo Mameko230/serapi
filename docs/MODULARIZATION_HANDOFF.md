@@ -408,5 +408,5 @@ check_arch PASS
 
 - 已执行 E224 的部分真机项：bridge-ready、任务切换、长文档骨架/滚动/跳转、状态/文本过滤、浮层、target 行导航/合并/跨行删除 undo、F9、无修改保存、锁定拦截、TM 插入写回、confirm/reject。
 - 发现并修复：`targetCaretController` 未声明（`2e1f9ad`）。
-- **未通过**：含 Tag 文档插入换行后保存失败（tag mismatch / HTTP 500）；详见 `docs/SMOKE_RESULTS.md` 与 `docs/BUGS.md`。测试文档第 4/5 段被修改，建议从 memoQ 历史恢复。
+- **未通过**：含 Tag 文档插入换行后保存失败。干净复现显示 server 返回 4 个 `mq:rxt` + 1 个空名换行占位 Tag；`SerapiTagCore.symbolKeys` 未过滤该占位，expected=4/actual=5，触发 Tag 校验误报（不是写接口 500）。详见 `docs/SMOKE_RESULTS.md` 与 `docs/BUGS.md`；候选修复待批准。测试文档第 5 段已写回原内容，状态仍为 edited，需从 memoQ 历史恢复。
 - 未覆盖：打包版启动、未保存草稿切换、E1–E223 全量历史冒烟。

@@ -621,3 +621,10 @@
 - 影响：Tag + 换行保存路径可能尚未被真实写回覆盖；不能标记 E224 通过。
 - 状态：未修复；需要独立测试段 + 最小化 Tag/换行序列复现，再决定修复/ADR。
 - 数据：本次测试已改变该测试文档第 4/5 段，建议从 memoQ 历史恢复。
+
+### 复现与根因（2026-12-07 补充）
+
+- 恢复测试文档后重新复现：含 Tag 文档第 5 段（1 行、20 字符、源/目标各 4 个 `mq:rxt`）在目标行末按 Enter → 2 行/53 字符；save 后 server 状态 `edited`，app 提示 Tag 校验失败并保留草稿。
+- 直接调用 `writeSegment` 对比：server `targetSymbols` 共 25 个符号，其中 Tag 符号 5 个（4 个 `mq:rxt` + 1 个 `name=""`、无 display、无 attrs 的换行占位）；app 侧期望 4 个 canonical tag key，`SerapiTagCore.symbolKeys` 未过滤这个无名换行占位，actual 变成 5，触发“不一致”。
+- 根因方向：写回校验把服务端自动生成的空名换行 Tag 当成业务 Tag。候选修复：`tag-core.symbolKeys` 忽略“无 name + 无 display + 无 attributes”的换行占位，或 save 校验对换行 Tag 做同一过滤；需补纯函数测试再修（P0/写回路径，待批准）。
+- 本次复现后已用备份 tokens 直接写回原目标内容；状态仍为 `edited`，需在 memoQ 历史中恢复原状态。

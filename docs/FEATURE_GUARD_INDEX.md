@@ -406,4 +406,4 @@
 | contract 去静态化 | 源码字符串断言逐步由行为测试替代 | `test_row_status.js`、`test_preview_context.js`、`test_term_duplicate.js` 等 | — |
 | target 行合并/结构化删除 | 行合并改 `deps.getState()`；跨行删除 caret 保留原 selection start；一步 undo | `tests/test_target_edit.js` | E224 |
 | target caret lazy controller | `placeCaretInTarget` 不抛 ReferenceError；controller 在 getter 前声明 | `tests/test_target_caret.js`（含 app 声明断言） | 真机已复测 |
-| Enter 换行 + Tag 写回 | 插入换行后保存，Tag 序列与服务端一致 | 待补行为测试 | E224（当前 FAIL） |
+| Enter 换行 + Tag 写回 | 插入换行后保存，Tag 校验忽略服务端无名换行占位；expected/actual 一致 | 待补 `test_tag_core` + 写回行为测试 | E224（已复现，根因已定位） |
