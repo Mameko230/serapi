@@ -23,7 +23,8 @@
         "error-core.js",
         "clipboard-core.js",
         "hits-core.js",
-        "hits-view.js"
+        "hits-view.js",
+        "filter-view.js"
       ]
     },
     {
@@ -59,6 +60,7 @@
       "clipboard-core.js",
       "hits-core.js",
       "hits-view.js",
+      "filter-view.js",
       "tag-profile.js",
       "similar-patterns.js",
       "similar.js"
@@ -68,6 +70,9 @@
     ],
     "hits-view.js": [
       "hits-core.js"
+    ],
+    "filter-view.js": [
+      "store-core.js"
     ]
   }
 }

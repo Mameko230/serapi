@@ -11,6 +11,7 @@ const tagProfile = fs.readFileSync(path.join(root, 'workspace', 'tag-profile.js'
 const editorDom = fs.readFileSync(path.join(root, 'workspace', 'editor-dom-core.js'), 'utf8');
 const hitsView = fs.readFileSync(path.join(root, 'workspace', 'hits-view.js'), 'utf8');
 const hitsCore = fs.readFileSync(path.join(root, 'workspace', 'hits-core.js'), 'utf8');
+const filterView = fs.readFileSync(path.join(root, 'workspace', 'filter-view.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -344,7 +345,7 @@ assert.ok(app.includes('function noteFilterStatusChange(no, status, authoritativ
   'only authoritative local confirm/reject may prune the complete native filter hit set');
 assert.ok(app.includes('clearNativeStatusFilter') && app.includes('filterNativeStatusActive'),
   'workspace tracks and clears the engine native filter state');
-assert.ok(app.includes('statusFallback') && app.includes('回退全文扫描'),
+assert.ok(filterView.includes('statusFallback') && filterView.includes('回退全文扫描'),
   'a failed native status filter must label the scan fallback, not masquerade as native');
 assert.ok(app.includes('filterNativeStatusActive || filterNativeStatusBusy')
   && app.includes('listed.value.filtered'),
