@@ -86,6 +86,7 @@
 | Editor insert | 纯文本/HTML Tag/token fragment 插入/锁定拒绝 | `test_editor_insert.js`、workspace graph | E235/E236/E237 |
 | F9 insert | 缺失 Tag/newline 跳过/caret | `test_f9_insert.js`、workspace graph | E238 |
 | Hit insert | TM/TB 命中插入分支 | `test_hit_insert.js`、workspace graph | E239 |
+| Line break | target 换行/行结构 | `test_editor_insert.js`、workspace graph | E240 |
 | Bridge bundle ADR | 三阶段 bundle/ESM 方案 | `test_governance.py`、check_arch | E224 |
 | F9 光标 | 插入 Tag 后 caret 必须在新 Tag 后 | workspace-contract；fixture 冒烟 | E182 |
 | 更新限流/下载边界 | Atom 优先、API 回退、ETag/304 缓存、镜像只下载、无断点续传 | `electron/tests/workspace-contract.js` + UPDATE_POLICY | E163 |

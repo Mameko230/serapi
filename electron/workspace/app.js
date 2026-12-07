@@ -2605,60 +2605,8 @@ function focusTargetLine(lineIndex, atStart = true) {
   return true;
 }
 
-function insertTargetLineBreak(target) {
-  if ((segments[state.current] || {}).locked) return false;
-  if (!target) return;
-  target.focus();
-  const seg = segments[state.current];
-  const row = target.closest("#codePane .code-row") || target.closest(".b-target-line");
-  if (!seg || !row) return;
-  const lineIndex = Math.max(0, Number(row.dataset.line) || 0);
-  const sel = window.getSelection();
-  let range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
-  if (!range || !target.contains(range.commonAncestorContainer)) {
-    range = document.createRange();
-    range.selectNodeContents(target);
-    range.collapse(false);
-  }
-  try {
-    if (!range.collapsed) range.deleteContents();
-    // Remove the old caret-helper BR; the split below creates a real new row.
-    while (target.lastChild && target.lastChild.tagName === "BR") target.removeChild(target.lastChild);
-    const after = document.createRange();
-    after.setStart(range.startContainer, range.startOffset);
-    after.setEnd(target, target.childNodes.length);
-    const fragment = after.extractContents();
-    const holder = document.createElement("div");
-    holder.appendChild(fragment);
-    const beforeText = String(target.textContent || "").replace(/\u200b/g, "");
-    const afterText = String(holder.textContent || "").replace(/\u200b/g, "");
-    const beforeTokens = targetLineTokens(target);
-    const afterTokens = targetLineTokens(holder);
-    let lineRuns = runsFor(seg, "tgt");
-    if (!Array.isArray(lineRuns) || !lineRuns.length) lineRuns = [[]];
-    lineRuns = lineRuns.slice();
-    while (lineRuns.length <= lineIndex) lineRuns.push([]);
-    lineRuns.splice(lineIndex, 1, beforeTokens, afterTokens);
-    let textLines = projectLines(seg, "tgt").map((line) => line.text);
-    while (textLines.length <= lineIndex) textLines.push("");
-    textLines.splice(lineIndex, 1, beforeText, afterText);
-    seg.tgtRuns = lineRuns;
-    seg.tgtLines = textLines;
-    seg.tgt = textLines.join(" ");
-    seg._dirty = true;
-    seg._userEdited = true;
-    seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-    state.currentLine = lineIndex + 1;
-    renderEditor(seg);
-    renderSegmentList();
-    saveDraftSoon(seg);
-    $("#statusNote").textContent = `第 ${seg.no} 段 · 已插入第 ${lineIndex + 2} 行`;
-    requestAnimationFrame(() => focusTargetLine(lineIndex + 1, true));
-  } catch (_) {
-    // Last-resort fallback: keep the caret in the same line instead of losing it.
-    try { document.execCommand("insertLineBreak"); } catch (_) {}
-  }
-}
+function insertTargetLineBreak(target) { return editorInsert.insertLineBreak(target); }
+
 function targetLineTokens(lineEl) {
   return window.SerapiEditorDom.lineTokens(lineEl, domTagToken);
 }
@@ -4852,6 +4800,13 @@ const editorInsert = window.SerapiEditorInsert.create({
   schedulePunctuationView,
   tokensToRuns,
   buildTargetTokensFromDom,
+  runsFor,
+  targetLineTokens,
+  projectLines,
+  renderEditor,
+  renderSegmentList,
+  focusTargetLine,
+  revealCodeRow,
   targetTextElements,
   selectionCoversAllTargets,
   clearAllTargetText,
