@@ -170,6 +170,7 @@
   },
   "esm": [
     "comments.js",
-    "tag_identity.js"
+    "tag_identity.js",
+    "symbols.js"
   ]
 }
