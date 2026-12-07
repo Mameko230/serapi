@@ -100,8 +100,17 @@
 | 待发版 | refactor | punctuation core 标点/引号抽取 | 81926f7 | lead | E275（纯重构，102/102） |
 | 待发版 | refactor | punctuation view 渲染/偏好/提示抽取 | 7e5649c | lead | E276（纯重构，103/103） |
 | 待发版 | refactor | 在线任务选择视图抽取 | 92cec5c | lead | E277（纯重构，104/104） |
+| 待发版 | refactor | target 光标测量/跨行导航抽取 | 2b526a3 | lead | E278（纯重构，105/105） |
 
 ## 详细记录
+
+### refactor: target caret 抽取（2b526a3）
+
+- 改了什么：target 光标文本节点/偏移测量、visual line 几何、跨行/跨段箭头导航移入 `electron/workspace/target-caret.js`；`app.js` 保留薄包装和 keydown 绑定。
+- 边界：光标测量、跨行落点、源-only 行跳过行为不变；`app.js` 9,754 → 9,589 行，scripts 50 → 51。
+- 守卫：`tests/test_target_caret.js`、workspace contract（光标/箭头断言迁到模块）、`test_filter_runtime`、51-script graph。
+- 真机：target 行导航/光标行为仍按 P0/SMOKE 清单复测。
+
 
 ### refactor: task picker 抽取（92cec5c）
 
