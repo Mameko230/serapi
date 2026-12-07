@@ -123,6 +123,7 @@
   "exports": {
     "comments.js": "__mdComments",
     "tag_identity.js": "__mdTagIdentity",
-    "symbols.js": "__mdSymbols"
+    "symbols.js": "__mdSymbols",
+    "lint.js": "__mdLint"
   }
 }
