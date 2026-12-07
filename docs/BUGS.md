@@ -597,3 +597,11 @@
 
 - 离线守卫 115/115、contracts 10/10、`check_arch PASS`；未发现新增可复现 bug。
 - E223 仍待真机复测；模块化 P0 清单统一按 `docs/SMOKE.md` E224 执行，离线结果见 `docs/SMOKE_RESULTS.md` 同日检查点。
+
+## 2026-12-07 target-edit 行合并回归（a8e0c49）
+
+- 现象：模块化抽取后 `mergeLine` 引用未定义的 `state`，行合并路径运行时报 `ReferenceError`。
+- 根因：`target-edit.js` 抽取时保留了 `state.currentLine` 裸引用，未改为 `deps.getState()`。
+- 修复：`deps.getState().currentLine`。
+- 守卫：`tests/test_target_edit.js` 覆盖行合并/结构化删除 caret/undo；`workspace-contract` 对应源码断言已迁移。
+- 真机：仍按 E224 复测行合并与 Backspace。

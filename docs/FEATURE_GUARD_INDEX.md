@@ -404,3 +404,4 @@
 | bridge ESM/预构建 | 38/38 源为 ESM；main 只读 bundle；生产只暴露入口 API | `test_bridge_build.js`、`test_bridge_bundle.js`、`test_bridge_graph.py` | E224 |
 | app 模块提取 | app.js < 8k，filter/status/detail/virtual 行为不变 | `test_filter_runtime.js`、`test_filter_run.js`、`test_segment_detail.js`、`test_workspace_preferences.js` | E224 |
 | contract 去静态化 | 源码字符串断言逐步由行为测试替代 | `test_row_status.js`、`test_preview_context.js`、`test_term_duplicate.js` 等 | — |
+| target 行合并/结构化删除 | 行合并改 `deps.getState()`；跨行删除 caret 保留原 selection start；一步 undo | `tests/test_target_edit.js` | E224 |

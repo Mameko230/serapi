@@ -137,6 +137,7 @@
 | local 62dee64 | workspace-contract preview/term 源码断言迁移（1184→1170） |
 | local 9e0a441 | workspace-contract similar/settings 源码断言迁移（1170→1163） |
 | local a20d433 | splitter 几何行为测试替换源码断言 |
+| local a8e0c49 | target-edit 行合并回归修复 + 行为测试（contract 1163→1157） |
 
 ## 三、当前文件与事实
 

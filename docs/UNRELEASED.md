@@ -159,10 +159,18 @@
 | 待发版 | refactor | workspace-contract preview/term 去静态化 | 62dee64 | lead | E335（纯重构，115/115） |
 | 待发版 | refactor | workspace-contract similar/settings 去静态化 | 9e0a441 | lead | E337（纯重构，115/115） |
 | 待发版 | refactor | splitter 几何行为测试替换源码断言 | a20d433 | lead | E338（纯重构，115/115） |
+| 待发版 | fix | 修复 target-edit 行合并未定义 state 回归 | a8e0c49 | lead | E339（test_target_edit，115/115） |
 | 待发版 | docs | 模块化 P0 检查点归档（待真机 E224） | 待提交 | lead | E336（离线 115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### fix: target-edit 行合并 state 回归（a8e0c49）
+
+- 改了什么：`mergeTargetLineIntoPrevious` 仍引用抽取前的 `state.currentLine`，运行到行合并时会抛 `ReferenceError`；改为 `deps.getState().currentLine`。
+- 守卫：`test_target_edit.js` 新增行合并、跨行删除 caret 恢复、undo 行为断言；workspace-contract 删除 targetEdit 源码字符串断言（1163 → 1157）。
+- 真机：行合并/Backspace 仍属 P0 编辑路径，按 `docs/SMOKE.md` E224 复测。
+
 
 ### refactor: splitter 行为测试替换源码断言（a20d433）
 
