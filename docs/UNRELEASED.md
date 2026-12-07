@@ -40,6 +40,7 @@
 | 待发版 | refactor | hits 派生状态入 store；CI 契约合并 | 待提交 | lead | E214 |
 | 待发版 | refactor | Tag rules schema v2；历史 Release 归档 | 待提交 | lead | E215 |
 | 待发版 | refactor | sidecar config schema v2 | 待提交 | lead | E216 |
+| 待发版 | refactor | 只读 selector；测试/发布检查去重 | 待提交 | lead | E217 |
 
 ## 详细记录
 
@@ -162,6 +163,12 @@
 - 改了什么：`sidecar.py` 增加 `CONFIG_SCHEMA_VERSION=2`，默认配置带 `schema`，旧配置读入时升级并在下次保存写回；未知旧键仍保留。
 - 影响：UI config 与草稿、Tag rules 一样有版本号；未来可在 `_load_config` 里按 schema 做迁移。
 - 守卫：`test_hit_order_config.py`（旧 schema 1 读入升级、保存后仍为 2）。
+
+### refactor: 只读 selector / 测试与发布检查去重（待提交）
+
+- 改了什么：`app.js` 增加 `selectHits/selectQaIssues/selectFilterHits/filterMeta/filterIsActive` 等只读 selector；hits 的渲染/选择/插入、QA 渲染/定位、filter 列表/摘要优先走 selector，写仍走兼容 setter；`test_filter_runtime` 校验 selector 与 store 同源；删除 full-filter 的一条源码字符串断言，改由运行时测试覆盖；`test_release_ready.py` 删除与 `test_release_workflow.py` 重复的 release.yml 断言。
+- 影响：读路径开始显式依赖 store，后续可继续把写路径改成 action；release 门禁只维护一份流程断言。
+- 守卫：`tests/test_filter_runtime.js`、`electron/tests/workspace-contract.js`、`tests/test_release_workflow.py`。
 
 ### fix: 慢网确认保持 pending（待提交）
 

@@ -67,6 +67,7 @@
 | Hits store/CI 契约 | hits loading/error/epoch store-backed；CI 检查合并到 release test | `test_filter_runtime.js`、`test_release_workflow.py` | E214 |
 | Tag rules schema/归档 | Tag 规则 `{v:2,rules}`；历史 Release 移入 archive/releases | `test_persistence_core.js`、`test_release_ready.py` | E215 |
 | Sidecar config schema | UI config `schema:2`，旧配置读入升级 | `test_hit_order_config.py` | E216 |
+| Store selector/去重 | hits/qa/filter 只读 selector；release 检查去重 | `test_filter_runtime.js`、`test_release_workflow.py` | E217 |
 | F9 光标 | 插入 Tag 后 caret 必须在新 Tag 后 | workspace-contract；fixture 冒烟 | E182 |
 | 更新限流/下载边界 | Atom 优先、API 回退、ETag/304 缓存、镜像只下载、无断点续传 | `electron/tests/workspace-contract.js` + UPDATE_POLICY | E163 |
 

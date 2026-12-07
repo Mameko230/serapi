@@ -20,7 +20,7 @@
 
 ## 后续可选优化（不阻塞本轮架构目标）
 
-1. **Workspace store 深化**：核心集合已收敛；后续把 `hitsLoading/error`、`detail` 等派生状态改成 selector，避免 store-backed global accessor 长期存在。
+1. **Workspace store 深化**：hits/qa/filter 读路径已使用只读 selector；后续把写路径改成 action，并逐步迁 `segments/state`。
 2. **Document/detail request coordinator**：文档打开、预取、状态刷新也接入统一 generation/cancel（detail/context 已接）。
 3. **Bridge 显式依赖**：逐步把 `window.__md*` 模块改成显式依赖/打包模块（旧编辑器适配器已退役）。
 4. **测试去静态化**：把 `workspace-contract` 的注释/变量名断言转成 Tag/row/editor 纯函数或 DOM 行为测试。
