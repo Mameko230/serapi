@@ -7,6 +7,7 @@ body:
       value: |
         Do **not** paste customer text, project names, GUIDs, URLs or screenshots with real content.
         Replace them with `<project>`, `<doc>`, `<text>`, `<guid>`.
+        范围/最小验证规则见 `docs/PR_COLLABORATION.md`。
   - type: input
     id: version
     attributes:
@@ -21,6 +22,18 @@ body:
       options: [New editor, Old editor, Not sure]
     validations:
       required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [workspace, bridge, electron host, sidecar, packaging, docs, Not sure]
+    validations:
+      required: true
+  - type: dropdown
+    id: p0
+    attributes:
+      label: P0 impact
+      options: [P0-01 write row, P0-02 no fake save, P0-03 no lost translation, P0-04 confirm row, P0-05 status, P0-06 newline Tag, P0-07 permission, P0-08 privacy, P0-09 failure keeps content, No / Not sure]
   - type: textarea
     id: steps
     attributes:
@@ -34,6 +47,21 @@ body:
       label: Expected / actual
     validations:
       required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance / guard
+      description: 最小验证命令、期望测试文件或 SMOKE 编号；不知道可留空，由维护者补。
+  - type: dropdown
+    id: real_machine
+    attributes:
+      label: Real-machine needed?
+      options: [Needed, Not needed, Already done, Unknown]
+  - type: input
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: 阻塞的 issue / PR，没有写“无”。
   - type: checkboxes
     id: privacy
     attributes:
