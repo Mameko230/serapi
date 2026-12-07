@@ -123,6 +123,8 @@
 | local 10c9569 | bridge `new_rows_dom.js` 改为 ESM 源 |
 | local af4d783 | bridge `filter_api.js` 改为 ESM 源 |
 | local 4d0430c | bridge `hits_api.js` 改为 ESM 源 |
+| local 6188862 | bridge `terms_add.js` 改为 ESM 源 |
+| local 9398f3c | bridge `rows_runtime.js` 改为 ESM 源 |
 
 ## 三、当前文件与事实
 
