@@ -22,7 +22,8 @@
         "cache-core.js",
         "error-core.js",
         "clipboard-core.js",
-        "hits-core.js"
+        "hits-core.js",
+        "hits-view.js"
       ]
     },
     {
@@ -57,12 +58,16 @@
       "error-core.js",
       "clipboard-core.js",
       "hits-core.js",
+      "hits-view.js",
       "tag-profile.js",
       "similar-patterns.js",
       "similar.js"
     ],
     "hits-core.js": [
       "tag-core.js"
+    ],
+    "hits-view.js": [
+      "hits-core.js"
     ]
   }
 }

@@ -1,0 +1,212 @@
+/* Hits view: row reconciliation and full render. DOM/state are injected. */
+(function () {
+  if (window.SerapiHitsView) return;
+
+  function create(deps) {
+    const document = deps.document;
+    const $ = deps.$;
+    const state = deps.state;
+    const selectHits = deps.selectHits;
+    const visibleHits = deps.visibleHits;
+    const visibleHitRows = deps.visibleHitRows;
+    const hitsRenderSignature = deps.hitsRenderSignature;
+    const hitTagStats = deps.hitTagStats;
+    const hitDomKey = deps.hitDomKey;
+    const termBaseDisplayName = deps.termBaseDisplayName;
+    const tmHitSameDocument = deps.tmHitSameDocument;
+    const esc = deps.esc;
+    const selectHit = deps.selectHit;
+    const insertHit = deps.insertHit;
+    const jumpToTmHit = deps.jumpToTmHit;
+    const renderHitDetail = deps.renderHitDetail;
+    const bindHitsEmptyActions = deps.bindHitsEmptyActions;
+    const scheduleTermHighlights = deps.scheduleTermHighlights;
+    const requestTermBaseNames = deps.requestTermBaseNames;
+    const isLoading = deps.isLoading;
+    const getError = deps.getError;
+
+    let lastSignature = "";
+
+    function reset() { lastSignature = ""; }
+
+    function rowHtml(hit, index, position) {
+      const typeClass = `hit-type-${String(hit.type || "").toLowerCase()}`;
+      const rateText = hit.type === "TM" ? String(hit.rate || "TM") : hit.type;
+      const tbLabel = hit.type === "TB" ? termBaseDisplayName(hit) : "";
+      const stats = hitTagStats(hit);
+      const inlineTag = stats.tags
+        ? `<span class="hit-tag-inline" title="该命中带 Tag">Tag ×${stats.tags}</span>` : "";
+      const jump = tmHitSameDocument(hit)
+        ? `<button class="hit-jump" type="button" data-hit-jump="${index}" title="跳到同一文档中的对应段">跳转</button>` : "";
+      const key = hitDomKey(hit);
+      return `<div class="hit ${typeClass} ${index === state.selectedHit ? "selected" : ""}" data-index="${index}" data-hit-key="${key}" tabindex="0" title="Ctrl+${position + 1} 插入">
+        <div class="hit-no">${position + 1}</div>
+        <div class="hit-rate ${hit.type === "TB" ? "tb" : (hit.type === "AR" ? "ar" : "")}">${rateText}</div>
+        <div class="hit-text">
+          <div class="hit-line"><div class="hit-src">${esc(hit.src)}</div>${tbLabel ? `<span class="hit-tb-inline">· ${esc(tbLabel)}</span>` : ""}</div>
+          <div class="hit-line"><div class="hit-tgt">${esc(hit.tgt)}</div>${inlineTag}${jump}</div>
+        </div></div>`;
+    }
+
+    function bindHitRow(el) {
+      if (!el || el.dataset.bound === "1") return;
+      el.dataset.bound = "1";
+      const choose = () => selectHit(Number(el.dataset.index));
+      el.addEventListener("click", choose);
+      el.addEventListener("dblclick", (event) => {
+        event.preventDefault();
+        insertHit(Number(el.dataset.index));
+      });
+      el.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          choose();
+        }
+      });
+    }
+
+    function bindJump(btn) {
+      if (btn.dataset.bound === "1") return;
+      btn.dataset.bound = "1";
+      btn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const next = selectHits()[Number(btn.dataset.hitJump)];
+        if (next) jumpToTmHit(next);
+      });
+    }
+
+    function updateRows(rows) {
+      const hitList = $("#hitList");
+      if (!hitList) return;
+      const existing = new Map();
+      for (const el of Array.from(hitList.querySelectorAll(".hit"))) {
+        const key = el.dataset.hitKey || "";
+        if (!key || existing.has(key)) el.remove();
+        else existing.set(key, el);
+      }
+      let previous = null;
+      const seen = new Set();
+      rows.forEach(({ hit, index }, position) => {
+        const typeClass = `hit-type-${String(hit.type || "").toLowerCase()}`;
+        const rateText = hit.type === "TM" ? String(hit.rate || "TM") : hit.type;
+        const stats = hitTagStats(hit);
+        const jump = tmHitSameDocument(hit);
+        const key = hitDomKey(hit);
+        let el = existing.get(key);
+        if (!seen.has(key) && el) {
+          seen.add(key);
+          el.className = `hit ${typeClass} ${index === state.selectedHit ? "selected" : ""}`;
+          el.dataset.index = String(index);
+          el.dataset.hitKey = key;
+          el.title = `Ctrl+${position + 1} 插入`;
+          const no = el.querySelector(".hit-no");
+          const rate = el.querySelector(".hit-rate");
+          const src = el.querySelector(".hit-src");
+          const tgt = el.querySelector(".hit-tgt");
+          if (no) no.textContent = String(position + 1);
+          if (rate) {
+            rate.textContent = rateText;
+            rate.className = `hit-rate ${hit.type === "TB" ? "tb" : (hit.type === "AR" ? "ar" : "")}`;
+          }
+          if (src) src.textContent = String(hit.src || "");
+          if (tgt) tgt.textContent = String(hit.tgt || "");
+          const oldTag = el.querySelector(".hit-tag-inline");
+          if (stats.tags && !oldTag) {
+            const badge = document.createElement("span");
+            badge.className = "hit-tag-inline";
+            badge.title = "该命中带 Tag";
+            badge.textContent = `Tag ×${stats.tags}`;
+            tgt?.after(badge);
+          } else if (!stats.tags && oldTag) oldTag.remove();
+          const oldJump = el.querySelector("[data-hit-jump]");
+          if (jump && !oldJump) {
+            const btn = document.createElement("button");
+            btn.className = "hit-jump";
+            btn.type = "button";
+            btn.dataset.hitJump = String(index);
+            btn.title = "跳到同一文档中的对应段";
+            btn.textContent = "跳转";
+            bindJump(btn);
+            tgt?.after(btn);
+          } else if (!jump && oldJump) oldJump.remove();
+        } else {
+          const holder = document.createElement("div");
+          holder.innerHTML = rowHtml(hit, index, position);
+          el = holder.firstElementChild;
+          seen.add(key);
+        }
+        bindHitRow(el);
+        el.querySelectorAll("[data-hit-jump]").forEach(bindJump);
+        if (previous) {
+          if (previous.nextElementSibling !== el) previous.after(el);
+        } else if (hitList.firstElementChild !== el) {
+          hitList.prepend(el);
+        }
+        previous = el;
+      });
+      while (previous && previous.nextElementSibling) previous.nextElementSibling.remove();
+      if (!rows.length) hitList.innerHTML = "";
+    }
+
+    function renderHits() {
+      const hits = selectHits();
+      const list = visibleHits();
+      $("#hitCount").textContent = list.length;
+      const counts = {
+        all: hits.length,
+        TM: hits.filter((hit) => hit.type === "TM").length,
+        TB: hits.filter((hit) => hit.type === "TB").length,
+        AR: hits.filter((hit) => hit.type === "AR").length,
+      };
+      document.querySelectorAll("#hitFilters .mini-filter").forEach((btn) => {
+        const type = btn.dataset.type;
+        const label = type === "all" ? "全部" : type;
+        btn.innerHTML = `${label}<span class="hit-filter-count">${counts[type] || 0}</span>`;
+      });
+      const rows = visibleHitRows();
+      if (!list.length && isLoading()) {
+        $("#hitList").innerHTML = '<div class="rail-empty">正在读取记忆与术语…</div>';
+        renderHitDetail();
+        return;
+      }
+      const error = getError();
+      if (!list.length && error) {
+        $("#hitList").innerHTML = `<div class="empty-state compact">
+          <svg viewBox="0 0 24 24"><path d="M12 3 3 20h18z"/><path d="M12 9v5M12 17h.01"/></svg>
+          <b>记忆与术语读取失败</b><span>${esc(error)}</span>
+          <div class="empty-actions"><button class="primary-btn" type="button" data-hits-retry>重试</button><button class="text-btn" type="button" data-hits-open>打开 memoQ</button></div></div>`;
+        bindHitsEmptyActions();
+        renderHitDetail();
+        return;
+      }
+      const inlineError = error && hits.length
+        ? `<div class="hits-error-inline">刷新失败：${esc(error)} <button class="text-btn" type="button" data-hits-retry>重试</button></div>`
+        : "";
+      const empty = hits.length
+        ? `<div class="empty-state compact"><b>当前筛选没有命中</b><span>当前段有 ${hits.length} 条命中，但都不属于这个类型。</span><div class="empty-actions"><button class="ghost-btn" type="button" data-hits-clear-filter>查看全部</button></div></div>`
+        : `<div class="empty-state compact"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg><b>当前段没有记忆或术语命中</b><span>可以继续翻译，或打开 memoQ 选择其他段。</span><div class="empty-actions"><button class="ghost-btn" type="button" data-hits-open>打开 memoQ</button></div></div>`;
+      const signature = hitsRenderSignature(rows);
+      const hitList = $("#hitList");
+      if (!inlineError && rows.length && signature === lastSignature
+          && hitList.querySelector(".hit")) return;
+      lastSignature = signature;
+      if (!inlineError && rows.length) {
+        updateRows(rows);
+      } else {
+        hitList.innerHTML = inlineError + (rows.length
+          ? rows.map(({ hit, index }, position) => rowHtml(hit, index, position)).join("")
+          : empty);
+        hitList.querySelectorAll(".hit").forEach(bindHitRow);
+        hitList.querySelectorAll("[data-hit-jump]").forEach(bindJump);
+      }
+      bindHitsEmptyActions();
+      renderHitDetail();
+      scheduleTermHighlights();
+      requestTermBaseNames();
+    }
+
+    return { rowHtml, bindHitRow, updateRows, renderHits, reset };
+  }
+
+  window.SerapiHitsView = { create };
+})();
