@@ -2,7 +2,7 @@
 // 提供双编辑器统一的段读写 API（token 流格式与 memoweb-preview 油猴脚本一致）：
 //   {t:'text', v:'字符串', marks:['bold',...]}   — 纯文本
 //   {t:'tag',  name, display, tagType, val, attrs} — tag（新版 attrs 为 PM 节点完整 attrs）
-(function () {
+export function startBridge() {
   if (window.__md) return;
   window.__md = { ready: false, api: {}, _cbs: {}, _lastRowKey: '' };
   function log(s) { try { console.log('[serapi] ' + s); } catch (e) {} }
@@ -626,4 +626,7 @@
       }, 5 * 60 * 1000);
     }
   });
-})();
+}
+
+startBridge();
+

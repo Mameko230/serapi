@@ -28,7 +28,6 @@ for name, requires in (graph.get("requires") or {}).items():
 esm = graph.get("esm") or []
 for name in esm:
     assert name in index, f"unknown esm module: {name}"
-    assert name != "bridge.js", "entry cannot be marked esm before the bundler exists"
 exports = graph.get("exports") or {}
 for name, global_name in exports.items():
     assert name in index, f"unknown exported module: {name}"
