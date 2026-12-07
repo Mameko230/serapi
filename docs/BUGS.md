@@ -2,6 +2,14 @@
 
 记录已修复或待修复的 bug、根因类别和守卫位置。守卫必须能在同一类问题再次出现时失败。
 
+
+## 2026-12-07（Tag 后续，模块化后处理）
+
+| bug | 根因类别 | 守卫 |
+|---|---|---|
+| 复制 source Tag 到 target 后，memoQ 网页显示 Tag 编号与原文不一致；F9 正常 | 待查：复制 token 的 raw/canonical attrs 与 target 写回编号映射可能不一致 | 待补回归；SMOKE E223；暂不阻塞模块化 |
+| 复制 Tag 后短时显示 mq:rxt，随后恢复正常；memoQ 网页正确 | 待查：Tag pill 显示名在 detail/hydration 前回退到 name | 待补回归；SMOKE E223；暂不阻塞模块化 |
+
 ## 2026-12-07（smoke 回归，待真机）
 
 | bug | 根因类别 | 守卫 |
