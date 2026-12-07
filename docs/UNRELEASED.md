@@ -44,6 +44,7 @@
 | 待发版 | fix | 锁定行只读、Tag 复制、store 默认值、IME 标点 | 待提交 | lead | E218 |
 | 待发版 | chore | 架构宪法、ADR、CONTEXT_STATE、check-arch、CODEOWNERS | 待提交 | lead | E219 |
 | 待发版 | refactor | clipboard-core 抽取；source Tag 鼠标选区修复 | 待提交 | lead | E220 |
+| 待发版 | refactor | bridge manifest 全量依赖/顺序校验 | 待提交 | lead | E221 |
 
 ## 详细记录
 
@@ -192,6 +193,12 @@
 - 影响：app.js 约 14,439 → 14,342 行；source→target 鼠标拖选可进入选区并保留 Tag；workspace 脚本顺序/依赖开始由 manifest 校验。
 - 守卫：`tests/test_workspace_graph.py`、`tests/test_filter_runtime.js`、workspace-contract；SMOKE E218。
 - 待真机：source 鼠标拖选复制粘贴。
+
+### refactor: bridge manifest 依赖/顺序硬化（待提交）
+
+- 改了什么：`hits.js` 调整到 `hits_api.js` 之前，`hits_api.js` 显式依赖 `hits.js`；`bridge.js` 显式声明依赖全部 37 个模块；`test_bridge_graph.py` 继续校验扁平顺序、模块存在和依赖先后。
+- 影响：bridge 加载顺序从“约定”变成可验证契约；不会改变页面 API。
+- 守卫：`tests/test_bridge_graph.py`、`tests/test_packaging.py`、check_arch。
 - 备注：这是流程/治理改动，属于 B 类；未改运行时数据模型、IPC 或存储。
 
 ### fix: 慢网确认保持 pending（待提交）
