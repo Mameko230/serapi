@@ -176,6 +176,7 @@
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 | 待发版 | docs | PR 范围/最小验证/协作规范 | 待提交 | lead | 无（docs-only） |
 | 待发版 | chore | 清理已废弃启动脚本/探针/未引用 fixture | 待提交 | lead | 无（repo cleanup） |
+| 待发版 | docs | 最新 main 合并状态 + E1–E223 历史冒烟 PASS/PARTIAL/SKIP 记录 | 待提交 | lead | 离线 115/115；E11–E83 归档 SKIP |
 
 ## 详细记录
 
