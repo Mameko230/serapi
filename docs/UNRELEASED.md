@@ -108,9 +108,18 @@
 | 待发版 | refactor | 主题/UI 配置应用抽取 | 3ba0a3c | lead | E283（纯重构，110/110） |
 | 待发版 | refactor | 快捷术语/Engine 自动关闭偏好抽取 | 71d1d89 | lead | E284（纯重构，111/111） |
 | 待发版 | refactor | 原生状态过滤/回退扫描抽取 | 1a8ac03 | lead | E285（纯重构，112/112） |
+| 待发版 | refactor | 命中右键菜单/术语操作抽取 | 8e64aef | lead | E287（纯重构，113/113） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: hit-menu 抽取（8e64aef）
+
+- 改了什么：命中右键菜单开关、复制原文/译文、插入、术语编辑/删除确认与请求移入 `electron/workspace/hit-menu.js`；`app.js` 保留 init/open/close 薄包装。
+- 边界：菜单动作、`termDeleteReq`、`termDeletePending`、确认文案与剪贴板行为不变；`app.js` 9,084 → 9,027 行，scripts 58 → 59。
+- 守卫：`tests/test_hit_menu.js`、workspace contract（术语删除 API 断言迁到模块）、i18n contract、`test_filter_runtime`、59-script graph。
+- 真机：命中术语操作仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: filter-native 抽取（1a8ac03）
 
