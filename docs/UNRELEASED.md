@@ -70,8 +70,17 @@
 | 待发版 | docs | 模块化交接快照更新（#45/#46） | 待提交 | lead | E245 |
 | 待发版 | refactor | editor action/shortcut dispatch 抽离 | 8e3c0d8 | lead | E246（纯重构，无新增真机项） |
 | 待发版 | refactor | bridge symbols 通过 registry 显式导出 | dfa0e57 | lead | E247（纯重构） |
+| 待发版 | refactor | bridge lint 通过 registry 显式导出 | 62d71db | lead | E248（纯重构） |
 
 ## 详细记录
+
+### refactor: bridge lint registry 导出（62d71db）
+
+- 改了什么：`lint.js` 加入 bridge `module-graph.json` 的 `exports`；bundle 测试通过 registry 取得 `analyze`。
+- 边界：lint 规则与 `window.__mdLint` 宿主边界不变，38-script 顺序不变。
+- 守卫：`tests/test_bridge_bundle.js`、`tests/test_lint.js`、host contract。
+- 真机：纯重构，无新增真机项。
+
 
 ### refactor: bridge symbols registry 导出（dfa0e57）
 

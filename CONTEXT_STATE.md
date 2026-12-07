@@ -5,7 +5,7 @@
 
 - 更新时间：2026-12-07
 - 分支：`refactor/workspace-modules`（从 `main` reset）
-- 最近提交：`dfa0e57`（bridge symbols registry 导出）
+- 最近提交：`62d71db`（bridge lint registry 导出）
 - 当前目标：完成 app.js / bridge 的真正模块化；**详细交接见 `docs/MODULARIZATION_HANDOFF.md`**
 - 工作分支：`refactor/workspace-modules`（当前含 8e3c0d8）、`refactor/bridge-modules`（待从最新 main reset）
 
@@ -21,7 +21,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 
 - workspace 模块图：`electron/workspace/module-graph.json`（32 scripts）；`app.js` 12,956 行。
 - 已抽 workspace 模块：clipboard/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input/editor-actions 等，完整列表见 `docs/MODULARIZATION_HANDOFF.md`。
-- bridge 图：38 scripts；`registry.js` 按真实 requires 启动；`comments.js`/`tag_identity.js`/`symbols.js` 已通过 registry `exports` 导出，其余 35 个仍用 `window.__md*`。
+- bridge 图：38 scripts；`registry.js` 按真实 requires 启动；`comments.js`/`tag_identity.js`/`symbols.js`/`lint.js` 已通过 registry `exports` 导出，其余 34 个仍用 `window.__md*`。
 - workspace 领域核心：`tag-core`、`async-core`、`row-core`、`editor-dom-core`、`persistence-core`、`cache-core`、`error-core`、`store-core`。
 - 状态：`state`、`segments`、`hits`、hits loading/error/epoch、`qaIssues`、filter 状态由 store 接管；读取已有 selector。
 - 异步：QA、hits、detail、context 均有 generation gate。
@@ -44,7 +44,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 - source Tag 鼠标拖选已加 CSS/covered 样式，checkpoint 冒烟通过。
 - 待修（模块化后）：复制 Tag 的编号偶发与原文不一致；复制后短时显示 `mq:rxt`。见 BUGS/SMOKE E223。
 - app 仍剩：app-shell、update/onboarding/assets 等；目标 < 8k，不靠抬 cap。
-- bridge 仍剩：35 个 `window.__md*` 模块、build-time bundle、ESM/显式 import。
+- bridge 仍剩：34 个 `window.__md*` 模块、build-time bundle、ESM/显式 import。
 - workspace-contract 静态断言迁移、BUGS/SMOKE_RESULTS 归档未完成。
 - `legacy_api.js` / QTermService 仅作为新版术语 REST 的服务层 fallback，不是旧编辑器 DOM 适配。
 - 下一次继续前先读 `docs/MODULARIZATION_HANDOFF.md`；workspace 分支保留 8e3c0d8，bridge 分支再从最新 main reset。
