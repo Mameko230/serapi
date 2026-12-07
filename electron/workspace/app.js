@@ -3731,46 +3731,7 @@ function renderEditor(seg) {
   requestAnimationFrame(syncTargetEditorLayout);
   applyLimitSnapshot(seg, limitSnapshot);
   applyQaFocus();
-  const onTargetInput = (event, fallbackLine) => {
-    if (seg.locked) return;
-    // Never move/normalize the editable DOM while an IME composition is open.
-    // Chrome keeps composing against the same text node; normalizing it here
-    // can commit the same punctuation twice.
-    if (event && event.isComposing) return;
-    const el = targetElementOf(event.target) || fallbackLine || targetEditorLines()[state.currentLine];
-    if (!el) return;
-    const __perfT0 = PERF_ON ? performance.now() : 0;
-    document.body.classList.remove("target-select-all");
-    qaFocus = null;
-    clearQaFocusHighlight();
-    $("#statusNote").textContent = "草稿 · 有未保存修改";
-    $("#targetState").textContent = "草稿";
-    // One structural boundary for every browser input: fold root/block debris
-    // before reading the model, then store one flat canonical token stream
-    // (runsFor/toLines still accepts both shapes during migration).
-    normalizeTargetEditorDom();
-    pendingRowStatus.delete(String(seg.key));
-    seg._dirty = true;
-    seg._userEdited = true;
-    seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-    const targetRows = targetEditorLines();
-    seg.tgtRuns = canonicalizeTagTokens(buildTargetTokensFromDom());
-    seg.tgtLines = targetRows.map((line) => String(line.textContent || ""));
-    seg.tgt = seg.tgtLines.join(" ");
-    syncTargetEditorLayout();
-    applyLimitSnapshot(seg, computeLimitSnapshot(seg));
-    schedulePunctuationView();
-    if (!(event && event.isComposing)) {
-      scheduleTermHighlights({ targetOnly: true, root: el, side: "tgt" });
-    }
-    saveDraftSoon(seg);
-    scheduleLiveQaLint(seg, 320);
-    // TM/TB rates can change after the target edit. Keep the list responsive:
-    // debounce, keep old rows visible, and invalidate the Engine row cache.
-    if (!(event && event.isComposing)) scheduleHitsRefresh(seg, "edit", 700);
-    if (PERF_ON) perfAdd("input", performance.now() - __perfT0,
-      { lines: targetRows.length, composing: !!(event && event.isComposing) });
-  };
+  const onTargetInput = (event, fallbackLine) => editorInput.handle(event, fallbackLine, seg);
   $$("#codePane .target-text").forEach((el) => el.addEventListener("input", (event) => onTargetInput(event, el)));
   const targetInputHost = document.querySelector("#codePane .b-target-editor");
   if (targetInputHost) {
@@ -4816,6 +4777,29 @@ const editorInsert = window.SerapiEditorInsert.create({
 });
 
 function insertTextAtTarget(text) { return editorInsert.insertText(text); }
+
+const editorInput = window.SerapiEditorInput.create({
+  document: window.document,
+  state,
+  $,
+  targetElementOf,
+  targetEditorLines,
+  normalizeTargetEditorDom,
+  buildTargetTokensFromDom,
+  canonicalizeTagTokens,
+  syncTargetEditorLayout,
+  applyLimitSnapshot,
+  computeLimitSnapshot,
+  schedulePunctuationView,
+  scheduleTermHighlights,
+  saveDraftSoon,
+  scheduleLiveQaLint,
+  scheduleHitsRefresh,
+  clearQaFocus: () => { qaFocus = null; clearQaFocusHighlight(); },
+  deletePendingRowStatus: (key) => pendingRowStatus.delete(String(key)),
+  perfAdd,
+  perfOn: PERF_ON,
+});
 
 function hitTagStats(hit) { return window.SerapiHitsCore.hitTagStats(hit, isNewlineTag); }
 

@@ -20,6 +20,7 @@ const similarView = fs.readFileSync(path.join(root, 'workspace', 'similar-view.j
 const editorInsert = fs.readFileSync(path.join(root, 'workspace', 'editor-insert.js'), 'utf8');
 const f9Insert = fs.readFileSync(path.join(root, 'workspace', 'f9-insert.js'), 'utf8');
 const hitInsert = fs.readFileSync(path.join(root, 'workspace', 'hit-insert.js'), 'utf8');
+const editorInput = fs.readFileSync(path.join(root, 'workspace', 'editor-input.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -55,7 +56,7 @@ assert.ok(css.includes('#targetEditor .tag-pill,')
   'target and source Tag pills are selectable for copy');
 assert.ok(app.includes('document.querySelectorAll("#codePane .tag-pill")'),
   'source pill selection gets the same covered style');
-assert.ok(app.includes('if (event && event.isComposing) return;'),
+assert.ok(editorInput.includes('if (event && event.isComposing) return;'),
   'target input normalization is deferred until IME composition ends');
 assert.ok(f9Insert.includes('const sourceTags = []')
   && f9Insert.includes('if (!missing)') && f9Insert.includes('isNewlineTag(tokenName, tokenDisplay)')
@@ -283,7 +284,7 @@ assert.ok(termHighlight.includes('termsForSide')
   && termHighlight.includes('side === "src" ? hit.src : hit.tgt')
   && termHighlight.includes('updateRoot')
   && termHighlight.includes('pending.roots')
-  && app.includes('scheduleTermHighlights({ targetOnly: true, root: el, side: "tgt" })')
+  && editorInput.includes('scheduleTermHighlights({ targetOnly: true, root: el, side: "tgt" })')
   && app.includes('compositionend'),
   'TB terms are side-specific and target typing updates only the edited root');
 const lintSource = fs.readFileSync(path.join(root, '..', 'bridge', 'lint.js'), 'utf8');
@@ -914,7 +915,7 @@ assert.ok(sidecar.includes('"modifiedBy"') && sidecar.includes('"modifiedTime"')
   && sidecar.includes('"creator"') && sidecar.includes('"created"')
   && app.includes('detailHistoryHtml') && app.includes('detail-created')
   && app.includes('invalidate || force || !background')
-  && app.includes('scheduleHitsRefresh(seg, "edit", 700)'),
+  && editorInput.includes('scheduleHitsRefresh(seg, "edit", 700)'),
   'TB/TM detail history is normalized and hit cache is revalidated on edit/selection');
 assert.ok(html.includes('id="switchDocBtn"') && html.includes('id="switchDocOverlay"')
   && app.includes('function performSwitchDocument') && app.includes('SWITCH_DOC_CHOICE_KEY')
@@ -991,8 +992,8 @@ assert.ok(app.includes('data-tag-id=') && app.includes('domTagToken(')
   && !app.includes('data-token="${esc(token)}"'),
   'editor Tag pills expose a registry id instead of serialized raw JSON');
 assert.ok(app.includes('symbolTagKeys') && app.includes('写回后的 Tag 与服务端返回不一致')
-  && app.includes('normalizeTargetEditorDom')
-  && app.includes('seg.tgtRuns = canonicalizeTagTokens(buildTargetTokensFromDom())'),
+  && editorInput.includes('normalizeTargetEditorDom')
+  && editorInput.includes('seg.tgtRuns = canonicalizeTagTokens(buildTargetTokensFromDom())'),
   'write verifies returned Tag symbols; browser input goes through one structural boundary');
 assert.ok(html.includes('tag-core.js') && app.includes('window.SerapiTagCore')
   && !app.includes('function canonicalTagToken')

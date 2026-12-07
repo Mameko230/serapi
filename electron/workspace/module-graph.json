@@ -34,7 +34,8 @@
         "confirm-dialog.js",
         "editor-insert.js",
         "f9-insert.js",
-        "hit-insert.js"
+        "hit-insert.js",
+        "editor-input.js"
       ]
     },
     {
@@ -81,6 +82,7 @@
       "editor-insert.js",
       "f9-insert.js",
       "hit-insert.js",
+      "editor-input.js",
       "tag-profile.js",
       "similar-patterns.js",
       "similar.js"
@@ -123,6 +125,10 @@
     "hit-insert.js": [
       "hits-core.js",
       "editor-insert.js"
+    ],
+    "editor-input.js": [
+      "editor-dom-core.js",
+      "tag-core.js"
     ]
   }
 }

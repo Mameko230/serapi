@@ -66,6 +66,7 @@
 | 待发版 | refactor | bridge comments 模块化导出（registry boundary） | 待提交 | lead | E241 |
 | 待发版 | refactor | bridge tag_identity registry 导出 | 待提交 | lead | E242 |
 | 待发版 | docs | 模块化交接快照（状态/剩余步骤/恢复命令） | 待提交 | lead | E243 |
+| 待发版 | refactor | editor-input 输入归一化抽取（P0） | 待提交 | lead | E244 |
 
 ## 详细记录
 
@@ -340,6 +341,13 @@
 - 改了什么：新增 `docs/MODULARIZATION_HANDOFF.md`；更新 `CONTEXT_STATE.md`、`docs/ARCHITECTURE_ROADMAP.md`，记录 #25–#44、当前 app/bridge 事实、剩余步骤、分支恢复和门禁命令。
 - 影响：纯文档，无运行时变动。
 - 守卫：`tests/test_governance.py`、`scripts/check_arch.py`。
+
+### refactor: editor-input 抽取（待提交）
+
+- 改了什么：target 浏览器 input 归一化（IME defer、locked、runs/tgt 投影、标点/术语/hits 刷新）抽到 `electron/workspace/editor-input.js`；app 只保留绑定。
+- 影响：app.js 13,089 → 13,073 行；workspace graph 31 scripts。
+- P0：IME composition、locked、草稿标记、hits 失效语义未改，待真机复测。
+- 守卫：`tests/test_editor_input.js`、workspace-contract。
 - 守卫：`test_editor_insert.js`（locked 换行拒绝）、workspace-contract。
 - 守卫：`test_hit_insert.js`、workspace-contract。
 - 守卫：`test_f9_insert.js`、workspace-contract。
