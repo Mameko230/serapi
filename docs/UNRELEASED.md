@@ -79,8 +79,17 @@
 | 待发版 | refactor | personal assets core 存储/导入导出抽取 | d6e9839 | lead | E254（纯重构，88/88） |
 | 待发版 | refactor | personal asset capture 弹窗抽取 | 33cf6c5 | lead | E255（纯重构，89/89） |
 | 待发版 | refactor | personal assets panel 历史/导入导出/列表抽取 | 89f9876 | lead | E256（纯重构，90/90） |
+| 待发版 | refactor | settings 字数限制/紧凑浮层抽取 | 984bc51 | lead | E257（纯重构，91/91） |
 
 ## 详细记录
+
+### refactor: settings word limits 抽取（984bc51）
+
+- 改了什么：项目字数限制读取/回填/预览/保存、`limitChip` 紧凑浮层移入 `electron/workspace/settings-word-limits.js`；`app.js` 保留 `fillSettingsWordLimits`/`bindSettingsWordLimits`/`bindLimitPopover` 薄包装。
+- 边界：项目 profile schema、限制字段、预览文案与保存/刷新行为不变；`app.js` 12,174 → 12,055 行，scripts 37 → 38。
+- 守卫：`tests/test_settings_word_limits.js`、workspace contract、`test_filter_runtime`、38-script graph。
+- 真机：纯前端设置重构，无新增真机项。
+
 
 ### refactor: personal assets panel 抽取（89f9876）
 
