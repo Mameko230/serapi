@@ -635,110 +635,41 @@ async function refreshNativeProgress(force = false) {
   }
 }
 
+const pageMetaContext = {
+  get projectInfo() { return projectInfo; }, set projectInfo(v) { projectInfo = v; },
+  get nativeCounts() { return nativeCounts; }, set nativeCounts(v) { nativeCounts = v; },
+  get nativeProgress() { return nativeProgress; }, set nativeProgress(v) { nativeProgress = v; },
+  get termBaseNameByGuid() { return termBaseNameByGuid; }, set termBaseNameByGuid(v) { termBaseNameByGuid = v; },
+  get termBaseLookupPending() { return termBaseLookupPending; }, set termBaseLookupPending(v) { termBaseLookupPending = v; },
+  get termBaseLookupDone() { return termBaseLookupDone; }, set termBaseLookupDone(v) { termBaseLookupDone = v; },
+  get nativeProgressAt() { return nativeProgressAt; }, set nativeProgressAt(v) { nativeProgressAt = v; },
+  get nativeProgressAttemptAt() { return nativeProgressAttemptAt; }, set nativeProgressAttemptAt(v) { nativeProgressAttemptAt = v; },
+  get workspaceSource() { return workspaceSource; },
+};
+
+let pageMetaController = null;
+
+function getPageMetaController() {
+  if (pageMetaController) return pageMetaController;
+  const factory = window.SerapiPageMeta;
+  if (!factory || typeof factory.create !== "function") return null;
+  pageMetaController = factory.create({
+    document, window, ctx: pageMetaContext,
+    clearTmCompare, applyFontSettings, renderNativeProgress, refreshNativeProgress, setConnectionState,
+  });
+  return pageMetaController;
+}
+
 async function refreshPageMeta() {
-  const host = window.serapiHost;
-  if (!host || !host.invokeEngineApi) return;
-  try {
-    const reply = await host.invokeEngineApi("pageMeta", []);
-    const meta = reply && reply.ok && reply.value && reply.value.ok ? reply.value : null;
-    if (!meta) return;
-    const previousFile = String(projectInfo.file || "");
-    let project = String(meta.project || "memoQ").trim() || "memoQ";
-    let file = String(meta.file || "").trim();
-    let lang = Array.isArray(meta.languages) && meta.languages.length ? String(meta.languages[0]).trim() : "";
-    if (host.projectInfo) {
-      try {
-        const info = await host.projectInfo();
-        if (info && info.ok) {
-          if (info.project) project = String(info.project).trim() || project;
-          if (info.file) file = String(info.file).trim() || file;
-          if (!lang && info.sourceLang && info.targetLang) lang = info.sourceLang + " → " + info.targetLang;
-          if (info.counts && typeof info.counts === "object") nativeCounts = info.counts;
-        }
-      } catch (_) {}
-    }
-    let srcLang = "";
-    let tgtLang = "";
-    const pair = Array.isArray(meta.languages) && meta.languages.length ? String(meta.languages[0]) : "";
-    const pairMatch = /^\s*([^\u2192\-–/|]+?)\s*(?:\u2192|-|–|\/|\|)\s*(.+?)\s*$/.exec(pair);
-    if (pairMatch) { srcLang = pairMatch[1].trim(); tgtLang = pairMatch[2].trim(); }
-    if (!srcLang || !tgtLang) {
-      try {
-        const info = await host.projectInfo();
-        if (info && info.ok) {
-          srcLang = String(info.sourceLang || "").trim() || srcLang;
-          tgtLang = String(info.targetLang || "").trim() || tgtLang;
-          if (info.counts && typeof info.counts === "object") nativeCounts = info.counts;
-        }
-      } catch (_) {}
-    }
-    const languageName = (raw) => {
-      const value = String(raw || "").trim();
-      if (!value) return "";
-      const lower = value.toLowerCase();
-      if (/^(ja|jpn|jp)(-|$)/.test(lower) || value === "日本語") return "日本語";
-      if (/^(zh|zho|chi|chs|cht|cn)(-|$)/.test(lower) || /中文|汉语|漢語/.test(value)) return "中文";
-      if (/^(en|eng)(-|$)/.test(lower)) return "English";
-      return value;
-    };
-    const sourceLabel = document.querySelector(".col-label.source");
-    const targetLabel = document.querySelector(".col-label.target");
-    if (sourceLabel) {
-      const hint = sourceLabel.querySelector(".col-hint");
-      sourceLabel.textContent = "原文 · " + (languageName(srcLang) || "原文语言") + " ";
-      if (hint) sourceLabel.appendChild(hint);
-    }
-    if (targetLabel) {
-      const hint = targetLabel.querySelector(".col-hint");
-      targetLabel.textContent = "译文 · " + (languageName(tgtLang) || "译文语言") + " ";
-      if (hint) targetLabel.appendChild(hint);
-    }
-    const projectEl = document.querySelector(".crumb-project");
-    const fileEl = document.querySelector(".crumb-file");
-    const langEl = document.querySelector(".crumb .lang");
-    const sep = document.querySelector(".crumb svg");
-    if (projectEl) projectEl.textContent = project;
-    if (fileEl) { fileEl.textContent = file; fileEl.style.display = file ? "" : "none"; }
-    if (langEl) { langEl.textContent = lang; langEl.style.display = lang ? "" : "none"; }
-    if (sep) sep.style.display = file ? "" : "none";
-    if (previousFile && file && previousFile !== file) {
-      clearTmCompare();
-      nativeProgress = null;
-      nativeCounts = null;
-      termBaseNameByGuid = Object.create(null);
-      termBaseLookupPending = false;
-      termBaseLookupDone = false;
-      nativeProgressAt = 0;
-      nativeProgressAttemptAt = 0;
-    }
-    projectInfo = Object.assign({}, projectInfo, {
-      name: project || projectInfo.name || "memoQ",
-      file: file || projectInfo.file || "",
-      sourceLang: srcLang || projectInfo.sourceLang || "",
-      targetLang: tgtLang || projectInfo.targetLang || "",
-    });
-    applyFontSettings();
-    renderNativeProgress();
-    refreshNativeProgress().catch(() => {});
-  } catch (_) {}
+  const controller = getPageMetaController();
+  if (controller) return controller.refreshPageMeta();
+  return undefined;
 }
 
 async function loadBuildInfo() {
-  const host = window.serapiHost;
-  const el = document.querySelector("#buildInfo");
-  if (!host || !host.info || !el) return;
-  try {
-    const info = await host.info();
-    if (info) setConnectionState(!!info.engineBridgeReady || workspaceSource === "engine-listRows");
-    if (info && info.version && info.build) {
-      const stamp = String(info.build);
-      const local = new Date(stamp);
-      el.textContent = `Serapi ${info.version} · ${local.toLocaleString("zh-CN", { hour12: false })}`;
-      el.title = `app.asar mtime: ${stamp}`;
-    }
-    const versionEl = document.querySelector("#settingsVersion");
-    if (versionEl && info && info.version) versionEl.textContent = `v${info.version}`;
-  } catch (_) {}
+  const controller = getPageMetaController();
+  if (controller) return controller.loadBuildInfo();
+  return undefined;
 }
 
 function applySnapshot(snapshot) {
@@ -1074,93 +1005,32 @@ function loadVirtualBlock(rowNo, background) {
   return promise;
 }
 
+const virtualBlockContext = {
+  get virtualRowsEnabled() { return virtualRowsEnabled; },
+  get virtualLoadedBlocks() { return virtualLoadedBlocks; },
+  get virtualLoadingBlocks() { return virtualLoadingBlocks; },
+  get virtualBlockLoadedAt() { return virtualBlockLoadedAt; },
+  get virtualBlockStale() { return virtualBlockStale; },
+  get segments() { return segments; },
+  get state() { return state; },
+};
+
+let virtualBlockController = null;
+
+function getVirtualBlockController() {
+  if (virtualBlockController) return virtualBlockController;
+  const factory = window.SerapiVirtualBlock;
+  if (!factory || typeof factory.create !== "function") return null;
+  virtualBlockController = factory.create({
+    document, window, ctx: virtualBlockContext, VIRTUAL_BLOCK_SIZE,
+    mergeVirtualRows, makeVirtualPlaceholder, renderSegmentList, renderEditor, loadSegmentDetail,
+  });
+  return virtualBlockController;
+}
+
 async function loadVirtualBlockNow(rowNo, background) {
-  if (!virtualRowsEnabled) return false;
-  const host = window.serapiHost;
-  if (!host || !host.invokeEngineApi || !host.sidecar) return false;
-  const blockStart = Math.max(0, Math.floor((Number(rowNo) - 1) / VIRTUAL_BLOCK_SIZE) * VIRTUAL_BLOCK_SIZE);
-  const blockKey = blockStart + 1;
-  if (virtualLoadedBlocks.has(blockKey) || virtualLoadingBlocks.has(blockKey)) return false;
-  virtualLoadingBlocks.add(blockKey);
-  try {
-    const reply = await host.invokeEngineApi("windowRows", [blockStart, VIRTUAL_BLOCK_SIZE]);
-    if (!reply || !reply.ok || !reply.value || !reply.value.ok || !Array.isArray(reply.value.rows)
-        || !reply.value.rows.length) return false;
-    let normalized = await host.sidecar.call("workspace.normalize", {
-      rows: reply.value.rows,
-      project: { name: "memoQ", file: "", languages: "", progress: null },
-    });
-    if (!normalized || !normalized.ok || !normalized.result) {
-      await new Promise((resolve) => setTimeout(resolve, 120));
-      normalized = await host.sidecar.call("workspace.normalize", {
-        rows: reply.value.rows,
-        project: { name: "memoQ", file: "", languages: "", progress: null },
-      }).catch(() => null);
-    }
-    if (!normalized || !normalized.ok || !normalized.result) return false;
-    const list = document.querySelector("#segList");
-    const top = list ? list.scrollTop : 0;
-    const focusIndex = state.current;
-    const focusWasVirtual = !!(segments[focusIndex] && segments[focusIndex]._virtual);
-    mergeVirtualRows(normalized.result.segments || []);
-    virtualLoadedBlocks.add(blockKey);
-    virtualBlockLoadedAt.set(blockKey, Date.now());
-    virtualBlockStale.delete(blockKey);
-    // Bound the row cache: keep the current block and its immediate neighbors.
-    if (virtualLoadedBlocks.size > 8) {
-      const keepMin = blockKey - VIRTUAL_BLOCK_SIZE * 2;
-      const keepMax = blockKey + VIRTUAL_BLOCK_SIZE * 2;
-      for (const key of Array.from(virtualLoadedBlocks)) {
-        if (key >= keepMin && key <= keepMax) continue;
-        for (let no = key; no < key + VIRTUAL_BLOCK_SIZE; no += 1) {
-          if (!segments[no - 1] || segments[no - 1]._virtual) continue;
-          if (state.current === no - 1) continue;
-          if (segments[no - 1]._dirty || segments[no - 1]._userEdited) continue;
-          segments[no - 1] = makeVirtualPlaceholder(no);
-        }
-        virtualLoadedBlocks.delete(key);
-        virtualBlockLoadedAt.delete(key);
-        virtualBlockStale.delete(key);
-      }
-    }
-    // Hover prefetch often loads blocks outside the visible window. Rebuilding
-    // the whole list then replaces current/hover rows and makes their highlight
-    // flicker. Only repaint when the loaded block intersects rendered rows;
-    // otherwise keep the DOM and let the next scroll/window change render it.
-    let intersectsRendered = !list;
-    if (list) {
-      const blockFirst = blockStart + 1;
-      const blockLast = blockStart + VIRTUAL_BLOCK_SIZE;
-      for (const node of list.querySelectorAll(".seg")) {
-        const no = Number(node.dataset.no) || 0;
-        if (no >= blockFirst && no <= blockLast) { intersectsRendered = true; break; }
-      }
-    }
-    if (intersectsRendered) renderSegmentList();
-    if (list) list.scrollTop = top;
-    // Do not re-render a normal editor during background block loads: it would
-    // steal the caret. Resolve only an editor that is currently showing the
-    // skeleton for the focus row.
-    const editorLoading = !!document.querySelector("#codePane .editor-loading");
-    const focusSeg = segments[focusIndex];
-    if (focusSeg && !focusSeg._virtual && (focusWasVirtual || editorLoading)) {
-      renderEditor(focusSeg);
-      loadSegmentDetail(focusIndex);
-    }
-    // The first boot can finish the virtual-block load before the initial
-    // detail request; hydrate the live current row so its segment info and
-    // preview context do not require switching away and back.
-    const activeIndex = state.current;
-    const activeSeg = segments[activeIndex];
-    if (activeSeg && !activeSeg._virtual && !activeSeg._detailLoaded) {
-      loadSegmentDetail(activeIndex);
-    }
-    return true;
-  } catch (_) {
-    return false;
-  } finally {
-    virtualLoadingBlocks.delete(blockKey);
-  }
+  const controller = getVirtualBlockController();
+  return controller ? controller.loadNow(rowNo, background) : false;
 }
 
 function scheduleVirtualScroll() {

@@ -26,7 +26,7 @@ const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
 const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
-const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const targetCaret = fs.readFileSync(path.join(root, 'workspace', 'target-caret.js'), 'utf8'); const targetEdit = fs.readFileSync(path.join(root, 'workspace', 'target-edit.js'), 'utf8'); const documentSwitch = fs.readFileSync(path.join(root, 'workspace', 'document-switch.js'), 'utf8'); const workspaceSplitter = fs.readFileSync(path.join(root, 'workspace', 'workspace-splitter.js'), 'utf8'); const engineEvents = fs.readFileSync(path.join(root, 'workspace', 'engine-events.js'), 'utf8'); const uiConfigJs = fs.readFileSync(path.join(root, 'workspace', 'ui-config.js'), 'utf8'); const workspacePrefs = fs.readFileSync(path.join(root, 'workspace', 'workspace-preferences.js'), 'utf8'); const filterNative = fs.readFileSync(path.join(root, 'workspace', 'filter-native.js'), 'utf8'); const hitMenu = fs.readFileSync(path.join(root, 'workspace', 'hit-menu.js'), 'utf8'); const filterRun = fs.readFileSync(path.join(root, 'workspace', 'filter-run.js'), 'utf8'); const segmentDetail = fs.readFileSync(path.join(root, 'workspace', 'segment-detail.js'), 'utf8'); const statusSync = fs.readFileSync(path.join(root, 'workspace', 'status-sync.js'), 'utf8');
+const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const targetCaret = fs.readFileSync(path.join(root, 'workspace', 'target-caret.js'), 'utf8'); const targetEdit = fs.readFileSync(path.join(root, 'workspace', 'target-edit.js'), 'utf8'); const documentSwitch = fs.readFileSync(path.join(root, 'workspace', 'document-switch.js'), 'utf8'); const workspaceSplitter = fs.readFileSync(path.join(root, 'workspace', 'workspace-splitter.js'), 'utf8'); const engineEvents = fs.readFileSync(path.join(root, 'workspace', 'engine-events.js'), 'utf8'); const uiConfigJs = fs.readFileSync(path.join(root, 'workspace', 'ui-config.js'), 'utf8'); const workspacePrefs = fs.readFileSync(path.join(root, 'workspace', 'workspace-preferences.js'), 'utf8'); const filterNative = fs.readFileSync(path.join(root, 'workspace', 'filter-native.js'), 'utf8'); const hitMenu = fs.readFileSync(path.join(root, 'workspace', 'hit-menu.js'), 'utf8'); const filterRun = fs.readFileSync(path.join(root, 'workspace', 'filter-run.js'), 'utf8'); const segmentDetail = fs.readFileSync(path.join(root, 'workspace', 'segment-detail.js'), 'utf8'); const statusSync = fs.readFileSync(path.join(root, 'workspace', 'status-sync.js'), 'utf8'); const pageMeta = fs.readFileSync(path.join(root, 'workspace', 'page-meta.js'), 'utf8'); const virtualBlock = fs.readFileSync(path.join(root, 'workspace', 'virtual-block.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -395,7 +395,7 @@ assert.ok(!app.includes('loadAllFilteredRows') && !app.includes('scheduleNativeF
   'old startRows/reload filter strategy is gone; full-document hits drive the list');
 assert.ok(!app.includes('function syncNativeFilterInfo'),
   'filter info reports the full-document result, not the native grid count');
-assert.ok(app.includes('host.projectInfo'), 'page header prefers real project metadata');
+assert.ok(pageMeta.includes('host.projectInfo'), 'page header prefers real project metadata');
 assert.match(css, /body\.theme-blue[\s\S]*background-image/, 'blue theme has its own ambient background');
 assert.match(css, /body\.theme-violet[\s\S]*background-image/, 'violet theme has its own ambient background');
 assert.match(css, /body\.theme-warm[\s\S]*background-image/, 'warm theme has its own ambient background');
@@ -599,7 +599,7 @@ assert.ok(app.includes('requestAnimationFrame(updateSplitHandle)') && workspaceS
   'editor splitter follows content/layout changes');
 assert.ok(app.includes('syncTargetEditorLayout();') && workspaceSplitter.includes('splitter drag changes that gap immediately'),
   'splitter drag re-measures the absolute target overlay in the same frame');
-assert.ok(app.includes('languageName(srcLang)') && app.includes('col-label.source'), 'source/target language labels follow page metadata');
+assert.ok(pageMeta.includes('languageName(srcLang)') && pageMeta.includes('col-label.source'), 'source/target language labels follow page metadata');
 assert.ok(segmentDetail.includes('Plain selection/auto-advance must never focus') && segmentDetail.includes('detail = await readDetail();'), 'selecting/auto-advancing reads rows before any Engine activation');
 assert.ok(targetCaret.includes('const rows = Array.from(document.querySelectorAll("#codePane .code-row"))') && app.includes('moveTargetCaret'), 'Arrow keys move between paired code rows');
 assert.ok(html.includes('id="tmCompare"') && html.includes('id="tmCompareRestore"')
@@ -679,12 +679,12 @@ assert.ok(app.includes('function ensureVirtualScaffold') && app.includes('ensure
   'a smaller snapshot cannot replace an existing full virtual scaffold');
 assert.ok(app.includes('function renderVirtualEditor') && app.includes('段加载中'), 'unloaded rows render a skeleton editor');
 assert.ok(app.includes('Scrolling only loads data around the viewport') && !app.includes('virtualSelectionLockNo'), 'scrolling never changes the focus row');
-assert.ok(app.includes('focusWasVirtual') && app.includes('Do not re-render a normal editor'), 'background block loads do not steal the editor caret');
+assert.ok(virtualBlock.includes('focusWasVirtual') && virtualBlock.includes('Do not re-render a normal editor'), 'background block loads do not steal the editor caret');
 assert.ok(app.includes('virtualBlockPromises') && app.includes('pointerover'), 'in-flight block sharing and pointer prefetch are wired');
 assert.ok(app.includes('makeVirtualPlaceholder') && app.includes('seg-skeleton'), 'unloaded rows keep row numbers and show skeleton content');
-assert.ok(app.includes('virtualLoadedBlocks') && app.includes('VIRTUAL_BLOCK_SIZE'), 'row block cache is bounded/evictable');
+assert.ok(virtualBlock.includes('virtualLoadedBlocks') && virtualBlock.includes('VIRTUAL_BLOCK_SIZE'), 'row block cache is bounded/evictable');
 assert.ok(app.includes('const VIRTUAL_BLOCK_SIZE = 100'), 'row block size is the measured 100-segment value');
-assert.ok(app.includes('virtualLoadedBlocks.size > 8'), 'row cache keeps a bounded eight-block window');
+assert.ok(virtualBlock.includes('virtualLoadedBlocks.size > 8'), 'row cache keeps a bounded eight-block window');
 assert.ok(app.includes('virtualPriorityUntil') && app.includes('pointerdown'), 'selection/prefetch priority is wired');
 assert.ok(app.includes('virtualBlockPromises'), 'concurrent block requests are shared');
 assert.ok(app.includes('Seed the document identity on first load') && app.includes('currentDocumentUrl = engineUrl'), 'first load seeds document URL before periodic refresh');
@@ -837,7 +837,7 @@ assert.ok(html.includes('id="uiFontSize"') && app.includes('ui_font_size')
   && uiConfigJs.includes('ui-font-comfortable') && css.includes('body.ui-font-comfortable'),
   'comfortable interface font size is a persisted UI-only setting');
 assert.ok(segmentDetail.includes('preview-context table is a separate document API')
-  && app.includes('first boot can finish the virtual-block load'),
+  && virtualBlock.includes('first boot can finish the virtual-block load'),
   'the first segment loads preview context even when readSegment is unavailable');
 assert.ok(app.includes('HIT_DETAIL_EXPANDED_KEY') && app.includes('localStorage.getItem(HIT_DETAIL_EXPANDED_KEY)')
   && app.includes('localStorage.setItem(HIT_DETAIL_EXPANDED_KEY'),
@@ -1092,7 +1092,7 @@ assert.ok(css.includes('.cd-file') && css.includes('font: 11px/1.5 var(--font-ui
 assert.ok(app.includes('function revealCodeRow') && app.includes('revealCodeRow(row)')
   && app.includes('placeCaretInTarget') && app.includes('focusTargetLine'),
   'arrow navigation reveals the new editor row in the code scroller');
-assert.ok(html.includes('id="settingsVersion"') && app.includes('#settingsVersion')
+assert.ok(html.includes('id="settingsVersion"') && pageMeta.includes('#settingsVersion')
   && css.includes('.settings-version'),
   'settings check-update row shows the current version');
 assert.ok(settingsActions.includes('SETTINGS_SECTION_KEY') && settingsActions.includes('lastSettingsSection')
