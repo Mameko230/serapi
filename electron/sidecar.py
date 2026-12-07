@@ -50,8 +50,12 @@ def _config_path() -> Path:
         return Path.home() / ".serapi" / "app.json"
 
 
+CONFIG_SCHEMA_VERSION = 2
+
+
 def _default_config():
     return {
+        "schema": CONFIG_SCHEMA_VERSION,
         "memoq_url": "",
         "server_history": [],
         "server_names": {},
@@ -119,10 +123,13 @@ def _load_config():
         str(k): str(v) for k, v in names.items()
         if str(k) in history and str(v).strip()
     } if isinstance(names, dict) else {}
+    # Config is monotonic: older files gain the current schema on next save.
+    cfg["schema"] = CONFIG_SCHEMA_VERSION
     return _normalize_ui_themes(cfg)
 
 
 def _save_config(cfg):
+    cfg["schema"] = CONFIG_SCHEMA_VERSION
     path = _config_path()
     try:
         path.parent.mkdir(parents=True, exist_ok=True)

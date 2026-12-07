@@ -41,6 +41,9 @@
 | 待发版 | refactor | 抽取 cache/error 核心，hits 接入 generation gate | 待提交 | lead | E211 |
 | 待发版 | refactor | 单一 UI/segments store；detail/context gate | 待提交 | lead | E212 |
 | 待发版 | refactor | 全面退役旧编辑器适配 | 待提交 | lead | E213 |
+| 待发版 | refactor | hits 派生状态入 store；CI 契约合并 | 待提交 | lead | E214 |
+| 待发版 | refactor | Tag rules schema v2；历史 Release 归档 | 待提交 | lead | E215 |
+| 待发版 | refactor | sidecar config schema v2 | 待提交 | lead | E216 |
 
 ## 详细记录
 
@@ -145,6 +148,24 @@
 - 影响：旧 `Translation.aspx` 不再被识别或适配；页面能力/错误文案只描述新版；bridge 脚本 41→38，少一层旧 DOM/grid 兼容。
 - 守卫：`tests/test_capabilities.js`（仅新版）、`tests/test_bridge_graph.py`（38 模块）、新版 actions/hits/rows/filter/term 测试；旧适配专用测试已删除。
 - 待继续：terms 的 legacy QTermService fallback 仍保留（新版 REST 不可用时的服务层回退，不属于旧编辑器 DOM 适配）；如需彻底删除，需先确认新版术语接口覆盖。
+
+### refactor: hits 派生状态入 store / CI 契约合并（待提交）
+
+- 改了什么：`hitsLoading/hitsError/hitsLoadingKey/hitsEpoch` 由 store-backed global 接管；`test_ci_workflow.py` 的 CI 检查合并进 `test_release_workflow.py`，删除重复测试文件。
+- 影响：TM/TB loading/error/epoch 也是可观察 store 状态；CI/release 门禁不再两处维护同一 YAML 断言。
+- 守卫：`test_filter_runtime.js`、`test_release_workflow.py`；全量 66/66。
+
+### refactor: Tag rules schema v2 / 历史 Release 归档（待提交）
+
+- 改了什么：`persistence-core.js` 增加 `normalizeTagRules/serializeTagRules`，Tag 规则保存为 `{v:2,rules}`，兼容旧裸对象；2.2.1 及以前的 Release 说明移动到 `docs/archive/releases/`；SMOKE E11–E103 移到 `docs/archive/SMOKE_E11_E103.md`（E104/E105/E146 保持活跃）；测试/交接文档路径同步。
+- 影响：Tag 规则和草稿一样有 schema 版本；docs 根目录只保留当前 2.2.x Release 与活跃冒烟，历史可追溯。
+- 守卫：`test_persistence_core.js`（v1 裸对象/v2 包装/未来空规则）、`test_release_ready.py`、`test_full_document_ops.py`、`test_motion_spec.py`；全量 66/66。
+
+### refactor: sidecar config schema v2（待提交）
+
+- 改了什么：`sidecar.py` 增加 `CONFIG_SCHEMA_VERSION=2`，默认配置带 `schema`，旧配置读入时升级并在下次保存写回；未知旧键仍保留。
+- 影响：UI config 与草稿、Tag rules 一样有版本号；未来可在 `_load_config` 里按 schema 做迁移。
+- 守卫：`test_hit_order_config.py`（旧 schema 1 读入升级、保存后仍为 2）。
 
 ### fix: 慢网确认保持 pending（待提交）
 

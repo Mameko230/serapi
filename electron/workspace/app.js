@@ -40,12 +40,8 @@ let hitDetailExpanded = (() => {
   try { return localStorage.getItem(HIT_DETAIL_EXPANDED_KEY) !== "0"; } catch (_) { return true; }
 })();
 const hitsGate = window.SerapiAsyncCore.createGate();
-let hitsLoading = false;
-let hitsError = "";
-let hitsLoadingKey = '';
 const hitsCache = new Map();
 const hitsRefreshTimers = new Map();
-let hitsEpoch = 0;
 const HITS_CACHE_LIMIT = 24;
 const HITS_CACHE_TTL_MS = 60000;
 const HITS_REVALIDATE_AFTER_MS = 5000;
@@ -399,10 +395,11 @@ function defaultTagRules() {
 
 function loadTagRules() {
   try {
-    const raw = JSON.parse(localStorage.getItem(TAG_RULES_KEY) || "{}");
+    const saved = window.SerapiPersistenceCore.normalizeTagRules(
+      JSON.parse(localStorage.getItem(TAG_RULES_KEY) || "{}"));
     const out = defaultTagRules();
     for (const key of Object.keys(out)) {
-      if (Array.isArray(raw[key])) out[key] = raw[key];
+      if (saved && Array.isArray(saved[key])) out[key] = saved[key];
     }
     // Old saved rule sets predate the literal-newline tag. Keep the built-in
     // recognition even when localStorage already has a newlineTags array.
@@ -1452,6 +1449,10 @@ bindStoreGlobal("qaIssues", "qaIssues", []);
 bindStoreGlobal("filterHits", "filterHits", []);
 bindStoreGlobal("filterMeta", "filterMeta", null);
 bindStoreGlobal("filterIsActive", "filterIsActive", false);
+bindStoreGlobal("hitsLoading", "hitsLoading", false);
+bindStoreGlobal("hitsError", "hitsError", "");
+bindStoreGlobal("hitsLoadingKey", "hitsLoadingKey", "");
+bindStoreGlobal("hitsEpoch", "hitsEpoch", 0);
 const state = workspaceStore.slice("ui", {
   current: 2, currentLine: 3, statusFilter: "all", hitFilter: "all",
   selectedHit: 0, selectedHitKey: "", contextCollapsed: false,
@@ -8431,7 +8432,7 @@ function saveTagRulesEditor() {
     next[key] = parseRuleLines(key, el ? el.value : "");
   }
   tagRules = next;
-  try { localStorage.setItem(TAG_RULES_KEY, JSON.stringify(next)); } catch (_) {}
+  try { localStorage.setItem(TAG_RULES_KEY, window.SerapiPersistenceCore.serializeTagRules(next)); } catch (_) {}
   closeTagRules();
   if (segments.length) renderEditor(segments[state.current]);
   toast("Tag 规则已保存");
