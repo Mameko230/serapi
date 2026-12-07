@@ -6,6 +6,7 @@
   if (window.__md) return;
   window.__md = { ready: false, api: {}, _cbs: {}, _lastRowKey: '' };
   function log(s) { try { console.log('[serapi] ' + s); } catch (e) {} }
+  var newSymbolsApi = (window.__serapiBridge && window.__serapiBridge.require('symbols.js')) || window.__mdSymbols;
   new QWebChannel(qt.webChannelTransport, function (channel) {
     var qt = channel.objects.mdBridge;
     window.__md.qt = qt;
@@ -53,15 +54,15 @@
     function newRowBadges() { return newNewRowsDom().newRowBadges.apply(null, arguments); }
     function newRowStatus() { return newNewRowsDom().newRowStatus.apply(null, arguments); }
     function newHitsPanel() { return newNewRowsDom().newHitsPanel.apply(null, arguments); }
-    function newSegmentSymbols(seg) { return window.__mdSymbols.segmentSymbols(seg); }
-    function newSymbolChar(value) { return window.__mdSymbols.char(value); }
-    function newSymbolsText(seg) { return window.__mdSymbols.text(seg); }
-    function newSymbolsPlainText(seg) { return window.__mdSymbols.plainText(seg); }
-    function newSegText(seg) { return window.__mdSymbols.segText(seg); }
+    function newSegmentSymbols(seg) { return newSymbolsApi.segmentSymbols(seg); }
+    function newSymbolChar(value) { return newSymbolsApi.char(value); }
+    function newSymbolsText(seg) { return newSymbolsApi.text(seg); }
+    function newSymbolsPlainText(seg) { return newSymbolsApi.plainText(seg); }
+    function newSegText(seg) { return newSymbolsApi.segText(seg); }
     // 新版命中符号 → token：文本按码点解码，type=2 是 tag（tagType/inlineTagType/name/display）。
-    function newSymbolsTokens(seg) { return window.__mdSymbols.tokens(seg); }
+    function newSymbolsTokens(seg) { return newSymbolsApi.tokens(seg); }
     // 命中 tag 能否全部按名字映射到当前原文 tag（严格插入前置校验）。
-    function newTagPlan(srcTokens, tgtTokens) { return window.__mdSymbols.tagPlan(srcTokens, tgtTokens); }
+    function newTagPlan(srcTokens, tgtTokens) { return newSymbolsApi.tagPlan(srcTokens, tgtTokens); }
     function newCurrentSourceTokens() {
       try {
         var view = newActiveView() || newAnyView();
@@ -72,7 +73,7 @@
         return srcView ? newSegmentTokens(srcView) : [];
       } catch (e) { return []; }
     }
-    function newSymbolsHaveTags(seg) { return window.__mdSymbols.haveTags(seg); }
+    function newSymbolsHaveTags(seg) { return newSymbolsApi.haveTags(seg); }
     /* ---- 新版段列表（行数据 API，按范围加载）----
        POST /api/editor/projects/<prj>/docs/<doc>/rows {rowIds:[...], scope:'entireRow'}
        绕开虚拟网格：缓存连续行号，加载更多时再取下一批，不会出现行号跳跃。 */
