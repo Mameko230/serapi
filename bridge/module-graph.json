@@ -202,6 +202,7 @@
     "filter_api.js",
     "hits_api.js",
     "terms_add.js",
-    "rows_runtime.js"
+    "rows_runtime.js",
+    "preview_context.js"
   ]
 }

@@ -14,7 +14,7 @@ const parts = [
   'window.__MD_PAGE_RULES = '
     + fs.readFileSync(path.join(APP, 'page_rules.json'), 'utf8') + ';',
 ];
-const ESM = new Set(['comments.js', 'tag_identity.js', 'symbols.js', 'row_status.js', 'editor_state.js', 'lint.js', 'terms_model.js', 'rows_store.js', 'hits.js', 'api_client.js', 'page_info.js', 'page_api.js', 'tags_api.js', 'tm_hits.js', 'concordance_api.js', 'row_focus.js', 'row_ops.js', 'segment_api.js', 'segment_view.js', 'segment_info.js', 'terms_api.js', 'new_rows.js', 'capabilities.js', 'filter_workflow.js', 'legacy_api.js', 'row_fetch.js', 'task_list_api.js', 'editor_detect.js', 'page_helpers.js', 'new_rows_dom.js', 'filter_api.js', 'hits_api.js', 'terms_add.js', 'rows_runtime.js']);
+const ESM = new Set(['comments.js', 'tag_identity.js', 'symbols.js', 'row_status.js', 'editor_state.js', 'lint.js', 'terms_model.js', 'rows_store.js', 'hits.js', 'api_client.js', 'page_info.js', 'page_api.js', 'tags_api.js', 'tm_hits.js', 'concordance_api.js', 'row_focus.js', 'row_ops.js', 'segment_api.js', 'segment_view.js', 'segment_info.js', 'terms_api.js', 'new_rows.js', 'capabilities.js', 'filter_workflow.js', 'legacy_api.js', 'row_fetch.js', 'task_list_api.js', 'editor_detect.js', 'page_helpers.js', 'new_rows_dom.js', 'filter_api.js', 'hits_api.js', 'terms_add.js', 'rows_runtime.js', 'preview_context.js']);
 parts.push(...MODULES.map((name) => {
   const source = fs.readFileSync(path.join(APP, name), 'utf8');
   if (!ESM.has(name)) return source;

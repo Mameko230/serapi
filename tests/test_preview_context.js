@@ -6,7 +6,7 @@ const vm = require('vm');
 const { readBridgeSource } = require('./_bridge_source');
 
 const ROOT = path.join(__dirname, '..');
-const previewSrc = fs.readFileSync(path.join(ROOT, 'bridge', 'preview_context.js'), 'utf8');
+const previewSrc = readBridgeSource('preview_context.js');
 const tagIdentitySrc = readBridgeSource('tag_identity.js');
 const segmentSrc = readBridgeSource('segment_view.js');
 const segmentApiSrc = readBridgeSource('segment_api.js');
