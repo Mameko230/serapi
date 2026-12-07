@@ -28,7 +28,7 @@
 ## 下一步（按顺序）
 
 1. **app-shell / 剩余视图**：editor action dispatch 已抽（8e3c0d8）；下一步 settings actions、jump/filter run；目标 `app.js < 8k`。
-2. **bridge build-time bundle / ESM**：低风险显式导出已完成；进入 ADR-0005 的 bundle/ESM 阶段。
+2. **bridge build-time bundle / ESM**：build-time bundle 已接入打包；ESM 源码迁移仍未完成。
 3. **bridge 剩余 window 模块迁移**：随 bundle/ESM 一并收口。
 4. **测试去静态化**：把 `workspace-contract` 的注释/变量名断言转成 Tag/row/editor 纯函数或 DOM 行为测试。
 5. **文档/发布收尾**：BUGS/SMOKE_RESULTS/FEATURE_GUARD_INDEX 归档；复核版本（旧编辑器退役不建议 patch）。

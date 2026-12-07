@@ -90,8 +90,17 @@
 | 待发版 | refactor | bridge factory 模块显式导出 | 68fee7d | lead | E265（边界收敛，95/95） |
 | 待发版 | refactor | bridge row/hit/term factory 显式导出 | 3decd62 | lead | E266（边界收敛，95/95） |
 | 待发版 | refactor | bridge 非入口模块显式导出完成 | 6fd1cf5 | lead | E267（边界收敛，95/95） |
+| 待发版 | refactor | bridge 预构建 bundle 注入 | 6a89fc0 | lead | E268（构建边界，96/96） |
 
 ## 详细记录
+
+### build: bridge 预构建 bundle 注入（6a89fc0）
+
+- 改了什么：新增 `electron/scripts/build-bridge-bundle.cjs`，打包前生成 `bridge/bundle.js`；`main.js` 优先读取预构建产物并只在前缀注入运行时 i18n，开发环境仍保留运行时 builder fallback。
+- 边界：bundle 内容仍由现有 `buildBundle` 生成，接口/加载顺序不变；生成产物已加入 `.gitignore`，打包步骤负责生成。
+- 守卫：`tests/test_bridge_build.js`（产物可解析、无 baked locale、registry 可 require）、`tests/test_packaging.py`（脚本/打包接线）、`check_arch`。
+- 真机：注入路径改为预构建产物，仍按 P0/SMOKE 做 bridge-ready 真机复测。
+
 
 ### refactor: bridge 非入口模块显式导出完成（6fd1cf5）
 
