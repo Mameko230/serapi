@@ -121,9 +121,19 @@
 | 待发版 | refactor | bridge lint ESM 源 | d128ae1 | lead | E297（纯重构，115/115） |
 | 待发版 | refactor | bridge terms_model ESM 源 | 04b9560 | lead | E298（纯重构，115/115） |
 | 待发版 | refactor | bridge rows_store ESM 源 | b29b898 | lead | E299（纯重构，115/115） |
+| 待发版 | refactor | bridge hits ESM 源 | 719435f | lead | E300（纯重构，115/115） |
+| 待发版 | refactor | bridge api_client ESM 源 | 8cc209c | lead | E301（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: bridge hits / api_client ESM（719435f / 8cc209c）
+
+- 改了什么：`bridge/hits.js`、`bridge/api_client.js` 改为 `export` 源，保留 `window.__mdHits` / `window.__mdApiClient` 兼容。
+- 边界：TM/TB entry 映射与 base path/CSRF/Bearer/JSON 行为不变；bridge 仍由构建转经典脚本。
+- 守卫：`test_hits.js`、`test_api_client_state.js`、`test_bridge_bundle.js`、`test_bridge_graph.py`、`syntax-contract.js`。
+- 真机：TM/TB 读取与页面 API 调用仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: bridge terms_model / rows_store ESM（04b9560 / b29b898）
 
