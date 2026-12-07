@@ -91,8 +91,17 @@
 | 待发版 | refactor | bridge row/hit/term factory 显式导出 | 3decd62 | lead | E266（边界收敛，95/95） |
 | 待发版 | refactor | bridge 非入口模块显式导出完成 | 6fd1cf5 | lead | E267（边界收敛，95/95） |
 | 待发版 | refactor | bridge 预构建 bundle 注入 | 6a89fc0 | lead | E268（构建边界，96/96） |
+| 待发版 | refactor | Tag rules editor 构建器/建议/保存抽取 | 6aafc41 | lead | E269（纯重构，97/97） |
 
 ## 详细记录
+
+### refactor: Tag rules editor 抽取（6aafc41）
+
+- 改了什么：Tag 规则表单解析/格式化、当前段 Tag 建议、规则 chips、添加/删除、保存/恢复默认、浮层开关移入 `electron/workspace/tag-rules-editor.js`；`app.js` 保留 open/close/save/reset 等薄包装。
+- 边界：`serapi:tagRules` schema、字段 id、规则文案与保存/渲染行为不变；`app.js` 11,383 → 11,222 行，scripts 42 → 43。
+- 守卫：`tests/test_tag_rules_editor.js`、workspace contract（Tag 建议/close 检测断言迁到模块）、`test_filter_runtime`、43-script graph。
+- 真机：纯前端 Tag 规则编辑重构，Tag 插入/换行仍按 P0/SMOKE 清单复测。
+
 
 ### build: bridge 预构建 bundle 注入（6a89fc0）
 
