@@ -1,0 +1,227 @@
+# 模块化交接：当前状态与剩余步骤
+
+> 更新时间：2026-12-07  
+> `main`：`3643b4d`  
+> 对应分支：`refactor/workspace-modules`、`refactor/bridge-modules`  
+> 当前门禁：`check_arch PASS`；离线 `83/83`；Electron contracts `10/10`。
+
+## 一、结论先行
+
+- app.js 已完成一轮模块抽取，但**还不是最终模块化**：`13,089` 行，仍承担编辑器分发、设置动作、overlay、onboarding、应用启动等。
+- bridge 已完成 **registry** 和 2 个模块的显式导出，但**还不是 ESM/build-time bundle**：38 个脚本中仍有 36 个通过 `window.__md*` 交换。
+- P0 写回/确认/权限没有新增语义；相关插入路径已拆分，但必须真机复测。
+- 正式版仍未发布；`checkpoint/pre-modularization-2026-12-07` 是最近检查点。
+
+## 二、已完成 PR
+
+### app
+
+| PR | 内容 |
+|---|---|
+| #25 | `hits-core`：hit identity/排序/Tag 统计 |
+| #27 | `hits-view`：命中行渲染/增量协调 |
+| #28 | `filter-view`：过滤摘要/条件编辑器 |
+| #29 | `qa-view`：QA 列表/空状态 |
+| #31 | `qa-focus`：QA 行高亮/跳转 |
+| #32 | `term-editor`：术语新增/编辑/快速添加/事件 |
+| #33 | `term-highlight`：TB 术语高亮 |
+| #34 | `similar-view`：相似句抽屉渲染 |
+| #35 | `settings-view`：设置配置回显 |
+| #36 | `confirm-dialog`：确认弹窗 |
+| #37 | `editor-insert`：纯文本插入 |
+| #38 | `editor-insert`：HTML/Tag 插入 |
+| #39 | `editor-insert`：token fragment 插入 |
+| #40 | `f9-insert`：F9 缺失 Tag 插入 |
+| #41 | `hit-insert`：TM/TB 命中插入 |
+| #42 | `editor-insert`：换行插入 |
+
+### bridge
+
+| PR | 内容 |
+|---|---|
+| #26 | ADR-0005：bridge bundle/ESM（accepted） |
+| #30 | `bridge/registry.js` + 38 模块按真实 requires 启动 |
+| #43 | `comments.js` 通过 registry `exports` 导出 |
+| #44 | `tag_identity.js` 通过 registry `exports` 导出 |
+
+## 三、当前文件与事实
+
+### workspace
+
+```text
+electron/workspace/app.js                 13,089 行（硬上限 14,500）
+electron/workspace/module-graph.json      30 scripts
+```
+
+已抽出的 workspace 模块：
+
+```text
+autoreplace.js
+filter-query.js
+full-filter.js
+run-lines.js
+async-core.js
+store-core.js
+tag-core.js
+row-core.js
+editor-dom-core.js
+persistence-core.js
+cache-core.js
+error-core.js
+clipboard-core.js
+hits-core.js
+hits-view.js
+filter-view.js
+qa-view.js
+qa-focus.js
+term-editor.js
+term-highlight.js
+similar-view.js
+settings-view.js
+confirm-dialog.js
+editor-insert.js
+f9-insert.js
+hit-insert.js
+tag-profile.js
+similar-patterns.js
+similar.js
+app.js
+```
+
+### bridge
+
+```text
+bridge/bridge.js                  623 行（硬上限 650）
+bridge/module-graph.json          38 modules + exports
+bridge/registry.js                define/require/start
+bridge-scripts.json               38 scripts
+```
+
+目前通过 registry 导出：
+
+```text
+comments.js        -> __mdComments
+tag_identity.js    -> __mdTagIdentity
+```
+
+其余 36 个仍直接使用 `window.__md*`。
+
+## 四、下一步顺序（建议）
+
+### 1. app：编辑器动作/分发
+
+优先抽：
+
+```text
+target input/keydown 分发
+editor action dispatch（confirm/save/copy-source/term/F9）
+selection/commit 入口
+```
+
+注意：这是 P0 相邻路径，**行为保持重构**；不要把写回/确认逻辑与模块迁移混在一个提交。
+
+### 2. app：app-shell 与剩余视图
+
+```text
+settings actions / update overlay / onboarding / assets / jump/filter run
+app 启动与事件 wiring
+```
+
+目标：`app.js` 只保留启动、依赖注入、少量路由，尽量降到 **< 8k**；最终目标仍是真正模块化，不靠抬 14,500 上限。
+
+### 3. bridge：纯模块继续显式导出
+
+按低风险顺序：
+
+```text
+symbols.js
+lint.js
+terms_model.js
+editor_state.js
+row_status.js
+```
+
+每加一个：
+
+1. `module-graph.exports` 增加映射；
+2. `bridge-inject` factory 返回该 API；
+3. `bridge.js` 用 `require`，保留无 registry 的测试回退；
+4. 加 bundle/API 断言。
+
+### 4. bridge：build-time bundle / ESM
+
+ADR-0005 已 accepted。下一阶段：
+
+- 建立 build-time bundle（优先复用现有 `buildBundle` 或引入 bundler）；
+- 纯模块改 ESM/显式 import；
+- 最后移除运行时 38 模块拼接和 `window.__md*` 查找；
+- 保持 `window.__md.api` 与 `window.__mdLint` 宿主边界不变。
+
+### 5. 收尾
+
+- 真机复测：Tag 插入、F9、Enter 换行、TM 片段、锁定段、写回/确认；
+- 迁移 `workspace-contract` 剩余静态断言到行为测试；
+- BUGS/SMOKE_RESULTS/FEATURE_GUARD_INDEX 归档；
+- 再决定 `v2.3.0`（旧编辑器退役是兼容性变化，不建议 patch 版本）。
+
+## 五、Known issues（未修）
+
+见 `docs/BUGS.md` / `docs/SMOKE.md E223`：
+
+1. 复制 source Tag 到 target 后，memoQ 网页 Tag 编号偶发与原文不一致；F9 正常。
+2. 复制 Tag 后短时显示 `mq:rxt`，随后恢复；memoQ 网页正确。
+
+用户要求：**模块化完成后再修**，不要现在插入 bug 修复。
+
+## 六、分支与恢复方式
+
+当前远端：
+
+```text
+main                        3643b4d
+refactor/workspace-modules  c0e2ad4（#42 后）
+refactor/bridge-modules     516b77a（#44 后）
+```
+
+两条工作分支已落后 `main`（#43/#44 在 main）。继续前先重置：
+
+```powershell
+git switch main
+git pull --ff-only origin main
+
+git switch refactor/workspace-modules
+git reset --hard main
+
+# bridge 同理
+git switch refactor/bridge-modules
+git reset --hard main
+```
+
+之后按“一个模块一个 PR”，**不要直接提交 main**。
+
+## 七、门禁命令
+
+```powershell
+python scripts/check_arch.py
+python tests/run_all.py --full
+
+cd electron
+node tests/host-contract.js
+node tests/platform-contract.js
+node tests/sidecar-contract.js
+node tests/workspace-contract.js
+node tests/packaging-contract.js
+node tests/net-trust-contract.js
+node tests/session-cookies-contract.js
+node tests/error-codes-contract.js
+node tests/i18n-contract.js
+node tests/syntax-contract.js
+```
+
+当前基线：
+
+```text
+83/83 passed
+10/10 contracts
+check_arch PASS
+```
