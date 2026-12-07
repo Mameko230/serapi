@@ -23,6 +23,7 @@ const hitInsert = fs.readFileSync(path.join(root, 'workspace', 'hit-insert.js'),
 const editorInput = fs.readFileSync(path.join(root, 'workspace', 'editor-input.js'), 'utf8');
 const editorActions = fs.readFileSync(path.join(root, 'workspace', 'editor-actions.js'), 'utf8');
 const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-tour.js'), 'utf8');
+const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -395,9 +396,9 @@ assert.ok(app.includes('host.projectInfo'), 'page header prefers real project me
 assert.match(css, /body\.theme-blue[\s\S]*background-image/, 'blue theme has its own ambient background');
 assert.match(css, /body\.theme-violet[\s\S]*background-image/, 'violet theme has its own ambient background');
 assert.match(css, /body\.theme-warm[\s\S]*background-image/, 'warm theme has its own ambient background');
-assert.ok(app.includes('function openUpdateOverlay'), 'update results use an in-app overlay');
+assert.ok(updateCenter.includes('function openUpdateOverlay'), 'update results use an in-app overlay');
 assert.ok(!app.includes('window.confirm'), 'update flow no longer uses native confirm');
-assert.ok(app.includes('function updateDeferUntil'), 'update reminders can be deferred for a day');
+assert.ok(updateCenter.includes('function updateDeferUntil'), 'update reminders can be deferred for a day');
 assert.ok(html.includes('updateOverlay') && html.includes('updateDownload'), 'update overlay has download/skip controls');
 assert.ok(html.includes('tag-profile.js'), 'project tag profile module is loaded');
 assert.ok(html.includes('bgIntensity') && html.includes('bgEdgeOnly') && html.includes('bgPanelOpacity'), 'background intensity/blur/dim/panel/scope controls are exposed');
@@ -507,7 +508,7 @@ assert.ok(preload.includes('downloadUpdate') && preload.includes('onUpdateProgre
   'updates download, verify SHA256 and install silently with visible progress');
 assert.ok(main.includes('const stamp =') && main.includes('Serapi-Setup-${version}-${stamp}')
   && main.includes("app.getPath('downloads')") && main.includes("code: 'permission'")
-  && app.includes('workspace.toast.update_download_failed') && app.includes('workspace.toast.update_download_blocked'),
+  && updateCenter.includes('workspace.toast.update_download_failed') && updateCenter.includes('workspace.toast.update_download_blocked'),
   'update downloads use a unique .part target and fall back to userData/Downloads; permission failure opens the release page');
 const rowStatusSource = fs.readFileSync(path.join(root, '..', 'bridge', 'row_status.js'), 'utf8');
 const rowsApiSource = fs.readFileSync(path.join(root, '..', 'bridge', 'rows_api.js'), 'utf8');
@@ -528,7 +529,7 @@ assert.ok(html.includes('id="connState"') && html.includes('memoQ 未连接')
   && !html.includes('id="qaCount">3<') && !html.includes('id="hitCount">20<')
   && !html.includes('原文 · 日本語'),
   'welcome shell starts disconnected and contains no demo rows or fake counters');
-assert.ok(app.includes('function maybeAutoUpdateCheck') && app.includes('Check once on every launch')
+assert.ok(app.includes('function maybeAutoUpdateCheck') && updateCenter.includes('Check once on every launch')
   && html.includes('updateNotes') && main.includes('releaseSummary') && main.includes('notes: releaseSummary'),
   'update checks run on every launch and the popup shows the release summary');
 assert.ok(main.includes('fetchReleaseFeed') && main.includes('releases.atom')
@@ -770,7 +771,8 @@ assert.ok(app.includes('function applyWindowBackground('), 'custom window backgr
 assert.ok(app.includes('function rememberAssetQuery('), 'asset query history wired');
 assert.ok(app.includes('function setStatusCategory(') && app.includes('function scheduleDocumentFilterRun'),
   'workspace drives the full-document status filter');
-assert.ok(app.includes('function runUpdateCheck('), 'workspace update check wired');
+assert.ok(app.includes('function runUpdateCheck(') && app.includes('getUpdateController')
+  && updateCenter.includes('async function runUpdateCheck('), 'workspace update check wired');
 assert.ok(app.includes('function engineAutoCloseEnabled('), 'engine auto-close setting wired');
 
 // Windows caption strip + native controls: 36px band matches TABSTRIP_HEIGHT.

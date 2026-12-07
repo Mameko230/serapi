@@ -64,7 +64,7 @@ def test_keyframes_and_entrances():
 
 def test_progress_uses_transform_not_width():
     css = read("electron/workspace/styles.css")
-    js = read("electron/workspace/app.js")
+    js = read("electron/workspace/app.js") + "\n" + read("electron/workspace/update-center.js")
     assert "transform: scaleX(0)" in css
     assert "transition: transform var(--motion-fast)" in css
     assert "bar.style.transform = `scaleX(" in js

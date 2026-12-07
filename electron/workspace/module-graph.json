@@ -37,7 +37,8 @@
         "hit-insert.js",
         "editor-input.js",
         "editor-actions.js",
-        "onboarding-tour.js"
+        "onboarding-tour.js",
+        "update-center.js"
       ]
     },
     {
@@ -87,6 +88,7 @@
       "editor-input.js",
       "editor-actions.js",
       "onboarding-tour.js",
+      "update-center.js",
       "tag-profile.js",
       "similar-patterns.js",
       "similar.js"
@@ -135,6 +137,7 @@
       "tag-core.js"
     ],
     "editor-actions.js": [],
-    "onboarding-tour.js": []
+    "onboarding-tour.js": [],
+    "update-center.js": []
   }
 }
