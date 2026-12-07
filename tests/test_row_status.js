@@ -3,11 +3,12 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readBridgeSource } = require('./_bridge_source');
 
 const ctx = { window: null };
 ctx.window = ctx;
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'bridge', 'row_status.js'), 'utf8'),
+vm.runInContext(readBridgeSource('row_status.js'),
   ctx, { filename: 'row_status.js' });
 
 const f = ctx.__mdRowStatus.fromMeta;
