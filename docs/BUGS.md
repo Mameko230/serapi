@@ -3,6 +3,12 @@
 记录已修复或待修复的 bug、根因类别和守卫位置。守卫必须能在同一类问题再次出现时失败。
 
 
+## 2026-12-08（readSegment 未挂载行）
+
+| bug | 根因类别 | 守卫 |
+|---|---|---|
+| 直接调用 bridge 读取未挂载行时，返回活动段且 `ok:true` | 虚拟网格只挂载视口附近的行；`readSegment` 在 `findViewByRow` 落空后回落到 `activeView()` | 只有活动 view 的 rowId 与请求一致才接受，否则返回 `row-not-mounted`；`electron/tests/bridge-contract.js` |
+
 ## 2026-12-07（Tag 后续，模块化后处理）
 
 | bug | 根因类别 | 守卫 |

@@ -3,8 +3,21 @@ export function create(deps) {
     function readSegment(rowId) {
       try {
         deps.tryFocus();
-        var view = (rowId !== undefined && rowId !== null && deps.findViewByRow(rowId))
-          || deps.activeView() || deps.anyView();
+        var wantsRow = rowId !== undefined && rowId !== null && rowId !== '';
+        var view = wantsRow ? deps.findViewByRow(rowId) : null;
+        if (wantsRow) {
+          // The virtual grid only mounts rows near the viewport. Do not accept
+          // an arbitrary active view as the requested row: only use it when
+          // its identity matches, otherwise return an explicit pending error.
+          if (!view) {
+            var active = deps.activeView();
+            var attrs = active && active.state && active.state.doc ? active.state.doc.attrs : null;
+            if (attrs && String(attrs.rowId) === String(rowId)) view = active;
+          }
+          if (!view) return { ok: false, err: 'row-not-mounted', pending: true, rowId: String(rowId) };
+        } else {
+          view = deps.activeView() || deps.anyView();
+        }
         if (!view) return { ok: false, err: '新版编辑器 view 未找到（先点进一个段）' };
         var r = deps.readView(view);
         r.ok = true;
