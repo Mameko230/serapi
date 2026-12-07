@@ -52,6 +52,7 @@
         "ui-config.js",
         "workspace-preferences.js",
         "filter-native.js",
+        "hit-menu.js",
         "confirm-dialog.js",
         "editor-insert.js",
         "f9-insert.js",
@@ -126,6 +127,7 @@
       "ui-config.js",
       "workspace-preferences.js",
       "filter-native.js",
+      "hit-menu.js",
       "confirm-dialog.js",
       "editor-insert.js",
       "f9-insert.js",
@@ -223,6 +225,7 @@
     "workspace-preferences.js": [],
     "filter-native.js": [
       "full-filter.js"
-    ]
+    ],
+    "hit-menu.js": []
   }
 }
