@@ -8,6 +8,9 @@
 
 - 切换文档：任务/行窗口缓存、bridge-ready 事件、preloaded 透传、两阶段渲染。
 - 设置文案：TM 插入方式（TB 始终光标/选区插入）。
+- 分界线拖动同步 target overlay。
+- 段列表移动时减少高亮二次绘制。
+- 慢网确认保持 pending，避免“确认未生效”与状态跳动。
 
 ## 条目
 
@@ -15,6 +18,9 @@
 |---|---|---|---|---|---|
 | 待发版 | perf | 切换文档缓存/事件驱动/两阶段渲染 | 待提交 | lead | E197 待验 |
 | 待发版 | fix | 设置改为“TM 插入方式”，明确 TB 始终光标插入 | 待提交 | lead | E198 待验 |
+| 待发版 | fix | 拖动分界线同步 target overlay | 待提交 | lead | E199 待验 |
+| 待发版 | fix | 段列表移动时减少高亮二次绘制 | 待提交 | lead | E200 待验 |
+| 待发版 | fix | 慢网确认保持 pending，避免确认未生效/状态跳动 | 待提交 | lead | E201 待验 |
 
 ## 详细记录
 
@@ -28,6 +34,25 @@
 
 - 改了什么：设置标题从“TM / TB 插入方式”改为“TM 插入方式”；说明明确 TB 始终在光标处插入、有选区覆盖选区；TM 才读取整句/覆盖整段模式。
 - 守卫：workspace-contract；SMOKE E198。
+
+### fix: 拖动分界线同步 target overlay（待提交）
+
+- 改了什么：`updateSplitHandle` 在更新分界线后调用几何同步，拖动中只更新 target overlay 的 left/top/width，pointerup 再重建行高/行号；双击/方向键调整分栏时走完整 `syncTargetEditorLayout()`。
+- 影响：分界线移动时译文列跟随，不再停在旧 left/width。
+- 守卫：workspace-contract（splitter drag re-measures）；SMOKE E199。
+
+### fix: 段列表移动时减少高亮二次绘制（待提交）
+
+- 改了什么：ambient work 不再额外调用 `schedulePunctuationView`；`loadSegmentDetail` 已渲染当前正文时不重复 `renderEditor`；虚拟块 hover 预取只在加载块与可见行相交时重建段列表。
+- 影响：键盘/鼠标移动段列表时，标点/术语高亮不再同段多轮提交，左栏 current/hover 行也不因不可见块预取而闪烁。
+- 守卫：workspace-contract；SMOKE E200。
+
+### fix: 慢网确认保持 pending（待提交）
+
+- 改了什么：bridge 确认轮询从 12×400ms 扩到约16s；超时返回 `pending:true` 而非立即失败。工作区收到 pending 后保留乐观状态、显示“确认处理中”，不删 pending、不刷新降级；confirm watchdog 在 pending 窗口内不重复确认；初始 pending 20s，watchdog 延迟 3s。
+- 影响：memoQ 的 batch job 在网络慢/autosave 窗口内停留在 `partiallyEdited` 时，不再显示“确认未生效”、不再 confirmed↔edited 反复跳动。
+- 影响 P0：P0-02/P0-04/P0-05；最终状态仍以服务端确认/只读刷新为准。
+- 守卫：workspace-contract（pending/tries<30）；SMOKE E201，待真机。
 
 ## 贡献者填写模板
 

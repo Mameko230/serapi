@@ -103,10 +103,19 @@
             if (!isConfirmedStatus(st)) {
               // 不能把刚发确认前的 edited/partiallyEdited 当成成功；
               // 继续等原生 job 把状态推进到 confirmed/proofread。
-              if (tries < 12) { setTimeout(poll, 400); return; }
+              // memoQ's batch job can spend several seconds in partiallyEdited
+              // after the HTTP action has already been accepted. 4.8s was too
+              // short on slow links and made the UI report a failure while the
+              // server was still working. Poll longer, then report a pending
+              // (not failed) action so the workspace can keep its optimistic
+              // state without starting a confirm/refresh loop.
+              if (tries < 30) {
+                setTimeout(poll, tries < 8 ? 300 : 600);
+                return;
+              }
               deps.push('row-action-result', {
-                ok: false, action: action, rowNo: target, rowId: rowId,
-                status: st, err: '确认未生效（服务器状态: ' + (st || '未知') + '）',
+                ok: false, pending: true, action: action, rowNo: target, rowId: rowId,
+                status: st, err: '确认处理中（服务器状态: ' + (st || '未知') + '）',
               });
                             return;
             }

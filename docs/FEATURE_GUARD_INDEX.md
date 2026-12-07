@@ -50,7 +50,8 @@
 | 方向键跳过 source-only | 方向键只停在可编辑 target 行；无 target 才切段 | workspace-contract | E178 |
 | 术语详情 401 | 命中 detail 优先；新版详情走 REST；旧接口只给旧版 | hits/sidecar/terms 测试 | E179 |
 | 方向键横向位置 | 跨行/跨段保留 caret x；目标视觉行映射 offset | workspace-contract；SMOKE | E180 |
-| 高亮调度 | 单一 rAF；range diff；overlay 节点复用 | workspace-contract；dev 冒烟 | E181 |
+| 高亮调度 | 单一 rAF；range diff；overlay 节点复用；ambient 不二次扫标点 | workspace-contract；dev 冒烟 | E181/E200 |
+| 分栏同步 | 拖动分界线同帧重测 target overlay/行号 | workspace-contract | E199 |
 | F9 光标 | 插入 Tag 后 caret 必须在新 Tag 后 | workspace-contract；fixture 冒烟 | E182 |
 | 更新限流/下载边界 | Atom 优先、API 回退、ETag/304 缓存、镜像只下载、无断点续传 | `electron/tests/workspace-contract.js` + UPDATE_POLICY | E163 |
 
@@ -269,6 +270,7 @@
 | 长文档列表视口锚点 | 状态/块/过滤重渲染不得把跳转后的列表拉回顶部；保留顶部段号与偏移 | workspace-contract（`previousTop`/anchorOffset） | SMOKE E111（待真机复测） |
 | 确认状态映射与切行保护 | `translated`/`translatedConfirmed` 归入确认；批量确认轮询认可；写回/拒绝异步返回不得覆盖已切换的编辑器 | `tests/test_row_status.js`；workspace-contract；SMOKE E111 | E111（真机二次确认收敛） |
 | 确认 watchdog / row cache | 确认后服务端被 autosave 改回 edited 时，短周期复核并用同一 rowId 重确认；`refreshRowCacheByRow` 用 1 基 rowNo；`rowStatuses` 标量 rowId 必须归一为单元素数组 | `tests/test_row_status.js`（标量 `"2099"` 不拆字符）；workspace-contract；只读 `__statusProbe` | E111（深层段 2100 trace） |
+| 慢网确认 pending | batch confirm 在 partiallyEdited 停留时轮询约16s；超时返回 pending，不显示未生效；watchdog 在 pending 窗口不重复确认 | `bridge/row_ops.js`；workspace-contract（pending/tries<30） | E201（待真机） |
 | 项目术语库记忆 | Ctrl+E/Ctrl+Q 按项目保存默认术语库；旧全局键迁移回退；项目 key 脱敏 | workspace-contract（`QUICK_TERM_MAP_KEY`/`quickTermProjectKey`） | E112（待双项目真机） |
 | 首次可编辑性能 | segmentInfo/QA 不挡编辑器；列表重绘延后；`detailFirstEditable` 可观测 | workspace-contract（`detailFirstEditable`/顺序）；`SERAPI_PERF` | E113（初步 172ms） |
 | Ctrl+Enter 自动前进 | 写回/确认成功后立即切段，不再固定 1100ms；下一段自动聚焦；详情预取 | workspace-contract（`已提交第`/`auto-advance`/无 `1100`）；SMOKE E116 | E116（dev 285ms） |

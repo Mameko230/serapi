@@ -558,7 +558,10 @@ assert.ok(app.includes('function mergeTargetLineIntoPrevious') && app.includes('
 assert.ok(app.includes('source-only')
   && (app.includes('code-row:not(.source-only)') || app.includes('b-target-line')),
   'source-only alignment rows never create trailing target newline tags');
-assert.ok(app.includes('requestAnimationFrame(updateSplitHandle)') && app.includes('ResizeObserver'), 'editor splitter follows content/layout changes');
+assert.ok(app.includes('requestAnimationFrame(updateSplitHandle)') && app.includes('ResizeObserver'),
+  'editor splitter follows content/layout changes');
+assert.ok(app.includes('syncTargetEditorLayout();') && app.includes('splitter drag changes that gap immediately'),
+  'splitter drag re-measures the absolute target overlay in the same frame');
 assert.ok(app.includes('languageName(srcLang)') && app.includes('col-label.source'), 'source/target language labels follow page metadata');
 assert.ok(app.includes('Plain selection/auto-advance must never focus') && app.includes('detail = await readDetail();'), 'selecting/auto-advancing reads rows before any Engine activation');
 assert.ok(app.includes('const rows = Array.from(document.querySelectorAll("#codePane .code-row"))') && app.includes('moveTargetCaret'), 'Arrow keys move between paired code rows');
@@ -764,6 +767,13 @@ assert.ok(app.includes('confirmSegment", [seg.no, seg.key]')
   && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'row_ops.js'), 'utf8')
     .includes('rowIdOverride'),
   'confirm uses the same rowId as write instead of re-resolving a long-document row number');
+assert.ok(app.includes('d.action === "confirm" && d.pending')
+  && app.includes('确认处理中')
+  && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'row_ops.js'), 'utf8')
+    .includes('tries < 30')
+  && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'row_ops.js'), 'utf8')
+    .includes('pending: true'),
+  'slow partiallyEdited confirm jobs stay pending instead of flapping to failure');
 assert.ok(app.includes('function projectLines') && app.includes('computeLimitSnapshot')
   && app.includes('projectLines(seg, "tgt")'),
   'line limits and rendered rows share one token projection');
@@ -941,9 +951,12 @@ assert.ok(app.includes('!docChanged && activeEditing')
   'a document change is allowed to refresh even when the previous row was dirty');
 assert.ok(app.includes('Persist the') && app.includes('draftTimers.get(activeEditing.key)'),
   'document switch flushes the old draft before replacing the workspace');
-assert.ok(app.includes('renderEditor/renderHits own the shared term-highlight schedule')
-  && app.includes('second scan from ambient work'),
-  'ambient work does not force a second immediate term-highlight scan');
+assert.ok(app.includes('renderEditor/renderHits own the shared punctuation/term schedule')
+  && app.includes('Ambient')
+  && !app.match(/renderSegmentInfoExtras\(\);\s*\/\/[^\n]*\n\s*schedulePunctuationView\(\);/),
+  'ambient work does not force a second punctuation/term-highlight scan');
+assert.ok(app.includes('intersectsRendered') && app.includes('blockFirst'),
+  'virtual hover prefetch only repaints the segment list when its block is visible');
 assert.ok(app.includes('nextAfterReject') && app.includes('selectSegment(nextAfterReject.no, "auto-advance")'),
   'successful reject advances to the next visible segment');
 const overlayBlockStart = css.indexOf('.overlay {');

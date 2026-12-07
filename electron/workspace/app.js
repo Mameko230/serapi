@@ -98,9 +98,10 @@ function scheduleAmbientWork(seg, index, delay) {
     renderContext();
     renderQA();
     renderSegmentInfoExtras();
-    // renderEditor/renderHits own the shared term-highlight schedule; never do
-    // an immediate second scan from ambient work.
-    schedulePunctuationView();
+    // renderEditor/renderHits own the shared punctuation/term schedule. Ambient
+    // work must never start a second punctuation scan after the first paint:
+    // that is the extra pass that made segment-list navigation look like
+    // highlight jitter.
     if (PERF_ON) perfAdd("ambientWork", performance.now() - t0, { rows: segments.length });
   };
   const start = () => {
@@ -1344,7 +1345,20 @@ async function loadVirtualBlockNow(rowNo, background) {
         virtualBlockStale.delete(key);
       }
     }
-    renderSegmentList();
+    // Hover prefetch often loads blocks outside the visible window. Rebuilding
+    // the whole list then replaces current/hover rows and makes their highlight
+    // flicker. Only repaint when the loaded block intersects rendered rows;
+    // otherwise keep the DOM and let the next scroll/window change render it.
+    let intersectsRendered = !list;
+    if (list) {
+      const blockFirst = blockStart + 1;
+      const blockLast = blockStart + VIRTUAL_BLOCK_SIZE;
+      for (const node of list.querySelectorAll(".seg")) {
+        const no = Number(node.dataset.no) || 0;
+        if (no >= blockFirst && no <= blockLast) { intersectsRendered = true; break; }
+      }
+    }
+    if (intersectsRendered) renderSegmentList();
     if (list) list.scrollTop = top;
     // Do not re-render a normal editor during background block loads: it would
     // steal the caret. Resolve only an editor that is currently showing the
@@ -2824,10 +2838,10 @@ function normalizeTargetEditorRoot() {
   }
 }
 
-function syncTargetEditorLayout() {
+function syncTargetEditorGeometry() {
   const pane = document.querySelector("#codePane");
   const editor = document.querySelector("#codePane .b-target-editor");
-  if (!pane || !editor) return;
+  if (!pane || !editor) return null;
   normalizeTargetEditorRoot();
   const gaps = Array.from(pane.querySelectorAll(".target-gap[data-target-gap]"));
   const rows = Array.from(pane.querySelectorAll(".code-row"));
@@ -2835,7 +2849,7 @@ function syncTargetEditorLayout() {
   if (!gaps.length || !lines.length) {
     const numberStack = pane.querySelector(".b-target-line-numbers");
     if (numberStack) numberStack.replaceChildren();
-    return;
+    return null;
   }
   const paneRect = pane.getBoundingClientRect();
   const first = gaps[0].getBoundingClientRect();
@@ -2849,6 +2863,15 @@ function syncTargetEditorLayout() {
     numberStack.style.left = `${Math.round(numberRect.left - paneRect.left + pane.scrollLeft)}px`;
     numberStack.style.top = `${Math.round(first.top - paneRect.top + pane.scrollTop)}px`;
     numberStack.style.width = `${Math.round(numberRect.width)}px`;
+  }
+  return { pane, editor, gaps, rows, lines, numberStack, first };
+}
+
+function syncTargetEditorLayout() {
+  const layout = syncTargetEditorGeometry();
+  if (!layout) return;
+  const { pane, editor, lines, rows, numberStack, first } = layout;
+  if (numberStack) {
     // Rebuild from the live line blocks. Native edits can add/remove target
     // rows without a full renderEditor, and stale numbers are worse than none.
     numberStack.innerHTML = lines.map((line, index) => (
@@ -7376,7 +7399,7 @@ async function saveCurrentSegment(confirm) {
       // confirmSegment returns "pending"; the real status arrives through a
       // bridge row-action-result event. Keep the optimistic state briefly and
       // suppress list refreshes that would race the native action.
-      pendingRowStatus.set(String(seg.key), { status: "confirmed", until: Date.now() + 12000 });
+      pendingRowStatus.set(String(seg.key), { status: "confirmed", until: Date.now() + 20000 });
       engineRefreshQuietUntil = Date.now() + 2500;
     }
     seg.tgtLines = tgtLines;
@@ -8447,6 +8470,16 @@ async function runConfirmWatchdog(state) {
         clearConfirmWatchdog(key);
     return;
   }
+  // A confirm accepted by memoQ can sit in partiallyEdited for many seconds.
+  // Do not issue a second confirm while the optimistic/pending window is
+  // active: duplicate confirms are what made the status jump between
+  // confirmed and edited (and produced the "确认未生效" toast).
+  const pending = pendingRowStatus.get(key);
+  if (pending && Date.now() < pending.until) {
+    state.timer = setTimeout(() => runConfirmWatchdog(state),
+      Math.min(2000, Math.max(250, pending.until - Date.now())));
+    return;
+  }
   try {
     let status = "";
     const meta = await host.invokeEngineApi("rowStatuses", [[seg.key]]).catch(() => null);
@@ -8511,7 +8544,9 @@ function armConfirmWatchdog(seg, expectedText, localSeq) {
   // through the whole autosave window; a transient edited must be re-confirmed
   // before the user checks the web editor. A second pass still covers the
   // late Engine autosave.
-  state.timer = setTimeout(() => runConfirmWatchdog(state), 600);
+  // Let the bridge's own accepted-confirm poll settle first; the pending guard
+  // above then prevents a duplicate confirm while the native job is running.
+  state.timer = setTimeout(() => runConfirmWatchdog(state), 3000);
   }
 
 function rowsSignature(rows) {
@@ -9323,6 +9358,15 @@ if (event.type === "row-action-result") {
         $("#statusNote").textContent = `第 ${seg.no} 段 · ${statusLabel(mapped)}`;
         toast(`第 ${seg.no} 段 · ${statusLabel(mapped)}`);
         setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 500);
+      } else if (d.action === "confirm" && d.pending) {
+        // The action was accepted but the native batch job is still reporting
+        // partiallyEdited. Keep the optimistic row and suppress the failure
+        // toast/status downgrade; the watchdog/status refresh will settle it.
+        const key = String(seg.key);
+        pendingRowStatus.set(key, { status: "confirmed", until: Date.now() + 30000 });
+        $("#statusNote").textContent = `第 ${seg.no} 段 · 确认处理中`;
+        toast("确认请求已受理，服务端仍在处理");
+        setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 3000);
       } else {
         pendingRowStatus.delete(String(seg.key));
         renderSegmentList();
@@ -9372,7 +9416,13 @@ async function loadSegmentDetail(index) {
   seg._detailLoaded = true;
   seg._detailLoading = true;
   seg._detailUnavailable = false;
-  if (segments[state.current] === seg) renderEditor(seg);
+  // selectSegment/refresh already painted this row before requesting detail.
+  // Replacing the editor DOM here only to paint the same provisional content
+  // creates a second highlight range set (and a visible jitter) for no data
+  // change. Only render when the editor is not showing this row's body yet.
+  const alreadyPainted = segments[state.current] === seg
+    && !!document.querySelector("#codePane .b-target-editor");
+  if (segments[state.current] === seg && !alreadyPainted) renderEditor(seg);
   const editSeqAtRead = Number(seg._localEditSeq) || 0;
   if (workspaceSource === "engine-listRows") {
     qaIssues = [];
@@ -10655,7 +10705,14 @@ function applySplit(value) {
     body.style.setProperty("--src-fr", split.value + "fr");
     body.style.setProperty("--tgt-fr", (100 - split.value) + "fr");
   }
-  requestAnimationFrame(updateSplitHandle);
+  requestAnimationFrame(() => {
+    updateSplitHandle();
+    // During a drag, geometry-only updates keep up with the pointer; the full
+    // number/height rebuild waits for pointerup or a keyboard/double-click.
+    if (!document.querySelector("#colResizer")?.classList.contains("dragging")) {
+      syncTargetEditorLayout();
+    }
+  });
 }
 function updateSplitHandle() {
   const handle = document.querySelector("#colResizer");
@@ -10669,6 +10726,10 @@ function updateSplitHandle() {
   const source = first.querySelector(".source-text");
   if (!source) return;
   handle.style.left = (source.getBoundingClientRect().right - bodyRect.left + 8) + "px";
+  // The target editor is an absolute overlay measured from .target-gap. A
+  // splitter drag changes that gap immediately, so geometry must be re-measured
+  // in the same frame or it stays at the previous column.
+  syncTargetEditorGeometry();
   schedulePunctuationView();
 }
 function initSplitter() {
@@ -10699,6 +10760,8 @@ function initSplitter() {
     try { localStorage.setItem("serapi:split", String(Math.round(split.value))); } catch (_) {}
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", stop);
+    // Rebuild row heights/numbers once at the end, not on every pointer frame.
+    syncTargetEditorLayout();
   };
   handle.addEventListener("pointerdown", (e) => {
     dragging = true;

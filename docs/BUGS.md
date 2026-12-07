@@ -29,6 +29,9 @@
 | 译文 Tag 视觉下沉 | target line 行高高于 source，固定 px vertical-align 不随行高居中 | target Tag 改 `vertical-align: middle`；fixture 居中校验；SMOKE E195 |
 | 切换文档慢且空白 | 任务列表每次网络加载；文档就绪靠 350ms 轮询；就绪后重复 info/listRows；全量同步渲染 | 任务/行窗口缓存、bridge-ready 事件、preloaded 透传、两阶段渲染；SMOKE E197 |
 | 设置写着 TM/TB 插入方式 | TB 已固定光标/选区插入，设置实际只影响 TM | 文案改为“TM 插入方式”；SMOKE E198 |
+| 拖动分界线译文列不跟随 | `applySplit/updateSplitHandle` 只改 CSS 栅格，未重测绝对定位 target overlay | updateSplitHandle 调用 syncTargetEditorLayout；SMOKE E199 |
+| 段列表移动高亮抖动 | ambient 额外 punctuation 扫描、detail 重复 renderEditor、虚拟 hover 不可见块重建整列表 | 去掉 ambient 扫描、避免重复 renderEditor、仅相交块重绘；SMOKE E200 |
+| 慢网确认未生效/状态跳动 | bridge 仅轮询4.8s，partiallyEdited 被判失败；UI 清 pending 后刷新降级，watchdog 又重复确认 | 轮询约16s + pending 结果 + watchdog pending 守卫；SMOKE E201 |
 | QA 缺/多 Tag 总跳到第 1 行 | lint Tag 差额统一 `add('tags', 0, ...)`，未按 token 所在视觉行定位 | 按 newline 切分统计每行 Tag，新增 `side`/line；test_lint 覆盖；SMOKE E196 |
 
 ## 2026-12-04（issue #13 / #16）
