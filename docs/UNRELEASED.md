@@ -11,6 +11,7 @@
 - 分界线拖动同步 target overlay。
 - 段列表移动时减少高亮二次绘制。
 - 慢网确认保持 pending，避免“确认未生效”与状态跳动。
+- F9 忽略行尾 caret-helper BR，并按可见 Tag 去重。
 
 ## 条目
 
@@ -21,6 +22,7 @@
 | 待发版 | fix | 拖动分界线同步 target overlay | 待提交 | lead | E199 待验 |
 | 待发版 | fix | 段列表移动时减少高亮二次绘制 | 待提交 | lead | E200 待验 |
 | 待发版 | fix | 慢网确认保持 pending，避免确认未生效/状态跳动 | 待提交 | lead | E201 待验 |
+| 待发版 | fix | F9 忽略 caret-helper BR，并按可见 Tag 去重 | 待提交 | lead | E202 待验 |
 
 ## 详细记录
 
@@ -46,6 +48,13 @@
 - 改了什么：ambient work 不再额外调用 `schedulePunctuationView`；`loadSegmentDetail` 已渲染当前正文时不重复 `renderEditor`；虚拟块 hover 预取只在加载块与可见行相交时重建段列表。
 - 影响：键盘/鼠标移动段列表时，标点/术语高亮不再同段多轮提交，左栏 current/hover 行也不因不可见块预取而闪烁。
 - 守卫：workspace-contract；SMOKE E200。
+
+### fix: F9 忽略 caret-helper BR / 可见 Tag 去重（待提交）
+
+- 改了什么：`targetLineTokens` 不再把行尾 Chrome caret-helper `<br>` 计为 `newline`；F9 差额比较在 exact signature 之外增加 name+display 视觉匹配，目标已有同形 Tag 时不重复插入。
+- 影响：Enter 分行后 F9/切段回来不再多出第三行；TM 插入/旧写回剥掉 attrs 时，F9 不会把已有 #1 Tag 再插一遍。
+- 影响 P0：P0-06（Tag 不丢不多）；仍以真机复现为准。
+- 守卫：workspace-contract（trailingCaretBr/tagVisualKey）；SMOKE E202，待真机复现验证。
 
 ### fix: 慢网确认保持 pending（待提交）
 

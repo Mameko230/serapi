@@ -2630,15 +2630,36 @@ function targetLineTokens(lineEl) {
     if (node.classList && node.classList.contains("tag-pill")) {
       try {
         const token = JSON.parse(node.getAttribute("data-token") || "{}");
-        if (token && token.t === "tag") tokens.push(token);
+        if (token && token.t === "tag") {
+          // Older/partially hydrated pills may serialize no display text while
+          // still rendering the real label. Keep that visible identity for F9's
+          // name+display fallback instead of treating the Tag as missing.
+          const attrs = token.attrs && typeof token.attrs === "object" ? token.attrs : {};
+          if (!token.display && !token.displayText && !token.label
+              && !(attrs.displayText || attrs.display)) {
+            token.label = String(node.getAttribute("data-label") || node.textContent || "").trim();
+          }
+          tokens.push(token);
+        }
       } catch (_) {}
       return;
     }
     for (const child of node.childNodes) walk(child);
   };
   if (lineEl) {
-    for (const child of lineEl.childNodes) walk(child);
-    // Browsers may append a trailing <br>; it is only a caret helper.
+    const meaningful = Array.from(lineEl.childNodes).filter((node) => (
+      node.nodeType === 1 || (node.nodeType === 3 && String(node.nodeValue || "").trim())
+    ));
+    // Chrome appends an empty trailing <br> to a contenteditable line. It is a
+    // caret helper, not a translatable newline: counting it here survives into
+    // draft tokens and recreates a phantom third line after switching segments.
+    const trailingCaretBr = meaningful.length
+      && meaningful[meaningful.length - 1].tagName === "BR"
+      ? meaningful[meaningful.length - 1] : null;
+    for (const child of lineEl.childNodes) {
+      if (child === trailingCaretBr) continue;
+      walk(child);
+    }
   }
   return tokens;
 }
@@ -2692,7 +2713,20 @@ function tagSignature(token) {
   });
 }
 
-async function insertNextTag() {
+async function tagVisualKey(token) {
+  if (!token) return "";
+  const attrs = token.attrs && typeof token.attrs === "object" ? token.attrs : {};
+  const name = String(token.name || attrs.name || "");
+  const raw = token.display || attrs.displayText || token.label || "";
+  let display = String(typeof raw === "object" ? (raw.text || "") : raw).trim();
+  // data-label is the rendered pill text and may carry the "#1 " prefix while
+  // the source token's display/value has only the value. Compare the value.
+  display = display.replace(/^#\S+\s+/, "").trim();
+  if (!display) display = tagValueOf(token);
+  return name + "\u0000" + display;
+}
+
+function insertNextTag() {
   const host = window.serapiHost;
   const seg = segments[state.current];
   if (!host || !seg) return;
@@ -2701,9 +2735,12 @@ async function insertNextTag() {
   for (const line of runsFor(seg, "src")) for (const run of line) if (run.t === "tag" && run.token) sourceTags.push(run.token);
   const targetTags = buildTargetTokensFromDom().filter((token) => token.t === "tag");
   const have = {};
+  const haveVisual = {};
   for (const token of targetTags) {
     const sig = tagSignature(token);
     have[sig] = (have[sig] || 0) + 1;
+    const visual = tagVisualKey(token);
+    haveVisual[visual] = (haveVisual[visual] || 0) + 1;
   }
   let missing = null;
   let remaining = 0;
@@ -2713,7 +2750,16 @@ async function insertNextTag() {
     const tokenDisplay = String(token.display && token.display.text || token.display
       || (token.attrs && token.attrs.displayText) || "");
     if (sig === "newline:mq:ch" || isNewlineTag(tokenName, tokenDisplay)) continue;
-    if (have[sig] > 0) { have[sig] -= 1; continue; }
+    const visual = tagVisualKey(token);
+    if (have[sig] > 0) {
+      have[sig] -= 1;
+      if (haveVisual[visual] > 0) haveVisual[visual] -= 1;
+      continue;
+    }
+    // A TM/old write can strip attrs while keeping the same visible Tag. Do not
+    // insert a duplicate #1 just because its exact signature lost attributes;
+    // F9 is visual/identity matching first, writeback hydration handles attrs.
+    if (haveVisual[visual] > 0) { haveVisual[visual] -= 1; continue; }
     if (!missing) missing = token;
     remaining += 1;
   }

@@ -52,6 +52,7 @@
 | 方向键横向位置 | 跨行/跨段保留 caret x；目标视觉行映射 offset | workspace-contract；SMOKE | E180 |
 | 高亮调度 | 单一 rAF；range diff；overlay 节点复用；ambient 不二次扫标点 | workspace-contract；dev 冒烟 | E181/E200 |
 | 分栏同步 | 拖动分界线同帧重测 target overlay/行号 | workspace-contract | E199 |
+| F9 分行/去重 | 行尾 caret-helper BR 不计 newline；已有同形 Tag 不重复插 | workspace-contract | E202 |
 | F9 光标 | 插入 Tag 后 caret 必须在新 Tag 后 | workspace-contract；fixture 冒烟 | E182 |
 | 更新限流/下载边界 | Atom 优先、API 回退、ETag/304 缓存、镜像只下载、无断点续传 | `electron/tests/workspace-contract.js` + UPDATE_POLICY | E163 |
 

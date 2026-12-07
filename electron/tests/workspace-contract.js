@@ -957,6 +957,10 @@ assert.ok(app.includes('renderEditor/renderHits own the shared punctuation/term 
   'ambient work does not force a second punctuation/term-highlight scan');
 assert.ok(app.includes('intersectsRendered') && app.includes('blockFirst'),
   'virtual hover prefetch only repaints the segment list when its block is visible');
+assert.ok(app.includes('trailingCaretBr') && app.includes('phantom third line')
+  && app.includes('tagVisualKey')
+  && app.includes('F9 is visual/identity matching first'),
+  'F9 ignores caret-helper BRs and does not duplicate visually present tags');
 assert.ok(app.includes('nextAfterReject') && app.includes('selectSegment(nextAfterReject.no, "auto-advance")'),
   'successful reject advances to the next visible segment');
 const overlayBlockStart = css.indexOf('.overlay {');

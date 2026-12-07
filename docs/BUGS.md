@@ -32,6 +32,8 @@
 | 拖动分界线译文列不跟随 | `applySplit/updateSplitHandle` 只改 CSS 栅格，未重测绝对定位 target overlay | updateSplitHandle 调用 syncTargetEditorLayout；SMOKE E199 |
 | 段列表移动高亮抖动 | ambient 额外 punctuation 扫描、detail 重复 renderEditor、虚拟 hover 不可见块重建整列表 | 去掉 ambient 扫描、避免重复 renderEditor、仅相交块重绘；SMOKE E200 |
 | 慢网确认未生效/状态跳动 | bridge 仅轮询4.8s，partiallyEdited 被判失败；UI 清 pending 后刷新降级，watchdog 又重复确认 | 轮询约16s + pending 结果 + watchdog pending 守卫；SMOKE E201 |
+| F9 后切段多出第三行 | `targetLineTokens` 把 Chrome 行尾 caret-helper `<br>` 计入 newline，draft tokens 多一条换行 | 忽略行尾 BR；SMOKE E202 |
+| F9 插入重复 Tag | F9 只按 exact signature 统计已有 Tag；TM/旧写回剥掉 attrs 后同形 Tag 被当成缺失 | 增加 name+display 视觉匹配；SMOKE E202 |
 | QA 缺/多 Tag 总跳到第 1 行 | lint Tag 差额统一 `add('tags', 0, ...)`，未按 token 所在视觉行定位 | 按 newline 切分统计每行 Tag，新增 `side`/line；test_lint 覆盖；SMOKE E196 |
 
 ## 2026-12-04（issue #13 / #16）
