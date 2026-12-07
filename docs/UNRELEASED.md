@@ -104,8 +104,17 @@
 | 待发版 | refactor | target 行合并/删除/撤销抽取 | cb887c1 | lead | E279（纯重构，106/106） |
 | 待发版 | refactor | 文档切换/草稿选择流程抽取 | 6cd8742 | lead | E280（纯重构，107/107） |
 | 待发版 | refactor | 分栏拖拽/比例持久化抽取 | ebba0c8 | lead | E281（纯重构，108/108） |
+| 待发版 | refactor | Engine 事件路由抽取 | ce60ee8 | lead | E282（纯重构，109/109） |
 
 ## 详细记录
+
+### refactor: engine events 抽取（ce60ee8）
+
+- 改了什么：Engine 事件分发（row-content、route、bridge-ready、rows-updated、filter/concordance 错误、row-action-result、term/info/preview）移入 `electron/workspace/engine-events.js`；`app.js` 保留 `initEngineEvents` 包装和状态 setter。
+- 边界：事件类型/顺序、状态更新、toast 文案、filter native 标志清理不变；`app.js` 9,305 → 9,233 行，scripts 54 → 55。
+- 守卫：`tests/test_engine_events.js`、workspace/host contract（事件断言迁移到模块）、i18n contract、`test_filter_runtime`、55-script graph。
+- 真机：bridge-ready/rows-updated/确认状态事件仍按 P0/SMOKE 清单复测。
+
 
 ### refactor: workspace splitter 抽取（ebba0c8）
 
