@@ -48,4 +48,9 @@ Windows x64 正式 Release。macOS 本轮暂停，不包含 macOS 包。
 
 ## 安装包
 
-由 tag `v2.2.3` 触发的 Windows workflow 构建 `Serapi-Setup-2.2.3.exe`。最终文件名、大小和 SHA256 以 Release body 的机器可读 `installer:` 行为准。
+- Windows Setup：`Serapi-Setup-2.2.3.exe`
+- 文件大小：`130,793,413 bytes`
+- SHA256：`9FEB69D8319044D8DD59AFBA51C6FB0FEB31C94C16201720BDFB5EB6A69784F4`
+- Release：<https://github.com/Mameko230/serapi/releases/tag/v2.2.3>
+
+以上为 tag `v2.2.3` 触发的 Windows workflow 最终产物。

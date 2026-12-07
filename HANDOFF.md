@@ -16,10 +16,11 @@
 
 ## 2026-12-07 2.2.3 当前状态
 
-- Release/tag：`v2.2.3`（Windows Setup-only，tag workflow 构建）。
+- Release/tag：`v2.2.3`（Windows Setup-only，latest）。
+- Setup：`Serapi-Setup-2.2.3.exe`，`130,793,413 bytes`，SHA256 `9FEB69D8319044D8DD59AFBA51C6FB0FEB31C94C16201720BDFB5EB6A69784F4`。
+- Release：<https://github.com/Mameko230/serapi/releases/tag/v2.2.3>；body 保留机器可读 `installer:` 行。
 - 本版包含：跨行选择 B、标点长尾覆盖/NBSP/粘贴刷新、全屏 overlay 同步、TM 详情 Tag、TM 插入 Tag 映射、bridge canonical Tag attributes、TM 右栏稳定刷新、QA Tag 行定位、F9 修复、TB/TM 插入隔离、精确检索移除。
 - 真机待验：E189–E196；本 patch 未覆盖全部 N1–N29。
-- 安装包大小/SHA256 以 Release body 的 `installer:` 行为准。
 
 ## 2026-12-04 2.2.2 当前状态
 
