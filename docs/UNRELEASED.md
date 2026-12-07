@@ -119,9 +119,19 @@
 | 待发版 | refactor | bridge row_status ESM 源 | 9104ea0 | lead | E295（纯重构，115/115） |
 | 待发版 | refactor | bridge editor_state ESM 源 | 47af6bf | lead | E296（纯重构，115/115） |
 | 待发版 | refactor | bridge lint ESM 源 | d128ae1 | lead | E297（纯重构，115/115） |
+| 待发版 | refactor | bridge terms_model ESM 源 | 04b9560 | lead | E298（纯重构，115/115） |
+| 待发版 | refactor | bridge rows_store ESM 源 | b29b898 | lead | E299（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: bridge terms_model / rows_store ESM（04b9560 / b29b898）
+
+- 改了什么：`bridge/terms_model.js`、`bridge/rows_store.js` 改为 `export` 源，保留 `window.__mdTermsModel` / `window.__mdRowsStore` 兼容。
+- 边界：术语 meta/语言/条目 GUI 映射与 rows 状态/列表投影行为不变；bridge 仍由构建转经典脚本。
+- 守卫：`test_bridge_bundle.js`、`test_rows_store.js`、`test_newline_runs.js`、`test_preview_context.js`、`test_bridge_graph.py`、`syntax-contract.js`。
+- 真机：术语编辑与 rows 状态仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: bridge editor_state / lint ESM（47af6bf / d128ae1）
 
