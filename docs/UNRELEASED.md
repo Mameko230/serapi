@@ -131,9 +131,19 @@
 | 待发版 | refactor | bridge row_focus ESM 源 | 7341c8c | lead | E307（纯重构，115/115） |
 | 待发版 | refactor | bridge row_ops ESM 源 | e8e9a59 | lead | E308（纯重构，115/115） |
 | 待发版 | refactor | bridge segment_api ESM 源 | 21eb921 | lead | E309（纯重构，115/115） |
+| 待发版 | refactor | bridge segment_view ESM 源 | 82d4f2b | lead | E310（纯重构，115/115） |
+| 待发版 | refactor | bridge segment_info ESM 源 | 43c9a72 | lead | E311（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: bridge segment_view / segment_info ESM（82d4f2b / 43c9a72）
+
+- 改了什么：`bridge/segment_view.js`、`bridge/segment_info.js` 改为 `export` 源，保留 `window.__mdSegmentView` / `window.__mdSegmentInfo` 兼容。
+- 边界：新编辑器 view 查找/token 转换/PUT 写回、段信息与评论读取行为不变。
+- 守卫：`test_preview_context.js`、`test_rows_store.js`、`test_newline_write_attrs.js`、`test_bridge_bundle.js`、`test_bridge_graph.py`。
+- 真机：段详情/评论与写回仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: bridge row_ops / segment_api ESM（e8e9a59 / 21eb921）
 

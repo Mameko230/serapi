@@ -5,7 +5,7 @@
 
 - 更新时间：2026-12-07
 - 分支：`refactor/workspace-modules`（从 `main` reset）
-- 最近提交：`21eb921`（row_ops/segment_api ESM 源）
+- 最近提交：`43c9a72`（segment_view/segment_info ESM 源）
 - 当前目标：完成 app.js / bridge 的真正模块化；**详细交接见 `docs/MODULARIZATION_HANDOFF.md`**
 - 工作分支：`refactor/workspace-modules`（当前含 8e3c0d8）、`refactor/bridge-modules`（待从最新 main reset）
 
