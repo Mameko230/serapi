@@ -973,11 +973,11 @@ function applySnapshot(snapshot, sameDocument = false) {
   // 服务端只读状态刷新来确认（它会绕过这里）。
   const previous = new Map(sameDocument ? segments.filter(hasSegmentKey)
     .map((seg) => [String(seg.key), seg]) : []);
-  segments = snapshot.segments.map((seg) => {
+  setSegments(snapshot.segments.map((seg) => {
     const old = previous.get(String(seg.key));
-    if (old && old.no === seg.no && (old._dirty || (rowWrites.size && rowWrites.has(rowWriteKey(old))))) return old;
+    if (old && old.no === seg.no && (old._dirty || (rowWrites.size && rowWrites.has(documentRowKey(old))))) return old;
     return seg;
-  });
+  }));
   let snapshotChanges = 0;
   for (const seg of segments) {
     const prev = previous.get(String(seg.key))?.status;
@@ -1096,7 +1096,7 @@ function enableVirtualRows(total, loadedRows) {
   }
   const next = new Array(total);
   for (let i = 1; i <= total; i += 1) next[i - 1] = byNo.get(i) || makeVirtualPlaceholder(i);
-  segments = next;
+  setSegments(next);
   virtualRowsEnabled = true;
   virtualTotal = total;
   virtualDocumentUrl = currentDocumentUrl;
@@ -1112,7 +1112,7 @@ function mergeVirtualRows(rows) {
     if (!Number.isFinite(no) || no < 1 || no > segments.length) continue;
     const existing = segments[no - 1];
     if (existing && (existing._dirty || existing._userEdited)) continue;
-    if (rowWrites.size && hasSegmentKey(existing) && rowWrites.has(rowWriteKey(existing))) continue;
+    if (rowWrites.size && hasSegmentKey(existing) && rowWrites.has(documentRowKey(existing))) continue;
     const placeholder = makeVirtualPlaceholder(no);
     segments[no - 1] = Object.assign(placeholder, row, { _virtual: false, _loading: false });
     changed = true;
@@ -1439,7 +1439,18 @@ async function loadWorkspaceSnapshot() {
   return loadEngineSnapshot();
 }
 
-const state = { current: 2, currentLine: 3, statusFilter: "all", hitFilter: "all", selectedHit: 0, selectedHitKey: "", contextCollapsed: false, filterText: "", filterConditions: [] };
+const workspaceStore = window.SerapiStoreCore.createStore({ segments });
+const state = workspaceStore.slice("ui", {
+  current: 2, currentLine: 3, statusFilter: "all", hitFilter: "all",
+  selectedHit: 0, selectedHitKey: "", contextCollapsed: false,
+  filterText: "", filterConditions: [],
+});
+
+function setSegments(value) {
+  segments = value;
+  workspaceStore.set("segments", value);
+  return segments;
+}
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -7038,10 +7049,13 @@ function applyPreviewContext(rows) {
   if (segments[state.current]) renderContext();
 }
 
+const contextGate = window.SerapiAsyncCore.createGate();
+
 async function loadContextForSegment(seg, index) {
   if (workspaceSource !== "engine-listRows") return;
   const host = window.serapiHost;
   if (!host || !host.invokeEngineApi) return;
+  const generation = contextGate.begin("context");
   try {
     const docKey = String(currentDocumentUrl || "current-document");
     const force = !previewContextDoc || previewContextDoc !== docKey;
@@ -7053,7 +7067,7 @@ async function loadContextForSegment(seg, index) {
       }
     }
     const started = await host.invokeEngineApi("previewContextReq", [force]);
-    if (segments[index] !== seg) return;
+    if (!contextGate.isCurrent("context", generation) || segments[index] !== seg) return;
     if (started && started.ok && started.value && Array.isArray(started.value.rows)) {
       applyPreviewContext(started.value.rows);
     }
@@ -7189,7 +7203,7 @@ async function rejectCurrentSegment() {
   // memoQ emit an "edited" row update and could leave the Engine status stale
   // after the following reject.
   if (seg._dirty) await saveCurrentSegment(false);
-  segmentDetailCache.delete(String(seg.key));
+  invalidateSegmentDetail(documentRowKey(seg));
   try {
     const rejected = await host.invokeEngineApi("rejectSegment", [seg.no]);
     if (!rejected || !rejected.ok || !rejected.value || !rejected.value.ok) {
@@ -7377,8 +7391,13 @@ const confirmRequestScope = Math.random().toString(36).slice(2);
 let confirmRequestSeq = 0;
 const CONFIRM_RECEIPT_TIMEOUT_MS = 30000;
 
-function rowWriteKey(seg, url = currentDocumentUrl) {
+function documentRowKey(seg, url = currentDocumentUrl) {
   return JSON.stringify([documentIdentity(url) || url, String(seg.key)]);
+}
+
+function invalidateSegmentDetail(key) {
+  segmentDetailCache.delete(key);
+  segmentDetailInFlight.delete(key);
 }
 
 function rowOperationLive(operation) {
@@ -7490,7 +7509,8 @@ function commitWrittenRevision(operation, written) {
   patchFilterCorpusRow({ ...seg, tgt: joined, tgtLines: lines, tgtRuns });
   noteFilterStatusChange(seg.no, seg.status, true);
   seg._serverTgt = joined;
-  segmentDetailCache.delete(rowId);
+  invalidateSegmentDetail(operation.key);
+  if (detailPending?.key === operation.key) cancelSegmentDetail();
   if (!sameEditRevision(operation)) {
     if (seg._dirty) persistSegmentDraft(seg, operation.draftKey);
     renderSegmentList();
@@ -7523,13 +7543,13 @@ async function saveCurrentSegment(confirm) {
   const seg = segments[state.current];
   if (!host || !hasSegmentKey(seg) || seg._virtual) return;
   if (!currentDocumentUrl) { toast("当前文档身份未就绪，未执行写入"); return; }
-  const key = rowWriteKey(seg);
+  const key = documentRowKey(seg);
   if (rowWrites.has(key)) {
     toast("该段上一操作尚未结束；当前修改不会自动写回");
     return;
   }
   const rowId = String(seg.key);
-  segmentDetailCache.delete(rowId);
+  invalidateSegmentDetail(key);
   const lines = draftLinesFromDom();
   const tokens = hydrateTargetTagTokens(buildTargetTokensFromDom(), seg);
   if (!tokens.length) tokens.push({ t: "text", v: "" });
@@ -8732,6 +8752,7 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
       virtualLoadingBlocks.clear();
       virtualBlockLoadedAt.clear();
       virtualBlockStale.clear();
+      cancelSegmentDetail();
       segmentDetailCache.clear();
       segmentDetailInFlight.clear();
       previewRows = {};
@@ -8784,7 +8805,7 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
           const no = Number(row && row.rowNo);
           const seg = no >= 1 && no <= segments.length ? segments[no - 1] : null;
           if (!seg || seg._virtual) continue;
-          if (seg._dirty || (rowWrites.size && rowWrites.has(rowWriteKey(seg)))) continue;
+          if (seg._dirty || (rowWrites.size && rowWrites.has(documentRowKey(seg)))) continue;
           if (row.status) seg.status = row.status;
           if (row.tgt !== undefined) seg.tgt = String(row.tgt || "");
           if (row.src !== undefined) seg.src = String(row.src || "");
@@ -9314,7 +9335,7 @@ async function refreshVisibleStatuses() {
     if (changed) {
       renderSegmentList();
       const current = segments[state.current];
-      if (current && !current._dirty && !rowWrites.get(rowWriteKey(current))?.waiting) {
+      if (current && !current._dirty && !rowWrites.get(documentRowKey(current))?.waiting) {
         $("#targetState").textContent = statusLabel(current.status);
         $("#statusNote").textContent = `第 ${current.no} 段 · ${statusLabel(current.status)}`;
       }
@@ -9521,13 +9542,25 @@ function initEngineEvents() {
   });
 }
 
+const detailGate = window.SerapiAsyncCore.createGate();
+let detailPending = null;
+
+function cancelSegmentDetail() {
+  if (!detailPending) return;
+  detailGate.cancel("detail");
+  detailPending.seg._detailLoading = false;
+  detailPending = null;
+}
+
 async function loadSegmentDetail(index) {
   if (workspaceSource !== "engine-listRows") return;
   const __detailT0 = PERF_ON ? performance.now() : 0;
   const host = window.serapiHost;
   const seg = segments[index];
   const documentUrl = currentDocumentUrl;
-  if (!host || !host.invokeEngineApi || !host.sidecar || !seg) return;
+  if (!host || !host.invokeEngineApi || !host.sidecar || !seg || segments[state.current] !== seg) return;
+  if (detailPending?.seg === seg && detailPending.documentUrl === documentUrl) return;
+  cancelSegmentDetail();
   if (seg._virtual || !hasSegmentKey(seg)) {
     virtualPriorityUntil = Date.now() + 1200;
     loadVirtualBlock(seg.no).then(() => {
@@ -9548,7 +9581,11 @@ async function loadSegmentDetail(index) {
     loadContextForSegment(seg, index);
     return;
   }
-  seg._detailLoaded = true;
+  const detailGeneration = detailGate.begin("detail");
+  const detailKey = documentRowKey(seg, documentUrl);
+  detailPending = { seg, documentUrl, key: detailKey };
+  const isCurrentDetail = () => detailGate.isCurrent("detail", detailGeneration)
+    && currentDocumentUrl === documentUrl && segments[index] === seg && segments[state.current] === seg;
   seg._detailLoading = true;
   seg._detailUnavailable = false;
   // selectSegment/refresh already painted this row before requesting detail.
@@ -9568,7 +9605,6 @@ async function loadSegmentDetail(index) {
   try {
     let raw = null;
     let detail = null;
-    const detailKey = String(seg.key);
     const cachedEntry = segmentDetailCache.get(detailKey);
     const readDetail = async () => {
       if (cachedEntry && Date.now() - cachedEntry.at < SEGMENT_DETAIL_CACHE_TTL_MS) {
@@ -9578,7 +9614,7 @@ async function loadSegmentDetail(index) {
       const reply = await host.invokeEngineApi("readSegment", [seg.key], documentUrl);
       if (!reply || !reply.ok || !reply.value) return null;
       const normalized = await host.sidecar.call("workspace.normalize_segment", { segment: reply.value });
-      if (currentDocumentUrl !== documentUrl || segments[index] !== seg) return null;
+      if (!isCurrentDetail()) return null;
       if (!normalized || !normalized.ok || !normalized.result || !normalized.result.ok) return null;
       const candidate = normalized.result.segment || {};
       // readSegment can fall back to the active view. A detail for another row
@@ -9594,7 +9630,7 @@ async function loadSegmentDetail(index) {
     // If the virtual grid has not rendered this row, keep the loading
     // placeholder instead of activating or showing old detail.
     detail = await readDetail();
-    if (currentDocumentUrl !== documentUrl || segments[index] !== seg) return;
+    if (!isCurrentDetail()) return;
     if (!detail) {
       seg._detailLoaded = false;
       seg._detailLoading = false;
@@ -9637,7 +9673,7 @@ async function loadSegmentDetail(index) {
       restoredDraft = restoreDraft(seg);
       seg._hasTags = Array.isArray(raw.value.tokens) && raw.value.tokens.some((t) => t && t.t === "tag");
     }
-    if (segments[state.current] !== seg) return;
+    seg._detailLoaded = true;
     // The row text is ready now. Make the editor editable before the optional
     // segment metadata and QA lint finish; those panes update independently.
     seg._detailLoading = false;
@@ -9670,42 +9706,50 @@ async function loadSegmentDetail(index) {
     else if (seg._draftConflict) toast("本地草稿与服务器版本不一致，未自动覆盖");
     scheduleHitsPrefetch(seg, index);
     prefetchNextSegmentDetail(index);
-    if (rowWrites.get(rowWriteKey(seg))?.waiting) return;
+    if (rowWrites.get(documentRowKey(seg))?.waiting) return;
     $("#statusNote").textContent = localEditing
       ? `第 ${seg.no} 段 · 本地编辑已保留`
       : `第 ${seg.no} 段 · 已载入译文`;
   } catch (_) {
+    if (!isCurrentDetail()) return;
     seg._detailLoaded = false;
     seg._detailLoading = false;
     seg._detailUnavailable = true;
-    if (segments[state.current] === seg) renderEditor(seg);
+    renderEditor(seg);
+  } finally {
+    if (detailGate.finish("detail", detailGeneration)) {
+      detailPending = null;
+      seg._detailLoading = false;
+    }
   }
 }
 
 async function prefetchSegmentDetail(seg) {
   if (!hasSegmentKey(seg) || seg._virtual || seg._detailLoaded) return;
   const key = String(seg.key);
-  if (segmentDetailCache.has(key) || segmentDetailInFlight.has(key)) return;
+  const documentUrl = currentDocumentUrl;
+  const detailKey = documentRowKey(seg, documentUrl);
+  if (segmentDetailCache.has(detailKey) || segmentDetailInFlight.has(detailKey)) return;
   const host = window.serapiHost;
   if (!host || !host.invokeEngineApi || !host.sidecar) return;
   if (workspaceSource !== "engine-listRows") return;
-  const documentUrl = currentDocumentUrl;
   const task = (async () => {
     try {
       const reply = await host.invokeEngineApi("readSegment", [key], documentUrl);
       if (!reply || !reply.ok || !reply.value) return;
       const normalized = await host.sidecar.call("workspace.normalize_segment", { segment: reply.value });
       if (currentDocumentUrl !== documentUrl || !segments.includes(seg)) return;
+      if (segmentDetailInFlight.get(detailKey) !== task || segmentDetailCache.has(detailKey)) return;
       if (!normalized || !normalized.ok || !normalized.result || !normalized.result.ok) return;
       const detail = normalized.result.segment || {};
       if (Number(detail.no) !== Number(seg.no)) return;
       if (detail.key !== undefined && String(detail.key) !== key) return;
-      segmentDetailCache.set(key, { at: Date.now(), raw: reply, detail });
+      segmentDetailCache.set(detailKey, { at: Date.now(), raw: reply, detail });
     } catch (_) {}
   })().finally(() => {
-    if (segmentDetailInFlight.get(key) === task) segmentDetailInFlight.delete(key);
+    if (segmentDetailInFlight.get(detailKey) === task) segmentDetailInFlight.delete(detailKey);
   });
-  segmentDetailInFlight.set(key, task);
+  segmentDetailInFlight.set(detailKey, task);
 }
 
 function prefetchNextSegmentDetail(index) {
@@ -11330,7 +11374,8 @@ function sameEnginePath(left, right) {
 function clearWorkspaceForUnavailableDocument(message) {
   saveDraftsForSwitch();
   clearTmCompare();
-  segments = [];
+  cancelSegmentDetail();
+  setSegments([]);
   state.current = 0;
   state.currentLine = 0;
   documentRowTotal = 0;

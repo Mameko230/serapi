@@ -189,7 +189,7 @@
         __segmentView = window.__mdSegmentView.create({
           pagePmList: pagePmList, page: page, rowIdOf: newRowIdOf,
           rowIndexOf: newRowIndexOf, segmentEl: newSegmentEl,
-          docBase: newDocApiBase, headers: newApiHeaders,
+          docBase: newDocApiBase, headers: newApiHeaders, tagIdentity: window.__mdTagIdentity,
         });
       }
       return __segmentView;

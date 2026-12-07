@@ -6,7 +6,7 @@ const { test } = require('node:test');
 
 const workspaceDir = path.join(__dirname, '../electron/workspace');
 const app = fs.readFileSync(path.join(workspaceDir, 'app.js'), 'utf8');
-const workspaceCores = ['async-core.js', 'tag-core.js', 'row-core.js', 'editor-dom-core.js',
+const workspaceCores = ['async-core.js', 'store-core.js', 'tag-core.js', 'row-core.js', 'editor-dom-core.js',
   'persistence-core.js', 'cache-core.js', 'error-core.js', 'run-lines.js']
   .map((fileName) => fs.readFileSync(path.join(workspaceDir, fileName), 'utf8'));
 const rowOps = fs.readFileSync(path.join(__dirname, '../bridge/row_ops.js'), 'utf8');
@@ -20,13 +20,20 @@ const fixture = {
 
 function deferred() {
   let resolve;
-  const promise = new Promise((done) => { resolve = done; });
-  return { promise, resolve };
+  let reject;
+  const promise = new Promise((done, fail) => { resolve = done; reject = fail; });
+  return { promise, resolve, reject };
 }
 
 function row(key, source, target = '') {
   return { key, no: Number(key) + 1, src: source, tgt: target, tgtLines: [target],
     status: 'edited', _serverTgt: target };
+}
+
+function detailReply(seg, target) {
+  return { ok: true, value: { tokens: [], detail: {
+    key: seg.key, no: seg.no, src: seg.src, tgt: target, tgtLines: [target], status: 'edited',
+  } } };
 }
 
 function harness(storage = new Map()) {
@@ -41,8 +48,13 @@ function harness(storage = new Map()) {
   const host = {
     info: async () => ({ engineUrl }),
     onEngineEvent: (receive) => { dispatch = receive; },
-    sidecar: { call: async (method, input) => method === 'workspace.normalize'
-      ? host.normalize(input.rows) : host.decide(input) },
+    sidecar: { call: async (method, input) => {
+      if (method === 'workspace.normalize') return host.normalize(input.rows);
+      if (method === 'workspace.normalize_segment') {
+        return { ok: true, result: { ok: true, segment: input.segment.detail } };
+      }
+      return host.decide(input);
+    } },
     decide: async () => ({ ok: true, result: { ok: true, allowed: true } }),
     normalize: async (rows) => ({ ok: true, result: { segments: rows } }),
     async invokeEngineApi(method, args, expectedUrl) {
@@ -50,8 +62,10 @@ function harness(storage = new Map()) {
       if (expectedUrl && expectedUrl !== engineUrl) return { ok: false, error: 'document-changed' };
       if (method === 'writeSegment') return host.write(args);
       if (method === 'confirmSegment') return host.confirm(args);
+      if (method === 'readSegment') return host.read(args, expectedUrl);
       return { ok: true, value: {} };
     },
+    read: async () => ({ ok: false }),
     write: async (args) => ({ ok: true, value: { ok: true, rowId: args[1] } }),
     confirm: async (args) => ({ ok: true, value: { ok: true, pending: true, rowId: args[1], requestId: args[2] } }),
   };
@@ -76,6 +90,7 @@ function harness(storage = new Map()) {
   const run = (code) => vm.runInContext(code, ctx);
   for (const source of workspaceCores) run(source);
   run(app.slice(0, app.lastIndexOf('document.querySelector("#tmCompareRestore")')));
+  const loadDetail = run('loadSegmentDetail');
   run([
     'buildTargetTokensFromDom = () => [{t:"text", v:target.textContent}];',
     'hydrateTargetTagTokens = (tokens) => tokens;',
@@ -85,17 +100,20 @@ function harness(storage = new Map()) {
     'refreshHitsAfterAction = scheduleStatusSync = traceStatusSources = () => {};',
     'enterWorkspaceView = updateDataSource = renderNativeProgress = () => {};',
     'scheduleSimilarRefresh = scheduleAmbientWork = loadSegmentDetail = () => {};',
+    'applyTermHighlights = applyLimitSnapshot = scheduleLiveQaLint = computeLimitSnapshot = () => {};',
+    'loadHitsForSegment = loadContextForSegment = async () => {};',
+    'scheduleHitsPrefetch = prefetchNextSegmentDetail = () => {};',
     'resetDocumentFilterForDocumentChange = () => {};',
     'refreshNativeProgress = refreshVisibleStatuses = canUseFreshStatuses = async () => true;',
     'selectSegment = (no) => { state.current = segments.findIndex((seg) => seg.no === no); renderEditor(segments[state.current]); };',
     'initEngineEvents();',
   ].join('\n'));
   return {
-    calls, notices, host, target, storage, run,
+    calls, notices, host, target, storage, run, loadDetail,
     open(doc, rows, origin = fixture.origin, suffix = '') {
       engineUrl = doc ? origin + fixture.route + doc + suffix : origin + '/memoqweb';
       Object.assign(ctx, { rows, engineUrl });
-      run('workspaceSource = "engine-listRows"; currentDocumentUrl = engineUrl; segments = rows; state.current = 0; renderEditor(rows[0]);');
+      run('workspaceSource = "engine-listRows"; currentDocumentUrl = engineUrl; setSegments(rows); state.current = 0; renderEditor(rows[0]);');
     },
     navigateEngine(url) { engineUrl = url; },
     refresh(preloaded) {
@@ -209,6 +227,82 @@ test('a preloaded window is not installed if the Engine moves during normalizati
   assert.equal(await switching, false);
   assert.equal(workspace.target.textContent, 'First');
   assert.equal(workspace.run('currentDocumentUrl'), fixture.origin + fixture.route + 'doc-a');
+});
+
+test('the workspace store retains editor defaults and publishes the protected draft row', () => {
+  const workspace = harness();
+  assert.equal(workspace.run('state.statusFilter'), 'all');
+  assert.equal(workspace.run('Array.isArray(state.filterConditions)'), true);
+  const original = row('0', fixture.sourceA);
+  workspace.open('doc-a', [original]);
+  workspace.edit(original, 'keep draft');
+  workspace.run(`applySnapshot({segments: [{key: '0', no: 1, src: 'Exit', tgt: 'older snapshot'}]}, true);`);
+  assert.equal(workspace.run('workspaceStore.get("segments") === segments'), true);
+  assert.equal(workspace.run('workspaceStore.get("segments")[0].tgt'), 'keep draft');
+  assert.equal(original._dirty, true);
+});
+
+test('returning to a row can reload detail while the previous request is still settling', async () => {
+  for (const outcome of ['late success', 'late failure']) {
+    const workspace = harness();
+    const first = row('0', fixture.sourceA);
+    const second = row('1', fixture.sourceB);
+    const earlier = deferred();
+    const newer = deferred();
+    let firstReads = 0;
+    workspace.open('doc-a', [first, second]);
+    workspace.host.read = ([key]) => String(key) === first.key
+      ? (++firstReads === 1 ? earlier.promise : newer.promise)
+      : Promise.resolve(detailReply(second, 'second detail'));
+    const oldRead = workspace.loadDetail(0);
+    workspace.run('selectSegment(2);');
+    await workspace.loadDetail(1);
+    workspace.run('selectSegment(1);');
+    const nextRead = workspace.loadDetail(0);
+    assert.equal(firstReads, 2, 'a stale request must not mark the row as already loaded');
+
+    if (outcome === 'late failure') earlier.reject(new Error('slow request failed'));
+    else earlier.resolve(detailReply(first, 'outdated detail'));
+    await oldRead;
+    assert.equal(first.tgt, '');
+    assert.equal(first._detailLoading, true, 'old request must not end the new loading state');
+    newer.resolve(detailReply(first, 'current detail'));
+    await nextRead;
+    assert.equal(workspace.target.textContent, 'current detail');
+    assert.equal(first._detailLoading, false);
+    assert.equal(first._detailLoaded, true);
+  }
+});
+
+test('a document switch never reuses foreground or prefetched detail for the same row ID', async () => {
+  for (const prefetch of [false, true]) {
+    const workspace = harness();
+    const first = row('0', fixture.sourceA);
+    const second = row('0', fixture.sourceB);
+    const oldDetail = deferred();
+    const rowsLoading = deferred();
+    const docA = fixture.origin + fixture.route + 'doc-a';
+    const docB = fixture.origin + fixture.route + 'doc-b';
+    workspace.open('doc-a', [first]);
+    workspace.host.read = (_args, url) => url === docA
+      ? oldDetail.promise : Promise.resolve(detailReply(second, 'doc B detail'));
+    if (prefetch) workspace.run('prefetchSegmentDetail(segments[state.current])');
+    else workspace.loadDetail(0);
+    await drain();
+    assert.equal(workspace.calls.filter((call) => call.method === 'readSegment').length, 1);
+
+    workspace.navigateEngine(docB);
+    workspace.host.normalize = () => rowsLoading.promise;
+    const switching = workspace.refresh({ docUrl: docB, rows: [second], total: 1 });
+    await drain();
+    oldDetail.resolve(detailReply(first, 'doc A detail'));
+    await drain();
+    rowsLoading.resolve({ ok: true, result: { segments: [second] } });
+    assert.equal(await switching, true);
+    await workspace.loadDetail(0);
+    assert.equal(workspace.target.textContent, 'doc B detail');
+    assert.ok(workspace.calls.some((call) => call.method === 'readSegment' && call.expectedUrl === docB));
+  }
 });
 
 test('a cached document switch keeps an edit made while its rows are loading in the old draft slot', async () => {
