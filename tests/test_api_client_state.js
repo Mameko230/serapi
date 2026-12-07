@@ -3,6 +3,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readBridgeSource } = require('./_bridge_source');
 
 const ROOT = path.join(__dirname, '..', 'bridge');
 
@@ -42,7 +43,7 @@ assert.strictEqual(seen.init.headers['X-Requested-With'], 'XMLHttpRequest');
 // 2) 编辑状态：普通文档
 const s = ctx();
 vm.createContext(s);
-vm.runInContext(fs.readFileSync(path.join(ROOT, 'editor_state.js'), 'utf8'), s,
+vm.runInContext(readBridgeSource('editor_state.js'), s,
   { filename: 'editor_state.js' });
 const view = {
   state: {
@@ -60,7 +61,7 @@ assert.deepStrictEqual(flags.marks, ['bold', 'italic']);
 // 3) 跟踪修改插件：必须被识别
 const s2 = ctx();
 vm.createContext(s2);
-vm.runInContext(fs.readFileSync(path.join(ROOT, 'editor_state.js'), 'utf8'), s2,
+vm.runInContext(readBridgeSource('editor_state.js'), s2,
   { filename: 'editor_state.js' });
 const tv = {
   state: {

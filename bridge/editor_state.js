@@ -1,9 +1,6 @@
 /* Serapi 页面编辑状态：跟踪修改/只读/锁定/作者/schema/rowRef。
  * 独立模块，便于单测；bridge.js 保留 fallback。 */
-(function () {
-  if (window.__mdState) return;
-
-  function flags(view) {
+export function flags(view) {
     var out = {
       tracking: false, readOnly: false, locked: false, author: '',
       rowId: null, marks: [], plugins: [],
@@ -27,7 +24,7 @@
     return out;
   }
 
-  function rowRef(view) {
+export function rowRef(view) {
     var ref = { rowNo: null, rowId: null };
     if (!view || !view.state) return ref;
     try {
@@ -43,5 +40,4 @@
     return ref;
   }
 
-  window.__mdState = { flags: flags, rowRef: rowRef };
-})();
+window.__mdState = { flags: flags, rowRef: rowRef };

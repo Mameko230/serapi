@@ -172,6 +172,7 @@
     "comments.js",
     "tag_identity.js",
     "symbols.js",
-    "row_status.js"
+    "row_status.js",
+    "editor_state.js"
   ]
 }
