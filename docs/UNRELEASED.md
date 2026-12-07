@@ -75,8 +75,17 @@
 | 待发版 | refactor | bridge editor_state 通过 registry 显式导出 | 0487f19 | lead | E250（纯重构） |
 | 待发版 | refactor | bridge row_status 通过 registry 显式导出 | 4f4a307 | lead | E251（纯重构） |
 | 待发版 | refactor | onboarding tour 状态/定位/回放抽取 | 29b1b51 | lead | E252（纯重构，86/86） |
+| 待发版 | refactor | update center 检查/弹层/下载状态抽取 | 5126613 | lead | E253（纯重构，87/87） |
 
 ## 详细记录
+
+### refactor: update center 抽取（5126613）
+
+- 改了什么：更新检查、in-app 弹层、下载/进度、跳过/24 小时延后状态移入 `electron/workspace/update-center.js`；`app.js` 保留 `runUpdateCheck`/`setUpdateState`/`initUpdateProgress` 等薄包装。
+- 边界：更新检查缓存/网络语义、按钮文案与 localStorage key 不变；`app.js` 12,649 → 12,451 行，scripts 33 → 34。
+- 守卫：`tests/test_update_center.js`、workspace contract、i18n contract（扫描新模块）、motion spec（进度条仍用 transform）、test_filter_runtime。
+- 真机：纯前端状态重构，无新增真机项；更新下载/安装仍待正式包验证。
+
 
 ### refactor: onboarding tour 抽取（29b1b51）
 
