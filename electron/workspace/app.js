@@ -7741,7 +7741,7 @@ document.querySelector("#concordanceClose")?.addEventListener("click", closeConc
     overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.hidden = true; });
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && confirmResolver) { e.preventDefault(); finishConfirm(false); return; }
+    if (e.key === "Escape" && confirmDialog.hasPending()) { e.preventDefault(); finishConfirm(false); return; }
     if (e.key === "Escape") {
       closeConcordance();
       const help = document.querySelector("#helpOverlay");
@@ -10159,28 +10159,10 @@ function applyUiConfig(config) {
   if (typeof segments !== "undefined" && segments.length) renderEditor(segments[state.current]);
 }
 
-let confirmResolver = null;
-function appConfirm(options) {
-  const overlay = document.querySelector("#confirmOverlay");
-  if (!overlay) return Promise.resolve(false);
-  const opts = options || {};
-  document.querySelector("#confirmTitle").textContent = String(opts.title || "确认操作");
-  document.querySelector("#confirmBody").textContent = String(opts.body || "");
-  document.querySelector("#confirmOk").textContent = String(opts.okText || "确定");
-  overlay.hidden = false;
-  return new Promise((resolve) => {
-    if (confirmResolver) confirmResolver(false);
-    confirmResolver = resolve;
-  });
-}
+const confirmDialog = window.SerapiConfirmDialog.create({ document: window.document });
 
-function finishConfirm(value) {
-  const overlay = document.querySelector("#confirmOverlay");
-  if (overlay) overlay.hidden = true;
-  const resolve = confirmResolver;
-  confirmResolver = null;
-  if (resolve) resolve(!!value);
-}
+function appConfirm(options) { return confirmDialog.ask(options); }
+function finishConfirm(value) { return confirmDialog.finish(value); }
 
 const SWITCH_DOC_CHOICE_KEY = "serapi:switchDocumentChoice";
 let switchDocBusy = false;

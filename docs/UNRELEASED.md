@@ -56,6 +56,7 @@
 | 待发版 | refactor | term-highlight 高亮引擎抽取 | 待提交 | lead | E231 |
 | 待发版 | refactor | similar-view 抽屉渲染抽取 | 待提交 | lead | E232 |
 | 待发版 | refactor | settings-view 配置回显抽取 | 待提交 | lead | E233 |
+| 待发版 | refactor | confirm-dialog 确认弹窗抽取 | 待提交 | lead | E234 |
 
 ## 详细记录
 
@@ -270,6 +271,12 @@
 - 改了什么：设置面板的 UI config 回显、主题/字号/Tag/行号/命中顺序开关、TB 详情偏好、快速术语记忆、更新状态回显抽到 `electron/workspace/settings-view.js`；写配置仍留在 app。
 - 影响：app.js 13,402 → 13,363 行；workspace graph 26 scripts。
 - 守卫：`tests/test_settings_view.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
+
+### refactor: confirm-dialog 抽取（待提交）
+
+- 改了什么：`appConfirm`/`finishConfirm` 的 pending resolver 与确认弹窗 DOM 写入抽到 `electron/workspace/confirm-dialog.js`；Escape 检查改 `hasPending()`。
+- 影响：app.js 13,363 → 13,345 行；workspace graph 27 scripts。
+- 守卫：`tests/test_confirm_dialog.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
 ### docs: ADR-0005 bridge bundle 方案（待提交）
 
 - 改了什么：新增 `docs/adr/0005-bridge-bundling.md`（proposed），记录 bridge 从 38 脚本 → 单 IIFE bundle → ESM 的三阶段、构建/测试/回滚边界。
