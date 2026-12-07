@@ -1,9 +1,6 @@
 /* Read-only online task picker source. Runs in the Engine page so the CSRF
    cookie and same-origin fetch stay inside memoQ; only sanitized task summaries
    cross into the workspace. */
-(function () {
-  if (window.__mdOnlineTasks) return;
-
   function tokenFromCookie() {
     try {
       const match = document.cookie.match(/(?:^|; )X-CSRF-TOKEN=([^;]*)/);
@@ -43,7 +40,7 @@
     }).filter(function (task) { return task.projectGuid && task.documentGuid; });
   }
 
-  function fetchTasks() {
+export function fetchTasks() {
     const token = tokenFromCookie();
     if (!token) return Promise.resolve({ ok: false, error: 'missing-csrf-token' });
     return fetch('/memoqweb/webpm/api/webtrans/online-tasks/ongoing', {
@@ -66,5 +63,4 @@
     });
   }
 
-  window.__mdOnlineTasks = { fetch: fetchTasks };
-})();
+window.__mdOnlineTasks = { fetch: fetchTasks };

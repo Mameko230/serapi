@@ -194,6 +194,7 @@
     "capabilities.js",
     "filter_workflow.js",
     "legacy_api.js",
-    "row_fetch.js"
+    "row_fetch.js",
+    "task_list_api.js"
   ]
 }
