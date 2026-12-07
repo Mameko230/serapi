@@ -5,22 +5,22 @@
 
 - 更新时间：2026-12-07
 - 分支：`refactor/workspace-modules`（从 `main` reset）
-- 最近提交：`d6e9839`（personal assets core 抽取）
+- 最近提交：`33cf6c5`（personal asset capture 抽取）
 - 当前目标：完成 app.js / bridge 的真正模块化；**详细交接见 `docs/MODULARIZATION_HANDOFF.md`**
 - 工作分支：`refactor/workspace-modules`（当前含 8e3c0d8）、`refactor/bridge-modules`（待从最新 main reset）
 
 ## 验证状态
 
 ```text
-python tests/run_all.py --full    88/88 passed
+python tests/run_all.py --full    89/89 passed
 Electron contracts                10/10 passed
 python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 ```
 
 ## 当前架构事实
 
-- workspace 模块图：`electron/workspace/module-graph.json`（35 scripts）；`app.js` 12,408 行。
-- 已抽 workspace 模块：clipboard/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input/editor-actions/onboarding-tour/update-center/assets-core 等，完整列表见 `docs/MODULARIZATION_HANDOFF.md`。
+- workspace 模块图：`electron/workspace/module-graph.json`（36 scripts）；`app.js` 12,364 行。
+- 已抽 workspace 模块：clipboard/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input/editor-actions/onboarding-tour/update-center/assets-core/asset-capture 等，完整列表见 `docs/MODULARIZATION_HANDOFF.md`。
 - bridge 图：38 scripts；`registry.js` 按真实 requires 启动；`comments.js`/`tag_identity.js`/`symbols.js`/`lint.js`/`terms_model.js`/`editor_state.js`/`row_status.js` 已通过 registry `exports` 导出，其余 31 个仍用 `window.__md*`。
 - workspace 领域核心：`tag-core`、`async-core`、`row-core`、`editor-dom-core`、`persistence-core`、`cache-core`、`error-core`、`store-core`。
 - 状态：`state`、`segments`、`hits`、hits loading/error/epoch、`qaIssues`、filter 状态由 store 接管；读取已有 selector。

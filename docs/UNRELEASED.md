@@ -77,8 +77,17 @@
 | 待发版 | refactor | onboarding tour 状态/定位/回放抽取 | 29b1b51 | lead | E252（纯重构，86/86） |
 | 待发版 | refactor | update center 检查/弹层/下载状态抽取 | 5126613 | lead | E253（纯重构，87/87） |
 | 待发版 | refactor | personal assets core 存储/导入导出抽取 | d6e9839 | lead | E254（纯重构，88/88） |
+| 待发版 | refactor | personal asset capture 弹窗抽取 | 33cf6c5 | lead | E255（纯重构，89/89） |
 
 ## 详细记录
+
+### refactor: personal asset capture 弹窗抽取（33cf6c5）
+
+- 改了什么：捕获弹窗的选区预填、编辑/更新、保存、面板刷新移入 `electron/workspace/asset-capture.js`；`assets-core` 增补 update/remove/replaceAll/mergeImported。
+- 边界：字段 id、预填规则、`serapi:personal` schema、toast 文案不变；`app.js` 12,408 → 12,364 行，scripts 35 → 36。
+- 守卫：`tests/test_asset_capture.js`、`test_assets_core.js`、workspace contract、`test_filter_runtime`。
+- 真机：纯前端弹窗重构，无新增真机项。
+
 
 ### refactor: personal assets core 抽取（d6e9839）
 
