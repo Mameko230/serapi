@@ -26,7 +26,7 @@ const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
 const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
-const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const targetCaret = fs.readFileSync(path.join(root, 'workspace', 'target-caret.js'), 'utf8');
+const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const targetCaret = fs.readFileSync(path.join(root, 'workspace', 'target-caret.js'), 'utf8'); const targetEdit = fs.readFileSync(path.join(root, 'workspace', 'target-edit.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -590,8 +590,8 @@ assert.ok(!html.includes('paneSelectionBar') && !app.includes('updatePaneSelecti
   && app.includes('function clearPaneSelections')
   && app.includes('target.closest(".source-text, .target-text, #editorActions")'),
   'the selection bar is removed; toolbar and pane clicks preserve both pane selections');
-assert.ok(app.includes('function insertTargetLineBreak') && app.includes('lineRuns.splice') && app.includes('focusTargetLine'), 'Enter splits a target line into a new editor row');
-assert.ok(app.includes('function mergeTargetLineIntoPrevious') && app.includes('event.key !== "Backspace"'), 'Backspace at a line start merges into the previous line');
+assert.ok(app.includes('function insertTargetLineBreak') && editorInsert.includes('lineRuns.splice') && app.includes('focusTargetLine'), 'Enter splits a target line into a new editor row');
+assert.ok(targetEdit.includes('function mergeTargetLineIntoPrevious') && app.includes('event.key !== "Backspace"'), 'Backspace at a line start merges into the previous line');
 assert.ok(app.includes('source-only')
   && (app.includes('code-row:not(.source-only)') || app.includes('b-target-line')),
   'source-only alignment rows never create trailing target newline tags');
@@ -647,8 +647,8 @@ assert.ok(punctuationView.includes('updateCssHighlight("quote-pair", [])')
   'paired quotes are quiet by default; only unpaired/error quotes are marked');
 assert.ok(punctuationView.includes('activeSeg._detailLoading'),
   'provisional segment render does not paint a second highlight pass');
-assert.ok(app.includes('function deleteTargetRangePreservingLines')
-  && app.includes('function restoreTargetUndo') && app.includes('targetUndoState')
+assert.ok(targetEdit.includes('function deleteTargetRangePreservingLines')
+  && targetEdit.includes('function restoreTargetUndo') && targetEdit.includes('targetUndoState')
   && app.includes('beforeinput'),
   'route B preserves line blocks and supports one-step delete undo');
 assert.ok(app.includes('h.detail && typeof h.detail === "object"')
@@ -1019,9 +1019,9 @@ assert.ok(app.includes('source: canonicalizeTagTokens(sourceTokensFromRuns(live)
 assert.ok(app.includes('markSelectionTags') && app.includes('selection-covered')
   && css.includes('.tag-pill.selection-covered'),
   'cross-line selections visibly mark covered Tag pills');
-assert.ok(app.includes('const startNode = range.startContainer')
-  && app.includes('Math.min(Number(range.startOffset) || 0')
-  && app.includes('original selection start'),
+assert.ok(targetEdit.includes('const startNode = range.startContainer')
+  && targetEdit.includes('Math.min(Number(range.startOffset) || 0')
+  && targetEdit.includes('original selection start'),
   'deleting a text selection keeps the caret at the deletion start, not line head');
 assert.ok(app.includes('nextAfterReject') && app.includes('selectSegment(nextAfterReject.no, "auto-advance")'),
   'successful reject advances to the next visible segment');

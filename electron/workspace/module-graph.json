@@ -45,6 +45,7 @@
         "punctuation-view.js",
         "task-picker.js",
         "target-caret.js",
+        "target-edit.js",
         "confirm-dialog.js",
         "editor-insert.js",
         "f9-insert.js",
@@ -112,6 +113,7 @@
       "punctuation-view.js",
       "task-picker.js",
       "target-caret.js",
+      "target-edit.js",
       "confirm-dialog.js",
       "editor-insert.js",
       "f9-insert.js",
@@ -200,6 +202,7 @@
       "punctuation-core.js"
     ],
     "task-picker.js": [],
-    "target-caret.js": []
+    "target-caret.js": [],
+    "target-edit.js": []
   }
 }
