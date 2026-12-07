@@ -1071,7 +1071,7 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 2. 帮助面板不再出现 Ctrl+Shift+K；
 3. 按 Ctrl+K 仍打开普通语词检索，原文/译文方向正常；
 4. 页面不再出现“精确检索”相关状态文案；
-5. 守卫：`tests/test_concordance_new.js`、`tests/test_concordance_direction.js`、workspace-contract；结果记录 E188。
+5. 守卫：`tests/test_concordance_new.js`、workspace-contract；结果记录 E188。
 
 ## E186 Tag 写回保持 canonical symbol（2026-12-04，待真机）
 

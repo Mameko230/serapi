@@ -209,43 +209,11 @@
     }
 
     function api_confirmSegment(rowNo, rowIdOverride) {
-      var kind = deps.detect();
-      if (kind === 'new') return newRowAction(rowNo, 'confirm', rowIdOverride);
-      if (kind !== 'old') return { ok: false, err: 'confirmSegment 仅新版/旧版编辑器支持' };
-      try {
-        var inp = deps.pageConfirmInput();
-        if (!inp) return { ok: false, err: '隐藏输入框未找到' };
-        inp.focus();
-        ['keydown', 'keypress', 'keyup'].forEach(function (t) {
-          try {
-            inp.dispatchEvent(new KeyboardEvent(t, {
-              key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
-              ctrlKey: true, bubbles: true, cancelable: true
-            }));
-          } catch (e) {}
-        });
-        return { ok: true };
-      } catch (e) { return { ok: false, err: 'confirmSegment ERR ' + e.message }; }
+      return newRowAction(rowNo, 'confirm', rowIdOverride);
     }
 
     function api_rejectSegment(rowNo) {
-      var kind = deps.detect();
-      if (kind === 'new') return newRowAction(rowNo, 'reject');
-      if (kind !== 'old') return { ok: false, err: 'rejectSegment 仅新版/旧版编辑器支持' };
-      try {
-        var inp = deps.pageConfirmInput();
-        if (!inp) return { ok: false, err: '隐藏输入框未找到' };
-        inp.focus();
-        ['keydown', 'keypress', 'keyup'].forEach(function (t) {
-          try {
-            inp.dispatchEvent(new KeyboardEvent(t, {
-              key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
-              shiftKey: true, bubbles: true, cancelable: true
-            }));
-          } catch (e) {}
-        });
-        return { ok: true };
-      } catch (e) { return { ok: false, err: 'rejectSegment ERR ' + e.message }; }
+      return newRowAction(rowNo, 'reject');
     }
 
     function api_refreshRowCache(rowId) {

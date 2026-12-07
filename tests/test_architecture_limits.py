@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BRIDGE = ROOT / "bridge" / "bridge.js"
-BRIDGE_MAX_LINES = 835
+BRIDGE_MAX_LINES = 650
 
 text = BRIDGE.read_text(encoding="utf-8")
 lines = len(text.splitlines())
