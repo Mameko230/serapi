@@ -125,9 +125,19 @@
 | 待发版 | refactor | bridge api_client ESM 源 | 8cc209c | lead | E301（纯重构，115/115） |
 | 待发版 | refactor | bridge page_info ESM 源 | d206ac0 | lead | E302（纯重构，115/115） |
 | 待发版 | refactor | bridge page_api ESM 源 | 5b49ae5 | lead | E303（纯重构，115/115） |
+| 待发版 | refactor | bridge tags_api ESM 源 | 613de6e | lead | E304（纯重构，115/115） |
+| 待发版 | refactor | bridge tm_hits ESM 源 | aafe785 | lead | E305（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: bridge tags_api / tm_hits ESM（613de6e / aafe785）
+
+- 改了什么：`bridge/tags_api.js`、`bridge/tm_hits.js` 改为 `export` 源，保留 `window.__mdTagsApi` / `window.__mdTmHits` 兼容。
+- 边界：Tag 写 API 与 TM 命中映射行为不变；bridge 仍由构建转经典脚本。
+- 守卫：`test_bridge_bundle.js`、`test_bridge_graph.py`、`syntax-contract.js`、`packaging-contract.js`。
+- 真机：Tag 写回与 TM 命中仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: bridge page_info / page_api ESM（d206ac0 / 5b49ae5）
 
