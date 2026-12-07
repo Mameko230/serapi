@@ -407,3 +407,6 @@
 | target 行合并/结构化删除 | 行合并改 `deps.getState()`；跨行删除 caret 保留原 selection start；一步 undo | `tests/test_target_edit.js` | E224 |
 | target caret lazy controller | `placeCaretInTarget` 不抛 ReferenceError；controller 在 getter 前声明 | `tests/test_target_caret.js`（含 app 声明断言） | 真机已复测 |
 | Enter 换行 + Tag 写回 | 插入换行后保存，忽略无名换行占位并复用源 Tag attrs；expected/actual 一致 | `tests/test_tag_core.js`（sourceAttributes/sourceType/占位过滤）；真实 E224 已通过 | E224 PASS（2026-12-07） |
+| 表单焦点快捷键隔离 | 输入框内 Backspace/Delete/Arrow/F9 不被正文 target 编辑吞掉 | `tests/test_editor_dom_core.js`、`tests/test_editor_actions.js`、E225 | 真机已复测 |
+| 设置面板实时回显 | 主题/字号等生效后设置 UI 同步 | `tests/test_settings_view.js`、E225 | 真机已复测 |
+| 跳转上界 | 目标 > 真实 total 时拒绝，不扩虚拟骨架 | `tests/test_jump_dialog.js`、E225 | 真机已复测 |

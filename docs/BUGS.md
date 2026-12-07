@@ -629,3 +629,34 @@
 - 直接调用 `writeSegment` 对比：server `targetSymbols` 共 25 个符号，其中 Tag 符号 5 个（4 个 `mq:rxt` + 1 个 `name=""`、无 display、无 attrs 的换行占位）；app 侧期望 4 个 canonical tag key，`SerapiTagCore.symbolKeys` 未过滤这个无名换行占位，actual 变成 5，触发“不一致”。
 - 根因方向：写回校验把服务端自动生成的空名换行 Tag 当成业务 Tag。候选修复：`tag-core.symbolKeys` 忽略“无 name + 无 display + 无 attributes”的换行占位，或 save 校验对换行 Tag 做同一过滤；需补纯函数测试再修（P0/写回路径，待批准）。
 - 本次复现后已用备份 tokens 直接写回原目标内容；状态仍为 `edited`，需在 memoQ 历史中恢复原状态。
+
+## 2026-12-07 真机交互修复（B 类，0bfcdba）
+
+### 表单输入框被正文快捷键吞掉（已修复）
+
+- 现象：术语编辑框、跳转输入框内 Backspace/Delete 无法删除；跳转输入框按退格无反应。
+- 根因：document 级 target 编辑 keydown 在 `targetElementOf(event.target)` 为空时回退到当前 target 行；输入框焦点也命中这个回退。`editor-actions.handleKeydown` 还对输入框处理 F9/数字快捷键。
+- 修复：`SerapiEditorDom.isTextEntry()` 统一识别 input/textarea/select；target 编辑 Backspace/Delete/Arrow/Ctrl+Z/beforeinput 和 editor-actions 在表单焦点直接返回。正文 target 编辑不受影响。
+- 真机：跳转框 2233→223、术语目标 test→tes；正文 Backspace 仍 preventDefault 并执行合并。
+
+### 设置面板效果已应用但 UI 不回显（已修复）
+
+- 现象：主题/字号等效果生效，设置面板 active 按钮和字号数字仍是旧值。
+- 根因：`settingsView` 创建时捕获了初始 `uiConfig` 对象；`setUiConfig` 之后用新对象替换，视图一直读旧对象。
+- 修复：`settingsView` 改为通过 `getUiConfig()` 读取实时配置（保留 `uiConfig` 对象入参兼容测试）。
+- 真机：纸白→石墨 active 同步，字号 16→17 的 `fontValue` 同步；测试后已恢复纸白/16。
+
+### 跳转可越过文档总段数（已修复）
+
+- 现象：文档 2,150 段，输入 2,233 可定位到虚拟行并提示成功。
+- 根因：`performJumpToSegment` 在虚拟路径无上界校验，先 `enableVirtualRows(target)` 并扩大 `documentRowTotal`。
+- 修复：目标大于已知 total 时，先用 `windowRows([0,1])` 探测真实 total；仍越界则 toast 并返回，不扩骨架。保留首次 listRows 只报 100 段时的合法越窗跳转。
+- 真机：2,233 被拒并提示“文档只有 2,150 段…”；2,000 正常跳转。
+
+### 守卫
+
+- `tests/test_editor_dom_core.js`：isTextEntry。
+- `tests/test_editor_actions.js`：表单焦点不触发 F9/数字/Backspace 编辑器动作。
+- `tests/test_settings_view.js`：getter 配置在替换后仍回显。
+- `tests/test_jump_dialog.js`：越界跳转探测真实 total 并拒绝。
+- `docs/SMOKE.md` E225。

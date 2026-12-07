@@ -348,3 +348,11 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 6. 弹层：设置、资产、跳转、Tag 规则、相似句、标点提示、Escape 关闭、拖动/缩放/分栏均正常。
 7. P0 既有条目：Tag 插入/换行、F9、Enter、确认/拒绝、锁定段、写回 rowId 与禁用态按既有 SMOKE 条目复测。
 8. 守卫：`python tests/run_all.py --full`、10 个 Electron contracts、`python scripts/check_arch.py`；结果记录 E224。
+
+## E225 表单焦点 / 设置回显 / 跳转上界（2026-12-07 真机修复）
+
+1. 目标编辑器快捷键不得吞掉表单输入：跳转输入框、术语编辑框、设置输入框内 Backspace/Delete/Arrow/F9 均保留浏览器默认行为；正文 target 编辑区的合并/删除/方向键仍生效。
+2. 术语编辑：右键术语进入编辑，清空译文术语输入框，按 Backspace 能逐个删除；保存路径不变。
+3. 设置回显：切换主题、字号、Tag 显示、行内密度等效果后，设置面板的 active 按钮、字号数字和 select 必须同步当前配置；重新打开设置仍一致。
+4. 跳转上界：文档 2,150 段时输入 2,233 段应提示“文档只有 2,150 段，不能跳到第 2,233 段”，不得扩大虚拟骨架或跳入虚拟占位；输入 2,000 仍正常。
+5. 守卫：`tests/test_editor_dom_core.js`、`tests/test_editor_actions.js`、`tests/test_settings_view.js`、`tests/test_jump_dialog.js`；结果记录 E225。

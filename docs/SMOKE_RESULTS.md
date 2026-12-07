@@ -650,3 +650,16 @@ memoQ WebTrans 新版术语 API 的 DELETE 端点返回 HTTP 405；Serapi UI 已
   - 不再出现“写回后的 Tag 与服务端返回不一致”。
 - 已用测试前备份直接写回原目标内容；server 状态仍为 `edited`，需从 memoQ 历史恢复原 reviewer 状态。
 - dev 已停止。
+
+## 2026-12-07 真机交互修复（E225，0bfcdba）
+
+| 项 | 结果 |
+|---|---|
+| 术语编辑框 Backspace | PASS：目标输入 `test` → `tes` |
+| 跳转框 Backspace | PASS：`2233` → `223` |
+| 表单内 F9 | PASS：不再插入 Tag |
+| 正文 target Backspace | PASS：仍由编辑器接管 |
+| 设置主题回显 | PASS：纸白→石墨，active 与 body 同步 |
+| 设置字号回显 | PASS：16→17，`fontValue` 同步；测试后恢复纸白/16 |
+| 跳转超总段 | PASS：2,150 段文档输入 2,233 被拒并提示 |
+| 正常跳转 | PASS：输入 2,000 正常定位 |

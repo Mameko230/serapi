@@ -165,6 +165,9 @@
 | 待发版 | docs | 真机 E224 部分结果与开放问题 | 待提交 | lead | E343（E224 未通过；Enter+Tag 写回待处理） |
 | 待发版 | docs | Enter+Tag 写回干净复现与根因归档 | 待提交 | lead | E344（E224 未通过，修复待批准） |
 | 待发版 | fix | Enter+Tag 写回：换行占位与源 Tag attrs 修复 | ae2029b | lead | E345（test_tag_core，115/115；真机 E224 PASS） |
+| 待发版 | fix | 表单焦点不再被正文快捷键吞掉 | 0bfcdba | lead | E346（editor-dom/editor-actions；真机 E225） |
+| 待发版 | fix | 设置面板实时回显 | 0bfcdba | lead | E347（settings-view；真机 E225） |
+| 待发版 | fix | 跳转超过文档总段数被拒绝 | 0bfcdba | lead | E348（jump-dialog；真机 E225） |
 | 待发版 | docs | Round 50 模块化收尾状态归档 | 待提交 | lead | E341（离线 115/115；P0 E224 待真机） |
 | 待发版 | docs | 模块化 P0 检查点归档（待真机 E224） | 待提交 | lead | E336（离线 115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
