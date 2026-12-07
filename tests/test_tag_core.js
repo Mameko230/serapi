@@ -69,6 +69,9 @@ assert.strictEqual(
   'unnamed line-break placeholder is ignored in Tag identity');
 assert.strictEqual(source.attrs.type, 'inline-self-closed', 'canonicalization does not mutate');
 
+
+assert.strictEqual(T.displayValue({ t: 'tag', name: 'mq:rxt', display: '${a}' }), '${a}',
+  'canonical target run display is readable without a token wrapper');
 console.log('TAG_CORE_TEST: PASS');
 assert.strictEqual(T.sourceAttributes(source.attrs).length, 2, 'source attrs found under attrs.attributes');
 assert.strictEqual(T.sourceAttributes({ attributes: source.attrs.attributes }).length, 2, 'top-level source attrs preserved');
