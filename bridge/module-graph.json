@@ -124,6 +124,9 @@
     ],
     "page_api.js": [
       "editor_state.js"
+    ],
+    "rows_runtime.js": [
+      "row_status.js"
     ]
   },
   "exports": {
@@ -132,6 +135,7 @@
     "symbols.js": "__mdSymbols",
     "lint.js": "__mdLint",
     "terms_model.js": "__mdTermsModel",
-    "editor_state.js": "__mdState"
+    "editor_state.js": "__mdState",
+    "row_status.js": "__mdRowStatus"
   }
 }

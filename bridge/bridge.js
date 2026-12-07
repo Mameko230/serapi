@@ -8,6 +8,7 @@
   function log(s) { try { console.log('[serapi] ' + s); } catch (e) {} }
   var newSymbolsApi = (window.__serapiBridge && window.__serapiBridge.require('symbols.js')) || window.__mdSymbols;
   var newTermsModelApi = (window.__serapiBridge && window.__serapiBridge.require('terms_model.js')) || window.__mdTermsModel;
+  var newRowStatusApi = (window.__serapiBridge && window.__serapiBridge.require('row_status.js')) || window.__mdRowStatus;
   new QWebChannel(qt.webChannelTransport, function (channel) {
     var qt = channel.objects.mdBridge;
     window.__md.qt = qt;
@@ -607,7 +608,7 @@
     window.__md.api.pageMeta = function () { return newPageInfo().pageMeta(); };
     window.__md.ready = true;
     window.__md.push('bridge-ready', { url: location.href, t: Date.now() });
-    try { window.__mdRowStatus.observe(function (ids) { var changed = (ids || []).slice(); for (var i = 0; i < changed.length; i++) { try { newRefreshRowCache(changed[i]); } catch (e) {} } setTimeout(function () { window.__md.push('rows-updated', { source: 'dom-status', rowIds: changed }); }, 260); }); } catch (e) {}
+    try { newRowStatusApi.observe(function (ids) { var changed = (ids || []).slice(); for (var i = 0; i < changed.length; i++) { try { newRefreshRowCache(changed[i]); } catch (e) {} } setTimeout(function () { window.__md.push('rows-updated', { source: 'dom-status', rowIds: changed }); }, 260); }); } catch (e) {}
     log('bridge ready');
 
     // 会话保活：memoQ 服务器会话闲置会过期，而桌面端可能长时间挂后台不碰网络。

@@ -22,9 +22,13 @@ assert.strictEqual(JSON.stringify(comments.ranges([{ commentId: 1, range: { star
 const symbols = context.window.__serapiBridge.require('symbols.js');
 const lint = context.window.__serapiBridge.require('lint.js');
 const termsModel = context.window.__serapiBridge.require('terms_model.js');
+const editorState = context.window.__serapiBridge.require('editor_state.js');
+assert.strictEqual(typeof editorState.flags, 'function');
 assert.strictEqual(typeof termsModel.termEntryToGui, 'function');
 assert.strictEqual(typeof lint.analyze, 'function');
 assert.strictEqual(symbols.text({ symbols: [{ type: 1, value: 20320 }] }), '你');
+const rowStatus = context.window.__serapiBridge.require('row_status.js');
+assert.strictEqual(rowStatus.fromMeta({ status: 'rejected' }, true), 'rejected');
 const tagIdentity = context.window.__serapiBridge.require('tag_identity.js');
 assert.strictEqual(tagIdentity.displayOf({ display: '${x}' }), '${x}');
 console.log('BRIDGE_BUNDLE_TEST: PASS');

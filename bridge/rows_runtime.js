@@ -1,12 +1,13 @@
 /* 行数据 API / 过滤 / 文档 API 基础运行时。 */
 (function () {
   if (window.__mdRowsRuntime) return;
+  var newRowStatusApi = (window.__serapiBridge && window.__serapiBridge.require('row_status.js')) || window.__mdRowStatus;
   function create(deps) {
     function newRowsApiState() { return window.__mdRowsStore.state(); }
     function newRowStatusFromMeta(meta, hasTarget) {
       try {
-        if (window.__mdRowStatus && window.__mdRowStatus.fromMeta) {
-          return window.__mdRowStatus.fromMeta(meta, hasTarget);
+        if (newRowStatusApi && newRowStatusApi.fromMeta) {
+          return newRowStatusApi.fromMeta(meta, hasTarget);
         }
       } catch (e) {}
       // 新版 row.meta.status 是 memoQ 枚举 camelCase：
