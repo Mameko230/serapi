@@ -4082,14 +4082,7 @@ function renderQA() {
 }
 
 function visibleHits() {
-  const hits = selectHits();
-  const list = state.hitFilter === "all" ? hits.slice() : hits.filter((h) => h.type === state.hitFilter);
-  const order = uiConfig.hit_order === "tb" ? "TB" : "TM";
-  return list.sort((a, b) => {
-    const ar = a && a.type === order ? 0 : 1;
-    const br = b && b.type === order ? 0 : 1;
-    return ar - br;
-  });
+  return window.SerapiHitsCore.visibleHits(selectHits(), state.hitFilter, uiConfig.hit_order);
 }
 
 function termHighlightTermsForSide(side) {
@@ -4465,23 +4458,9 @@ async function jumpToTmHit(hit) {
   toast(`已跳到 TM 对应段 #${targetNo}；左栏可对比，点“恢复原左栏”返回`);
 }
 
-function hitIdentity(hit) {
-  if (!hit) return "";
-  return [
-    String(hit.type || ""), String(hit.res || ""), String(hit.doc || ""),
-    String(hit.rowNo || ""), String(hit.src || ""), String(hit.tgt || ""),
-  ].join("\u0001");
-}
+function hitIdentity(hit) { return window.SerapiHitsCore.hitIdentity(hit); }
 
-function hitDomKey(hit) {
-  const value = hitIdentity(hit);
-  let hash = 2166136261;
-  for (let i = 0; i < value.length; i += 1) {
-    hash ^= value.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return (hash >>> 0).toString(36);
-}
+function hitDomKey(hit) { return window.SerapiHitsCore.hitDomKey(hit); }
 
 function rememberSelectedHitKey() {
   state.selectedHitKey = hitIdentity(selectHits()[state.selectedHit]);
@@ -5437,21 +5416,7 @@ function insertTextAtTarget(text) {
   return true;
 }
 
-function hitTagStats(hit) {
-  const tokens = hit && Array.isArray(hit.tgtTokens) ? hit.tgtTokens : [];
-  let tags = 0;
-  let newlines = 0;
-  for (const token of tokens) {
-    if (!token) continue;
-    if (token.t === "newline") { newlines += 1; continue; }
-    if (token.t !== "tag") continue;
-    const name = String(token.name || (token.attrs && token.attrs.name) || "");
-    const display = String(token.display || (token.attrs && token.attrs.displayText) || "");
-    if (isNewlineTag(name, display)) newlines += 1;
-    else tags += 1;
-  }
-  return { tags, newlines };
-}
+function hitTagStats(hit) { return window.SerapiHitsCore.hitTagStats(hit, isNewlineTag); }
 
 function hitTagBadge(hit) {
   const stats = hitTagStats(hit);
@@ -5462,11 +5427,7 @@ function hitTagBadge(hit) {
   return `<span class="hit-tag-badge" title="该命中带 Tag；插入时按当前原文映射">${bits.join(" · ")}</span>`;
 }
 
-function hitTokenLabel(token) {
-  const display = token.display;
-  return String((display && display.text) || (typeof display === "string" ? display : "")
-    || token.label || token.name || (token.attrs && token.attrs.name) || "tag");
-}
+function hitTokenLabel(token) { return window.SerapiHitsCore.hitTokenLabel(token); }
 
 function hitTokenPreview(tokens, side, fallback) {
   if (!Array.isArray(tokens) || !tokens.length) return detailBodyHtml(fallback || "");

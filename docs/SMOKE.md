@@ -329,3 +329,10 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 5. 语词检索无结果：提供缩短关键词、切换方向、清空检索；操作后重新检索，不自动改译文。
 6. 段列表无文档：首页为主入口，不重复显示引导。
 7. 守卫：`workspace-contract`；结果记录 E154。
+
+## E223 复制 Tag 的编号/短时显示（待修，模块化后）
+
+1. 从 source 复制一个带编号的 Tag 到 target，保存/重开后在 memoQ 网页核对编号与原文一致。
+2. 复制后观察 Tag pill：不应短暂显示 mq:rxt；若出现，记录延迟和操作顺序。
+3. F9 插入同一 Tag 作为对照，确认 F9 路径正常。
+4. 守卫待补：hits/DOM Tag identity 行为测试 + BUGS 记录。

@@ -21,7 +21,8 @@
         "persistence-core.js",
         "cache-core.js",
         "error-core.js",
-        "clipboard-core.js"
+        "clipboard-core.js",
+        "hits-core.js"
       ]
     },
     {
@@ -34,7 +35,9 @@
     },
     {
       "name": "app",
-      "modules": ["app.js"]
+      "modules": [
+        "app.js"
+      ]
     }
   ],
   "requires": {
@@ -53,9 +56,13 @@
       "cache-core.js",
       "error-core.js",
       "clipboard-core.js",
+      "hits-core.js",
       "tag-profile.js",
       "similar-patterns.js",
       "similar.js"
+    ],
+    "hits-core.js": [
+      "tag-core.js"
     ]
   }
 }

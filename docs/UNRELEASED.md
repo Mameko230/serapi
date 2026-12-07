@@ -45,6 +45,7 @@
 | 待发版 | chore | 架构宪法、ADR、CONTEXT_STATE、check-arch、CODEOWNERS | 待提交 | lead | E219 |
 | 待发版 | refactor | clipboard-core 抽取；source Tag 鼠标选区修复 | 待提交 | lead | E220 |
 | 待发版 | refactor | bridge manifest 全量依赖/顺序校验 | 待提交 | lead | E221 |
+| 待发版 | refactor | hits-core 抽取（hit identity/stats） | 待提交 | lead | E222 |
 
 ## 详细记录
 
@@ -199,6 +200,12 @@
 - 改了什么：`hits.js` 调整到 `hits_api.js` 之前，`hits_api.js` 显式依赖 `hits.js`；`bridge.js` 显式声明依赖全部 37 个模块；`test_bridge_graph.py` 继续校验扁平顺序、模块存在和依赖先后。
 - 影响：bridge 加载顺序从“约定”变成可验证契约；不会改变页面 API。
 - 守卫：`tests/test_bridge_graph.py`、`tests/test_packaging.py`、check_arch。
+
+### refactor: hits-core 抽取（待提交）
+
+- 改了什么：把 `visibleHits`、`hitIdentity`、`hitDomKey`、`hitTagStats`、`hitTokenLabel` 抽到 `electron/workspace/hits-core.js`；app 保留 wrapper；workspace module graph 18 scripts。
+- 影响：hits 排序/identity/Tag 统计可独立测试；app.js 14,342 → 14,303 行。
+- 守卫：`tests/test_hits_core.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
 - 备注：这是流程/治理改动，属于 B 类；未改运行时数据模型、IPC 或存储。
 
 ### fix: 慢网确认保持 pending（待提交）
