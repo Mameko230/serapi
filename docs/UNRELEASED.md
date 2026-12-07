@@ -51,6 +51,7 @@
 | 待发版 | refactor | filter-view 摘要/条件编辑器抽取 | 待提交 | lead | E226 |
 | 待发版 | refactor | qa-view 列表渲染抽取 | 待提交 | lead | E227 |
 | 待发版 | refactor | bridge runtime registry（define/require/start） | 待提交 | lead | E228 |
+| 待发版 | refactor | qa-focus 高亮/跳转抽取 | 待提交 | lead | E229 |
 
 ## 详细记录
 
@@ -235,6 +236,12 @@
 - 改了什么：新增 `bridge/registry.js` 的 `define/require/start`；`bridge-inject.js` 用真实 `module-graph.requires` 包装 38 个模块，并按依赖启动 `bridge.js`；保留现有 `window.__md*` 别名。
 - 影响：bridge 依赖顺序/缺依赖/环从“注入后失败”变成 registry 启动时可定位；注入仍是单个 classic script，行为不变。
 - 守卫：`tests/test_bridge_registry.js`、`tests/test_bridge_bundle.js`、`test_bridge_graph.py`、host-contract、packaging。
+
+### refactor: qa-focus 抽取（待提交）
+
+- 改了什么：QA 行 current 标记、CSS Custom Highlight 范围、按钮跳转抽到 `electron/workspace/qa-focus.js`；app 只保留 wrapper。
+- 影响：app.js 14,042 → 13,958 行；workspace graph 22 scripts。
+- 守卫：`tests/test_qa_focus.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
 ### docs: ADR-0005 bridge bundle 方案（待提交）
 
 - 改了什么：新增 `docs/adr/0005-bridge-bundling.md`（proposed），记录 bridge 从 38 脚本 → 单 IIFE bundle → ESM 的三阶段、构建/测试/回滚边界。
