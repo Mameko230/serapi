@@ -135,9 +135,19 @@
 | 待发版 | refactor | bridge segment_info ESM 源 | 43c9a72 | lead | E311（纯重构，115/115） |
 | 待发版 | refactor | bridge terms_api ESM 源 | 0ccf2cc | lead | E312（纯重构，115/115） |
 | 待发版 | refactor | bridge new_rows ESM 源 | 61b4617 | lead | E313（纯重构，115/115） |
+| 待发版 | refactor | bridge capabilities ESM 源 | c884772 | lead | E314（纯重构，115/115） |
+| 待发版 | refactor | bridge filter_workflow ESM 源 | 5d1f0fb | lead | E315（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: bridge capabilities / filter_workflow ESM（c884772 / 5d1f0fb）
+
+- 改了什么：`bridge/capabilities.js`、`bridge/filter_workflow.js` 改为 `export` 源，保留 `window.__mdCapabilities` / `window.__mdFilterWorkflow` 兼容。
+- 边界：编辑器 feature probe 与原生过滤请求/清除/状态行为不变；bridge 仍由构建转经典脚本。
+- 守卫：`test_capabilities.js`、`test_new_editor_filter.js`、`test_bridge_bundle.js`、`test_bridge_graph.py`、`syntax-contract.js`。
+- 真机：原生过滤仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: bridge terms_api / new_rows ESM（0ccf2cc / 61b4617）
 
