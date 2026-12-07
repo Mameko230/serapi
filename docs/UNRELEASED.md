@@ -184,6 +184,7 @@
 | 待发版 | docs | 建立高风险模块 owner 表与 CODEOWNERS 路径 | 待提交 | lead | 无（规范/守卫索引） |
 | 待发版 | test | 模块契约守卫 + app.js 组合根预算 | 待提交 | lead | tests/test_module_contract.py；116/116 + contracts |
 | 待发版 | docs | CSS 模块分段 + 字体/字号审计清单 + style guard | 待提交 | lead | tests/test_style_modules.py；审计 329 条声明 |
+| 待发版 | docs | 同步 CONTEXT_STATE / 模块化交接到当前 main 与模块治理状态 | 待提交 | lead | 无（文档同步） |
 
 ## 详细记录
 

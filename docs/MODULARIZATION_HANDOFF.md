@@ -1,16 +1,18 @@
 # 模块化交接：当前状态与剩余步骤
 
-> 更新时间：2026-12-07  
-> `main`：`bdfd739`；工作分支：`refactor/workspace-modules`（基于 main + 8e3c0d8）
-> 对应分支：`refactor/workspace-modules`、`refactor/bridge-modules`  
-> 当前门禁：`check_arch PASS`；离线 `115/115`；Electron contracts `10/10`。
+> 更新时间：2026-12-08
+> `main`：`d84cce0`（模块治理 #55–#58 已合入；模块化历史 PR 表见下文）
+> 对应分支：`refactor/workspace-modules`、`refactor/bridge-modules`（保留）
+> 当前门禁：`check_arch PASS`；离线 `118/118`；Electron contracts `11/11`。
+> 本文是模块化过程交接；后续按模块开发请先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`。
 
 ## 一、结论先行
 
-- app.js 已完成本轮模块抽取，**已降到 8k 以内**：`7,998` 行（目标 `< 8k` 达成），仍承担 filter run、应用启动等。
-- bridge 已完成 **registry**、37 个非入口模块显式导出和 **build-time bundle**；ESM 源码迁移已开始：`comments.js`、`tag_identity.js`、`symbols.js`、`row_status.js`、`editor_state.js`、`lint.js`、`terms_model.js`、`rows_store.js`、`hits.js`、`api_client.js`、`page_info.js`、`page_api.js`、`tags_api.js`、`tm_hits.js`、`concordance_api.js`、`row_focus.js`、`row_ops.js`、`segment_api.js`、`segment_view.js`、`segment_info.js`、`terms_api.js`、`new_rows.js`、`capabilities.js`、`filter_workflow.js` 已改为 `export` 源，由 `electron/bridge-esm.js` 构建时转经典脚本，其余模块仍为 classic。
-- P0 写回/确认/权限没有新增语义；相关插入路径已拆分，但必须真机复测。
-- 模块化收尾真机清单已备：`docs/SMOKE.md` E224；未执行前不得标记“已修复”。
+- app.js 已完成本轮模块抽取，**7,996 行**；后续按模块治理规范，app.js 只做组合根/wiring，行数只降不升。
+- bridge 已完成 **38/38 ESM 源**、registry 显式导出和 build-time bundle；旧编辑器适配已退役。
+- P0 写回/确认/权限没有新增语义；相关插入路径已拆分，但必须真机复测；没有真机回执时只能写“待真机验证”。
+- 模块化收尾真机清单已备：`docs/SMOKE.md` E224/E225；未执行前不得标记“已修复”。
+- 模块 owner、公开面、测试/冒烟映射已建立：`docs/MODULE_OWNERSHIP.md`、`docs/module-owners.json`、`tests/test_module_contract.py`。
 - 正式版仍未发布；`checkpoint/pre-modularization-2026-12-07` 是最近检查点。
 
 ## 二、已完成 PR

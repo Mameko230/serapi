@@ -3,17 +3,17 @@
 > 换 agent / 压缩上下文时先读这里，再看 `ARCHITECTURE.md`、`AGENTS.md` 和相关 ADR。  
 > 这是事实快照，不是路线图；最近变更见 `docs/UNRELEASED.md`。
 
-- 更新时间：2026-12-07
-- 分支：`main` `ac5bc16`（#48/#49/#50 已合入；`refactor/bridge-modules` / `refactor/workspace-modules` 保留）
-- 最近提交：`ac5bc16`（cleanup #50；上一提交 `88da742` 模块化 #49）
-- 当前目标：完成 app.js / bridge 的真正模块化；**详细交接见 `docs/MODULARIZATION_HANDOFF.md`**
+- 更新时间：2026-12-08
+- 分支：`main` `d84cce0`（模块治理 #55/#56/#57/#58 已合入；`refactor/bridge-modules` / `refactor/workspace-modules` 保留）
+- 最近提交：`d84cce0`（CSS 模块分段/字体审计；上一提交 `3a1b263` 模块契约守卫）
+- 当前目标：按模块推进功能；先读 **`docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`**，模块化历史交接见 `docs/MODULARIZATION_HANDOFF.md`
 - 工作分支：模块化内容已在 `main`；两个 `refactor/*` 分支保留，不删除。
 
 ## 验证状态
 
 ```text
-python tests/run_all.py --full    115/115 passed
-Electron contracts                10/10 passed
+python tests/run_all.py --full    118/118 passed
+Electron contracts                11/11 passed
 python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 ```
 
@@ -21,7 +21,8 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 
 - workspace 模块图：`electron/workspace/module-graph.json`（64 scripts）；`app.js` 7,996 行；bridge 38/38 ESM 源 + 预构建 bundle。
 - 已抽 workspace 模块：clipboard/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input/editor-actions/onboarding-tour/update-center/assets-core/asset-capture/assets-panel/settings-word-limits/font-settings/window-background/jump-dialog/settings-actions/tag-rules-editor/similar-overlay/overlay-bindings/home-view/concordance-view/punctuation-core/punctuation-view/task-picker/target-caret/target-edit/document-switch/workspace-splitter/engine-events/ui-config/workspace-preferences/filter-native/hit-menu/filter-run/segment-detail/status-sync/page-meta/virtual-block 等，完整列表见 `docs/MODULARIZATION_HANDOFF.md`。
-- bridge 图：38 scripts；`registry.js` 按真实 requires 启动；`comments.js`/`tag_identity.js`/`symbols.js`/`lint.js`/`terms_model.js`/`editor_state.js`/`row_status.js`/`editor_detect.js`/`row_fetch.js`/`legacy_api.js`/`page_helpers.js`/全部 37 个非入口模块已通过 registry `exports` 导出，仅 `bridge.js` 入口仍用 `window.__md*`；打包产物只带 `bridge/bundle.js`，main 直接注入；ESM 源码尚未迁移。
+- bridge 图：38 scripts；38/38 ESM 源经 `electron/bridge-esm.js` 构建为经典 bundle；`registry.js` 按真实 requires 启动，非入口模块通过 registry `exports` 导出；生产包只带 `bridge/bundle.js`，main 直接注入。
+- 模块治理：`docs/MODULE_GOVERNANCE.md` 定义 owner/公开面/状态所有权/模块改动协议；`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记 8 个高风险模块；`tests/test_module_contract.py` 守卫 owner/测试/冒烟/依赖，`tests/test_architecture_limits.py` 锁定 app.js 7,996 行组合根预算。
 - workspace 领域核心：`tag-core`、`async-core`、`row-core`、`editor-dom-core`、`persistence-core`、`cache-core`、`error-core`、`store-core`。
 - 状态：`state`、`segments`、`hits`、hits loading/error/epoch、`qaIssues`、filter 状态由 store 接管；读取已有 selector。
 - 异步：QA、hits、detail、context 均有 generation gate。
