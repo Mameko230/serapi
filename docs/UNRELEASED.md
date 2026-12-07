@@ -36,6 +36,7 @@
 | 待发版 | fix | TM 插入按 name+display 回映射被剥离的 Tag | 待提交 | lead | E193 待验 |
 | 待发版 | fix | bridge 命中 token 保留原始 Tag attributes | 待提交 | lead | E194 待验 |
 | 待发版 | fix | 译文 Tag 在行内垂直居中 | 待提交 | lead | E195 待验 |
+| 待发版 | fix | QA 缺/多 Tag 定位到对应视觉行 | 待提交 | lead | E196 待验 |
 
 ## 详细记录
 

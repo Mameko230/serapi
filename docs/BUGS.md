@@ -27,6 +27,7 @@
 | 选中非默认 TM 被刷新打回第一个 | loadHitsForSegment 各路径无条件 selectedHit=0；renderHits 整栏 innerHTML | identity 恢复选中；签名跳过同内容；keyed 行复用；SMOKE E192 |
 | 插入带 Tag 的 TM 后 Tag 消失 | TM target symbols 缺 source attributes，exact signature 不同，映射被 dropped | bridge tokens 保留 raw attributes + 去掉伪 tagKind；映射 exact 优先、name+display fallback 保留；SMOKE E193/E194 |
 | 译文 Tag 视觉下沉 | target line 行高高于 source，固定 px vertical-align 不随行高居中 | target Tag 改 `vertical-align: middle`；fixture 居中校验；SMOKE E195 |
+| QA 缺/多 Tag 总跳到第 1 行 | lint Tag 差额统一 `add('tags', 0, ...)`，未按 token 所在视觉行定位 | 按 newline 切分统计每行 Tag，新增 `side`/line；test_lint 覆盖；SMOKE E196 |
 
 ## 2026-12-04（issue #13 / #16）
 
