@@ -137,9 +137,20 @@
 | 待发版 | refactor | bridge new_rows ESM 源 | 61b4617 | lead | E313（纯重构，115/115） |
 | 待发版 | refactor | bridge capabilities ESM 源 | c884772 | lead | E314（纯重构，115/115） |
 | 待发版 | refactor | bridge filter_workflow ESM 源 | 5d1f0fb | lead | E315（纯重构，115/115） |
+| 待发版 | refactor | bridge legacy_api ESM 源 | 83b8a70 | lead | E316（纯重构，115/115） |
+| 待发版 | refactor | bridge row_fetch ESM 源 | 338f26d | lead | E317（纯重构，115/115） |
+| 待发版 | refactor | bridge task_list_api ESM 源 | c2ef8ae | lead | E318（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: bridge legacy_api / row_fetch / task_list_api ESM（83b8a70 / 338f26d / c2ef8ae）
+
+- 改了什么：`legacy_api.js`、`row_fetch.js`、`task_list_api.js` 改为 `export` 源，保留 `window.__mdLegacyApi` / `window.__mdRowFetch` / `window.__mdOnlineTasks` 兼容。
+- 边界：旧版 API 调用、单行 fallback 读取、在线任务只读拉取/脱敏行为不变；bridge 仍由构建转经典脚本。
+- 守卫：`test_bridge_bundle.js`、`test_bridge_graph.py`、`syntax-contract.js`、`packaging-contract.js`。
+- 真机：旧版 API 与在线任务摘要仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: bridge capabilities / filter_workflow ESM（c884772 / 5d1f0fb）
 

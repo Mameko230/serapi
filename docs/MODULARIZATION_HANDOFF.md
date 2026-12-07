@@ -115,6 +115,9 @@
 | local 61b4617 | bridge `new_rows.js` 改为 ESM 源 |
 | local c884772 | bridge `capabilities.js` 改为 ESM 源 |
 | local 5d1f0fb | bridge `filter_workflow.js` 改为 ESM 源 |
+| local 83b8a70 | bridge `legacy_api.js` 改为 ESM 源 |
+| local 338f26d | bridge `row_fetch.js` 改为 ESM 源 |
+| local c2ef8ae | bridge `task_list_api.js` 改为 ESM 源 |
 
 ## 三、当前文件与事实
 
