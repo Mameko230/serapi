@@ -1,6 +1,6 @@
 # AGENTS.md
 
-所有 agent 必须遵守 `ARCHITECTURE.md`、`CONTEXT_STATE.md`、[docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md) 和 [docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md)。
+所有 agent 必须遵守 `ARCHITECTURE.md`、`CONTEXT_STATE.md`、[docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md)、[docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md) 和 [docs/MODULE_GOVERNANCE.md](docs/MODULE_GOVERNANCE.md)。
 
 ## 任务开始
 
@@ -10,6 +10,7 @@
 ARCHITECTURE.md
 CONTEXT_STATE.md
 AGENTS.md
+docs/MODULE_GOVERNANCE.md
 docs/PR_COLLABORATION.md
 docs/adr/README.md + 相关 ADR
 docs/MUST_DO.md / docs/P0_GUARD_INDEX.md（涉及 P0 时）
@@ -20,11 +21,11 @@ docs/UNRELEASED.md
 
 ## 先分级，再动手
 
-- **A 类**：单模块局部改动，不新增跨层依赖，不碰公共模型/IPC/存储/写回语义。  
-  直接做；结尾短 note：改动文件、触碰边界、P0、风险、测试。
-- **B 类**：跨模块或新增依赖，但不违反红线。  
-  先给 2 个方案，默认推荐改动最小者；说明依赖方向和回滚方式。
-- **C 类**：触碰 P0、canonical 模型、IPC、存储迁移、自动更新/外发数据、移除兼容层。  
+- **A 类**：只改一个 owner module，不改模块公开面，不新增跨模块依赖，不碰公共模型/IPC/存储/写回语义，不在 `app.js` 加业务逻辑。
+  直接做；结尾短 note：owner module、改动文件、触碰边界、P0、风险、测试。
+- **B 类**：跨两个及以上模块，或新增/修改模块公开 API、event、跨模块依赖，或新增模块接线，但不违反红线。
+  先给 2 个方案，默认推荐改动最小者；说明依赖方向、Source-of-truth module、失败归属和回滚方式。
+- **C 类**：触碰 P0、canonical 模型、IPC、存储迁移、自动更新/外发数据、移除兼容层，或新增/删除模块边界、移动状态所有权。
   禁止直接改；先写 `docs/adr/NNNN-*.md`（proposed），等批准后再实现。
 
 每次回答必须明确：**本次属于 A/B/C 哪一类**。
@@ -60,21 +61,25 @@ docs/P0_GUARD_INDEX.md
 
 ## 修改边界
 
+- 新功能按 `docs/MODULE_GOVERNANCE.md` 选择 owner module；`app.js` 只做组合根/wiring，不承载新业务逻辑。
 - 新文件原则上 ≤ 600 行；现有超限文件只降不升，硬上限见 `tests/test_architecture_limits.py`。
 - 不新增第二套 Tag、Segment、store 或状态模型。
 - 不绕过 `window.serapiHost` / `engine-api-allowlist.json`。
-- 不引入未在 ADR 中说明的跨层依赖。
+- 不引入未在 ADR 中说明的跨层依赖；新增/删除模块边界、移动状态所有权按 C 类写 ADR。
 - 连续两次同类补丁必须评估模式化/ADR，不继续堆分支。
 
 ## 交付格式
 
 ```text
 分类：A/B/C
+Module(s) / Source-of-truth module：...
 Scope / Out of scope：...
 改动：...
+公开 API / event / 跨模块依赖变化：...
+app.js 行数变化：...
 边界：触及/未触及 ...
 P0：...
-守卫：...
+守卫：模块测试 / 集成测试 / SMOKE ...
 最小验证：命令 + 修复前/后结果
 全量门禁：...
 Base / 落后：...
@@ -82,5 +87,5 @@ Base / 落后：...
 回滚：...
 ```
 
-token 纪律：A 类不展开架构；B 类最多两个方案；C 类才写 ADR。  
+token 纪律：A 类不展开架构；B 类最多两个方案；C 类才写 ADR。
 不要为了“优化架构”而重构；先证明没有违反红线。
