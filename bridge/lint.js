@@ -1,8 +1,5 @@
 /* 实时 QA 纯规则引擎：输入 token 流，输出段内警告；不依赖 DOM、不写页面。 */
-(function () {
-  if (window.__mdLint) return;
-
-  var RULE_LABELS = {
+export const RULE_LABELS = {
     digits: '数字', tags: 'Tag', width: '全半角', terms: '术语', lineLength: '行长',
   };
 
@@ -211,7 +208,7 @@
     return String(hit.target || hit.t || hit.TargetDisplayText || '').trim();
   }
 
-  function analyze(input) {
+export function analyze(input) {
     input = input || {};
     var rules = input.rules || {};
     var opts = input.options || {};
@@ -499,5 +496,4 @@
 
   function fmt(n) { return Number(n).toFixed(1).replace(/\.0$/, ''); }
 
-  window.__mdLint = { analyze: analyze, ruleLabels: RULE_LABELS };
-})();
+window.__mdLint = { analyze: analyze, ruleLabels: RULE_LABELS };

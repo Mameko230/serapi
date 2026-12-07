@@ -173,6 +173,7 @@
     "tag_identity.js",
     "symbols.js",
     "row_status.js",
-    "editor_state.js"
+    "editor_state.js",
+    "lint.js"
   ]
 }

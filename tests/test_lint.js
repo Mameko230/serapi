@@ -3,11 +3,12 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readBridgeSource } = require('./_bridge_source');
 
 const c = { window: null };
 c.window = c;
 vm.createContext(c);
-vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'bridge', 'lint.js'), 'utf8'),
+vm.runInContext(readBridgeSource('lint.js'),
   c, { filename: 'lint.js' });
 const L = c.__mdLint;
 
