@@ -109,9 +109,18 @@
 | 待发版 | refactor | 快捷术语/Engine 自动关闭偏好抽取 | 71d1d89 | lead | E284（纯重构，111/111） |
 | 待发版 | refactor | 原生状态过滤/回退扫描抽取 | 1a8ac03 | lead | E285（纯重构，112/112） |
 | 待发版 | refactor | 命中右键菜单/术语操作抽取 | 8e64aef | lead | E287（纯重构，113/113） |
+| 待发版 | refactor | 全文过滤主链抽取 | 2b67011 | lead | E288（纯重构，114/114） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: filter-run 抽取（2b67011）
+
+- 改了什么：全文过滤评估、状态/文本语料扫描、结果应用、滚动恢复、状态补丁与 run driver 移入 `electron/workspace/filter-run.js`，通过注入 context 读写 filter 状态；`app.js` 保留薄包装与 filterView 初始化。
+- 边界：过滤结果、原生/回退标记、防抖/取消、滚动恢复与 `filterHits/filterMeta/filterIsActive` 行为不变；`app.js` 9,027 → 8,520 行，scripts 59 → 60。
+- 守卫：`tests/test_filter_run.js`、workspace contract（过滤断言迁移到模块）、`test_full_document_ops.py`、`test_filter_runtime`、60-script graph。
+- 真机：过滤链仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: hit-menu 抽取（8e64aef）
 
