@@ -549,6 +549,11 @@ body.dark .line-limit.row-over { background: rgba(74, 48, 32, .72); color: #f0b2
   position: absolute; z-index: 3; min-height: 30px;
   padding: 0; border-radius: 4px; background: transparent;
   overflow: visible;
+  /* Keep a stray browser root node on the target typography too. The real
+     target rows set their own font; this is the fallback that prevents the
+     "caret/text becomes tiny after Backspace" state. */
+  font-size: var(--editor-fs, 16px);
+  font-family: var(--font-tgt, var(--font-ui));
 }
 /* Target rows own their numbers. They must not stop at the source row count:
    a target can add lines through newline tags without adding source lines. */

@@ -6,27 +6,31 @@
 
 ## 待发版摘要
 
+- 晚到的保存回执不覆盖下一版译文；草稿按服务器和文档隔离；确认受理不再显示为已确认。
 - 切换文档：任务/行窗口缓存、bridge-ready 事件、preloaded 透传、两阶段渲染。
 - 设置文案：TM 插入方式（TB 始终光标/选区插入）。
 - 分界线拖动同步 target overlay。
 - 段列表移动时减少高亮二次绘制。
 - 慢网确认保持 pending，避免“确认未生效”与状态跳动。
 - F9 忽略行尾 caret-helper BR，并按可见 Tag 去重。
-- 晚到的保存回执不覆盖下一版译文；草稿按服务器和文档隔离；确认受理不再显示为已确认。
+- 空译文首行退格保持 target 字号/结构；F9 写回复用 canonical source Tag symbol；已写坏的 `.rxt` 目标 Tag 按源 Tag 修复显示。
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | 保存回执按编辑版本结算 | #22 | Serapi | PR22-SAVE 待验 |
+| 待发版 | fix | 本机草稿按文档隔离 | #22 | Serapi | PR22-DRAFT 待验 |
+| 待发版 | fix | 收到可信确认结果才报成功 | #22 | Serapi | PR22-CONFIRM 待验 |
 | 待发版 | perf | 切换文档缓存/事件驱动/两阶段渲染 | 待提交 | lead | E197 待验 |
 | 待发版 | fix | 设置改为“TM 插入方式”，明确 TB 始终光标插入 | 待提交 | lead | E198 待验 |
 | 待发版 | fix | 拖动分界线同步 target overlay | 待提交 | lead | E199 待验 |
 | 待发版 | fix | 段列表移动时减少高亮二次绘制 | 待提交 | lead | E200 待验 |
 | 待发版 | fix | 慢网确认保持 pending，避免确认未生效/状态跳动 | 待提交 | lead | E201 待验 |
 | 待发版 | fix | F9 忽略 caret-helper BR，并按可见 Tag 去重 | 待提交 | lead | E202 待验 |
-| 待发版 | fix | 保存回执按编辑版本结算 | #22 | Serapi | E203 待验 |
-| 待发版 | fix | 本机草稿按文档隔离 | #22 | Serapi | E204 待验 |
-| 待发版 | fix | 收到可信确认结果才报成功 | #22 | Serapi | E205 待验 |
+| 待发版 | fix | 空译文首行退格保持 target 字号/结构 | 待提交 | lead | E203 待验 |
+| 待发版 | fix | F9 写回复用 canonical source Tag symbol | 待提交 | lead | E204 待验 |
+| 待发版 | fix | 已坏的 `.rxt` 目标 Tag 用源 Tag 身份修复显示 | 待提交 | lead | E205 待验 |
 
 ## 详细记录
 
@@ -60,6 +64,25 @@
 - 影响 P0：P0-06（Tag 不丢不多）；仍以真机复现为准。
 - 守卫：workspace-contract（trailingCaretBr/tagVisualKey）；SMOKE E202，待真机复现验证。
 
+### fix: 空译文首行退格保持 target 字号/结构（待提交）
+
+- 改了什么：Backspace 在 target 行首时，行号0 也 preventDefault，不再让浏览器删除/拆开 `.b-target-line`；`.b-target-editor` 增加 target 字体 fallback，异常根节点也不会显示成 UI 小字。
+- 影响：空译文栏再按退格不再把光标/后续输入缩成小字；首行结构保持不变。
+- 守卫：workspace-contract；SMOKE E203。
+
+### fix: F9 写回复用 canonical source Tag symbol（待提交）
+
+- 改了什么：`newTokenSymbols.sourceTagFor` 在 raw 不完全相同、或 token 没有 raw 时，按 name+display 回退匹配 sourceTags，复用原始 symbol 的 output/NumID/attributes；不再生成裸 `.rxt`。
+- 影响：F9 插入后确认/写回，memoQ 仍显示 `${Playername}` 等源 Tag 身份，左栏不出现 `mq:rxt`、译文框不出现 `.rxt`。
+- 影响 P0：P0-06。
+- 守卫：`tests/test_newline_write_attrs.js`（hydrated F9 token）；workspace-contract；SMOKE E204。
+
+### fix: 已坏的 `.rxt` 目标 Tag 修复显示（待提交）
+
+- 改了什么：`renderEditor` 前调用 `repairTargetTagIdentities`；目标 Tag 缺 attributes/display 时，按 name+顺序配对源 Tag，补回 display、attrs、raw。支持 `tgtRuns` 为扁平 token 数组或分行数组。
+- 影响：已经写成 `.rxt`/`mq:rxt` 的旧行打开后显示源值；用户下一次保存/确认会按 canonical symbol 写回，不必手动删掉重插。
+- 守卫：workspace-contract；dev 冒烟：第4段目标 pills 由 `rxt` 恢复为 `${Playername}` / `(item#1)`；SMOKE E205。
+
 ### fix: 慢网确认保持 pending（待提交）
 
 - 改了什么：bridge 轮询最多 30 轮，首次读到确认态可再复核一次；工作区等待回执最多 30 秒。轮询结束仍在处理时提示结果未知，不把受理当成功、不自动重发。
@@ -72,7 +95,7 @@
 - 保存只结算已写回的版本；同段后来输入的译文仍可恢复、仍需明确保存。写回和确认都绑定发起时的 Engine 页面及 rowId。
 - 草稿按服务器、项目、文档和段隔离。切文档时只复用仍对应当前 Engine 页面的行窗口，替换工作区前保留旧页最后一次编辑。无归属的旧草稿保留，不自动恢复、迁移或删除。
 - 确认区分受理、核实成功、失败和结果未知；晚到的回执不覆盖后续编辑。只有回读相同纯文本且权限仍允许时才保留补确认。
-- 守卫：`tests/test_workspace_write_receipts.js`、`tests/test_new_editor_actions.js`、workspace-contract；真机仍待 E203–E205。
+- 守卫：`tests/test_workspace_write_receipts.js`、`tests/test_new_editor_actions.js`、workspace-contract；真机仍待 PR22-SAVE、PR22-DRAFT、PR22-CONFIRM。
 
 ## 贡献者填写模板
 

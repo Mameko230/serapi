@@ -6,9 +6,9 @@
 
 | bug | 根因类别 | 守卫 |
 |---|---|---|
-| 保存 A 等回执时输入 B，A 的回执覆盖 B 并删除 B 的草稿 | 逻辑竞态：用旧快照无条件结算当前编辑；未匹配文档、行和编辑版本 | `tests/test_workspace_write_receipts.js`（延迟回执、再次明确保存、切段/换文档）；SMOKE E203 |
-| 同 rowId、同长度且目标为空的两个文档串草稿 | 隔离：草稿槽不含服务器与文档身份；延迟保存读取当时的当前 DOM | 同一运行时测试（同号跨文档/服务器、缓存行作用域、延迟草稿、旧槽保留）；SMOKE E204 |
-| 确认请求 pending，随后 403，却先显示了成功 | API 语义：把提交当成功；异步结果只按段号匹配；补确认也会乐观更新 | 同一运行时测试及 `tests/test_new_editor_actions.js`（请求关联、回读、403/超时、晚回执）；SMOKE E205 |
+| 保存 A 等回执时输入 B，A 的回执覆盖 B 并删除 B 的草稿 | 逻辑竞态：用旧快照无条件结算当前编辑；未匹配文档、行和编辑版本 | `tests/test_workspace_write_receipts.js`（延迟回执、再次明确保存、切段/换文档）；SMOKE PR22-SAVE |
+| 同 rowId、同长度且目标为空的两个文档串草稿 | 隔离：草稿槽不含服务器与文档身份；延迟保存读取当时的当前 DOM | 同一运行时测试（同号跨文档/服务器、缓存行作用域、延迟草稿、旧槽保留）；SMOKE PR22-DRAFT |
+| 确认请求 pending，随后 403，却先显示了成功 | API 语义：把提交当成功；异步结果只按段号匹配；补确认也会乐观更新 | 同一运行时测试及 `tests/test_new_editor_actions.js`（请求关联、回读、403/超时、晚回执）；SMOKE PR22-CONFIRM |
 
 ## 2026-12-04（2.2.1 后 hotfix，待真机）
 
@@ -42,6 +42,9 @@
 | 慢网确认未生效/状态跳动 | bridge 仅轮询4.8s，partiallyEdited 被判失败；UI 清 pending 后刷新降级，watchdog 又重复确认 | 延长轮询；受理不报成功，耗尽提示未知且不重发；SMOKE E201 |
 | F9 后切段多出第三行 | `targetLineTokens` 把 Chrome 行尾 caret-helper `<br>` 计入 newline，draft tokens 多一条换行 | 忽略行尾 BR；SMOKE E202 |
 | F9 插入重复 Tag | F9 只按 exact signature 统计已有 Tag；TM/旧写回剥掉 attrs 后同形 Tag 被当成缺失 | 增加 name+display 视觉匹配；SMOKE E202 |
+| 空译文退格后大字变小字 | 首行行首 Backspace 走浏览器默认，删除/拆开 `.b-target-line`，光标落入无 target 字体的根节点 | 行首也 preventDefault；target editor 增加字体 fallback；SMOKE E203 |
+| F9 确认后 Tag 变 .rxt / 左栏 mq:rxt | 写回 `sourceTagFor` 要求 raw 完全相等，F9 hydrated token 匹配失败，生成无 output 的裸 symbol | name+display 回退复用 canonical source symbol；test_newline_write_attrs；SMOKE E204 |
+| 已写坏的 .rxt 目标 Tag 无法恢复显示 | 目标 token display/attrs 为空，render 只显示 name `rxt` | `repairTargetTagIdentities` 按源 Tag name+顺序补回 display/attrs/raw；SMOKE E205 |
 | QA 缺/多 Tag 总跳到第 1 行 | lint Tag 差额统一 `add('tags', 0, ...)`，未按 token 所在视觉行定位 | 按 newline 切分统计每行 Tag，新增 `side`/line；test_lint 覆盖；SMOKE E196 |
 
 ## 2026-12-04（issue #13 / #16）
