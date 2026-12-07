@@ -18,7 +18,7 @@
 5. 跑：
 
 ```bash
-python tests/run_all.py --only test_bridge_contract.js --only test_bridge_html_fixture.js
+python tests/run_all.py --only test_bridge_contract.js
 python tests/run_all.py --full
 ```
 

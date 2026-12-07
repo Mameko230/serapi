@@ -24,7 +24,7 @@
 
 1. 先看 [ROADMAP.md](ROADMAP.md) 与 [docs/BRIDGE_CONTRACT.md](docs/BRIDGE_CONTRACT.md)。
 2. 跑 `--fast`；提交前跑 `--full`。
-3. 涉及桥接/选择器：跑 `test_bridge_contract.js`、`test_bridge_html_fixture.js`。
+3. 涉及桥接/选择器：跑 `test_bridge_contract.js`、`test_bridge_graph.py`。
 4. 涉及发布：按 [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) 与 [docs/SMOKE.md](docs/SMOKE.md)。
 
 ### 未发版记录（必填）

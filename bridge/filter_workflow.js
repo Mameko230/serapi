@@ -51,53 +51,18 @@
 
     function filterReq(direction, sourceText, targetText, regex, statuses) {
       try {
-        if (deps.detect() === 'new') {
-          return startNew(deps.filterSet(sourceText, targetText, regex, statuses), false);
-        }
-        if (deps.detect() !== 'old') return { ok: false, err: '过滤器仅旧版支持' };
-        var target = direction === 'target';
-        var el = deps.pageFilterInput(target ? 'target' : 'source');
-
-        var sc = (el && window.angular) ? angular.element(el).scope() : null;
-        var fctrl = sc && sc.ctrl;
-        if (!fctrl || typeof fctrl.filterForSourceOrTarget !== 'function') {
-          return { ok: false, err: '过滤器未就绪，请先打开旧版编辑器' };
-        }
-        if (!sc.filterPaneSettings) sc.filterPaneSettings = {};
-        // 两个框都写“已提交”的条件：未按 Enter 的输入不会提前参与过滤。
-        sc.filterPaneSettings.sourceText = String(sourceText || '');
-        sc.filterPaneSettings.targetText = String(targetText || '');
-        try { sc.$applyAsync ? sc.$applyAsync() : sc.$apply(); } catch (e) {}
-        fctrl.filterForSourceOrTarget(!target);
-        // 原生过滤是异步刷新网格：此处 rowCount 还是旧值，不能当过滤结果返回。
-        // Qt 侧等过滤稳定后重新 listRows，以 total/rows 为准。
-        return { ok: true, filterIsOn: !!sc.filterPaneSettings.filterIsOn };
+        return startNew(deps.filterSet(sourceText, targetText, regex, statuses), false);
       } catch (e) { return { ok: false, err: '过滤器 ERR ' + e.message }; }
     }
     function clearFilterReq() {
       try {
-        if (deps.detect() === 'new') return startNew({}, true);
-        if (deps.detect() !== 'old') return { ok: false, err: '过滤器仅旧版支持' };
-        var el = deps.pageFilterInput('source');
-
-        var sc = (el && window.angular) ? angular.element(el).scope() : null;
-        var fctrl = sc && sc.ctrl;
-        if (!fctrl || typeof fctrl.clearFilters !== 'function') {
-          return { ok: false, err: '过滤器未就绪，请先打开旧版编辑器' };
-        }
-        fctrl.clearFilters();
-        // 同上：清空也是异步恢复网格，行数由随后的 listRows 读取。
-        return { ok: true };
+        return startNew({}, true);
       } catch (e) { return { ok: false, err: '清除过滤器 ERR ' + e.message }; }
     }
 
     // 只读快照：状态过滤结果（rowIds 0 基 / rowNos 1 基）、pending/done/error、请求序号。
     function filterState() {
       try {
-        if (deps.detect() === 'old') {
-          return { ok: true, editor: 'old', active: false, rowIds: [], rowNos: [],
-                   status: 'idle', error: '', req: 0 };
-        }
         var f = deps.filterState();
         return {
           ok: true, editor: 'new', doc: String(f.doc || ''),

@@ -29,7 +29,6 @@
     var PAGE = window.__mdPageHelpers.PAGE;
     function page() { return window.__mdPageHelpers.page(); }
     function pageGridEl() { return window.__mdPageHelpers.pageGridEl(); }
-    function pageConfirmInput() { return window.__mdPageHelpers.pageConfirmInput(); }
     function pageFilterInput(direction) { return window.__mdPageHelpers.pageFilterInput(direction); }
     function pagePmList() { return window.__mdPageHelpers.pagePmList(); }
 
@@ -148,16 +147,6 @@
     function newScrollTowardRow(rowNo) { return newNewRows().newScrollTowardRow(rowNo); }
     function newTryFocusPending() { return newNewRows().newTryFocusPending(); }
 
-    function pageEditorRows() {
-      var p = page();
-      if (!p) return [];
-      var out = [];
-      var trs = document.querySelectorAll(p.rows);
-      for (var i = 0; i < trs.length; i++) {
-        if (trs[i].querySelector && trs[i].querySelector(p.editorCell)) out.push(trs[i]);
-      }
-      return out;
-    }
     function fingerprintHash(v) { return window.__mdDetect.fingerprintHash(v); }
     function newEditFlags(view) { return window.__mdDetect.newEditFlags(view); }
     function newEditorVersion() { return window.__mdDetect.newEditorVersion(); }
@@ -166,16 +155,15 @@
     function newCapabilities() {
       if (!__capabilities) {
         __capabilities = window.__mdCapabilities.create({
-          detect: detectEditor, page: page, oldGridCtrl: oldGridCtrl,
-          pageConfirmInput: pageConfirmInput, termCore: termCore,
-          pageFilterInput: pageFilterInput, rowsTable: newRowsTable,
+          detect: detectEditor, page: page,
+          rowsTable: newRowsTable,
           docBase: newDocApiBase, namespace: newApiNamespace,
           projectGuid: newProjectGuidFromUrl, anyView: newAnyView,
           activeView: newActiveView, version: newEditorVersion,
-          editFlags: newEditFlags, pageEditorRows: pageEditorRows,
+          editFlags: newEditFlags,
           pagePmList: pagePmList, rowElements: newRowElements,
           rowTotal: newRowTotal, hitsPanel: newHitsPanel,
-          oldCachedRows: oldCachedRows, pageGridEl: pageGridEl, hash: fingerprintHash,
+          hash: fingerprintHash,
         });
       }
       return __capabilities;
@@ -204,22 +192,6 @@
     function newPutRowSync() { return newSegmentView().newPutRowSync.apply(null, arguments); }
     function newWriteSegment() { return newSegmentView().newWriteSegment.apply(null, arguments); }
 
-    var __oldEditor = null;
-    function newOldEditor() {
-      if (!__oldEditor) {
-        __oldEditor = window.__mdOldEditor.create({
-          page: page, oldGridCtrl: oldGridCtrl, oldCachedRows: oldCachedRows,
-          segTags: segTags,
-        });
-      }
-      return __oldEditor;
-    }
-    function oldActiveEditor() { return newOldEditor().oldActiveEditor(); }
-    function oldActiveEditorForTarget(strict) { return newOldEditor().oldActiveEditorForTarget(strict); }
-    function oldEditorRoot(ed) { return newOldEditor().oldEditorRoot(ed); }
-    function oldResolveTag(ed, node) { return newOldEditor().oldResolveTag(ed, node); }
-    function oldExtractTokens(root, ed) { return newOldEditor().oldExtractTokens(root, ed); }
-    function oldReadSegment(strict) { return newOldEditor().oldReadSegment(strict); }
     /* ================= 统一 API ================= */
     var __pageInfo = null;
     function newPageInfo() {
@@ -230,25 +202,14 @@
     window.__md.api.detect = function () { return newPageInfo().detect(); };
     window.__md.api.documentStats = function () { return newPageInfo().documentStats(); };
 
-    // 枚举全部缓存段行（gridContentManager 数据源：行号=id+1，带原文/译文编辑器字符串/锁定/字数上限）
-    var __rowListOld = null;
-    function newRowListOld() {
-      if (!__rowListOld) {
-        __rowListOld = window.__mdRowListOld.create({
-          detect: detectEditor, newListRows: newListRows, oldGridCtrl: oldGridCtrl,
-          oldCachedRows: oldCachedRows, page: page,
-        });
-      }
-      return __rowListOld;
-    }
-    window.__md.api.listRows = function () { return newRowListOld().listRows(); }; window.__md.api.startRows = function () { return newRowsApiStart.apply(null, arguments); }; window.__md.api.prevRows = function (count) { return window.__mdRowsApi.prev(newRowsDeps(), count || 100); }; window.__md.api.rowStatuses = function (rowIds) { var ids = Array.isArray(rowIds) ? rowIds : (rowIds == null ? [] : [rowIds]); return newRowsRuntime().newRowsApiStatuses(ids); }; window.__md.api.rowMeta = function () { return newRowsRuntime().newRowsApiMeta(); };
+    // 枚举全部缓存段行（新版表格数据源）
+    window.__md.api.listRows = function () { return newListRows(); }; window.__md.api.startRows = function () { return newRowsApiStart.apply(null, arguments); }; window.__md.api.prevRows = function (count) { return window.__mdRowsApi.prev(newRowsDeps(), count || 100); }; window.__md.api.rowStatuses = function (rowIds) { var ids = Array.isArray(rowIds) ? rowIds : (rowIds == null ? [] : [rowIds]); return newRowsRuntime().newRowsApiStatuses(ids); }; window.__md.api.rowMeta = function () { return newRowsRuntime().newRowsApiMeta(); };
     var __filterWorkflow = null;
     function newFilterWorkflow() {
       if (!__filterWorkflow) {
         __filterWorkflow = window.__mdFilterWorkflow.create({
-          detect: detectEditor, filterState: newFilterState, filterSet: newFilterSet,
+          filterState: newFilterState, filterSet: newFilterSet,
           filterPost: newFilterPost, rowsReset: newRowsApiReset,
-          pageFilterInput: pageFilterInput,
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
         });
       }
@@ -264,8 +225,7 @@
     function newPageApi() {
       if (!__pageApi) {
         __pageApi = window.__mdPageApi.create({
-          detect: detectEditor, page: page, pageEditorRows: pageEditorRows,
-          oldExtractTokens: oldExtractTokens, oldActiveEditor: oldActiveEditor,
+          detect: detectEditor, page: page,
           activeView: newActiveView, anyView: newAnyView,
           editFlags: newEditFlags, pageRules: PAGE,
         });
@@ -284,11 +244,8 @@
         __rowFocus = window.__mdRowFocus.create({
           detect: detectEditor, pagePmList: pagePmList, findView: newFindView,
           rowsState: newRowsApiState, rowsStart: newRowsApiStart, rowsTable: newRowsTable,
-          rowTotal: newRowTotal, oldGridCtrl: oldGridCtrl, oldCachedRows: oldCachedRows,
-          oldRowNoOf: oldRowNoOf, rowByIndex: newRowByIndex,
+          rowTotal: newRowTotal, rowByIndex: newRowByIndex,
           scrollToward: newScrollTowardRow, focusRow: newFocusRow,
-          pageEditorRows: pageEditorRows, page: page,
-          oldActiveEditor: oldActiveEditor, oldEditorRoot: oldEditorRoot,
         });
       }
       return __rowFocus;
@@ -302,25 +259,13 @@
     /* ---- 程序化行激活：gridCtrl.moveToRow（正式接口，替代不可靠的合成点击） ----
        行模型注意：getAllCachedRows 返回 Bridge.NET List（toArray 转数组）；
        行号可能藏在 r.row.rowNumber（数字）或需从 String(r.rowNumber) 提取，兜底用 id+1。 */
-    var __oldRows = null;
-    function newOldRows() {
-      if (!__oldRows) __oldRows = window.__mdOldRows.create({ pageGridEl: pageGridEl });
-      return __oldRows;
-    }
-    function oldGridCtrl() { return newOldRows().oldGridCtrl(); }
-    function oldCachedRows(ctrl) { return newOldRows().oldCachedRows(ctrl); }
-    function oldRowNoOf(r) { return newOldRows().oldRowNoOf(r); }
-    function parseTagArr(arr) { return newOldRows().parseTagArr(arr); }
-    function segTags(seg) { return newOldRows().segTags(seg); }
-    function findRowByNo(ctrl, rowNo) { return newOldRows().findRowByNo(ctrl, rowNo); }
 
     // 行 tag 数据：tags=译文段已有（面板用）；sourceTags=原文段完整序列（F9 缺失判断的数据源）
     var __tagsApi = null;
     function newTagsApi() {
       if (!__tagsApi) {
         __tagsApi = window.__mdTagsApi.create({
-          detect: detectEditor, oldGridCtrl: oldGridCtrl,
-          findRowByNo: findRowByNo, segTags: segTags,
+          detect: detectEditor,
           readCurrent: function () { var v = newActiveView() || newAnyView(); return v ? newReadSegment(v) : null; },
         });
       }
@@ -347,7 +292,7 @@
           rowStatus: newRowStatusFromMeta, refreshRow: newRefreshRowCache,
           rowsJump: newRowsApiJump, editFlags: newEditFlags,
           activeView: newActiveView, anyView: newAnyView, detect: detectEditor,
-          pageConfirmInput: pageConfirmInput, batchRowActions: true, activateRow: function (rowNo) { return newRowFocus().activateRow(rowNo); },
+          batchRowActions: true, activateRow: function (rowNo) { return newRowFocus().activateRow(rowNo); },
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
         });
       }
@@ -371,11 +316,11 @@
         __segmentApi = window.__mdSegmentApi.create({
           detect: detectEditor, tryFocus: newTryFocusPending,
           findViewByRow: newFindViewByRow, activeView: newActiveView, anyView: newAnyView,
-          readView: newReadSegment, oldRead: oldReadSegment, editFlags: newEditFlags,
+          readView: newReadSegment, editFlags: newEditFlags,
           writeView: newWriteSegment, refreshRow: newRefreshRowCache, putRow: newPutRowSync,
           tokenSymbols: newTokenSymbols, rowStatus: newRowStatusFromMeta,
           symbolsText: newSymbolsText, symbolsPlain: newSymbolsPlainText,
-          rowsState: newRowsApiState, fetchRowForWrite: newFetchRowForWrite, oldWrite: oldWriteSegment,
+          rowsState: newRowsApiState, fetchRowForWrite: newFetchRowForWrite,
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
         });
       }
@@ -594,9 +539,8 @@
     function newSegmentInfoApi() {
       if (!__segmentInfo) {
         __segmentInfo = window.__mdSegmentInfo.create({
-          detect: detectEditor, space: newApiNamespace, rowId: newRowIdFor,
+          space: newApiNamespace, rowId: newRowIdFor,
           headers: newApiHeaders, fetch: newApiFetch, commentTexts: newCommentTexts,
-          oldGridCtrl: oldGridCtrl, findRowByNo: findRowByNo, apiPost: apiPost,
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
         });
       }
@@ -615,8 +559,7 @@
       if (!__concordanceApi) {
         __concordanceApi = window.__mdConcordance.create({
           docBase: newDocApiBase, headers: newApiHeaders, fetch: newApiFetch,
-          symbolsTokens: newSymbolsTokens, detect: detectEditor, apiPost: apiPost,
-          parseTagArr: parseTagArr,
+          symbolsTokens: newSymbolsTokens,
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
         });
       }
@@ -630,8 +573,7 @@
     function newTmHits() {
       if (!__tmHits) {
         __tmHits = window.__mdTmHits.create({
-          detect: detectEditor, fetchHits: newFetchHitsApi, oldGridCtrl: oldGridCtrl,
-          findRowByNo: findRowByNo, apiPost: apiPost, parseTagArr: parseTagArr,
+          detect: detectEditor, fetchHits: newFetchHitsApi,
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
         });
       }
@@ -640,148 +582,6 @@
     window.__md.api.tmHitsReq = function (rowNo) { return newTmHits().tmHitsReq(rowNo); }; window.__md.api.prefetchHits = function (rowNo) { return newPrefetchHitsApi(rowNo); }; window.__md.api.invalidateHits = function (rowNo) { return newHitsApi().invalidateHits(rowNo); }; window.__md.api.tmHitsPoll = function () { return newTmHits().tmHitsPoll(); };
     // Sanitized task list; CSRF token/raw response stay inside task_list_api.js.
     window.__md.api.onlineTasksReq = function () { return window.__mdOnlineTasks ? window.__mdOnlineTasks.fetch() : Promise.resolve({ ok: false, error: 'missing-task-list-api' }); };
-    /* ---- 旧版全段写回：token 流 → 编辑器字符串 → Convert → insertContent ----
-       tag 形态：开 {id>  闭 <id}  空 <id>；{t:'newline'} 用原文 br tag 的 id（空形态） */
-    function oldWriteSegment(tokens, strict) {
-      var ed = oldActiveEditorForTarget(strict);
-      if (!ed) return { ok: false, err: '旧版编辑器实例未找到（目标行未激活）' };
-      if (ed.settings && ed.settings.isReadOnly) return { ok: false, err: '段为只读' };
-      var root = oldEditorRoot(ed);
-      if (!root) return { ok: false, err: '旧版编辑器根节点未找到' };
-      // 也扫原文格，找 br tag 备用
-      var srcRoot = null;
-      try {
-        var p = page();
-        var cell = root.closest && (root.closest((p && p.editorCell) || '.editor-cell') || root.closest('td'));
-        var row = cell && cell.parentElement;
-        if (row) {
-          for (var ci = 0; ci < row.children.length; ci++) {
-            var other = row.children[ci].querySelector ? row.children[ci] : null;
-            if (other && other !== cell && other.querySelector && !other.contains(root)) {
-              var cand = other.querySelector((p && p.contentRoot) || '.content-container') || other.querySelector('[class*="content"]');
-              if (cand && cand !== root) { srcRoot = cand; break; }
-            }
-          }
-        }
-      } catch (e) {}
-
-      // 收集 tag 信息（DOM 顺序与 token 中 tag 顺序一致）
-      function collectTags(rt) {
-        var list = [], br = null;
-        if (!rt) return { list: list, br: br };
-        (function walk(node) {
-          if (node.nodeType !== Node.ELEMENT_NODE) return;
-          var cls = String(node.className || '');
-          if (/\btag\b/.test(cls) && /editor-char/.test(cls)) {
-            var inner = node.querySelector('.tag-content');
-            if (inner && inner.hasAttribute && inner.hasAttribute('data-tagid')) {
-              var id = inner.getAttribute('data-tagid');
-              var kind2 = /inline-close/.test(cls) ? 'close' : (/inline-empty/.test(cls) ? 'empty' : 'open');
-              // 名称解析（识别 br）
-              var name = (inner.textContent || '').trim();
-              if (/^\d{1,3}$/.test(name) || !name) {
-                var info = oldResolveTag(ed, node);
-                name = info && info.name ? info.name : '';
-              }
-              var isBr = name === 'mq:ch';
-              list.push({ id: id, kind: kind2 });
-              if (isBr && !br) br = { id: id };
-              return; // 不下钻 tag 内部
-            }
-          }
-          for (var i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i]);
-        })(rt);
-        return { list: list, br: br };
-      }
-      var tgt = collectTags(root);
-      var src = collectTags(srcRoot);
-      var brTag = tgt.br || src.br;
-      // 兜底 1：段内/原文都没有 mq:ch → 查行 ITaglist（换行 = 空值 tag，定义在行的 tag 列表里）
-      if (!brTag) {
-        try {
-          var ctrl0 = oldGridCtrl();
-          if (ctrl0) {
-            var ar0 = ctrl0.getActiveRow && ctrl0.getActiveRow();
-            var rows0 = oldCachedRows(ctrl0);
-            for (var ri = 0; ri < rows0.length; ri++) {
-              if (rows0[ri].id !== (ar0 && ar0.id)) continue;
-              // 换行定义优先查原文，再查译文。不能只写 target||source：
-              // targetWebSegment 对象即使存在，也不保证其 ITaglist 含 mq:ch；
-              // 原文的 <mq:ch val=""> 正是 memoQ 的换行定义。
-              var segs0 = [rows0[ri].sourceWebSegment, rows0[ri].targetWebSegment];
-              for (var si0 = 0; si0 < segs0.length && !brTag; si0++) {
-                var seg0 = segs0[si0] || {};
-                var il = seg0.ITaglist;
-                var ilArr = il && il.toArray ? il.toArray() : (il || []);
-                for (var ti2 = 0; ti2 < ilArr.length; ti2++) {
-                  var tg = ilArr[ti2];
-                  var tgName = tg.Name || tg.name || '';
-                  var tgAttr = String(tg.AttrInfo || tg.attrInfo || '');
-                  var mv = /\bval="([^"]*)"/.exec(tgAttr);
-                  var tv = mv ? mv[1] : ((tg.val !== undefined && tg.val !== null) ? String(tg.val) : '');
-                  if (tgName === 'mq:ch' || /\r|\n/.test(tv) || /(^|\b)br(\b|$)/i.test(tgName)) {
-                    brTag = { id: String((tg.NumID !== undefined) ? tg.NumID : tg.id) };
-                    break;
-                  }
-                }
-              }
-              break;
-            }
-          }
-        } catch (e) {}
-      }
-
-      // 按 id 索引目标/原文 tag 列表（token 自带 id 时用，插入新 tag 后顺序映射会错位）
-      function kindById(id) {
-        var all = tgt.list.concat(src.list);
-        for (var i = 0; i < all.length; i++) if (String(all[i].id) === String(id)) return all[i].kind;
-        return null;
-      }
-
-      // 拼编辑器字符串
-      var s = '', ti = 0;
-      for (var i = 0; i < tokens.length; i++) {
-        var tk = tokens[i];
-        if (tk.t === 'text') { s += tk.v; continue; }
-        if (tk.t === 'newline') {
-          // 优先 token 自带的换行 tag id（读取时记住的），其次现场探测
-          var nid = tk.id !== undefined && tk.id !== '' && tk.id !== null ? String(tk.id) : (brTag && brTag.id);
-          if (!nid) return { ok: false, err: '该段没有可用换行 tag（原文无 br/空值换行 tag，行 tag 列表也没有）' };
-          s += '<' + nid + '>';
-          continue;
-        }
-        if (tk.t === 'tag') {
-          // token 自带 id（读取带回 / 面板新插入）→ 直接用，不被顺序映射绑架
-          if (tk.id !== undefined && tk.id !== '' && tk.id !== null) {
-            var k = tk.tagKind || kindById(tk.id) || 'empty';
-            if (k === 'open') s += '{' + tk.id + '>';
-            else if (k === 'close') s += '<' + tk.id + '}';
-            else s += '<' + tk.id + '>';
-            continue;
-          }
-          var info = tgt.list[ti] || src.list[ti];
-          ti++;
-          if (!info) return { ok: false, err: 'tag 序号超出（第 ' + ti + ' 个）：新增 tag 请从 tag 面板插入（自带 id）' };
-          if (info.kind === 'open') s += '{' + info.id + '>';
-          else if (info.kind === 'close') s += '<' + info.id + '}';
-          else s += '<' + info.id + '>';
-          continue;
-        }
-        return { ok: false, err: '未知 token 类型 ' + tk.t };
-      }
-      // 探针验证：insertContent 直接吃编辑器字符串（InsertCharsOperationParams.editorString）
-      // 全选用模型偏移（tag 计 1），不能用字符串长度
-      try {
-        if (ed.focus) ed.focus();
-        var len = ed.getContentLength ? ed.getContentLength() : s.length;
-        ed.selectRange({ getAboluteRange: function () { return { start: 0, end: len }; } });
-        ed.insertContent(s);
-        return { ok: true };
-      } catch (e) {
-        return { ok: false, err: 'select/insert ERR ' + e.message };
-      }
-    }
-
     // 行变化轮询（300ms）：新旧编辑器分别探测
     setInterval(function () {
       // 签出对话框自动处理：上次会话未正常签入/文档被其他会话持有时，
@@ -794,20 +594,8 @@
       var kind = detectEditor();
       var key = '';
       try {
-        if (kind === 'new') {
-          var v = newActiveView();
-          if (v) key = 'new|' + v.state.doc.attrs.rowId;
-        } else if (kind === 'old') {
-          var ed = oldActiveEditor();
-          if (ed && document.activeElement && pageConfirmInput()
-              && document.activeElement === pageConfirmInput()) {
-            // 只监听“活动行 id”，不要把光标位置/内容长度当行号。
-            // 旧逻辑会让每次移动光标都触发整段重读，造成延迟、闪烁和未保存内容被覆盖的风险。
-            var ctrlRow = oldGridCtrl();
-            var activeRow = ctrlRow && ctrlRow.getActiveRow && ctrlRow.getActiveRow();
-            if (activeRow && activeRow.id !== undefined) key = 'old|' + activeRow.id;
-          }
-        }
+        var v = newActiveView();
+        if (v) key = 'new|' + v.state.doc.attrs.rowId;
       } catch (e) {}
       if (key && key !== window.__md._lastRowKey) {
         window.__md._lastRowKey = key;

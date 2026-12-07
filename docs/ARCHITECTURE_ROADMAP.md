@@ -11,17 +11,18 @@
 - `electron/workspace/persistence-core.js`：草稿 schema v2、v1 兼容、未来版本拒绝。
 - `electron/workspace/cache-core.js`：文档行窗口 TTL/LRU。
 - `electron/workspace/error-core.js`：统一 err/error/reason/code 形状与 retryable。
-- `electron/workspace/store-core.js`：可观察 store slice；`state` 已接入，`segments` 替换点同步。
+- `electron/workspace/store-core.js`：可观察 store slice；`state`、`segments`、`hits`、`qaIssues`、`filterHits/meta/active` 已由 store 接管。
 - `bridge/tag_identity.js`：source-Tag canonical 查找。
 - `bridge/module-graph.json`：bridge 4 组加载顺序 + 关键模块 requires 契约。
+- 旧编辑器适配已全面退役：38 个 bridge 脚本，只识别新版 WebTrans；旧模块/测试/fixture 删除。
 - `data-tag-id` registry、写回 targetSymbols 验真、Tag/QA canonical 身份。
 - QA/hits/detail/context generation gate。
 
 ## 剩余
 
-1. **Workspace store 完整迁移**：把 `hits/qa/filter/detail` 也收敛到 store；DOM 只做投影。
+1. **Workspace store 深化**：核心集合已收敛；后续把 `hitsLoading/error`、`detail` 等派生状态改成 selector，避免 store-backed global accessor 长期存在。
 2. **Document/detail request coordinator**：文档打开、预取、状态刷新也接入统一 generation/cancel（detail/context 已接）。
-3. **Bridge 显式依赖**：逐步把 `window.__md*` 模块改成显式依赖/打包模块；先退役旧编辑器适配器。
+3. **Bridge 显式依赖**：逐步把 `window.__md*` 模块改成显式依赖/打包模块（旧编辑器适配器已退役）。
 4. **测试去静态化**：把 `workspace-contract` 的注释/变量名断言转成 Tag/row/editor 纯函数或 DOM 行为测试。
 5. **文档归档**：`SMOKE/BUGS/SMOKE_RESULTS/FEATURE_GUARD_INDEX` 只保留当前活跃项，历史移入 archive。
 6. **Persistence**：把 UI config / tag rules / cache schema 也纳入版本化迁移，而不只草稿。

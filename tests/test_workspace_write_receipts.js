@@ -78,7 +78,7 @@ function harness(storage = new Map()) {
     querySelectorAll: (selector) => selector.startsWith('#codePane ') ? [target] : [],
   };
   const ctx = vm.createContext({
-    URL, document, location: { hash: '' }, window: { serapiHost: host }, target, notices,
+    URL, document, location: { hash: '' }, serapiHost: host, target, notices,
     localStorage: {
       getItem: (key) => storage.get(key) ?? null,
       setItem: (key, value) => storage.set(key, value),
@@ -87,6 +87,7 @@ function harness(storage = new Map()) {
     setTimeout(callback, delay) { timers.set(++timerId, { callback, delay }); return timerId; },
     clearTimeout: (id) => timers.delete(id),
   });
+  ctx.window = ctx;
   const run = (code) => vm.runInContext(code, ctx);
   for (const source of workspaceCores) run(source);
   run(app.slice(0, app.lastIndexOf('document.querySelector("#tmCompareRestore")')));
@@ -571,7 +572,6 @@ test('slow confirmation waits for two matching reads or reports an unknown resul
     });
     vm.runInContext(rowOps, bridge);
     const api = bridge.window.__mdRowOps.create({
-      detect: () => 'new',
       docBase: () => fixture.origin + '/api/docs/doc-a',
       headers: () => ({}),
       batchRowActions: true,

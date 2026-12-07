@@ -40,6 +40,7 @@
 | 待发版 | refactor | 抽取 row/editor-dom/persistence 核心与草稿 schema | 待提交 | lead | E210 |
 | 待发版 | refactor | 抽取 cache/error 核心，hits 接入 generation gate | 待提交 | lead | E211 |
 | 待发版 | refactor | 单一 UI/segments store；detail/context gate | 待提交 | lead | E212 |
+| 待发版 | refactor | 全面退役旧编辑器适配 | 待提交 | lead | E213 |
 
 ## 详细记录
 
@@ -123,7 +124,7 @@
 
 - 改了什么：`tokensToRuns` 移入 `row-core.js`；target 行/根结构规范化、Tag DOM 读回移入 `editor-dom-core.js`；草稿 schema/迁移移入 `persistence-core.js`（v2，兼容 v1，拒绝未来版本）；文档行窗口缓存移入 `cache-core.js` TTL/LRU。
 - 影响：app.js 只保留薄 wrapper；行投影、DOM 边界、草稿 schema、数据窗口缓存可独立测试；为后续 store/editor 拆分做边界。
-- 守卫：`tests/test_row_core.js`、`tests/test_persistence_core.js`、`tests/test_cache_core.js`、workspace-contract（editor-dom 路径）。
+- 守卫：`tests/test_row_core.js`、`tests/test_persistence_core.js`、`tests/test_cache_core.js`、`tests/test_editor_dom_core.js`、workspace-contract（editor-dom 路径）。
 
 ### refactor: cache/error 核心与 hits gate（待提交）
 
@@ -134,9 +135,16 @@
 
 ### refactor: 单一 UI/segments store 与请求 gate（待提交）
 
-- 改了什么：`store-core.js` 提供可观察 store slice；`state` 改为 store 的 `ui` slice，所有原有 `state.current/selectedHit` 访问保持不变；`segments` 的 3 个替换点统一走 `setSegments()` 同步到 store；detail/context 请求接入 generation gate。
-- 影响：UI 状态写入可订阅/测试；segments 不再完全游离于 store；旧 detail/context 响应不能落到新段。
-- 守卫：`tests/test_store_core.js`、`tests/test_async_core.js`、workspace-contract；完整 store 迁移（hits/qa/filter）仍待继续。
+- 改了什么：`store-core.js` 提供可观察 store slice；`state` 改为 store 的 `ui` slice，所有原有 `state.current/selectedHit` 访问保持不变；`segments`、`hits`、`qaIssues`、`filterHits/meta/active` 通过 store-backed global accessor 接管，原有读写代码不改；detail/context 请求接入 generation gate。
+- 影响：UI/段/命中/QA/过滤状态写入可订阅/测试；旧 detail/context 响应不能落到新段。
+- 守卫：`tests/test_store_core.js`、`tests/test_async_core.js`、workspace-contract；`test_filter_runtime` 验证 workspace 真实运行。
+
+### refactor: 全面退役旧编辑器适配（待提交）
+
+- 改了什么：`detectEditor` 只识别新版 `/memoqweb/editor/`；删除 `old_editor.js`、`old_rows.js`、`row_list_old.js` 及 bridge 里的旧工厂/旧写回；capabilities/page API/info/row focus/filter/concordance/tm hits/segment info/tags 的旧分支已收敛为新版路径；旧编辑器测试和 fixture 删除；README/LIMITATIONS 改为“仅新版 WebTrans”。
+- 影响：旧 `Translation.aspx` 不再被识别或适配；页面能力/错误文案只描述新版；bridge 脚本 41→38，少一层旧 DOM/grid 兼容。
+- 守卫：`tests/test_capabilities.js`（仅新版）、`tests/test_bridge_graph.py`（38 模块）、新版 actions/hits/rows/filter/term 测试；旧适配专用测试已删除。
+- 待继续：terms 的 legacy QTermService fallback 仍保留（新版 REST 不可用时的服务层回退，不属于旧编辑器 DOM 适配）；如需彻底删除，需先确认新版术语接口覆盖。
 
 ### fix: 慢网确认保持 pending（待提交）
 

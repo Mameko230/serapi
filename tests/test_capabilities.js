@@ -1,4 +1,4 @@
-// 能力探测契约：旧版编辑器全能力；新版只读写当前段。全部合成 DOM，不联网。
+// 能力探测契约：新版编辑器只读写当前段。全部合成 DOM，不联网。
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -33,46 +33,6 @@ function load(pathname, setup) {
   vm.runInContext(SRC, context, { filename: 'bridge.js' });
   return context;
 }
-
-const old = load('/memoqweb/webpm/webtrans/Translation.aspx', (c) => {
-  const gridEl = {}, filterEl = {};
-  const gridCtrl = { gridContentManager: { getAllCachedRows: () => [], rowCount: 0 } };
-  const filterScope = { ctrl: { filterForSourceOrTarget() {} } };
-  c.WebTrans.Core.lastUsedTBGuid = '11111111-1111-1111-1111-111111111111';
-  c.angular = { element: (el) => ({ scope: () => el === gridEl ? { ctrl: gridCtrl } : filterScope }) };
-  c.document.querySelector = (sel) => {
-    if (sel.indexOf('gridCtrl') >= 0) return gridEl;
-    if (sel === '.status-bar-container') return {};
-    return null;
-  };
-  c.document.getElementById = (id) => {
-    if (id === 'txtSourceFilter') return filterEl;
-    if (id === 'editorHiddenInput') return {};
-    return null;
-  };
-});
-const oc = old.__md.api.capabilities();
-assert.strictEqual(oc.editor, 'old');
-assert.strictEqual(oc.ok, true);
-for (const key of ['listRows', 'tmHits', 'segmentInfo', 'terms', 'termEdit', 'termQuickAdd',
-                   'filter', 'concordance', 'confirm', 'readSegment', 'writeSegment',
-                   'docStats', 'rowChanged']) {
-  assert.strictEqual(oc.features[key], true, key);
-}
-assert.strictEqual(Object.keys(oc.reasons).length, 0);
-assert.strictEqual(oc.fingerprint.ok, true);
-assert.strictEqual(oc.fingerprint.markers.grid, true);
-assert.ok(oc.fingerprint.signature);
-
-const broken = load('/memoqweb/webpm/webtrans/Translation.aspx', (c) => {
-  const gridEl = {};
-  c.angular = { element: () => ({ scope: () => ({ ctrl: {} }) }) };
-  c.document.querySelector = (sel) => sel.indexOf('gridCtrl') >= 0 ? gridEl : null;
-});
-const bc = broken.__md.api.capabilities();
-assert.strictEqual(bc.features.listRows, false);
-assert.strictEqual(bc.fingerprint.ok, false);
-assert.ok(bc.fingerprint.missing.indexOf('gridContentManager') >= 0);
 
 const neu = load('/memoqweb/editor/projects/p/docs/d', () => {});
 const nc = neu.__md.api.capabilities();
