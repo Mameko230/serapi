@@ -15,4 +15,8 @@ const context = { window: {}, console: { error() {}, log() {} }, setTimeout, cle
 vm.createContext(context);
 vm.runInContext(bundle, context, { filename: 'bridge-bundle.js' });
 assert.strictEqual(context.window.__serapiBridgeInjected, true);
+const comments = context.window.__serapiBridge.require('comments.js');
+assert.strictEqual(JSON.stringify(comments.texts([{ text: ' x ' }])), '["x"]');
+assert.strictEqual(JSON.stringify(comments.ranges([{ commentId: 1, range: { start: 2, length: 3 }, byMe: true }])),
+  '[{"from":2,"to":5,"commentId":"1","own":true}]');
 console.log('BRIDGE_BUNDLE_TEST: PASS');

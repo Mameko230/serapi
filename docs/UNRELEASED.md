@@ -63,6 +63,7 @@
 | 待发版 | refactor | f9-insert 缺失 Tag 插入抽取（P0） | 待提交 | lead | E238 |
 | 待发版 | refactor | hit-insert 命中插入抽取（P0） | 待提交 | lead | E239 |
 | 待发版 | refactor | editor-insert 换行插入抽取（P0） | 待提交 | lead | E240 |
+| 待发版 | refactor | bridge comments 模块化导出（registry boundary） | 待提交 | lead | E241 |
 
 ## 详细记录
 
@@ -319,6 +320,12 @@
 - 改了什么：`insertTargetLineBreak` 的行拆分、runs/text 投影、当前行推进、焦点恢复抽到 `editor-insert.js`；app 只保留 wrapper。
 - 影响：app.js 13,134 → 13,089 行。
 - P0：换行 Tag/行结构/焦点语义未改，待真机复测。
+
+### refactor: bridge comments registry 导出（待提交）
+
+- 改了什么：`bridge/module-graph.json` 增加 `exports`；`bridge-inject` 的 factory 返回导出 API；`bridge.js` 的 comments 路径改为 `__serapiBridge.require`。
+- 影响：comments 成为第一个真正走 registry 边界的 bridge 模块；其余 37 个仍用 `window.__md*`。
+- 守卫：`tests/test_comments.js`、`test_bridge_bundle.js`（require API）、`test_bridge_registry.js`、host-contract。
 - 守卫：`test_editor_insert.js`（locked 换行拒绝）、workspace-contract。
 - 守卫：`test_hit_insert.js`、workspace-contract。
 - 守卫：`test_f9_insert.js`、workspace-contract。
