@@ -26,6 +26,7 @@ const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
 const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
+const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -232,26 +233,26 @@ assert.ok(html.indexOf('id="infoSection"') < html.indexOf('class="panel editor"'
 assert.ok(css.includes('rgba(248,244,237,var(--panel-alpha))')
   && css.includes('body.dark.has-window-bg .center > .info-promoted'),
   'the promoted info card follows window panel opacity and dark theme');
-assert.ok(html.includes('rail-reading-layer') && app.includes('scheduleBackgroundLumaSample')
-  && app.includes('p90') && app.includes('refreshGlassScrim')
+assert.ok(html.includes('rail-reading-layer') && windowBackground.includes('scheduleBackgroundLumaSample')
+  && windowBackground.includes('p90') && windowBackground.includes('refreshGlassScrim')
   && css.includes('--glass-scrim-top') && css.includes('body.has-window-bg:not(.bg-edge-only) .rail-reading-layer'),
   'glass readability samples background luminance and paints a feathered reading layer');
 assert.ok(css.includes('.segments::before') && css.includes('.editor::before')
-  && css.includes('--editor-scrim-top') && app.includes('editor-scrim-top'),
+  && css.includes('--editor-scrim-top') && windowBackground.includes('editor-scrim-top'),
   'left segments and editor get their own luminance-adaptive reading layers');
 assert.ok(css.includes('.segments > .filters') && css.includes('clip-path: inset(0 round var(--radius-panel))')
   && css.includes('corner-shape: squircle'),
   'filter controls sit above the reading layer and editor corners are clipped smoothly');
 assert.ok(html.includes('id="bgPanelOpacity" type="range" min="0"')
   && html.includes('id="bgEditorOpacity" type="range" min="0"')
-  && app.includes('clamp(cfg.panelOpacity, 0, 100')
-  && app.includes('clamp(cfg.editorOpacity, 0, 100'),
+  && windowBackground.includes('clamp(cfg.panelOpacity, 0, 100')
+  && windowBackground.includes('clamp(cfg.editorOpacity, 0, 100'),
   'panel and editor opacity can be lowered to 0%');
 assert.ok(app.includes('seg._previewRetry') && app.includes('loadContextForSegment(seg, index).catch'),
   'the first segment retries preview context once so its info is not lost');
 assert.ok(css.includes('backdrop-filter: none !important')
-  && app.includes('glass-low-alpha')
-  && app.includes('Number(cfg.panelOpacity) <= 25'),
+  && windowBackground.includes('glass-low-alpha')
+  && windowBackground.includes('Number(cfg.panelOpacity) <= 25'),
   'persistent glass surfaces avoid live backdrop filters at low opacity');
 assert.ok(html.indexOf('class="rail-section hits-section"') < html.indexOf('class="rail-section context-rail"'),
   'memory hits stay above the rail context card');
@@ -690,7 +691,7 @@ assert.ok(app.includes('Seed the document identity on first load') && app.includ
 assert.ok(app.includes('Re-activate the existing scaffold') && app.includes('segments.some((seg) => seg._virtual)'), 'reload re-activates the full virtual scaffold');
 assert.ok(app.includes('boot binds listeners before empty state') || (app.indexOf('initSegmentScrollLoader();') < app.indexOf('await loadWorkspaceSnapshot();') && app.indexOf('initSplitter();') < app.indexOf('await loadWorkspaceSnapshot();')), 'boot binds listeners before empty state');
 assert.ok(app.includes('paneSelectionRanges') && app.includes('CSS.highlights') && css.includes('::highlight(serapi-source-memory)'), 'source/target selections are retained visually');
-assert.ok(html.includes('id="bgEditorOpacity"') && app.includes('editorOpacity') && app.includes('--editor-alpha'), 'background controls expose panel/editor transparency');
+assert.ok(html.includes('id="bgEditorOpacity"') && windowBackground.includes('editorOpacity') && windowBackground.includes('--editor-alpha'), 'background controls expose panel/editor transparency');
 assert.ok(app.includes('function applyDocumentFilterResult') && app.includes('prefetchFilteredBlocks'),
   'filtered hits can load and render across the whole document');
 assert.ok(app.includes('withTimeout') && app.includes('jumpBusy')
@@ -1176,7 +1177,7 @@ assert.ok(segmentApiSrc.includes('sourceNewlineAttrs'), 'newline PM node reuses 
 
 assert.ok(html.includes('id="bgFileInput"') && app.includes('bgFileInput?.addEventListener') && app.includes('readAsDataURL'), 'background picker avoids the native dialog');
 
-assert.ok(app.includes('function dataUrlToBlob') && app.includes('URL.createObjectURL') && app.includes('backgroundDisplayCss'), 'background images render through a blob URL');
+assert.ok(windowBackground.includes('function dataUrlToBlob') && windowBackground.includes('URL.createObjectURL') && windowBackground.includes('backgroundDisplayCss'), 'background images render through a blob URL');
 
 assert.ok(html.includes('id="homeScreen"') && html.includes('id="homeConnect"')
   && html.includes('id="homeSettings"') && html.includes('id="homeOpenLast"')

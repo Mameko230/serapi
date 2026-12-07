@@ -33,6 +33,7 @@
         "settings-view.js",
         "settings-word-limits.js",
         "font-settings.js",
+        "window-background.js",
         "confirm-dialog.js",
         "editor-insert.js",
         "f9-insert.js",
@@ -88,6 +89,7 @@
       "settings-view.js",
       "settings-word-limits.js",
       "font-settings.js",
+      "window-background.js",
       "confirm-dialog.js",
       "editor-insert.js",
       "f9-insert.js",
@@ -159,6 +161,7 @@
     "settings-word-limits.js": [
       "store-core.js"
     ],
-    "font-settings.js": []
+    "font-settings.js": [],
+    "window-background.js": []
   }
 }
