@@ -1,7 +1,5 @@
 /* 旧版术语添加/条目读取：QTermService 原生模型。 */
-(function () {
-  if (window.__mdTermsAdd) return;
-  function create(deps) {
+export function create(deps) {
     function termGetEntry(tbGuid, entryId, projectGuid) {
       return deps.apiPost('QTermService/GetEntryForTerm', {
         tbGuid: tbGuid,
@@ -357,5 +355,4 @@
 
     return { termGetEntry, termAddReq, termEntryReq, termDeleteReq };
   }
-  window.__mdTermsAdd = { create: create };
-})();
+window.__mdTermsAdd = { create: create };
