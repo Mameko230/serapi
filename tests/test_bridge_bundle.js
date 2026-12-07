@@ -9,6 +9,8 @@ assert.ok(bundle.includes('define("symbols.js"'));
 assert.ok(bundle.includes('define("bridge.js"'));
 assert.ok(bundle.includes('"bridge.js",'));
 assert.strictEqual((bundle.match(/__serapiBridge\.define\(/g) || []).length, 38);
+assert.ok(bundle.includes('function texts(items)') && !bundle.includes('export function texts'),
+  'bridge esm source is transformed to classic script at build time');
 assert.ok(bundle.includes('window.__SERAPI_I18N'));
 new vm.Script(bundle, { filename: 'bridge-bundle.js' });
 const context = { window: {}, console: { error() {}, log() {} }, setTimeout, clearTimeout, setInterval, clearInterval };

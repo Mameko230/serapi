@@ -10,6 +10,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { transformEsmModule } = require('../bridge-esm');
 
 const root = path.join(__dirname, '..');
 const repoRoot = path.join(root, '..');
@@ -43,7 +44,11 @@ assert.ok(scripts.length >= 20, `expected the shipped scripts, found ${scripts.l
 // the whole suite four times slower. vm.Script compiles without executing, which
 // is exactly the "does this file parse" question.
 for (const file of scripts) {
-  const source = fs.readFileSync(file, 'utf8');
+  let source = fs.readFileSync(file, 'utf8');
+  // bridge ESM source is transformed to classic script at bundle time.
+  if (file.startsWith(path.join(repoRoot, 'bridge')) && /^\s*export\s/m.test(source)) {
+    source = transformEsmModule(source, path.basename(file));
+  }
   try {
     new vm.Script(source, { filename: file });
   } catch (err) {

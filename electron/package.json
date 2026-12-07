@@ -40,6 +40,7 @@
       "error-codes.js",
       "engine-preload.js",
       "bridge-inject.js",
+      "bridge-esm.js",
       "bridge-scripts.json",
       "external-engine.js",
       "engine-errors.js",

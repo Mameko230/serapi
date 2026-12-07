@@ -167,5 +167,8 @@
     "hits.js": "__mdHits",
     "rows_store.js": "__mdRowsStore",
     "filter_api.js": "__mdFilter"
-  }
+  },
+  "esm": [
+    "comments.js"
+  ]
 }

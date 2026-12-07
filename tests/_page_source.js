@@ -1,6 +1,7 @@
 /* 离线契约测试的页面源：先注入纯模块，再加载 bridge.js（与生产注入顺序一致）。 */
 const fs = require('fs');
 const path = require('path');
+const { transformEsmModule } = require(path.join(__dirname, '..', 'electron', 'bridge-esm'));
 const APP = path.join(__dirname, '..', 'bridge');
 const MODULES = ['editor_detect.js', 'symbols.js', 'tag_identity.js', 'comments.js', 'hits.js', 'lint.js', 'rows_store.js', 'rows_api.js',
   'filter_api.js', 'legacy_api.js', 'terms_model.js', 'terms_api.js', 'segment_info.js',
@@ -13,6 +14,10 @@ const parts = [
   'window.__MD_PAGE_RULES = '
     + fs.readFileSync(path.join(APP, 'page_rules.json'), 'utf8') + ';',
 ];
-parts.push(...MODULES.map((name) => fs.readFileSync(path.join(APP, name), 'utf8')));
+const ESM = new Set(['comments.js']);
+parts.push(...MODULES.map((name) => {
+  const source = fs.readFileSync(path.join(APP, name), 'utf8');
+  return ESM.has(name) ? transformEsmModule(source, name) : source;
+}));
 parts.push(fs.readFileSync(path.join(APP, 'bridge.js'), 'utf8'));
 module.exports = parts.join('\n');

@@ -1,8 +1,5 @@
-/* 评论数据：HTTP 注释 → 纯文本 + 锚点范围。纯函数模块，便于只读展示与契约测试。 */
-(function () {
-  if (window.__mdComments) return;
-
-  function texts(items) {
+/* 评论数据：HTTP 注释 → 纯文本 + 锚点范围。ESM 源模块；构建时转为经典脚本。 */
+export function texts(items) {
     var out = [];
     for (var i = 0; i < items.length; i++) {
       var c = items[i] || {};
@@ -20,7 +17,7 @@
 
   // HTTP: { commentId, range: { start, length }, byMe }
   // 插件: { from, to, commentId, own }
-  function ranges(items) {
+export function ranges(items) {
     var out = [];
     for (var i = 0; i < items.length; i++) {
       var c = items[i] || {};
@@ -37,5 +34,4 @@
     return out;
   }
 
-  window.__mdComments = { texts: texts, ranges: ranges };
-})();
+window.__mdComments = { texts: texts, ranges: ranges };
