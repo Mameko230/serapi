@@ -37,6 +37,7 @@
         "jump-dialog.js",
         "settings-actions.js",
         "tag-rules-editor.js",
+        "similar-overlay.js",
         "confirm-dialog.js",
         "editor-insert.js",
         "f9-insert.js",
@@ -96,6 +97,7 @@
       "jump-dialog.js",
       "settings-actions.js",
       "tag-rules-editor.js",
+      "similar-overlay.js",
       "confirm-dialog.js",
       "editor-insert.js",
       "f9-insert.js",
@@ -174,6 +176,7 @@
       "settings-view.js",
       "settings-word-limits.js"
     ],
-    "tag-rules-editor.js": []
+    "tag-rules-editor.js": [],
+    "similar-overlay.js": []
   }
 }

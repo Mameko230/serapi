@@ -26,7 +26,7 @@ const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
 const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
-const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8');
+const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -220,10 +220,10 @@ assert.ok(app.includes('_detailLoading'), 'segment info shows loading instead of
 assert.ok(!app.includes('activate-row-fallback'), 'auto selection does not activate Engine row for detail');
 assert.ok(html.includes('id="similarToggle"') && html.includes('id="similarOverlay"'), 'similar drawer markup present');
 assert.ok(html.includes('id="similarDrag"') && html.includes('id="similarResize"')
-  && app.includes('clampSimilarFloat') && app.includes('saveSimilarFloatState')
-  && !app.includes('list.focus()'),
+  && similarOverlay.includes('clampSimilarFloat') && similarOverlay.includes('saveSimilarFloatState')
+  && !(app + similarOverlay).includes('list.focus()'),
   'similar panel is draggable/resizable, persisted, and never steals editor focus on open');
-assert.ok(app.includes('drawer.classList.toggle("wide"') && html.includes('similar-body'),
+assert.ok(similarOverlay.includes('drawer.classList.toggle("wide"') && html.includes('similar-body'),
   'similar panel switches to a wide list/detail layout when resized');
 assert.ok(html.includes('id="textTone"') && app.includes('text_tone'), 'text contrast setting is wired');
 assert.ok(app.includes('text-tone-strong') && app.includes('text-tone-high'), 'text contrast presets apply body classes');
