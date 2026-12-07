@@ -615,11 +615,12 @@
 - 修复：`2e1f9ad` 声明 `let targetCaretController`；`test_target_caret.js` 增加回归断言。
 - 真机：已复测光标路径不再抛错。
 
-### Enter 换行后 Tag 写回失败（待处理）
+### Enter 换行后 Tag 写回失败（已修复 ae2029b）
 
 - 现象：含 Tag 的测试文档第 5 段在目标行插入换行后保存，先报“写回后的 Tag 与服务端返回不一致（草稿已保留）”；重新加载后在同一段复现 `write ERR HTTP 500`。
-- 影响：Tag + 换行保存路径可能尚未被真实写回覆盖；不能标记 E224 通过。
-- 状态：未修复；需要独立测试段 + 最小化 Tag/换行序列复现，再决定修复/ADR。
+- 影响：Tag + 换行保存路径此前被误报；修复后真机 Enter+save 已通过。
+- 修复：`ae2029b`。两处：① `SerapiTagCore.symbolKeys` 忽略无名/无 display 的换行占位；② `hydrateTargetTagTokens` 从 `src.attrs.attributes`/`src.raw.attributes` 复用属性，避免发送裸 `.rxt`。
+- 复测：真实测试文档第 5 段 Enter+save 返回“已保存当前段”，dirty=false，server=edited；已写回测试前内容备份，status 仍 edited，需从 memoQ 历史恢复。
 - 数据：本次测试已改变该测试文档第 4/5 段，建议从 memoQ 历史恢复。
 
 ### 复现与根因（2026-12-07 补充）

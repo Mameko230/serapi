@@ -61,6 +61,8 @@ scripts/check_arch.py
 .github/CODEOWNERS
 ```
 
-- Round 50 最终状态：离线门禁全绿（115/115、contracts 10/10、check_arch PASS）；P0 真机 E224 未执行，分支未推送/未开 PR。详见 `docs/MODULARIZATION_HANDOFF.md` 第八节。
+- Round 50 最终状态：离线门禁全绿（115/115、contracts 10/10、check_arch PASS）；P0 真机 E224 部分执行（见下），分支未推送/未开 PR。详见 `docs/MODULARIZATION_HANDOFF.md` 第八节。
 
 - 2026-12-07 真机冒烟（E224 部分）：bridge/过滤/跳转/浮层/target 编辑/无修改保存/锁定拦截/写回确认拒绝通过；发现 `targetCaretController` 未声明（已修 `2e1f9ad`）与“Enter 换行 + Tag 写回失败”（待处理）。测试文档第 4/5 段被修改，建议从 memoQ 历史恢复；dev 已停止。
+
+- 2026-12-07：Enter+Tag 写回已修复（`ae2029b`）并在真实测试文档复测通过；测试段内容已回写备份，状态仍 edited，需在 memoQ 历史恢复。

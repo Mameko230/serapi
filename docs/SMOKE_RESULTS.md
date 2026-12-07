@@ -641,3 +641,12 @@ memoQ WebTrans 新版术语 API 的 DELETE 端点返回 HTTP 405；Serapi UI 已
 - `writeSegment` 返回的 Tag 符号为 5 个：4 个 `mq:rxt` + 1 个空 name/空 display/无 attrs 的换行占位；`SerapiTagCore.symbolKeys` 未过滤该占位，导致 expected=4、actual=5。
 - 已用测试段备份直接写回原内容；server 状态仍为 `edited`，需从 memoQ 历史恢复原 reviewer 状态。
 - 结论：不是 memoQ 写接口 500，而是**写回后 Tag 校验误报**；候选修复在 `tag-core.symbolKeys` / 校验层，待批准后补测试并修复。
+
+### Enter + Tag 写回：修复后真机复测
+
+- 修复提交：`ae2029b`。
+- 真实测试文档第 5 段（4 个源/目标 `mq:rxt`）目标行末 Enter → save：
+  - 结果 PASS：`note="第 5 段 · 已保存"`，`toast="已保存当前段"`，`dirty=false`，server 状态 `edited`。
+  - 不再出现“写回后的 Tag 与服务端返回不一致”。
+- 已用测试前备份直接写回原目标内容；server 状态仍为 `edited`，需从 memoQ 历史恢复原 reviewer 状态。
+- dev 已停止。
