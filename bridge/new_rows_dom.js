@@ -1,7 +1,5 @@
 /* 新版段网格 DOM 读取辅助。 */
-(function () {
-  if (window.__mdNewRowsDom) return;
-  function create(deps) {
+export function create(deps) {
     function newRowsTable() {
       var p = deps.page();
       return (p && p.rowsTable) ? document.querySelector(p.rowsTable) : null;
@@ -91,5 +89,4 @@
              newRowByIndex, newRowTotal, newSegmentEl, newCleanText, newSegmentText,
              newRowBadges, newRowStatus, newHitsPanel };
   }
-  window.__mdNewRowsDom = { create: create };
-})();
+window.__mdNewRowsDom = { create: create };
