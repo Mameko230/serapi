@@ -1,0 +1,203 @@
+/* Segment detail loading, cache and prefetch. */
+(function () {
+  if (window.SerapiSegmentDetail) return;
+
+  function create(deps) {
+    const document = deps.document;
+    const window = deps.window;
+    const ctx = deps.ctx;
+async function loadSegmentDetail(index) {
+  if (ctx.workspaceSource !== "engine-listRows") return;
+  const __detailT0 = deps.PERF_ON ? performance.now() : 0;
+  const host = window.serapiHost;
+  const seg = ctx.segments[index];
+  if (!host || !host.invokeEngineApi || !host.sidecar || !seg) return;
+  if (seg._virtual || !seg.key) {
+    ctx.virtualPriorityUntil = Date.now() + 1200;
+    deps.loadVirtualBlock(seg.no).then(() => {
+      const live = ctx.segments[index];
+      if (ctx.segments[ctx.state.current] !== live || !live || live._virtual || live._detailLoaded) return;
+      loadSegmentDetail(index);
+    }).catch(() => {});
+    return;
+  }
+  if (seg._detailLoaded) {
+    // The detail endpoint only runs once per segment. TM/TB and the preview
+    // table must still refresh when the translator comes back to this row; the
+    // caches make both instant.
+    if (ctx.segments[ctx.state.current] === seg) {
+      deps.loadHitsForSegment(seg, index);
+      deps.scheduleLiveQaLint(seg, 0);
+    }
+    deps.loadContextForSegment(seg, index);
+    return;
+  }
+  const detailGeneration = deps.detailGate.begin("detail");
+  seg._detailLoaded = true;
+  seg._detailLoading = true;
+  seg._detailUnavailable = false;
+  // selectSegment/refresh already painted this row before requesting detail.
+  // Replacing the editor DOM here only to paint the same provisional content
+  // creates a second highlight range set (and a visible jitter) for no data
+  // change. Only render when the editor is not showing this row's body yet.
+  const alreadyPainted = ctx.segments[ctx.state.current] === seg
+    && !!document.querySelector("#codePane .b-target-editor");
+  if (ctx.segments[ctx.state.current] === seg && !alreadyPainted) deps.renderEditor(seg);
+  const editSeqAtRead = Number(seg._localEditSeq) || 0;
+  if (ctx.workspaceSource === "engine-listRows") {
+    ctx.qaIssues = [];
+    ctx.hits = [];
+    deps.applyTermHighlights();
+    deps.scheduleAmbientWork(seg, index, 0);
+  }
+  try {
+    let raw = null;
+    let detail = null;
+    const detailKey = String(seg.key);
+    const cachedEntry = deps.segmentDetailCache.get(detailKey);
+    const readDetail = async () => {
+      if (cachedEntry && Date.now() - cachedEntry.at < deps.SEGMENT_DETAIL_CACHE_TTL_MS) {
+        raw = cachedEntry.raw;
+        return cachedEntry.detail;
+      }
+      const reply = await host.invokeEngineApi("readSegment", [seg.key]);
+      if (!reply || !reply.ok || !reply.value) return null;
+      const normalized = await host.sidecar.call("workspace.normalize_segment", { segment: reply.value });
+      if (!normalized || !normalized.ok || !normalized.result || !normalized.result.ok) return null;
+      const candidate = normalized.result.segment || {};
+      // readSegment can fall back to the active view. A detail for another row
+      // must never overwrite this row's identity (no/key/rowId).
+      if (Number(candidate.no) !== Number(seg.no)) return null;
+      if (candidate.key !== undefined && String(candidate.key) !== String(seg.key)) return null;
+      raw = reply;
+      deps.segmentDetailCache.set(detailKey, { at: Date.now(), raw: reply, detail: candidate });
+      return candidate;
+    };
+    // Plain selection/auto-advance must never focus the Engine row: activating
+    // a row can flash the Engine surface and make memoQ rewrite its status.
+    // If the virtual grid has not rendered this row, keep the loading
+    // placeholder instead of activating or showing old detail.
+    detail = await readDetail();
+    if (!deps.detailGate.isCurrent("detail", detailGeneration)
+        || ctx.segments[ctx.state.current] !== seg) return;
+    if (!detail) {
+      seg._detailLoaded = false;
+      seg._detailLoading = false;
+      seg._detailUnavailable = true;
+      if (ctx.segments[ctx.state.current] === seg) {
+        deps.renderEditor(seg);
+        // Hits are rowId-based and do not need the Engine detail view. Load
+        // them even when the virtual row is not rendered/activated.
+        deps.loadHitsForSegment(seg, index).catch(() => {});
+        deps.scheduleHitsPrefetch(seg, index);
+        // Segment detail can be unavailable until memoQ materializes the row,
+        // but the preview-context table is a separate document API. Load it
+        // here so the first row's segment info does not require a round-trip
+        // through another segment.
+        deps.loadContextForSegment(seg, index);
+      }
+      return;
+    }
+    seg._detailUnavailable = false;
+    const safeDetail = Object.assign({}, detail);
+    delete safeDetail.no; delete safeDetail.key; delete safeDetail.rowId;
+    const localEditing = !!seg._userEdited
+      || (Number(seg._localEditSeq) || 0) !== editSeqAtRead;
+    let restoredDraft = false;
+    if (localEditing) {
+      // The request may have been issued before the translator started typing.
+      // Merge metadata/status only; never replace the live target model or DOM.
+      const metadata = Object.assign({}, safeDetail);
+      delete metadata.tgt;
+      delete metadata.tgtLines;
+      delete metadata.tgtRuns;
+      delete metadata.tgtTags;
+      Object.assign(seg, metadata);
+      seg._hasTags = Array.isArray(seg.tgtRuns)
+        && seg.tgtRuns.some((line) => Array.isArray(line)
+          && line.some((run) => run && run.t === "tag"));
+    } else {
+      Object.assign(seg, safeDetail);
+      seg._serverTgt = String(seg.tgt || "");
+      restoredDraft = deps.restoreDraft(seg);
+      seg._hasTags = Array.isArray(raw.value.tokens) && raw.value.tokens.some((t) => t && t.t === "tag");
+    }
+    if (ctx.segments[ctx.state.current] !== seg) return;
+    // The row text is ready now. Make the editor editable before the optional
+    // segment metadata and QA lint finish; those panes update independently.
+    seg._detailLoading = false;
+    // First priority is the editable body. The full 2k+ row skeleton can
+    // take hundreds of ms to lay out; never put it in front of the editor.
+    if (!localEditing) deps.renderEditor(seg);
+    else {
+      deps.$("#targetState").textContent = deps.targetStateText(seg);
+      deps.applyLimitSnapshot(seg, deps.computeLimitSnapshot(seg));
+    }
+    if (deps.PERF_ON) deps.perfAdd("detailFirstEditable", performance.now() - __detailT0);
+    // Start the slow TM/TB request alongside QA; segment metadata is no longer
+    // part of the visible info panel.
+    deps.loadHitsForSegment(seg, index).catch(() => {});
+    deps.loadContextForSegment(seg, index);
+    deps.scheduleLiveQaLint(seg, 0);
+    // Metadata/QA are background work now. Defer the full list repaint so it
+    // cannot sit in the same task as the first editable frame on long docs.
+    setTimeout(() => {
+      if (ctx.segments[ctx.state.current] !== seg) return;
+      deps.renderSegmentList();
+      deps.scheduleAmbientWork(seg, index, 0);
+    }, 60);
+    if (localEditing) {
+      // Keep the caret/content exactly where the translator left it.
+      deps.$("#targetState").textContent = deps.targetStateText(seg);
+      deps.applyLimitSnapshot(seg, deps.computeLimitSnapshot(seg));
+    }
+    if (restoredDraft) deps.toast("已恢复本地草稿");
+    else if (seg._draftConflict) deps.toast("本地草稿与服务器版本不一致，未自动覆盖");
+    deps.scheduleHitsPrefetch(seg, index);
+    prefetchNextSegmentDetail(index);
+    deps.$("#statusNote").textContent = localEditing
+      ? `第 ${seg.no} 段 · 本地编辑已保留`
+      : `第 ${seg.no} 段 · 已载入译文`;
+  } catch (_) {
+    if (!deps.detailGate.isCurrent("detail", detailGeneration)) return;
+    seg._detailLoaded = false;
+    seg._detailLoading = false;
+    seg._detailUnavailable = true;
+    if (ctx.segments[ctx.state.current] === seg) deps.renderEditor(seg);
+  }
+}
+
+async function prefetchSegmentDetail(seg) {
+  if (!seg || !seg.key || seg._virtual || seg._detailLoaded) return;
+  const key = String(seg.key);
+  if (deps.segmentDetailCache.has(key) || deps.segmentDetailInFlight.has(key)) return;
+  const host = window.serapiHost;
+  if (!host || !host.invokeEngineApi || !host.sidecar) return;
+  if (ctx.workspaceSource !== "engine-listRows") return;
+  const task = (async () => {
+    try {
+      const reply = await host.invokeEngineApi("readSegment", [key]);
+      if (!reply || !reply.ok || !reply.value) return;
+      const normalized = await host.sidecar.call("workspace.normalize_segment", { segment: reply.value });
+      if (!normalized || !normalized.ok || !normalized.result || !normalized.result.ok) return;
+      const detail = normalized.result.segment || {};
+      if (Number(detail.no) !== Number(seg.no)) return;
+      if (detail.key !== undefined && String(detail.key) !== key) return;
+      deps.segmentDetailCache.set(key, { at: Date.now(), raw: reply, detail });
+    } catch (_) {}
+  })().finally(() => deps.segmentDetailInFlight.delete(key));
+  deps.segmentDetailInFlight.set(key, task);
+}
+
+function prefetchNextSegmentDetail(index) {
+  const start = Number(index);
+  if (!Number.isFinite(start) || start < 0) return;
+  const next = deps.nextVisibleSegmentFrom(start);
+  if (next) prefetchSegmentDetail(next);
+}
+
+    return { load: loadSegmentDetail, prefetch: prefetchSegmentDetail, prefetchNext: prefetchNextSegmentDetail };
+  }
+
+  window.SerapiSegmentDetail = { create };
+})();

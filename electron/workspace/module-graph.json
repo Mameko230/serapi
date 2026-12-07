@@ -54,6 +54,7 @@
         "filter-native.js",
         "hit-menu.js",
         "filter-run.js",
+        "segment-detail.js",
         "confirm-dialog.js",
         "editor-insert.js",
         "f9-insert.js",
@@ -130,6 +131,7 @@
       "filter-native.js",
       "hit-menu.js",
       "filter-run.js",
+      "segment-detail.js",
       "confirm-dialog.js",
       "editor-insert.js",
       "f9-insert.js",
@@ -233,6 +235,7 @@
       "filter-native.js",
       "full-filter.js",
       "filter-view.js"
-    ]
+    ],
+    "segment-detail.js": []
   }
 }
