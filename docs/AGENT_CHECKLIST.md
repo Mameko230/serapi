@@ -30,6 +30,7 @@
 
 - [ ] **L0 离线测试**：每次提交前本地跑全量测试；只回报失败用例，不粘贴全量输出
   - 其中包含两个静态守卫：`test_platform_guards.py`（平台写法 + 契约命名/顺序）、`test_process_guards.py`（BUGS 账本），两者都是秒级纯扫描
+  - 模块 owner/测试/冒烟和 app.js 组合根预算由 `test_module_contract.py` / `test_architecture_limits.py` 守卫
 - [ ] **L1 打包自检**：提交前通过静态资源清单检查（新增 JS/CSS/资源必须同步打包清单，清单测试不过不许推）
 - [ ] **L2 真机冒烟**：打 tag 前，在**打包好的安装包**（非源码目录）上验证本次改动面；patch 不强制跑完全部 N1–N24，但未覆盖项必须写入 `SMOKE_RESULTS.md` 和 Release notes。minor/major 仍要求 N1–N24 全过。
 

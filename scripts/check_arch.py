@@ -40,6 +40,7 @@ FAST_CHECKS = [
     "tests/test_governance.py",
     "tests/test_architecture_limits.py",
     "tests/test_workspace_graph.py",
+    "tests/test_module_contract.py",
     "tests/test_bridge_graph.py",
     "tests/test_platform_guards.py",
     "tests/test_packaging.py",
