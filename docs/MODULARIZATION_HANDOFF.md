@@ -69,6 +69,7 @@
 | local 6fd1cf5 | 新增 5 个导出，非入口 bridge 模块导出完成 |
 | local 6a89fc0 | 打包生成预构建 `bridge/bundle.js` 并由 main 注入 |
 | local 6aafc41 | `tag-rules-editor`：规则构建器/建议/保存 |
+| local 5c5976f | 打包仅带预构建 `bridge/bundle.js` |
 
 ## 三、当前文件与事实
 

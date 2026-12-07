@@ -92,8 +92,17 @@
 | 待发版 | refactor | bridge 非入口模块显式导出完成 | 6fd1cf5 | lead | E267（边界收敛，95/95） |
 | 待发版 | refactor | bridge 预构建 bundle 注入 | 6a89fc0 | lead | E268（构建边界，96/96） |
 | 待发版 | refactor | Tag rules editor 构建器/建议/保存抽取 | 6aafc41 | lead | E269（纯重构，97/97） |
+| 待发版 | build | 发布包仅带预构建 bridge bundle | 5c5976f | lead | E270（构建边界，97/97） |
 
 ## 详细记录
+
+### build: 发布包仅带预构建 bridge bundle（5c5976f）
+
+- 改了什么：`extraResources` 的 `bridge` 只复制 `bundle.js`；`main.js` 在 packaged 模式下缺少 bundle 直接报错，不再回退到运行时拼接；`verify-clean-package.cjs` 检查 artifact 存在。
+- 边界：开发模式仍可用源文件运行时 builder；页面 API、模块内容与加载顺序不变。
+- 守卫：`tests/test_packaging.py`、`electron/tests/packaging-contract.js`、`tests/test_bridge_build.js`、`check_arch`。
+- 真机：发布包必须预构建后再做 bridge-ready 冒烟。
+
 
 ### refactor: Tag rules editor 抽取（6aafc41）
 
