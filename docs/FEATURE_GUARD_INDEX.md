@@ -81,6 +81,7 @@
 | Term editor | 术语新增/编辑/快速添加/事件 | `test_term_editor.js`、workspace graph | E230 |
 | Term highlight | TB 术语 CSS Highlight 范围/增量 | `test_term_highlight.js`、workspace graph | E231 |
 | Similar view | 相似句候选/卡片/详情渲染 | `test_similar_view.js`、workspace graph | E232 |
+| Settings view | 设置配置回显 | `test_settings_view.js`、workspace graph | E233 |
 | Bridge bundle ADR | 三阶段 bundle/ESM 方案 | `test_governance.py`、check_arch | E224 |
 | F9 光标 | 插入 Tag 后 caret 必须在新 Tag 后 | workspace-contract；fixture 冒烟 | E182 |
 | 更新限流/下载边界 | Atom 优先、API 回退、ETag/304 缓存、镜像只下载、无断点续传 | `electron/tests/workspace-contract.js` + UPDATE_POLICY | E163 |

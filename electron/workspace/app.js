@@ -12022,58 +12022,19 @@ function bindSettingsWordLimits() {
   });
 }
 
-function renderSettingsState() {
-  const font = document.querySelector("#fontValue");
-  if (font) font.textContent = String(uiConfig.editor_font_size);
-  document.querySelectorAll("#outerTheme button").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.outer === uiConfig.outer_theme);
-  });
-  document.querySelectorAll("#editorTheme button").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.editor === uiConfig.editor_theme);
-  });
-  const tagPalette = document.querySelector("#tagPalette");
-  if (tagPalette) tagPalette.value = uiConfig.tag_palette;
-  document.querySelectorAll("#textTone button").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.texttone === (uiConfig.text_tone || "standard"));
-  });
-  document.querySelectorAll("#uiFontSize button").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.uifont === (uiConfig.ui_font_size || "standard"));
-  });
-  document.querySelectorAll("#tagDisplay button").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.tagdisplay === uiConfig.tag_display);
-  });
-  document.querySelectorAll("#lineCountMode button").forEach((btn) => {
-    btn.classList.toggle("active", (btn.dataset.linecount || "all") === (uiConfig.line_count_mode || "all"));
-  });
-  document.querySelectorAll("#lineStyle button").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.line === uiConfig.editor_line_style);
-  });
-  document.querySelectorAll("#hitOrder button").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.hitOrder === uiConfig.hit_order);
-  });
-  document.querySelectorAll("#hitInsertMode button").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.hitInsert === (uiConfig.hit_insert_mode || "caret"));
-  });
-  const currentSettings = (typeof currentProjectProfile === "function")
-    ? (currentProjectProfile().settings || {}) : {};
-  fillSettingsWordLimits(currentSettings);
-  const autoClose = document.querySelector("#engineAutoClose");
-  if (autoClose) autoClose.checked = engineAutoCloseEnabled();
-  const showContextCard = document.querySelector("#showContextCard");
-  if (showContextCard) showContextCard.checked = uiConfig.show_context_card !== false;
-  const showDictCard = document.querySelector("#showDictCard");
-  if (showDictCard) showDictCard.checked = uiConfig.show_dict_card === true;
-  const tbLangs = document.querySelector("#tbShowLanguages");
-  if (tbLangs) tbLangs.checked = !!tbDetailPrefs.languages;
-  const tbDefs = document.querySelector("#tbShowDefinitions");
-  if (tbDefs) tbDefs.checked = !!tbDetailPrefs.definitions;
-  const tbExamples = document.querySelector("#tbShowExamples");
-  if (tbExamples) tbExamples.checked = !!tbDetailPrefs.examples;
-  const memory = readQuickTermMemory();
-  const memoryEl = document.querySelector("#quickTermMemory");
-  if (memoryEl) memoryEl.textContent = memory ? (memory.name || memory.guid).slice(0, 40) : "未记忆";
-  if (!lastUpdateInfo) setUpdateState("尚未检查");
-}
+const settingsView = window.SerapiSettingsView.create({
+  document: window.document,
+  uiConfig,
+  currentProjectProfile,
+  fillSettingsWordLimits,
+  engineAutoCloseEnabled,
+  tbDetailPrefs,
+  readQuickTermMemory,
+  getLastUpdateInfo: () => lastUpdateInfo,
+  setUpdateState,
+});
+
+function renderSettingsState() { return settingsView.render(); }
 
 async function saveUiConfig(patch) {
   applyUiConfig({ ...uiConfig, ...patch });

@@ -29,7 +29,8 @@
         "qa-focus.js",
         "term-editor.js",
         "term-highlight.js",
-        "similar-view.js"
+        "similar-view.js",
+        "settings-view.js"
       ]
     },
     {
@@ -71,6 +72,7 @@
       "term-editor.js",
       "term-highlight.js",
       "similar-view.js",
+      "settings-view.js",
       "tag-profile.js",
       "similar-patterns.js",
       "similar.js"
@@ -97,6 +99,9 @@
       "store-core.js"
     ],
     "similar-view.js": [
+      "store-core.js"
+    ],
+    "settings-view.js": [
       "store-core.js"
     ]
   }
