@@ -129,9 +129,19 @@
 | 待发版 | refactor | bridge tm_hits ESM 源 | aafe785 | lead | E305（纯重构，115/115） |
 | 待发版 | refactor | bridge concordance_api ESM 源 | 87f6387 | lead | E306（纯重构，115/115） |
 | 待发版 | refactor | bridge row_focus ESM 源 | 7341c8c | lead | E307（纯重构，115/115） |
+| 待发版 | refactor | bridge row_ops ESM 源 | e8e9a59 | lead | E308（纯重构，115/115） |
+| 待发版 | refactor | bridge segment_api ESM 源 | 21eb921 | lead | E309（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: bridge row_ops / segment_api ESM（e8e9a59 / 21eb921）
+
+- 改了什么：`bridge/row_ops.js`、`bridge/segment_api.js` 改为 `export` 源，保留 `window.__mdRowOps` / `window.__mdSegmentApi` 兼容。
+- 边界：确认/拒绝/锁定/拆分/合并与段读写行为不变；bridge 仍由构建转经典脚本。
+- 守卫：`test_direct_write.js`、`test_preview_context.js`、`test_newline_write_attrs.js`、`test_bridge_bundle.js`、`test_bridge_graph.py`。
+- 真机：写回/确认/锁定/拆分仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: bridge concordance_api / row_focus ESM（87f6387 / 7341c8c）
 
