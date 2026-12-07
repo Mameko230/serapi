@@ -53,6 +53,7 @@
 | 待发版 | refactor | bridge runtime registry（define/require/start） | 待提交 | lead | E228 |
 | 待发版 | refactor | qa-focus 高亮/跳转抽取 | 待提交 | lead | E229 |
 | 待发版 | refactor | term-editor 对话框/事件抽取 | 待提交 | lead | E230 |
+| 待发版 | refactor | term-highlight 高亮引擎抽取 | 待提交 | lead | E231 |
 
 ## 详细记录
 
@@ -249,6 +250,12 @@
 - 改了什么：术语新增/编辑/快速添加对话框与 `term-*` 事件处理抽到 `electron/workspace/term-editor.js`；app 只保留 wrapper；pending/editing 状态进入模块。
 - 影响：app.js 13,958 → 13,685 行；workspace graph 23 scripts。
 - 守卫：`tests/test_term_editor.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
+
+### refactor: term-highlight 抽取（待提交）
+
+- 改了什么：TB 术语 CSS Custom Highlight 的 term 集合、range 索引、增量 root 更新、35ms 调度抽到 `electron/workspace/term-highlight.js`；app 只保留 wrapper。
+- 影响：app.js 13,685 → 13,501 行；workspace graph 24 scripts。
+- 守卫：`tests/test_term_highlight.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
 ### docs: ADR-0005 bridge bundle 方案（待提交）
 
 - 改了什么：新增 `docs/adr/0005-bridge-bundling.md`（proposed），记录 bridge 从 38 脚本 → 单 IIFE bundle → ESM 的三阶段、构建/测试/回滚边界。
