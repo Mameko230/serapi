@@ -887,6 +887,16 @@ assert.ok(html.includes('id="switchDocBtn"') && html.includes('id="switchDocOver
   && !app.includes('origin + "/memoqweb/editor/"')
   && app.includes('“保存草稿并退出”只保存到本机'),
   'document switch uses the configured memoQ root and guards unsaved drafts');
+assert.ok(app.includes('const taskPickerCache') && app.includes('Stale-while-revalidate')
+  && app.includes('waitForEngineReady') && app.includes('readEngineRowsForSwitch')
+  && app.includes('refreshWorkspaceFromEngine(true, preloaded)')
+  && app.includes('refreshWorkspaceFromEngineInner(force = false, preloaded = null)')
+  && app.includes('cachedWorkspaceRows(documentUrl)')
+  && app.includes('scheduleAmbientWork(segments[state.current], state.current, 0)'),
+  'document switch opens from cached tasks/rows, reuses readiness rows, and paints editor first');
+assert.ok(html.includes('TM 插入方式') && html.includes('TB 始终在光标处插入')
+  && !html.includes('TM / TB 插入方式'),
+  'insert-mode setting is TM-only and TB behavior is documented');
 assert.ok(html.includes('id="taskPickerOverlay"') && app.includes('function openTaskPicker')
   && app.includes('onlineTasksReq') && bridge.includes('onlineTasksReq')
   && allow.methods.includes('onlineTasksReq')

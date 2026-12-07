@@ -6,16 +6,28 @@
 
 ## 待发版摘要
 
-- 暂无。
+- 切换文档：任务/行窗口缓存、bridge-ready 事件、preloaded 透传、两阶段渲染。
+- 设置文案：TM 插入方式（TB 始终光标/选区插入）。
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | perf | 切换文档缓存/事件驱动/两阶段渲染 | 待提交 | lead | E197 待验 |
+| 待发版 | fix | 设置改为“TM 插入方式”，明确 TB 始终光标插入 | 待提交 | lead | E198 待验 |
 
 ## 详细记录
 
-<!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。 -->
+### perf: 切换文档缓存/事件驱动/两阶段渲染（待提交）
+
+- 改了什么：任务列表 stale-while-revalidate；文档打开等待 `bridge-ready` 事件而非 350ms 轮询；就绪时只取一次 `listRows` 并透传给工作区；按文档 URL 缓存行窗口 10 分钟；切换后先渲染段列表/编辑区，TM/TB/context/QA/状态刷新转 idle；状态刷新延后 320ms。
+- 影响：减少重复 `listRows/info`、缩短文档就绪后的空白时间，切回已打开文档先显示缓存再后台 revalidate。
+- 守卫：workspace-contract（taskPickerCache/waitForEngineReady/readEngineRowsForSwitch/preloaded）；SMOKE E197。
+
+### fix: 设置改为“TM 插入方式”（待提交）
+
+- 改了什么：设置标题从“TM / TB 插入方式”改为“TM 插入方式”；说明明确 TB 始终在光标处插入、有选区覆盖选区；TM 才读取整句/覆盖整段模式。
+- 守卫：workspace-contract；SMOKE E198。
 
 ## 贡献者填写模板
 
