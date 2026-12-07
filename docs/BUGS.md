@@ -8,6 +8,11 @@
 | bug | 根因类别 | 守卫 |
 |---|---|---|
 | 已是最新版本仍显示版本对比、下载进度和更新操作 | 逻辑错误：弹窗区块未按检查结果切换，旧摘要/按钮/progress 未清空 | `tests/test_update_overlay.js`；SMOKE E246 |
+## 2026-12-08（readSegment 未挂载行）
+
+| bug | 根因类别 | 守卫 |
+|---|---|---|
+| 直接调用 bridge 读取未挂载行时，返回活动段且 `ok:true` | 虚拟网格只挂载视口附近的行；`readSegment` 在 `findViewByRow` 落空后回落到 `activeView()` | 只有活动 view 的 rowId 与请求一致才接受，否则返回 `row-not-mounted`；`electron/tests/bridge-contract.js` |
 
 ## 2026-12-07（Tag 后续，模块化后处理）
 
