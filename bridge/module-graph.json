@@ -199,6 +199,7 @@
     "editor_detect.js",
     "page_helpers.js",
     "new_rows_dom.js",
-    "filter_api.js"
+    "filter_api.js",
+    "hits_api.js"
   ]
 }

@@ -1,8 +1,6 @@
 /* 新版命中 API：按 rowId 拉取并映射为 Serapi 命中模型。 */
-(function () {
-  if (window.__mdHitsApi) return;
-  function newHitsMapper() { return (window.__serapiBridge && window.__serapiBridge.require('hits.js')) || window.__mdHits; }
-  function create(deps) {
+function newHitsMapper() { return (window.__serapiBridge && window.__serapiBridge.require('hits.js')) || window.__mdHits; }
+export function create(deps) {
     function hitsForRow(rowNo) {
       var base = deps.docBase();
       if (!base) return { err: '新版文档 API 路径未找到' };
@@ -105,5 +103,4 @@
 
     return { fetchHits, prefetchHits, invalidateHits };
   }
-  window.__mdHitsApi = { create: create };
-})();
+window.__mdHitsApi = { create: create };
