@@ -204,6 +204,7 @@
     "terms_add.js",
     "rows_runtime.js",
     "preview_context.js",
-    "rows_api.js"
+    "rows_api.js",
+    "i18n.js"
   ]
 }
