@@ -939,6 +939,14 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 4. `punct-strong` 下也不恢复正常引号底色；
 5. 守卫：workspace-contract；结果记录 E185。
 
+## E208 data-tag-id / DOM 边界 / 写回验真（2026-12-07，待真机）
+
+1. Tag pill 的 DOM 只有 data-tag-id，无 raw JSON；
+2. 输入后根 `<div>`/行内 `<p>` 被折回 target line；
+3. 写回后服务端 symbols 的 Tag canonical key 与请求一致；
+4. 服务端把 Tag 改写成 `.rxt` 时提示写回校验失败，不显示成功；
+5. 守卫：workspace-contract、test_new_editor_actions；结果记录 E208。
+
 ## E207 跨行选区 Tag / 删除光标（2026-12-07，dev 冒烟）
 
 1. 跨行选中包含 Tag 的文本：Tag pill 出现明确选中态；

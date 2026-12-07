@@ -300,6 +300,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
                display: { isSpecial: true, text: '2' } } },
   ], 4);
   assert.strictEqual(written.ok, true, written);
+  assert.ok(Array.isArray(written.targetSymbols), 'write returns server target symbols for Tag verification');
   assert.strictEqual(ctx.__xhrs.length, 1);
   const xhr = ctx.__xhrs[0];
   assert.strictEqual(xhr.method, 'PUT');

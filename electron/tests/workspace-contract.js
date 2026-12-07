@@ -970,6 +970,16 @@ assert.ok(app.includes('function repairTargetTagIdentities')
   && app.includes('repairTargetTagIdentities(seg)')
   && app.includes('toLines(seg.tgtRuns)'),
   'target tags written as bare .rxt are repaired from source identity on render');
+assert.ok(app.includes('data-tag-id=') && app.includes('domTagToken(')
+  && !app.includes('data-token="${esc(token)}"'),
+  'editor Tag pills expose a registry id instead of serialized raw JSON');
+assert.ok(app.includes('symbolTagKeys') && app.includes('写回后的 Tag 与服务端返回不一致')
+  && app.includes('normalizeTargetEditorDom')
+  && app.includes('seg.tgtRuns = canonicalizeTagTokens(buildTargetTokensFromDom())'),
+  'write verifies returned Tag symbols; browser input goes through one structural boundary');
+assert.ok(app.includes('function tagVisualKey(token)')
+  && !app.includes('async function tagVisualKey'),
+  'F9 visual identity is synchronous');
 assert.ok(app.includes('function canonicalTagToken') && app.includes('canonicalKey')
   && app.includes('source: canonicalizeTagTokens(sourceTokensFromRuns(live))')
   && app.includes('target: canonicalizeTagTokens(buildTargetTokensFromDom())'),

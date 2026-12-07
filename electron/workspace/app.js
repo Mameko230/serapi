@@ -2384,9 +2384,33 @@ function f3PairInfoFromRuns(lines, side) {
   return f3PairInfo(tokens, side);
 }
 
+const domTagRegistry = new Map();
+let domTagSeq = 0;
+
+function registerDomTagToken(token) {
+  const canonical = canonicalTagToken(token || { t: "tag", name: "", display: "" });
+  const id = `tg-${++domTagSeq}`;
+  domTagRegistry.set(id, canonical);
+  // Keep hit-detail renders from growing the registry forever while leaving
+  // plenty of headroom for the current editor/hit DOM.
+  if (domTagRegistry.size > 20000) {
+    const excess = domTagRegistry.size - 12000;
+    let removed = 0;
+    for (const key of domTagRegistry.keys()) {
+      domTagRegistry.delete(key);
+      if (++removed >= excess) break;
+    }
+  }
+  return id;
+}
+
+function domTagToken(id) {
+  return id ? domTagRegistry.get(String(id)) || null : null;
+}
+
 function renderTagPill(run, rule, pairInfo, focusable) {
   const r = rule || tagRuleFor(run.token || {});
-  const token = JSON.stringify(run.token || { t: "tag", name: run.name || "", display: { text: run.label || "" } });
+  const token = registerDomTagToken(run.token || { t: "tag", name: run.name || "", display: { text: run.label || "" } });
   const style = r.kind === "color" && r.color ? ` style="--tag-accent:${esc(r.color)}"` : "";
   const icon = tagIconSrc(r);
   const info = pairInfo || {
@@ -2410,7 +2434,7 @@ function renderTagPill(run, rule, pairInfo, focusable) {
   const classes = ["tag-pill", "f3-tag", tagPillClass(run, r)];
   if (info.close) classes.push("f3-close");
   if (["color", "bold", "italic", "underline"].includes(r.kind)) classes.push("f3-mapped");
-  return `<span class="${classes.join(" ")}"${style} contenteditable="false"${focusable ? ' tabindex="0"' : ""} title="${esc(displayLabel)}" data-label="${esc(displayLabel)}" data-token="${esc(token)}" data-pair-id="${esc(info.id || "")}" data-tag-depth="${depth}"><span class="f3-dot" aria-hidden="true"></span>${depthHtml}${content}</span>`;
+  return `<span class="${classes.join(" ")}"${style} contenteditable="false"${focusable ? ' tabindex="0"' : ""} title="${esc(displayLabel)}" data-label="${esc(displayLabel)}" data-tag-id="${esc(token)}" data-pair-id="${esc(info.id || "")}" data-tag-depth="${depth}"><span class="f3-dot" aria-hidden="true"></span>${depthHtml}${content}</span>`;
 }
 
 let f3PairHoverBound = false;
@@ -2628,20 +2652,8 @@ function targetLineTokens(lineEl) {
     if (node.nodeType !== 1) return;
     if (node.tagName === "BR") { tokens.push({ t: "newline" }); return; }
     if (node.classList && node.classList.contains("tag-pill")) {
-      try {
-        const token = JSON.parse(node.getAttribute("data-token") || "{}");
-        if (token && token.t === "tag") {
-          // Older/partially hydrated pills may serialize no display text while
-          // still rendering the real label. Keep that visible identity for F9's
-          // name+display fallback instead of treating the Tag as missing.
-          const attrs = token.attrs && typeof token.attrs === "object" ? token.attrs : {};
-          if (!token.display && !token.displayText && !token.label
-              && !(attrs.displayText || attrs.display)) {
-            token.label = String(node.getAttribute("data-label") || node.textContent || "").trim();
-          }
-          tokens.push(token);
-        }
-      } catch (_) {}
+      const token = domTagToken(node.getAttribute("data-tag-id"));
+      if (token && token.t === "tag") tokens.push(canonicalTagToken(token));
       return;
     }
     for (const child of node.childNodes) walk(child);
@@ -2746,9 +2758,8 @@ function canonicalTagToken(token) {
       output: output === undefined ? attrs.output : output,
     }),
     raw: Object.assign({}, raw, {
-      name, type: raw.type === undefined ? 2 : raw.type,
-      tagType: raw.tagType === undefined ? (semanticType === "inline-self-closed" ? 1 : 1) : raw.tagType,
-      inlineTagType: inline, display: typeof raw.display === "object" && raw.display
+      name, inlineTagType: inline,
+      display: typeof raw.display === "object" && raw.display
         ? Object.assign({}, raw.display, { text: display }) : { text: display },
       attributes,
       output: output === undefined ? raw.output : output,
@@ -2766,13 +2777,46 @@ function canonicalizeTagTokens(tokens) {
   ));
 }
 
+function canonicalTagKeys(tokens) {
+  return canonicalizeTagTokens(tokens)
+    .filter((token) => token && token.t === "tag")
+    .filter((token) => !isNewlineTag(String(token.name || ""), String(token.display || "")))
+    .map((token) => token.canonicalKey)
+    .sort();
+}
+
+function symbolTagKeys(symbols) {
+  const tokens = [];
+  for (const symbol of (Array.isArray(symbols) ? symbols : [])) {
+    if (!symbol || Number(symbol.type) !== 2) continue;
+    const name = String(symbol.name || "");
+    const rawDisplay = symbol.display && typeof symbol.display === "object"
+      ? symbol.display.text : symbol.display;
+    const display = String(rawDisplay == null ? "" : rawDisplay);
+    if (isNewlineTag(name, display)) continue;
+    tokens.push(canonicalTagToken({
+      t: "tag", name, display,
+      tagType: Number(symbol.inlineTagType) === 2 ? "inline-self-closed" : "inline-closed",
+      attrs: {
+        name, displayText: display,
+        type: Number(symbol.inlineTagType) === 2 ? "inline-self-closed" : "inline-closed",
+        inlineTagType: Number(symbol.inlineTagType) === 2 ? 2 : 1,
+        attributes: Array.isArray(symbol.attributes) ? symbol.attributes : [],
+        output: symbol.output,
+      },
+      raw: symbol,
+    }));
+  }
+  return tokens.map((token) => token.canonicalKey).sort();
+}
+
 function tagSignature(token) {
   if (!token) return "";
   if (token.t === "newline" || token.name === "mq:ch") return "newline:mq:ch";
   return canonicalTagToken(token).canonicalKey;
 }
 
-async function tagVisualKey(token) {
+function tagVisualKey(token) {
   if (!token) return "";
   const canonical = canonicalTagToken(token);
   return String(canonical.name || "") + "\u0000" + String(canonical.display || "");
@@ -2783,6 +2827,7 @@ function insertNextTag() {
   const seg = segments[state.current];
   if (!host || !seg) return;
   if (workspaceSource !== "engine-listRows") { toast("当前没有连接到 memoQ"); return; }
+  normalizeTargetEditorDom();
   const sourceTags = [];
   for (const line of runsFor(seg, "src")) for (const run of line) if (run.t === "tag" && run.token) sourceTags.push(canonicalTagToken(run.token));
   const targetTags = canonicalizeTagTokens(buildTargetTokensFromDom()).filter((token) => token.t === "tag");
@@ -2918,12 +2963,29 @@ function targetEditorLines() {
   return Array.from(document.querySelectorAll("#codePane .b-target-editor .target-text"));
 }
 
+function normalizeTargetEditorLines() {
+  for (const line of targetEditorLines()) {
+    for (const child of Array.from(line.childNodes)) {
+      if (child.nodeType !== 1) continue;
+      if (child.tagName === "BR" || child.classList.contains("tag-pill")) continue;
+      if (child.tagName !== "DIV" && child.tagName !== "P") continue;
+      while (child.firstChild) line.insertBefore(child.firstChild, child);
+      line.removeChild(child);
+    }
+  }
+}
+
+function normalizeTargetEditorDom() {
+  normalizeTargetEditorRoot();
+  normalizeTargetEditorLines();
+}
+
 function normalizeTargetEditorRoot() {
   const editor = document.querySelector("#codePane .b-target-editor");
   if (!editor) return;
-  // Chrome leaves an anonymous <br> (or whitespace text) at the root when an
-  // editable line is cleared. It occupies a line box above the target lines,
-  // shifts their numbers, and makes IME composition appear in the wrong place.
+  // Chrome can leave an anonymous <br>, whitespace text, or a synthesized
+  // block at the root when an editable line is cleared/split. Fold real content
+  // into the last target line so it cannot bypass the line model.
   for (const child of Array.from(editor.childNodes)) {
     if (child.nodeType === 1 && child.classList.contains("b-target-line")) continue;
     if (child.nodeType === 1 && child.tagName === "BR") {
@@ -3023,8 +3085,7 @@ document.addEventListener("click", (event) => {
 
 function openTagProfileFromPill(pill) {
   if (!pill || !window.SerapiTagProfile) return;
-  let token = null;
-  try { token = JSON.parse(pill.dataset.token || "null"); } catch (_) { return; }
+  const token = domTagToken(pill.dataset.tagId);
   if (!token) return;
   const name = String(token.name || (token.attrs && token.attrs.name) || "");
   const display = String(token.display && (token.display.text || token.display) || "");
@@ -3969,14 +4030,17 @@ function renderEditor(seg) {
     clearQaFocusHighlight();
     $("#statusNote").textContent = "草稿 · 有未保存修改";
     $("#targetState").textContent = "草稿";
+    // One structural boundary for every browser input: fold root/block debris
+    // before reading the model, then store one flat canonical token stream
+    // (runsFor/toLines still accepts both shapes during migration).
+    normalizeTargetEditorDom();
     pendingRowStatus.delete(String(seg.key));
     seg._dirty = true;
     seg._userEdited = true;
     seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-    // Keep the model in sync with all target line blocks, not only the edited one.
     const targetRows = targetEditorLines();
-    seg.tgtRuns = targetRows.map((line) => targetLineTokens(line));
-    seg.tgtLines = draftLinesFromDom();
+    seg.tgtRuns = canonicalizeTagTokens(buildTargetTokensFromDom());
+    seg.tgtLines = targetRows.map((line) => String(line.textContent || ""));
     seg.tgt = seg.tgtLines.join(" ");
     syncTargetEditorLayout();
     applyLimitSnapshot(seg, computeLimitSnapshot(seg));
@@ -7565,6 +7629,16 @@ async function saveCurrentSegment(confirm) {
         toast(i18nText("workspace.toast.write_failed", { reason }, reason));
         $("#statusNote").textContent = `写回译文失败：${reason} · 草稿已保留`;
         return;
+      }
+      const returnedSymbols = write.value && write.value.targetSymbols;
+      if (Array.isArray(returnedSymbols) && (returnedSymbols.length || write.value.direct === true)) {
+        const expectedKeys = canonicalTagKeys(tokens);
+        const actualKeys = symbolTagKeys(returnedSymbols);
+        if (JSON.stringify(expectedKeys) !== JSON.stringify(actualKeys)) {
+          toast("写回后的 Tag 与服务端返回不一致（草稿已保留，请重试）");
+          $("#statusNote").textContent = "写回后 Tag 校验失败 · 草稿已保留";
+          return;
+        }
       }
     }
     if (!confirm) {

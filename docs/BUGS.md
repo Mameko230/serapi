@@ -40,6 +40,8 @@
 | QA 同值 Tag 同时缺/多 | source/target tagType 数字/字符串、inlineTagType、attrs 形态不同，lint raw key 不等 | canonicalTagToken + canonicalKey；lint 优先 canonicalKey；SMOKE E206 |
 | 跨行选区看不出选中 Tag | `contenteditable=false` pill 不被原生选区绘制 | selectionchange 给覆盖的 pill 加 `.selection-covered`；SMOKE E207 |
 | 删除选中的几个字后光标回行首 | `deleteTargetRangePreservingLines` 固定 `setStart(startLine,0)` | 使用原 selection start text offset；SMOKE E207 |
+| Tag 元数据存在 DOM data-token | DOM 是第二真相源，JSON 可能过期/被浏览器改写 | data-tag-id + registry；SMOKE E208 |
+| 写回后 Tag 被服务端改写仍显示成功 | 只校验 HTTP/文本，未比较返回 symbols | 返回 targetSymbols，canonical key 对照；SMOKE E208 |
 | QA 缺/多 Tag 总跳到第 1 行 | lint Tag 差额统一 `add('tags', 0, ...)`，未按 token 所在视觉行定位 | 按 newline 切分统计每行 Tag，新增 `side`/line；test_lint 覆盖；SMOKE E196 |
 
 ## 2026-12-04（issue #13 / #16）

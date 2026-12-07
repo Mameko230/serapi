@@ -14,6 +14,7 @@
 - F9 忽略行尾 caret-helper BR，并按可见 Tag 去重。
 - 空译文首行退格保持 target 字号/结构；F9 写回复用 canonical source Tag symbol；已写坏的 `.rxt` 目标 Tag 按源 Tag 修复显示。
 - Tag canonical schema + 单一 QA 身份；跨行选区 Tag 显式高亮；删除选区后光标保留在起点。
+- Tag DOM 改 data-tag-id registry；统一 DOM 结构边界；写回后 Tag canonical key 验真。
 
 ## 条目
 
@@ -30,6 +31,7 @@
 | 待发版 | fix | 已坏的 `.rxt` 目标 Tag 用源 Tag 身份修复显示 | 待提交 | lead | E205 待验 |
 | 待发版 | refactor | Tag canonical schema + 单一 QA 身份 | 待提交 | lead | E206 待验 |
 | 待发版 | fix | 跨行选区 Tag 显式高亮；删除选区保持光标位置 | 待提交 | lead | E207 待验 |
+| 待发版 | refactor | data-tag-id、统一 DOM 边界、写回 Tag 验真 | 待提交 | lead | E208 待验 |
 
 ## 详细记录
 
@@ -94,6 +96,13 @@
 - 改了什么：selectionchange 时给被选区覆盖的 target Tag pill 加 `.selection-covered`；删除选区后的 caret 落在原选区起点（文本 offset clamp），不再强制 `startLine,0`；根节点异常 `<div>`/裸文本折回最后 target line。
 - 影响：跨行选中含 Tag 时能看到 Tag 被选中；删除几个字后光标留在删除点，不再飞回行首。
 - 守卫：workspace-contract；dev selection 冒烟（2/2 pills covered）；SMOKE E207。
+
+### refactor: data-tag-id、统一 DOM 边界、写回 Tag 验真（待提交）
+
+- 改了什么：Tag pill 不再序列化整段 raw JSON，改用 `data-tag-id` + 内存 registry；`targetLineTokens` 只从 registry 取 canonical token。`normalizeTargetEditorDom` 成为 input/根节点/行内块的统一结构边界。写回结果携带 `targetSymbols`，App 用 `symbolTagKeys` 与写回 tokens 的 canonical keys 比较，不一致时保留草稿并报错。
+- 影响：DOM 不再承担 Tag 元数据真相源；浏览器生成的根/块节点在进入 model 前被回收；服务端把 Tag 写坏时不再显示成功。同步删除 targetLineTokens/openTagProfile 的 legacy `data-token` JSON 回退。
+- 影响 P0：P0-02/P0-06。
+- 守卫：workspace-contract；`tests/test_new_editor_actions.js` targetSymbols；SMOKE E208。
 
 ### fix: 慢网确认保持 pending（待提交）
 
