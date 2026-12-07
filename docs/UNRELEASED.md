@@ -64,6 +64,7 @@
 | 待发版 | refactor | hit-insert 命中插入抽取（P0） | 待提交 | lead | E239 |
 | 待发版 | refactor | editor-insert 换行插入抽取（P0） | 待提交 | lead | E240 |
 | 待发版 | refactor | bridge comments 模块化导出（registry boundary） | 待提交 | lead | E241 |
+| 待发版 | refactor | bridge tag_identity registry 导出 | 待提交 | lead | E242 |
 
 ## 详细记录
 
@@ -326,6 +327,12 @@
 - 改了什么：`bridge/module-graph.json` 增加 `exports`；`bridge-inject` 的 factory 返回导出 API；`bridge.js` 的 comments 路径改为 `__serapiBridge.require`。
 - 影响：comments 成为第一个真正走 registry 边界的 bridge 模块；其余 37 个仍用 `window.__md*`。
 - 守卫：`tests/test_comments.js`、`test_bridge_bundle.js`（require API）、`test_bridge_registry.js`、host-contract。
+
+### refactor: bridge tag_identity registry 导出（待提交）
+
+- 改了什么：`tag_identity.js` 加入 `exports`；`bridge.js` 的 segment_view 依赖改用 registry require，保留测试回退。
+- 影响：Tag 写回身份查找走显式模块边界；其余 36 个仍用 `window.__md*`。
+- 守卫：`tests/test_tag_identity.js`、`test_bridge_bundle.js`、`test_newline_write_attrs.js`、host-contract。
 - 守卫：`test_editor_insert.js`（locked 换行拒绝）、workspace-contract。
 - 守卫：`test_hit_insert.js`、workspace-contract。
 - 守卫：`test_f9_insert.js`、workspace-contract。

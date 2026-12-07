@@ -121,6 +121,7 @@
     ]
   },
   "exports": {
-    "comments.js": "__mdComments"
+    "comments.js": "__mdComments",
+    "tag_identity.js": "__mdTagIdentity"
   }
 }
