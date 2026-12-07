@@ -158,10 +158,19 @@
 | 待发版 | refactor | workspace-contract 静态断言迁移 | 0bd926d | lead | E334（纯重构，115/115） |
 | 待发版 | refactor | workspace-contract preview/term 去静态化 | 62dee64 | lead | E335（纯重构，115/115） |
 | 待发版 | refactor | workspace-contract similar/settings 去静态化 | 9e0a441 | lead | E337（纯重构，115/115） |
+| 待发版 | refactor | splitter 几何行为测试替换源码断言 | a20d433 | lead | E338（纯重构，115/115） |
 | 待发版 | docs | 模块化 P0 检查点归档（待真机 E224） | 待提交 | lead | E336（离线 115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: splitter 行为测试替换源码断言（a20d433）
+
+- 改了什么：`test_workspace_splitter.js` 增加 init、ResizeObserver、pointer drag、pointerup 重测和几何回调断言；workspace-contract 删除 splitter 模块源码字符串条件，保留 app 侧接线断言。
+- 边界：仅测试守卫迁移，无运行时代码变化。
+- 守卫：`test_workspace_splitter.js`、workspace contract、10 contracts。
+- 真机：拖拽/分栏几何仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: workspace-contract similar/settings 去静态化（9e0a441）
 
