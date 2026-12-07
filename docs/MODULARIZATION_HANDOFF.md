@@ -3,11 +3,11 @@
 > 更新时间：2026-12-07  
 > `main`：`bdfd739`；工作分支：`refactor/workspace-modules`（基于 main + 8e3c0d8）
 > 对应分支：`refactor/workspace-modules`、`refactor/bridge-modules`  
-> 当前门禁：`check_arch PASS`；离线 `91/91`；Electron contracts `10/10`。
+> 当前门禁：`check_arch PASS`；离线 `92/92`；Electron contracts `10/10`。
 
 ## 一、结论先行
 
-- app.js 已完成一轮模块抽取，但**还不是最终模块化**：`12,055` 行，仍承担设置动作、jump/filter run、应用启动等。
+- app.js 已完成一轮模块抽取，但**还不是最终模块化**：`11,835` 行，仍承担设置动作、jump/filter run、应用启动等。
 - bridge 已完成 **registry** 和 7 个模块的显式导出，但**还不是 ESM/build-time bundle**：38 个脚本中仍有 31 个通过 `window.__md*` 交换。
 - P0 写回/确认/权限没有新增语义；相关插入路径已拆分，但必须真机复测。
 - 正式版仍未发布；`checkpoint/pre-modularization-2026-12-07` 是最近检查点。
@@ -43,6 +43,7 @@
 | local 33cf6c5 | `asset-capture`：捕获弹窗编辑/保存/刷新 |
 | local 89f9876 | `assets-panel`：历史/导入导出/列表详情/开关 |
 | local 984bc51 | `settings-word-limits`：字数限制/紧凑浮层 |
+| local 262fe73 | `font-settings`：字体设置/CSS token/脚本分段 |
 
 ### bridge
 
@@ -104,6 +105,7 @@ assets-core.js
 asset-capture.js
 assets-panel.js
 settings-word-limits.js
+font-settings.js
 tag-profile.js
 similar-patterns.js
 similar.js

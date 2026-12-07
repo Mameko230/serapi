@@ -80,8 +80,17 @@
 | 待发版 | refactor | personal asset capture 弹窗抽取 | 33cf6c5 | lead | E255（纯重构，89/89） |
 | 待发版 | refactor | personal assets panel 历史/导入导出/列表抽取 | 89f9876 | lead | E256（纯重构，90/90） |
 | 待发版 | refactor | settings 字数限制/紧凑浮层抽取 | 984bc51 | lead | E257（纯重构，91/91） |
+| 待发版 | refactor | font settings / script split 抽取 | 262fe73 | lead | E258（纯重构，92/92） |
 
 ## 详细记录
+
+### refactor: font settings / script split 抽取（262fe73）
+
+- 改了什么：字体设置存储、CSS token 应用、字体下拉同步、语言字体标题、拉丁/中日韩脚本分段移入 `electron/workspace/font-settings.js`；`app.js` 保留 init/apply/splitScriptRuns/fontScriptFallback 薄包装。
+- 边界：`serapi:fontSettings` schema、字体回退列表、CSS token 名与项目语言判断不变；`app.js` 12,055 → 11,835 行，scripts 38 → 39。
+- 守卫：`tests/test_font_settings.js`、workspace contract（字体/脚本分段断言迁到模块）、`test_filter_runtime`。
+- 真机：纯前端字体重构，无新增真机项。
+
 
 ### refactor: settings word limits 抽取（984bc51）
 
