@@ -87,6 +87,7 @@
 | F9 insert | 缺失 Tag/newline 跳过/caret | `test_f9_insert.js`、workspace graph | E238 |
 | Hit insert | TM/TB 命中插入分支 | `test_hit_insert.js`、workspace graph | E239 |
 | Line break | target 换行/行结构 | `test_editor_insert.js`、workspace graph | E240 |
+| Editor input | IME/locked/投影/失效 | `test_editor_input.js`、workspace graph | E244 |
 | Bridge registry exports | comments/tag_identity require API | `test_bridge_bundle.js`、test_comments、test_tag_identity | E241/E242 |
 | Modularization handoff | 当前状态/剩余步骤/恢复命令 | `test_governance.py`、check_arch | E243 |
 | Bridge bundle ADR | 三阶段 bundle/ESM 方案 | `test_governance.py`、check_arch | E224 |
