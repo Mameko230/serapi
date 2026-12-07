@@ -94,8 +94,17 @@
 | 待发版 | refactor | Tag rules editor 构建器/建议/保存抽取 | 6aafc41 | lead | E269（纯重构，97/97） |
 | 待发版 | build | 发布包仅带预构建 bridge bundle | 5c5976f | lead | E270（构建边界，97/97） |
 | 待发版 | refactor | similar 浮动面板几何/拖拽/持久化抽取 | 8b1f279 | lead | E271（纯重构，98/98） |
+| 待发版 | refactor | overlay 事件绑定抽取 | 102443b | lead | E272（纯重构，99/99） |
 
 ## 详细记录
+
+### refactor: overlay 事件绑定抽取（102443b）
+
+- 改了什么：关闭按钮图标、jump/Concordance/资产/Tag/确认/换文档/任务选择等浮层事件绑定移入 `electron/workspace/overlay-bindings.js`；`app.js` 保留 `initOverlays` 薄包装。
+- 边界：DOM id、事件行为、Escape/确认逻辑不变；`app.js` 11,076 → 10,985 行，scripts 44 → 45。
+- 守卫：`tests/test_overlay_bindings.js`、workspace contract（Ctrl+D/关闭图标断言迁到模块）、`test_filter_runtime`、45-script graph。
+- 真机：纯前端事件绑定重构，无新增真机项。
+
 
 ### refactor: similar 浮动面板抽取（8b1f279）
 
