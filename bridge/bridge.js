@@ -30,11 +30,12 @@
        注意：这里只描述结构，不读取/缓存任何原文、译文或项目数据。 */
     // 选择器规则包由 bridge.py 在启动时从 app/page_rules.json 注入。
     // 页面改版时可替换规则包，不必改 bridge.js。
-    var PAGE = window.__mdPageHelpers.PAGE;
-    function page() { return window.__mdPageHelpers.page(); }
-    function pageGridEl() { return window.__mdPageHelpers.pageGridEl(); }
-    function pageFilterInput(direction) { return window.__mdPageHelpers.pageFilterInput(direction); }
-    function pagePmList() { return window.__mdPageHelpers.pagePmList(); }
+    function newPageHelpersApi() { return (window.__serapiBridge && window.__serapiBridge.require('page_helpers.js')) || window.__mdPageHelpers; }
+    var PAGE = newPageHelpersApi().PAGE;
+    function page() { return newPageHelpersApi().page(); }
+    function pageGridEl() { return newPageHelpersApi().pageGridEl(); }
+    function pageFilterInput(direction) { return newPageHelpersApi().pageFilterInput(direction); }
+    function pagePmList() { return newPageHelpersApi().pagePmList(); }
 
     /* ---- 新版（React/MUI）虚拟网格：行与单元格结构 ----
        行容器 = .translation-row，外层 [role=row] 带 aria-rowindex（1 起），
@@ -352,7 +353,7 @@
        实测协议（rt_tmtb4）：Row 用 {id, guid} 最小对象即可；DocInstanceId = WebTrans.Core.docInstanceId；
        响应 {Success, Value:{Hits[]}}，Hit.Type 0=TM / 1=TB，信封必查 SessionExpired */
     function apiPost(svc, body) {
-      return window.__mdLegacyApi.post(svc, body);
+      var legacyApi = (window.__serapiBridge && window.__serapiBridge.require('legacy_api.js')) || window.__mdLegacyApi; return legacyApi.post(svc, body);
     }
 
     /* ---- Ctrl+E 添加术语：列表只读；Entry 由 memoQ 原生模块初始化，用户确认后才提交 ---- */

@@ -32,6 +32,11 @@ assert.strictEqual(rowStatus.fromMeta({ status: 'rejected' }, true), 'rejected')
 const tagIdentity = context.window.__serapiBridge.require('tag_identity.js');
 const detect = context.window.__serapiBridge.require('editor_detect.js');
 const rowFetch = context.window.__serapiBridge.require('row_fetch.js');
+const legacyApi = context.window.__serapiBridge.require('legacy_api.js');
+assert.strictEqual(typeof legacyApi.post, 'function');
+const pageHelpers = context.window.__serapiBridge.require('page_helpers.js');
+assert.strictEqual(typeof pageHelpers.page, 'function');
+assert.ok(pageHelpers.PAGE);
 assert.strictEqual(typeof rowFetch.fetchRow, 'function');
 assert.strictEqual(typeof detect.detectEditor, 'function');
 assert.strictEqual(typeof detect.fingerprintHash, 'function');

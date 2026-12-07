@@ -138,6 +138,8 @@
     "editor_state.js": "__mdState",
     "row_status.js": "__mdRowStatus",
     "editor_detect.js": "__mdDetect",
-    "row_fetch.js": "__mdRowFetch"
+    "row_fetch.js": "__mdRowFetch",
+    "legacy_api.js": "__mdLegacyApi",
+    "page_helpers.js": "__mdPageHelpers"
   }
 }
