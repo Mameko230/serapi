@@ -129,6 +129,7 @@
 | local aded19a | bridge `rows_api.js` 改为 ESM 源 |
 | local 4a3a8a8 | bridge `i18n.js` 改为 ESM 源（37/37 非入口完成） |
 | local 4f07be1 | bridge 入口改为 ESM 源（38/38） |
+| local 34e592f | 移除运行时 bridge 拼接，main 只读预构建 bundle |
 
 ## 三、当前文件与事实
 

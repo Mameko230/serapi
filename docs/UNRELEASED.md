@@ -151,9 +151,18 @@
 | 待发版 | refactor | bridge rows_api ESM 源 | aded19a | lead | E327（纯重构，115/115） |
 | 待发版 | refactor | bridge i18n ESM 源（非入口 37/37） | 4a3a8a8 | lead | E328（纯重构，115/115） |
 | 待发版 | refactor | bridge 入口 ESM 源（38/38） | 4f07be1 | lead | E329（纯重构，115/115） |
+| 待发版 | refactor | 移除运行时 bridge 拼接 | 34e592f | lead | E330（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: remove runtime bridge splice（34e592f）
+
+- 改了什么：`main.js` 只读取预构建 `bridge/bundle.js`，缺失时明确要求运行 `npm run build:bridge`；`jsLiteral` 移到 `bridge-esm.js`，main 不再 import `bridge-inject`/`buildBundle`。
+- 边界：注入内容、i18n 前缀、bridge-ready 和 `window.__md` API 不变；打包仍由 `prepare-app-build.cjs` 生成 bundle。
+- 守卫：`tests/test_bridge_build.js`（断言 main 不再调用 `buildBundle`）、`test_bridge_bundle.js`、10 contracts。
+- 真机：启动注入与 bridge-ready 仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: bridge entry ESM（4f07be1）
 
