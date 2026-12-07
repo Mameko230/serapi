@@ -75,6 +75,8 @@
   --editor-scrim-bottom: .28;
 }
 
+/* module: base/shell (owner: shared)
+   Tokens, reset and app chrome. Keep feature selectors out of this section. */
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body {
@@ -112,7 +114,7 @@ body.platform-win .app { padding-top: 48px; }
 body.platform-win.is-fullscreen .titlebar-drag { display: none; }
 body.platform-win.is-fullscreen .app { padding-top: 12px; }
 
-/* top bar */
+/* module: shell (owner: shared) — top bar */
 .topbar {
   position: relative; display: flex; align-items: center; gap: 16px; padding: 0 14px;
   border: 1px solid rgba(255,255,255,.74); border-radius: 17px;
@@ -294,7 +296,7 @@ body.dark.has-window-bg .editor { background: rgba(30, 34, 35, var(--editor-alph
 .eyebrow { color: var(--faint); font-size: 9px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
 .count { color: var(--muted); font-family: var(--font-ui); font-variant-numeric: tabular-nums; font-size: 11.5px; font-weight: 400; margin-left: 3px; }
 
-/* left segment list */
+/* module: filter/segments (owner: workspace-filter) — left segment list */
 .segments { display: flex; flex-direction: column; overflow: hidden; }
 .panel-head { display: flex; align-items: flex-start; justify-content: space-between; padding: 14px 14px 6px; }
 .panel-head h2, .rail-head h2 { margin: 2px 0 0; font-size: 16px; font-weight: 700; letter-spacing: -.2px; color: var(--ink); }
@@ -359,7 +361,7 @@ body.dark.has-window-bg .editor { background: rgba(30, 34, 35, var(--editor-alph
 .mini-progress { width: 80px; height: 3px; border-radius: 99px; background: var(--line-soft); overflow: hidden; }
 .mini-progress i { display: block; height: 100%; background: var(--jade); }
 
-/* center */
+/* module: target-editor (owner: workspace-editor) — center/editor */
 .center { min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .context { flex: 0 0 auto; padding: 9px 12px 8px; overflow: hidden; transition: opacity var(--motion-fast) var(--ease-out); max-height: 108px; }
 .context.collapsed { max-height: 42px; opacity: .72; }
@@ -622,7 +624,7 @@ body.dark .line-text:focus { background: rgba(255,255,255,.06); }
 .autosave { display: flex; align-items: center; gap: 5px; }
 .autosave i { width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
 
-/* right rail fixed skeleton */
+/* module: hits/detail/terms/qa (owner: workspace-hits, workspace-detail, workspace-tag) — right rail fixed skeleton */
 .rail {
   display: flex;
   flex-direction: column;
@@ -988,7 +990,7 @@ body.dark .welcome { background: rgba(18, 21, 21, .78); }
 body.dark .welcome-card { background: rgba(32, 36, 37, .94); border-color: rgba(255,255,255,.10); }
 
 
-/* settings */
+/* module: settings/update (owner: workspace-update) — settings */
 .settings { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center;
   /* Static scrim + vignette; no live backdrop-filter. */
   background: radial-gradient(120% 100% at 50% 45%,
@@ -1323,7 +1325,7 @@ body.dark { --jade: #8fd4c0; --jade-soft: rgba(143, 212, 192, .12); }
 .assets-detail .asset-note { color: var(--muted); font-size: 12px; }
 
 
-/* Overlay/menu polish: menu must escape the header stacking context. */
+/* module: update (owner: workspace-update) — overlay/menu polish */
 .topbar { z-index: 40; }
 .more-menu { z-index: 120; }
 .more-menu button { white-space: nowrap; }
@@ -1409,7 +1411,7 @@ body.workspace-empty .statusbar { opacity: .35; }
 
 .filter-bar { display: flex; align-items: center; gap: 6px; padding: 0 10px 7px; }
 .filter-info { margin-left: auto; color: var(--muted); font: 10px var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
-/* 过滤状态行常驻在分类按钮下方：分类按钮在过滤栏收起时仍可点，loading/命中数必须可见。 */
+/* module: filter (owner: workspace-filter) — filter bar/status */
 p.filter-info { margin: 0; padding: 0 11px 8px; white-space: normal; line-height: 1.5; }
 .filter-bar input[type="search"] {
   flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 8px;
@@ -1534,7 +1536,7 @@ body.dark .workspace-backdrop::after { background: rgba(15, 18, 18, var(--window
 .mini-filter.active .hit-filter-count { background: var(--jade-soft); color: var(--jade); }
 
 
-/* hit context menu */
+/* module: hits (owner: workspace-hits) — hit context menu */
 .hit-menu {
   position: fixed; z-index: 70; min-width: 132px; padding: 4px;
   border: 1px solid var(--line); border-radius: 9px; background: var(--panel);
@@ -1668,7 +1670,7 @@ body.dark .workspace-backdrop::after { background: rgba(15, 18, 18, var(--window
 body.dark .confirm { background: rgba(18, 21, 21, .74); }
 body.dark .confirm-card { background: #202425; border-color: rgba(255,255,255,.12); }
 
-/* TB terms highlighted in source and target without mutating editable DOM */
+/* module: tag/terms (owner: workspace-tag) — TB terms highlighted in source and target */
 ::highlight(serapi-term-src) {
   background-color: transparent;
   text-decoration: underline dotted color-mix(in srgb, var(--jade) 72%, transparent);

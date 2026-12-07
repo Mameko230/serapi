@@ -68,6 +68,7 @@
 - [ ] `docs/RELEASE_$ver.md` 含“更新摘要”，并同步到应用内更新弹窗
 - [ ] UI 字体全部走 `--font-ui`/`--font-brand`/`--font-mono`，没有硬编码字体族
 - [ ] 字体字号/字重默认走 UI token；只有与固定行高、控件高度或画布尺寸强绑定时才允许局部显式值，并注明原因
+- [ ] 改 `styles.css` 时只改对应 `/* module: ... */` 段；字号迁移先查 `docs/FONT_AUDIT.md`，不要机械替换 262 处裸字号
 - [ ] 术语增删改后同时失效前端 hits cache 与 Engine `invalidateHits`，禁止显示/插入旧 TM/TB
 - [ ] 不日内连发版本：每次发布 = CI + 文档 + 潜在热修的一整条 token 链，取消发布就是省钱
 
