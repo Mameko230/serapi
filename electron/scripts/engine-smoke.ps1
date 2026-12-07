@@ -94,14 +94,14 @@ $interesting = @($all | Where-Object {
 })
 
 Write-Host "electron: $version ($sha)"
-# start-electron.cmd runs dist\win-unpacked, which is a *frozen* copy: it does
-# not follow a newer Electron install. Print it so nobody debugs the wrong binary.
+# dist\win-unpacked is a *frozen* copy: it does not follow a newer Electron
+# install. Print it so nobody debugs the wrong binary.
 $packaged = Join-Path $root 'dist\win-unpacked\Serapi.exe'
 if (Test-Path $packaged) {
   $pv = 'unknown'
   try { $pv = (Get-Item $packaged).VersionInfo.ProductVersion } catch {}
   $mt = (Get-Item $packaged).LastWriteTime.ToString('yyyy-MM-dd HH:mm')
-  Write-Host "packaged dist: $pv (built $mt) - start-electron.cmd runs THIS one, not the dev tree"
+  Write-Host "packaged dist: $pv (built $mt) - launch Serapi.exe directly, not the dev tree"
 }
 if ($interesting.Count -gt 0) {
   Write-Host '--- captured (URLs redacted) ---'

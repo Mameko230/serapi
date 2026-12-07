@@ -32,11 +32,10 @@ requires it:
 npm start -- --no-sandbox
 ```
 
-On Windows the same thing is one double-click: run `启动最新源码.cmd` in the
-repository root. It calls `node_modules/electron/dist/electron.exe` directly, so
-it does not need Node/npm on PATH, and it prints the Electron version it is about
-to run (that is how you tell the dev tree apart from the frozen
-`dist\win-unpacked` copy that `start-electron.cmd` launches).
+On Windows, run the same command from the repository's `electron` directory:
+`npm start -- --no-sandbox`. For the packaged app, launch
+`electron\dist\win-unpacked\Serapi.exe --no-sandbox`; the legacy repository-root
+`.cmd` launchers were removed.
 
 ## Profile state and memoQ login 400
 
@@ -49,7 +48,7 @@ the page loads, the login POST fails, and nothing in the app code is wrong.
   unmarked profile — it clears **only** cookies, CacheStorage, service workers,
   HTTP cache and the JSON cookie snapshot. `localStorage` (theme, tag rules, TB
   prefs) is kept.
-- Manual escape hatch: Windows `重置登录环境.cmd`, macOS `bash reset-login.command`.
+- Manual escape hatch: Windows: close Serapi and remove the login state under `%LOCALAPPDATA%\Serapi`; macOS: `bash reset-login.command`.
 - Diagnosis without DevTools: `SERAPI_NET_LOG=<file>` writes method/status and,
   for 4xx/5xx, the response body. Hosts are masked, query strings and GUIDs are
   redacted. `SERAPI_ISOLATED_PROFILE=1` plus a separate `SERAPI_SESSION_DIR`
@@ -160,21 +159,13 @@ Logs must not include the server origin, project GUID or page content.
 
 ## Launch the packaged app
 
-On this machine use the launcher, not `Serapi.exe` directly:
+Launch the packaged app directly with:
 
 ```text
-repo\start-electron.cmd
+electron\dist\win-unpacked\Serapi.exe --no-sandbox
 ```
 
-or:
-
-```text
-repo\electron\dist\win-unpacked\run-serapi.cmd
-```
-
-If you unzip `electron\dist\Serapi-0.1.0-win.zip`, run `run-serapi.cmd` inside
-the extracted folder. `Serapi.exe` needs `--no-sandbox` on this Windows profile;
-the launcher supplies it and clears `ELECTRON_RUN_AS_NODE`.
+Clear `ELECTRON_RUN_AS_NODE` first. The legacy root `.cmd` launchers were removed.
 
 ## Build
 
