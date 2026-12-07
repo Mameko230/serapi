@@ -966,6 +966,10 @@ assert.ok(app.includes('bare root <div>') && app.includes('Number(row.dataset.li
   && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'segment_view.js'), 'utf8')
     .includes('memoQ renders the row as ".rxt"'),
   'empty-line Backspace preserves target line typography and F9 writes reuse canonical source symbols');
+assert.ok(app.includes('function repairTargetTagIdentities')
+  && app.includes('repairTargetTagIdentities(seg)')
+  && app.includes('toLines(seg.tgtRuns)'),
+  'target tags written as bare .rxt are repaired from source identity on render');
 assert.ok(app.includes('nextAfterReject') && app.includes('selectSegment(nextAfterReject.no, "auto-advance")'),
   'successful reject advances to the next visible segment');
 const overlayBlockStart = css.indexOf('.overlay {');

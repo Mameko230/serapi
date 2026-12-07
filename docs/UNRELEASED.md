@@ -12,7 +12,7 @@
 - 段列表移动时减少高亮二次绘制。
 - 慢网确认保持 pending，避免“确认未生效”与状态跳动。
 - F9 忽略行尾 caret-helper BR，并按可见 Tag 去重。
-- 空译文首行退格保持 target 字号/结构；F9 写回复用 canonical source Tag symbol。
+- 空译文首行退格保持 target 字号/结构；F9 写回复用 canonical source Tag symbol；已写坏的 `.rxt` 目标 Tag 按源 Tag 修复显示。
 
 ## 条目
 
@@ -26,6 +26,7 @@
 | 待发版 | fix | F9 忽略 caret-helper BR，并按可见 Tag 去重 | 待提交 | lead | E202 待验 |
 | 待发版 | fix | 空译文首行退格保持 target 字号/结构 | 待提交 | lead | E203 待验 |
 | 待发版 | fix | F9 写回复用 canonical source Tag symbol | 待提交 | lead | E204 待验 |
+| 待发版 | fix | 已坏的 `.rxt` 目标 Tag 用源 Tag 身份修复显示 | 待提交 | lead | E205 待验 |
 
 ## 详细记录
 
@@ -71,6 +72,12 @@
 - 影响：F9 插入后确认/写回，memoQ 仍显示 `${Playername}` 等源 Tag 身份，左栏不出现 `mq:rxt`、译文框不出现 `.rxt`。
 - 影响 P0：P0-06。
 - 守卫：`tests/test_newline_write_attrs.js`（hydrated F9 token）；workspace-contract；SMOKE E204。
+
+### fix: 已坏的 `.rxt` 目标 Tag 修复显示（待提交）
+
+- 改了什么：`renderEditor` 前调用 `repairTargetTagIdentities`；目标 Tag 缺 attributes/display 时，按 name+顺序配对源 Tag，补回 display、attrs、raw。支持 `tgtRuns` 为扁平 token 数组或分行数组。
+- 影响：已经写成 `.rxt`/`mq:rxt` 的旧行打开后显示源值；用户下一次保存/确认会按 canonical symbol 写回，不必手动删掉重插。
+- 守卫：workspace-contract；dev 冒烟：第4段目标 pills 由 `rxt` 恢复为 `${Playername}` / `(item#1)`；SMOKE E205。
 
 ### fix: 慢网确认保持 pending（待提交）
 

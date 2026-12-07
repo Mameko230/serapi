@@ -3806,9 +3806,74 @@ function renderVirtualEditor(seg) {
   if (preview) { preview.hidden = true; preview.innerHTML = ""; }
 }
 
+function repairTargetTagIdentities(seg) {
+  if (!seg || !Array.isArray(seg.tgtRuns)) return;
+  const toLines = (runs) => {
+    if (window.SerapiRuns && typeof window.SerapiRuns.toLines === "function") {
+      try { return window.SerapiRuns.toLines(runs || []); } catch (_) {}
+    }
+    return Array.isArray(runs) && Array.isArray(runs[0]) ? runs : [runs || []];
+  };
+  const srcTags = [];
+  for (const line of toLines(seg.srcRuns)) {
+    for (const run of (Array.isArray(line) ? line : [])) {
+      if (run && run.t === "tag" && run.token) srcTags.push(run.token);
+    }
+  }
+  if (!srcTags.length) return;
+  const displayOf = (token) => {
+    const attrs = token && token.attrs && typeof token.attrs === "object" ? token.attrs : {};
+    const raw = attrs.displayText || token.displayText || token.display || token.label || "";
+    let display = String(typeof raw === "object" ? (raw.text || "") : raw).trim();
+    display = display.replace(/^#\S+\s+/, "").trim();
+    if (!display) display = tagValueOf(token);
+    return display;
+  };
+  const used = new Set();
+  for (const line of toLines(seg.tgtRuns)) {
+    for (const run of (Array.isArray(line) ? line : [])) {
+      if (!run || run.t !== "tag" || !run.token) continue;
+      const token = run.token;
+      const attrs = token.attrs && typeof token.attrs === "object" ? token.attrs : {};
+      const name = String(token.name || attrs.name || "");
+      const display = displayOf(token);
+      const hasAttrs = Array.isArray(attrs.attributes) && attrs.attributes.length > 0;
+      if (hasAttrs && display && display !== name) continue;
+      const genericDisplay = !display || display === name || display === "rxt";
+      let match = -1;
+      for (let i = 0; i < srcTags.length; i += 1) {
+        if (used.has(i)) continue;
+        const candidate = srcTags[i];
+        if (String(candidate.name || (candidate.attrs && candidate.attrs.name) || "") !== name) continue;
+        const candidateDisplay = displayOf(candidate);
+        if (!genericDisplay && candidateDisplay && candidateDisplay !== display) continue;
+        match = i;
+        break;
+      }
+      if (match < 0) continue;
+      const source = srcTags[match];
+      used.add(match);
+      const sourceDisplay = displayOf(source) || display || name;
+      token.raw = source;
+      token.attrs = {
+        name: String(source.name || (source.attrs && source.attrs.name) || name),
+        type: String(source.tagType || (source.attrs && source.attrs.type) || "inline-closed"),
+        displayText: sourceDisplay,
+        attributes: Array.isArray(source.attrs && source.attrs.attributes)
+          ? source.attrs.attributes : (Array.isArray(source.attributes) ? source.attributes : []),
+      };
+      token.display = sourceDisplay;
+      token.displayText = sourceDisplay;
+      run.label = sourceDisplay;
+      run.name = token.attrs.name;
+    }
+  }
+}
+
 function renderEditor(seg) {
   if (!seg) return;
   if (seg._virtual || seg._loading) { renderVirtualEditor(seg); return; }
+  repairTargetTagIdentities(seg);
   const __perfT0 = PERF_ON ? performance.now() : 0;
   // Status/detail refreshes can re-render the same editable row while the
   // translator is arrowing through it. Capture a collapsed caret and restore

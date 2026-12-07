@@ -94,6 +94,7 @@
 | E202 F9 分行/重复 Tag | ◐ 忽略行尾 BR + name/display 去重；真机待验 |
 | E203 空译文退格字号 | ◐ 行首 preventDefault + target 字体 fallback；真机待验 |
 | E204 F9 写回 Tag identity | ◐ sourceTagFor name/display 回退 canonical symbol；真机待验 |
+| E205 已坏 .rxt 修复显示 | ✅ dev 第4段 pills 恢复为 `${Playername}` / `(item#1)`；写回待真机 |
 | E133 20%/0% 筛选与圆角 | ◐ 已加筛选 z-index、muted 按钮、编辑器 clip-path/squircle；待真机确认 |
 | E135 玻璃性能 | ◐ 已移除常驻/阅读层 backdrop-filter；待 0%/20% 光标实测 |
 | E136 TM/TB 详情展开 | ◐ 已加 max-height/滚动/展开按钮/底部留白；待真机确认 |

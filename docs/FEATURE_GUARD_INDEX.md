@@ -55,6 +55,7 @@
 | F9 分行/去重 | 行尾 caret-helper BR 不计 newline；已有同形 Tag 不重复插 | workspace-contract | E202 |
 | 空译文退格 | 首行行首不交给浏览器删行；target editor 字体 fallback | workspace-contract | E203 |
 | F9 写回 Tag | hydrated F9 token 按 name/display 复用 source symbol | `test_newline_write_attrs.js`；workspace-contract | E204 |
+| 已坏 Tag 修复 | 目标 display/attrs 缺失时按源 Tag name+顺序补回显示 | workspace-contract；dev 第4段 | E205 |
 | F9 光标 | 插入 Tag 后 caret 必须在新 Tag 后 | workspace-contract；fixture 冒烟 | E182 |
 | 更新限流/下载边界 | Atom 优先、API 回退、ETag/304 缓存、镜像只下载、无断点续传 | `electron/tests/workspace-contract.js` + UPDATE_POLICY | E163 |
 

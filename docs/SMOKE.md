@@ -939,6 +939,13 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 4. `punct-strong` 下也不恢复正常引号底色；
 5. 守卫：workspace-contract；结果记录 E185。
 
+## E205 已坏 `.rxt` 目标 Tag 修复（2026-12-07，dev 冒烟）
+
+1. 打开已被写坏的目标段，Tag pill 显示源值而不是 `rxt`/`mq:rxt`；
+2. 左栏段行目标 Tag 文案同步恢复；
+3. 下一次保存/确认写回 canonical source symbol；
+4. 守卫：workspace-contract；dev 实测第4段两枚 Tag 恢复 `${Playername}` / `(item#1)`。
+
 ## E204 F9 写回 canonical Tag（2026-12-07，待真机）
 
 1. 第 4 段用 F9 插入 `${Playername}` / `(item#1)` 后确认；
