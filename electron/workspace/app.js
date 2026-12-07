@@ -5428,6 +5428,12 @@ function mapHitTokensToSource(seg, tokens) {
     bySig.get(sig).push(tag);
   }
   const used = new Map();
+  const usedSource = new Set();
+  const displayOf = (token) => {
+    const attrs = token && token.attrs && typeof token.attrs === "object" ? token.attrs : {};
+    const raw = attrs.displayText || token.displayText || token.display || token.label || "";
+    return String(typeof raw === "object" ? (raw.text || "") : raw);
+  };
   const out = [];
   let dropped = 0;
   for (const token of tokens || []) {
@@ -5439,14 +5445,28 @@ function mapHitTokensToSource(seg, tokens) {
     if (token.t === "newline") { out.push({ t: "newline" }); continue; }
     if (token.t !== "tag") continue;
     const name = String(token.name || (token.attrs && token.attrs.name) || "");
-    const display = String(token.display || (token.attrs && token.attrs.displayText) || "");
+    const display = displayOf(token);
     if (isNewlineTag(name, display)) { out.push({ t: "newline" }); continue; }
     const sig = tagSignature(token);
     const candidates = bySig.get(sig) || [];
     const index = used.get(sig) || 0;
-    const sourceTag = candidates[index];
+    let sourceTag = candidates[index];
+    if (sourceTag) {
+      used.set(sig, index + 1);
+      usedSource.add(sourceTag);
+    } else {
+      // TM target symbols may omit the source attributes array. In that case
+      // the exact signature is intentionally different, but name+display still
+      // identifies the source tag unambiguously.
+      const label = hitTokenLabel(token);
+      sourceTag = pool.find((candidate) => (
+        !usedSource.has(candidate)
+        && String(candidate.name || "") === name
+        && displayOf(candidate) === label
+      ));
+      if (sourceTag) usedSource.add(sourceTag);
+    }
     if (!sourceTag) { dropped += 1; continue; }
-    used.set(sig, index + 1);
     out.push({ t: "tag", label: hitTokenLabel(token), name, token: sourceTag });
   }
   return { tokens: out, dropped };

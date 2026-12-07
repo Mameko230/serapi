@@ -82,6 +82,7 @@
 | E190 全屏 overlay | ◐ fixture resize 后 overlay left/width 跟随 target gap；真机待验 |
 | E191 TM 详情 Tag | ◐ fixture tag token 渲染出 pill；真机待验 |
 | E192 TM 刷新稳定 | ◐ fixture 选中第 2 条后 force 刷新仍选中，首节点复用；真机待验 |
+| E193 TM Tag 插入 | ◐ fixture/真实段映射 dropped=0，target Tag 保留；真机待验 |
 | E133 20%/0% 筛选与圆角 | ◐ 已加筛选 z-index、muted 按钮、编辑器 clip-path/squircle；待真机确认 |
 | E135 玻璃性能 | ◐ 已移除常驻/阅读层 backdrop-filter；待 0%/20% 光标实测 |
 | E136 TM/TB 详情展开 | ◐ 已加 max-height/滚动/展开按钮/底部留白；待真机确认 |

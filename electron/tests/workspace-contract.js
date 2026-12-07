@@ -595,6 +595,9 @@ assert.ok(app.includes('requestAnimationFrame(syncTargetEditorLayout)')
 assert.ok(app.includes('function hitIdentity') && app.includes('restoreSelectedHit(preserveSelectedKey)')
   && app.includes('function updateHitRows') && app.includes('lastHitsRenderSignature'),
   'TM hits preserve selection and reconcile rows without full repaint');
+assert.ok(app.includes('TM target symbols may omit')
+  && app.includes('!usedSource.has(candidate)'),
+  'TM insert maps tag-stripped target symbols back to source tags');
 assert.ok(app.includes('Programmatic/clipboard insertion must not depend')
   && app.includes('without any visual layer until the next render')
   && app.includes('schedulePunctuationView();'),

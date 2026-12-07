@@ -33,6 +33,7 @@
 | 待发版 | fix | 全屏/窗口切换重新同步 target overlay | 待提交 | lead | E190 待验 |
 | 待发版 | fix | TM 详情保留 Tag/换行样式 | 待提交 | lead | E191 待验 |
 | 待发版 | perf | TM 刷新保留选中并做行级差异更新 | 待提交 | lead | E192 待验 |
+| 待发版 | fix | TM 插入按 name+display 回映射被剥离的 Tag | 待提交 | lead | E193 待验 |
 
 ## 详细记录
 
