@@ -177,7 +177,7 @@
         __segmentView = window.__mdSegmentView.create({
           pagePmList: pagePmList, page: page, rowIdOf: newRowIdOf,
           rowIndexOf: newRowIndexOf, segmentEl: newSegmentEl,
-          docBase: newDocApiBase, headers: newApiHeaders, tagIdentity: window.__mdTagIdentity,
+          docBase: newDocApiBase, headers: newApiHeaders, tagIdentity: window.__serapiBridge ? window.__serapiBridge.require("tag_identity.js") : window.__mdTagIdentity,
         });
       }
       return __segmentView;
