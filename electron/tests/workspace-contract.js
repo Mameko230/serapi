@@ -26,7 +26,7 @@ const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
 const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
-const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8');
+const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -659,7 +659,7 @@ assert.ok(app.includes('concordanceHighlightHtml') && app.includes('ci-hit') && 
   && app.includes('cd-file') && !app.includes('匹配 <b>'), 'concordance prioritizes editor/time/project/TM file over match rate');
 assert.ok(html.includes('concordance-body') && html.includes('concordance-detail') && html.includes('concordanceDirection'), 'concordance uses the approved split results/detail layout');
 assert.ok(app.includes('concordanceTokenHtml') && app.includes('renderTagPill(run, tagRuleFor(run.token), pairInfo.get(tk), true)'), 'concordance tags reuse the editor tag rendering');
-assert.ok(app.includes('openAssetCapture();') && !app.includes('else lookupCurrentWord();'), 'Ctrl+D captures a personal asset instead of dictionary lookup');
+assert.ok((app + overlayBindings).includes('openAssetCapture();') && !(app + overlayBindings).includes('else lookupCurrentWord();'), 'Ctrl+D captures a personal asset instead of dictionary lookup');
 assert.ok(!termsAdd.includes('newTermApi') && !termsAdd.includes('termContextReq = function'), 'terms_add must not shadow the working term context API');
 assert.ok(app.includes('function loadMoreSegments') && app.includes('initSegmentScrollLoader'), 'segment list loads adjacent windows near scroll edges');
 assert.ok(app.includes('QUICK_TERM_MAP_KEY') && app.includes('quickTermProjectKey')
@@ -859,7 +859,7 @@ assert.ok(!html.includes('editorLimitSummary') && !css.includes('.editor-limit-s
 assert.ok(html.includes('id="welcomeBack"') && app.includes('function syncWelcomeBack')
   && app.includes('welcomeBack') && css.includes('.welcome-back'),
   'account page exposes a back action when a workspace is loaded');
-assert.ok(app.includes('viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/>')
+assert.ok((app + overlayBindings).includes('viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/>')
   && css.includes('.icon-close svg'), 'close buttons use a centred SVG cross');
 assert.ok(!html.includes('PyQt6') && !html.includes('Workspace prototype')
   && !html.includes('Web workspace · Electron') && !html.includes('设置写入本地 app.json'),

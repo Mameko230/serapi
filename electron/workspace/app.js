@@ -6539,143 +6539,52 @@ function resetTagRulesEditor() {
   if (controller) controller.reset();
 }
 
-function initCloseIcons() {
-  document.querySelectorAll(".overlay-head > .text-btn, .settings-head > .text-btn").forEach((button) => {
-    const id = String(button.id || "");
-    if (!/Close$/.test(id)) return;
-    button.classList.add("icon-close");
-    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
-    button.title = "关闭";
-    button.setAttribute("aria-label", "关闭");
+let overlayBindingsController = null;
+
+function getOverlayBindingsController() {
+  if (overlayBindingsController) return overlayBindingsController;
+  const factory = window.SerapiOverlayBindings;
+  if (!factory || typeof factory.create !== "function") return null;
+  overlayBindingsController = factory.create({
+    document,
+    concordanceState,
+    confirmDialog,
+    openConcordance,
+    openJumpDialog,
+    closeJumpDialog,
+    performJumpToSegment,
+    closeConcordance,
+    setConcordanceDirection,
+    runConcordance,
+    insertConcordance,
+    selectConcordance,
+    closeAssetsPanel,
+    openAssetCapture,
+    renderAssetsPanel,
+    exportAssets,
+    importAssetsFromFile,
+    closeTagRules,
+    saveTagRulesEditor,
+    resetTagRulesEditor,
+    closeTermEditor,
+    submitTermAdd,
+    addTagRuleFromBuilder,
+    deleteTagRule,
+    saveAssetCapture,
+    finishConfirm,
+    requestSwitchDocument,
+    closeSwitchDocDialog,
+    rememberSwitchDocChoice,
+    performSwitchDocument,
+    closeTaskPicker,
+    openNativeTaskList,
   });
+  return overlayBindingsController;
 }
 
 function initOverlays() {
-  initCloseIcons();
-  const command = document.querySelector("#commandBtn");
-  if (command) command.addEventListener("click", () => openConcordance());
-  document.querySelector("#jumpBtn")?.addEventListener("click", openJumpDialog);
-document.querySelector("#jumpClose")?.addEventListener("click", closeJumpDialog);
-document.querySelector("#jumpGo")?.addEventListener("click", () => performJumpToSegment());
-document.querySelector("#jumpInput")?.addEventListener("keydown", (event) => {
-  if (event.key === "Enter") { event.preventDefault(); performJumpToSegment(); }
-  if (event.key === "Escape") { event.preventDefault(); closeJumpDialog(); }
-});
-document.addEventListener("click", (event) => {
-  const popover = document.querySelector("#jumpPopover");
-  if (!popover || popover.hidden) return;
-  if (!event.target.closest("#jumpPopover") && !event.target.closest("#jumpBtn")) closeJumpDialog();
-});
-document.querySelector("#concordanceClose")?.addEventListener("click", closeConcordance);
-  document.querySelectorAll("#concordanceDirection button").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      setConcordanceDirection(btn.dataset.direction);
-      const input = document.querySelector("#concordanceQuery");
-      if (input && String(input.value || "").trim()) runConcordance();
-    });
-  });
-  document.querySelector("#concordanceRun")?.addEventListener("click", runConcordance);
-  document.querySelector("#concordanceInsert")?.addEventListener("click", () => insertConcordance(false));
-  document.querySelector("#concordanceInsertFragment")?.addEventListener("click", () => insertConcordance(true));
-  const input = document.querySelector("#concordanceQuery");
-  input?.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { e.preventDefault(); runConcordance(); }
-    if (e.key === "Escape") { e.preventDefault(); closeConcordance(); }
-  });
-  const list = document.querySelector("#concordanceList");
-  list?.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowDown") { e.preventDefault(); selectConcordance(concordanceState.selected + 1); }
-    if (e.key === "ArrowUp") { e.preventDefault(); selectConcordance(concordanceState.selected - 1); }
-    if (e.key === "Enter") { e.preventDefault(); insertConcordance(false); }
-  });
-  document.querySelector("#helpClose")?.addEventListener("click", () => { document.querySelector("#helpOverlay").hidden = true; });
-  document.querySelector("#assetCaptureClose")?.addEventListener("click", () => { document.querySelector("#assetCaptureOverlay").hidden = true; });
-  document.querySelector("#assetsPanelClose")?.addEventListener("click", closeAssetsPanel);
-  document.querySelector("#assetsAdd")?.addEventListener("click", () => { closeAssetsPanel(); openAssetCapture(); });
-  document.querySelector("#assetsSearch")?.addEventListener("input", renderAssetsPanel);
-  document.querySelector("#assetsExport")?.addEventListener("click", exportAssets);
-  document.querySelector("#assetsImport")?.addEventListener("click", () => document.querySelector("#assetsImportFile")?.click());
-  document.querySelector("#assetsImportFile")?.addEventListener("change", async (event) => {
-    const file = event.target && event.target.files && event.target.files[0];
-    if (event.target) event.target.value = "";
-    await importAssetsFromFile(file);
-  });
-  document.querySelector("#tagRulesClose")?.addEventListener("click", closeTagRules);
-  document.querySelector("#tagRulesSave")?.addEventListener("click", saveTagRulesEditor);
-  document.querySelector("#tagRulesReset")?.addEventListener("click", resetTagRulesEditor);
-  document.querySelector("#termClose")?.addEventListener("click", closeTermEditor);
-  document.querySelector("#termSubmit")?.addEventListener("click", submitTermAdd);
-  document.querySelector("#ruleAdd")?.addEventListener("click", addTagRuleFromBuilder);
-  document.querySelector("#ruleKind")?.addEventListener("change", () => {
-    const color = document.querySelector("#ruleColor");
-    if (color) color.style.display = document.querySelector("#ruleKind").value === "colorTags" ? "" : "none";
-  });
-  document.querySelector("#tagRuleList")?.addEventListener("click", (event) => {
-    const btn = event.target && event.target.closest ? event.target.closest("[data-rule-delete]") : null;
-    if (!btn) return;
-    const parts = String(btn.dataset.ruleDelete || "").split(":");
-    deleteTagRule(parts[0], Number(parts[1]));
-  });
-  document.querySelector("#assetCaptureSave")?.addEventListener("click", saveAssetCapture);
-  document.querySelector("#confirmCancel")?.addEventListener("click", () => finishConfirm(false));
-  document.querySelector("#confirmOk")?.addEventListener("click", () => finishConfirm(true));
-  document.querySelector("#confirmOverlay")?.addEventListener("click", (event) => {
-    if (event.target === event.currentTarget) finishConfirm(false);
-  });
-  document.querySelector("#switchDocBtn")?.addEventListener("click", requestSwitchDocument);
-  document.querySelector("#switchDocCancel")?.addEventListener("click", closeSwitchDocDialog);
-  document.querySelector("#switchDocSave")?.addEventListener("click", () => {
-    if (document.querySelector("#switchDocRemember")?.checked) rememberSwitchDocChoice("save");
-    closeSwitchDocDialog();
-    performSwitchDocument("save");
-  });
-  document.querySelector("#switchDocDiscard")?.addEventListener("click", () => {
-    if (document.querySelector("#switchDocRemember")?.checked) rememberSwitchDocChoice("discard");
-    closeSwitchDocDialog();
-    performSwitchDocument("discard");
-  });
-  document.querySelector("#switchDocOverlay")?.addEventListener("click", (event) => {
-    if (event.target === event.currentTarget) closeSwitchDocDialog();
-  });
-  document.querySelector("#taskPickerClose")?.addEventListener("click", closeTaskPicker);
-  document.querySelector("#taskPickerNative")?.addEventListener("click", openNativeTaskList);
-  document.querySelector("#taskPickerOverlay")?.addEventListener("click", (event) => {
-    if (event.target === event.currentTarget) closeTaskPicker();
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !document.querySelector("#taskPickerOverlay")?.hidden) {
-      event.preventDefault();
-      closeTaskPicker();
-    }
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !document.querySelector("#switchDocOverlay")?.hidden) {
-      event.preventDefault();
-      closeSwitchDocDialog();
-    }
-  });
-  document.querySelectorAll("#concordanceOverlay, #helpOverlay, #assetCaptureOverlay, #assetsPanelOverlay, #tagRulesOverlay, #termOverlay").forEach((overlay) => {
-    overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.hidden = true; });
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && confirmDialog.hasPending()) { e.preventDefault(); finishConfirm(false); return; }
-    if (e.key === "Escape") {
-      closeConcordance();
-      const help = document.querySelector("#helpOverlay");
-      if (help) help.hidden = true;
-      const assets = document.querySelector("#assetCaptureOverlay");
-      if (assets) assets.hidden = true;
-      closeTagRules();
-      closeAssetsPanel();
-      closeTermEditor();
-    }
-    if (!e.ctrlKey && !e.metaKey && e.key === "?" &&
-        !(document.activeElement && document.activeElement.closest && document.activeElement.closest("input, textarea, [contenteditable=true]"))) {
-      e.preventDefault();
-      const help = document.querySelector("#helpOverlay");
-      if (help) help.hidden = false;
-    }
-  });
+  const controller = getOverlayBindingsController();
+  if (controller) controller.init();
 }
 
 let dictSelectionBound = false;
