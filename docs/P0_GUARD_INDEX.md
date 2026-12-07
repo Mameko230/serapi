@@ -12,7 +12,7 @@
 | 编号 | P0 不变量 | 离线守卫 | 运行时/真机 | 状态 |
 |---|---|---|---|---|
 | P0-01 | 不写错行：写回只能落到当前选中段的 rowId | `tests/test_direct_write.js`；`electron/tests/workspace-contract.js` 的 direct row PUT 断言 | SMOKE E65、E68；写后服务器回读 rowId | 🧪 |
-| P0-02 | 不假保存：服务器未确认就不能显示成功 | `tests/test_direct_write.js`；`tests/test_row_statuses_api.js`；workspace contract 状态只读刷新断言 | 写后重新读取目标行内容；失败保留草稿 | 🧪 |
+| P0-02 | 不假保存：服务器未确认就不能显示成功 | `tests/test_direct_write.js`；`tests/test_row_statuses_api.js`；workspace contract 状态只读刷新断言 + 慢网确认 pending | 写后重新读取目标行内容；失败保留草稿 | 🧪 |
 | P0-03 | 不丢译文：切段/滚动/刷新/重启后已保存内容仍在 | `tests/test_save_flow.py`；`tests/test_segment_sync.py`；SMOKE E55/E65 | 真实长文档保存后刷新/切文档回读 | 🧪 |
 | P0-04 | 确认不错行：写回和确认使用同一 rowId | `tests/test_row_actions.py`；`electron/tests/workspace-contract.js`；row_ops 接受并校验显式 rowId | SMOKE E68/E87；确认后服务器状态回读 | 🧪 |
 | P0-05 | 不无意改状态：无编辑时已确认行保持已确认 | `tests/test_row_status.py`；`tests/test_status_bridge.js`；`tests/test_row_statuses_api.js`；workspace contract 无修改不写回 + 不永久 pin + rowIds/双源校验断言；`tests/test_similar.js`（相似句只进本地草稿，不自动保存） | SMOKE E57/E71/E80/E88；自动跳转/Engine 直接编辑后检查状态 | 🧪 |
@@ -23,10 +23,10 @@
 
 ## 写回回执与文档隔离（2026-12-06，已实现待真机）
 
-- P0-01/04：写回和确认捕获相同 rowId 和 Engine 页面；异步确认按请求号匹配，同号跨文档不得影响当前编辑。`tests/test_workspace_write_receipts.js`、`tests/test_new_editor_actions.js`；E199/E201。
-- P0-02/05/09：pending 不是确认成功；HTTP 拒绝和缺回执不报成功；新编辑不被回执重绘或清草稿；无修改不 PUT。相同运行时守卫；E199/E201。
-- P0-03/08/09：草稿槽按服务器、项目、文档和行隔离；复用行窗口仍需核对当前 Engine 页，遗留槽不猜不删，测试只用合成资料。`tests/test_workspace_write_receipts.js`；E200。
-- P0-07：写回和纯文本补确认仍走 WritePolicy；禁止跨页发送，真实只读、锁定、跟踪修改待 E199/E201。
+- P0-01/04：写回和确认捕获相同 rowId 和 Engine 页面；异步确认按请求号匹配，同号跨文档不得影响当前编辑。`tests/test_workspace_write_receipts.js`、`tests/test_new_editor_actions.js`；E203/E205。
+- P0-02/05/09：pending 不是确认成功；HTTP 拒绝和缺回执不报成功；新编辑不被回执重绘或清草稿；无修改不 PUT。相同运行时守卫；E203/E205。
+- P0-03/08/09：草稿槽按服务器、项目、文档和行隔离；复用行窗口仍需核对当前 Engine 页，遗留槽不猜不删，测试只用合成资料。`tests/test_workspace_write_receipts.js`；E204。
+- P0-07：写回和纯文本补确认仍走 WritePolicy；禁止跨页发送，真实只读、锁定、跟踪修改待 E203/E205。
 
 ## Tag 原子选区补充（2026-12-04，已实现待真机）
 

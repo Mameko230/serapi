@@ -5,6 +5,7 @@ const vm = require('node:vm');
 const { test } = require('node:test');
 
 const app = fs.readFileSync(path.join(__dirname, '../electron/workspace/app.js'), 'utf8');
+const rowOps = fs.readFileSync(path.join(__dirname, '../bridge/row_ops.js'), 'utf8');
 const fixture = {
   synthetic: true,
   origin: 'https://example.test',
@@ -387,6 +388,84 @@ test('HTTP acceptance advances without success; only a correlated result marks t
   assert.equal(second._dirty, true);
 });
 
+test('slow confirmation waits for two matching reads or reports an unknown result without resending', async () => {
+  for (const verified of [true, false]) {
+    const workspace = harness();
+    const segment = row('0', fixture.sourceA, 'stored');
+    workspace.open('doc-a', [segment]);
+    const timers = [];
+    const receipts = [];
+    let submitted = 0;
+    let reads = 0;
+    let elapsed = 0;
+    const bridge = vm.createContext({
+      window: {},
+      setTimeout(callback, delay) { timers.push({ callback, delay }); },
+    });
+    vm.runInContext(rowOps, bridge);
+    const api = bridge.window.__mdRowOps.create({
+      detect: () => 'new',
+      docBase: () => fixture.origin + '/api/docs/doc-a',
+      headers: () => ({}),
+      batchRowActions: true,
+      rowStatus: () => 'reviewer1',
+      refreshRow() {},
+      push(type, data) {
+        receipts.push({ type, data });
+        workspace.event(type, data);
+      },
+      async fetch(url, options) {
+        assert.deepEqual(JSON.parse(options.body).rowIds, [0]);
+        if (url.endsWith('/rows/confirm')) {
+          submitted += 1;
+          return { status: 200, json: async () => ({ jobId: 'synthetic-slow-job' }) };
+        }
+        assert.ok(url.endsWith('/rows'));
+        reads += 1;
+        if (reads === 13) return { status: 503 };
+        const status = verified && reads >= 25 ? 'reviewer1Confirmed' : 'partiallyEdited';
+        return { status: 200, json: async () => [{ id: reads === 25 ? 1 : 0, meta: { status } }] };
+      },
+    });
+    workspace.host.confirm = async (args) => ({ ok: true, value: api.api_confirmSegment(...args) });
+    const confirming = workspace.save(true);
+    await drain();
+    assert.equal(receipts[0]?.type, 'row-action-accepted');
+    while (timers.length && reads < 40) {
+      const timer = timers.shift();
+      elapsed += timer.delay;
+      timer.callback();
+      await drain();
+      if (reads < (verified ? 27 : 30)) {
+        assert.equal(receipts.length, 1);
+        assert.equal(segment.status, 'edited');
+      }
+    }
+    const receipt = receipts[1];
+    assert.equal(receipt?.type, 'row-action-result');
+    assert.equal(receipt.data.requestId, receipts[0].data.requestId);
+    assert.equal(receipt.data.rowId, '0');
+    assert.equal(receipt.data.ok, verified);
+    assert.equal(reads, verified ? 27 : 30);
+    assert.ok(elapsed > 12000 && elapsed < workspace.run('CONFIRM_RECEIPT_TIMEOUT_MS'));
+    await confirming;
+    if (verified) {
+      assert.equal(segment.status, 'reviewer1');
+      assert.match(workspace.run('$("#statusNote").textContent'), /已确认/);
+    } else {
+      assert.equal(receipt.data.pending, true);
+      assert.equal(segment.status, 'edited');
+      assert.match(workspace.run('$("#statusNote").textContent'), /确认结果未知.*确认处理中/);
+      workspace.fireTimers(600);
+      await drain();
+      assert.ok(!workspace.notices.some((notice) => /已确认|确认未生效/.test(notice)));
+    }
+    assert.equal(submitted, 1);
+    assert.equal(workspace.calls.filter((call) => call.method === 'confirmSegment').length, 1);
+    assert.ok(!workspace.calls.some((call) => call.method === 'writeSegment'));
+  }
+});
+
 test('confirmation receipt may arrive before IPC ack and never clears a newer draft', async () => {
   const workspace = harness();
   const seg = row('0', fixture.sourceA);
@@ -423,7 +502,7 @@ test('lost receipt times out; late older and mismatched-row results cannot settl
   const first = workspace.save(true);
   await drain();
   const firstId = workspace.calls.find((call) => call.method === 'confirmSegment').args[2];
-  workspace.fireTimers(12000);
+  workspace.fireTimers(30000);
   await first;
   assert.equal(seg.status, 'edited');
   assert.match(workspace.run('$("#statusNote").textContent'), /未提交译文写回.*确认结果未知/);

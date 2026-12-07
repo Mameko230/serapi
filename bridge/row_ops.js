@@ -91,6 +91,11 @@
         function isConfirmedStatus(st) {
           return /^(confirmed|manuallyConfirmed|trConfirmed|translated|translatedConfirmed|reviewer1Confirmed|reviewer2Confirmed|proofread|reviewed)$/i.test(st);
         }
+        function retryPoll() {
+          if (tries >= 30) return false;
+          setTimeout(poll, tries < 8 ? 300 : 600);
+          return true;
+        }
         function poll() {
           tries += 1;
           var h2 = deps.headers();
@@ -108,12 +113,12 @@
               confirmedSeen = false;
               // 不能把刚发确认前的 edited/partiallyEdited 当成成功；
               // 继续等原生 job 把状态推进到 confirmed/proofread。
-              if (tries < 12) { setTimeout(poll, 400); return; }
+              if (retryPoll()) return;
               report('row-action-result', {
-                ok: false,
-                status: st, err: '确认未生效（服务器状态: ' + (st || '未知') + '）',
+                ok: false, pending: true, status: st,
+                err: '确认处理中（服务器状态: ' + (st || '未知') + '）',
               });
-                            return;
+              return;
             }
             if (!confirmedSeen) {
               // 连续两次读到确认态：防止第一次读到旧缓存/中间态，关闭后重新打开又回到 edited。
@@ -133,9 +138,9 @@
             });
           }).catch(function (e) {
             confirmedSeen = false;
-            if (tries < 12) { setTimeout(poll, 400); return; }
+            if (retryPoll()) return;
             report('row-action-result', {
-              ok: false,
+              ok: false, unknown: true,
               err: String(e.message || e).slice(0, 200),
             });
           });

@@ -98,9 +98,10 @@ function scheduleAmbientWork(seg, index, delay) {
     renderContext();
     renderQA();
     renderSegmentInfoExtras();
-    // renderEditor/renderHits own the shared term-highlight schedule; never do
-    // an immediate second scan from ambient work.
-    schedulePunctuationView();
+    // renderEditor/renderHits own the shared punctuation/term schedule. Ambient
+    // work must never start a second punctuation scan after the first paint:
+    // that is the extra pass that made segment-list navigation look like
+    // highlight jitter.
     if (PERF_ON) perfAdd("ambientWork", performance.now() - t0, { rows: segments.length });
   };
   const start = () => {
@@ -1346,7 +1347,20 @@ async function loadVirtualBlockNow(rowNo, background) {
         virtualBlockStale.delete(key);
       }
     }
-    renderSegmentList();
+    // Hover prefetch often loads blocks outside the visible window. Rebuilding
+    // the whole list then replaces current/hover rows and makes their highlight
+    // flicker. Only repaint when the loaded block intersects rendered rows;
+    // otherwise keep the DOM and let the next scroll/window change render it.
+    let intersectsRendered = !list;
+    if (list) {
+      const blockFirst = blockStart + 1;
+      const blockLast = blockStart + VIRTUAL_BLOCK_SIZE;
+      for (const node of list.querySelectorAll(".seg")) {
+        const no = Number(node.dataset.no) || 0;
+        if (no >= blockFirst && no <= blockLast) { intersectsRendered = true; break; }
+      }
+    }
+    if (intersectsRendered) renderSegmentList();
     if (list) list.scrollTop = top;
     // Do not re-render a normal editor during background block loads: it would
     // steal the caret. Resolve only an editor that is currently showing the
@@ -2659,15 +2673,36 @@ function targetLineTokens(lineEl) {
     if (node.classList && node.classList.contains("tag-pill")) {
       try {
         const token = JSON.parse(node.getAttribute("data-token") || "{}");
-        if (token && token.t === "tag") tokens.push(token);
+        if (token && token.t === "tag") {
+          // Older/partially hydrated pills may serialize no display text while
+          // still rendering the real label. Keep that visible identity for F9's
+          // name+display fallback instead of treating the Tag as missing.
+          const attrs = token.attrs && typeof token.attrs === "object" ? token.attrs : {};
+          if (!token.display && !token.displayText && !token.label
+              && !(attrs.displayText || attrs.display)) {
+            token.label = String(node.getAttribute("data-label") || node.textContent || "").trim();
+          }
+          tokens.push(token);
+        }
       } catch (_) {}
       return;
     }
     for (const child of node.childNodes) walk(child);
   };
   if (lineEl) {
-    for (const child of lineEl.childNodes) walk(child);
-    // Browsers may append a trailing <br>; it is only a caret helper.
+    const meaningful = Array.from(lineEl.childNodes).filter((node) => (
+      node.nodeType === 1 || (node.nodeType === 3 && String(node.nodeValue || "").trim())
+    ));
+    // Chrome appends an empty trailing <br> to a contenteditable line. It is a
+    // caret helper, not a translatable newline: counting it here survives into
+    // draft tokens and recreates a phantom third line after switching segments.
+    const trailingCaretBr = meaningful.length
+      && meaningful[meaningful.length - 1].tagName === "BR"
+      ? meaningful[meaningful.length - 1] : null;
+    for (const child of lineEl.childNodes) {
+      if (child === trailingCaretBr) continue;
+      walk(child);
+    }
   }
   return tokens;
 }
@@ -2721,7 +2756,20 @@ function tagSignature(token) {
   });
 }
 
-async function insertNextTag() {
+async function tagVisualKey(token) {
+  if (!token) return "";
+  const attrs = token.attrs && typeof token.attrs === "object" ? token.attrs : {};
+  const name = String(token.name || attrs.name || "");
+  const raw = token.display || attrs.displayText || token.label || "";
+  let display = String(typeof raw === "object" ? (raw.text || "") : raw).trim();
+  // data-label is the rendered pill text and may carry the "#1 " prefix while
+  // the source token's display/value has only the value. Compare the value.
+  display = display.replace(/^#\S+\s+/, "").trim();
+  if (!display) display = tagValueOf(token);
+  return name + "\u0000" + display;
+}
+
+function insertNextTag() {
   const host = window.serapiHost;
   const seg = segments[state.current];
   if (!host || !seg) return;
@@ -2730,9 +2778,12 @@ async function insertNextTag() {
   for (const line of runsFor(seg, "src")) for (const run of line) if (run.t === "tag" && run.token) sourceTags.push(run.token);
   const targetTags = buildTargetTokensFromDom().filter((token) => token.t === "tag");
   const have = {};
+  const haveVisual = {};
   for (const token of targetTags) {
     const sig = tagSignature(token);
     have[sig] = (have[sig] || 0) + 1;
+    const visual = tagVisualKey(token);
+    haveVisual[visual] = (haveVisual[visual] || 0) + 1;
   }
   let missing = null;
   let remaining = 0;
@@ -2742,7 +2793,16 @@ async function insertNextTag() {
     const tokenDisplay = String(token.display && token.display.text || token.display
       || (token.attrs && token.attrs.displayText) || "");
     if (sig === "newline:mq:ch" || isNewlineTag(tokenName, tokenDisplay)) continue;
-    if (have[sig] > 0) { have[sig] -= 1; continue; }
+    const visual = tagVisualKey(token);
+    if (have[sig] > 0) {
+      have[sig] -= 1;
+      if (haveVisual[visual] > 0) haveVisual[visual] -= 1;
+      continue;
+    }
+    // A TM/old write can strip attrs while keeping the same visible Tag. Do not
+    // insert a duplicate #1 just because its exact signature lost attributes;
+    // F9 is visual/identity matching first, writeback hydration handles attrs.
+    if (haveVisual[visual] > 0) { haveVisual[visual] -= 1; continue; }
     if (!missing) missing = token;
     remaining += 1;
   }
@@ -2867,10 +2927,10 @@ function normalizeTargetEditorRoot() {
   }
 }
 
-function syncTargetEditorLayout() {
+function syncTargetEditorGeometry() {
   const pane = document.querySelector("#codePane");
   const editor = document.querySelector("#codePane .b-target-editor");
-  if (!pane || !editor) return;
+  if (!pane || !editor) return null;
   normalizeTargetEditorRoot();
   const gaps = Array.from(pane.querySelectorAll(".target-gap[data-target-gap]"));
   const rows = Array.from(pane.querySelectorAll(".code-row"));
@@ -2878,7 +2938,7 @@ function syncTargetEditorLayout() {
   if (!gaps.length || !lines.length) {
     const numberStack = pane.querySelector(".b-target-line-numbers");
     if (numberStack) numberStack.replaceChildren();
-    return;
+    return null;
   }
   const paneRect = pane.getBoundingClientRect();
   const first = gaps[0].getBoundingClientRect();
@@ -2892,6 +2952,15 @@ function syncTargetEditorLayout() {
     numberStack.style.left = `${Math.round(numberRect.left - paneRect.left + pane.scrollLeft)}px`;
     numberStack.style.top = `${Math.round(first.top - paneRect.top + pane.scrollTop)}px`;
     numberStack.style.width = `${Math.round(numberRect.width)}px`;
+  }
+  return { pane, editor, gaps, rows, lines, numberStack, first };
+}
+
+function syncTargetEditorLayout() {
+  const layout = syncTargetEditorGeometry();
+  if (!layout) return;
+  const { pane, editor, lines, rows, numberStack, first } = layout;
+  if (numberStack) {
     // Rebuild from the live line blocks. Native edits can add/remove target
     // rows without a full renderEditor, and stale numbers are worse than none.
     numberStack.innerHTML = lines.map((line, index) => (
@@ -7314,7 +7383,7 @@ const rowWrites = new Map();
 const confirmRequests = new Map();
 const confirmRequestScope = Math.random().toString(36).slice(2);
 let confirmRequestSeq = 0;
-const CONFIRM_RECEIPT_TIMEOUT_MS = 12000;
+const CONFIRM_RECEIPT_TIMEOUT_MS = 30000;
 
 function rowWriteKey(seg, url = currentDocumentUrl) {
   return JSON.stringify([documentIdentity(url) || url, String(seg.key)]);
@@ -7402,8 +7471,12 @@ function handleConfirmReceipt(event) {
     return;
   }
   const status = normalizeStatus(data.mappedStatus || data.status);
-  if (data.ok && statusRank(status) >= statusRank("confirmed")) request.settle({ ok: true, status });
-  else request.settle({ unknown: !!data.unknown, err: data.err || "服务端未证实确认状态" });
+  if (data.ok && !data.pending && statusRank(status) >= statusRank("confirmed")) {
+    request.settle({ ok: true, status });
+  } else {
+    request.settle({ unknown: !!(data.unknown || data.pending),
+      err: data.err || (data.pending ? "确认处理中" : "服务端未证实确认状态") });
+  }
 }
 
 function applyConfirmedRow(operation, status) {
@@ -9477,7 +9550,13 @@ async function loadSegmentDetail(index) {
   seg._detailLoaded = true;
   seg._detailLoading = true;
   seg._detailUnavailable = false;
-  if (segments[state.current] === seg) renderEditor(seg);
+  // selectSegment/refresh already painted this row before requesting detail.
+  // Replacing the editor DOM here only to paint the same provisional content
+  // creates a second highlight range set (and a visible jitter) for no data
+  // change. Only render when the editor is not showing this row's body yet.
+  const alreadyPainted = segments[state.current] === seg
+    && !!document.querySelector("#codePane .b-target-editor");
+  if (segments[state.current] === seg && !alreadyPainted) renderEditor(seg);
   const editSeqAtRead = Number(seg._localEditSeq) || 0;
   if (workspaceSource === "engine-listRows") {
     qaIssues = [];
@@ -10767,7 +10846,14 @@ function applySplit(value) {
     body.style.setProperty("--src-fr", split.value + "fr");
     body.style.setProperty("--tgt-fr", (100 - split.value) + "fr");
   }
-  requestAnimationFrame(updateSplitHandle);
+  requestAnimationFrame(() => {
+    updateSplitHandle();
+    // During a drag, geometry-only updates keep up with the pointer; the full
+    // number/height rebuild waits for pointerup or a keyboard/double-click.
+    if (!document.querySelector("#colResizer")?.classList.contains("dragging")) {
+      syncTargetEditorLayout();
+    }
+  });
 }
 function updateSplitHandle() {
   const handle = document.querySelector("#colResizer");
@@ -10781,6 +10867,10 @@ function updateSplitHandle() {
   const source = first.querySelector(".source-text");
   if (!source) return;
   handle.style.left = (source.getBoundingClientRect().right - bodyRect.left + 8) + "px";
+  // The target editor is an absolute overlay measured from .target-gap. A
+  // splitter drag changes that gap immediately, so geometry must be re-measured
+  // in the same frame or it stays at the previous column.
+  syncTargetEditorGeometry();
   schedulePunctuationView();
 }
 function initSplitter() {
@@ -10811,6 +10901,8 @@ function initSplitter() {
     try { localStorage.setItem("serapi:split", String(Math.round(split.value))); } catch (_) {}
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", stop);
+    // Rebuild row heights/numbers once at the end, not on every pointer frame.
+    syncTargetEditorLayout();
   };
   handle.addEventListener("pointerdown", (e) => {
     dragging = true;

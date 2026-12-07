@@ -8,6 +8,10 @@
 
 - 切换文档：任务/行窗口缓存、bridge-ready 事件、preloaded 透传、两阶段渲染。
 - 设置文案：TM 插入方式（TB 始终光标/选区插入）。
+- 分界线拖动同步 target overlay。
+- 段列表移动时减少高亮二次绘制。
+- 慢网确认保持 pending，避免“确认未生效”与状态跳动。
+- F9 忽略行尾 caret-helper BR，并按可见 Tag 去重。
 - 晚到的保存回执不覆盖下一版译文；草稿按服务器和文档隔离；确认受理不再显示为已确认。
 
 ## 条目
@@ -16,9 +20,13 @@
 |---|---|---|---|---|---|
 | 待发版 | perf | 切换文档缓存/事件驱动/两阶段渲染 | 待提交 | lead | E197 待验 |
 | 待发版 | fix | 设置改为“TM 插入方式”，明确 TB 始终光标插入 | 待提交 | lead | E198 待验 |
-| 待发版 | fix | 保存回执按编辑版本结算 | #22 | Serapi | E199 待验 |
-| 待发版 | fix | 本机草稿按文档隔离 | #22 | Serapi | E200 待验 |
-| 待发版 | fix | 收到可信确认结果才报成功 | #22 | Serapi | E201 待验 |
+| 待发版 | fix | 拖动分界线同步 target overlay | 待提交 | lead | E199 待验 |
+| 待发版 | fix | 段列表移动时减少高亮二次绘制 | 待提交 | lead | E200 待验 |
+| 待发版 | fix | 慢网确认保持 pending，避免确认未生效/状态跳动 | 待提交 | lead | E201 待验 |
+| 待发版 | fix | F9 忽略 caret-helper BR，并按可见 Tag 去重 | 待提交 | lead | E202 待验 |
+| 待发版 | fix | 保存回执按编辑版本结算 | #22 | Serapi | E203 待验 |
+| 待发版 | fix | 本机草稿按文档隔离 | #22 | Serapi | E204 待验 |
+| 待发版 | fix | 收到可信确认结果才报成功 | #22 | Serapi | E205 待验 |
 
 ## 详细记录
 
@@ -33,12 +41,38 @@
 - 改了什么：设置标题从“TM / TB 插入方式”改为“TM 插入方式”；说明明确 TB 始终在光标处插入、有选区覆盖选区；TM 才读取整句/覆盖整段模式。
 - 守卫：workspace-contract；SMOKE E198。
 
+### fix: 拖动分界线同步 target overlay（待提交）
+
+- 改了什么：`updateSplitHandle` 在更新分界线后调用几何同步，拖动中只更新 target overlay 的 left/top/width，pointerup 再重建行高/行号；双击/方向键调整分栏时走完整 `syncTargetEditorLayout()`。
+- 影响：分界线移动时译文列跟随，不再停在旧 left/width。
+- 守卫：workspace-contract（splitter drag re-measures）；SMOKE E199。
+
+### fix: 段列表移动时减少高亮二次绘制（待提交）
+
+- 改了什么：ambient work 不再额外调用 `schedulePunctuationView`；`loadSegmentDetail` 已渲染当前正文时不重复 `renderEditor`；虚拟块 hover 预取只在加载块与可见行相交时重建段列表。
+- 影响：键盘/鼠标移动段列表时，标点/术语高亮不再同段多轮提交，左栏 current/hover 行也不因不可见块预取而闪烁。
+- 守卫：workspace-contract；SMOKE E200。
+
+### fix: F9 忽略 caret-helper BR / 可见 Tag 去重（待提交）
+
+- 改了什么：`targetLineTokens` 不再把行尾 Chrome caret-helper `<br>` 计为 `newline`；F9 差额比较在 exact signature 之外增加 name+display 视觉匹配，目标已有同形 Tag 时不重复插入。
+- 影响：Enter 分行后 F9/切段回来不再多出第三行；TM 插入/旧写回剥掉 attrs 时，F9 不会把已有 #1 Tag 再插一遍。
+- 影响 P0：P0-06（Tag 不丢不多）；仍以真机复现为准。
+- 守卫：workspace-contract（trailingCaretBr/tagVisualKey）；SMOKE E202，待真机复现验证。
+
+### fix: 慢网确认保持 pending（待提交）
+
+- 改了什么：bridge 轮询最多 30 轮，首次读到确认态可再复核一次；工作区等待回执最多 30 秒。轮询结束仍在处理时提示结果未知，不把受理当成功、不自动重发。
+- 影响：慢网下的 `partiallyEdited` 不会被误判为失败或提前显示为已确认；连续两次回读目标行确认态才报成功。
+- 影响 P0：P0-02/P0-04/P0-05；最终状态仍以服务端确认/只读刷新为准。
+- 守卫：workspace-contract、`tests/test_workspace_write_receipts.js`；SMOKE E201，待真机。
+
 ### fix: 写回回执、草稿身份与异步确认（#22）
 
 - 保存只结算已写回的版本；同段后来输入的译文仍可恢复、仍需明确保存。写回和确认都绑定发起时的 Engine 页面及 rowId。
 - 草稿按服务器、项目、文档和段隔离。切文档时只复用仍对应当前 Engine 页面的行窗口，替换工作区前保留旧页最后一次编辑。无归属的旧草稿保留，不自动恢复、迁移或删除。
 - 确认区分受理、核实成功、失败和结果未知；晚到的回执不覆盖后续编辑。只有回读相同纯文本且权限仍允许时才保留补确认。
-- 守卫：`tests/test_workspace_write_receipts.js`、`tests/test_new_editor_actions.js`、workspace-contract；真机仍待 E199–E201。
+- 守卫：`tests/test_workspace_write_receipts.js`、`tests/test_new_editor_actions.js`、workspace-contract；真机仍待 E203–E205。
 
 ## 贡献者填写模板
 
