@@ -1,26 +1,27 @@
 # ADR-0005: Bridge 从 38 脚本到单 bundle，再到 ESM
 
-- Status: proposed
+- Status: accepted
 - Owner: maintainer
 - Date: 2026-12-07
 - Supersedes: none
 
 ## Context
 
-当前 bridge 由 38 个按顺序注入的 IIFE 组成：
+当前 bridge 由 38 个 IIFE 组成，但**注入时已经由 `electron/bridge-inject.js` 拼成一个 classic script**，不是 38 次独立注入：
 
 ```text
-bridge-scripts.json  ->  electron 注入顺序
+bridge-scripts.json  ->  源码顺序
 module-graph.json    ->  分组 + requires
+bridge-inject.js     ->  运行时拼接 + 每个模块 try/catch
 bridge.js            ->  最后一个入口
 ```
 
-`module-graph` 已能校验加载顺序，但运行时仍是：
+真正的问题不是注入次数，而是：
 
-- 38 次脚本注入；
 - 模块通过 `window.__md*` 互相查找；
 - 依赖关系只能在加载后失败；
-- bridge.js 仍承担大量 wiring。
+- bridge.js 仍承担大量 wiring；
+- 运行时拼接没有可执行的模块边界。
 
 memoQ 页面不能直接加载 Node 模块，也没有可靠的 ESM 入口；因此“真正模块化”必须经过打包。
 
@@ -33,19 +34,18 @@ memoQ 页面不能直接加载 Node 模块，也没有可靠的 ESM 入口；因
    - `hits.js` 先于 `hits_api.js`；
    - 加载顺序和 requires 由 `test_bridge_graph.py` 校验。
 
-2. **单 IIFE bundle**
-   - 用 esbuild 将现有 38 个 IIFE 按 manifest 顺序打成 `bridge.bundle.js`；
-   - Electron 只注入一个脚本；
-   - 源码和测试仍保留 38 个模块；
-   - 增加 bundle contract，比较 bundle 与源码 API 面；
-   - 产物不提交，构建时生成。
+2. **运行时 registry**
+   - `bridge/registry.js` 提供 `define(id, deps, factory)` / `require` / `start`；
+   - `bridge-inject.js` 用真实 `module-graph.requires` 包装每个模块；
+   - 保留现有 `window.__md*` 别名，先让依赖顺序和环检查可执行；
+   - 测试覆盖重复定义、缺依赖、环和入口最后执行。
 
-3. **ESM 源码 + bundle**
+3. **ESM 源码 + build-time bundle**
    - 纯模块先改为 `import/export`；
    - `bridge.js` 作为 entry，通过显式 import 组合；
-   - esbuild 输出 IIFE 注入页面；
+   - 用构建脚本/打包器输出 classic IIFE，注入页面；
    - 移除 `window.__md*` 查找，只保留 entry 暴露的 `window.__md.api`；
-   - 最后删除 38 脚本逐条注入路径。
+   - 最后删除运行时拼接路径。
 
 ## Consequences
 
