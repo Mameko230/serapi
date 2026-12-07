@@ -34,8 +34,8 @@ $env:SERAPI_NODE = "C:\path\to\node.exe"
 | 改动区域 | 至少跑 |
 |---|---|
 | `bridge/bridge.js` 选择器/能力/指纹 | `test_bridge_contract.js`、`test_capabilities.js` |
-| `bridge/bridge.js` 过滤 | `test_filter.js`、`test_workspace_lines.py` |
-| `bridge/bridge.js` 术语/详情 | `test_term_edit.js`、`test_tb_metadata.js` |
+| `bridge/bridge.js` 过滤 | `test_new_editor_filter.js`、`test_filter_runtime.js`、`test_filter_query.js` |
+| `bridge/bridge.js` 术语/详情 | `test_new_term_edit.js`、`test_term_detail_new.js`、`test_new_editor_hits.js` |
 | 写回/确认/状态 | `test_direct_write.js`、`test_row_actions.py`、`test_row_statuses_api.js` |
 | 长文档行模型/滚动 | `test_rows_scan.js`、`test_hits_prefetch.js`、workspace-contract |
 | 段信息 / 命中 | `test_preview_context.js`、`test_hits_prefetch.js` |
