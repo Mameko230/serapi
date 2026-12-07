@@ -65,6 +65,7 @@
 | 待发版 | refactor | editor-insert 换行插入抽取（P0） | 待提交 | lead | E240 |
 | 待发版 | refactor | bridge comments 模块化导出（registry boundary） | 待提交 | lead | E241 |
 | 待发版 | refactor | bridge tag_identity registry 导出 | 待提交 | lead | E242 |
+| 待发版 | docs | 模块化交接快照（状态/剩余步骤/恢复命令） | 待提交 | lead | E243 |
 
 ## 详细记录
 
@@ -333,6 +334,12 @@
 - 改了什么：`tag_identity.js` 加入 `exports`；`bridge.js` 的 segment_view 依赖改用 registry require，保留测试回退。
 - 影响：Tag 写回身份查找走显式模块边界；其余 36 个仍用 `window.__md*`。
 - 守卫：`tests/test_tag_identity.js`、`test_bridge_bundle.js`、`test_newline_write_attrs.js`、host-contract。
+
+### docs: 模块化交接快照（待提交）
+
+- 改了什么：新增 `docs/MODULARIZATION_HANDOFF.md`；更新 `CONTEXT_STATE.md`、`docs/ARCHITECTURE_ROADMAP.md`，记录 #25–#44、当前 app/bridge 事实、剩余步骤、分支恢复和门禁命令。
+- 影响：纯文档，无运行时变动。
+- 守卫：`tests/test_governance.py`、`scripts/check_arch.py`。
 - 守卫：`test_editor_insert.js`（locked 换行拒绝）、workspace-contract。
 - 守卫：`test_hit_insert.js`、workspace-contract。
 - 守卫：`test_f9_insert.js`、workspace-contract。

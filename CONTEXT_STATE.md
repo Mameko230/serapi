@@ -5,26 +5,27 @@
 
 - 更新时间：2026-12-07
 - 分支：`main`
-- 最近提交：以 `git log -1` 为准（本次为治理提交，之前是 `db29844` Tag copy 修复）
-- 当前目标：把架构约束、ADR、任务分级和自动门禁固化到仓库；不改变运行时行为。
+- 最近提交：`3643b4d`（#44 bridge tag_identity registry 导出）
+- 当前目标：完成 app.js / bridge 的真正模块化；**详细交接见 `docs/MODULARIZATION_HANDOFF.md`**
+- 工作分支：`refactor/workspace-modules`、`refactor/bridge-modules`（均已落后 main，继续前先 reset）
 
 ## 验证状态
 
 ```text
 python tests/run_all.py --full    83/83 passed
 Electron contracts                10/10 passed
-python scripts/check_arch.py      PASS（治理文件 + 6 个快速门禁）
+python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 ```
 
 ## 当前架构事实
 
-- workspace 模块图：`electron/workspace/module-graph.json`（30 scripts），source/target Tag 剪贴板已抽到 `clipboard-core.js`。
-- bridge 图：`bridge/module-graph.json` 已为全部 37 个依赖模块声明 requires，`hits.js` 先于 `hits_api.js`；注入由 `bridge/registry.js` 按图启动；`comments.js`/`tag_identity.js` 已通过 registry `exports` 导出，bridge.js 用 require 获取。
-
+- workspace 模块图：`electron/workspace/module-graph.json`（30 scripts）；`app.js` 13,089 行。
+- 已抽 workspace 模块：clipboard/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert 等，完整列表见 `docs/MODULARIZATION_HANDOFF.md`。
+- bridge 图：38 scripts；`registry.js` 按真实 requires 启动；`comments.js`/`tag_identity.js` 已通过 registry `exports` 导出，其余 36 个仍用 `window.__md*`。
 - workspace 领域核心：`tag-core`、`async-core`、`row-core`、`editor-dom-core`、`persistence-core`、`cache-core`、`error-core`、`store-core`。
 - 状态：`state`、`segments`、`hits`、hits loading/error/epoch、`qaIssues`、filter 状态由 store 接管；读取已有 selector。
 - 异步：QA、hits、detail、context 均有 generation gate。
-- Bridge：38 个脚本，旧编辑器适配已退役；`module-graph.json` 有分组和 `requires`；`segment_view` 显式依赖 `tagIdentity`。
+- Bridge：旧编辑器适配已退役；`segment_view` 显式依赖 `tagIdentity`。
 - 持久化：草稿 v2、Tag rules v2、sidecar config v2。
 - P0：离线守卫齐全；真实写回/确认仍按仓库约定“待真机验证”。
 
@@ -42,8 +43,11 @@ python scripts/check_arch.py      PASS（治理文件 + 6 个快速门禁）
 - store 写路径仍用兼容 setter，后续逐步 action 化。
 - source Tag 鼠标拖选已加 CSS/covered 样式，checkpoint 冒烟通过。
 - 待修（模块化后）：复制 Tag 的编号偶发与原文不一致；复制后短时显示 `mq:rxt`。见 BUGS/SMOKE E223。
-- bridge 真正打包、workspace-contract 静态断言继续迁移、BUGS/SMOKE_RESULTS 归档未完成。
+- app 仍剩：editor keydown/action 分发、app-shell、update/onboarding/assets 等；目标 < 8k，不靠抬 cap。
+- bridge 仍剩：36 个 `window.__md*` 模块、build-time bundle、ESM/显式 import。
+- workspace-contract 静态断言迁移、BUGS/SMOKE_RESULTS 归档未完成。
 - `legacy_api.js` / QTermService 仅作为新版术语 REST 的服务层 fallback，不是旧编辑器 DOM 适配。
+- 下一次继续前先读 `docs/MODULARIZATION_HANDOFF.md`，再 reset 两条工作分支到 main。
 
 ## 当前治理文件
 
