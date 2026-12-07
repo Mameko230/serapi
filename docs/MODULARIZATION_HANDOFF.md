@@ -1,13 +1,13 @@
 # 模块化交接：当前状态与剩余步骤
 
 > 更新时间：2026-12-07  
-> `main`：`44409ba`  
+> `main`：`bdfd739`；工作分支：`refactor/workspace-modules`（基于 main + 8e3c0d8）
 > 对应分支：`refactor/workspace-modules`、`refactor/bridge-modules`  
-> 当前门禁：`check_arch PASS`；离线 `84/84`；Electron contracts `10/10`。
+> 当前门禁：`check_arch PASS`；离线 `85/85`；Electron contracts `10/10`。
 
 ## 一、结论先行
 
-- app.js 已完成一轮模块抽取，但**还不是最终模块化**：`13,073` 行，仍承担 editor action 分发、设置动作、overlay、onboarding、应用启动等。
+- app.js 已完成一轮模块抽取，但**还不是最终模块化**：`12,956` 行，仍承担设置动作、overlay、onboarding、应用启动等。
 - bridge 已完成 **registry** 和 2 个模块的显式导出，但**还不是 ESM/build-time bundle**：38 个脚本中仍有 36 个通过 `window.__md*` 交换。
 - P0 写回/确认/权限没有新增语义；相关插入路径已拆分，但必须真机复测。
 - 正式版仍未发布；`checkpoint/pre-modularization-2026-12-07` 是最近检查点。
@@ -36,6 +36,7 @@
 | #42 | `editor-insert`：换行插入 |
 | #45 | 模块化交接文档 |
 | #46 | `editor-input`：target 浏览器输入归一化 |
+| local 8e3c0d8 | `editor-actions`：toolbar/keyboard dispatch 抽取 |
 
 ### bridge
 
@@ -85,6 +86,7 @@ editor-insert.js
 f9-insert.js
 hit-insert.js
 editor-input.js
+editor-actions.js
 tag-profile.js
 similar-patterns.js
 similar.js
@@ -111,17 +113,10 @@ tag_identity.js    -> __mdTagIdentity
 
 ## 四、下一步顺序（建议）
 
-### 1. app：编辑器动作/分发
+### 1. app：编辑器动作/分发（已完成 8e3c0d8）
 
-优先抽：
-
-```text
-target input/keydown 分发
-editor action dispatch（confirm/save/copy-source/term/F9）
-selection/commit 入口
-```
-
-注意：这是 P0 相邻路径，**行为保持重构**；不要把写回/确认逻辑与模块迁移混在一个提交。
+- `editor-actions.js` 已承接工具条 tooltip/点击 dispatch 和全局快捷键分类；`app.js` 只保留 `initEditorActions` / `getEditorActionController` 薄包装。
+- 下一步做原第 2 项 app-shell / 剩余视图。
 
 ### 2. app：app-shell 与剩余视图
 
@@ -178,24 +173,21 @@ ADR-0005 已 accepted。下一阶段：
 
 ## 六、分支与恢复方式
 
-当前远端：
+当前参考：
 
 ```text
-main                        44409ba
-refactor/workspace-modules  4e4029e（#46 后）
-refactor/bridge-modules     516b77a（#44 后）
+main                        bdfd739
+refactor/workspace-modules  当前本地工作分支（基于 bdfd739，已含 8e3c0d8）
+refactor/bridge-modules     待从最新 main reset
 ```
 
-两条工作分支已落后 `main`（#43/#44 在 main）。继续前先重置：
+`refactor/workspace-modules` 当前已含 `8e3c0d8`，不要重置到 main；`refactor/bridge-modules` 仍待从最新 main reset。恢复流程：
 
 ```powershell
 git switch main
 git pull --ff-only origin main
 
-git switch refactor/workspace-modules
-git reset --hard main
-
-# bridge 同理
+# workspace 分支已含 8e3c0d8，执行前先确认本地提交；不要在这里 reset。
 git switch refactor/bridge-modules
 git reset --hard main
 ```
@@ -224,7 +216,7 @@ node tests/syntax-contract.js
 当前基线：
 
 ```text
-84/84 passed
+85/85 passed
 10/10 contracts
 check_arch PASS
 ```

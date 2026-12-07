@@ -68,8 +68,17 @@
 | 待发版 | docs | 模块化交接快照（状态/剩余步骤/恢复命令） | 待提交 | lead | E243 |
 | 待发版 | refactor | editor-input 输入归一化抽取（P0） | 待提交 | lead | E244 |
 | 待发版 | docs | 模块化交接快照更新（#45/#46） | 待提交 | lead | E245 |
+| 待发版 | refactor | editor action/shortcut dispatch 抽离 | 8e3c0d8 | lead | E246（纯重构，无新增真机项） |
 
 ## 详细记录
+
+### refactor: editor action dispatch 抽离（8e3c0d8）
+
+- 改了什么：新增 `electron/workspace/editor-actions.js`，承接工具条 tooltip/点击 dispatch 与全局快捷键分类（confirm/save/copy-source/term/F9、Enter/Backspace/选择与 Ctrl 快捷键）；`app.js` 只保留 `initEditorActions` / `getEditorActionController` 薄包装。
+- 边界：不改写回、确认、权限、持久化或 Engine API 语义；工具条动作仍调用原 `saveCurrentSegment` / `rejectCurrentSegment` / `openTermEditor` 等 P0 路径。
+- 守卫：`tests/test_editor_actions.js`、`workspace-contract`（模块边界与 32-script graph）、`test_filter_runtime` 全 workspace 加载。
+- 真机：纯重构，无新增真机项；原有 P0 真机复测清单不变。
+
 
 ### perf: 切换文档缓存/事件驱动/两阶段渲染（待提交）
 
