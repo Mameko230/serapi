@@ -5211,6 +5211,10 @@ function renderHitDetail() {
 }
 
 let savedTargetRange = null;
+// In-app fallback for clipboard managers that drop text/html. Copying a Tag
+// stores the canonical tokens here; a matching paste uses tokens directly
+// instead of letting the browser reconstruct line blocks from HTML.
+let internalTagClipboard = null;
 
 function targetElementOf(node) {
   if (!node) return null;
@@ -5786,6 +5790,46 @@ function insertPlainTextAtTarget(text) {
   return true;
 }
 
+function clipboardTokensFromHtml(html) {
+  if (!html || !/data-tag-id=/i.test(String(html))) return [];
+  let doc;
+  try {
+    doc = new DOMParser().parseFromString(String(html), "text/html");
+  } catch (_) { return []; }
+  const tokens = [];
+  const pushText = (value) => {
+    if (!value) return;
+    const last = tokens[tokens.length - 1];
+    if (last && last.t === "text") last.v += value;
+    else tokens.push({ t: "text", v: value });
+  };
+  const pushBreak = () => {
+    if (tokens.length && tokens[tokens.length - 1].t !== "newline") {
+      tokens.push({ t: "newline" });
+    }
+  };
+  const walk = (node) => {
+    if (node.nodeType === 3) {
+      pushText(String(node.nodeValue || "").replace(/\u200b/g, ""));
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    const tag = String(node.tagName || "").toUpperCase();
+    if (tag === "SCRIPT" || tag === "STYLE") return;
+    if (tag === "BR") { pushBreak(); return; }
+    if (node.getAttribute && node.getAttribute("data-tag-id")) {
+      const token = domTagToken(node.getAttribute("data-tag-id"));
+      if (token) tokens.push(token);
+      return;
+    }
+    for (const child of node.childNodes) walk(child);
+    if ((tag === "DIV" || tag === "P") && tokens.length) pushBreak();
+  };
+  for (const child of doc.body.childNodes) walk(child);
+  while (tokens.length && tokens[tokens.length - 1].t === "newline") tokens.pop();
+  return tokens;
+}
+
 function sanitizeTargetClipboardHtml(html) {
   if (!html || !/data-tag-id=/i.test(String(html))) return "";
   let doc;
@@ -5821,16 +5865,53 @@ function sanitizeTargetClipboardHtml(html) {
   return out.join("");
 }
 
+function clipboardTokensFromRange(range) {
+  const holder = document.createElement("div");
+  holder.appendChild(range.cloneContents());
+  const tokens = [];
+  const pushText = (value) => {
+    if (!value) return;
+    const last = tokens[tokens.length - 1];
+    if (last && last.t === "text") last.v += value;
+    else tokens.push({ t: "text", v: value });
+  };
+  const pushBreak = () => {
+    if (tokens.length && tokens[tokens.length - 1].t !== "newline") {
+      tokens.push({ t: "newline" });
+    }
+  };
+  const walk = (node) => {
+    if (node.nodeType === 3) {
+      pushText(String(node.nodeValue || "").replace(/\u200b/g, ""));
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    const tag = String(node.tagName || "").toUpperCase();
+    if (tag === "BR") { pushBreak(); return; }
+    if (node.getAttribute && node.getAttribute("data-tag-id")) {
+      const token = domTagToken(node.getAttribute("data-tag-id"));
+      if (token) tokens.push(token);
+      return;
+    }
+    for (const child of node.childNodes) walk(child);
+    if ((tag === "DIV" || tag === "P") && tokens.length) pushBreak();
+  };
+  for (const child of holder.childNodes) walk(child);
+  while (tokens.length && tokens[tokens.length - 1].t === "newline") tokens.pop();
+  return tokens;
+}
+
 function selectedTargetContainsTag(event) {
   const sel = window.getSelection && window.getSelection();
   if (!sel || !sel.rangeCount || sel.isCollapsed) return false;
-  const editor = document.querySelector("#codePane #targetEditor");
+  const editor = document.querySelector("#codePane");
   if (!editor || !editor.contains(sel.anchorNode) || !editor.contains(sel.focusNode)) return false;
   const range = sel.getRangeAt(0);
   const holder = document.createElement("div");
   holder.appendChild(range.cloneContents());
   let html = holder.innerHTML;
   let text = String(sel.toString() || "");
+  let tokens = clipboardTokensFromRange(range);
   if (!holder.querySelector("[data-tag-id]")) {
     // Selecting the contents of a single contenteditable=false pill clones its
     // children, not the pill itself. Keep the Tag identity for that case too.
@@ -5840,11 +5921,18 @@ function selectedTargetContainsTag(event) {
     if (!pill || !editor.contains(pill)) return false;
     html = pill.outerHTML;
     text = String(pill.textContent || "").trim();
+    const token = domTagToken(pill.getAttribute("data-tag-id"));
+    tokens = token ? [token] : [];
   }
   if (!event.clipboardData) return false;
   event.preventDefault();
   event.clipboardData.setData("text/plain", text);
   event.clipboardData.setData("text/html", html);
+  if (tokens.length) {
+    internalTagClipboard = { at: Date.now(), text, tokens };
+    event.clipboardData.setData("application/x-serapi-fragment",
+      JSON.stringify({ v: 1, tokens }));
+  }
   return true;
 }
 
@@ -5864,12 +5952,14 @@ async function copyTagPill(pill) {
       await navigator.clipboard.writeText(text);
     }
     toast("已复制 Tag");
+    internalTagClipboard = { at: Date.now(), text, tokens: [token] };
   } catch (_) { toast("复制失败"); }
 }
 
 document.addEventListener("copy", (event) => {
-  selectedTargetContainsTag(event);
+  if (!selectedTargetContainsTag(event)) internalTagClipboard = null;
 }, true);
+window.addEventListener("blur", () => { internalTagClipboard = null; });
 
 document.querySelector("#codePane")?.addEventListener("keydown", (event) => {
   if (!(event.ctrlKey || event.metaKey) || String(event.key).toLowerCase() !== "c") return;
@@ -5884,10 +5974,26 @@ document.querySelector("#codePane")?.addEventListener("paste", (event) => {
   if (!target) return;
   event.preventDefault();
   const data = event.clipboardData;
+  const text = data && data.getData ? data.getData("text/plain") : "";
+  const cached = internalTagClipboard;
+  if (cached && Date.now() - cached.at < 30000
+      && (!text || text === cached.text)
+      && insertTokenFragmentAtTarget(cached.tokens)) return;
+  const fragment = data && data.getData ? data.getData("application/x-serapi-fragment") : "";
+  if (fragment) {
+    try {
+      const parsed = JSON.parse(fragment);
+      if (parsed && parsed.v === 1 && Array.isArray(parsed.tokens) && parsed.tokens.length
+          && insertTokenFragmentAtTarget(parsed.tokens)) return;
+    } catch (_) {}
+  }
   const html = data && data.getData ? data.getData("text/html") : "";
+  if (html) {
+    const tokens = clipboardTokensFromHtml(html);
+    if (tokens.length && insertTokenFragmentAtTarget(tokens)) return;
+  }
   const tagHtml = html ? sanitizeTargetClipboardHtml(html) : "";
   if (tagHtml && insertHtmlAtTarget(tagHtml)) return;
-  const text = data && data.getData ? data.getData("text/plain") : "";
   if (text) insertPlainTextAtTarget(text);
 }, true);
 

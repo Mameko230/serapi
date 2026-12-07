@@ -36,8 +36,11 @@ assert.ok(app.includes('contenteditable="${locked ? "false" : "true"}"')
   'locked segments render read-only while keeping their status visible');
 assert.ok(app.includes('function sanitizeTargetClipboardHtml')
   && app.includes('selectedTargetContainsTag') && app.includes('function copyTagPill(')
-  && app.includes('document.addEventListener("copy"'),
-  'Tag copy/paste keeps the canonical registry id and listens document-wide');
+  && app.includes('document.addEventListener("copy"')
+  && app.includes('internalTagClipboard') && app.includes('clipboardTokensFromHtml'),
+  'Tag copy/paste keeps canonical tokens and a document-wide fallback');
+assert.ok(css.includes('#targetEditor .tag-pill { user-select: text;'),
+  'target Tag pills are selectable for copy');
 assert.ok(app.includes('if (event && event.isComposing) return;'),
   'target input normalization is deferred until IME composition ends');
 assert.ok(app.includes('const sourceTags = []')

@@ -174,7 +174,7 @@
 
 ### fix: smoke 回归修复（待提交）
 
-- 改了什么：锁定行增加左栏 badge/`data-locked`，target editor 变为只读并拦截 F9/Enter/paste/write；Tag copy/paste 保留 canonical registry 身份；store slice 对已存在的 `ui` 对象合并默认值，修复 `filterConditions.map` 导致的 TM/TB 假失败；IME composition 期间不归一化 target DOM，避免同一标点提交两次。
+- 改了什么：锁定行增加左栏 badge/`data-locked`，target editor 变为只读并拦截 F9/Enter/paste/write；Tag copy/paste 改为 document 捕获、target/source pill 可选，并用内部 token cache + HTML token 解析保留 canonical 身份；store slice 对已存在的 `ui` 对象合并默认值，修复 `filterConditions.map` 导致的 TM/TB 假失败；IME composition 期间不归一化 target DOM，避免同一标点提交两次。
 - 影响：锁定位与 memoQ 一致；Tag 可在编辑器内复制粘贴；TM/TB 不再因 store 默认值缺失显示读取失败；中文/英文标点输入不重复。
 - 守卫：`test_filter_runtime.js`（锁定行/编辑器、store selector）、`test_store_core.js`、workspace-contract（copy/paste/composition wiring）、SMOKE E218。
 - 真机：待用户按 E218 冒烟。

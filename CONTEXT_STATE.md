@@ -34,7 +34,7 @@ python scripts/check_arch.py      PASS（治理文件 + 6 个快速门禁）
 
 ## 已知未完成/后续
 
-- Tag copy 仍需用户真实键盘复测；若是从 memoQ 原生编辑器跨页面复制，不在当前修复范围。
+- Tag copy 已支持 target/source pill、document 捕获和 token cache；仍待真实键盘复测。若是从 memoQ 原生编辑器跨页面复制，不在当前修复范围。
 - F9 后标点重复需要真实中文输入法复测。
 - store 写路径仍用兼容 setter，后续逐步 action 化。
 - bridge 真正打包、workspace-contract 静态断言继续迁移、BUGS/SMOKE_RESULTS 归档未完成。

@@ -7,7 +7,7 @@
 | bug | 根因类别 | 守卫 |
 |---|---|---|
 | memoQ 锁定行左栏无锁定标记，译文仍可编辑 | 列表只在状态 badge 中显示 R1，target editor 固定 contenteditable=true | `segmentRowHtml` 锁定 badge/class；`codeRows` 锁定 contenteditable=false；`tests/test_filter_runtime.js` 行为断言；SMOKE E218 |
-| 编辑器内 Tag 复制/粘贴后只剩文本 | contenteditable=false pill 只克隆子节点，paste 只读 text/plain | `copy` 保留 pill HTML，`paste` 通过 registry 重建 Tag；workspace-contract 接线守卫；SMOKE E218 |
+| 编辑器内 Tag 复制/粘贴后只剩文本或行结构错乱 | copy 事件目标为 document，handler 却挂在 #codePane；pill 的 `user-select:none` 阻止鼠标选中；paste 直接插 HTML 行块会被浏览器重排 | copy 改为 document 捕获、target/source pill 可选、内部 token cache + `clipboardTokensFromHtml` 走 token 插入；workspace-contract；SMOKE E218 |
 | TM/TB 面板偶发读取失败，错误为 `Cannot read properties of undefined (reading 'map')` | store slice 对已存在的 ui 对象不合并默认值，`state.filterConditions` 为 undefined，renderHits 签名抛错 | `store-core.slice` 合并 defaults；`tests/test_store_core.js`；`tests/test_filter_runtime.js` |
 | F9 插入 Tag 后输入句号偶发重复 | IME composition 期间 normalizeTargetEditorDom 改动正在合成的文本节点 | input 事件在 `isComposing` 时延后结构归一化；workspace-contract 守卫；SMOKE E218 |
 
