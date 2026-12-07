@@ -82,3 +82,8 @@
 - 离线守卫：`tests/test_status_filter.js`、`electron/tests/workspace-contract.js`、
   `tests/test_full_document_ops.py`；真机待 `docs/SMOKE.md` E104/E105。
 - 状态仍为 🧪：没有真机结果前不能写“已修复/已通过”。
+
+## 模块化收尾（2026-12-07）
+
+- 本轮只做行为保持抽取与离线守卫，未修改写回/确认/状态/权限/持久化语义。
+- 真机验收统一按 `docs/SMOKE.md` E224 执行；未执行前，P0 项不得标记为「已修复」。

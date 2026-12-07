@@ -385,3 +385,14 @@
 | 账号页返回 | 已加载工作区时，账号页可返回，不强制重新登录 | `workspace-contract`（`welcomeBack`/`syncWelcomeBack`） | E147 |
 | 译文行号真实性 | 译文行号只到真实译文行数；source-only 行只保留原文 | `workspace-contract`（`target-gap`） | E147 |
 | Tag 原版文字/深色对比 | 保持透明文字 tag；当前行轻度加深/提亮文字，深色模式提亮语义色；深色标点高亮 | `workspace-contract`（tag/current-row/dark punct） | E147 |
+## 2.2.x 模块化收尾
+
+| 功能 | 必须保持的行为 | 离线守卫 | 真机/冒烟 |
+|---|---|---|---|
+| bridge 预构建 bundle | 发布包只带 `bundle.js`，bridge-ready 与页面 API 不变 | `tests/test_bridge_build.js`；`tests/test_bridge_bundle.js`；`tests/test_packaging.py`；`electron/tests/packaging-contract.js` | E224 |
+| bridge 显式导出 | 37 个非入口模块经 registry `exports` 导出，依赖缺失可定位 | `tests/test_bridge_bundle.js`；`tests/test_bridge_graph.py` | E224 |
+| target 光标/编辑 | 跨行导航、行合并、结构化删除、单步撤销不变 | `tests/test_target_caret.js`；`tests/test_target_edit.js`；workspace contract | E224 |
+| 文档切换/任务选择 | 任务打开、草稿保存/放弃、无权限清空工作区不变 | `tests/test_document_switch.js`；`tests/test_task_picker.js`；workspace contract | E224 |
+| 过滤链 | 原生状态过滤、清除守卫、全文回退、全文过滤不变 | `tests/test_filter_native.js`；`tests/test_filter_runtime.js`；`tests/test_full_document_ops.py` | E224 |
+| 首页/连接 | 首页、记住文档、同 origin 自动恢复、登录过期提示不变 | `tests/test_home_view.js`；workspace/host contract | E224 |
+| 设置/资产/浮层 | 设置、资产、Tag 规则、相似句、标点、分栏、跳转行为不变 | `tests/test_settings_actions.js`；`tests/test_assets_panel.js`；`tests/test_similar_overlay.js`；`tests/test_workspace_splitter.js`；workspace contract | E224 |

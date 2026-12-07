@@ -587,3 +587,8 @@
 | 登录后 Cmd+Q 再启动又要重登 | 集成崩溃：memoQ 下发的是无过期时间的 session cookie，Chromium 正常退出即丢弃；2.0.0 删掉了 JSON 快照后没有替代 | `electron/session-cookies.js` + `electron/tests/session-cookies-contract.js`（只提升无生命周期的 cookie，值不改）；`docs/SMOKE.md` E84 |
 
 | 滚动/过滤后写回报“写入行与当前活动行不一致” | Engine 活动 view 停在旧行；目标行未挂载且窗口缓存未命中，direct PUT 无法取到原行 tag | 缓存未命中时只按目标 rowId 取一行，再 direct PUT；不激活/轮询 Engine；workspace-contract + test_direct_write；待真机复测 E65 |
+## 模块化收尾验证记录（2026-12-07）
+
+- 本轮离线守卫 112/112、Electron contracts 10/10、`check_arch PASS`。
+- 未发现新增可复现 bug。E223「复制 Tag 编号偶发不一致 / 短暂显示 mq:rxt」仍待模块化完成后真机修复与复测。
+- 模块化后的真机检查清单见 `docs/SMOKE.md` E224；未执行前不得把相关 P0 项标记为「已修复」。

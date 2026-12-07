@@ -32,7 +32,7 @@
 3. **bridge 剩余 window 模块迁移**：随 bundle/ESM 一并收口。
 4. **测试去静态化**：把 `workspace-contract` 的注释/变量名断言转成 Tag/row/editor 纯函数或 DOM 行为测试。
 5. **文档/发布收尾**：BUGS/SMOKE_RESULTS/FEATURE_GUARD_INDEX 归档；复核版本（旧编辑器退役不建议 patch）。
-6. **P0 真机复测**：Tag 插入、F9、Enter 换行、TM 片段、锁定段、写回/确认、bridge-ready。
+6. **P0 真机复测**：Tag 插入、F9、Enter 换行、TM 片段、锁定段、写回/确认、bridge-ready；收尾清单见 `docs/SMOKE.md` E224。
 
 ## 其他优化（不阻塞当前模块化）
 
