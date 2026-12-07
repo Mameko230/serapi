@@ -5867,7 +5867,7 @@ async function copyTagPill(pill) {
   } catch (_) { toast("复制失败"); }
 }
 
-document.querySelector("#codePane")?.addEventListener("copy", (event) => {
+document.addEventListener("copy", (event) => {
   selectedTargetContainsTag(event);
 }, true);
 

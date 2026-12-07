@@ -35,8 +35,9 @@ assert.ok(app.includes('contenteditable="${locked ? "false" : "true"}"')
   && app.includes('function targetStateText('),
   'locked segments render read-only while keeping their status visible');
 assert.ok(app.includes('function sanitizeTargetClipboardHtml')
-  && app.includes('selectedTargetContainsTag') && app.includes('function copyTagPill('),
-  'Tag copy/paste keeps the canonical registry id');
+  && app.includes('selectedTargetContainsTag') && app.includes('function copyTagPill(')
+  && app.includes('document.addEventListener("copy"'),
+  'Tag copy/paste keeps the canonical registry id and listens document-wide');
 assert.ok(app.includes('if (event && event.isComposing) return;'),
   'target input normalization is deferred until IME composition ends');
 assert.ok(app.includes('const sourceTags = []')
