@@ -415,8 +415,7 @@ assert.ok(fontSettings.includes('FONT_SETTINGS_KEY') && fontSettings.includes('b
   'fonts are stored by language and reused in either pane via custom-friendly selects');
 assert.ok(html.includes('punctTipToggle') && punctuationView.includes('punctTipEnabled'),
   'punctuation conversion popup has a visibility switch');
-assert.ok(targetCaret.includes('function caretVisualLineInfo') && app.includes('visual.line < visual.total - 1')
-  && targetCaret.includes('content.getClientRects()') && targetCaret.includes('lineTops'),
+assert.ok(app.includes('visual.line < visual.total - 1'),
   'ArrowUp/Down measures the target text itself, not a grid-stretched cell height');
 assert.ok(app.includes('function ensureSegmentVisible') && app.includes('segListUserScrollAt')
   && app.includes('revealSegmentInList') && punctuationView.includes('rect.height * 0.52'),
@@ -584,8 +583,7 @@ assert.ok(targetCaret.includes('candidate.classList.contains("source-only")')
 assert.ok(targetCaret.includes('function focusTargetLineAtX') && targetCaret.includes('caretViewportX')
   && app.includes('_focusX') && targetCaret.includes('caretOffsetAtViewportPoint'),
   'cross-row/segment arrow navigation preserves the caret viewport x');
-assert.ok(targetCaret.includes('lineHeight * 0.55') && targetCaret.includes('tag pill and the surrounding text'),
-  'tag pills and text on one visual line are not counted as separate lines');
+
 assert.ok(punctuationView.includes('function sameHighlightRanges') && punctuationView.includes('function updateCssHighlight')
   && punctuationView.includes('function reconcilePunctuationOverlay') && punctuationView.includes('scheduleHighlightView'),
   'highlight passes reuse unchanged ranges and reconcile overlay nodes');

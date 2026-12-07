@@ -34,4 +34,48 @@ const api = context.window.SerapiTargetCaret.create({
 const collected = api.nodes({ contains: () => true });
 assert.strictEqual(collected.length, 2);
 assert.strictEqual(api.offset({ contains: () => true }), 2);
+
+// Visual-line geometry: rects on the same line-height bucket count once; the
+// caret offset at a viewport point is measured by a range probe.
+const textNode = { nodeType: 3, nodeValue: 'abc', parentElement: { closest: () => null } };
+const pointRange = { startContainer: textNode, startOffset: 1 };
+const caretRange = {
+  startContainer: textNode, startOffset: 1, collapsed: false,
+  collapse() { this.collapsed = true; },
+  getBoundingClientRect: () => ({ top: 0, left: 0, width: 0, height: 20 }),
+  getClientRects: () => [{ top: 0, width: 0, height: 20 }],
+  cloneRange() { return this; },
+  setStart() {}, setEnd() {}, selectNodeContents() {},
+};
+const contentRange = {
+  selectNodeContents() {},
+  getClientRects: () => [{ top: 0, width: 100, height: 20 }, { top: 10, width: 20, height: 20 }],
+};
+let probeText = '';
+let rangeMode = 'content';
+const probeRange = { selectNodeContents() {}, setEnd() {}, toString: () => probeText };
+const geometryDoc = {
+  createRange: () => (rangeMode === 'content' ? contentRange : probeRange),
+  caretRangeFromPoint: () => pointRange,
+};
+const geometryTarget = {
+  getBoundingClientRect: () => ({ top: 0, left: 0, right: 100, bottom: 20 }),
+  clientHeight: 20,
+  contains: (node) => node === textNode,
+};
+context.window.getSelection = () => ({ rangeCount: 1, getRangeAt: () => caretRange });
+context.getComputedStyle = () => ({ lineHeight: '20px', fontSize: '16px', paddingTop: '0px', paddingBottom: '0px' });
+const geometryApi = context.window.SerapiTargetCaret.create({
+  document: geometryDoc,
+  window: context.window,
+  targetElementOf: () => null,
+  revealCodeRow: () => {},
+  focusTargetLine: () => {},
+});
+assert.deepStrictEqual(JSON.parse(JSON.stringify(geometryApi.visualLine(geometryTarget))), { line: 0, total: 1 });
+assert.deepStrictEqual(JSON.parse(JSON.stringify(geometryApi.visualRect(geometryTarget, false))), { top: 0, height: 20 });
+probeText = 'a';
+rangeMode = 'probe';
+assert.strictEqual(geometryApi.offsetAtPoint(geometryTarget, 10, 10), 1);
+
 console.log('TARGET_CARET_TEST: PASS');
