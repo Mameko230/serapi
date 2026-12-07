@@ -26,7 +26,7 @@ const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
 const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
-const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8');
+const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -119,7 +119,7 @@ assert.ok(assetsPanel.includes('showAssetImportFormat')
   'personal asset import rejects non-JSON files with a format hint');
 assert.ok(html.includes('qa-scope') && html.includes('qaOpenMemoq')
   && html.includes('范围：当前句段')
-  && app.includes('批量 QA 与一致性检查请在 memoQ 中运行'),
+  && settingsActions.includes('批量 QA 与一致性检查请在 memoQ 中运行'),
   'QA panel states current-segment scope and offers native batch QA entry');
 assert.ok(css.includes('--ui-font-caption') && css.includes('.qa-scope')
   && css.includes('font-family: var(--font-ui)')
@@ -283,8 +283,8 @@ assert.ok(allow.methods.includes('termDetailReq'), 'TB detail API allowed');
 assert.ok(app.includes('termDetailReq'), 'TB detail uses termDetailReq');
 assert.ok(app.includes('id="hitMenu"') || fs.readFileSync(path.join(root, 'workspace', 'index.html'), 'utf8').includes('id="hitMenu"'), 'TB right-click menu present');
 assert.ok(app.includes('moveTargetCaret'), 'arrow keys navigate target lines');
-assert.ok(app.includes('tbShowLanguages'), 'TB detail display settings present');
-assert.ok(app.includes('qaRulesEdit'), 'QA rules open in a dedicated editor window');
+assert.ok(settingsActions.includes('tbShowLanguages'), 'TB detail display settings present');
+assert.ok(settingsActions.includes('qaRulesEdit'), 'QA rules open in a dedicated editor window');
 assert.ok(app.includes('termHighlightTerms'), 'TB terms highlight source and target');
 assert.ok(termHighlight.includes('termsForSide')
   && termHighlight.includes('side === "src" ? hit.src : hit.tgt')
@@ -1095,9 +1095,9 @@ assert.ok(app.includes('function revealCodeRow') && app.includes('revealCodeRow(
 assert.ok(html.includes('id="settingsVersion"') && app.includes('#settingsVersion')
   && css.includes('.settings-version'),
   'settings check-update row shows the current version');
-assert.ok(app.includes('SETTINGS_SECTION_KEY') && app.includes('lastSettingsSection')
-  && app.includes('SETTINGS_SECTION_FOR_ID[highlightId] || lastSettingsSection()')
-  && app.includes('localStorage.setItem(SETTINGS_SECTION_KEY, section)'),
+assert.ok(settingsActions.includes('SETTINGS_SECTION_KEY') && settingsActions.includes('lastSettingsSection')
+  && settingsActions.includes('SETTINGS_SECTION_FOR_ID[highlightId] || lastSettingsSection()')
+  && settingsActions.includes('storage.setItem(SETTINGS_SECTION_KEY, section)'),
   'settings reopens on the last visited tab');
 assert.ok(sidecar.includes('"tgtTokens"') && sidecar.includes('"tagDefs"'),
   'TM token/tag definitions survive sidecar normalization');
@@ -1175,7 +1175,7 @@ const segmentApiSrc = fs.readFileSync(path.join(root, '..', 'bridge', 'segment_a
 assert.ok(segmentApiSrc.includes('directWrite') && segmentApiSrc.includes('direct: true'), 'direct row PUT fallback exists');
 assert.ok(segmentApiSrc.includes('sourceNewlineAttrs'), 'newline PM node reuses the source tag attrs');
 
-assert.ok(html.includes('id="bgFileInput"') && app.includes('bgFileInput?.addEventListener') && app.includes('readAsDataURL'), 'background picker avoids the native dialog');
+assert.ok(html.includes('id="bgFileInput"') && settingsActions.includes('bgFileInput?.addEventListener') && settingsActions.includes('readAsDataURL'), 'background picker avoids the native dialog');
 
 assert.ok(windowBackground.includes('function dataUrlToBlob') && windowBackground.includes('URL.createObjectURL') && windowBackground.includes('backgroundDisplayCss'), 'background images render through a blob URL');
 

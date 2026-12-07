@@ -10475,35 +10475,6 @@ async function restoreWindowBackground() {
   if (controller) await controller.restore();
 }
 
-const SETTINGS_SECTION_FOR_ID = {
-  settingTheme: "appearance", settingTagDisplay: "appearance", settingTagPalette: "appearance",
-  settingFontSize: "editor",
-  settingHitOrder: "memory",
-  settingQaRules: "quality", settingWordLimits: "quality", settingLineCount: "quality",
-  backgroundState: "background", settingBackground: "background",
-  updateState: "about", settingUpdate: "about",
-};
-
-const SETTINGS_SECTION_KEY = "serapi:lastSettingsSection";
-const SETTINGS_SECTIONS = ["appearance", "editor", "memory", "quality", "background", "about"];
-
-function lastSettingsSection() {
-  try {
-    const value = String(localStorage.getItem(SETTINGS_SECTION_KEY) || "");
-    return SETTINGS_SECTIONS.includes(value) ? value : "appearance";
-  } catch (_) { return "appearance"; }
-}
-
-function showSettingsSection(name) {
-  const section = SETTINGS_SECTIONS.includes(String(name || "")) ? String(name) : "appearance";
-  const panel = document.querySelector(`[data-settings-panel="${section}"]`);
-  if (!panel) return;
-  document.querySelectorAll("[data-settings-panel]").forEach((el) => { el.hidden = el !== panel; });
-  document.querySelectorAll("#settingsNav [data-settings-section]").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.settingsSection === section);
-  });
-  try { localStorage.setItem(SETTINGS_SECTION_KEY, section); } catch (_) {}
-}
 
 let settingsWordLimitsController = null;
 
@@ -10606,170 +10577,66 @@ function maybeShowTour() {
   if (controller) controller.maybeShow();
 }
 
-function initSettings() {
-  const overlay = document.querySelector("#settings");
-  if (!overlay) return;
-  initUpdateProgress();
-  initFontSettings();
-  initTour();
-  applyInfoCollapsed(infoSectionCollapsed());
-  document.querySelector("#infoToggleRail")?.addEventListener("click", toggleInfoSection);
-  document.querySelector("#infoToggleIcon")?.addEventListener("click", toggleInfoSection);
-  document.querySelector("#termBase")?.addEventListener("change", (event) => {
-    const select = event.currentTarget;
-    const option = select && select.selectedOptions && select.selectedOptions[0];
-    if (select && select.value) rememberQuickTerm(select.value, option ? option.textContent : "");
+let settingsActionsController = null;
+
+function getSettingsActionsController() {
+  if (settingsActionsController) return settingsActionsController;
+  const factory = window.SerapiSettingsActions;
+  if (!factory || typeof factory.create !== "function") return null;
+  settingsActionsController = factory.create({
+    document,
+    window,
+    initUpdateProgress,
+    initFontSettings,
+    initTour,
+    applyInfoCollapsed,
+    infoSectionCollapsed,
+    toggleInfoSection,
+    rememberQuickTerm,
+    bindSettingsWordLimits,
+    bindLimitPopover,
+    initPunctuationUI,
+    saveUiConfig,
+    getUiConfig: () => uiConfig,
+    engineAutoCloseEnabled,
+    applyEngineAutoClose,
+    getTbDetailPrefs: () => tbDetailPrefs,
+    setTbDetailPrefs: (value) => { tbDetailPrefs = value; },
+    renderHitDetail,
+    openQaSettings,
+    closeQaSettings,
+    toast,
+    clearQuickTermMemory,
+    runUpdateCheck,
+    applyWindowBackground,
+    readWindowBackgroundConfigFromControls,
+    applyWindowBackgroundConfig,
+    restoreWindowBackground,
+    skipCurrentUpdate,
+    renderSettingsState,
+    initQaSettings,
   });
-  document.querySelector("#settingsClose").addEventListener("click", () => { overlay.hidden = true; clearSettingHighlight(); });
-  document.querySelectorAll("#settingsNav [data-settings-section]").forEach((btn) => {
-    btn.addEventListener("click", () => showSettingsSection(btn.dataset.settingsSection));
-  });
-  bindSettingsWordLimits();
-  bindLimitPopover();
-  initPunctuationUI();
-  document.querySelectorAll("#hitOrder button").forEach((btn) => {
-    btn.addEventListener("click", () => saveUiConfig({ hit_order: btn.dataset.hitOrder }));
-  });
-  document.querySelectorAll("#hitInsertMode button").forEach((btn) => {
-    btn.addEventListener("click", () => saveUiConfig({ hit_insert_mode: btn.dataset.hitInsert }));
-  });
-  overlay.addEventListener("click", (e) => { if (e.target === overlay) { overlay.hidden = true; clearSettingHighlight(); } });
-  document.querySelectorAll("#outerTheme button").forEach((btn) => {
-    btn.addEventListener("click", () => saveUiConfig({ outer_theme: btn.dataset.outer }));
-  });
-  document.querySelectorAll("#editorTheme button").forEach((btn) => {
-    btn.addEventListener("click", () => saveUiConfig({ editor_theme: btn.dataset.editor }));
-  });
-  document.querySelector("#tagPalette")?.addEventListener("change", (event) => {
-    saveUiConfig({ tag_palette: event.target.value });
-  });
-  document.querySelectorAll("#tagDisplay button").forEach((btn) => {
-    btn.addEventListener("click", () => saveUiConfig({ tag_display: btn.dataset.tagdisplay }));
-  });
-  document.querySelectorAll("#lineCountMode button").forEach((btn) => {
-    btn.addEventListener("click", () => saveUiConfig({ line_count_mode: btn.dataset.linecount === "over" ? "over" : "all" }));
-  });
-  document.querySelectorAll("#textTone button").forEach((btn) => {
-    btn.addEventListener("click", () => saveUiConfig({ text_tone: btn.dataset.texttone }));
-  });
-  document.querySelectorAll("#uiFontSize button").forEach((btn) => {
-    btn.addEventListener("click", () => saveUiConfig({ ui_font_size: btn.dataset.uifont }));
-  });
-  document.querySelector("#showContextCard")?.addEventListener("change", (event) => {
-    saveUiConfig({ show_context_card: !!(event.target && event.target.checked) });
-  });
-  document.querySelector("#showDictCard")?.addEventListener("change", (event) => {
-    saveUiConfig({ show_dict_card: !!(event.target && event.target.checked) });
-  });
-  document.querySelectorAll("#lineStyle button").forEach((btn) => {
-    btn.addEventListener("click", () => saveUiConfig({ editor_line_style: btn.dataset.line }));
-  });
-  document.querySelector("#fontMinus").addEventListener("click", () => {
-    saveUiConfig({ editor_font_size: Math.max(12, uiConfig.editor_font_size - 1) });
-  });
-  document.querySelector("#fontPlus").addEventListener("click", () => {
-    saveUiConfig({ editor_font_size: Math.min(28, uiConfig.editor_font_size + 1) });
-  });
-  document.querySelector("#engineAutoClose")?.addEventListener("change", (event) => {
-    applyEngineAutoClose(!!(event.target && event.target.checked));
-  });
-  const bindTbPref = (id, key) => {
-    document.querySelector(id)?.addEventListener("change", (event) => {
-      tbDetailPrefs = { ...tbDetailPrefs, [key]: !!(event.target && event.target.checked) };
-      try { localStorage.setItem(TB_DETAIL_PREFS_KEY, JSON.stringify(tbDetailPrefs)); } catch (_) {}
-      renderHitDetail();
-    });
-  };
-  document.querySelector("#qaRulesEdit")?.addEventListener("click", openQaSettings);
-  document.querySelector("#qaSettingsClose")?.addEventListener("click", closeQaSettings);
-  document.querySelector("#qaOpenMemoq")?.addEventListener("click", () => {
-    if (!window.serapiHost || !window.serapiHost.showEngine) {
-      toast("当前没有连接到 memoQ");
-      return;
-    }
-    window.serapiHost.showEngine();
-    toast("已打开 memoQ；批量 QA 与一致性检查请在 memoQ 中运行");
-  });
-  document.querySelector("#qaSettings")?.addEventListener("click", (event) => {
-    if (event.target === event.currentTarget) closeQaSettings();
-  });
-  bindTbPref("#tbShowLanguages", "languages");
-  bindTbPref("#tbShowDefinitions", "definitions");
-  bindTbPref("#tbShowExamples", "examples");
-  document.querySelector("#quickTermClear")?.addEventListener("click", clearQuickTermMemory);
-  document.querySelector("#updateCheck")?.addEventListener("click", () => runUpdateCheck(true));
-  const bgFileInput = document.querySelector("#bgFileInput");
-  document.querySelector("#backgroundPick")?.addEventListener("click", async () => {
-    // Prefer an in-page file picker. Opening a native Electron dialog from a
-    // themed workspace window has crashed Electron 45 on some Windows shells.
-    if (bgFileInput) { bgFileInput.value = ""; bgFileInput.click(); return; }
-    const host = window.serapiHost;
-    if (!host || !host.pickBackground) { toast("背景选择不可用"); return; }
-    const picked = await host.pickBackground();
-    if (picked && picked.ok && picked.dataUrl) {
-      applyWindowBackground(picked.dataUrl, true);
-      toast("窗口背景已更新");
-    } else if (picked && picked.error) {
-      toast("背景设置失败：" + picked.error);
-    }
-  });
-  bgFileInput?.addEventListener("change", () => {
-    const file = bgFileInput.files && bgFileInput.files[0];
-    if (!file) return;
-    if (file.size > 8 * 1024 * 1024) { toast("图片超过 8MB"); return; }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = String(reader.result || "");
-      if (!dataUrl) { toast("读取背景图片失败"); return; }
-      applyWindowBackground(dataUrl, true);
-      toast("窗口背景已更新");
-    };
-    reader.onerror = () => toast("读取背景图片失败");
-    reader.readAsDataURL(file);
-  });
-  document.querySelector("#backgroundClear")?.addEventListener("click", () => {
-    applyWindowBackground("", true);
-    toast("窗口背景已清除");
-  });
-  ["#bgIntensity", "#bgBlur", "#bgDim", "#bgPanelOpacity", "#bgEditorOpacity"].forEach((selector) => {
-    document.querySelector(selector)?.addEventListener("input", () => {
-      applyWindowBackgroundConfig(readWindowBackgroundConfigFromControls(), true);
-    });
-  });
-  document.querySelector("#bgFit")?.addEventListener("change", () => {
-    applyWindowBackgroundConfig(readWindowBackgroundConfigFromControls(), true);
-  });
-  document.querySelector("#bgEdgeOnly")?.addEventListener("change", () => {
-    applyWindowBackgroundConfig(readWindowBackgroundConfigFromControls(), true);
-  });
-  document.querySelector("#updateSkip")?.addEventListener("click", async () => {
-    await skipCurrentUpdate();
-  });
-  applyEngineAutoClose(engineAutoCloseEnabled());
-  restoreWindowBackground();
-  renderSettingsState();
+  return settingsActionsController;
 }
 
-function clearSettingHighlight() {
-  document.querySelectorAll(".setting-row.setting-highlight").forEach((row) => row.classList.remove("setting-highlight"));
+function initSettings() {
+  const controller = getSettingsActionsController();
+  if (controller) controller.init();
 }
 
 function openSettings(highlightId) {
-  const overlay = document.querySelector("#settings");
-  if (!overlay) return;
-  overlay.hidden = false;
-  renderSettingsState();
-  initQaSettings();
-  clearSettingHighlight();
-  showSettingsSection(SETTINGS_SECTION_FOR_ID[highlightId] || lastSettingsSection());
-  if (highlightId) {
-    setTimeout(() => {
-      const row = document.getElementById(highlightId);
-      if (!row) return;
-      row.scrollIntoView({ block: "center", behavior: "smooth" });
-      row.classList.add("setting-highlight");
-    }, 30);
-  }
+  const controller = getSettingsActionsController();
+  if (controller) controller.open(highlightId);
+}
+
+function showSettingsSection(name) {
+  const controller = getSettingsActionsController();
+  if (controller) controller.showSection(name);
+}
+
+function clearSettingHighlight() {
+  const controller = getSettingsActionsController();
+  if (controller) controller.clearHighlight();
 }
 
 function showConnectError(text) {
