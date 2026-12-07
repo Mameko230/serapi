@@ -96,8 +96,17 @@
 | 待发版 | refactor | similar 浮动面板几何/拖拽/持久化抽取 | 8b1f279 | lead | E271（纯重构，98/98） |
 | 待发版 | refactor | overlay 事件绑定抽取 | 102443b | lead | E272（纯重构，99/99） |
 | 待发版 | refactor | home/welcome 视图抽取 | 73d62ef | lead | E273（纯重构，100/100） |
+| 待发版 | refactor | concordance 视图抽取 | c400636 | lead | E274（纯重构，101/101） |
 
 ## 详细记录
+
+### refactor: concordance 视图抽取（c400636）
+
+- 改了什么：Concordance 检索、方向切换、高亮、结果/详情渲染与插入移入 `electron/workspace/concordance-view.js`；`app.js` 保留薄包装和共享请求状态。
+- 边界：`concordanceReq`、结果 DOM、空状态 CTA、Tag 渲染与插入路径不变；`app.js` 10,646 → 10,459 行，scripts 46 → 47。
+- 守卫：`tests/test_concordance_view.js`、workspace contract（高亮/Tag/空状态断言迁到模块）、i18n contract、`test_filter_runtime`、47-script graph。
+- 真机：TM 片段插入涉及 Tag/换行，仍按 P0/SMOKE 清单复测。
+
 
 ### refactor: home/welcome 视图抽取（73d62ef）
 
