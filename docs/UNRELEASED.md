@@ -120,7 +120,7 @@
 
 - 改了什么：`tokensToRuns` 移入 `row-core.js`；target 行/根结构规范化、Tag DOM 读回移入 `editor-dom-core.js`；草稿 schema/迁移移入 `persistence-core.js`（v2，兼容 v1，拒绝未来版本）；文档行窗口缓存移入 `cache-core.js` TTL/LRU。
 - 影响：app.js 只保留薄 wrapper；行投影、DOM 边界、草稿 schema、数据窗口缓存可独立测试；为后续 store/editor 拆分做边界。
-- 守卫：`tests/test_row_core.js`、`tests/test_persistence_core.js`、`tests/test_cache_core.js`、workspace-contract（editor-dom 路径）。
+- 守卫：`tests/test_row_core.js`、`tests/test_persistence_core.js`、`tests/test_cache_core.js`、`tests/test_editor_dom_core.js`、workspace-contract（editor-dom 路径）。
 
 ### refactor: cache/error 核心与 hits gate（待提交）
 

@@ -60,7 +60,7 @@
 | 选区 Tag/删除光标 | 选中 pill 显式高亮；删除后 caret 留在起点 | workspace-contract；dev 选区 | E207 |
 | Tag DOM/写回验真 | data-tag-id registry；targetSymbols canonical key 对照 | workspace-contract；test_new_editor_actions | E208 |
 | Tag/async 核心 | tag-core 纯模块；QA generation gate；bridge tag_identity/group manifest | `test_tag_core.js`、`test_async_core.js`、`test_tag_identity.js`、`test_bridge_graph.py` | E209 |
-| Row/editor/persistence 核心 | row-core/editor-dom/persistence/cache 纯模块；草稿 schema v2；hits gate | `test_row_core.js`、`test_persistence_core.js`、`test_cache_core.js`、workspace-contract | E210 |
+| Row/editor/persistence 核心 | row-core/editor-dom/persistence/cache 纯模块；草稿 schema v2；hits gate | `test_row_core.js`、`test_persistence_core.js`、`test_cache_core.js`、`test_editor_dom_core.js`、workspace-contract | E210 |
 | Error/请求协调 | error 核心；detail/context/hits generation gate；bridge requires 顺序 | `test_error_core.js`、`test_bridge_graph.py`、workspace-contract | E211 |
 | Store/请求协调 | UI/segments store slice；状态写入可订阅 | `test_store_core.js`、`test_async_core.js` | E212 |
 | 旧编辑器退役 | 只识别新版 WebTrans；旧 bridge 模块/测试/fixture 删除 | `test_capabilities.js`、`test_bridge_graph.py`、新版 contracts | E213 |
