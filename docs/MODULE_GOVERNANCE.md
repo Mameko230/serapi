@@ -169,3 +169,5 @@ PR 模板要求写“模块测试文件”，没有直接测试时必须解释�
 3. 加 module contract 守卫（owner/测试/依赖方向/app.js 上限）；
 4. 再做 CSS 分段和字号审计；
 5. 新功能从下一单开始按本规范走，不对 64 个模块做一次性回填。
+
+当前守卫：`tests/test_module_contract.py`（owner/文件/测试/冒烟/依赖路径）和 `tests/test_architecture_limits.py`（app.js 7,996 行组合根预算；只降不升）。

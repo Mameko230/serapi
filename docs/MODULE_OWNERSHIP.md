@@ -47,5 +47,5 @@ bridge             bridge registry 与页面读/写契约
 ## 4. 后续扩展
 
 - 下一批优先：`editor-actions`、`filter-view`、`qa-view`、`term-editor`、`assets-core`、`document-switch`。
-- 当模块 owner 表稳定后，把 `docs/module-owners.json` 接入 module contract 守卫（owner/测试/依赖方向/app.js 上限）。
+- `docs/module-owners.json` 已接入 `tests/test_module_contract.py`，检查 owner/文件/测试/冒烟/依赖和 app.js 组合根预算。
 - 不要求一次性覆盖全部模块；先保证高风险功能不会再回到 `app.js`。

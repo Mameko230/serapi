@@ -9,7 +9,7 @@ BRIDGE = ROOT / "bridge" / "bridge.js"
 APP = ROOT / "electron" / "workspace" / "app.js"
 WORKSPACE_CONTRACT = ROOT / "electron" / "tests" / "workspace-contract.js"
 BRIDGE_MAX_LINES = 650
-APP_MAX_LINES = 14500
+APP_MAX_LINES = 7996  # composition-root budget: only lower, never raise for feature work
 WORKSPACE_CONTRACT_MAX_LINES = 1200
 
 text = BRIDGE.read_text(encoding="utf-8")
