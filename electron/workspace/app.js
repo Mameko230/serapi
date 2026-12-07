@@ -7318,7 +7318,10 @@ function missingTagAttrs(tokens) {
 }
 
 function writeFailureText(failure) {
-  const raw = String(failure && (failure.err || failure.error || failure.detail || failure.raw || failure.message || failure.code) || "").trim();
+  const normalized = (typeof window !== "undefined" && window.SerapiErrorCore)
+    ? window.SerapiErrorCore.normalize(failure, "write-failed")
+    : { message: String(failure && (failure.err || failure.error || failure.detail || failure.message) || "") };
+  const raw = String(normalized.message || "").trim();
   if (!raw) return "服务端未返回原因";
   if (/缺少\s*attrs|tag.*attrs|attrs.*tag/i.test(raw)) {
     return "Tag 缺少可写回的元数据，请等段详情加载后重试";
@@ -10715,8 +10718,7 @@ function i18nText(key, params, fallback) {
 function toastError(input) {
   const i18n = window.serapiI18n;
   if (i18n && typeof i18n.error === "function") return i18n.error(input);
-  const raw = input && typeof input === "object" ? (input.code || input.error || input.message) : input;
-  return String(raw || "");
+  return window.SerapiErrorCore.text(input, "unknown");
 }
 
 function toast(text) {

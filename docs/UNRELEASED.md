@@ -34,6 +34,7 @@
 | 待发版 | refactor | data-tag-id、统一 DOM 边界、写回 Tag 验真 | 待提交 | lead | E208 待验 |
 | 待发版 | refactor | 抽取 tag-core/async-core，收敛 QA 代际 | 待提交 | lead | E209 |
 | 待发版 | refactor | 抽取 row/editor-dom/persistence 核心与草稿 schema | 待提交 | lead | E210 |
+| 待发版 | refactor | 抽取 cache/error 核心，hits 接入 generation gate | 待提交 | lead | E211 |
 
 ## 详细记录
 
@@ -118,7 +119,13 @@
 - 改了什么：`tokensToRuns` 移入 `row-core.js`；target 行/根结构规范化、Tag DOM 读回移入 `editor-dom-core.js`；草稿 schema/迁移移入 `persistence-core.js`（v2，兼容 v1，拒绝未来版本）；文档行窗口缓存移入 `cache-core.js` TTL/LRU。
 - 影响：app.js 只保留薄 wrapper；行投影、DOM 边界、草稿 schema、数据窗口缓存可独立测试；为后续 store/editor 拆分做边界。
 - 守卫：`tests/test_row_core.js`、`tests/test_persistence_core.js`、`tests/test_cache_core.js`、workspace-contract（editor-dom 路径）。
-- 待继续：异步请求协调器覆盖 hits/detail/document、state store、错误 envelope、bridge 模块显式依赖、测试去静态化、文档归档。
+
+### refactor: cache/error 核心与 hits gate（待提交）
+
+- 改了什么：文档行窗口缓存改用 `cache-core.js` TTL/LRU；新增 `error-core.js` 统一 err/error/reason/code 形状并识别 retryable；TM/TB stale 判定改用 `async-core` 的 `hitsGate`，不再裸 `hitsLoadSeq`。
+- 影响：缓存有过期/容量契约；错误文本入口统一；hits 旧响应不能覆盖新段。
+- 守卫：`tests/test_cache_core.js`、`tests/test_error_core.js`、workspace-contract（hitsGate）。
+- 待继续：state store、document/detail 请求协调器、bridge 显式依赖、测试去静态化、文档归档。
 
 ### fix: 慢网确认保持 pending（待提交）
 
