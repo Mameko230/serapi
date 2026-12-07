@@ -81,8 +81,17 @@
 | 待发版 | refactor | personal assets panel 历史/导入导出/列表抽取 | 89f9876 | lead | E256（纯重构，90/90） |
 | 待发版 | refactor | settings 字数限制/紧凑浮层抽取 | 984bc51 | lead | E257（纯重构，91/91） |
 | 待发版 | refactor | font settings / script split 抽取 | 262fe73 | lead | E258（纯重构，92/92） |
+| 待发版 | refactor | window background 持久化/亮度/玻璃层抽取 | c73927e | lead | E259（纯重构，93/93） |
 
 ## 详细记录
+
+### refactor: window background 抽取（c73927e）
+
+- 改了什么：背景图片/配置持久化、luma 采样、玻璃 scrim、CSS 边框透明度与恢复流程移入 `electron/workspace/window-background.js`；`app.js` 保留 apply/applyConfig/read/restore 薄包装。
+- 边界：`serapi:windowBackground*` key、host save/load 协议、CSS token 名与亮度阈值不变；`app.js` 11,835 → 11,607 行，scripts 39 → 40。
+- 守卫：`tests/test_window_background.js`、workspace/host contract、`test_filter_runtime`、40-script graph。
+- 真机：纯前端背景重构，无新增真机项。
+
 
 ### refactor: font settings / script split 抽取（262fe73）
 
