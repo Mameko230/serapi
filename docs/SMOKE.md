@@ -939,13 +939,13 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 4. `punct-strong` 下也不恢复正常引号底色；
 5. 守卫：workspace-contract；结果记录 E185。
 
-## E187 精确语词检索（2026-12-07，待真机）
+## E188 精确检索入口移除（2026-12-07，待真机）
 
-1. Ctrl+Shift+K 打开精确检索；
-2. 原文方向、译文方向各检索一个短语，不再出现 `errorInfo` / “检索失败”；
-3. 结果只保留字面包含查询的命中；
-4. 服务端拒绝 `useQuotes` 时自动回落普通查询，界面不报硬错误；
-5. 守卫：`tests/test_concordance_new.js`；结果记录 E187。
+1. 语词检索弹窗不再有“精确”按钮；
+2. 帮助面板不再出现 Ctrl+Shift+K；
+3. 按 Ctrl+K 仍打开普通语词检索，原文/译文方向正常；
+4. 页面不再出现“精确检索”相关状态文案；
+5. 守卫：`tests/test_concordance_new.js`、`tests/test_concordance_direction.js`、workspace-contract；结果记录 E188。
 
 ## E186 Tag 写回保持 canonical symbol（2026-12-04，待真机）
 
@@ -980,13 +980,10 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 5. 长段滚动、折行、输入时无可见抖动；
 5. 守卫：workspace-contract；dev 冒烟记录 range/overlay 变更次数；结果记录 E181。
 
-## E174 Ctrl+Shift+K 精确语词检索（2026-12-04，待真机）
+## E174 精确语词检索（已移除）
 
-1. 选中一个词按 Ctrl+Shift+K：语词检索打开并处于“精确”模式；普通 Ctrl+K 仍是普通模式；
-2. 输入包含同词不同形态的 TM：精确模式只返回包含完整输入短语的条目，不返回词形扩展/近似结果；
-3. 分别测试原文、译文方向，以及含 Tag 的 TM；
-4. “精确”按钮可手动开关；开关后当前查询会重跑；
-5. 守卫：`tests/test_concordance_new.js`、`tests/test_concordance_direction.js`、workspace-contract；结果记录 E174。
+- 2026-12-07：服务端不接受该模式，入口、快捷键和帮助文案已移除；保留普通 Ctrl+K 检索。
+- 守卫：E188。
 
 ## E162 段列表 hover/选中滚动（待真机）
 

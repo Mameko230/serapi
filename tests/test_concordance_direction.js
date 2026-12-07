@@ -50,12 +50,11 @@ vm.runInContext(require('./_page_source'), context,
   assert.strictEqual(context.__md.api.concordanceReq(1, '原文検索', 'source').ok, true);
   assert.strictEqual(context.__md.api.concordanceReq(2, '译文检索', 'target').ok, true);
   assert.strictEqual(context.__md.api.concordanceReq(3, '默认原文').ok, true);
-  assert.strictEqual(context.__md.api.concordanceReq(4, '精确原文', 'source', true).ok, true);
   for (let i = 0; i < 10; i++) {
     await new Promise(resolve => setImmediate(resolve));
-    if (requests.length === 4 && events.filter(e => e.type === 'concordance-results').length === 4) break;
+    if (requests.length === 3 && events.filter(e => e.type === 'concordance-results').length === 3) break;
   }
-  assert.strictEqual(requests.length, 4);
+  assert.strictEqual(requests.length, 3);
   assert.deepStrictEqual(requests[0].concordanceParams,
     { text: '原文検索', target: '', limit: 50, concordanceFlag: 2 });
   assert.deepStrictEqual(requests[1].concordanceParams,
@@ -63,12 +62,9 @@ vm.runInContext(require('./_page_source'), context,
     '译文查询使用原生 search-in-target=16 标志，target 仅为过滤器');
   assert.deepStrictEqual(requests[2].concordanceParams,
     { text: '默认原文', target: '', limit: 50, concordanceFlag: 2 });
-  assert.deepStrictEqual(requests[3].concordanceParams,
-    { text: '"精确原文"', target: '', limit: 50, concordanceFlag: 2 },
-    '精确模式发送引号短语');
   assert(requests.every(r => r.docInstanceId === 'doc-instance'));
   const resultEvents = events.filter(e => e.type === 'concordance-results');
-  assert.strictEqual(resultEvents.length, 4);
+  assert.strictEqual(resultEvents.length, 3);
   const item = resultEvents[0].data.items[0];
   assert.strictEqual(item.doc, '测试.xlsx');
   assert.strictEqual(item.user, 'tester');

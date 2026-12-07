@@ -58,10 +58,10 @@ assert.ok(app.includes('function f3PairInfo(') && app.includes('function f3PairI
   assert.notStrictEqual(info.get(solo).id, info.get(open).id,
     'F3-B standalone tags do not steal a pair');
 }
-assert.ok(html.includes('concordanceExact') && app.includes('concordanceState.exact')
-  && app.includes('openConcordance("", !!e.shiftKey)')
-  && app.includes('concordanceState.direction, concordanceState.exact'),
-  'Ctrl+Shift+K opens exact concordance and forwards the exact flag');
+assert.ok(!html.includes('concordanceExact') && !app.includes('concordanceState.exact')
+  && !html.includes('Ctrl+Shift+K') && !app.includes('Ctrl+Shift+K')
+  && app.includes('openConcordance("")'),
+  'exact concordance and its shortcut copy are removed');
 assert.ok(app.includes('function selectedTokensFromRoot')
   && app.includes('function mapFragmentTokensToSource')
   && app.includes('function insertTokenFragmentAtTarget')

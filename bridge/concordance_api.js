@@ -3,49 +3,37 @@
   if (window.__mdConcordance) return;
 
   function create(deps) {
-    function newReq(reqId, text, direction, exact, fail) {
+    function newReq(reqId, text, direction, fail) {
       var base = deps.docBase();
       if (!base) return fail('新版文档 API 未就绪');
       var headers = deps.headers();
       headers['Content-Type'] = 'application/json';
-      // memoQ's concordance search rejects literal quote characters. "Exact"
-      // is therefore expressed by useQuotes + the workspace's literal result
-      // filter, never by wrapping the query in quotes.
       var query = String(text);
-      function createContext(useQuotes) {
-        var body = {
-          side: direction === 'target' ? 1 : 0,
-          searchText: {
-            input: query, isCaseSensitive: false, findWithAnyNumber: false,
-            useQuotes: !!useQuotes, useWildcards: false,
-          },
-          resources: { liveDocs: null, transMemory: null },
-          oppositeSideFilter: '',
-          oppositeSideSegment: null,
-          sort: { orderBy: 'lastChangedAtDesc', groupBy: 'transMemory' },
-          metaToPin: ['resourceTypeName'],
-          tagView: 'short',
-          requestWeb: {},
-        };
-        return deps.fetch(base + '/concordance', {
-          method: 'POST', credentials: 'same-origin', headers: headers,
-          body: JSON.stringify(body),
-        }).then(function (r) {
-          return r.json().then(function (j) {
-            if (r.status !== 200 || !j || !j.contextId) {
-              throw new Error((j && (j.detail || j.title)) || ('HTTP ' + r.status));
-            }
-            return String(j.contextId);
-          });
+      var body = {
+        side: direction === 'target' ? 1 : 0,
+        searchText: {
+          input: query, isCaseSensitive: false, findWithAnyNumber: false,
+          useQuotes: false, useWildcards: false,
+        },
+        resources: { liveDocs: null, transMemory: null },
+        oppositeSideFilter: '',
+        oppositeSideSegment: null,
+        sort: { orderBy: 'lastChangedAtDesc', groupBy: 'transMemory' },
+        metaToPin: ['resourceTypeName'],
+        tagView: 'short',
+        requestWeb: {},
+      };
+      deps.fetch(base + '/concordance', {
+        method: 'POST', credentials: 'same-origin', headers: headers,
+        body: JSON.stringify(body),
+      }).then(function (r) {
+        return r.json().then(function (j) {
+          if (r.status !== 200 || !j || !j.contextId) {
+            throw new Error((j && (j.detail || j.title)) || ('HTTP ' + r.status));
+          }
+          return String(j.contextId);
         });
-      }
-      var contextPromise = createContext(!!exact);
-      if (exact) {
-        // Older server builds reject useQuotes. Fall back to a normal phrase
-        // query; renderConcordanceResults still filters rows literally.
-        contextPromise = contextPromise.catch(function () { return createContext(false); });
-      }
-      contextPromise.then(function (contextId) {
+      }).then(function (contextId) {
         var url = base + '/concordance?' + new URLSearchParams({
           contextId: contextId, skip: '0', take: '50',
         }).toString();
@@ -102,15 +90,14 @@
       return { ok: true, req: reqId };
     }
 
-    function concordanceReq(reqId, text, direction, exact) {
+    function concordanceReq(reqId, text, direction) {
       text = String(text || '').trim();
       direction = direction === 'target' ? 'target' : 'source';
-      exact = !!exact;
       function fail(err) {
         try { deps.push('concordance-error', { req: reqId, err: String(err).slice(0, 220) }); } catch (e) {}
       }
       if (!text) return fail('请输入检索词');
-      if (deps.detect() === 'new') return newReq(reqId, text, direction, exact, fail);
+      if (deps.detect() === 'new') return newReq(reqId, text, direction, fail);
       if (deps.detect() !== 'old') return fail('语词检索仅新版/旧版支持');
       var core = window.WebTrans && window.WebTrans.Core;
       var doc = core && core.docInstanceId;
@@ -120,10 +107,9 @@
       // 原生对话框 #search-in-target 的值是 16：译文检索使用 flag 位 16。
       // target 是“过滤译文”输入框，不是检索方向；译文查询同样必须填写 text。
       if (direction === 'target') flag = flag | 16;
-      var query = exact ? '"' + text.replace(/"/g, '""') + '"' : text;
       deps.apiPost('TranslationService/GetConcordanceResults', {
         docInstanceId: doc,
-        concordanceParams: { text: query, target: '', limit: 50,
+        concordanceParams: { text: text, target: '', limit: 50,
                              concordanceFlag: flag }
       }).then(function (r) {
         var b = r.body || {};

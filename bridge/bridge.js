@@ -622,8 +622,8 @@
       }
       return __concordanceApi;
     }
-    window.__md.api.concordanceReq = function (reqId, text, direction, exact) {
-      return newConcordanceApi().req(reqId, text, direction, !!exact);
+    window.__md.api.concordanceReq = function (reqId, text, direction) {
+      return newConcordanceApi().req(reqId, text, direction);
     };
 
     var __tmHits = null;
