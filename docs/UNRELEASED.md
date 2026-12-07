@@ -82,8 +82,17 @@
 | 待发版 | refactor | settings 字数限制/紧凑浮层抽取 | 984bc51 | lead | E257（纯重构，91/91） |
 | 待发版 | refactor | font settings / script split 抽取 | 262fe73 | lead | E258（纯重构，92/92） |
 | 待发版 | refactor | window background 持久化/亮度/玻璃层抽取 | c73927e | lead | E259（纯重构，93/93） |
+| 待发版 | refactor | jump dialog / Engine 跳行抽取 | 22d06cb | lead | E260（纯重构，94/94） |
 
 ## 详细记录
+
+### refactor: jump dialog 抽取（22d06cb）
+
+- 改了什么：段号浮层渲染、当前/总数/预设、Engine jumpToRows 原子跳行与旧 jumpToRow 回退、锁行/忙状态协调移入 `electron/workspace/jump-dialog.js`；`app.js` 保留 open/close/perform/selectTarget 薄包装与共享状态。
+- 边界：Engine API 名称、超时、锁行目标/过滤提示不变；`app.js` 11,607 → 11,516 行，scripts 40 → 41。
+- 守卫：`tests/test_jump_dialog.js`、workspace contract（跳行断言迁到模块）、`test_full_document_ops.py`、i18n scan、`test_filter_runtime`。
+- 真机：纯前端跳行重构，真实长文档跳行仍按 P0/SMOKE 清单复测。
+
 
 ### refactor: window background 抽取（c73927e）
 
