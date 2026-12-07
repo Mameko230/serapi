@@ -115,9 +115,19 @@
 | 待发版 | refactor | 页面元数据/虚拟块加载抽取 | 4d2dddb | lead | E291（纯重构，115/115） |
 | 待发版 | refactor | bridge 首个 ESM 源模块 + 构建转换 | 6ce3781 | lead | E292（纯重构，115/115） |
 | 待发版 | refactor | bridge tag_identity ESM 源 | 79f9c95 | lead | E293（纯重构，115/115） |
+| 待发版 | refactor | bridge symbols ESM 源 | 31039c9 | lead | E294（纯重构，115/115） |
+| 待发版 | refactor | bridge row_status ESM 源 | 9104ea0 | lead | E295（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: bridge symbols / row_status ESM（31039c9 / 9104ea0）
+
+- 改了什么：`bridge/symbols.js`、`bridge/row_status.js` 改为 `export` 源，保留 `window.__mdSymbols` / `window.__mdRowStatus` 兼容；测试统一通过 `tests/_bridge_source.js` 的 ESM 清单加载。
+- 边界：symbols 的文本/token/tagPlan、行状态归一化与 DOM observer 行为不变；bridge 仍由构建转经典脚本。
+- 守卫：`test_symbols.js`、`test_hits.js`、`test_row_status.js`、`test_status_filter.js`、`test_bridge_bundle.js`、`test_bridge_graph.py`。
+- 真机：Tag 写回与状态列仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: bridge tag_identity ESM（79f9c95）
 
