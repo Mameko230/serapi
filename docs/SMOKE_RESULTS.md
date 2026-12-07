@@ -601,3 +601,36 @@ memoQ WebTrans 新版术语 API 的 DELETE 端点返回 HTTP 405；Serapi UI 已
 - 结构：`app.js` 7,998 行（< 8k）；workspace 64 scripts；bridge 38/38 ESM 源；运行时不再拼接，main 只读预构建 `bundle.js`；生产 bundle 只暴露入口 `window.__md.api`。
 - 待真机：按 `docs/SMOKE.md` E224 执行模块化 P0 回归；未执行前不写“已修复”。
 - 已知仍未销项：E223（复制 Tag 编号偶发不一致 / 短暂显示 mq:rxt）仍需真机复测。
+
+## 2026-12-07 模块化真机冒烟（E224 部分，进行中）
+
+环境：Electron dev（CDP），测试服务器 + 两个明确提供的测试文档（含 Tag 文档 / 长文档）。
+结论：**未通过全量 E224；发现 1 个已修复回归 + 1 个待处理 Tag/换行写回问题。**
+
+| 项 | 结果 |
+|---|---|
+| dev 启动 / bridge | PASS：Engine `bridge ready`，入口 API 55 个，无 missing module |
+| 任务切换 | PASS：含 Tag 文档 5 段 ↔ 长文档 2,150 段 |
+| 长文档骨架/滚动 | PASS：2,150 段骨架；滚动加载块；滚动不抢当前段 |
+| 跳转 | PASS：跳转第 2000 段成功，`jumpBusy=false` |
+| 状态过滤 | PASS：原生 `confirmed` 过滤命中 2,092；清除后恢复 2,150 骨架 |
+| 文本过滤 | PASS：关键词过滤命中 1 段；清除后恢复 |
+| 浮层打开/关闭 | PASS：设置、跳转、资产、Tag 规则、高级筛选、任务选择、QA、相似句 |
+| target 行导航 | PASS：ArrowDown/Up 在当前段多行间移动 |
+| target 行合并 | PASS：Backspace 行首合并（2→1 行） |
+| 结构化删除 + undo | PASS：跨行选区删除；单步 undo 恢复 |
+| F9 缺失 Tag | PASS：删除一个目标 Tag 后 F9 重插，Tag 数恢复 |
+| 无修改保存 | PASS：不 PUT，提示“无修改，未写回” |
+| 锁定段保存 | PASS：被写策略拦截，状态不变 |
+| TM 命中插入/写回 | PASS（长文档）：插入后 save → server `edited`；confirm → `confirmed`；reject → `rejected` |
+| Tag 段 F9 后写回 | PASS（Tag 文档）：Tag 数保持，save → server `edited` |
+| target caret wrapper | FAIL（已修）：`placeCaretInTarget` 抛 `targetCaretController is not defined`；修复 `2e1f9ad` |
+| Enter 换行 + Tag 写回 | FAIL（待处理）：Tag 文档第 5 段插入换行后 save，先提示“写回后的 Tag 与服务端返回不一致”，重新加载后复现为 `write ERR HTTP 500`；第 4 段换行 save 返回“已在 WebTrans 更新，本地草稿已保留”。需要在新测试段复测并定位 Tag/newline 序列化 |
+
+测试数据影响（仅两个明确提供的测试文档）：
+
+- 长文档：第 41 段 confirmed、第 42 段 rejected；第 43 段已恢复原内容/状态。
+- Tag 文档：第 4 段 status edited + 本地换行草稿；第 5 段 status edited，内容/Tag 数量已被本次测试改变。
+- 已停止 dev，避免继续写入；建议在 memoQ 历史/版本中恢复这两个测试文档，再用全新测试段复测换行写回。
+
+未覆盖：打包版启动、未保存草稿切换弹窗、E1–E223 全量历史冒烟项。

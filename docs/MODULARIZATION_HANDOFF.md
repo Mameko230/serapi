@@ -403,3 +403,10 @@ check_arch PASS
 3. 继续 contract 去静态化
 4. 视需要移除源码兼容全局
 ```
+
+## 九、真机冒烟记录（2026-12-07）
+
+- 已执行 E224 的部分真机项：bridge-ready、任务切换、长文档骨架/滚动/跳转、状态/文本过滤、浮层、target 行导航/合并/跨行删除 undo、F9、无修改保存、锁定拦截、TM 插入写回、confirm/reject。
+- 发现并修复：`targetCaretController` 未声明（`2e1f9ad`）。
+- **未通过**：含 Tag 文档插入换行后保存失败（tag mismatch / HTTP 500）；详见 `docs/SMOKE_RESULTS.md` 与 `docs/BUGS.md`。测试文档第 4/5 段被修改，建议从 memoQ 历史恢复。
+- 未覆盖：打包版启动、未保存草稿切换、E1–E223 全量历史冒烟。
