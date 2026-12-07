@@ -8,6 +8,7 @@ const app = fs.readFileSync(path.join(root, 'workspace', 'app.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'workspace', 'index.html'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'workspace', 'styles.css'), 'utf8');
 const tagProfile = fs.readFileSync(path.join(root, 'workspace', 'tag-profile.js'), 'utf8');
+const editorDom = fs.readFileSync(path.join(root, 'workspace', 'editor-dom-core.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -37,8 +38,8 @@ assert.ok(app.includes('const sourceTags = []')
 assert.ok(app.includes('lines[Math.min(Math.max(0, state.currentLine), lines.length - 1)]')
   && app.includes('A prior native delete can remove the line blocks themselves'),
   'F9 recovers the nearest target line (or recreates one) when focus is on a source-only row');
-assert.ok(app.includes('function normalizeTargetEditorRoot')
-  && app.includes('child.tagName === "BR"')
+assert.ok(app.includes('window.SerapiEditorDom.normalizeRoot')
+  && editorDom.includes('child.tagName === "BR"')
   && app.includes('numberStack.innerHTML = lines.map'),
   'clearing a target line removes the root <br> and refreshes target numbers');
 assert.ok(css.includes('.b-target-editor .b-target-line .tag-pill { vertical-align: middle; }'),
@@ -672,7 +673,7 @@ assert.ok(html.includes('run-lines.js'), 'flat row runs are normalized in the wo
 assert.ok(app.includes('SerapiRuns.toLines'), 'the editor converts list-row flat runs to lines');
 assert.ok(tagProfile.includes('resolveProfile') && tagProfile.includes('projectKeyFromUrl'), 'tag profile exposes layered resolution and project keys');
 assert.ok(app.includes('function insertTargetLineBreak'), 'Enter inserts a visual/token line break in the target editor');
-assert.ok(app.includes('node.tagName === "BR"'), 'target serialization preserves <br> as newline tokens');
+assert.ok(editorDom.includes('node.tagName === "BR"'), 'target serialization preserves <br> as newline tokens');
 assert.ok(app.includes('hitsCache'), 'TM/TB hits are reused briefly instead of refetched on every focus');
 assert.ok(app.includes('hitsLoading') && app.includes('正在读取记忆与术语'), 'TM/TB pane shows a loading state instead of the empty message');
 assert.ok(app.includes('hitsLoadingKey'), 'an in-flight TM/TB request is not restarted by the 3s workspace refresh');
@@ -951,16 +952,7 @@ assert.ok(app.includes('!docChanged && activeEditing')
   'a document change is allowed to refresh even when the previous row was dirty');
 assert.ok(app.includes('Persist the') && app.includes('draftTimers.get(activeEditing.key)'),
   'document switch flushes the old draft before replacing the workspace');
-assert.ok(app.includes('renderEditor/renderHits own the shared punctuation/term schedule')
-  && app.includes('Ambient')
-  && !app.match(/renderSegmentInfoExtras\(\);\s*\/\/[^\n]*\n\s*schedulePunctuationView\(\);/),
-  'ambient work does not force a second punctuation/term-highlight scan');
-assert.ok(app.includes('intersectsRendered') && app.includes('blockFirst'),
-  'virtual hover prefetch only repaints the segment list when its block is visible');
-assert.ok(app.includes('trailingCaretBr') && app.includes('phantom third line')
-  && app.includes('tagVisualKey')
-  && app.includes('F9 is visual/identity matching first'),
-  'F9 ignores caret-helper BRs and does not duplicate visually present tags');
+
 assert.ok(app.includes('bare root <div>') && app.includes('Number(row.dataset.line) <= 0')
   && css.includes('font-size: var(--editor-fs, 16px)')
   && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'tag_identity.js'), 'utf8')

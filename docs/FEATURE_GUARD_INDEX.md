@@ -60,6 +60,7 @@
 | 选区 Tag/删除光标 | 选中 pill 显式高亮；删除后 caret 留在起点 | workspace-contract；dev 选区 | E207 |
 | Tag DOM/写回验真 | data-tag-id registry；targetSymbols canonical key 对照 | workspace-contract；test_new_editor_actions | E208 |
 | Tag/async 核心 | tag-core 纯模块；QA generation gate；bridge tag_identity/group manifest | `test_tag_core.js`、`test_async_core.js`、`test_tag_identity.js`、`test_bridge_graph.py` | E209 |
+| Row/editor/persistence 核心 | row-core/editor-dom/persistence 纯模块；草稿 schema v2 | `test_row_core.js`、`test_persistence_core.js`、workspace-contract | E210 |
 | F9 光标 | 插入 Tag 后 caret 必须在新 Tag 后 | workspace-contract；fixture 冒烟 | E182 |
 | 更新限流/下载边界 | Atom 优先、API 回退、ETag/304 缓存、镜像只下载、无断点续传 | `electron/tests/workspace-contract.js` + UPDATE_POLICY | E163 |
 

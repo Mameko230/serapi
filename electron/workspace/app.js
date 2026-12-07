@@ -1559,11 +1559,7 @@ function saveDraft(seg, lines, tokens) {
   if (!seg || !Array.isArray(lines)) return;
   const __perfT0 = PERF_ON ? performance.now() : 0;
   try {
-    localStorage.setItem(draftKey(seg), JSON.stringify({
-      lines, tokens: Array.isArray(tokens) ? tokens : null,
-      baseTgt: seg._serverTgt === undefined ? String(seg.tgt || "") : String(seg._serverTgt || ""),
-      srcLen: String(seg.src || "").length, at: Date.now(),
-    }));
+    localStorage.setItem(draftKey(seg), window.SerapiPersistenceCore.serializeDraft(seg, lines, tokens));
   } catch (_) {}
   if (PERF_ON) perfAdd("draft", performance.now() - __perfT0, { chars: lines.join(" ").length });
 }
@@ -1585,8 +1581,8 @@ function restoreDraft(seg) {
   try {
     const raw = localStorage.getItem(draftKey(seg));
     if (!raw) return false;
-    const data = JSON.parse(raw);
-    if (!data || !Array.isArray(data.lines)) return false;
+    const data = window.SerapiPersistenceCore.normalizeDraft(JSON.parse(raw));
+    if (!data) return false;
     if (String(data.srcLen) !== String(String(seg.src || "").length)) return false;
     const joined = data.lines.join(" ");
     if (joined === String(seg.tgt || "")) return false;
@@ -2169,25 +2165,7 @@ function applyWorkspaceCardVisibility() {
 }
 
 function tokensToRuns(tokens) {
-  const lines = [[]];
-  for (const token of tokens || []) {
-    if (!token || typeof token !== "object") continue;
-    if (token.t === "newline") { lines.push([]); continue; }
-    if (token.t === "text") {
-      const v = String(token.v || "");
-      if (!v) continue;
-      const last = lines[lines.length - 1][lines[lines.length - 1].length - 1];
-      if (last && last.t === "text") last.v += v;
-      else lines[lines.length - 1].push({ t: "text", v });
-    } else if (token.t === "tag") {
-      const display = token.display;
-      const label = String((display && display.text) || (typeof display === "string" ? display : "") || token.label || token.name || "tag");
-      const name = String(token.name || (token.attrs && token.attrs.name) || "");
-      if (isNewlineTag(name, label)) { lines.push([]); continue; }
-      lines[lines.length - 1].push({ t: "tag", label, name, token });
-    }
-  }
-  return lines.length ? lines : [[]];
+  return window.SerapiRowCore.tokensToRuns(tokens, isNewlineTag);
 }
 
 function runsFor(seg, side) {
@@ -2636,54 +2614,11 @@ function insertTargetLineBreak(target) {
   }
 }
 function targetLineTokens(lineEl) {
-  const tokens = [];
-  const pushText = (value) => {
-    if (!value) return;
-    const last = tokens[tokens.length - 1];
-    if (last && last.t === "text") last.v += value;
-    else tokens.push({ t: "text", v: value });
-  };
-  const walk = (node) => {
-    if (node.nodeType === 3) {
-      const value = String(node.nodeValue || "").replace(/\u200b/g, "");
-      pushText(value);
-      return;
-    }
-    if (node.nodeType !== 1) return;
-    if (node.tagName === "BR") { tokens.push({ t: "newline" }); return; }
-    if (node.classList && node.classList.contains("tag-pill")) {
-      const token = domTagToken(node.getAttribute("data-tag-id"));
-      if (token && token.t === "tag") tokens.push(canonicalTagToken(token));
-      return;
-    }
-    for (const child of node.childNodes) walk(child);
-  };
-  if (lineEl) {
-    const meaningful = Array.from(lineEl.childNodes).filter((node) => (
-      node.nodeType === 1 || (node.nodeType === 3 && String(node.nodeValue || "").trim())
-    ));
-    // Chrome appends an empty trailing <br> to a contenteditable line. It is a
-    // caret helper, not a translatable newline: counting it here survives into
-    // draft tokens and recreates a phantom third line after switching segments.
-    const trailingCaretBr = meaningful.length
-      && meaningful[meaningful.length - 1].tagName === "BR"
-      ? meaningful[meaningful.length - 1] : null;
-    for (const child of lineEl.childNodes) {
-      if (child === trailingCaretBr) continue;
-      walk(child);
-    }
-  }
-  return tokens;
+  return window.SerapiEditorDom.lineTokens(lineEl, domTagToken);
 }
 
 function buildTargetTokensFromDom() {
-  const lines = targetEditorLines();
-  const tokens = [];
-  lines.forEach((line, i) => {
-    if (i) tokens.push({ t: "newline" });
-    tokens.push(...targetLineTokens(line));
-  });
-  return tokens;
+  return window.SerapiEditorDom.buildTokens(domTagToken);
 }
 
 function sourceTokensFromRuns(seg) {
@@ -2708,6 +2643,7 @@ const {
   symbolKeys: symbolTagKeys,
   signature: tagSignature,
   visualKey: tagVisualKey,
+  displayValue: tagDisplayValue,
 } = TagCore;
 
 function insertNextTag() {
@@ -2848,54 +2784,19 @@ function codeRows(seg, qaLine = -1) {
 }
 
 function targetEditorLines() {
-  return Array.from(document.querySelectorAll("#codePane .b-target-editor .target-text"));
+  return window.SerapiEditorDom.lines();
 }
 
 function normalizeTargetEditorLines() {
-  for (const line of targetEditorLines()) {
-    for (const child of Array.from(line.childNodes)) {
-      if (child.nodeType !== 1) continue;
-      if (child.tagName === "BR" || child.classList.contains("tag-pill")) continue;
-      if (child.tagName !== "DIV" && child.tagName !== "P") continue;
-      while (child.firstChild) line.insertBefore(child.firstChild, child);
-      line.removeChild(child);
-    }
-  }
+  window.SerapiEditorDom.normalizeLines();
 }
 
 function normalizeTargetEditorDom() {
-  normalizeTargetEditorRoot();
-  normalizeTargetEditorLines();
+  window.SerapiEditorDom.normalize();
 }
 
 function normalizeTargetEditorRoot() {
-  const editor = document.querySelector("#codePane .b-target-editor");
-  if (!editor) return;
-  // Chrome can leave an anonymous <br>, whitespace text, or a synthesized
-  // block at the root when an editable line is cleared/split. Fold real content
-  // into the last target line so it cannot bypass the line model.
-  for (const child of Array.from(editor.childNodes)) {
-    if (child.nodeType === 1 && child.classList.contains("b-target-line")) continue;
-    if (child.nodeType === 1 && child.tagName === "BR") {
-      editor.removeChild(child);
-      continue;
-    }
-    if (child.nodeType === 3 && !String(child.nodeValue || "").trim()) {
-      editor.removeChild(child);
-      continue;
-    }
-    // Chrome can synthesize a root <div>/<p> or a bare text node after an
-    // empty-line Backspace/Enter. It is outside the line model and would render
-    // with the editor fallback font. Fold its children into the last target
-    // line instead of silently losing typed content.
-    const lines = targetEditorLines();
-    const host = lines[lines.length - 1];
-    if (host) {
-      if (child.nodeType === 3) host.appendChild(document.createTextNode(child.nodeValue || ""));
-      else while (child.firstChild) host.appendChild(child.firstChild);
-    }
-    editor.removeChild(child);
-  }
+  window.SerapiEditorDom.normalizeRoot();
 }
 
 function syncTargetEditorGeometry() {
@@ -3834,14 +3735,7 @@ function repairTargetTagIdentities(seg) {
     }
   }
   if (!srcTags.length) return;
-  const displayOf = (token) => {
-    const attrs = token && token.attrs && typeof token.attrs === "object" ? token.attrs : {};
-    const raw = attrs.displayText || token.displayText || token.display || token.label || "";
-    let display = String(typeof raw === "object" ? (raw.text || "") : raw).trim();
-    display = display.replace(/^#\S+\s+/, "").trim();
-    if (!display) display = tagValueOf(token);
-    return display;
-  };
+  const displayOf = (token) => tagDisplayValue(token) || tagValueOf(token);
   const used = new Set();
   for (const line of toLines(seg.tgtRuns)) {
     for (const run of (Array.isArray(line) ? line : [])) {
@@ -5600,11 +5494,7 @@ function mapHitTokensToSource(seg, tokens) {
   }
   const used = new Map();
   const usedSource = new Set();
-  const displayOf = (token) => {
-    const attrs = token && token.attrs && typeof token.attrs === "object" ? token.attrs : {};
-    const raw = attrs.displayText || token.displayText || token.display || token.label || "";
-    return String(typeof raw === "object" ? (raw.text || "") : raw);
-  };
+  const displayOf = (token) => tagDisplayValue(token);
   const out = [];
   let dropped = 0;
   for (const token of tokens || []) {
@@ -7382,11 +7272,7 @@ function hydrateTargetTagTokens(tokens, seg) {
       if (run && run.t === "tag" && run.token) sourceTags.push(run.token);
     }
   }
-  const displayOf = (token) => {
-    const attrs = token && token.attrs && typeof token.attrs === "object" ? token.attrs : {};
-    const raw = attrs.displayText || token.displayText || token.display || token.label || "";
-    return String(typeof raw === "object" ? (raw.text || "") : raw);
-  };
+  const displayOf = (token) => tagDisplayValue(token);
   const used = new Set();
   for (const token of Array.isArray(tokens) ? tokens : []) {
     if (!token || token.t !== "tag") continue;
