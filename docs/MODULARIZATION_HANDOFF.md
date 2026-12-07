@@ -377,3 +377,29 @@ node tests/syntax-contract.js
 10/10 contracts
 check_arch PASS
 ```
+
+## 八、Round 50 收尾状态（2026-12-07）
+
+已完成（离线可验证）：
+
+- `app.js` 7,998 行，达成 `< 8k`；workspace 64 scripts。
+- bridge 38/38 模块为 ESM 源；`main.js` 只读预构建 `bundle.js`，运行时不再拼接。
+- bridge 入口 registry-only；生产 bundle 在模块 factory 后删除 `window.__md*` 兼容全局，只保留入口 `window.__md.api`。
+- `workspace-contract` 从 1,200 行降到 1,155 行；target caret/edit、splitter、settings、similar、preview、term、row/lint/tag 等静态断言已迁到行为测试。
+- 离线门禁：`check_arch PASS`、`tests/run_all.py --full` 115/115、Electron contracts 10/10。
+
+仍未完成 / 不能由当前环境销项：
+
+1. **P0 真机 E224 未执行**：需要真实 memoQ/公司环境；未执行前相关 P0 项只能写“已实现，待真机验证”。
+2. **分支未推送、未开 PR**：`refactor/workspace-modules` 仅本地；`main` 未合入。仓库文字已要求 B/C 类通过 PR、模块化按“一模块一 PR”，但“所有贡献者所有改动必须 PR”尚未写成通用硬规则，`main` 的 GitHub branch protection 也不在仓库内可验证。
+3. **workspace-contract 仍有静态断言**：已迁移高价值/行为可验证部分，剩余实现性守卫需逐个判断是转行为测试还是保留为架构守卫。
+4. **源码模块仍写 `window.__md*` 兼容全局**：仅供经典离线测试直接加载；生产 bundle 已删除，但若要求源码也不再写，需要继续改测试加载方式。
+
+下一轮/下一阶段建议顺序：
+
+```text
+1. 在真实 memoQ 环境执行 docs/SMOKE.md E224，回填 SMOKE_RESULTS/BUGS
+2. 推送 refactor/workspace-modules 并按模块拆 PR；开启 main branch protection
+3. 继续 contract 去静态化
+4. 视需要移除源码兼容全局
+```

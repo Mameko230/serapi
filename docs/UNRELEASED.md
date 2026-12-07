@@ -161,6 +161,7 @@
 | 待发版 | refactor | splitter 几何行为测试替换源码断言 | a20d433 | lead | E338（纯重构，115/115） |
 | 待发版 | fix | 修复 target-edit 行合并未定义 state 回归 | a8e0c49 | lead | E339（test_target_edit，115/115） |
 | 待发版 | refactor | target-caret 几何行为测试迁移 | 24b5dd6 | lead | E340（纯重构，115/115） |
+| 待发版 | docs | Round 50 模块化收尾状态归档 | 待提交 | lead | E341（离线 115/115；P0 E224 待真机） |
 | 待发版 | docs | 模块化 P0 检查点归档（待真机 E224） | 待提交 | lead | E336（离线 115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 

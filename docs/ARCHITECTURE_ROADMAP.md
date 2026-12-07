@@ -47,3 +47,5 @@
 - 每阶段跑 `tests/run_all.py --full` + 10 个 Electron contracts；
 - 真实行为仍标“已实现，待真机验证”；
 - 不为通过测试提高 `bridge.js` 行数上限。
+
+> Round 50：离线模块化收尾完成（app < 8k、bridge 38/38 ESM、运行时拼接移除、生产仅入口 API）；剩余 P0 真机 E224、分支推送/PR、contract 剩余静态断言。
