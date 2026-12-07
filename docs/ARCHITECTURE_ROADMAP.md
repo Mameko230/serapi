@@ -18,7 +18,7 @@
 - `data-tag-id` registry、写回 targetSymbols 验真、Tag/QA canonical 身份。
 - QA/hits/detail/context generation gate。
 
-## 剩余
+## 后续可选优化（不阻塞本轮架构目标）
 
 1. **Workspace store 深化**：核心集合已收敛；后续把 `hitsLoading/error`、`detail` 等派生状态改成 selector，避免 store-backed global accessor 长期存在。
 2. **Document/detail request coordinator**：文档打开、预取、状态刷新也接入统一 generation/cancel（detail/context 已接）。
