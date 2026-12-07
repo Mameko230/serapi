@@ -10,7 +10,10 @@ const MODULES = ['editor_detect.js', 'symbols.js', 'tag_identity.js', 'comments.
   'page_info.js', 'page_api.js', 'tags_api.js', 'terms_add.js',
   'filter_workflow.js', 'new_rows_dom.js', 'page_helpers.js', 'hits_api.js',
   'rows_runtime.js', 'task_list_api.js'];
+const graph = JSON.parse(fs.readFileSync(path.join(APP, 'module-graph.json'), 'utf8'));
+const exportsMap = graph.exports || {};
 const parts = [
+  'window.__serapiBridge = { require: function (id) { return window[' + JSON.stringify(exportsMap) + '[id]]; } };',
   'window.__MD_PAGE_RULES = '
     + fs.readFileSync(path.join(APP, 'page_rules.json'), 'utf8') + ';',
 ];

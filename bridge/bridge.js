@@ -6,10 +6,10 @@ export function startBridge() {
   if (window.__md) return;
   window.__md = { ready: false, api: {}, _cbs: {}, _lastRowKey: '' };
   function log(s) { try { console.log('[serapi] ' + s); } catch (e) {} }
-  var newSymbolsApi = (window.__serapiBridge && window.__serapiBridge.require('symbols.js')) || window.__mdSymbols;
-  var newTermsModelApi = (window.__serapiBridge && window.__serapiBridge.require('terms_model.js')) || window.__mdTermsModel;
-  var newRowStatusApi = (window.__serapiBridge && window.__serapiBridge.require('row_status.js')) || window.__mdRowStatus;
-  function newDetectApi() { return (window.__serapiBridge && window.__serapiBridge.require('editor_detect.js')) || window.__mdDetect; }
+  var newSymbolsApi = window.__serapiBridge.require('symbols.js');
+  var newTermsModelApi = window.__serapiBridge.require('terms_model.js');
+  var newRowStatusApi = window.__serapiBridge.require('row_status.js');
+  function newDetectApi() { return window.__serapiBridge.require('editor_detect.js'); }
   new QWebChannel(qt.webChannelTransport, function (channel) {
     var qt = channel.objects.mdBridge;
     window.__md.qt = qt;
@@ -30,8 +30,8 @@ export function startBridge() {
        注意：这里只描述结构，不读取/缓存任何原文、译文或项目数据。 */
     // 选择器规则包由 bridge.py 在启动时从 app/page_rules.json 注入。
     // 页面改版时可替换规则包，不必改 bridge.js。
-    function newPageHelpersApi() { return (window.__serapiBridge && window.__serapiBridge.require('page_helpers.js')) || window.__mdPageHelpers; }
-    function newBridgeModuleApi(id, globalName) { return (window.__serapiBridge && window.__serapiBridge.require(id)) || window[globalName]; }
+    function newPageHelpersApi() { return window.__serapiBridge.require('page_helpers.js'); }
+    function newBridgeModuleApi(id) { return window.__serapiBridge.require(id); }
     var PAGE = newPageHelpersApi().PAGE;
     function page() { return newPageHelpersApi().page(); }
     function pageGridEl() { return newPageHelpersApi().pageGridEl(); }
@@ -110,15 +110,15 @@ export function startBridge() {
     function newApiNamespace() { return newRowsRuntime().newApiNamespace.apply(null, arguments); }
     function newRowIdFor() { return newRowsRuntime().newRowIdFor.apply(null, arguments); }
     function newRowIdForWrite() { return newRowsRuntime().newRowIdForWrite.apply(null, arguments); }
-    function newFetchRowForWrite(rowId) { var rowFetch = (window.__serapiBridge && window.__serapiBridge.require('row_fetch.js')) || window.__mdRowFetch; return rowFetch ? rowFetch.fetchRow(rowId, { docBase: newDocApiBase, headers: newApiHeaders, rowEntry: newRowApiEntry }) : null; }
+    function newFetchRowForWrite(rowId) { var rowFetch = window.__serapiBridge.require('row_fetch.js'); return rowFetch ? rowFetch.fetchRow(rowId, { docBase: newDocApiBase, headers: newApiHeaders, rowEntry: newRowApiEntry }) : null; }
 
     function newApiFetch() { return newRowsRuntime().newApiFetch.apply(null, arguments); }
     function newApiHeaders() { return newRowsRuntime().newApiHeaders.apply(null, arguments); }
     function newCommentTexts(items) {
-      return (window.__serapiBridge ? window.__serapiBridge.require("comments.js") : window.__mdComments).texts(items);
+      return window.__serapiBridge.require("comments.js").texts(items);
     }
     window.__md.api.commentRanges = function (items) {
-      return (window.__serapiBridge ? window.__serapiBridge.require("comments.js") : window.__mdComments).ranges(items || []);
+      return window.__serapiBridge.require("comments.js").ranges(items || []);
     };
     // 新版段信息：上下文/原始 ID 新版接口不暴露（行 meta 只有状态字段），
     // 注释由 TranslationDocument /comments 接口按 rowId 拉取（只读）。
@@ -183,7 +183,7 @@ export function startBridge() {
         __segmentView = newBridgeModuleApi('segment_view.js', '__mdSegmentView').create({
           pagePmList: pagePmList, page: page, rowIdOf: newRowIdOf,
           rowIndexOf: newRowIndexOf, segmentEl: newSegmentEl,
-          docBase: newDocApiBase, headers: newApiHeaders, tagIdentity: window.__serapiBridge ? window.__serapiBridge.require("tag_identity.js") : window.__mdTagIdentity,
+          docBase: newDocApiBase, headers: newApiHeaders, tagIdentity: window.__serapiBridge.require("tag_identity.js"),
         });
       }
       return __segmentView;
@@ -354,7 +354,7 @@ export function startBridge() {
        实测协议（rt_tmtb4）：Row 用 {id, guid} 最小对象即可；DocInstanceId = WebTrans.Core.docInstanceId；
        响应 {Success, Value:{Hits[]}}，Hit.Type 0=TM / 1=TB，信封必查 SessionExpired */
     function apiPost(svc, body) {
-      var legacyApi = (window.__serapiBridge && window.__serapiBridge.require('legacy_api.js')) || window.__mdLegacyApi; return legacyApi.post(svc, body);
+      var legacyApi = window.__serapiBridge.require('legacy_api.js'); return legacyApi.post(svc, body);
     }
 
     /* ---- Ctrl+E 添加术语：列表只读；Entry 由 memoQ 原生模块初始化，用户确认后才提交 ---- */
