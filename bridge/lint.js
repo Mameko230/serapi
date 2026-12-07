@@ -161,6 +161,32 @@
     return { map: map, order: order };
   }
 
+  // Tags per visual line. Text tokens are irrelevant here; a newline token
+  // advances the line, while a mq:ch tag stays on the line where it occurs.
+  function tagLineMaps(tokens) {
+    var lines = [{}];
+    var line = 0;
+    for (var i = 0; i < (tokens || []).length; i++) {
+      var t = tokens[i];
+      if (!t) continue;
+      if (t.t === 'newline') { line += 1; lines[line] = {}; continue; }
+      if (t.t !== 'tag') continue;
+      var k = tagKey(t);
+      lines[line][k] = (lines[line][k] || 0) + 1;
+    }
+    return lines;
+  }
+
+  function firstTagMismatch(srcMaps, tgtMaps, key, sourceHasMore) {
+    var count = Math.max(srcMaps.length, tgtMaps.length);
+    for (var i = 0; i < count; i++) {
+      var a = (srcMaps[i] && srcMaps[i][key]) || 0;
+      var b = (tgtMaps[i] && tgtMaps[i][key]) || 0;
+      if (sourceHasMore ? (a > b) : (b > a)) return i;
+    }
+    return 0;
+  }
+
   function weightedLength(s) {
     var n = 0;
     for (var i = 0; i < s.length; i++) {
@@ -234,6 +260,8 @@
     /* 2. Tag 差额：按 (id, kind) 计数；原文有、译文无 = 缺，反之 = 多。 */
     if (enabled('tags')) {
       var sc = tagCounts(src), tc = tagCounts(tgt);
+      var srcTagMaps = tagLineMaps(src);
+      var tgtTagMaps = tagLineMaps(tgt);
       sc.order.forEach(function (k) {
         var a = sc.map[k].count, b = (tc.map[k] || { count: 0 }).count;
         if (a > b) {
@@ -242,10 +270,14 @@
           var isNewline = t.t === 'newline' || String(info.name || t.name || '') === 'mq:ch';
           // 换行 tag 的视觉/原生行数一致时，不再因 token 表示差异报假警。
           if (isNewline && srcLines.length === tgtLines.length) return;
-          add('tags', 0, isNewline ? '行数不相等'
+          var missingLine = isNewline
+            ? Math.max(0, Math.min(srcLines.length - 1, tgtLines.length))
+            : firstTagMismatch(srcTagMaps, tgtTagMaps, k, true);
+          add('tags', missingLine, isNewline ? '行数不相等'
                 : '缺少 tag ' + tagHuman(info, t) + '（' + (a - b) + ' 个）',
               { tag: t.name || '', tagId: t.id, tagNo: info.no, tagValue: info.value,
-                tagLabel: tagHuman(info, t), tagMissing: true, tagCount: a - b, tagNewline: isNewline });
+                tagLabel: tagHuman(info, t), tagMissing: true, tagCount: a - b,
+                tagNewline: isNewline, side: 'source' });
         }
       });
       tc.order.forEach(function (k) {
@@ -255,10 +287,14 @@
           var info2 = tagDisplayInfo(t2);
           var isNewline2 = t2.t === 'newline' || String(info2.name || t2.name || '') === 'mq:ch';
           if (isNewline2 && srcLines.length === tgtLines.length) return;
-          add('tags', 0, isNewline2 ? '行数不相等'
+          var extraLine = isNewline2
+            ? Math.max(0, Math.min(srcLines.length, tgtLines.length - 1))
+            : firstTagMismatch(srcTagMaps, tgtTagMaps, k, false);
+          add('tags', extraLine, isNewline2 ? '行数不相等'
                 : '多出 tag ' + tagHuman(info2, t2) + '（' + (b - a) + ' 个）',
               { tag: t2.name || '', tagId: t2.id, tagNo: info2.no, tagValue: info2.value,
-                tagLabel: tagHuman(info2, t2), tagMissing: false, tagCount: b - a, tagNewline: isNewline2 });
+                tagLabel: tagHuman(info2, t2), tagMissing: false, tagCount: b - a,
+                tagNewline: isNewline2, side: 'target' });
         }
       });
     }

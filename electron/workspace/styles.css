@@ -544,6 +544,33 @@ body.dark .line-limit.row-over { background: rgba(74, 48, 32, .72); color: #f0b2
 .source-text .font-latin { font-family: var(--font-latin, var(--font-src)); }
 .line-text.source-text { color: var(--body); }
 .line-text.target-text { color: var(--ink); font-size: var(--editor-fs, 16px); font-family: var(--font-tgt, var(--font-ui)); }
+.b-source-stack { min-width: 0; }
+.b-target-editor {
+  position: absolute; z-index: 3; min-height: 30px;
+  padding: 0; border-radius: 4px; background: transparent;
+  overflow: visible;
+}
+/* Target rows own their numbers. They must not stop at the source row count:
+   a target can add lines through newline tags without adding source lines. */
+.b-source-stack .target-line-no { visibility: hidden; }
+.b-target-line-numbers {
+  position: absolute; z-index: 4; display: flex; flex-direction: column;
+  pointer-events: none; user-select: none;
+}
+.b-target-line-number {
+  display: flex; align-items: flex-start; justify-content: flex-end;
+  padding: 1px 4px 0 0; color: var(--muted);
+  font: 11px/1.5 var(--font-mono);
+}
+.b-target-editor .b-target-line {
+  position: relative; padding: 1px 2px; border-bottom: 1px solid transparent;
+  min-height: 36px; white-space: pre-wrap; word-break: break-word;
+}
+.b-target-editor .b-target-line .tag-pill { vertical-align: middle; }
+.b-target-editor .b-target-line.current { background: transparent; box-shadow: none; }
+.b-target-editor .b-target-line:focus { outline: none; background: rgba(255,255,255,.28); }
+.b-target-editor:focus { outline: none; }
+.b-target-editor .b-target-line + .b-target-line { border-top: 1px solid transparent; }
 .target-text .font-latin { font-family: var(--font-latin, var(--font-tgt)); }
 body.target-select-all #codePane .target-text { background: var(--jade-soft); }
 .code-row.current .target-text { color: var(--ink); }

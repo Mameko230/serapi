@@ -34,6 +34,15 @@ assert.ok(app.includes('const sourceTags = []')
   && app.includes('if (!missing)') && app.includes('isNewlineTag(tokenName, tokenDisplay)')
   && app.includes('range.insertNode(wrapper)'),
   'F9 restores one missing tag, skips real newlines, and inserts inside the target line');
+assert.ok(app.includes('lines[Math.min(Math.max(0, state.currentLine), lines.length - 1)]')
+  && app.includes('A prior native delete can remove the line blocks themselves'),
+  'F9 recovers the nearest target line (or recreates one) when focus is on a source-only row');
+assert.ok(app.includes('function normalizeTargetEditorRoot')
+  && app.includes('child.tagName === "BR"')
+  && app.includes('numberStack.innerHTML = lines.map'),
+  'clearing a target line removes the root <br> and refreshes target numbers');
+assert.ok(css.includes('.b-target-editor .b-target-line .tag-pill { vertical-align: middle; }'),
+  'target tag pills center vertically inside the target line');
 assert.ok(app.includes('function renderTagPill('), 'tag capsule rendering wired');
 assert.ok(app.includes('function f3PairInfo(') && app.includes('function f3PairInfoFromRuns(')
   && app.includes('function hitSourcePreview(') && app.includes('data-pair-id=')
@@ -101,8 +110,8 @@ assert.ok(main.includes('lastEngineDocumentUrl')
   && main.includes('restoreEngineDocument();'),
   'hiding a QA/Engine route restores the document page before concordance');
 assert.ok(app.includes('const tgtLineCount = Math.max(1, tgtLineRuns.length)')
-  && app.includes('const count = Math.max(1, srcLineRuns.length, tgtLineCount)'),
-  'editor row count follows the normalized run projection, not stale text lines');
+  && app.includes('const srcLineCount = Math.max(1, srcLineRuns.length)'),
+  'editor source/target row counts follow their normalized run projections');
 assert.ok(app.includes('documentRowTotal = Math.max(Number(documentRowTotal) || 0, target)')
   && app.includes('enableVirtualRows(target, segments.filter'),
   'document switch does not block jump against a stale 100-row total');
@@ -546,7 +555,9 @@ assert.ok(!html.includes('paneSelectionBar') && !app.includes('updatePaneSelecti
   'the selection bar is removed; toolbar and pane clicks preserve both pane selections');
 assert.ok(app.includes('function insertTargetLineBreak') && app.includes('lineRuns.splice') && app.includes('focusTargetLine'), 'Enter splits a target line into a new editor row');
 assert.ok(app.includes('function mergeTargetLineIntoPrevious') && app.includes('event.key !== "Backspace"'), 'Backspace at a line start merges into the previous line');
-assert.ok(app.includes('source-only') && app.includes('code-row:not(.source-only)'), 'source-only alignment rows never create trailing target newline tags');
+assert.ok(app.includes('source-only')
+  && (app.includes('code-row:not(.source-only)') || app.includes('b-target-line')),
+  'source-only alignment rows never create trailing target newline tags');
 assert.ok(app.includes('requestAnimationFrame(updateSplitHandle)') && app.includes('ResizeObserver'), 'editor splitter follows content/layout changes');
 assert.ok(app.includes('languageName(srcLang)') && app.includes('col-label.source'), 'source/target language labels follow page metadata');
 assert.ok(app.includes('Plain selection/auto-advance must never focus') && app.includes('detail = await readDetail();'), 'selecting/auto-advancing reads rows before any Engine activation');
@@ -571,13 +582,35 @@ assert.ok(app.includes('data-f9-insert') && app.includes('range.insertNode(wrapp
   && app.includes('caret.setStartAfter(inserted)'),
   'F9 inserts inside the target line and places the caret after the pill');
 assert.ok(app.includes('function hitDetailTokensMatch')
-  && app.includes('hitDetailFallback(hit, "src")'),
-  'TM detail falls back to the selected hit text when token payload is stale');
+  && app.includes('hitDetailFallback(hit, "src")')
+  && app.includes('filter((token) => token && token.t === "text")'),
+  'TM detail validates text tokens and keeps tag/newline rendering');
+assert.ok(app.includes('function isSpaceChar') && app.includes('function punctReplacement')
+  && app.includes('function punctKind') && app.includes('cp >= 0xff01 && cp <= 0xff5e')
+  && app.includes('PUNCT_FULL') && app.includes('／') && app.includes('\\u00a0'),
+  'punctuation covers CJK/ASCII long tail and NBSP, with full/half conversion');
+assert.ok(app.includes('requestAnimationFrame(syncTargetEditorLayout)')
+  && app.includes('window.addEventListener("resize"'),
+  'target overlay re-measures after resize/fullscreen');
+assert.ok(app.includes('function hitIdentity') && app.includes('restoreSelectedHit(preserveSelectedKey)')
+  && app.includes('function updateHitRows') && app.includes('lastHitsRenderSignature'),
+  'TM hits preserve selection and reconcile rows without full repaint');
+assert.ok(app.includes('TM target symbols may omit')
+  && app.includes('!usedSource.has(candidate)'),
+  'TM insert maps tag-stripped target symbols back to source tags');
+assert.ok(app.includes('Programmatic/clipboard insertion must not depend')
+  && app.includes('without any visual layer until the next render')
+  && app.includes('schedulePunctuationView();'),
+  'programmatic paste/insert explicitly repaints punctuation');
 assert.ok(app.includes('updateCssHighlight("quote-pair", [])')
   && css.includes('::highlight(quote-pair)') && css.includes('background-color: transparent;'),
   'paired quotes are quiet by default; only unpaired/error quotes are marked');
 assert.ok(app.includes('activeSeg._detailLoading'),
   'provisional segment render does not paint a second highlight pass');
+assert.ok(app.includes('function deleteTargetRangePreservingLines')
+  && app.includes('function restoreTargetUndo') && app.includes('targetUndoState')
+  && app.includes('beforeinput'),
+  'route B preserves line blocks and supports one-step delete undo');
 assert.ok(app.includes('h.detail && typeof h.detail === "object"')
   && app.includes('sourceLang: projectInfo.sourceLang')
   && app.includes('h.detail'),
@@ -780,9 +813,12 @@ assert.ok(app.includes('viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 
 assert.ok(!html.includes('PyQt6') && !html.includes('Workspace prototype')
   && !html.includes('Web workspace · Electron') && !html.includes('设置写入本地 app.json'),
   'user-facing workspace copy has no developer/PyQt/runtime strings');
-assert.ok(app.includes('const targetCells = hasTarget') && app.includes('target-gap')
-  && app.includes('if (!hasTarget) classes.push("source-only")'),
-  'target line numbers stop at the real target line count while source-only rows remain');
+assert.ok(app.includes('b-target-line') && app.includes('target-gap')
+  && app.includes('const srcLineCount = Math.max(1, srcLineRuns.length)')
+  && app.includes('for (let i = 0; i < srcLineCount; i++)')
+  && css.includes('b-target-line-numbers')
+  && css.includes('.b-source-stack .target-line-no { visibility: hidden; }'),
+  'source rows stay source-owned while target rows own independent numbers');
 assert.ok(!css.includes('--tag-chip-bg') && !css.includes('--tag-chip-border')
   && css.includes('.code-row.current .tag-pill { filter: saturate(1.08) brightness(.94); }')
   && css.includes('body.dark .tag-pill { color: #f0e8dc; background: transparent;')
@@ -801,7 +837,7 @@ assert.ok(app.includes('hitDetailExpanded') && app.includes('hitDetailToggle')
   'TM/TB detail expands to a fixed readable share without touching the glass edge');
 assert.ok(app.includes('function applyQaFocus') && app.includes('rangesForQaMatch')
   && app.includes('CSS.highlights.set(highlightName') && app.includes('qa-source-focus')
-  && app.includes('side: String(q.side'),
+  && app.includes('side: String(q.side') && app.includes('if (!row && !target) return;'),
   'QA clicks jump to the warning side and highlight the matching source/target text');
 assert.ok(app.includes('function scheduleLiveQaLint') && app.includes('qaIssuesFromLint'),
   'QA reruns against the live editor after input');

@@ -36,6 +36,7 @@ let qaIssues = [];
 let quoteQaIssues = [];
 let hits = [];
 let tmCompareState = null;
+let targetUndoState = null;
 const HIT_DETAIL_EXPANDED_KEY = "serapi:hitDetailExpanded";
 let hitDetailExpanded = (() => {
   try { return localStorage.getItem(HIT_DETAIL_EXPANDED_KEY) !== "0"; } catch (_) { return true; }
@@ -996,6 +997,8 @@ function applySnapshot(snapshot, sameDocument = false) {
   state.current = Math.max(0, Math.min(segments.length - 1, Number(snapshot.current) || 0));
   state.currentLine = Math.max(0, Number(snapshot.currentLine) || 0);
   state.selectedHit = 0;
+  state.selectedHitKey = "";
+  lastHitsRenderSignature = "";
   renderNativeProgress();
   document.querySelector("#contextPanel").hidden = contextLines.length === 0;
   const dictionary = snapshot.dictionary || null;
@@ -1422,7 +1425,7 @@ async function loadWorkspaceSnapshot() {
   return loadEngineSnapshot();
 }
 
-const state = { current: 2, currentLine: 3, statusFilter: "all", hitFilter: "all", selectedHit: 0, contextCollapsed: false, filterText: "", filterConditions: [] };
+const state = { current: 2, currentLine: 3, statusFilter: "all", hitFilter: "all", selectedHit: 0, selectedHitKey: "", contextCollapsed: false, filterText: "", filterConditions: [] };
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -1552,8 +1555,7 @@ function draftKey(seg) {
 }
 
 function draftLinesFromDom() {
-  return Array.from(document.querySelectorAll("#codePane .code-row:not(.source-only) .target-text"))
-    .map((el) => String(el.textContent || ""));
+  return targetEditorLines().map((el) => String(el.textContent || ""));
 }
 
 function cancelDraftTimer(key) {
@@ -2559,7 +2561,7 @@ function revealCodeRow(row) {
 }
 
 function focusTargetLine(lineIndex, atStart = true) {
-  const target = document.querySelector(`#codePane .code-row[data-line="${lineIndex}"] .target-text`);
+  const target = document.querySelector(`#codePane .b-target-line[data-line="${lineIndex}"]`);
   if (!target) return false;
   target.focus({ preventScroll: true });
   const range = document.createRange();
@@ -2589,7 +2591,7 @@ function insertTargetLineBreak(target) {
   if (!target) return;
   target.focus();
   const seg = segments[state.current];
-  const row = target.closest("#codePane .code-row");
+  const row = target.closest("#codePane .code-row") || target.closest(".b-target-line");
   if (!seg || !row) return;
   const lineIndex = Math.max(0, Number(row.dataset.line) || 0);
   const sel = window.getSelection();
@@ -2671,7 +2673,7 @@ function targetLineTokens(lineEl) {
 }
 
 function buildTargetTokensFromDom() {
-  const lines = Array.from(document.querySelectorAll("#codePane .code-row:not(.source-only) .target-text"));
+  const lines = targetEditorLines();
   const tokens = [];
   lines.forEach((line, i) => {
     if (i) tokens.push({ t: "newline" });
@@ -2752,8 +2754,6 @@ async function insertNextTag() {
   const target = activeTargetText();
   if (!target) { toast("请先点进译文行"); return; }
   target.focus();
-  // Wrap the inserted pill so the caret can be placed after the new node even
-  // when execCommand leaves the selection before the non-editable span.
   const marker = `f9-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
   const wrapped = typeof html === "string"
     ? `<span data-f9-insert="${marker}">${html}</span>` : html;
@@ -2762,6 +2762,9 @@ async function insertNextTag() {
   wrapper.setAttribute("data-f9-insert", marker);
   wrapper.innerHTML = wrapped;
   let range = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+  // At a line boundary the browser selection can point at the line element
+  // itself. Insert into the line's DOM instead of letting execCommand put the
+  // tag beside the line block (which then caused a second fallback insert).
   if (!range || !target.contains(range.commonAncestorContainer)) {
     range = document.createRange();
     range.selectNodeContents(target);
@@ -2787,7 +2790,7 @@ async function insertNextTag() {
     sel.removeAllRanges();
     sel.addRange(caret);
     savedTargetRange = caret.cloneRange();
-    markTargetLine(target.closest(".code-row"));
+    markTargetLine(target.closest(".b-target-line") || target);
     requestAnimationFrame(() => revealCodeRow(target.closest(".code-row")));
   }
   seg.tgtLines = draftLinesFromDom();
@@ -2808,30 +2811,118 @@ function codeRows(seg, qaLine = -1) {
   // Render rows from the normalized run projection. `srcLines`/`tgtLines` can
   // still contain a stale extra line after token/newline normalization; using
   // their raw max created phantom rows that ArrowUp/Down could enter.
+  const srcLineCount = Math.max(1, srcLineRuns.length);
   const tgtLineCount = Math.max(1, tgtLineRuns.length);
-  const count = Math.max(1, srcLineRuns.length, tgtLineCount);
   const rows = [];
-  for (let i = 0; i < count; i++) {
+  const targets = [];
+  const targetNumbers = [];
+  // Source rows are owned only by the source. Target newline tags may create
+  // more target rows, but they must not manufacture blank source rows.
+  for (let i = 0; i < srcLineCount; i++) {
     const classes = ["code-row"];
     if (i === state.currentLine) classes.push("current");
     if (i === qaLine) classes.push("qa-row");
-    const hasTarget = i < tgtLineCount;
-    if (!hasTarget) classes.push("source-only");
     const srcRuns = srcLineRuns[i] || [];
-    const tgtRuns = hasTarget ? (tgtLineRuns[i] || []) : [];
-    const targetCells = hasTarget
-      ? `<div class="line-no">${String(i + 1).padStart(2, "0")}</div>
-      <div class="line-text target-text" contenteditable="true" spellcheck="false">${renderRuns(tgtRuns, tgtPairInfo, "target")}</div>`
-      : '<div class="line-no target-gap" aria-hidden="true"></div><div class="line-text target-gap" aria-hidden="true"></div>';
     rows.push(`<div class="${classes.join(" ")}" data-line="${i}">
       <div class="line-no">${String(i + 1).padStart(2, "0")}</div>
       <div class="line-text source-text">${renderRuns(srcRuns, srcPairInfo, "source")}</div>
       <div class="row-divider"></div>
-      ${targetCells}
+      <div class="line-no target-line-no">${String(i + 1).padStart(2, "0")}</div>
+      <div class="line-text target-gap" data-target-gap aria-hidden="true"></div>
       <span class="line-limit" data-line="${i}" aria-hidden="true"></span>
     </div>`);
   }
-  return rows.join("");
+  for (let i = 0; i < tgtLineCount; i++) {
+    const tgtRuns = tgtLineRuns[i] || [];
+    targets.push(`<div class="line-text target-text target-line b-target-line${i === state.currentLine ? " current" : ""}${i === qaLine ? " qa-row" : ""}" data-line="${i}" spellcheck="false">${renderRuns(tgtRuns, tgtPairInfo, "target")}</div>`);
+    targetNumbers.push(`<div class="b-target-line-number" data-line="${i}">${String(i + 1).padStart(2, "0")}</div>`);
+  }
+  // Route B: one target contenteditable for the whole segment. Source rows and
+  // target line numbers stay in the read-only grid; the editor overlay supplies
+  // the target text column and lets a native selection cross line blocks.
+  const targetEditor = `<div class="target-editor b-target-editor" id="targetEditor" contenteditable="true" spellcheck="false" aria-label="译文编辑区">${targets.join("")}</div>`;
+  const targetNumberStack = `<div class="b-target-line-numbers" aria-hidden="true">${targetNumbers.join("")}</div>`;
+  return `<div class="b-source-stack">${rows.join("")}</div>${targetNumberStack}${targetEditor}`;
+}
+
+function targetEditorLines() {
+  return Array.from(document.querySelectorAll("#codePane .b-target-editor .target-text"));
+}
+
+function normalizeTargetEditorRoot() {
+  const editor = document.querySelector("#codePane .b-target-editor");
+  if (!editor) return;
+  // Chrome leaves an anonymous <br> (or whitespace text) at the root when an
+  // editable line is cleared. It occupies a line box above the target lines,
+  // shifts their numbers, and makes IME composition appear in the wrong place.
+  for (const child of Array.from(editor.childNodes)) {
+    if (child.nodeType === 1 && child.classList.contains("b-target-line")) continue;
+    if (child.nodeType === 1 && child.tagName === "BR") {
+      editor.removeChild(child);
+      continue;
+    }
+    if (child.nodeType === 3 && !String(child.nodeValue || "").trim()) {
+      editor.removeChild(child);
+    }
+  }
+}
+
+function syncTargetEditorLayout() {
+  const pane = document.querySelector("#codePane");
+  const editor = document.querySelector("#codePane .b-target-editor");
+  if (!pane || !editor) return;
+  normalizeTargetEditorRoot();
+  const gaps = Array.from(pane.querySelectorAll(".target-gap[data-target-gap]"));
+  const rows = Array.from(pane.querySelectorAll(".code-row"));
+  const lines = targetEditorLines();
+  if (!gaps.length || !lines.length) {
+    const numberStack = pane.querySelector(".b-target-line-numbers");
+    if (numberStack) numberStack.replaceChildren();
+    return;
+  }
+  const paneRect = pane.getBoundingClientRect();
+  const first = gaps[0].getBoundingClientRect();
+  const numberCol = pane.querySelector(".target-line-no");
+  const numberStack = pane.querySelector(".b-target-line-numbers");
+  editor.style.left = `${Math.round(first.left - paneRect.left + pane.scrollLeft)}px`;
+  editor.style.top = `${Math.round(first.top - paneRect.top + pane.scrollTop)}px`;
+  editor.style.width = `${Math.round(first.width)}px`;
+  if (numberCol && numberStack) {
+    const numberRect = numberCol.getBoundingClientRect();
+    numberStack.style.left = `${Math.round(numberRect.left - paneRect.left + pane.scrollLeft)}px`;
+    numberStack.style.top = `${Math.round(first.top - paneRect.top + pane.scrollTop)}px`;
+    numberStack.style.width = `${Math.round(numberRect.width)}px`;
+    // Rebuild from the live line blocks. Native edits can add/remove target
+    // rows without a full renderEditor, and stale numbers are worse than none.
+    numberStack.innerHTML = lines.map((line, index) => (
+      `<div class="b-target-line-number" data-line="${line.dataset.line ?? index}">${String(index + 1).padStart(2, "0")}</div>`
+    )).join("");
+  }
+  // Measure natural heights before assigning shared heights; otherwise a
+  // previously forced height feeds back into the next measurement.
+  rows.forEach((row) => { row.style.height = "auto"; });
+  lines.forEach((line) => { line.style.height = "auto"; });
+  rows.forEach((row, index) => {
+    const line = lines[index];
+    if (!line) return;
+    const h = Math.max(36, Math.round(Math.max(row.getBoundingClientRect().height,
+      line.getBoundingClientRect().height)));
+    row.style.height = h + "px";
+    line.style.height = h + "px";
+  });
+  const editorHeight = lines.reduce((sum, line) => sum + line.getBoundingClientRect().height, 0);
+  editor.style.height = `${editorHeight}px`;
+  if (numberStack) {
+    const numbers = Array.from(numberStack.children);
+    numbers.forEach((number, index) => {
+      const line = lines[index];
+      if (line) number.style.height = `${Math.round(line.getBoundingClientRect().height)}px`;
+    });
+  }
+  // Absolute target rows do not contribute scroll height; the source stack must
+  // reserve the taller of source/target so added newline-tag rows stay visible.
+  const stack = pane.querySelector(".b-source-stack");
+  if (stack) stack.style.minHeight = `${editorHeight}px`;
 }
 
 document.addEventListener("click", (event) => {
@@ -3039,17 +3130,25 @@ function selRowsUpTo(index) {
 /* ---- 标点/空格显形：只做视觉层，不改正文。
    CSS Custom Highlight 负责标点下划线；绝对定位 overlay 负责空格蓝点。
    overlay 是 pointer-events:none，不进入 contenteditable，也不参与写回。 */
-const PUNCT_FULL = new Set("、。，．！？：；（）［］｛｝〜～…—・");
-const PUNCT_HALF = new Set(", .!?:;()[]{}~");
+const PUNCT_FULL = new Set("、。，．！？：；（）［］｛｝〜～…—・〈〉《》【】〔〕〖〗〘〙〚〛‥");
+const PUNCT_HALF = new Set(", .!?:;()[]{}~/\\|<>");
+const QUOTE_PUNCT = new Set("“”‘’「」『』\"'＂＇");
 const PUNCT_PAIR_FULL_TO_HALF = {
   "、": ",", "。": ".", "，": ",", "．": ".", "！": "!", "？": "?", "：": ":",
   "；": ";", "（": "(", "）": ")", "［": "[", "］": "]", "｛": "{", "｝": "}",
-  "〜": "~", "～": "~", "・": "·", "…": "...", "—": "-",
+  "〜": "~", "～": "~", "・": "·", "…": "...", "‥": "..", "—": "-",
+  "〈": "<", "〉": ">", "《": "<", "》": ">", "【": "[", "】": "]",
+  "〔": "(", "〕": ")", "〖": "[", "〗": "]", "〘": "[", "〙": "]",
+  "〚": "[", "〛": "]", "／": "/", "＼": "\\", "｜": "|", "＜": "<", "＞": ">",
+  "＃": "#", "＆": "&", "＊": "*", "＋": "+", "－": "-", "＝": "=", "＠": "@",
+  "＿": "_", "｀": "`", "＄": "$", "％": "%", "＾": "^",
 };
 const PUNCT_PAIR_HALF_TO_FULL = {
   ",": "，", ".": "。", "!": "！", "?": "？", ":": "：", ";": "；",
   "(": "（", ")": "）", "[": "［", "]": "］", "{": "｛", "}": "｝",
-  "~": "～", "-": "—", "·": "・",
+  "~": "～", "-": "—", "·": "・", "/": "／", "\\": "＼", "|": "｜",
+  "<": "＜", ">": "＞", "#": "＃", "&": "＆", "*": "＊", "+": "＋",
+  "=": "＝", "@": "＠", "_": "＿", "`": "｀", "$": "＄", "%": "％", "^": "＾",
 };
 const PUNCT_NAMES = {
   "～": "全角波浪号", "~": "半角波浪号", "〜": "波型 dash", "・": "全角中点",
@@ -3057,7 +3156,14 @@ const PUNCT_NAMES = {
   "!": "半角感叹号", "？": "全角问号", "?": "半角问号", "：": "全角冒号",
   ":": "半角冒号", "，": "全角逗号", ",": "半角逗号", "。": "句号",
   ".": "半角句点", "、": "顿号", "「": "左引号", "」": "右引号",
+  "/": "半角斜杠", "／": "全角斜杠", "\\": "半角反斜杠", "＼": "全角反斜杠",
+  "|": "半角竖线", "｜": "全角竖线", "<": "半角小于号", ">": "半角大于号",
+  "＜": "全角小于号", "＞": "全角大于号", "《": "书名号", "》": "书名号",
+  "【": "方头括号", "】": "方头括号", "〔": "龟甲括号", "〕": "龟甲括号",
 };
+function isSpaceChar(ch) {
+  return ch === " " || ch === "　" || ch === "\u00a0";
+}
 
 const QUOTE_OPEN_TO_CLOSE = { "“": "”", "‘": "’", "「": "」", "『": "』" };
 const QUOTE_CLOSE_TO_OPEN = { "”": "“", "’": "‘", "」": "「", "』": "『" };
@@ -3243,9 +3349,35 @@ function applyPunctuationMode() {
 }
 
 function punctKind(ch) {
-  if (ch === " " || ch === "　") return "space";
+  if (!ch) return "";
+  if (isSpaceChar(ch)) return "space";
+  if (QUOTE_PUNCT.has(ch)) return "";
   if (PUNCT_FULL.has(ch)) return "full";
   if (PUNCT_HALF.has(ch)) return "half";
+  const cp = ch.codePointAt(0);
+  // CJK punctuation / fullwidth forms. The explicit sets above are still
+  // needed for conversion names, but this catches the long tail automatically.
+  if ((cp >= 0xff01 && cp <= 0xff5e)
+      || (cp >= 0x3000 && cp <= 0x303f)
+      || (cp >= 0xfe10 && cp <= 0xfe19)
+      || (cp >= 0xfe30 && cp <= 0xfe4f)
+      || (cp >= 0xfe50 && cp <= 0xfe6b)) return "full";
+  if (ch === "·") return "half";
+  if (/\p{P}/u.test(ch) || /[|<>$+^=]/.test(ch)) return cp < 0x80 ? "half" : "full";
+  return "";
+}
+
+function punctReplacement(ch, kind) {
+  if (kind === "space") return isSpaceChar(ch) && ch !== " " ? " " : "　";
+  const table = kind === "full" ? PUNCT_PAIR_FULL_TO_HALF : PUNCT_PAIR_HALF_TO_FULL;
+  if (table[ch]) return table[ch];
+  const cp = ch.codePointAt(0);
+  if (kind === "full" && cp >= 0xff01 && cp <= 0xff5e) {
+    return String.fromCodePoint(cp - 0xfee0);
+  }
+  if (kind === "half" && cp >= 0x21 && cp <= 0x7e) {
+    return String.fromCodePoint(cp + 0xfee0);
+  }
   return "";
 }
 
@@ -3389,7 +3521,7 @@ function renderPunctuationView() {
       const text = node.nodeValue || "";
       for (let i = 0; i < text.length && dots < 800; i++) {
         const ch = text[i];
-        if (ch !== " " && ch !== "　") continue;
+        if (!isSpaceChar(ch)) continue;
         const range = document.createRange();
         range.setStart(node, i);
         range.setEnd(node, i + 1);
@@ -3470,12 +3602,9 @@ function showPunctTip(node, offset, ch, anchorRect) {
   const kind = punctKind(ch);
   const code = "U+" + ch.codePointAt(0).toString(16).toUpperCase().padStart(4, "0");
   const name = (PUNCT_NAMES[ch] || (kind === "space" ? "空白字符" : "标点"))
-    + (kind === "space" ? (ch === "　" ? "（全角）" : "（半角）") : "");
+    + (kind === "space" ? (ch === "　" ? "（全角）" : ch === "\u00a0" ? "（不换行空格）" : "（半角）") : "");
   const target = node.parentElement && node.parentElement.closest('[contenteditable="true"]');
-  let replacement = "";
-  if (kind === "space") replacement = ch === " " ? "　" : " ";
-  else if (kind === "full") replacement = PUNCT_PAIR_FULL_TO_HALF[ch] || "";
-  else if (kind === "half") replacement = PUNCT_PAIR_HALF_TO_FULL[ch] || "";
+  const replacement = punctReplacement(ch, kind);
   document.querySelector("#punctTipCode").textContent = code;
   document.querySelector("#punctTipName").textContent = name;
   const convert = document.querySelector("#punctConvert");
@@ -3621,7 +3750,18 @@ function initPunctuationUI() {
   }
   document.addEventListener("compositionstart", () => { punctComposing = true; hidePunctTip(); });
   document.addEventListener("compositionend", () => { punctComposing = false; schedulePunctuationView(); scheduleTermHighlights({ targetOnly: true }); });
-  window.addEventListener("resize", schedulePunctuationView);
+  window.addEventListener("resize", () => {
+    schedulePunctuationView();
+    // Fullscreen/maximize changes the source/target column widths. The target
+    // editor is an absolutely positioned overlay, so it must be re-measured.
+    requestAnimationFrame(syncTargetEditorLayout);
+  });
+  if (window.ResizeObserver) {
+    const layoutObserver = new ResizeObserver(() => requestAnimationFrame(syncTargetEditorLayout));
+    layoutObserver.observe(document.body);
+    const pane = document.querySelector("#codePane");
+    if (pane) layoutObserver.observe(pane);
+  }
   document.querySelector("#codePane")?.addEventListener("scroll", hidePunctTip, { passive: true });
   schedulePunctuationView();
 }
@@ -3654,16 +3794,20 @@ function renderEditor(seg) {
     && segments[state.current] === seg && previousEditorKey === String(seg.key)
     && selectionBefore && selectionBefore.isCollapsed);
   const preserveLine = preserveCaret
-    ? Math.max(0, Number(activeBefore.closest(".code-row")?.dataset.line) || 0) : 0;
+    ? Math.max(0, Number(activeBefore.dataset.line) || 0) : 0;
   const preserveOffset = preserveCaret ? caretTextOffset(activeBefore) : 0;
   $("#editorRow").textContent = "第 " + seg.no + " 段";
   $("#editorKey").textContent = seg.key;
   const limitSnapshot = computeLimitSnapshot(seg);
   const qaLine = qaFocus && Number(qaFocus.no) === Number(seg.no) ? Number(qaFocus.line) : -1;
   $("#codePane").innerHTML = codeRows(seg, qaLine);
+  syncTargetEditorLayout();
+  requestAnimationFrame(syncTargetEditorLayout);
   applyLimitSnapshot(seg, limitSnapshot);
   applyQaFocus();
-  $$("#codePane .target-text").forEach((el) => el.addEventListener("input", (event) => {
+  const onTargetInput = (event, fallbackLine) => {
+    const el = targetElementOf(event.target) || fallbackLine || targetEditorLines()[state.currentLine];
+    if (!el) return;
     const __perfT0 = PERF_ON ? performance.now() : 0;
     document.body.classList.remove("target-select-all");
     qaFocus = null;
@@ -3674,25 +3818,12 @@ function renderEditor(seg) {
     seg._dirty = true;
     seg._userEdited = true;
     seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-    const row = el.closest(".code-row");
-    const rowIndex = row ? Number(row.dataset.line) : 0;
-    if (row && row.classList.contains("source-only")) {
-      let lineRuns = runsFor(seg, "tgt");
-      if (!Array.isArray(lineRuns) || !lineRuns.length) lineRuns = [[]];
-      lineRuns = lineRuns.slice();
-      let textLines = Array.isArray(seg.tgtLines) ? seg.tgtLines.slice() : [];
-      while (lineRuns.length <= rowIndex) lineRuns.push([]);
-      while (textLines.length <= rowIndex) textLines.push("");
-      selRowsUpTo(rowIndex).forEach((r) => r.classList.remove("source-only"));
-      lineRuns[rowIndex] = targetLineTokens(el);
-      seg.tgtRuns = lineRuns;
-      seg.tgtLines = textLines;
-    }
-    // Keep the model in sync with all target cells, not only the edited one.
-    const targetRows = Array.from(document.querySelectorAll("#codePane .code-row:not(.source-only)"));
-    seg.tgtRuns = targetRows.map((r) => targetLineTokens(r.querySelector(".target-text")));
+    // Keep the model in sync with all target line blocks, not only the edited one.
+    const targetRows = targetEditorLines();
+    seg.tgtRuns = targetRows.map((line) => targetLineTokens(line));
     seg.tgtLines = draftLinesFromDom();
     seg.tgt = seg.tgtLines.join(" ");
+    syncTargetEditorLayout();
     applyLimitSnapshot(seg, computeLimitSnapshot(seg));
     schedulePunctuationView();
     if (!(event && event.isComposing)) {
@@ -3705,13 +3836,19 @@ function renderEditor(seg) {
     if (!(event && event.isComposing)) scheduleHitsRefresh(seg, "edit", 700);
     if (PERF_ON) perfAdd("input", performance.now() - __perfT0,
       { lines: targetRows.length, composing: !!(event && event.isComposing) });
-  }));
-  $$("#codePane .code-row").forEach((row) => {
-    row.addEventListener("click", () => {
-      state.currentLine = Number(row.dataset.line);
-      $$("#codePane .code-row.current").forEach((r) => r.classList.remove("current"));
-      row.classList.add("current");
+  };
+  $$("#codePane .target-text").forEach((el) => el.addEventListener("input", (event) => onTargetInput(event, el)));
+  const targetInputHost = document.querySelector("#codePane .b-target-editor");
+  if (targetInputHost) {
+    targetInputHost.addEventListener("input", (event) => {
+      if (!targetElementOf(event.target)) onTargetInput(event);
     });
+  }
+  $$("#codePane .code-row").forEach((row) => {
+    row.addEventListener("click", () => markTargetLine(row));
+  });
+  $$("#codePane .b-target-line").forEach((line) => {
+    line.addEventListener("click", () => markTargetLine(line));
   });
   $("#targetState").textContent = statusLabel(seg.status);
   renderSegmentInfoExtras();
@@ -3724,7 +3861,7 @@ function renderEditor(seg) {
   if (preserveCaret) {
     requestAnimationFrame(() => {
       if (segments[state.current] !== seg) return;
-      const target = document.querySelector(`#codePane .code-row[data-line="${preserveLine}"] .target-text`);
+      const target = document.querySelector(`#codePane .b-target-line[data-line="${preserveLine}"]`);
       if (target) placeCaretInTarget(target, preserveOffset);
     });
   }
@@ -3733,11 +3870,7 @@ function renderEditor(seg) {
     requestAnimationFrame(() => {
       const live = segments[state.current];
       if (!live || String(live.key) !== String(seg.key)) return;
-      // Source-only scaffold rows can trail the target rows. Focusing the
-      // last DOM row then targets a cell that does not exist, so ArrowUp into
-      // a segment appears to do nothing. Use the last editable target line.
-      const targetRows = Array.from(document.querySelectorAll("#codePane .code-row"))
-        .filter((row) => !row.classList.contains("source-only") && row.querySelector(".target-text"));
+      const targetRows = targetEditorLines();
       const firstLine = targetRows.length ? Number(targetRows[0].dataset.line) || 0 : 0;
       const lastLine = targetRows.length
         ? Number(targetRows[targetRows.length - 1].dataset.line) || 0 : 0;
@@ -4274,6 +4407,169 @@ async function jumpToTmHit(hit) {
   toast(`已跳到 TM 对应段 #${targetNo}；左栏可对比，点“恢复原左栏”返回`);
 }
 
+function hitIdentity(hit) {
+  if (!hit) return "";
+  return [
+    String(hit.type || ""), String(hit.res || ""), String(hit.doc || ""),
+    String(hit.rowNo || ""), String(hit.src || ""), String(hit.tgt || ""),
+  ].join("\u0001");
+}
+
+function hitDomKey(hit) {
+  const value = hitIdentity(hit);
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+function rememberSelectedHitKey() {
+  state.selectedHitKey = hitIdentity(hits[state.selectedHit]);
+}
+
+function restoreSelectedHit(key) {
+  if (key) {
+    const index = hits.findIndex((hit) => hitIdentity(hit) === key);
+    if (index >= 0) {
+      state.selectedHit = index;
+      state.selectedHitKey = key;
+      return;
+    }
+    state.selectedHit = 0;
+  } else {
+    const index = Math.max(0, Math.min(hits.length - 1, Number(state.selectedHit) || 0));
+    state.selectedHit = index;
+  }
+  state.selectedHitKey = hitIdentity(hits[state.selectedHit]);
+}
+
+function visibleHitRows() {
+  const list = visibleHits();
+  return list.map((h) => ({ hit: h, index: hits.indexOf(h) }));
+}
+
+function hitsRenderSignature(rows) {
+  return [
+    state.selectedHit,
+    state.hitFilter,
+    state.filterText,
+    state.filterConditions.map((x) => JSON.stringify(x)).join("|"),
+    hitsLoading ? "1" : "0",
+    hitsError,
+    rows.map(({ hit, index }) => [
+      index, hitIdentity(hit), hit.rate || "", hit.type || "",
+      hitTagStats(hit).tags, hitTagStats(hit).newlines,
+    ].join("\u0002")).join("\u0003"),
+  ].join("\u0001");
+}
+
+let lastHitsRenderSignature = "";
+
+function bindHitRow(el) {
+  if (!el || el.dataset.bound === "1") return;
+  el.dataset.bound = "1";
+  const choose = () => selectHit(Number(el.dataset.index));
+  el.addEventListener("click", choose);
+  el.addEventListener("dblclick", (e) => { e.preventDefault(); insertHit(Number(el.dataset.index)); });
+  el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(); } });
+}
+
+function updateHitRows(rows) {
+  const hitList = $("#hitList");
+  if (!hitList) return;
+  const existing = new Map();
+  for (const el of Array.from(hitList.querySelectorAll(".hit"))) {
+    const key = el.dataset.hitKey || "";
+    if (!key || existing.has(key)) el.remove();
+    else existing.set(key, el);
+  }
+  let previous = null;
+  const seen = new Set();
+  rows.forEach(({ hit, index }, position) => {
+    const typeClass = `hit-type-${String(hit.type || "").toLowerCase()}`;
+    const rateText = hit.type === "TM" ? String(hit.rate || "TM") : hit.type;
+    const tbLabel = hit.type === "TB" ? termBaseDisplayName(hit) : "";
+    const stats = hitTagStats(hit);
+    const inlineTag = stats.tags ? `<span class="hit-tag-inline" title="该命中带 Tag">Tag ×${stats.tags}</span>` : "";
+    const jump = tmHitSameDocument(hit)
+      ? `<button class="hit-jump" type="button" data-hit-jump="${index}" title="跳到同一文档中的对应段">跳转</button>` : "";
+    const key = hitDomKey(hit);
+    let el = existing.get(key);
+    if (!seen.has(key) && el) {
+      seen.add(key);
+      el.className = `hit ${typeClass} ${index === state.selectedHit ? "selected" : ""}`;
+      el.dataset.index = String(index);
+      el.dataset.hitKey = key;
+      el.title = `Ctrl+${position + 1} 插入`;
+      const no = el.querySelector(".hit-no");
+      const rate = el.querySelector(".hit-rate");
+      const src = el.querySelector(".hit-src");
+      const tgt = el.querySelector(".hit-tgt");
+      if (no) no.textContent = String(position + 1);
+      if (rate) {
+        rate.textContent = rateText;
+        rate.className = `hit-rate ${hit.type === "TB" ? "tb" : (hit.type === "AR" ? "ar" : "")}`;
+      }
+      if (src) src.textContent = String(hit.src || "");
+      if (tgt) tgt.textContent = String(hit.tgt || "");
+      const oldTag = el.querySelector(".hit-tag-inline");
+      if (stats.tags && !oldTag) {
+        const badge = document.createElement("span");
+        badge.className = "hit-tag-inline";
+        badge.title = "该命中带 Tag";
+        badge.textContent = `Tag ×${stats.tags}`;
+        tgt?.after(badge);
+      } else if (!stats.tags && oldTag) oldTag.remove();
+      const oldJump = el.querySelector("[data-hit-jump]");
+      if (jump && !oldJump) {
+        const btn = document.createElement("button");
+        btn.className = "hit-jump";
+        btn.type = "button";
+        btn.dataset.hitJump = String(index);
+        btn.title = "跳到同一文档中的对应段";
+        btn.textContent = "跳转";
+        btn.addEventListener("click", (event) => {
+          event.stopPropagation();
+          const next = hits[Number(btn.dataset.hitJump)];
+          if (next) jumpToTmHit(next);
+        });
+        tgt?.after(btn);
+      } else if (!jump && oldJump) oldJump.remove();
+    } else {
+      const holder = document.createElement("div");
+      holder.innerHTML = `<div class="hit ${typeClass} ${index === state.selectedHit ? "selected" : ""}" data-index="${index}" data-hit-key="${key}" tabindex="0" title="Ctrl+${position + 1} 插入">
+        <div class="hit-no">${position + 1}</div>
+        <div class="hit-rate ${hit.type === "TB" ? "tb" : (hit.type === "AR" ? "ar" : "")}">${rateText}</div>
+        <div class="hit-text">
+          <div class="hit-line"><div class="hit-src">${esc(hit.src)}</div>${tbLabel ? `<span class="hit-tb-inline">· ${esc(tbLabel)}</span>` : ""}</div>
+          <div class="hit-line"><div class="hit-tgt">${esc(hit.tgt)}</div>${inlineTag}${jump}</div>
+        </div></div>`;
+      el = holder.firstElementChild;
+      seen.add(key);
+    }
+    bindHitRow(el);
+    el.querySelectorAll("[data-hit-jump]").forEach((btn) => {
+      if (btn.dataset.bound === "1") return;
+      btn.dataset.bound = "1";
+      btn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const next = hits[Number(btn.dataset.hitJump)];
+        if (next) jumpToTmHit(next);
+      });
+    });
+    if (previous) {
+      if (previous.nextElementSibling !== el) previous.after(el);
+    } else if (hitList.firstElementChild !== el) {
+      hitList.prepend(el);
+    }
+    previous = el;
+  });
+  while (previous && previous.nextElementSibling) previous.nextElementSibling.remove();
+  if (!rows.length) hitList.innerHTML = "";
+}
+
 function renderHits() {
   const list = visibleHits();
   $("#hitCount").textContent = list.length;
@@ -4309,36 +4605,45 @@ function renderHits() {
   const empty = hits.length
     ? `<div class="empty-state compact"><b>当前筛选没有命中</b><span>当前段有 ${hits.length} 条命中，但都不属于这个类型。</span><div class="empty-actions"><button class="ghost-btn" type="button" data-hits-clear-filter>查看全部</button></div></div>`
     : `<div class="empty-state compact"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg><b>当前段没有记忆或术语命中</b><span>可以继续翻译，或打开 memoQ 选择其他段。</span><div class="empty-actions"><button class="ghost-btn" type="button" data-hits-open>打开 memoQ</button></div></div>`;
-  hitList.innerHTML = inlineError + (list.length ? list.map((h, i) => {
-    const idx = hits.indexOf(h);
-    const typeClass = `hit-type-${String(h.type || "").toLowerCase()}`;
-    const rateText = h.type === "TM" ? String(h.rate || "TM") : h.type;
-    const tbLabel = h.type === "TB" ? termBaseDisplayName(h) : "";
-    const tags = hitTagStats(h);
-    const inlineTag = tags.tags ? `<span class="hit-tag-inline" title="该命中带 Tag">Tag ×${tags.tags}</span>` : "";
-    const jump = tmHitSameDocument(h)
-      ? `<button class="hit-jump" type="button" data-hit-jump="${idx}" title="跳到同一文档中的对应段">跳转</button>` : "";
-    return `<div class="hit ${typeClass} ${idx === state.selectedHit ? "selected" : ""}" data-index="${idx}" tabindex="0" title="Ctrl+${i + 1} 插入">
-      <div class="hit-no">${i + 1}</div>
-      <div class="hit-rate ${h.type === "TB" ? "tb" : (h.type === "AR" ? "ar" : "")}">${rateText}</div>
-      <div class="hit-text">
-        <div class="hit-line"><div class="hit-src">${esc(h.src)}</div>${tbLabel ? `<span class="hit-tb-inline">· ${esc(tbLabel)}</span>` : ""}</div>
-        <div class="hit-line"><div class="hit-tgt">${esc(h.tgt)}</div>${inlineTag}${jump}</div>
-      </div></div>`;
-  }).join("") : empty);
-  $$("#hitList .hit").forEach((el) => {
-    const choose = () => selectHit(Number(el.dataset.index));
-    el.addEventListener("click", choose);
-    el.addEventListener("dblclick", (e) => { e.preventDefault(); insertHit(Number(el.dataset.index)); });
-    el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(); } });
-  });
-  $$("#hitList [data-hit-jump]").forEach((btn) => {
-    btn.addEventListener("click", (event) => {
-      event.stopPropagation();
-      const hit = hits[Number(btn.dataset.hitJump)];
-      if (hit) jumpToTmHit(hit);
+  const rows = visibleHitRows();
+  const signature = hitsRenderSignature(rows);
+  if (!inlineError && rows.length && signature === lastHitsRenderSignature
+      && hitList.querySelector(".hit")) {
+    // Data and selection are unchanged. Do not replace otherwise identical
+    // rows every auto-refresh; this was the source of the periodic flash.
+    return;
+  }
+  lastHitsRenderSignature = signature;
+  if (!inlineError && rows.length) {
+    updateHitRows(rows);
+  } else {
+    hitList.innerHTML = inlineError + (rows.length ? rows.map(({ hit: h, index: idx }, i) => {
+      const typeClass = `hit-type-${String(h.type || "").toLowerCase()}`;
+      const rateText = h.type === "TM" ? String(h.rate || "TM") : h.type;
+      const tbLabel = h.type === "TB" ? termBaseDisplayName(h) : "";
+      const tags = hitTagStats(h);
+      const inlineTag = tags.tags ? `<span class="hit-tag-inline" title="该命中带 Tag">Tag ×${tags.tags}</span>` : "";
+      const jump = tmHitSameDocument(h)
+        ? `<button class="hit-jump" type="button" data-hit-jump="${idx}" title="跳到同一文档中的对应段">跳转</button>` : "";
+      return `<div class="hit ${typeClass} ${idx === state.selectedHit ? "selected" : ""}" data-index="${idx}" data-hit-key="${hitDomKey(h)}" tabindex="0" title="Ctrl+${i + 1} 插入">
+        <div class="hit-no">${i + 1}</div>
+        <div class="hit-rate ${h.type === "TB" ? "tb" : (h.type === "AR" ? "ar" : "")}">${rateText}</div>
+        <div class="hit-text">
+          <div class="hit-line"><div class="hit-src">${esc(h.src)}</div>${tbLabel ? `<span class="hit-tb-inline">· ${esc(tbLabel)}</span>` : ""}</div>
+          <div class="hit-line"><div class="hit-tgt">${esc(h.tgt)}</div>${inlineTag}${jump}</div>
+        </div></div>`;
+    }).join("") : empty);
+    $$("#hitList .hit").forEach(bindHitRow);
+    $$("#hitList [data-hit-jump]").forEach((btn) => {
+      if (btn.dataset.bound === "1") return;
+      btn.dataset.bound = "1";
+      btn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const hit = hits[Number(btn.dataset.hitJump)];
+        if (hit) jumpToTmHit(hit);
+      });
     });
-  });
+  }
   bindHitsEmptyActions();
   renderHitDetail();
   // Hits carry the TB terms used by the editor highlight pass. Schedule a
@@ -4579,6 +4884,7 @@ document.querySelector("#similarDetail")?.addEventListener("click", (event) => {
 
 function selectHit(index) {
   state.selectedHit = index;
+  state.selectedHitKey = hitIdentity(hits[index]);
   renderHits();
 }
 function requestTbDetail(h) {
@@ -4852,7 +5158,7 @@ function targetElementOf(node) {
 }
 
 function targetTextElements() {
-  return Array.from(document.querySelectorAll("#codePane .code-row:not(.source-only) .target-text"));
+  return targetEditorLines();
 }
 
 function selectAllTargetText() {
@@ -4915,14 +5221,21 @@ function clearAllTargetText() {
 
 function markTargetLine(rowEl) {
   if (!rowEl) return;
-  // Selectionchange fires on every caret move. Re-adding the same .current
-  // class forced a style/repaint pass and made arrow navigation look like a
-  // flash, so only touch the DOM when the active row actually changes.
-  if (!rowEl.classList.contains("current")) {
+  const line = Math.max(0, Number(rowEl.dataset.line) || 0);
+  // only touch the DOM when the active row actually changes
+  // Route B has a source row and a target line block per data-line; keep both
+  // current markers in sync without forcing a repaint when nothing changes.
+  const sourceRow = document.querySelector(`#codePane .code-row[data-line="${line}"]`);
+  const targetLine = document.querySelector(`#codePane .b-target-line[data-line="${line}"]`);
+  if (sourceRow && !sourceRow.classList.contains("current")) {
     $$("#codePane .code-row.current").forEach((row) => row.classList.remove("current"));
-    rowEl.classList.add("current");
+    sourceRow.classList.add("current");
   }
-  state.currentLine = Math.max(0, Number(rowEl.dataset.line) || 0);
+  if (targetLine && !targetLine.classList.contains("current")) {
+    $$("#codePane .b-target-line.current").forEach((item) => item.classList.remove("current"));
+    targetLine.classList.add("current");
+  }
+  state.currentLine = line;
 }
 
 function rememberTargetSelection() {
@@ -4932,7 +5245,7 @@ function rememberTargetSelection() {
   const target = targetElementOf(range.startContainer);
   if (!target) return;
   savedTargetRange = range.cloneRange();
-  markTargetLine(target.closest(".code-row"));
+  markTargetLine(target.closest(".b-target-line") || target);
 }
 
 document.addEventListener("selectionchange", () => {
@@ -4968,8 +5281,28 @@ function activeTargetText() {
   }
   const savedTarget = targetElementForRange(savedTargetRange);
   if (savedTarget && savedTarget.isConnected) return savedTarget;
-  return document.querySelector("#codePane .code-row.current .target-text")
-    || document.querySelector("#codePane .target-text");
+  normalizeTargetEditorRoot();
+  const direct = document.querySelector(`#codePane .b-target-line[data-line="${state.currentLine}"]`);
+  if (direct) return direct;
+  const lines = targetEditorLines();
+  if (lines.length) {
+    // Source-only rows can leave the active line beyond the last target line.
+    // Fall back to the nearest target line instead of rejecting F9.
+    return lines[Math.min(Math.max(0, state.currentLine), lines.length - 1)];
+  }
+  const editor = document.querySelector("#codePane #targetEditor");
+  if (editor) {
+    // A prior native delete can remove the line blocks themselves. Keep F9
+    // usable by restoring one empty editable line at the caret.
+    const line = document.createElement("div");
+    line.className = "line-text target-text target-line b-target-line current";
+    line.dataset.line = "0";
+    line.setAttribute("spellcheck", "false");
+    editor.appendChild(line);
+    syncTargetEditorLayout();
+    return line;
+  }
+  return document.querySelector("#codePane .target-text");
 }
 
 function insertTextAtTarget(text) {
@@ -5012,6 +5345,10 @@ function insertTextAtTarget(text) {
   $("#statusNote").textContent = "草稿 · 有未保存修改";
   $("#targetState").textContent = "草稿";
   if (autosaveNote()) autosaveNote().textContent = "草稿保存中…";
+  // Programmatic/clipboard insertion must not depend on a browser-generated
+  // input event; otherwise pasted punctuation and spaces can enter the DOM
+  // without any visual layer until the next render.
+  schedulePunctuationView();
   return true;
 }
 
@@ -5058,14 +5395,14 @@ function hitTokenPreview(tokens, side, fallback) {
       const label = hitTokenLabel(token);
       const name = String(token.name || (token.attrs && token.attrs.name) || "");
       const display = String(token.display || (token.attrs && token.attrs.displayText) || "");
-      content = isNewlineTag(name, display)
-        ? '<span class="tm-newline f3-newline">&#8629;</span>'
-        : renderTagPill(
-          { t: "tag", label, name, token },
-          tagRuleFor(token),
-          pairInfo.get(token),
-          true,
-        );
+      // Match Ctrl+K: every tag, including mq:ch/newline, keeps its Tag pill
+      // identity and label in the detail pane.
+      content = renderTagPill(
+        { t: "tag", label, name, token },
+        tagRuleFor(token),
+        pairInfo.get(token),
+        true,
+      );
     }
     return content ? `<span class="f3-token" data-token-index="${index}">${content}</span>` : "";
   }).join("");
@@ -5079,32 +5416,45 @@ function hitDetailFallback(hit, side) {
 function hitDetailTokensMatch(hit, side, tokens) {
   const expected = side === "src" ? (hit && hit.src) : (hit && hit.tgt);
   if (expected == null || !Array.isArray(tokens) || !tokens.length) return false;
-  const actual = tokens.map((token) => {
-    if (!token) return "";
-    if (token.t === "text") return String(token.v || "");
-    if (token.t === "tag") return String(hitTokenLabel(token));
-    if (token.t === "newline") return "\n";
-    return "";
-  }).join("");
-  return actual.replace(/\s+/g, " ").trim() === String(expected).replace(/\s+/g, " ").trim();
+  const actual = tokens
+    .filter((token) => token && token.t === "text")
+    .map((token) => String(token.v || ""))
+    .join("");
+  // hit.src/tgt is the TM list's display string and may include tag labels.
+  // Strip those labels before comparing; text-only comparison keeps tag/newline
+  // tokens available for rendering instead of falling back to plain text.
+  let display = String(expected);
+  for (const token of tokens) {
+    if (token && token.t === "tag") {
+      const label = String(hitTokenLabel(token));
+      if (label) display = display.split(label).join("");
+    }
+  }
+  return actual.replace(/\s+/g, " ").trim() === display.replace(/\s+/g, " ").trim();
 }
 
 function hitSourcePreview(hit) {
-  const tokens = (hit && hit.srcDetailTokens && hit.srcDetailTokens.length)
-    ? hit.srcDetailTokens : (hit && hit.srcTokens);
-  if (!hitDetailTokensMatch(hit, "src", tokens)) {
-    return detailBodyHtml(hitDetailFallback(hit, "src"));
+  const tokens = hit && hit.srcTokens;
+  if (hitDetailTokensMatch(hit, "src", tokens)) {
+    return hitTokenPreview(tokens, "src-hit", hit && hit.src || "");
   }
-  return hitTokenPreview(tokens, "src-hit", hit && hit.src || "");
+  const detailTokens = hit && hit.srcDetailTokens;
+  if (hitDetailTokensMatch(hit, "src", detailTokens)) {
+    return hitTokenPreview(detailTokens, "src-hit", hit && hit.src || "");
+  }
+  return detailBodyHtml(hitDetailFallback(hit, "src"));
 }
 
 function hitTargetPreview(hit) {
-  const tokens = (hit && hit.tgtDetailTokens && hit.tgtDetailTokens.length)
-    ? hit.tgtDetailTokens : (hit && hit.tgtTokens);
-  if (!hitDetailTokensMatch(hit, "tgt", tokens)) {
-    return detailBodyHtml(hitDetailFallback(hit, "tgt"));
+  const tokens = hit && hit.tgtTokens;
+  if (hitDetailTokensMatch(hit, "tgt", tokens)) {
+    return hitTokenPreview(tokens, "tgt-hit", hit && hit.tgt || "");
   }
-  return hitTokenPreview(tokens, "tgt-hit", hit && hit.tgt || "");
+  const detailTokens = hit && hit.tgtDetailTokens;
+  if (hitDetailTokensMatch(hit, "tgt", detailTokens)) {
+    return hitTokenPreview(detailTokens, "tgt-hit", hit && hit.tgt || "");
+  }
+  return detailBodyHtml(hitDetailFallback(hit, "tgt"));
 }
 
 function mapHitTokensToSource(seg, tokens) {
@@ -5121,6 +5471,12 @@ function mapHitTokensToSource(seg, tokens) {
     bySig.get(sig).push(tag);
   }
   const used = new Map();
+  const usedSource = new Set();
+  const displayOf = (token) => {
+    const attrs = token && token.attrs && typeof token.attrs === "object" ? token.attrs : {};
+    const raw = attrs.displayText || token.displayText || token.display || token.label || "";
+    return String(typeof raw === "object" ? (raw.text || "") : raw);
+  };
   const out = [];
   let dropped = 0;
   for (const token of tokens || []) {
@@ -5132,14 +5488,28 @@ function mapHitTokensToSource(seg, tokens) {
     if (token.t === "newline") { out.push({ t: "newline" }); continue; }
     if (token.t !== "tag") continue;
     const name = String(token.name || (token.attrs && token.attrs.name) || "");
-    const display = String(token.display || (token.attrs && token.attrs.displayText) || "");
+    const display = displayOf(token);
     if (isNewlineTag(name, display)) { out.push({ t: "newline" }); continue; }
     const sig = tagSignature(token);
     const candidates = bySig.get(sig) || [];
     const index = used.get(sig) || 0;
-    const sourceTag = candidates[index];
+    let sourceTag = candidates[index];
+    if (sourceTag) {
+      used.set(sig, index + 1);
+      usedSource.add(sourceTag);
+    } else {
+      // TM target symbols may omit the source attributes array. In that case
+      // the exact signature is intentionally different, but name+display still
+      // identifies the source tag unambiguously.
+      const label = hitTokenLabel(token);
+      sourceTag = pool.find((candidate) => (
+        !usedSource.has(candidate)
+        && String(candidate.name || "") === name
+        && displayOf(candidate) === label
+      ));
+      if (sourceTag) usedSource.add(sourceTag);
+    }
     if (!sourceTag) { dropped += 1; continue; }
-    used.set(sig, index + 1);
     out.push({ t: "tag", label: hitTokenLabel(token), name, token: sourceTag });
   }
   return { tokens: out, dropped };
@@ -5312,6 +5682,7 @@ function insertPlainTextAtTarget(text) {
   }
   $("#statusNote").textContent = "草稿 · 已粘贴纯文本";
   $("#targetState").textContent = "草稿";
+  schedulePunctuationView();
   return true;
 }
 
@@ -6054,7 +6425,7 @@ function clearQaFocusHighlight() {
     }
   } catch (_) {}
   document.body.classList.remove("qa-focus-mode");
-  document.querySelectorAll("#codePane .code-row.qa-focus, #codePane .code-row.qa-row").forEach((row) => {
+  document.querySelectorAll("#codePane .code-row.qa-focus, #codePane .code-row.qa-row, #codePane .b-target-line.qa-focus, #codePane .b-target-line.qa-row").forEach((row) => {
     row.classList.remove("qa-focus", "qa-row");
   });
 }
@@ -6097,11 +6468,12 @@ function applyQaFocus() {
   clearQaFocusHighlight();
   if (!current || !qaFocus || Number(qaFocus.no) !== Number(current.no)) return;
   const row = $("#codePane").querySelector(`.code-row[data-line="${Number(qaFocus.line)}"]`);
-  if (!row) return;
-  $$("#codePane .code-row.current").forEach((other) => other.classList.remove("current"));
-  row.classList.add("current", "qa-focus");
-  const target = row.querySelector(".target-text");
-  const source = row.querySelector(".source-text");
+  const target = $("#codePane").querySelector(`.b-target-line[data-line="${Number(qaFocus.line)}"]`);
+  if (!row && !target) return;
+  $$("#codePane .code-row.current, #codePane .b-target-line.current").forEach((other) => other.classList.remove("current"));
+  if (row) row.classList.add("current", "qa-focus");
+  if (target) target.classList.add("current", "qa-focus");
+  const source = row && row.querySelector(".source-text");
   const side = qaFocus.side === "source" ? "source" : (qaFocus.side === "target" ? "target" : "");
   const primary = side === "source" ? source : target;
   const secondary = side === "source" ? target : source;
@@ -6138,7 +6510,9 @@ function focusQA(index) {
   state.currentLine = qaFocus.line;
   applyQaFocus();
   const row = $("#codePane").querySelector(`.code-row[data-line="${qaFocus.line}"]`);
-  if (row) row.scrollIntoView({ block: "center", behavior: "smooth" });
+  const target = $("#codePane").querySelector(`.b-target-line[data-line="${qaFocus.line}"]`);
+  const scrollTo = target || row;
+  if (scrollTo) scrollTo.scrollIntoView({ block: "center", behavior: "smooth" });
   $("#statusNote").textContent = `QA · ${q.rule} · 第 ${current.no} 段`;
 }
 
@@ -6479,12 +6853,13 @@ async function loadHitsForSegment(seg, index, options) {
   const invalidate = !!(options && options.invalidate);
   const cacheKey = hitsCacheKeyFor(seg);
   const cached = hitsCache.get(cacheKey);
+  const preserveSelectedKey = state.selectedHitKey;
   if (cached && !force && Date.now() - cached.at < HITS_CACHE_TTL_MS && !background) {
     hits = cached.hits;
     hitsLoading = false;
     hitsError = "";
     if (hitsLoadingKey === cacheKey) hitsLoadingKey = "";
-    state.selectedHit = 0;
+    restoreSelectedHit(preserveSelectedKey);
     renderHits();
     scheduleTermHighlights();
     if (segments[state.current] === seg) scheduleLiveQaLint(seg, 0);
@@ -6499,11 +6874,12 @@ async function loadHitsForSegment(seg, index, options) {
   const seq = ++hitsLoadSeq;
   hitsLoadingKey = cacheKey;
   if (!background) {
-    hits = [];
     hitsError = "";
-    hitsLoading = true;
-    state.selectedHit = 0;
-    renderHits();
+    const hasRows = hits.length > 0;
+    hitsLoading = !hasRows;
+    // Stale-while-revalidate: keep the current rows visible while a foreground
+    // refresh is in flight. Only a truly empty row shows the loading skeleton.
+    if (!hasRows) renderHits();
   }
   try {
     // A term mutation invalidates the Engine-side raw hit cache too. Do this
@@ -6556,13 +6932,15 @@ async function loadHitsForSegment(seg, index, options) {
     if (segments[index] === seg && state.current === index) scheduleHitsAutoRefresh(seg, index, cacheKey);
     if (!background) {
       hits = nextHits;
-      state.selectedHit = 0;
+      hitsLoading = false;
+      restoreSelectedHit(preserveSelectedKey);
       renderHits();
       scheduleTermHighlights();
       scheduleLiveQaLint(seg, 0);
     } else if (segments[index] === seg && state.current === index) {
       hits = nextHits;
-      state.selectedHit = 0;
+      hitsLoading = false;
+      restoreSelectedHit(preserveSelectedKey);
       renderHits();
       scheduleTermHighlights();
       scheduleLiveQaLint(seg, 0);
@@ -9252,6 +9630,8 @@ function selectSegment(no, source) {
   hits = [];
   hitsLoading = true;
   state.selectedHit = 0;
+  state.selectedHitKey = "";
+  lastHitsRenderSignature = "";
   const chosen = segments[idx];
   if (chosen) {
     if (source === "auto-advance") chosen._focusOnRender = true;
@@ -11072,7 +11452,7 @@ function placeCaretInTarget(el, offset) {
   const selection = window.getSelection();
   selection.removeAllRanges();
   selection.addRange(range);
-  markTargetLine(el.closest(".code-row"));
+  markTargetLine(el.closest(".b-target-line") || el);
   savedTargetRange = range.cloneRange();
   const row = el.closest(".code-row");
   requestAnimationFrame(() => revealCodeRow(row));
@@ -11199,7 +11579,7 @@ function caretOffsetAtViewportPoint(target, x, y) {
 }
 
 function focusTargetLineAtX(lineIndex, x, atLastLine) {
-  const target = document.querySelector(`#codePane .code-row[data-line="${lineIndex}"] .target-text`);
+  const target = document.querySelector(`#codePane .b-target-line[data-line="${lineIndex}"]`);
   if (!target) return focusTargetLine(lineIndex, !atLastLine);
   const row = target.closest(".code-row");
   if (row) revealCodeRow(row);
@@ -11253,7 +11633,7 @@ function moveTargetCaret(delta, x) {
 
 function mergeTargetLineIntoPrevious(target) {
   const seg = segments[state.current];
-  const row = target && target.closest("#codePane .code-row");
+  const row = target && (target.closest("#codePane .code-row") || target.closest(".b-target-line"));
   const rowIndex = row ? Number(row.dataset.line) : -1;
   if (!seg || rowIndex <= 0) return false;
   let lineRuns = runsFor(seg, "tgt");
@@ -11282,15 +11662,119 @@ function mergeTargetLineIntoPrevious(target) {
   return true;
 }
 
+function captureTargetUndo() {
+  const seg = segments[state.current];
+  if (!seg) return;
+  targetUndoState = {
+    key: String(seg.key || seg.no),
+    lines: Array.isArray(seg.tgtLines) ? seg.tgtLines.slice() : [],
+    runs: JSON.parse(JSON.stringify(Array.isArray(seg.tgtRuns) ? seg.tgtRuns : [])),
+    tgt: String(seg.tgt || ""),
+    at: Date.now(),
+  };
+}
+
+function restoreTargetUndo() {
+  const saved = targetUndoState;
+  const seg = segments[state.current];
+  if (!saved || !seg || String(seg.key || seg.no) !== saved.key) return false;
+  targetUndoState = null;
+  seg.tgtLines = saved.lines.slice();
+  seg.tgtRuns = JSON.parse(JSON.stringify(saved.runs));
+  seg.tgt = saved.tgt;
+  seg._dirty = true;
+  seg._userEdited = true;
+  seg._localEditSeq = (seg._localEditSeq || 0) + 1;
+  renderEditor(seg);
+  saveDraftSoon(seg);
+  $("#statusNote").textContent = `第 ${seg.no} 段 · 已撤销上一步删除`;
+  return true;
+}
+
+function deleteTargetRangePreservingLines(range) {
+  captureTargetUndo();
+  const target = targetElementOf(range.startContainer);
+  const editor = target && target.closest(".b-target-editor");
+  if (!editor) return false;
+  const lineFor = (node) => {
+    const el = node && (node.nodeType === 3 ? node.parentElement : node);
+    return el && el.closest ? el.closest(".b-target-line") : null;
+  };
+  const startLine = lineFor(range.startContainer);
+  const endLine = lineFor(range.endContainer);
+  if (!startLine || !endLine) return false;
+  if (startLine === endLine) {
+    range.deleteContents();
+  } else {
+    const first = document.createRange();
+    first.setStart(range.startContainer, range.startOffset);
+    first.setEnd(startLine, startLine.childNodes.length);
+    first.deleteContents();
+    const lines = targetEditorLines();
+    const startIndex = lines.indexOf(startLine);
+    const endIndex = lines.indexOf(endLine);
+    for (let i = startIndex + 1; i < endIndex; i += 1) {
+      while (lines[i].firstChild) lines[i].removeChild(lines[i].firstChild);
+    }
+    const last = document.createRange();
+    last.setStart(endLine, 0);
+    last.setEnd(range.endContainer, range.endOffset);
+    last.deleteContents();
+  }
+  // Keep a collapsed caret at the deletion point and let the normal input
+  // handler update the target token model.
+  const sel = window.getSelection();
+  const caret = document.createRange();
+  caret.setStart(startLine, 0);
+  caret.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(caret);
+  markTargetLine(startLine);
+  editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+  return true;
+}
+
 document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.isComposing) return;
-  if (event.key !== "Backspace") return;
-  const target = targetElementOf(event.target);
-  if (!target) return;
+  if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+  if (String(event.key || "").toLowerCase() !== "z") return;
+  const target = targetElementOf(event.target)
+    || targetElementOf(window.getSelection && window.getSelection().anchorNode);
+  if (!target || !target.closest(".b-target-editor")) return;
+  if (!targetUndoState || Date.now() - targetUndoState.at > 15000) return;
+  event.preventDefault();
+  restoreTargetUndo();
+}, true);
+
+document.addEventListener("beforeinput", (event) => {
+  if (event.defaultPrevented || event.isComposing) return;
+  if (event.inputType !== "deleteContentBackward" && event.inputType !== "deleteContentForward") return;
   const sel = window.getSelection && window.getSelection();
-  if (!sel || !sel.rangeCount || !sel.isCollapsed) return;
+  if (!sel || !sel.rangeCount || sel.isCollapsed) return;
+  let anchorTarget = targetElementOf(sel.anchorNode) || targetElementOf(sel.focusNode);
+  if (!anchorTarget) anchorTarget = targetEditorLines()[state.currentLine];
+  if (!anchorTarget || !anchorTarget.closest(".b-target-editor")) return;
+  event.preventDefault();
+  deleteTargetRangePreservingLines(sel.getRangeAt(0));
+}, true);
+
+document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || event.isComposing) return;
+  if (event.key !== "Backspace" && event.key !== "Delete") return;
+  const sel = window.getSelection && window.getSelection();
+  const target = targetElementOf(event.target)
+    || targetElementOf(sel && sel.anchorNode)
+    || targetEditorLines()[state.currentLine];
+  if (!target) return;
+  if (!sel || !sel.rangeCount) return;
+  if (!sel.isCollapsed && target.closest(".b-target-editor")) {
+    event.preventDefault();
+    deleteTargetRangePreservingLines(sel.getRangeAt(0));
+    return;
+  }
+  if (event.key !== "Backspace" || !sel.isCollapsed) return;
   if (caretTextOffset(target) !== 0) return;
-  const row = target.closest("#codePane .code-row");
+  const row = target.closest("#codePane .code-row") || target.closest(".b-target-line");
   if (!row || Number(row.dataset.line) <= 0) return;
   event.preventDefault();
   mergeTargetLineIntoPrevious(target);
@@ -11300,9 +11784,41 @@ document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.isComposing) return;
   if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
   if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-  const target = targetElementOf(event.target);
+  const sel = window.getSelection && window.getSelection();
+  const target = targetElementOf(event.target)
+    || targetElementOf(sel && sel.anchorNode)
+    || targetEditorLines()[state.currentLine];
   if (!target) return;
   const delta = event.key === "ArrowDown" ? 1 : -1;
+  const editor = target.closest(".b-target-editor");
+  if (editor) {
+    const lineEl = target.closest(".b-target-line");
+    const lines = targetEditorLines();
+    const lineNo = lineEl ? Number(lineEl.dataset.line) || 0 : 0;
+    const visual = caretVisualLineInfo(target);
+    if (visual) {
+      if (delta > 0 && visual.line < visual.total - 1) return;
+      if (delta < 0 && visual.line > 0) return;
+    }
+    event.preventDefault();
+    const caretX = caretViewportX();
+    if (delta > 0 && lineNo < lines.length - 1) {
+      focusTargetLineAtX(Number(lines[lineNo + 1].dataset.line) || lineNo + 1, caretX, false);
+      return;
+    }
+    if (delta < 0 && lineNo > 0) {
+      focusTargetLineAtX(Number(lines[lineNo - 1].dataset.line) || lineNo - 1, caretX, true);
+      return;
+    }
+    const next = adjacentVisibleSegment(delta);
+    if (next) {
+      next._focusOnRender = true;
+      next._focusAtLastLine = delta < 0;
+      next._focusX = caretX;
+      selectSegment(next.no, "auto-advance");
+    }
+    return;
+  }
   const visual = caretVisualLineInfo(target);
   // A wrapped editor line has several visual lines. Let the browser move the
   // caret inside this line until it reaches the first/last visual line.
@@ -13415,6 +13931,8 @@ async function bootWorkspace() {
       const data = state || {};
       document.body.classList.toggle("is-maximized", !!data.maximized);
       document.body.classList.toggle("is-fullscreen", !!data.fullScreen);
+      requestAnimationFrame(syncTargetEditorLayout);
+      requestAnimationFrame(schedulePunctuationView);
     });
   }
   initSimilarOverlay();

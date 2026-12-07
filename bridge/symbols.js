@@ -65,14 +65,21 @@
           : String(s.display == null ? '' : s.display);
         var inline = String(s.inlineTagType == null ? '' : s.inlineTagType);
         var tagType = (inline === '2') ? 'inline-self-closed' : 'inline-closed';
-        out.push({
-          t: 'tag', tagKind: 'empty', name: String(s.name || ''),
-          display: disp, tagType: tagType,
-          attrs: { type: tagType, name: String(s.name || ''),
-                   isSpecial: !!(s.display && s.display.isSpecial),
-                   displayText: disp },
-          raw: s,
-        });
+        var attrs = {
+          type: tagType, name: String(s.name || ''),
+          isSpecial: !!(s.display && s.display.isSpecial),
+          displayText: disp,
+          // Canonical tags must keep the raw memoQ attribute list. Hit
+          // symbols and editor symbols then produce the same tag signature.
+          attributes: Array.isArray(s.attributes) ? s.attributes : [],
+        };
+        var token = {
+          t: 'tag', name: String(s.name || ''),
+          display: disp, tagType: tagType, attrs: attrs, raw: s,
+        };
+        var kind = String(s.tagKind || s.kind || '');
+        if (kind) token.tagKind = kind;
+        out.push(token);
       } else if (type === '1' || type === 'text') {
         buf += symbolChar(s.value);
       } else {
