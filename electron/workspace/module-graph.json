@@ -36,6 +36,7 @@
         "window-background.js",
         "jump-dialog.js",
         "settings-actions.js",
+        "tag-rules-editor.js",
         "confirm-dialog.js",
         "editor-insert.js",
         "f9-insert.js",
@@ -94,6 +95,7 @@
       "window-background.js",
       "jump-dialog.js",
       "settings-actions.js",
+      "tag-rules-editor.js",
       "confirm-dialog.js",
       "editor-insert.js",
       "f9-insert.js",
@@ -171,6 +173,7 @@
     "settings-actions.js": [
       "settings-view.js",
       "settings-word-limits.js"
-    ]
+    ],
+    "tag-rules-editor.js": []
   }
 }
