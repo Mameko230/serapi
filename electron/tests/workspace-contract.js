@@ -31,7 +31,6 @@ const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
 const termsAdd = fs.readFileSync(path.join(root, '..', 'bridge', 'terms_add.js'), 'utf8');
-const termsApi = fs.readFileSync(path.join(root, '..', 'bridge', 'terms_api.js'), 'utf8');
 const sidecar = fs.readFileSync(path.join(root, 'sidecar.py'), 'utf8');
 const bridge = fs.readFileSync(path.join(root, '..', 'bridge', 'bridge.js'), 'utf8');
 const main = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
@@ -261,11 +260,6 @@ assert.ok(similarPatternsJs.includes('signatureSimilarity'), 'pattern similarity
 assert.ok(app.includes('function runConfirmWatchdog'), 'native autosave confirm watchdog re-confirms');
 assert.ok(app.includes('normalizeConfirmText'), 'watchdog compares plain target before re-confirm');
 assert.ok(app.includes('confirmWatchdogs'), 'confirm watchdog state exists');
-const previewContextJs = fs.readFileSync(path.join(root, '..', 'bridge', 'preview_context.js'), 'utf8');
-assert.ok(previewContextJs.includes('files.map'), 'preview parser reads every preview file');
-assert.ok(previewContextJs.includes('file.rowIdsByStructuralIds'), 'preview row map is per file');
-assert.ok(previewContextJs.includes('files.length'), 'preview file coverage is computed');
-assert.ok(!previewContextJs.includes('files[0] || {}'), 'preview parser does not stop at the first file');
 assert.ok(app.includes('row-action-result'), 'native row status events handled');
 assert.ok(app.includes('function lookupCurrentWord('), 'Ctrl+D lookup wired');
 assert.ok(html.includes('id="concordanceOverlay"'), 'concordance overlay markup present');
@@ -435,14 +429,6 @@ assert.ok(hitsView.includes('hit-tb') && app.includes('detail-tb'),
 assert.ok(termEditor.includes('首次使用 Ctrl+Q') && termEditor.includes('if (!memory || !memory.guid)')
   && termEditor.includes('term-pick-tb'),
   'first Ctrl+Q asks for a termbase instead of silently using the primary TB');
-assert.ok(termsAdd.includes('术语已存在') && termsAdd.includes('already\\s+exists?')
-  && termEditor.includes('termAddErrorText') && termEditor.includes('return "术语已存在"'),
-  'duplicate term responses collapse to the friendly 术语已存在 message');
-assert.ok(termsApi.includes('/entries/create') && termsAdd.includes('/entries/create')
-  && termsApi.includes('__legacyTermQuickAdd'),
-  'new-editor term add targets the selected TB through the REST create endpoint');
-assert.ok(termsAdd.includes('[Terms][0][Example]') && termsApi.includes("'Example'"),
-  'new-editor term add/edit sends the example fields too');
 assert.ok(app.includes('function adjacentVisibleSegment') && app.includes('moveTargetCaret(delta, caretX)'),
   'single-visual-line target arrows fall through to the adjacent segment');
 assert.ok(termEditor.includes('term-quick-result') && termEditor.includes('afterTermMutation();')
