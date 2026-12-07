@@ -1,8 +1,5 @@
 /* 语词检索：新版 /concordance 两段式 + 旧版 TranslationService。 */
-(function () {
-  if (window.__mdConcordance) return;
-
-  function create(deps) {
+export function create(deps) {
     function newReq(reqId, text, direction, fail) {
       var base = deps.docBase();
       if (!base) return fail('新版文档 API 未就绪');
@@ -102,5 +99,4 @@
 
     return { req: concordanceReq };
   }
-  window.__mdConcordance = { create: create };
-})();
+window.__mdConcordance = { create: create };

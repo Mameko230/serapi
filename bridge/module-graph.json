@@ -182,6 +182,7 @@
     "page_info.js",
     "page_api.js",
     "tags_api.js",
-    "tm_hits.js"
+    "tm_hits.js",
+    "concordance_api.js"
   ]
 }
