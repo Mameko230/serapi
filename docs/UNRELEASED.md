@@ -28,6 +28,7 @@
 | 待发版 | fix | TB 插入不受 TM 整句模式影响 | d255a20 | lead | E184 待验 |
 | 待发版 | fix | 正常配对引号不再显示底色 | 待提交 | lead | E185 待验 |
 | 待发版 | fix | Tag 写回前补齐 canonical source symbol | 待提交 | lead | E186 待验 |
+| 待发版 | fix | 精确语词检索不再发送字面引号 | 待提交 | lead | E187 待验 |
 
 ## 详细记录
 
@@ -111,6 +112,12 @@
 - 影响：F9/插入后的 Tag 不会写成裸 `.rxt`；memoQ 目标保留源 Tag 的 NumID、属性与 display text。
 - 守卫：`tests/test_newline_write_attrs.js`、workspace-contract；SMOKE E186。
 - 待真机：第 5 段插 Tag 后 Ctrl+Enter 确认，engine 目标 Tag 显示与原文一致。
+
+### fix: 精确语词检索不再发送字面引号（待提交）
+
+- 改了什么：新版 `/concordance` 的 `searchText.input` 不再把查询包成 `"..."`；精确模式用 `useQuotes:true`，并由 workspace 对返回结果做字面过滤。精确 POST 失败时自动回落一次普通查询。
+- 影响：原文/译文方向精确检索不再触发 memoQ 的 `errorInfo` 报错；回退结果仍按字面过滤。
+- 守卫：`tests/test_concordance_new.js`；SMOKE E187。
 
 ## 贡献者填写模板
 

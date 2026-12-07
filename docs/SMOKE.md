@@ -939,6 +939,14 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 4. `punct-strong` 下也不恢复正常引号底色；
 5. 守卫：workspace-contract；结果记录 E185。
 
+## E187 精确语词检索（2026-12-07，待真机）
+
+1. Ctrl+Shift+K 打开精确检索；
+2. 原文方向、译文方向各检索一个短语，不再出现 `errorInfo` / “检索失败”；
+3. 结果只保留字面包含查询的命中；
+4. 服务端拒绝 `useQuotes` 时自动回落普通查询，界面不报硬错误；
+5. 守卫：`tests/test_concordance_new.js`；结果记录 E187。
+
 ## E186 Tag 写回保持 canonical symbol（2026-12-04，待真机）
 
 1. 第 5 段插入源 Tag 后 Ctrl+S / Ctrl+Enter；
