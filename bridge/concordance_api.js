@@ -3,20 +3,17 @@
   if (window.__mdConcordance) return;
 
   function create(deps) {
-    function newReq(reqId, text, direction, exact, fail) {
+    function newReq(reqId, text, direction, fail) {
       var base = deps.docBase();
       if (!base) return fail('新版文档 API 未就绪');
       var headers = deps.headers();
       headers['Content-Type'] = 'application/json';
-      // memoQ treats a quoted phrase as "these words, in this order". For the
-      // exact shortcut we send the phrase quoted and ask the API to honor
-      // quotes; the workspace also filters the returned rows literally.
-      var query = exact ? '"' + String(text).replace(/"/g, '""') + '"' : text;
+      var query = String(text);
       var body = {
         side: direction === 'target' ? 1 : 0,
         searchText: {
           input: query, isCaseSensitive: false, findWithAnyNumber: false,
-          useQuotes: !!exact, useWildcards: false,
+          useQuotes: false, useWildcards: false,
         },
         resources: { liveDocs: null, transMemory: null },
         oppositeSideFilter: '',
@@ -93,15 +90,14 @@
       return { ok: true, req: reqId };
     }
 
-    function concordanceReq(reqId, text, direction, exact) {
+    function concordanceReq(reqId, text, direction) {
       text = String(text || '').trim();
       direction = direction === 'target' ? 'target' : 'source';
-      exact = !!exact;
       function fail(err) {
         try { deps.push('concordance-error', { req: reqId, err: String(err).slice(0, 220) }); } catch (e) {}
       }
       if (!text) return fail('请输入检索词');
-      if (deps.detect() === 'new') return newReq(reqId, text, direction, exact, fail);
+      if (deps.detect() === 'new') return newReq(reqId, text, direction, fail);
       if (deps.detect() !== 'old') return fail('语词检索仅新版/旧版支持');
       var core = window.WebTrans && window.WebTrans.Core;
       var doc = core && core.docInstanceId;
@@ -111,10 +107,9 @@
       // 原生对话框 #search-in-target 的值是 16：译文检索使用 flag 位 16。
       // target 是“过滤译文”输入框，不是检索方向；译文查询同样必须填写 text。
       if (direction === 'target') flag = flag | 16;
-      var query = exact ? '"' + text.replace(/"/g, '""') + '"' : text;
       deps.apiPost('TranslationService/GetConcordanceResults', {
         docInstanceId: doc,
-        concordanceParams: { text: query, target: '', limit: 50,
+        concordanceParams: { text: text, target: '', limit: 50,
                              concordanceFlag: flag }
       }).then(function (r) {
         var b = r.body || {};

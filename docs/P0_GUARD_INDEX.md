@@ -25,7 +25,7 @@
 
 - P0-01/04：写回和确认捕获相同 rowId 和 Engine 页面；异步确认按请求号匹配，同号跨文档不得影响当前编辑。`tests/test_workspace_write_receipts.js`、`tests/test_new_editor_actions.js`；E187/E189。
 - P0-02/05/09：pending 不是确认成功；HTTP 拒绝和缺回执不报成功；新编辑不被回执重绘或清草稿；无修改不 PUT。相同运行时守卫；E187/E189。
-- P0-03/08/09：草稿槽按服务器、项目、文档和行隔离，遗留槽不猜不删，测试只用合成资料。`tests/test_workspace_write_receipts.js`；E188。
+- P0-03/08/09：草稿槽按服务器、项目、文档和行隔离，遗留槽不猜不删，测试只用合成资料。`tests/test_workspace_write_receipts.js`；E194。
 - P0-07：写回和纯文本补确认仍走 WritePolicy；禁止跨页发送，真实只读、锁定、跟踪修改待 E187/E189。
 
 ## Tag 原子选区补充（2026-12-04，已实现待真机）

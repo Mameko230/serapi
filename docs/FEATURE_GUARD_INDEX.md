@@ -9,7 +9,7 @@
 | 功能 | 必须保持的行为 | 离线守卫 | 真机/冒烟 |
 |---|---|---|---|
 | 写回结算 | 只结算该文档、rowId 和编辑版本。不重渲染覆盖后续编辑，不自动写回下一版 | `tests/test_workspace_write_receipts.js` | E187 待验 |
-| 本机草稿 | 按服务器、项目、文档和 rowId 隔离；旧槽保留，不猜测归属 | `tests/test_workspace_write_receipts.js` | E188 待验 |
+| 本机草稿 | 按服务器、项目、文档和 rowId 隔离；旧槽保留，不猜测归属 | `tests/test_workspace_write_receipts.js` | E194 待验 |
 | 新版确认 | 受理时可安全跳段，但不报成功；只认同一请求、同一行的核实结果；失败和超时分别交代译文及确认结果 | `tests/test_workspace_write_receipts.js`；`tests/test_new_editor_actions.js` | E189 待验 |
 
 ## 2026-12-03 本地（首页 / 会话恢复 / 空态，未发版）
@@ -51,7 +51,7 @@
 | 方向键视觉行 | `codeRows` 只按规范化 run 行数生成行；幽灵行不得进入方向键路径 | workspace-contract（codeRows 行数回归） | E171 |
 | 切换文档跳转 | 初始 100 行窗口不得拒绝真实目标；Engine 显式跳转窗口可按目标探测 | `tests/test_new_editor_rows_api.js` + workspace-contract | E172 |
 | TM/TB 插入方式 | 默认光标处插入；可选覆盖整段；片段插入始终按选区 | `tests/test_hit_order_config.py` + sidecar/workspace contract | E173 |
-| 精确语词检索 | Ctrl+Shift+K 打开精确模式；发送引号短语并过滤非字面结果；普通 Ctrl+K 不变 | concordance 新/旧测试 + workspace-contract | E174 |
+| 语词检索 | Ctrl+K 普通检索；精确模式已移除，旧 Ctrl+Shift+K 入口删除 | concordance 新/旧测试 + workspace-contract | E188 |
 | 英文字体边界 | 英文字体只作用于拉丁文字；中文/日文引号跟随语言字体；不改 token/写回 | workspace-contract（script splitter + `.font-latin`） | E175 |
 | 段内引号配对 | 段内配对、边界空心 amber、段内错误实心 amber；QA 按需“找另一头” | workspace-contract（pairing/QA 断言） | E176 |
 | 同文档 TM 跳转 | 同文档命中显示跳转；按文本匹配来源段；左栏保留原段/跳转段并可恢复 | hits/sidecar/workspace contracts | E177 |

@@ -1,7 +1,7 @@
 # 未发版变更
 
 > 基线：`v2.2.2` / `b8dbc78`
-> 最后更新：2026-12-06
+> 最后更新：2026-12-07
 > 维护规则：**每个合入 `main` 的功能或修复，作者在同一个 PR 里加一条**。`CHANGELOG.md` 和 `docs/RELEASE_$ver.md` 只在发版时由 release manager 从本文件整理，不在这里写发布历史。
 
 ## 待发版摘要
@@ -29,9 +29,10 @@
 | 待发版 | fix | TB 插入不受 TM 整句模式影响 | d255a20 | lead | E184 待验 |
 | 待发版 | fix | 正常配对引号不再显示底色 | 待提交 | lead | E185 待验 |
 | 待发版 | fix | Tag 写回前补齐 canonical source symbol | 待提交 | lead | E186 待验 |
-| 待发版 | fix | 保存回执按编辑版本结算 | 本地补丁 | Serapi | E187 待验 |
-| 待发版 | fix | 本机草稿按文档隔离 | 本地补丁 | Serapi | E188 待验 |
-| 待发版 | fix | 收到可信确认结果才报成功 | 本地补丁 | Serapi | E189 待验 |
+| 待发版 | fix | 移除精确语词检索与 Ctrl+Shift+K 文案 | 待提交 | lead | E188 待验 |
+| 待发版 | fix | 保存回执按编辑版本结算 | #22 | Serapi | E187 待验 |
+| 待发版 | fix | 本机草稿按文档隔离 | #22 | Serapi | E194 待验 |
+| 待发版 | fix | 收到可信确认结果才报成功 | #22 | Serapi | E189 待验 |
 
 ## 详细记录
 
@@ -116,12 +117,18 @@
 - 守卫：`tests/test_newline_write_attrs.js`、workspace-contract；SMOKE E186。
 - 待真机：第 5 段插 Tag 后 Ctrl+Enter 确认，engine 目标 Tag 显示与原文一致。
 
+### fix: 移除精确语词检索与 Ctrl+Shift+K 文案（待提交）
+
+- 改了什么：删除精确按钮、`concordanceState.exact`、Ctrl+Shift+K 分支、帮助面板快捷键行；bridge `concordanceReq` 不再接受 exact，服务端查询不再发送引号或 `useQuotes`。
+- 影响：Ctrl+K 普通语词检索保留；精确检索入口和相关提示全部消失。
+- 守卫：`tests/test_concordance_new.js`、`test_concordance_direction.js`、workspace-contract；SMOKE E188。
+
 ### fix: 写回回执、草稿身份与异步确认
 
 - 保存只结算已写回的版本；同段后来输入的译文仍可恢复、仍需明确保存。写回/确认绑定发起时的 Engine 页面及 rowId。
 - 草稿使用有文档归属的新命名空间。无归属的旧槽保留，不自动恢复、迁移或删除。
 - 确认单独报告受理、服务端核实、失败或结果未知。受理可安全跳段，晚回执不碰后续编辑；仅在服务器回读相同纯文本且权限仍允许时保留补确认。
-- 守卫：`tests/test_workspace_write_receipts.js`、`tests/test_new_editor_actions.js`、workspace-contract；真机仍待 E187–E189。
+- 守卫：`tests/test_workspace_write_receipts.js`、`tests/test_new_editor_actions.js`、workspace-contract；真机仍待 E187、E194、E189。
 
 ## 贡献者填写模板
 

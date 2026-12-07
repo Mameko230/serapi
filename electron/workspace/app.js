@@ -7191,7 +7191,7 @@ async function saveCurrentSegment(confirm) {
   }
 }
 
-const concordanceState = { req: 0, items: [], selected: 0, text: "", query: "", direction: "source", exact: false, timer: null };
+const concordanceState = { req: 0, items: [], selected: 0, text: "", query: "", direction: "source", timer: null };
 
 function setConcordanceDirection(direction) {
   concordanceState.direction = direction === "target" ? "target" : "source";
@@ -7200,21 +7200,11 @@ function setConcordanceDirection(direction) {
   });
 }
 
-function setConcordanceExact(exact) {
-  concordanceState.exact = !!exact;
-  const button = document.querySelector("#concordanceExact");
-  if (button) {
-    button.classList.toggle("active", concordanceState.exact);
-    button.setAttribute("aria-pressed", String(concordanceState.exact));
-  }
-}
-
-function openConcordance(prefill, exact) {
+function openConcordance(prefill) {
   const overlay = document.querySelector("#concordanceOverlay");
   const input = document.querySelector("#concordanceQuery");
   if (!overlay || !input) return;
   overlay.hidden = false;
-  setConcordanceExact(!!exact);
   const sel = window.getSelection && window.getSelection();
   const node = sel && sel.anchorNode;
   const anchor = node && (node.nodeType === 3 ? node.parentElement : node);
@@ -7247,14 +7237,14 @@ async function runConcordance() {
   concordanceState.selected = 0;
   const list = document.querySelector("#concordanceList");
   if (list) list.innerHTML = "";
-  if (status) status.textContent = concordanceState.exact ? "精确检索中…" : "检索中…";
+  if (status) status.textContent = "检索中…";
   clearTimeout(concordanceState.timer);
   concordanceState.timer = setTimeout(() => {
     if (status && concordanceState.req === req) status.textContent = "检索超时，请重试";
   }, 12000);
   try {
     const reply = await host.invokeEngineApi("concordanceReq", [
-      req, text, concordanceState.direction, concordanceState.exact,
+      req, text, concordanceState.direction,
     ]);
     if (!reply || !reply.ok) {
       if (status) status.textContent = "检索失败：" + String((reply && reply.error) || "Engine API 不可用");
@@ -7350,22 +7340,12 @@ function renderConcordanceResults(data) {
   const list = document.querySelector("#concordanceList");
   const status = document.querySelector("#concordanceStatus");
   const count = document.querySelector("#concordanceCount");
-  let items = Array.isArray(data && data.items) ? data.items : [];
+  const items = Array.isArray(data && data.items) ? data.items : [];
   if (typeof data.text === "string" && data.text.trim()) concordanceState.query = data.text.trim();
-  if (concordanceState.exact && concordanceState.query) {
-    // Keep an offline guard on top of the server's quoted search: a result must
-    // contain the literal query, not a stemmed/expanded variant.
-    const needle = concordanceState.query;
-    items = items.filter((item) => {
-      const source = String(item && item.src || "");
-      const target = String(item && item.tgt || "");
-      return source.includes(needle) || target.includes(needle);
-    });
-  }
-  const total = concordanceState.exact ? items.length : Number(data && data.total || items.length);
+  const total = Number(data && data.total || items.length);
   concordanceState.items = items;
   concordanceState.selected = 0;
-  if (status) status.textContent = items.length ? `共 ${total} 条${concordanceState.exact ? "精确" : ""}语词检索结果` : "没有匹配的翻译记忆片段";
+  if (status) status.textContent = items.length ? `共 ${total} 条语词检索结果` : "没有匹配的翻译记忆片段";
   if (count) count.textContent = String(total);
   const queryLabel = document.querySelector("#concordanceQueryLabel");
   if (queryLabel && concordanceState.query) queryLabel.textContent = concordanceState.query;
@@ -8018,11 +7998,6 @@ document.querySelector("#concordanceClose")?.addEventListener("click", closeConc
     });
   });
   document.querySelector("#concordanceRun")?.addEventListener("click", runConcordance);
-  document.querySelector("#concordanceExact")?.addEventListener("click", () => {
-    setConcordanceExact(!concordanceState.exact);
-    const input = document.querySelector("#concordanceQuery");
-    if (String(input && input.value || "").trim()) runConcordance();
-  });
   document.querySelector("#concordanceInsert")?.addEventListener("click", () => insertConcordance(false));
   document.querySelector("#concordanceInsertFragment")?.addEventListener("click", () => insertConcordance(true));
   const input = document.querySelector("#concordanceQuery");
@@ -13179,9 +13154,9 @@ document.addEventListener("keydown", (e) => {
     toggleFilterBar();
     return;
   }
-  if (e.key.toLowerCase() === "k") {
+  if (e.key.toLowerCase() === "k" && !e.shiftKey) {
     e.preventDefault();
-    openConcordance("", !!e.shiftKey);
+    openConcordance("");
     return;
   }
   if (e.key.toLowerCase() === "d") {
