@@ -198,6 +198,7 @@
     "task_list_api.js",
     "editor_detect.js",
     "page_helpers.js",
-    "new_rows_dom.js"
+    "new_rows_dom.js",
+    "filter_api.js"
   ]
 }
