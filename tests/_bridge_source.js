@@ -11,4 +11,16 @@ function readBridgeSource(name) {
   return ESM.has(name) ? transformEsmModule(source, name) : source;
 }
 
-module.exports = { readBridgeSource };
+function installBridgeShim(context) {
+  const win = context.window || context;
+  win.__serapiBridge = {
+    require(id) {
+      const globalName = (graph.exports || {})[id];
+      if (!globalName || !win[globalName]) throw new Error('bridge shim missing module: ' + id);
+      return win[globalName];
+    },
+  };
+  return win.__serapiBridge;
+}
+
+module.exports = { readBridgeSource, installBridgeShim };

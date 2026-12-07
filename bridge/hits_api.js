@@ -1,5 +1,5 @@
 /* 新版命中 API：按 rowId 拉取并映射为 Serapi 命中模型。 */
-function newHitsMapper() { return (window.__serapiBridge && window.__serapiBridge.require('hits.js')) || window.__mdHits; }
+function newHitsMapper() { return window.__serapiBridge.require('hits.js'); }
 export function create(deps) {
     function hitsForRow(rowNo) {
       var base = deps.docBase();

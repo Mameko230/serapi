@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { readBridgeSource } = require('./_bridge_source');
+const { readBridgeSource, installBridgeShim } = require('./_bridge_source');
 
 const src = readBridgeSource('hits_api.js');
 const context = { window: null, console, Promise, JSON, Array, Object, String, Number, Map, Set, Date, isFinite };
@@ -12,6 +12,7 @@ context.location = { pathname: '/doc-a' };
 context.window.__mdHits = { map: (entries) => ({ tm: entries.slice(), tb: [], at: [] }) };
 context.window.__md = {};
 vm.createContext(context);
+installBridgeShim(context);
 vm.runInContext(src, context, { filename: 'hits_api.js' });
 
 let activeRow = 1;

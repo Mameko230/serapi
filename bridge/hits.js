@@ -1,5 +1,5 @@
 /* memoQ 命中 entries → Serapi TM/TB 模型。纯函数模块；symbols 由前置模块提供。 */
-var S = window.__mdSymbols;
+var S = window.__serapiBridge.require('symbols.js');
 
 export function map(entries, sourceTokens) {
     var tm = [], tb = [];

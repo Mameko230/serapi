@@ -1,7 +1,7 @@
 /* 页面选择器规则与基础查询。 */
 var PAGE = window.__MD_PAGE_RULES || {};
 
-export function page() { var detect = (window.__serapiBridge && window.__serapiBridge.require('editor_detect.js')) || window.__mdDetect; return PAGE[detect.detectEditor()] || null; }
+export function page() { var detect = window.__serapiBridge.require('editor_detect.js'); return PAGE[detect.detectEditor()] || null; }
 export function pageGridEl() {
       var p = page();
       return (p && p.grid) ? document.querySelector(p.grid) : null;

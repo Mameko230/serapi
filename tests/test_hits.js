@@ -3,11 +3,12 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { readBridgeSource } = require('./_bridge_source');
+const { readBridgeSource, installBridgeShim } = require('./_bridge_source');
 
 const c = { window: null };
 c.window = c;
 vm.createContext(c);
+installBridgeShim(c);
 for (const name of ['symbols.js', 'hits.js']) {
   vm.runInContext(readBridgeSource(name), c, { filename: name });
 }

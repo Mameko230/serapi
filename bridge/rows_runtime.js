@@ -1,6 +1,6 @@
 /* 行数据 API / 过滤 / 文档 API 基础运行时。 */
 function bridgeModuleApi(id, globalName) { return (window.__serapiBridge && window.__serapiBridge.require(id)) || window[globalName]; }
-  var newRowStatusApi = (window.__serapiBridge && window.__serapiBridge.require('row_status.js')) || window.__mdRowStatus;
+  var newRowStatusApi = window.__serapiBridge.require('row_status.js');
 export function create(deps) {
     function newRowsApiState() { return bridgeModuleApi('rows_store.js', '__mdRowsStore').state(); }
     function newRowStatusFromMeta(meta, hasTarget) {
@@ -38,19 +38,19 @@ export function create(deps) {
       };
     }
     function newRowsApiStart(count) {
-      return window.__mdRowsApi.start(newRowsDeps(), count);
+      return bridgeModuleApi('rows_api.js', '__mdRowsApi').start(newRowsDeps(), count);
     }
     // 长文档跳行：不要从第 1 行慢慢滚，直接把缓存窗换成目标附近的一段连续行。
     // 列表仍显示原始行号；向下滚到底再按 st.next 继续扩批（向上不回补，再跳一次即可）。
     function newRowsApiJump(rowNo) {
-      return window.__mdRowsApi.jump(newRowsDeps(), rowNo);
+      return bridgeModuleApi('rows_api.js', '__mdRowsApi').jump(newRowsDeps(), rowNo);
     }
     // Same jump, but resolve only after the target window has been fetched and
     // return that window in one call. The workspace can then replace the list
     // atomically instead of polling listRows and racing the old 100-row state.
     function newRowsApiJumpAndWait(rowNo) {
       return new Promise(function (resolve) {
-        var started = window.__mdRowsApi.jump(newRowsDeps(), rowNo);
+        var started = bridgeModuleApi('rows_api.js', '__mdRowsApi').jump(newRowsDeps(), rowNo);
         if (!started || !started.ok) { resolve(started || { ok: false, err: '跳行未启动' }); return; }
         var tries = 0;
         var timer = setInterval(function () {
@@ -76,7 +76,7 @@ export function create(deps) {
       });
     }
     function newRowsApiPrepend() {
-      return window.__mdRowsApi.prev(newRowsDeps(), 100);
+      return bridgeModuleApi('rows_api.js', '__mdRowsApi').prev(newRowsDeps(), 100);
     }
     function newRowsApiList() { var f = newFilterState();
       var filteredTotal = (f.active && f.rowIds) ? f.rowIds.length : 0;
@@ -90,20 +90,20 @@ export function create(deps) {
       return bridgeModuleApi('rows_store.js', '__mdRowsStore').list(st, filteredTotal, domTotal); }
     // 写回/确认后刷新单行缓存：段列表走 API 缓存，不刷新会一直显示保存前的旧译文。
     function newRefreshRowCache(rowId) {
-      return window.__mdRowsApi.refresh(newRowsDeps(), rowId);
+      return bridgeModuleApi('rows_api.js', '__mdRowsApi').refresh(newRowsDeps(), rowId);
     }
     // 只读状态刷新：不返回正文，不改变行内容/缓存窗，只把服务端 meta.status 读回来。
     function newRowsApiStatuses(rowIds) {
-      return window.__mdRowsApi.statuses(newRowsDeps(), rowIds);
+      return bridgeModuleApi('rows_api.js', '__mdRowsApi').statuses(newRowsDeps(), rowIds);
     }
     function newRowsApiMeta() {
-      return window.__mdRowsApi.meta(newRowsDeps());
+      return bridgeModuleApi('rows_api.js', '__mdRowsApi').meta(newRowsDeps());
     }
     function newRowsApiScan(count) {
-      return window.__mdRowsApi.scan(newRowsDeps(), count);
+      return bridgeModuleApi('rows_api.js', '__mdRowsApi').scan(newRowsDeps(), count);
     }
     function newRowsApiWindow(startNo, count) {
-      return window.__mdRowsApi.windowRows(newRowsDeps(), startNo, count);
+      return bridgeModuleApi('rows_api.js', '__mdRowsApi').windowRows(newRowsDeps(), startNo, count);
     }
     /* ---- 新版过滤（原生 filter API，只读视图操作）----
        POST /api/editor/.../filter {filterSet, sorting}

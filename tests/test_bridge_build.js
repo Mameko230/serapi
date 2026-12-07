@@ -25,4 +25,8 @@ assert.ok(mainSource.includes('run npm run build:bridge'), 'main points dev star
 const bridgeEntry = fs.readFileSync(path.join(__dirname, '..', 'bridge', 'bridge.js'), 'utf8');
 assert.ok(!bridgeEntry.includes('|| window.__md'), 'entry must not look up window.__md* globals');
 assert.ok(!bridgeEntry.includes('window.__serapiBridge ?'), 'entry must use the registry directly');
+for (const name of ['hits.js', 'hits_api.js', 'page_helpers.js', 'rows_runtime.js']) {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'bridge', name), 'utf8');
+  assert.ok(!source.includes('|| window.__md'), name + ' must not fall back to window.__md* module globals');
+}
 
