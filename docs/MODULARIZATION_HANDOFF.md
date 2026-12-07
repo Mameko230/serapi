@@ -127,6 +127,7 @@
 | local 9398f3c | bridge `rows_runtime.js` 改为 ESM 源 |
 | local 29f13a3 | bridge `preview_context.js` 改为 ESM 源 |
 | local aded19a | bridge `rows_api.js` 改为 ESM 源 |
+| local 4a3a8a8 | bridge `i18n.js` 改为 ESM 源（37/37 非入口完成） |
 
 ## 三、当前文件与事实
 

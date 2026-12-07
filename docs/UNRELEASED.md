@@ -149,9 +149,18 @@
 | 待发版 | refactor | bridge rows_runtime ESM 源 | 9398f3c | lead | E325（纯重构，115/115） |
 | 待发版 | refactor | bridge preview_context ESM 源 | 29f13a3 | lead | E326（纯重构，115/115） |
 | 待发版 | refactor | bridge rows_api ESM 源 | aded19a | lead | E327（纯重构，115/115） |
+| 待发版 | refactor | bridge i18n ESM 源（非入口 37/37） | 4a3a8a8 | lead | E328（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: bridge i18n ESM（4a3a8a8）
+
+- 改了什么：`bridge/i18n.js` 改为 `export function serapiT`，保留 `window.serapiT`；至此 37/37 非入口 bridge 模块均为 ESM 源。
+- 边界：catalog lookup/占位符格式化/缺失告警行为不变；bridge 仍由构建转经典脚本。
+- 守卫：`test_bridge_bundle.js`、`electron/tests/i18n-contract.js`、`test_bridge_graph.py`、`syntax-contract.js`。
+- 真机：i18n 文案仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: bridge preview_context / rows_api ESM（29f13a3 / aded19a）
 
