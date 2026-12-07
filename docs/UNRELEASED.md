@@ -95,8 +95,17 @@
 | 待发版 | build | 发布包仅带预构建 bridge bundle | 5c5976f | lead | E270（构建边界，97/97） |
 | 待发版 | refactor | similar 浮动面板几何/拖拽/持久化抽取 | 8b1f279 | lead | E271（纯重构，98/98） |
 | 待发版 | refactor | overlay 事件绑定抽取 | 102443b | lead | E272（纯重构，99/99） |
+| 待发版 | refactor | home/welcome 视图抽取 | 73d62ef | lead | E273（纯重构，100/100） |
 
 ## 详细记录
+
+### refactor: home/welcome 视图抽取（73d62ef）
+
+- 改了什么：首页/欢迎页状态、记住上次文档、连接表单、Engine 路由展示、自动恢复会话与连接 sheet 移入 `electron/workspace/home-view.js`；`app.js` 保留 init/open/setHomeConfig 薄包装并委托 Engine home 事件。
+- 边界：`serapi:rememberLastDocument`/`serapi:lastDocumentUrl` key、首页 DOM、连接/恢复行为不变；`app.js` 10,985 → 10,646 行，scripts 45 → 46。
+- 守卫：`tests/test_home_view.js`、workspace/host contract、i18n contract 扫描 home-view、`test_filter_runtime`、46-script graph。
+- 真机：首页/连接流程重构，真实登录/自动恢复仍按 P0/SMOKE 清单复测。
+
 
 ### refactor: overlay 事件绑定抽取（102443b）
 
