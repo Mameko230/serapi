@@ -59,6 +59,7 @@
 | 待发版 | refactor | confirm-dialog 确认弹窗抽取 | 待提交 | lead | E234 |
 | 待发版 | refactor | editor-insert 纯文本插入抽取（P0） | 待提交 | lead | E235 |
 | 待发版 | refactor | editor-insert HTML/Tag 插入抽取（P0） | 待提交 | lead | E236 |
+| 待发版 | refactor | editor-insert token fragment 插入（P0） | 待提交 | lead | E237 |
 
 ## 详细记录
 
@@ -291,6 +292,13 @@
 - 改了什么：`insertHtmlAtTarget` 的 Range 插入、caret 恢复、Tag DOM 写入、草稿/标点刷新抽到 `editor-insert.js`；app 只保留 wrapper。
 - 影响：app.js 13,316 → 13,254 行；模块守卫扩到 locked/no-target HTML 插入。
 - P0：Tag DOM/选区/草稿语义未改，待真机复测粘贴 Tag。
+
+### refactor: editor-insert token fragment（待提交）
+
+- 改了什么：TM 片段多行 token 插入（换行 Tag、Tag pill、状态提示）并入 `editor-insert.js`；app 只保留 wrapper。
+- 影响：app.js 13,254 → 13,238 行。
+- P0：多行 token/换行 Tag/选区清空语义未改，待真机复测 TM 片段插入。
+- 守卫：`test_editor_insert.js`、workspace-contract。
 - 守卫：`test_editor_insert.js`、workspace-contract。
 - 守卫：`tests/test_editor_insert.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
 ### docs: ADR-0005 bridge bundle 方案（待提交）

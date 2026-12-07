@@ -20,9 +20,18 @@ const V = context.window.SerapiEditorInsert.create({
   $: () => ({}),
   autosaveNote: () => null,
   schedulePunctuationView() {},
+  tokensToRuns: () => [[]],
+  buildTargetTokensFromDom: () => [],
+  targetTextElements: () => [],
+  selectionCoversAllTargets: () => false,
+  clearAllTargetText() {},
+  insertTargetLineBreak() {},
+  renderTagPill: () => '',
+  esc: (v) => String(v),
 });
 assert.strictEqual(V.insertText('x'), false);
 assert.strictEqual(V.insertHtml('<b>x</b>'), false);
+assert.strictEqual(V.insertTokenFragment([{ t: 'text', v: 'x' }]), false);
 target = { locked: false };
 assert.strictEqual(V.insertText('x'), false);
 assert.strictEqual(V.insertHtml('<b>x</b>'), false);

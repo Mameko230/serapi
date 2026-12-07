@@ -17,6 +17,12 @@
     const schedulePunctuationView = deps.schedulePunctuationView;
     const tokensToRuns = deps.tokensToRuns;
     const buildTargetTokensFromDom = deps.buildTargetTokensFromDom;
+    const targetTextElements = deps.targetTextElements;
+    const selectionCoversAllTargets = deps.selectionCoversAllTargets;
+    const clearAllTargetText = deps.clearAllTargetText;
+    const insertTargetLineBreak = deps.insertTargetLineBreak;
+    const renderTagPill = deps.renderTagPill;
+    const esc = deps.esc;
 
     function insertText(text) {
       let el = activeTargetText();
@@ -130,7 +136,31 @@ function insertHtmlAtTarget(html) {
   return true;
 }
 
-    return { insertText, insertHtml: insertHtmlAtTarget };
+function insertTokenFragmentAtTarget(tokens) {
+  if (!Array.isArray(tokens) || !tokens.length) return false;
+  if (!targetTextElements().length) return false;
+  if (selectionCoversAllTargets()) {
+    clearAllTargetText();
+    rememberTargetSelection();
+  }
+  const lines = tokensToRuns(tokens);
+  for (let i = 0; i < lines.length; i += 1) {
+    if (i > 0) {
+      insertTargetLineBreak(activeTargetText());
+      rememberTargetSelection();
+    }
+    const html = (lines[i] || []).map((run) => run.t === "tag"
+      ? renderTagPill(run)
+      : esc(run.v || "")).join("");
+    if (html && !insertHtmlAtTarget(html)) return false;
+  }
+  $("#statusNote").textContent = "草稿 · 已插入 TM 片段";
+  $("#targetState").textContent = "草稿";
+  if (autosaveNote()) autosaveNote().textContent = "草稿保存中…";
+  return true;
+}
+
+    return { insertText, insertHtml: insertHtmlAtTarget, insertTokenFragment: insertTokenFragmentAtTarget };
   }
 
   window.SerapiEditorInsert = { create };
