@@ -44,6 +44,14 @@
 
 E11–E103 已归档到 [docs/archive/SMOKE_E11_E103.md](archive/SMOKE_E11_E103.md)。
 
+## E218 锁定段 / Tag clipboard / F9 后标点（待真机）
+
+1. 打开含 memoQ 锁定段的新版文档：左栏该行显示锁定标记，段状态仍显示 R1/R2；点进后 target 只读，普通输入、F9、Enter、Ctrl+S/Ctrl+Enter 都不能改内容。
+2. 在未锁段选中一个 Tag pill 复制，粘贴到另一段/同一段：Tag 身份和显示名保留，不变成纯文本；复制文本+Tag 的混合选区同样保留 Tag。
+3. 在未锁段按 F9 插入 Tag 后，用中文输入法打一次句号，只出现一个标点；英文句号同样只出现一个。
+4. TM/TB 面板在切换段和强制刷新后不再出现 “Cannot read properties of undefined (reading 'map')”。
+5. 守卫：workspace-contract、test_filter_runtime.js、test_store_core.js；结果记录 E218。
+
 ## E105 原文/译文全文过滤与性能（2026-12-01，2,150 段真机基本验证）
 
 1. 打开长文档（2000 段以上），先滚动到中段使部分块已加载；

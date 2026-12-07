@@ -211,6 +211,14 @@ const TEST_CODE = `
   workspaceStore.set("hits", sentinelHits);
   if (selectHits() !== sentinelHits) fail("selectHits does not follow store writes");
   workspaceStore.set("hits", []);
+  const lockRow = segmentRowHtml({ no: 1, status: "reviewer1", locked: true, src: "", tgt: "" }, false);
+  if (!lockRow.includes('data-locked="1"') || !lockRow.includes("锁定")) fail("locked row is not marked");
+  const lockEditor = codeRows({
+    no: 1, key: "lock-test", status: "reviewer1", locked: true,
+    srcRuns: [[{ t: "text", v: "a" }]], tgtRuns: [[{ t: "text", v: "b" }]],
+    srcLines: ["a"], tgtLines: ["b"],
+  }, -1);
+  if (!lockEditor.includes('contenteditable="false"')) fail("locked segment editor is still editable");
   const stats = () => window.__hostStats;
   const nativeState = () => stats().nativeFilter;
   const waitFor = async (desc, check, timeoutMs) => {

@@ -31,6 +31,14 @@ assert.ok(css.includes('.overlay:not([hidden]) > .overlay-card')
 assert.ok(app.includes('function openConcordance('), 'concordance overlay wired');
 assert.ok(app.includes('function restoreDraft('), 'local draft restore wired');
 assert.ok(app.includes('function insertNextTag('), 'F9 tag insert wired');
+assert.ok(app.includes('contenteditable="${locked ? "false" : "true"}"')
+  && app.includes('function targetStateText('),
+  'locked segments render read-only while keeping their status visible');
+assert.ok(app.includes('function sanitizeTargetClipboardHtml')
+  && app.includes('selectedTargetContainsTag') && app.includes('function copyTagPill('),
+  'Tag copy/paste keeps the canonical registry id');
+assert.ok(app.includes('if (event && event.isComposing) return;'),
+  'target input normalization is deferred until IME composition ends');
 assert.ok(app.includes('const sourceTags = []')
   && app.includes('if (!missing)') && app.includes('isNewlineTag(tokenName, tokenDisplay)')
   && app.includes('range.insertNode(wrapper)'),

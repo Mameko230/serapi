@@ -17,4 +17,8 @@ assert.strictEqual(events.filter((e) => e.type === 'slice').length, 2);
 S.set('segments', [1, 2]);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(S.get('segments'))), [1, 2]);
 assert.strictEqual(S.snapshot().ui.current, 3);
+const withDefaults = S.slice("defaults", { current: 7, filterConditions: [] });
+assert.strictEqual(withDefaults.current, 7);
+assert.deepStrictEqual(JSON.stringify(withDefaults.filterConditions), "[]");
+assert.strictEqual(S.snapshot().defaults.current, 7);
 console.log('STORE_CORE_TEST: PASS');

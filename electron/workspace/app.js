@@ -749,6 +749,11 @@ function normalizeStatus(status) {
 function statusLabel(status) {
   return statusLabels[normalizeStatus(status)] || "—";
 }
+
+function targetStateText(seg) {
+  if (!seg) return "—";
+  return seg.locked ? `${statusLabel(seg.status)} · 锁定` : statusLabel(seg.status);
+}
 function statusClassOf(status) {
   return statusClass[normalizeStatus(status)] || "edited";
 }
@@ -1216,7 +1221,7 @@ function applyRemoteSegment(remote) {
       renderEditor(target);
       scheduleLiveQaLint(target, 320);
     }
-    $("#targetState").textContent = statusLabel(target.status);
+    $("#targetState").textContent = targetStateText(target);
     $("#statusNote").textContent = `第 ${target.no} 段 · ${statusLabel(target.status)}`;
     if (becameConfirmed) refreshHitsAfterAction(target, "remote-confirm", 150);
     if (sourceChanged) refreshHitsAfterAction(target, "remote-source", 150);
@@ -1851,18 +1856,23 @@ function segmentRowHtml(s, active) {
     const badge = known
       ? `<span class="badge ${statusClassOf(s.status)}">${esc(statusLabel(s.status))}</span>`
       : "加载中";
-    return `<div class="seg ${active ? "active" : ""} loading" data-no="${s.no}">
+    const lock = s.locked
+      ? '<span class="seg-lock" title="memoQ 已锁定此行" aria-label="已锁定">锁定</span>' : "";
+    return `<div class="seg ${active ? "active" : ""} loading${s.locked ? " locked" : ""}" data-no="${s.no}"${s.locked ? ' data-locked="1"' : ""}>
       <div class="seg-no">${s.no}</div><div class="seg-indicator"></div>
       <div class="seg-txt"><div class="seg-src seg-skeleton"></div><div class="seg-tgt seg-skeleton short"></div>
-        <div class="seg-meta"><span class="badge">${badge}</span></div>
+        <div class="seg-meta"><span class="badge">${badge}</span>${lock}</div>
       </div></div>`;
   }
   const rate = s.rate === null ? "—" : s.rate + "%";
   const qa = s.qa ? `<span class="seg-qas">● ${s.qa}</span>` : "";
-  return `<div class="seg ${active ? "active" : ""}" data-no="${s.no}" data-status="${normalizeStatus(s.status)}">
+  const lock = s.locked
+    ? `<span class="seg-lock" title="memoQ 已锁定此行" aria-label="已锁定">锁定</span>`
+    : "";
+  return `<div class="seg ${active ? "active" : ""}${s.locked ? " locked" : ""}" data-no="${s.no}" data-status="${normalizeStatus(s.status)}"${s.locked ? ' data-locked="1"' : ""}>
     <div class="seg-no">${s.no}</div><div class="seg-indicator"></div>
     <div class="seg-txt"><div class="seg-src">${sourceInlineHtml(s, "seg-tag", true)}</div><div class="seg-tgt">${targetInlineHtml(s, "seg-tag", true)}</div>
-      <div class="seg-meta"><span class="badge ${statusClassOf(s.status)}">${statusLabel(s.status)}</span>${qa}<span class="seg-rate">${rate}</span></div>
+      <div class="seg-meta"><span class="badge ${statusClassOf(s.status)}">${statusLabel(s.status)}</span>${lock}${qa}<span class="seg-rate">${rate}</span></div>
     </div></div>`;
 }
 
@@ -2549,7 +2559,7 @@ function renderRuns(lineRuns, pairInfo, side) {
     else if (rule.kind === "italic") state.italic = !isClose;
     else if (rule.kind === "underline") state.underline = !isClose;
     else if (rule.kind === "color") state.color = isClose ? null : rule.color;
-    out += renderTagPill(run, rule, info);
+    out += renderTagPill(run, rule, info, side === "target");
   }
   return out;
 }
@@ -2596,6 +2606,7 @@ function focusTargetLine(lineIndex, atStart = true) {
 }
 
 function insertTargetLineBreak(target) {
+  if ((segments[state.current] || {}).locked) return false;
   if (!target) return;
   target.focus();
   const seg = segments[state.current];
@@ -2685,6 +2696,7 @@ function insertNextTag() {
   const host = window.serapiHost;
   const seg = segments[state.current];
   if (!host || !seg) return;
+  if (seg.locked) { toast("该段已被 memoQ 锁定，不能编辑"); return; }
   if (workspaceSource !== "engine-listRows") { toast("当前没有连接到 memoQ"); return; }
   normalizeTargetEditorDom();
   const sourceTags = [];
@@ -2813,7 +2825,8 @@ function codeRows(seg, qaLine = -1) {
   // Route B: one target contenteditable for the whole segment. Source rows and
   // target line numbers stay in the read-only grid; the editor overlay supplies
   // the target text column and lets a native selection cross line blocks.
-  const targetEditor = `<div class="target-editor b-target-editor" id="targetEditor" contenteditable="true" spellcheck="false" aria-label="译文编辑区">${targets.join("")}</div>`;
+  const locked = !!seg.locked;
+  const targetEditor = `<div class="target-editor b-target-editor${locked ? " locked" : ""}" id="targetEditor" contenteditable="${locked ? "false" : "true"}" spellcheck="false" aria-label="译文编辑区"${locked ? ' aria-readonly="true" data-locked="1"' : ""}>${targets.join("")}</div>`;
   const targetNumberStack = `<div class="b-target-line-numbers" aria-hidden="true">${targetNumbers.join("")}</div>`;
   return `<div class="b-source-stack">${rows.join("")}</div>${targetNumberStack}${targetEditor}`;
 }
@@ -3839,6 +3852,11 @@ function renderEditor(seg) {
   applyLimitSnapshot(seg, limitSnapshot);
   applyQaFocus();
   const onTargetInput = (event, fallbackLine) => {
+    if (seg.locked) return;
+    // Never move/normalize the editable DOM while an IME composition is open.
+    // Chrome keeps composing against the same text node; normalizing it here
+    // can commit the same punctuation twice.
+    if (event && event.isComposing) return;
     const el = targetElementOf(event.target) || fallbackLine || targetEditorLines()[state.currentLine];
     if (!el) return;
     const __perfT0 = PERF_ON ? performance.now() : 0;
@@ -3886,7 +3904,9 @@ function renderEditor(seg) {
   $$("#codePane .b-target-line").forEach((line) => {
     line.addEventListener("click", () => markTargetLine(line));
   });
-  $("#targetState").textContent = statusLabel(seg.status);
+  $("#targetState").textContent = targetStateText(seg);
+  $("#statusNote").textContent = seg.locked
+    ? `第 ${seg.no} 段 · memoQ 已锁定（只读）` : `第 ${seg.no} 段 · ${statusLabel(seg.status)}`;
   renderSegmentInfoExtras();
   const totalRows = Number(documentRowTotal) || (segments.length ? segments[segments.length - 1].no : seg.no);
   document.querySelector("#statusCurrent").textContent = `${seg.no} / ${totalRows}`;
@@ -5233,7 +5253,7 @@ function selectionCoversAllTargets() {
 
 function clearAllTargetText() {
   const seg = segments[state.current];
-  if (!seg) return false;
+  if (!seg || seg.locked) return false;
   document.body.classList.remove("target-select-all");
   seg.tgtRuns = [[]];
   seg.tgtLines = [""];
@@ -5371,13 +5391,15 @@ function insertTextAtTarget(text) {
   let el = activeTargetText();
   if (!el) return false;
   const seg = segments[state.current];
+  if (seg && seg.locked) return false;
   const savedEl = targetElementForRange(savedTargetRange);
   let range = null;
   if (savedEl && savedEl.isConnected) {
     el = savedEl;
     range = savedTargetRange.cloneRange();
   }
-  el.focus();
+  const focusHost = el.closest ? el.closest(".b-target-editor") : null;
+  (focusHost || el).focus();
   const sel = window.getSelection();
   if (range && el.contains(range.commonAncestorContainer)) {
     sel.removeAllRanges();
@@ -5407,9 +5429,6 @@ function insertTextAtTarget(text) {
   $("#statusNote").textContent = "草稿 · 有未保存修改";
   $("#targetState").textContent = "草稿";
   if (autosaveNote()) autosaveNote().textContent = "草稿保存中…";
-  // Programmatic/clipboard insertion must not depend on a browser-generated
-  // input event; otherwise pasted punctuation and spaces can enter the DOM
-  // without any visual layer until the next render.
   schedulePunctuationView();
   return true;
 }
@@ -5577,31 +5596,49 @@ function insertHtmlAtTarget(html) {
   let el = activeTargetText();
   if (!el) return false;
   const seg = segments[state.current];
+  if (seg && seg.locked) return false;
   const savedEl = targetElementForRange(savedTargetRange);
   let range = null;
   if (savedEl && savedEl.isConnected) {
     el = savedEl;
     range = savedTargetRange.cloneRange();
   }
-  el.focus();
+  const focusHost = el.closest ? el.closest(".b-target-editor") : null;
+  const editor = focusHost || document.querySelector("#codePane #targetEditor");
+  (editor || el).focus();
   const sel = window.getSelection();
-  if (range && el.contains(range.commonAncestorContainer)) {
-    sel.removeAllRanges();
-    sel.addRange(range);
-    document.execCommand("insertHTML", false, html);
-    rememberTargetSelection();
-  } else if (sel && sel.rangeCount && el.contains(sel.anchorNode)) {
-    document.execCommand("insertHTML", false, html);
-    rememberTargetSelection();
-  } else {
-    range = document.createRange();
-    range.selectNodeContents(el);
-    range.collapse(false);
-    sel.removeAllRanges();
-    sel.addRange(range);
-    document.execCommand("insertHTML", false, html);
-    rememberTargetSelection();
+  if (!range || !el.contains(range.commonAncestorContainer)) {
+    if (sel && sel.rangeCount && el.contains(sel.anchorNode)) {
+      range = sel.getRangeAt(0);
+    } else {
+      range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+    }
   }
+  if (editor && range.commonAncestorContainer === editor) {
+    const lines = editor.querySelectorAll(".b-target-line");
+    const hostLine = lines[lines.length - 1];
+    if (hostLine) {
+      range = document.createRange();
+      range.selectNodeContents(hostLine);
+      range.collapse(false);
+    }
+  }
+  const template = document.createElement("template");
+  template.innerHTML = String(html || "");
+  const fragment = template.content;
+  const last = fragment.lastChild;
+  range.deleteContents();
+  range.insertNode(fragment);
+  if (last) {
+    const caret = document.createRange();
+    caret.setStartAfter(last);
+    caret.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(caret);
+  }
+  rememberTargetSelection();
   if (seg) {
     seg.tgtRuns = tokensToRuns(buildTargetTokensFromDom());
     seg.tgtLines = draftLinesFromDom();
@@ -5611,9 +5648,13 @@ function insertHtmlAtTarget(html) {
     seg._localEditSeq = (seg._localEditSeq || 0) + 1;
     saveDraftSoon(seg);
   }
+  // Programmatic/clipboard insertion must not depend on a browser-generated
+  // input event; otherwise pasted punctuation and spaces can enter the DOM
+  // without any visual layer until the next render.
   $("#statusNote").textContent = "草稿 · 有未保存修改";
   $("#targetState").textContent = "草稿";
   if (autosaveNote()) autosaveNote().textContent = "草稿保存中…";
+  schedulePunctuationView();
   return true;
 }
 
@@ -5727,6 +5768,7 @@ function insertTokensAtTarget(tokens) {
 }
 
 function insertPlainTextAtTarget(text) {
+  if ((segments[state.current] || {}).locked) return false;
   const clean = String(text || "").replace(/\r\n?/g, "\n");
   if (!clean) return false;
   if (!targetTextElements().length) return false;
@@ -5744,12 +5786,108 @@ function insertPlainTextAtTarget(text) {
   return true;
 }
 
+function sanitizeTargetClipboardHtml(html) {
+  if (!html || !/data-tag-id=/i.test(String(html))) return "";
+  let doc;
+  try {
+    doc = new DOMParser().parseFromString(String(html), "text/html");
+  } catch (_) { return ""; }
+  const out = [];
+  const pushBreak = () => { if (out[out.length - 1] !== "<br>") out.push("<br>"); };
+  const walk = (node) => {
+    if (node.nodeType === 3) {
+      out.push(esc(String(node.nodeValue || "")).replace(/\r?\n/g, "<br>"));
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    const tag = String(node.tagName || "").toUpperCase();
+    if (tag === "SCRIPT" || tag === "STYLE") return;
+    if (tag === "BR") { pushBreak(); return; }
+    if (node.getAttribute && node.getAttribute("data-tag-id")) {
+      const token = domTagToken(node.getAttribute("data-tag-id"));
+      if (token) {
+        const name = String(token.name || (token.attrs && token.attrs.name) || "");
+        out.push(renderTagPill({ t: "tag", label: hitTokenLabel(token), name, token }));
+      } else {
+        out.push(esc(String(node.textContent || "")));
+      }
+      return;
+    }
+    for (const child of node.childNodes) walk(child);
+    if ((tag === "DIV" || tag === "P") && out.length) pushBreak();
+  };
+  for (const child of doc.body.childNodes) walk(child);
+  while (out[out.length - 1] === "<br>") out.pop();
+  return out.join("");
+}
+
+function selectedTargetContainsTag(event) {
+  const sel = window.getSelection && window.getSelection();
+  if (!sel || !sel.rangeCount || sel.isCollapsed) return false;
+  const editor = document.querySelector("#codePane #targetEditor");
+  if (!editor || !editor.contains(sel.anchorNode) || !editor.contains(sel.focusNode)) return false;
+  const range = sel.getRangeAt(0);
+  const holder = document.createElement("div");
+  holder.appendChild(range.cloneContents());
+  let html = holder.innerHTML;
+  let text = String(sel.toString() || "");
+  if (!holder.querySelector("[data-tag-id]")) {
+    // Selecting the contents of a single contenteditable=false pill clones its
+    // children, not the pill itself. Keep the Tag identity for that case too.
+    let node = range.commonAncestorContainer;
+    if (node.nodeType === 3) node = node.parentElement;
+    const pill = node && node.closest ? node.closest(".tag-pill") : null;
+    if (!pill || !editor.contains(pill)) return false;
+    html = pill.outerHTML;
+    text = String(pill.textContent || "").trim();
+  }
+  if (!event.clipboardData) return false;
+  event.preventDefault();
+  event.clipboardData.setData("text/plain", text);
+  event.clipboardData.setData("text/html", html);
+  return true;
+}
+
+async function copyTagPill(pill) {
+  if (!pill) return;
+  const token = domTagToken(pill.getAttribute("data-tag-id"));
+  if (!token) return;
+  const html = renderTagPill({ t: "tag", label: hitTokenLabel(token), name: String(token.name || ""), token });
+  const text = String(pill.textContent || "").trim();
+  try {
+    if (navigator.clipboard && window.ClipboardItem) {
+      await navigator.clipboard.write([new window.ClipboardItem({
+        "text/plain": new Blob([text], { type: "text/plain" }),
+        "text/html": new Blob([html], { type: "text/html" }),
+      })]);
+    } else if (navigator.clipboard) {
+      await navigator.clipboard.writeText(text);
+    }
+    toast("已复制 Tag");
+  } catch (_) { toast("复制失败"); }
+}
+
+document.querySelector("#codePane")?.addEventListener("copy", (event) => {
+  selectedTargetContainsTag(event);
+}, true);
+
+document.querySelector("#codePane")?.addEventListener("keydown", (event) => {
+  if (!(event.ctrlKey || event.metaKey) || String(event.key).toLowerCase() !== "c") return;
+  const pill = document.activeElement;
+  if (!pill || !pill.classList || !pill.classList.contains("tag-pill")) return;
+  event.preventDefault();
+  copyTagPill(pill);
+}, true);
+
 document.querySelector("#codePane")?.addEventListener("paste", (event) => {
   const target = targetElementOf(event.target);
   if (!target) return;
   event.preventDefault();
-  const text = event.clipboardData && event.clipboardData.getData
-    ? event.clipboardData.getData("text/plain") : "";
+  const data = event.clipboardData;
+  const html = data && data.getData ? data.getData("text/html") : "";
+  const tagHtml = html ? sanitizeTargetClipboardHtml(html) : "";
+  if (tagHtml && insertHtmlAtTarget(tagHtml)) return;
+  const text = data && data.getData ? data.getData("text/plain") : "";
   if (text) insertPlainTextAtTarget(text);
 }, true);
 
@@ -9005,7 +9143,7 @@ async function legacySyncRowStatuses(host) {
       renderSegmentList();
       const current = segments[state.current];
       if (current) {
-        $("#targetState").textContent = statusLabel(current.status);
+        $("#targetState").textContent = targetStateText(current);
         $("#statusNote").textContent = `第 ${current.no} 段 · ${statusLabel(current.status)}`;
       }
     }
@@ -9022,7 +9160,7 @@ function applyVerifiedStatus(seg, status) {
   renderSegmentList();
   const current = segments[state.current];
   if (current && String(current.key) === String(seg.key)) {
-    $("#targetState").textContent = statusLabel(current.status);
+    $("#targetState").textContent = targetStateText(current);
     $("#statusNote").textContent = `第 ${current.no} 段 · ${statusLabel(current.status)}`;
   }
   return true;
@@ -9203,7 +9341,7 @@ async function refreshStatusesForRowIds(rowIds) {
       renderSegmentList();
       const current = segments[state.current];
       if (current) {
-        $("#targetState").textContent = statusLabel(current.status);
+        $("#targetState").textContent = targetStateText(current);
         $("#statusNote").textContent = `第 ${current.no} 段 · ${statusLabel(current.status)}`;
       }
     }
@@ -9270,7 +9408,7 @@ async function refreshVisibleStatuses() {
       renderSegmentList();
       const current = segments[state.current];
       if (current) {
-        $("#targetState").textContent = statusLabel(current.status);
+        $("#targetState").textContent = targetStateText(current);
         $("#statusNote").textContent = `第 ${current.no} 段 · ${statusLabel(current.status)}`;
       }
     }
@@ -9606,7 +9744,7 @@ async function loadSegmentDetail(index) {
     // take hundreds of ms to lay out; never put it in front of the editor.
     if (!localEditing) renderEditor(seg);
     else {
-      $("#targetState").textContent = statusLabel(seg.status);
+      $("#targetState").textContent = targetStateText(seg);
       applyLimitSnapshot(seg, computeLimitSnapshot(seg));
     }
     if (PERF_ON) perfAdd("detailFirstEditable", performance.now() - __detailT0);
@@ -9624,7 +9762,7 @@ async function loadSegmentDetail(index) {
     }, 60);
     if (localEditing) {
       // Keep the caret/content exactly where the translator left it.
-      $("#targetState").textContent = statusLabel(seg.status);
+      $("#targetState").textContent = targetStateText(seg);
       applyLimitSnapshot(seg, computeLimitSnapshot(seg));
     }
     if (restoredDraft) toast("已恢复本地草稿");
@@ -11870,7 +12008,7 @@ function captureTargetUndo() {
 function restoreTargetUndo() {
   const saved = targetUndoState;
   const seg = segments[state.current];
-  if (!saved || !seg || String(seg.key || seg.no) !== saved.key) return false;
+  if (!saved || !seg || seg.locked || String(seg.key || seg.no) !== saved.key) return false;
   targetUndoState = null;
   seg.tgtLines = saved.lines.slice();
   seg.tgtRuns = JSON.parse(JSON.stringify(saved.runs));

@@ -28,8 +28,11 @@
 
     function slice(key, defaults) {
       const name = String(key);
-      if (!data[name] || typeof data[name] !== "object") data[name] = Object.assign({}, defaults || {});
+      if (!data[name] || typeof data[name] !== "object") data[name] = {};
       const target = data[name];
+      for (const property of Object.keys(defaults || {})) {
+        if (!(property in target)) target[property] = defaults[property];
+      }
       return new Proxy(target, {
         get(object, property) {
           return object[property];
