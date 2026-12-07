@@ -84,8 +84,17 @@
 | 待发版 | refactor | window background 持久化/亮度/玻璃层抽取 | c73927e | lead | E259（纯重构，93/93） |
 | 待发版 | refactor | jump dialog / Engine 跳行抽取 | 22d06cb | lead | E260（纯重构，94/94） |
 | 待发版 | refactor | settings 分区导航/事件绑定抽取 | c4ac3ea | lead | E261（纯重构，95/95） |
+| 待发版 | refactor | bridge editor_detect 显式导出 | f053e61 | lead | E262（边界收敛，95/95） |
 
 ## 详细记录
+
+### refactor: bridge editor_detect 显式导出（f053e61）
+
+- 改了什么：`editor_detect.js` 加入 `bridge/module-graph.json` 的 `exports`；`bridge.js`/`page_helpers.js` 通过 `__serapiBridge.require('editor_detect.js')` 取 API，保留无 registry 时的 `window.__mdDetect` fallback。
+- 边界：`detectEditor/fingerprintHash/newEditFlags/newEditorVersion` 行为不变；新增显式依赖方向 `bridge.js -> editor_detect.js`、`page_helpers.js -> editor_detect.js`。
+- 守卫：`tests/test_bridge_bundle.js` 直接 require 导出、`tests/test_bridge_graph.py` 校验 exports 映射、`check_arch`。
+- 真机：纯 bridge 加载边界重构，无新增真机项。
+
 
 ### refactor: settings actions 抽取（c4ac3ea）
 
