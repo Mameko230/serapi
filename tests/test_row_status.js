@@ -44,4 +44,37 @@ assert.ok(app.includes('window.__statusProbe = statusProbe'), 'read-only status 
 assert.ok(app.includes('readStatusSources') && app.includes('meta') && app.includes('window') && app.includes('list'),
   'status probe compares meta/window/list sources');
 
-console.log('ROW_STATUS_TEST: PASS');
+
+// Observer contract: element/attribute and text-node mutations under a memoQ
+// role=row are reported; non-row text nodes are ignored.
+function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
+(async () => {
+  const observerBox = {};
+  class FakeMutationObserver {
+    constructor(cb) { this.cb = cb; observerBox.instance = this; }
+    observe(target, options) { this.target = target; this.options = options; }
+  }
+  const row = {
+    nodeType: 1,
+    closest(selector) { return selector === '[role="row"]' ? row : null; },
+    querySelector(selector) { return selector === '.translation-row' ? { getAttribute: () => '7' } : null; },
+  };
+  ctx.document = { body: {} };
+  ctx.MutationObserver = FakeMutationObserver;
+  ctx.setTimeout = setTimeout;
+  ctx.clearTimeout = clearTimeout;
+  let changed = [];
+  ctx.__mdRowStatus.observe((ids) => { changed = ids; });
+  observerBox.instance.cb([{ type: 'attributes', target: row }]);
+  await sleep(300);
+  assert.strictEqual(JSON.stringify(changed), '["7"]');
+  changed = [];
+  observerBox.instance.cb([{ type: 'characterData', target: { nodeType: 3, parentElement: row } }]);
+  await sleep(300);
+  assert.strictEqual(JSON.stringify(changed), '["7"]');
+  changed = [];
+  observerBox.instance.cb([{ type: 'characterData', target: { nodeType: 3, parentElement: null } }]);
+  await sleep(300);
+  assert.strictEqual(JSON.stringify(changed), '[]');
+  console.log('ROW_STATUS_TEST: PASS');
+})().catch((err) => { console.error(err); process.exitCode = 1; });

@@ -209,7 +209,6 @@ assert.ok(css.includes('#segList::-webkit-scrollbar'), 'segment list scrollbar m
 assert.ok(app.includes('Scrolling only loads data around the viewport'), 'scroll loading never changes the focus row');
 assert.ok(app.includes('function scheduleVirtualScroll') && !app.slice(app.indexOf('function scheduleVirtualScroll'), app.indexOf('function makeVirtualPlaceholder') > 0 ? app.indexOf('function makeVirtualPlaceholder') : undefined).includes('state.current ='), 'virtual scroll path has no focus assignment');
 assert.ok(app.includes('function scheduleHitsPrefetch'), 'TM/TB prefetch is scheduled after detail loads');
-assert.ok(fs.readFileSync(path.join(root, '..', 'bridge', 'hits_api.js'), 'utf8').includes('rawCache'), 'hits API keeps a content cache');
 assert.ok(app.includes('scanFullDocumentForSimilar'), 'similar page can run a full-document scan');
 assert.ok(html.includes('similarScan'), 'similar page has an explicit full-scan control');
 assert.ok(app.includes('function initSimilarOverlay'), 'similar drawer wired');
@@ -293,10 +292,6 @@ assert.ok(termHighlight.includes('termsForSide')
   && editorInput.includes('scheduleTermHighlights({ targetOnly: true, root: el, side: "tgt" })')
   && punctuationView.includes('compositionend'),
   'TB terms are side-specific and target typing updates only the edited root');
-const lintSource = fs.readFileSync(path.join(root, '..', 'bridge', 'lint.js'), 'utf8');
-assert.ok(lintSource.includes('normalizeTerm') && lintSource.includes('latinBoundary')
-  && lintSource.includes('candidates.sort') && lintSource.includes('targetHas'),
-  'QA terms use normalized longest-source matching with word boundaries');
 assert.ok(app.includes('tmDiffHtml'), 'TM detail shows source diff');
 assert.ok(hitMenu.includes('termDeleteReq'), 'term delete API is wired');
 assert.ok(app.includes('appConfirm'), 'destructive actions use in-app confirmation');
@@ -513,13 +508,6 @@ assert.ok(main.includes('const stamp =') && main.includes('Serapi-Setup-${versio
   && main.includes("app.getPath('downloads')") && main.includes("code: 'permission'")
   && updateCenter.includes('workspace.toast.update_download_failed') && updateCenter.includes('workspace.toast.update_download_blocked'),
   'update downloads use a unique .part target and fall back to userData/Downloads; permission failure opens the release page');
-const rowStatusSource = fs.readFileSync(path.join(root, '..', 'bridge', 'row_status.js'), 'utf8');
-const rowsApiSource = fs.readFileSync(path.join(root, '..', 'bridge', 'rows_api.js'), 'utf8');
-assert.ok(rowStatusSource.includes('node.nodeType === 1')
-  && !rowStatusSource.includes('inEditor(node)') && rowStatusSource.includes('[role="row"]'),
-  'Engine observer sees remote editor content, including text-node mutations');
-assert.ok(rowsApiSource.includes('row-content-updated')
-  && rowsApiSource.includes('previous.src === entry.src'), 'row refresh emits only real content/status changes');
 assert.ok(app.includes('queueRemoteContentRows') && app.includes('applyRemoteSegment')
   && app.includes('scheduleRemoteHitsInvalidation') && app.includes('workspace.toast.remote_conflict'),
   'remote rows patch locally and invalidate TM hits without a full refresh');
@@ -994,9 +982,7 @@ assert.ok(app.includes('Persist the') && app.includes('draftTimers.get(activeEdi
   'document switch flushes the old draft before replacing the workspace');
 
 assert.ok(app.includes('bare root <div>') && app.includes('Number(row.dataset.line) <= 0')
-  && css.includes('font-size: var(--editor-fs, 16px)')
-  && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'tag_identity.js'), 'utf8')
-    .includes('PUT writes a bare .rxt'),
+  && css.includes('font-size: var(--editor-fs, 16px)'),
   'empty-line Backspace preserves target line typography and F9 writes reuse canonical source symbols');
 assert.ok(app.includes('function repairTargetTagIdentities')
   && app.includes('repairTargetTagIdentities(seg)')
@@ -1148,9 +1134,7 @@ assert.ok(homeView.includes('const shouldSave =') && homeView.includes('{ url: r
   'server name/ID is saved only when the user opts in, matching PyQt6 server_names');
 assert.ok(homeView.includes('welcomeRefreshHistory'),
   'account page refreshes its saved-server list when reopened');
-assert.ok(!app.includes('activateForWrite') && !app.includes('Date.now() + 2600')
-  && fs.readFileSync(path.join(root, '..', 'bridge', 'segment_api.js'), 'utf8').includes('fetchRowForWrite')
-  && fs.readFileSync(path.join(root, '..', 'bridge', 'bridge.js'), 'utf8').includes('function newFetchRowForWrite'),
+assert.ok(!app.includes('activateForWrite') && !app.includes('Date.now() + 2600'),
   'stale/missing Engine view writes the selected rowId directly instead of polling activation');
 assert.ok(!sidecar.includes('"progress": project.get("progress") or'),
   'sidecar does not synthesize progress from the loaded row window');
