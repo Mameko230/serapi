@@ -11,7 +11,7 @@
 - `electron/workspace/persistence-core.js`：草稿 schema v2、v1 兼容、未来版本拒绝。
 - `electron/workspace/cache-core.js`：文档行窗口 TTL/LRU。
 - `electron/workspace/error-core.js`：统一 err/error/reason/code 形状与 retryable。
-- `electron/workspace/store-core.js`：可观察 store slice；`state`、`segments`、`hits`、`qaIssues`、`filterHits/meta/active` 已由 store 接管。
+- `electron/workspace/store-core.js`：可观察 store slice；`state`、`segments`、`hits`、`hitsLoading/error/epoch`、`qaIssues`、`filterHits/meta/active` 已由 store 接管。
 - `bridge/tag_identity.js`：source-Tag canonical 查找。
 - `bridge/module-graph.json`：bridge 4 组加载顺序 + 关键模块 requires 契约。
 - 旧编辑器适配已全面退役：38 个 bridge 脚本，只识别新版 WebTrans；旧模块/测试/fixture 删除。
