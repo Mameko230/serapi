@@ -129,24 +129,33 @@
   }
 
   function tagKey(t) {
+    // The workspace canonicalizes both sides and supplies canonicalKey. Use it
+    // as the single semantic identity so numeric/string tagType shapes cannot
+    // produce both "missing tag" and "extra tag" for the same visible Tag.
+    if (t.canonicalKey) return 'canonical:' + t.canonicalKey;
     // memoQ 新版 tag 的 NumID 是按段分配的，源/译可能不同；QA 只比较
     // 标签名 + 类型 + 属性值，避免把“编号不同”误报成缺 tag。
     if (t.t === 'newline') return 'name:mq:ch:newline';
     var attrs = t.attrs || {};
     var raw = t.raw || {};
     var name = scalarValue(t.name || attrs.name || raw.name || t.display);
-    var tagType = scalarValue(attrs.tagType !== undefined ? attrs.tagType
-                  : (raw.tagType !== undefined ? raw.tagType : t.tagType));
-    var inline = scalarValue(attrs.inlineTagType !== undefined ? attrs.inlineTagType
-                 : (raw.inlineTagType !== undefined ? raw.inlineTagType : ''));
+    var typeValue = scalarValue(attrs.type !== undefined ? attrs.type
+                  : attrs.tagType !== undefined ? attrs.tagType
+                  : raw.type !== undefined ? raw.type
+                  : raw.tagType !== undefined ? raw.tagType : t.tagType);
+    var inline = Number(attrs.inlineTagType !== undefined ? attrs.inlineTagType
+                 : (raw.inlineTagType !== undefined ? raw.inlineTagType : 0));
+    var selfClosed = /self|empty|standalone/i.test(String(typeValue)) || inline === 2
+      || Number(typeValue) === 2;
+    var tagType = selfClosed ? 'inline-self-closed' : 'inline-closed';
     var attributes = attrs.attributes !== undefined ? attrs.attributes
                    : (raw.attributes !== undefined ? raw.attributes : '');
     var display = attrs.display !== undefined ? attrs.display : raw.display;
     var dispText = scalarValue(display);
     if (!dispText && attrs.displayText !== undefined) dispText = scalarValue(attrs.displayText);
     var kind = scalarValue(t.tagKind || t.kind || attrs.tagKind || raw.tagKind);
-    return 'name:' + name + ':' + tagType + ':' + inline
-      + ':' + kind + ':' + attrSignature(attributes) + ':' + dispText;
+    return 'name:' + name + ':' + tagType + ':' + kind
+      + ':' + attrSignature(attributes) + ':' + dispText;
   }
 
   function tagCounts(tokens) {

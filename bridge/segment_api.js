@@ -96,7 +96,8 @@
                 direct: true,
               });
             } catch (ePush) {}
-                        return { ok: true, status: st, rowNo: rowNo, rowId: requestedRid, direct: true };
+                        return { ok: true, status: st, rowNo: rowNo, rowId: requestedRid, direct: true,
+                                 targetSymbols: (writtenRow.target && writtenRow.target.symbols) || [] };
           }
           var view = (requestedRid && deps.findViewByRow(requestedRid))
             || deps.activeView() || deps.anyView();
@@ -222,7 +223,8 @@
               mappedStatus: mapped, tgt: fullTgt.slice(0, 60), tgtFull: fullTgt,
             });
           } catch (e) {}
-                    return { ok: true, status: status, rowNo: rowNo, rowId: String(rid) };
+                    return { ok: true, status: status, rowNo: rowNo, rowId: String(rid),
+                             targetSymbols: (row.target && row.target.symbols) || [] };
         }
         if (kind === 'old') return deps.oldWrite(tokens || [], rowId !== undefined && rowId !== null);
         return { ok: false, err: '不在编辑器页面' };

@@ -958,6 +958,29 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 4. `punct-strong` 下也不恢复正常引号底色；
 5. 守卫：workspace-contract；结果记录 E185。
 
+## E208 data-tag-id / DOM 边界 / 写回验真（2026-12-07，待真机）
+
+1. Tag pill 的 DOM 只有 data-tag-id，无 raw JSON；
+2. 输入后根 `<div>`/行内 `<p>` 被折回 target line；
+3. 写回后服务端 symbols 的 Tag canonical key 与请求一致；
+4. 服务端把 Tag 改写成 `.rxt` 或直写回执未返回预期 Tag 时，提示校验失败、保留草稿、不显示成功；保存并确认也不发确认请求；
+5. 守卫：workspace-contract、test_new_editor_actions、`tests/test_workspace_write_receipts.js`；结果记录 E208。
+
+## E207 跨行选区 Tag / 删除光标（2026-12-07，dev 冒烟）
+
+1. 跨行选中包含 Tag 的文本：Tag pill 出现明确选中态；
+2. 选中一行中几个字按 Backspace：删除后光标留在原选区起点，不回行首；
+3. 跨行删除后光标仍在原起点，不跳到行首；
+4. 首行/末行/空行 Backspace 不破坏行结构；
+5. 守卫：workspace-contract；dev 选区冒烟 2/2 pills covered；SMOKE E207。
+
+## E206 Tag canonical QA（2026-12-07，dev 冒烟）
+
+1. source/target 同值 Tag 不同时报缺/多；
+2. numeric/string tagType、缺失 inlineTagType 不影响 QA；
+3. 真实第4段 QA tags 为 0；
+4. 守卫：`tests/test_lint.js` canonicalKey；workspace-contract。
+
 ## E205 已坏 `.rxt` 目标 Tag 修复（2026-12-07，dev 冒烟）
 
 1. 打开已被写坏的目标段，Tag pill 显示源值而不是 `rxt`/`mq:rxt`；

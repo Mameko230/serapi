@@ -572,6 +572,14 @@ body.dark .line-limit.row-over { background: rgba(74, 48, 32, .72); color: #f0b2
   min-height: 36px; white-space: pre-wrap; word-break: break-word;
 }
 .b-target-editor .b-target-line .tag-pill { vertical-align: middle; }
+/* contenteditable=false pills are not painted by the native selection. Give
+   them an explicit selected state so cross-line selections show the Tag that
+   Backspace/Delete will remove. */
+.b-target-editor .tag-pill.selection-covered {
+  background: color-mix(in srgb, var(--jade) 24%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--jade) 62%, transparent);
+  border-radius: 4px;
+}
 .b-target-editor .b-target-line.current { background: transparent; box-shadow: none; }
 .b-target-editor .b-target-line:focus { outline: none; background: rgba(255,255,255,.28); }
 .b-target-editor:focus { outline: none; }

@@ -557,6 +557,41 @@ test('a pending or mismatched translation receipt preserves the draft and does n
   }
 });
 
+test('returned Tag identities must match before clearing a draft or confirming the row', async () => {
+  const symbol = { type: 2, name: 'sample', inlineTagType: 2, display: { text: '1' } };
+  for (const { targetSymbols, direct, matches } of [
+    { targetSymbols: [{ ...symbol, name: '.rxt' }], direct: false, matches: false },
+    { targetSymbols: [], direct: true, matches: false },
+    { targetSymbols: [symbol], direct: false, matches: true },
+  ]) {
+    const workspace = harness();
+    const seg = row('0', fixture.sourceA);
+    workspace.open('doc-a', [seg]);
+    workspace.edit(seg, 'draft');
+    workspace.run(`buildTargetTokensFromDom = () => [
+      { t: "text", v: target.textContent },
+      { t: "tag", name: "sample", display: "1", attrs: { type: "inline-self-closed" } },
+    ];`);
+    workspace.host.write = async () => ({ ok: true, value: { ok: true, rowId: '0', direct, targetSymbols } });
+
+    const saving = workspace.save(!matches);
+    await drain();
+    assert.equal(workspace.calls.filter((call) => call.method === 'writeSegment').length, 1);
+    assert.ok(!workspace.calls.some((call) => call.method === 'confirmSegment'),
+      'a mismatched Tag receipt must not confirm the row');
+    await saving;
+    assert.equal(workspace.target.textContent, 'draft');
+    assert.equal(seg._dirty, !matches);
+    assert.equal(workspace.storage.size, matches ? 0 : 1);
+    if (matches) {
+      assert.ok(workspace.notices.some((note) => note.includes('已保存')));
+    } else {
+      assert.ok(workspace.notices.some((note) => /Tag 与服务端返回不一致.*草稿已保留/.test(note)));
+      assert.ok(!workspace.notices.some((note) => /已保存|已确认/.test(note)));
+    }
+  }
+});
+
 test('the host executes scoped API calls only in the exact Engine page', async () => {
   const main = fs.readFileSync(path.join(__dirname, '../electron/main.js'), 'utf8');
   const block = main.slice(main.indexOf('async function invokeEngineApi('),
