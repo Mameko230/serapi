@@ -89,7 +89,7 @@ assert "python tests/run_all.py --full" in workflow, "CI should run the full off
 assert "app\\*.py" not in workflow, "CI must not compile the archived PyQt app"
 
 # 7) Release notes mention changes, contributors and the WebTrans delete limit.
-notes = read(os.path.join("docs", "RELEASE_2.0.0.md"))
+notes = read(os.path.join("docs", "archive", "releases", "RELEASE_2.0.0.md"))
 for token in ["更新内容", "贡献者", "Mameko230", "Guan Wei", "HTTP 405", "WebTrans"]:
     assert token in notes, f"release notes missing {token!r}"
 assert "Serapi-Setup-2.0.0.exe" in notes

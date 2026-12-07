@@ -211,6 +211,6 @@ npm test
 4. `electron/workspace/app.js` / `index.html` / `styles.css`
 5. `bridge/rows_api.js`、`bridge/segment_api.js`、`bridge/row_ops.js`
 6. `electron/sidecar.py`、`serapi_shared/version.py`
-7. `docs/RELEASE_2.0.4.md`、`docs/SMOKE_RESULTS.md`、`docs/BUGS.md`
+7. `docs/archive/releases/RELEASE_2.0.4.md`、`docs/SMOKE_RESULTS.md`、`docs/BUGS.md`
 
 本文件不要整篇塞进上下文；按索引取节。
