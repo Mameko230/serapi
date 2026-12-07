@@ -25,6 +25,7 @@ const editorActions = fs.readFileSync(path.join(root, 'workspace', 'editor-actio
 const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-tour.js'), 'utf8');
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
+const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -421,8 +422,8 @@ assert.ok(html.includes('data-settings-section') && html.includes('settingsLineL
   assert.ok(fontDecls.length > 0 && fontDecls.every((decl) => decl.includes('var(--font-')),
     'every CSS font-family goes through a settings font token');
 }
-assert.ok(app.includes('FONT_SETTINGS_KEY') && app.includes('byLang')
-  && app.includes('function applyFontSettings') && app.includes('fontLanguageTitle')
+assert.ok(fontSettings.includes('FONT_SETTINGS_KEY') && fontSettings.includes('byLang')
+  && fontSettings.includes('function applyFontSettings') && fontSettings.includes('fontLanguageTitle')
   && html.includes('uiFontCustom') && html.includes('sourceFontCustom') && html.includes('targetFontCustom'),
   'fonts are stored by language and reused in either pane via custom-friendly selects');
 assert.ok(html.includes('punctTipToggle') && app.includes('punctTipEnabled'),
@@ -1041,18 +1042,18 @@ assert.ok(html.includes('data-filter="unstarted"') && html.includes('data-filter
 assert.ok(css.includes('--ui-font-control-size') && css.includes('font-size: var(--ui-font-control-size)')
   && !css.includes('font: 600 10px/1 var(--font-ui)'),
   'status filter labels use UI font size tokens instead of a hardcoded shorthand');
-assert.ok(html.includes('id="latinFont"') && app.includes('LATIN_FONT_CHOICES')
-  && app.includes('fontSettings.latin') && app.includes('--font-latin')
-  && app.includes('splitScriptRuns') && app.includes('font-latin')
-  && app.includes('Microsoft YaHei UI Light') && app.includes('DengXian Light'),
+assert.ok(html.includes('id="latinFont"') && fontSettings.includes('LATIN_FONT_CHOICES')
+  && fontSettings.includes('fontSettings.latin') && fontSettings.includes('--font-latin')
+  && fontSettings.includes('splitScriptRuns') && fontSettings.includes('font-latin')
+  && fontSettings.includes('Microsoft YaHei UI Light') && fontSettings.includes('DengXian Light'),
   'global Latin font is limited to Latin script runs');
 {
   const vm = require('node:vm');
-  const start = app.indexOf('const CJK_SCRIPT_CHAR');
-  const end = app.indexOf('function currentFontLang(', start);
+  const start = fontSettings.indexOf('const CJK_SCRIPT_CHAR');
+  const end = fontSettings.indexOf('function currentFontLang(', start);
   assert.ok(start >= 0 && end > start, 'script splitter is present');
   const scope = {};
-  vm.runInNewContext(app.slice(start, end), scope);
+  vm.runInNewContext(fontSettings.slice(start, end), scope);
   const cjk = scope.splitScriptRuns('中文“你好”', 'cjk');
   assert.ok(cjk.every((run) => run.script === 'cjk'), JSON.stringify(cjk));
   const latin = scope.splitScriptRuns('Sentence “hello”', 'cjk');

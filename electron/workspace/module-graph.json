@@ -32,6 +32,7 @@
         "similar-view.js",
         "settings-view.js",
         "settings-word-limits.js",
+        "font-settings.js",
         "confirm-dialog.js",
         "editor-insert.js",
         "f9-insert.js",
@@ -86,6 +87,7 @@
       "similar-view.js",
       "settings-view.js",
       "settings-word-limits.js",
+      "font-settings.js",
       "confirm-dialog.js",
       "editor-insert.js",
       "f9-insert.js",
@@ -156,6 +158,7 @@
     ],
     "settings-word-limits.js": [
       "store-core.js"
-    ]
+    ],
+    "font-settings.js": []
   }
 }
