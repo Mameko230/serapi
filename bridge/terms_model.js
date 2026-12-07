@@ -1,15 +1,13 @@
 /* 术语条目 GUI 模型：MetaInfo / 语言 / 术语 / 示例映射。纯函数模块。 */
-(function () {
-  if (window.__mdTermsModel) return;
-    function termMetaList(container) {
+export function termMetaList(container) {
       if (!container) return [];
       return container.MetaInfos || container.metaInfos ||
         container.EntryLevelMetaInfos || container.entryLevelMetaInfos || [];
     }
-    function termMetaName(meta) {
+export function termMetaName(meta) {
       return String((meta && (meta.Name !== undefined ? meta.Name : meta.name)) || '');
     }
-    function termMetaValue(container, name) {
+export function termMetaValue(container, name) {
       var list = termMetaList(container);
       var want = String(name || '').toLowerCase();
       for (var i = 0; i < list.length; i++) {
@@ -20,7 +18,7 @@
       }
       return '';
     }
-    function termSetMeta(container, name, value) {
+export function termSetMeta(container, name, value) {
       var list = termMetaList(container);
       var want = String(name || '').toLowerCase();
       var text = String(value === null || value === undefined ? '' : value);
@@ -36,7 +34,7 @@
       }
       return false;
     }
-    function termLanguage(entry, code) {
+export function termLanguage(entry, code) {
       var langs = (entry && entry.LanguageLevelMetaInfos) || [];
       var want = String(code || '').trim().toLowerCase();
       if (!want) return null;
@@ -55,14 +53,14 @@
       // core.targetLangCode 可能是 zho，而条目里是 zho-CN；只在唯一匹配时退化到基础语言码。
       return baseCount === 1 ? baseMatch : null;
     }
-    function termPrimaryTerm(lang) {
+export function termPrimaryTerm(lang) {
       var terms = (lang && lang.TermLevelMetaInfos) || [];
       for (var i = 0; i < terms.length; i++) {
         if (!terms[i].IsDeleted) return terms[i];
       }
       return null;
     }
-    function termExamples(lang) {
+export function termExamples(lang) {
       var out = [];
       var terms = (lang && lang.TermLevelMetaInfos) || [];
       for (var i = 0; i < terms.length; i++) {
@@ -72,7 +70,7 @@
       }
       return out;
     }
-    function termLanguageTerms(lang) {
+export function termLanguageTerms(lang) {
       var out = [];
       var terms = (lang && lang.TermLevelMetaInfos) || [];
       for (var i = 0; i < terms.length; i++) {
@@ -82,7 +80,7 @@
       }
       return out;
     }
-    function termLanguageDetail(lang, role) {
+export function termLanguageDetail(lang, role) {
       return {
         code: String(lang.LanguageCode || ''),
         name: String(lang.LanguageName || ''),
@@ -92,13 +90,13 @@
         examples: termExamples(lang)
       };
     }
-    function termEscapeHtml(text) {
+export function termEscapeHtml(text) {
       return String(text === null || text === undefined ? '' : text)
         .replace(/&/g, '&amp;').replace(/</g, '&lt;')
         .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
     // PrettyPrintHtml 只是条目展示缓存；按旧值→新值做一次保守替换，服务端若重新生成也无副作用。
-    function termPatchPrettyHtml(html, pairs) {
+export function termPatchPrettyHtml(html, pairs) {
       var out = String(html || '');
       for (var i = 0; i < pairs.length; i++) {
         var from = String(pairs[i][0] || '');
@@ -112,7 +110,7 @@
       }
       return out;
     }
-    function termMetaToGui(meta) {
+export function termMetaToGui(meta) {
       return {
         name: meta.Name,
         displayName: meta.DisplayName,
@@ -131,7 +129,7 @@
         valueSetType: meta.ValueSetType === undefined ? 0 : meta.ValueSetType
       };
     }
-    function termLanguageToGui(lang) {
+export function termLanguageToGui(lang) {
       return {
         languageCode: lang.LanguageCode,
         languageID: lang.LanguageID,
@@ -151,7 +149,7 @@
         isMetaListRendered: false
       };
     }
-    function termEntryToGui(entry) {
+export function termEntryToGui(entry) {
       return {
         tbGuid: entry.TbGuid,
         readOnlyTB: !!entry.ReadOnlyTb,
@@ -181,4 +179,3 @@
     termLanguageToGui: termLanguageToGui,
     termEntryToGui: termEntryToGui
   };
-})();
