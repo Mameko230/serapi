@@ -939,6 +939,14 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 4. `punct-strong` 下也不恢复正常引号底色；
 5. 守卫：workspace-contract；结果记录 E185。
 
+## E194 bridge Tag token 保留 attributes（2026-12-07，待真机）
+
+1. 命中带 `${...}`/`br`/`(item#1)` 的 TM，检查 target token 的 `attrs.attributes`；
+2. `tagSignature()` 与当前编辑区 source Tag 精确相等；
+3. 插入不依赖 name+display fallback 也能保留 Tag；
+4. fallback 仍保留，异常数据仍可回映射；
+5. 守卫：`tests/test_symbols.js`、`tests/test_new_editor_hits.js`；结果记录 E194。
+
 ## E193 插入带 Tag 的 TM（2026-12-07，待真机）
 
 1. 选中带 `${...}`、`br`、`(item#1)` 的 TM；

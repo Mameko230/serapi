@@ -25,7 +25,7 @@
 | 全屏后译文和原文叠在一起 | target editor 绝对定位，resize 只刷新标点，不重新测量 overlay | resize/onWindowState 调 syncTargetEditorLayout；SMOKE E190 |
 | TM 详情看不到 Tag/换行 | 详情 token 校验把 tag label 与纯文本比较，必然失败后回退纯文本 | 只比较 text token；通过后完整 token 渲染，换行 tag 也用 pill；SMOKE E191 |
 | 选中非默认 TM 被刷新打回第一个 | loadHitsForSegment 各路径无条件 selectedHit=0；renderHits 整栏 innerHTML | identity 恢复选中；签名跳过同内容；keyed 行复用；SMOKE E192 |
-| 插入带 Tag 的 TM 后 Tag 消失 | TM target symbols 缺 source attributes，exact signature 不同，映射被 dropped | 映射先 exact，再按 name+display 找未用 source tag；SMOKE E193 |
+| 插入带 Tag 的 TM 后 Tag 消失 | TM target symbols 缺 source attributes，exact signature 不同，映射被 dropped | bridge tokens 保留 raw attributes + 去掉伪 tagKind；映射 exact 优先、name+display fallback 保留；SMOKE E193/E194 |
 
 ## 2026-12-04（issue #13 / #16）
 

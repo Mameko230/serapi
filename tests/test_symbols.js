@@ -22,11 +22,20 @@ assert.strictEqual(S.segText(seg), '你好');
 assert.strictEqual(S.haveTags(seg), true);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(S.tokens(seg))), [
   { t: 'text', v: '你' },
-  { t: 'tag', tagKind: 'empty', name: 'b', display: '<b>', tagType: 'inline-closed',
-    attrs: { type: 'inline-closed', name: 'b', isSpecial: false, displayText: '<b>' },
+  { t: 'tag', name: 'b', display: '<b>', tagType: 'inline-closed',
+    attrs: { type: 'inline-closed', name: 'b', isSpecial: false, displayText: '<b>', attributes: [] },
     raw: seg.symbols[1] },
   { t: 'text', v: '好' },
 ]);
+const attrSeg = { symbols: [
+  { type: 2, name: 'mq:rxt', display: { text: '${x}' }, inlineTagType: 2,
+    attributes: [{ type: 1, name: 'val', value: '${x}' }] },
+] };
+const attrToken = S.tokens(attrSeg)[0];
+assert.deepStrictEqual(JSON.parse(JSON.stringify(attrToken.attrs.attributes)),
+  [{ type: 1, name: 'val', value: '${x}' }]);
+assert.strictEqual(attrToken.tagType, 'inline-self-closed');
+assert.strictEqual(attrToken.tagKind, undefined);
 assert.strictEqual(S.tagPlan([{ t: 'tag', name: 'a' }], [{ t: 'tag', name: 'a' }]), true);
 assert.strictEqual(S.tagPlan([], [{ t: 'tag', name: 'a' }]), false);
 assert.strictEqual(S.char('20320'), '你');

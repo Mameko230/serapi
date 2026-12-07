@@ -34,6 +34,7 @@
 | 待发版 | fix | TM 详情保留 Tag/换行样式 | 待提交 | lead | E191 待验 |
 | 待发版 | perf | TM 刷新保留选中并做行级差异更新 | 待提交 | lead | E192 待验 |
 | 待发版 | fix | TM 插入按 name+display 回映射被剥离的 Tag | 待提交 | lead | E193 待验 |
+| 待发版 | fix | bridge 命中 token 保留原始 Tag attributes | 待提交 | lead | E194 待验 |
 
 ## 详细记录
 
@@ -147,6 +148,12 @@
 - 改了什么：命中增加稳定 identity；刷新前后恢复选中；`renderHits` 只在签名变化时提交，复用行节点，保留滚动/焦点；有旧数据时前台刷新不再先清空显示 loading。
 - 影响：选中非默认 TM 后不会被后台刷新打回第一条；20s 自动刷新内容不变时无视觉重建。
 - 守卫：fixture 选中第 2 条后后台 force 刷新仍选中第 2 条，首节点复用；workspace-contract；SMOKE E192。
+
+### fix: bridge 命中 token 保留原始 Tag attributes（待提交）
+
+- 改了什么：`bridge/symbols.js` 的 `tokens()` 把 raw symbol 的 `attributes` 复制到 `attrs.attributes`，并去掉无 close/open 语义的固定 `tagKind:"empty"`；name+display fallback 保留为防御。
+- 影响：TM hit source/target Tag 与编辑区 source Tag 的完整 `tagSignature()` 可精确相等，插入不再依赖 fallback 也保留 Tag。
+- 守卫：`tests/test_symbols.js`、`tests/test_new_editor_hits.js`；SMOKE E194。
 
 ## 贡献者填写模板
 
