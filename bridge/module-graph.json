@@ -203,6 +203,7 @@
     "hits_api.js",
     "terms_add.js",
     "rows_runtime.js",
-    "preview_context.js"
+    "preview_context.js",
+    "rows_api.js"
   ]
 }
