@@ -12,6 +12,7 @@ const editorDom = fs.readFileSync(path.join(root, 'workspace', 'editor-dom-core.
 const hitsView = fs.readFileSync(path.join(root, 'workspace', 'hits-view.js'), 'utf8');
 const hitsCore = fs.readFileSync(path.join(root, 'workspace', 'hits-core.js'), 'utf8');
 const filterView = fs.readFileSync(path.join(root, 'workspace', 'filter-view.js'), 'utf8');
+const qaView = fs.readFileSync(path.join(root, 'workspace', 'qa-view.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -1171,7 +1172,7 @@ assert.ok(main.includes('engine-route') && main.includes('options.show !== false
   'background restore classifies routes without sending the document URL');
 assert.ok(app.includes('导入第一个术语表') && app.includes('新增第一条词条')
   && app.includes('先看看示例格式') && app.includes('没有匹配词条')
-  && app.includes('添加第一条检查规则') && app.includes('还没有启用检查规则')
-  && app.includes('记忆与术语读取失败') && app.includes('data-hits-retry')
+  && qaView.includes('添加第一条检查规则') && qaView.includes('还没有启用检查规则')
+  && hitsView.includes('记忆与术语读取失败') && hitsView.includes('data-hits-retry')
   && app.includes('缩短关键词') && app.includes('切换方向') && app.includes('清空检索'),
   'empty states expose their requested actions and distinguish empty from failure');

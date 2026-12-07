@@ -24,7 +24,8 @@
         "clipboard-core.js",
         "hits-core.js",
         "hits-view.js",
-        "filter-view.js"
+        "filter-view.js",
+        "qa-view.js"
       ]
     },
     {
@@ -61,6 +62,7 @@
       "hits-core.js",
       "hits-view.js",
       "filter-view.js",
+      "qa-view.js",
       "tag-profile.js",
       "similar-patterns.js",
       "similar.js"
@@ -72,6 +74,9 @@
       "hits-core.js"
     ],
     "filter-view.js": [
+      "store-core.js"
+    ],
+    "qa-view.js": [
       "store-core.js"
     ]
   }

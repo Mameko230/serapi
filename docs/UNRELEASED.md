@@ -49,6 +49,7 @@
 | 待发版 | docs | ADR-0005 bridge bundle 方案 | 待提交 | lead | E224 |
 | 待发版 | refactor | hits-view 行渲染/协调抽取 | 待提交 | lead | E225 |
 | 待发版 | refactor | filter-view 摘要/条件编辑器抽取 | 待提交 | lead | E226 |
+| 待发版 | refactor | qa-view 列表渲染抽取 | 待提交 | lead | E227 |
 
 ## 详细记录
 
@@ -221,6 +222,12 @@
 - 改了什么：把 filter summary、condition row/editor、chips、apply/open/close 抽到 `electron/workspace/filter-view.js`；app 只保留 wrapper。
 - 影响：过滤 UI 与 full-filter 引擎分离；app.js 14,143 → 14,064 行；workspace graph 20 scripts。
 - 守卫：`tests/test_filter_view.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
+
+### refactor: qa-view 抽取（待提交）
+
+- 改了什么：QA 计数/severity/空状态/列表行/quote-find 绑定抽到 `electron/workspace/qa-view.js`；app 只保留 wrapper。
+- 影响：QA 渲染与 issue 采集/聚焦动作分离；app.js 14,064 → 14,042 行；workspace graph 21 scripts。
+- 守卫：`tests/test_qa_view.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
 ### docs: ADR-0005 bridge bundle 方案（待提交）
 
 - 改了什么：新增 `docs/adr/0005-bridge-bundling.md`（proposed），记录 bridge 从 38 脚本 → 单 IIFE bundle → ESM 的三阶段、构建/测试/回滚边界。

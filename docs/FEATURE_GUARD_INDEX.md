@@ -75,6 +75,7 @@
 | Hits core | hit identity/排序/Tag 统计纯模块 | `test_hits_core.js`、workspace graph | E222 |
 | Hits view | hit 行渲染/增量协调 | `test_hits_view.js`、workspace graph | E225 |
 | Filter view | 摘要/条件编辑器/chips | `test_filter_view.js`、workspace graph | E226 |
+| QA view | QA 列表/空状态/quote-find | `test_qa_view.js`、workspace graph | E227 |
 | Bridge bundle ADR | 三阶段 bundle/ESM 方案 | `test_governance.py`、check_arch | E224 |
 | F9 光标 | 插入 Tag 后 caret 必须在新 Tag 后 | workspace-contract；fixture 冒烟 | E182 |
 | 更新限流/下载边界 | Atom 优先、API 回退、ETag/304 缓存、镜像只下载、无断点续传 | `electron/tests/workspace-contract.js` + UPDATE_POLICY | E163 |
