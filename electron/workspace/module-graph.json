@@ -39,6 +39,7 @@
         "tag-rules-editor.js",
         "similar-overlay.js",
         "overlay-bindings.js",
+        "home-view.js",
         "confirm-dialog.js",
         "editor-insert.js",
         "f9-insert.js",
@@ -100,6 +101,7 @@
       "tag-rules-editor.js",
       "similar-overlay.js",
       "overlay-bindings.js",
+      "home-view.js",
       "confirm-dialog.js",
       "editor-insert.js",
       "f9-insert.js",
@@ -180,6 +182,7 @@
     ],
     "tag-rules-editor.js": [],
     "similar-overlay.js": [],
-    "overlay-bindings.js": []
+    "overlay-bindings.js": [],
+    "home-view.js": []
   }
 }

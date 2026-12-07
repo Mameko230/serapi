@@ -26,7 +26,7 @@ const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
 const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
-const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8');
+const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -856,8 +856,8 @@ assert.ok(app.includes('function detailBodyHtml') && app.includes('function hitS
   'TM detail wraps all content instead of clipping or horizontal-only scrolling');
 assert.ok(!html.includes('editorLimitSummary') && !css.includes('.editor-limit-summary'),
   'duplicate editor limit summary is removed; limits stay in the chip and in-editor hint');
-assert.ok(html.includes('id="welcomeBack"') && app.includes('function syncWelcomeBack')
-  && app.includes('welcomeBack') && css.includes('.welcome-back'),
+assert.ok(html.includes('id="welcomeBack"') && homeView.includes('function syncWelcomeBack')
+  && homeView.includes('welcomeBack') && css.includes('.welcome-back'),
   'account page exposes a back action when a workspace is loaded');
 assert.ok((app + overlayBindings).includes('viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/>')
   && css.includes('.icon-close svg'), 'close buttons use a centred SVG cross');
@@ -933,7 +933,7 @@ assert.ok(sidecar.includes('"modifiedBy"') && sidecar.includes('"modifiedTime"')
   'TB/TM detail history is normalized and hit cache is revalidated on edit/selection');
 assert.ok(html.includes('id="switchDocBtn"') && html.includes('id="switchDocOverlay"')
   && app.includes('function performSwitchDocument') && app.includes('SWITCH_DOC_CHOICE_KEY')
-  && app.includes('homeConfig = config || homeConfig || {}')
+  && homeView.includes('homeConfig = config || {}')
   && app.includes('/memoqweb/webpm/webtrans/online-tasks')
   && !app.includes('origin + "/memoqweb/editor/"')
   && app.includes('“保存草稿并退出”只保存到本机'),
@@ -1142,11 +1142,11 @@ assert.ok(app.includes('host.applyWindowChrome'),
   'theme changes repaint the native caption instead of keeping the old symbol color');
 assert.ok(html.includes('id="serverName"') && html.includes('id="serverRemember"'),
   'account page exposes a custom server name/ID and an explicit save toggle');
-assert.ok(app.includes('config.forget_server') && app.includes('quick-server-remove'),
+assert.ok(homeView.includes('config.forget_server') && homeView.includes('quick-server-remove'),
   'saved servers can be removed from the account page');
-assert.ok(app.includes('const shouldSave =') && app.includes('{ url: raw, name }'),
+assert.ok(homeView.includes('const shouldSave =') && homeView.includes('{ url: raw, name }'),
   'server name/ID is saved only when the user opts in, matching PyQt6 server_names');
-assert.ok(app.includes('welcomeRefreshHistory'),
+assert.ok(homeView.includes('welcomeRefreshHistory'),
   'account page refreshes its saved-server list when reopened');
 assert.ok(!app.includes('activateForWrite') && !app.includes('Date.now() + 2600')
   && fs.readFileSync(path.join(root, '..', 'bridge', 'segment_api.js'), 'utf8').includes('fetchRowForWrite')
@@ -1185,8 +1185,8 @@ assert.ok(html.includes('id="homeScreen"') && html.includes('id="homeConnect"')
   && app.includes('function enterWorkspaceView') && !app.includes('initWelcome(true)'),
   'boot lands on a settings-capable home surface instead of auto-opening the connection sheet');
 assert.ok(html.includes('id="rememberDocument"') && /id="rememberDocument"[^>]*checked/.test(html)
-  && app.includes('REMEMBER_DOC_KEY') && app.includes('LAST_DOC_KEY')
-  && app.includes('const hasLast = !!(last && (!server || sameOrigin(last, server)))'),
+  && homeView.includes('REMEMBER_DOC_KEY') && homeView.includes('LAST_DOC_KEY')
+  && homeView.includes('const hasLast = !!(last && (!server || sameOrigin(last, server)))'),
   'remember-last-document defaults on and only auto-restores a same-origin document');
 assert.ok(main.includes('engine-route') && main.includes('options.show !== false')
   && main.includes('silent:') && preload.includes('options.show === false')
