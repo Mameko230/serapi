@@ -110,9 +110,18 @@
 | 待发版 | refactor | 原生状态过滤/回退扫描抽取 | 1a8ac03 | lead | E285（纯重构，112/112） |
 | 待发版 | refactor | 命中右键菜单/术语操作抽取 | 8e64aef | lead | E287（纯重构，113/113） |
 | 待发版 | refactor | 全文过滤主链抽取 | 2b67011 | lead | E288（纯重构，114/114） |
+| 待发版 | refactor | 段详情读取/缓存/预取抽取 | 974f884 | lead | E289（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: segment-detail 抽取（974f884）
+
+- 改了什么：段详情读取、缓存 TTL/in-flight、不可用回退、草稿恢复与邻段预取移入 `electron/workspace/segment-detail.js`，通过注入 context 读写工作区状态；`app.js` 保留 `loadSegmentDetail` 薄包装。
+- 边界：readSegment/normalize_segment、缓存、identity 保护、首帧可编辑与预取顺序不变；`app.js` 8,520 → 8,381 行，scripts 60 → 61。
+- 守卫：`tests/test_segment_detail.js`、workspace/host contract（详情断言迁移到模块）、`test_filter_runtime`、61-script graph。
+- 真机：段详情读取/预取仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: filter-run 抽取（2b67011）
 
