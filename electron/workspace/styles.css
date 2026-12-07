@@ -2852,3 +2852,5 @@ body.dark .tag-pill.f3-tag.is-pair-active.f3-close { color: #f0e6d9; }
 .tag-pill.f3-tag.f3-mapped:hover::after,
 .tag-pill.f3-tag.f3-mapped:focus-visible::after { opacity: 1; }
 body.dark .tag-pill.f3-tag.f3-mapped::after { background: #242a27; color: #e9e2d7; border-color: #47534c; }
+
+#updateOverlay [hidden] { display: none; }

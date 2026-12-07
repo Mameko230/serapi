@@ -178,6 +178,7 @@
 | 待发版 | chore | 清理已废弃启动脚本/探针/未引用 fixture | 待提交 | lead | 无（repo cleanup） |
 | 待发版 | docs | 最新 main 合并状态 + E1–E223 历史冒烟 PASS/PARTIAL/SKIP 记录 | 待提交 | lead | 离线 115/115；E11–E83 归档 SKIP |
 | 待发版 | docs | 删除退役旧版 E11–E83 冒烟归档 | 待提交 | lead | 无（docs cleanup） |
+| 待发版 | fix | 更新弹窗按检查结果切换显示并清理旧状态 | 6a90add | guanwei | tests/test_update_overlay.js；SMOKE E246 |
 
 ## 详细记录
 

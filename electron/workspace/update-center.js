@@ -19,6 +19,7 @@ function setUpdateState(text) {
 }
 
 const UPDATE_DEFER_KEY = "serapi:updateDeferUntil";
+let updateDownloadAttempt = null;
 
 function updateDeferUntil() {
   try { return Number(storage.getItem(UPDATE_DEFER_KEY) || 0); } catch (_) { return 0; }
@@ -31,14 +32,11 @@ function deferUpdateReminder() {
 }
 
 function updateProgressUi(data) {
-  const box = document.querySelector("#updateProgress");
   const text = document.querySelector("#updateProgressText");
   const pct = document.querySelector("#updateProgressPct");
   const bar = document.querySelector("#updateProgressBar");
-  if (!box) return;
   const phase = String(data && data.phase || "");
   const percent = Math.max(0, Math.min(100, Number(data && data.percent) || 0));
-  box.hidden = false;
   if (text) {
     text.textContent = phase === "verified" ? "校验通过，准备安装…"
       : phase === "installing" ? "正在启动安装程序…"
@@ -50,13 +48,28 @@ function updateProgressUi(data) {
   if (bar) bar.style.transform = `scaleX(${percent / 100})`;
 }
 
+function hideUpdateProgress() {
+  updateDownloadAttempt = null;
+  const progress = document.querySelector("#updateProgress");
+  if (progress) progress.hidden = true;
+}
+
 async function startUpdateDownload(update) {
   const host = window.serapiHost;
   const installer = update && update.installer;
   const button = document.querySelector("#updateDownload");
   if (!host || !host.downloadUpdate || !installer) return;
+  const attempt = Symbol();
+  updateDownloadAttempt = attempt;
+  const progress = document.querySelector("#updateProgress");
+  if (progress) progress.hidden = false;
   if (button) { button.disabled = true; button.textContent = "开始下载…"; }
   updateProgressUi({ phase: "starting", percent: 0 });
+  const showRetry = () => {
+    if (updateDownloadAttempt !== attempt) return;
+    hideUpdateProgress();
+    if (button) { button.disabled = false; button.textContent = "重试下载"; }
+  };
   try {
     const result = await host.downloadUpdate({
       version: update.latest,
@@ -64,8 +77,7 @@ async function startUpdateDownload(update) {
       digest: installer.digest,
     });
     if (!result || !result.ok) {
-      updateProgressUi({ phase: "failed", percent: 0 });
-      if (button) { button.disabled = false; button.textContent = "重试下载"; }
+      showRetry();
       const reason = String(result && result.error || "download-failed");
       const blocked = !!(result && result.code === "permission")
         || /EPERM|EACCES|permission|download-path-unavailable/i.test(reason);
@@ -77,10 +89,12 @@ async function startUpdateDownload(update) {
       }
       return;
     }
+    if (updateDownloadAttempt !== attempt) return;
+    updateDownloadAttempt = null;
     if (button) { button.disabled = true; button.textContent = "正在安装…"; }
     updateProgressUi({ phase: "installing", percent: 100 });
   } catch (err) {
-    if (button) { button.disabled = false; button.textContent = "重试下载"; }
+    showRetry();
     toast(i18nText("workspace.toast.update_download_failed", { reason: String(err && err.message || err) }, "更新下载失败"));
   }
 }
@@ -88,106 +102,89 @@ async function startUpdateDownload(update) {
 function initUpdateProgress() {
   if (initUpdateProgress.bound) return;
   initUpdateProgress.bound = true;
-  if (window.serapiHost && window.serapiHost.onUpdateProgress) {
-    window.serapiHost.onUpdateProgress(updateProgressUi);
-  }
+  window.serapiHost?.onUpdateProgress?.((data) => {
+    if (updateDownloadAttempt) updateProgressUi(data);
+  });
 }
 
 function closeUpdateOverlay() {
   const overlay = document.querySelector("#updateOverlay");
   if (overlay) overlay.hidden = true;
+  hideUpdateProgress();
+}
+
+function setUpdateOverlayContent(title, detail, available = false) {
+  const overlay = document.querySelector("#updateOverlay");
+  if (!overlay) return;
+  overlay.querySelector("#updateTitle").textContent = title;
+  overlay.querySelector("#updateSummary").textContent = detail;
+  overlay.querySelector(".update-version").hidden = !available;
+  overlay.querySelector(".update-actions").hidden = !available;
+  const notes = overlay.querySelector("#updateNotes");
+  notes.hidden = true;
+  notes.textContent = "";
+  hideUpdateProgress();
+  const close = overlay.querySelector("#updateOverlayClose");
+  close.textContent = available ? "稍后" : "关闭";
+  close.onclick = closeUpdateOverlay;
+  overlay.onclick = (event) => { if (event.target === overlay) closeUpdateOverlay(); };
+  return overlay;
 }
 
 function openUpdateCheckingOverlay() {
-  const overlay = document.querySelector("#updateOverlay");
+  const overlay = setUpdateOverlayContent("检查更新", "正在连接 GitHub 检查更新…");
   if (!overlay) return;
   closeSettingsOnUpdateOpen();
-  const title = document.querySelector("#updateTitle");
-  const current = document.querySelector("#updateCurrent");
-  const latest = document.querySelector("#updateLatest");
-  const summary = document.querySelector("#updateSummary");
-  const notes = document.querySelector("#updateNotes");
-  const actions = document.querySelector(".update-actions");
-  const progress = document.querySelector("#updateProgress");
-  if (title) title.textContent = "检查更新";
-  if (current) current.textContent = `当前 ${document.querySelector("#settingsVersion")?.textContent || ""}`.trim();
-  if (latest) latest.textContent = "最新 …";
-  if (summary) summary.textContent = "正在连接 GitHub 检查更新…";
-  if (notes) { notes.hidden = true; notes.textContent = ""; }
-  if (progress) progress.hidden = true;
-  if (actions) actions.hidden = true;
   overlay.hidden = false;
-  const close = document.querySelector("#updateOverlayClose");
-  if (close) close.onclick = closeUpdateOverlay;
-  overlay.onclick = (event) => { if (event.target === overlay) closeUpdateOverlay(); };
 }
 
-function showUpdateCheckResult(message) {
+function showUpdateCheckResult(title, detail) {
   const overlay = document.querySelector("#updateOverlay");
   if (!overlay || overlay.hidden) return;
-  const title = document.querySelector("#updateTitle");
-  const summary = document.querySelector("#updateSummary");
-  const actions = document.querySelector(".update-actions");
-  if (title) title.textContent = "检查更新";
-  if (summary) summary.textContent = message;
-  if (actions) actions.hidden = true;
+  setUpdateOverlayContent(title, detail);
 }
 
 function openUpdateOverlay(update, manual) {
-  const overlay = document.querySelector("#updateOverlay");
-  if (!overlay || !update) return;
-  const title = document.querySelector("#updateTitle");
-  const current = document.querySelector("#updateCurrent");
-  const latest = document.querySelector("#updateLatest");
-  const summary = document.querySelector("#updateSummary");
-  const notes = document.querySelector("#updateNotes");
-  if (title) title.textContent = `发现新版本 ${update.latest || ""}`.trim();
-  if (current) current.textContent = `当前 ${update.current || ""}`.trim();
-  if (latest) latest.textContent = `最新 ${update.latest || ""}`.trim();
-  if (summary) {
-    summary.textContent = update.installer && update.installer.digest
-      ? "点击“下载并安装”后自动下载、校验 SHA256，并调用 Windows 安装程序静默安装。"
-      : "当前版本缺少可校验的安装包，将打开 GitHub Release 页面。";
-  }
-  if (notes) {
-    const text = String(update.notes || "").trim();
-    notes.hidden = !text;
-    notes.textContent = text;
-    notes.scrollTop = 0;
-  }
-  const progress = document.querySelector("#updateProgress");
-  if (progress) progress.hidden = true;
-  const actions = document.querySelector(".update-actions");
-  if (actions) actions.hidden = false;
+  if (!update) return;
+  const host = window.serapiHost;
+  const installer = update.installer;
+  const hasInstaller = !!(installer?.url && installer.digest);
+  const canInstall = hasInstaller && !!host?.downloadUpdate;
+  const canOpenRelease = !hasInstaller && !!(update.url && host?.openExternal);
+  const detail = canInstall
+    ? "点击“下载并安装”后自动下载、校验 SHA256，并调用 Windows 安装程序静默安装。"
+    : canOpenRelease ? "将通过系统浏览器打开 GitHub Release 页面。" : "暂无可用的下载方式。";
+  const overlay = setUpdateOverlayContent(`发现新版本 ${update.latest || ""}`.trim(), detail, true);
+  if (!overlay) return;
+  overlay.querySelector("#updateCurrent").textContent = `当前 ${update.current || ""}`.trim();
+  overlay.querySelector("#updateLatest").textContent = `最新 ${update.latest || ""}`.trim();
+  const notes = overlay.querySelector("#updateNotes");
+  const releaseNotes = String(update.notes || "").trim();
+  notes.hidden = !releaseNotes;
+  notes.textContent = releaseNotes;
+  notes.scrollTop = 0;
   // Avoid painting the settings scrim and the update scrim in the same frame.
   if (manual) closeSettingsOnUpdateOpen();
   overlay.hidden = false;
-  const bind = (selector, handler) => {
-    const el = document.querySelector(selector);
-    if (el) el.onclick = handler;
-  };
-  bind("#updateOverlayClose", closeUpdateOverlay);
-  bind("#updateLater", deferUpdateReminder);
-  bind("#updateSkipNow", () => {
+  overlay.querySelector("#updateLater").onclick = deferUpdateReminder;
+  overlay.querySelector("#updateSkipNow").onclick = () => {
     try { if (update.latest) storage.setItem(UPDATE_SKIP_KEY, update.latest); } catch (_) {}
     closeUpdateOverlay();
     toast(`已跳过 ${update.latest || "此版本"}`);
     setUpdateState(`新版本 ${update.latest || ""} 已跳过`);
-  });
-  bind("#updateDownload", async () => {
-    const installer = update.installer;
-    if (!installer || !installer.url || !installer.digest) {
-      try {
-        const opened = window.serapiHost && window.serapiHost.openExternal
-          ? await window.serapiHost.openExternal(update.url)
-          : false;
-        if (!opened) toast("无法打开下载页，请稍后重试");
-      } catch (_) { toast("无法打开下载页，请稍后重试"); }
-      return;
-    }
-    startUpdateDownload(update);
-  });
-  overlay.onclick = (event) => { if (event.target === overlay) closeUpdateOverlay(); };
+  };
+  const download = overlay.querySelector("#updateDownload");
+  download.disabled = false;
+  download.hidden = !canInstall && !canOpenRelease;
+  download.textContent = canInstall ? "下载并安装" : "打开下载页";
+  download.onclick = async () => {
+    if (canInstall) return startUpdateDownload(update);
+    if (!canOpenRelease) return;
+    try {
+      const opened = await host.openExternal(update.url);
+      if (!opened) toast("无法打开下载页，请稍后重试");
+    } catch (_) { toast("无法打开下载页，请稍后重试"); }
+  };
 }
 
 function closeSettingsOnUpdateOpen() {
@@ -197,12 +194,14 @@ function closeSettingsOnUpdateOpen() {
 
 async function runUpdateCheck(manual) {
   const host = window.serapiHost;
-  if (!host || !host.checkUpdate) { if (manual) toast("更新检查不可用"); return; }
+  if (!host?.checkUpdate && !manual) return;
   setUpdateState("正在检查…");
   if (manual) openUpdateCheckingOverlay();
   let update = null;
   try {
-    update = await host.checkUpdate({ force: !!manual });
+    update = host?.checkUpdate
+      ? await host.checkUpdate({ force: !!manual })
+      : { ok: false, error: "更新检查不可用" };
   } catch (error) {
     update = { ok: false, error: String(error && error.message || error) };
   }
@@ -217,7 +216,7 @@ async function runUpdateCheck(manual) {
       reason = "HTTP " + update.status;
     }
     setUpdateState("检查失败：" + reason);
-    if (manual) showUpdateCheckResult("检查失败：" + reason);
+    if (manual) showUpdateCheckResult("检查失败", reason);
     else toast(reason);
     return;
   }
@@ -226,7 +225,7 @@ async function runUpdateCheck(manual) {
   if (!update.newer) {
     try { storage.removeItem(UPDATE_DEFER_KEY); } catch (_) {}
     setUpdateState(`已是最新版本 ${update.current}`);
-    if (manual) showUpdateCheckResult(`已是最新版本 ${update.current}`);
+    if (manual) showUpdateCheckResult("已是最新版本", update.current);
     else toast(`已是最新版本 ${update.current}`);
     return;
   }

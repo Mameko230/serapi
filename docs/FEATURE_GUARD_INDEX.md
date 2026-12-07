@@ -413,3 +413,5 @@
 | 虚拟行状态刷新 | 虚拟占位不产生 rowId，状态同步只查真实加载行 | `tests/test_row_core.js`、E226 | 真机 perf 已核 |
 | Ctrl+Shift+S Tag 复制 | source Tag identity/label/newline 进入 target | `tests/test_run_lines.js`、E226 | 真机快捷键已核 |
 | Tag undo 显示 | undo 后 Tag pill 显示标签而不是 rxt | `tests/test_tag_core.js`、E226 | 真机已核 |
+| 更新弹窗状态 | 检查中/已最新/失败/有更新分别显示对应内容；只有应用内下载显示进度；重开不残留旧状态 | `tests/test_update_overlay.js` | E246 |
+
