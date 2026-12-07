@@ -1,13 +1,13 @@
 # 模块化交接：当前状态与剩余步骤
 
 > 更新时间：2026-12-07  
-> `main`：`3643b4d`  
+> `main`：`44409ba`  
 > 对应分支：`refactor/workspace-modules`、`refactor/bridge-modules`  
-> 当前门禁：`check_arch PASS`；离线 `83/83`；Electron contracts `10/10`。
+> 当前门禁：`check_arch PASS`；离线 `84/84`；Electron contracts `10/10`。
 
 ## 一、结论先行
 
-- app.js 已完成一轮模块抽取，但**还不是最终模块化**：`13,089` 行，仍承担编辑器分发、设置动作、overlay、onboarding、应用启动等。
+- app.js 已完成一轮模块抽取，但**还不是最终模块化**：`13,073` 行，仍承担 editor action 分发、设置动作、overlay、onboarding、应用启动等。
 - bridge 已完成 **registry** 和 2 个模块的显式导出，但**还不是 ESM/build-time bundle**：38 个脚本中仍有 36 个通过 `window.__md*` 交换。
 - P0 写回/确认/权限没有新增语义；相关插入路径已拆分，但必须真机复测。
 - 正式版仍未发布；`checkpoint/pre-modularization-2026-12-07` 是最近检查点。
@@ -34,6 +34,8 @@
 | #40 | `f9-insert`：F9 缺失 Tag 插入 |
 | #41 | `hit-insert`：TM/TB 命中插入 |
 | #42 | `editor-insert`：换行插入 |
+| #45 | 模块化交接文档 |
+| #46 | `editor-input`：target 浏览器输入归一化 |
 
 ### bridge
 
@@ -49,8 +51,8 @@
 ### workspace
 
 ```text
-electron/workspace/app.js                 13,089 行（硬上限 14,500）
-electron/workspace/module-graph.json      30 scripts
+electron/workspace/app.js                 13,073 行（硬上限 14,500）
+electron/workspace/module-graph.json      31 scripts
 ```
 
 已抽出的 workspace 模块：
@@ -82,6 +84,7 @@ confirm-dialog.js
 editor-insert.js
 f9-insert.js
 hit-insert.js
+editor-input.js
 tag-profile.js
 similar-patterns.js
 similar.js
@@ -178,8 +181,8 @@ ADR-0005 已 accepted。下一阶段：
 当前远端：
 
 ```text
-main                        3643b4d
-refactor/workspace-modules  c0e2ad4（#42 后）
+main                        44409ba
+refactor/workspace-modules  4e4029e（#46 后）
 refactor/bridge-modules     516b77a（#44 后）
 ```
 
@@ -221,7 +224,7 @@ node tests/syntax-contract.js
 当前基线：
 
 ```text
-83/83 passed
+84/84 passed
 10/10 contracts
 check_arch PASS
 ```

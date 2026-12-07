@@ -67,6 +67,7 @@
 | 待发版 | refactor | bridge tag_identity registry 导出 | 待提交 | lead | E242 |
 | 待发版 | docs | 模块化交接快照（状态/剩余步骤/恢复命令） | 待提交 | lead | E243 |
 | 待发版 | refactor | editor-input 输入归一化抽取（P0） | 待提交 | lead | E244 |
+| 待发版 | docs | 模块化交接快照更新（#45/#46） | 待提交 | lead | E245 |
 
 ## 详细记录
 
@@ -348,6 +349,12 @@
 - 影响：app.js 13,089 → 13,073 行；workspace graph 31 scripts。
 - P0：IME composition、locked、草稿标记、hits 失效语义未改，待真机复测。
 - 守卫：`tests/test_editor_input.js`、workspace-contract。
+
+### docs: 模块化交接快照更新（待提交）
+
+- 改了什么：`docs/MODULARIZATION_HANDOFF.md` 更新到 #46、84/84；`CONTEXT_STATE.md`/`ARCHITECTURE_ROADMAP.md` 同步 editor-input 和剩余动作。
+- 影响：纯文档。
+- 守卫：`test_governance.py`、check_arch。
 - 守卫：`test_editor_insert.js`（locked 换行拒绝）、workspace-contract。
 - 守卫：`test_hit_insert.js`、workspace-contract。
 - 守卫：`test_f9_insert.js`、workspace-contract。
