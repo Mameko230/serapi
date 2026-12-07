@@ -1,0 +1,183 @@
+// Editor action/shortcut dispatch contract. Pure module, no DOM writes.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const context = {
+  window: {}, console, setTimeout, clearTimeout,
+  JSON, Array, String, Object, Number, Math, RegExp,
+};
+vm.createContext(context);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'editor-actions.js'), 'utf8'), context);
+
+const calls = [];
+const target = {
+  tagName: 'DIV',
+  isTarget: true,
+  closest(sel) {
+    if (sel === '#codePane .target-text' || sel === '#codePane') return this;
+    return null;
+  },
+};
+const inputTarget = { tagName: 'INPUT', isTarget: false, closest: () => null };
+let allSelected = false;
+let visible = [{ id: 1 }, { id: 2 }];
+let selected = visible;
+
+const deps = {
+  document: {}, window: {}, esc: (s) => String(s),
+  perfOn: false,
+  perfAdd: () => calls.push('perf'),
+  selectionCoversAllTargets: () => allSelected,
+  targetElementOf: (el) => (el && el.isTarget ? el : null),
+  selectAllTargetText: () => calls.push('selectAll'),
+  clearAllTargetText: () => calls.push('clear'),
+  insertTargetLineBreak: () => calls.push('lineBreak'),
+  saveCurrentSegment: (confirm) => calls.push(confirm ? 'saveConfirm' : 'save'),
+  copySourceToTarget: () => calls.push('copySource'),
+  rejectCurrentSegment: () => calls.push('reject'),
+  insertNextTag: () => calls.push('insertTag'),
+  openTermEditor: () => calls.push('term'),
+  quickAddTerm: () => calls.push('quickTerm'),
+  openFindReplace: () => calls.push('find'),
+  toggleFilterBar: () => calls.push('filter'),
+  openConcordance: (arg) => calls.push('concordance:' + arg),
+  openAssetCapture: () => calls.push('asset'),
+  openJumpDialog: () => calls.push('jump'),
+  visibleHits: () => visible,
+  selectHits: () => selected,
+  insertHit: (index) => calls.push('hit:' + index),
+  refreshWorkspaceFromEngine: () => calls.push('refresh'),
+};
+const api = context.window.SerapiEditorActions.create(deps);
+
+function event(overrides) {
+  return Object.assign({
+    key: '', ctrlKey: false, metaKey: false, shiftKey: false,
+    target: { tagName: 'DIV' }, prevented: false,
+    preventDefault() { this.prevented = true; },
+  }, overrides || {});
+}
+function reset() { calls.length = 0; allSelected = false; }
+
+reset();
+assert.strictEqual(api.runAction('confirm'), true);
+assert.strictEqual(api.runAction('save'), true);
+assert.strictEqual(api.runAction('copy-source'), true);
+assert.strictEqual(api.runAction('term'), true);
+assert.strictEqual(api.runAction('quick-term'), true);
+assert.strictEqual(api.runAction('next-tag'), true);
+assert.strictEqual(api.runAction('unknown'), false);
+assert.deepStrictEqual(calls, ['saveConfirm', 'save', 'copySource', 'term', 'quickTerm', 'insertTag']);
+
+reset();
+let e = event({ key: 'Enter', ctrlKey: true });
+api.handleKeydown(e);
+assert.ok(e.prevented);
+assert.deepStrictEqual(calls, ['saveConfirm']);
+
+reset();
+e = event({ key: 's', ctrlKey: true });
+api.handleKeydown(e);
+assert.ok(e.prevented);
+assert.deepStrictEqual(calls, ['save']);
+
+reset();
+e = event({ key: 's', ctrlKey: true, shiftKey: true });
+api.handleKeydown(e);
+assert.deepStrictEqual(calls, ['copySource']);
+
+reset();
+e = event({ key: 'Enter', shiftKey: true, target });
+api.handleKeydown(e);
+assert.ok(e.prevented);
+assert.deepStrictEqual(calls, ['reject']);
+
+reset();
+e = event({ key: 'F9' });
+api.handleKeydown(e);
+assert.ok(e.prevented);
+assert.deepStrictEqual(calls, ['insertTag']);
+
+reset();
+allSelected = true;
+e = event({ key: 'Enter', target });
+api.handleKeydown(e);
+assert.ok(e.prevented);
+assert.deepStrictEqual(calls, ['clear']);
+
+reset();
+e = event({ key: 'Enter', target });
+api.handleKeydown(e);
+assert.ok(e.prevented);
+assert.deepStrictEqual(calls, ['lineBreak']);
+
+reset();
+allSelected = true;
+e = event({ key: 'Backspace', target });
+api.handleKeydown(e);
+assert.ok(e.prevented);
+assert.deepStrictEqual(calls, ['clear']);
+
+reset();
+e = event({ key: 'a', ctrlKey: true, target });
+api.handleKeydown(e);
+assert.ok(e.prevented);
+assert.deepStrictEqual(calls, ['selectAll']);
+
+reset();
+e = event({ key: '1', ctrlKey: true });
+api.handleKeydown(e);
+assert.ok(e.prevented);
+assert.deepStrictEqual(calls, ['hit:0']);
+
+reset();
+e = event({ key: 's', ctrlKey: true, target: inputTarget });
+api.handleKeydown(e);
+assert.strictEqual(e.prevented, false);
+assert.deepStrictEqual(calls, []);
+
+reset();
+e = event({ key: 'e', ctrlKey: true });
+api.handleKeydown(e);
+assert.ok(e.prevented);
+assert.deepStrictEqual(calls, ['term']);
+
+reset();
+e = event({ key: 'q', ctrlKey: true });
+api.handleKeydown(e);
+assert.ok(e.prevented);
+assert.deepStrictEqual(calls, ['quickTerm']);
+
+reset();
+e = event({ key: 'h', ctrlKey: true });
+api.handleKeydown(e);
+assert.deepStrictEqual(calls, ['find']);
+
+reset();
+e = event({ key: 'f', ctrlKey: true, shiftKey: true });
+api.handleKeydown(e);
+assert.deepStrictEqual(calls, ['filter']);
+
+reset();
+e = event({ key: 'k', ctrlKey: true });
+api.handleKeydown(e);
+assert.deepStrictEqual(calls, ['concordance:']);
+
+reset();
+e = event({ key: 'd', ctrlKey: true });
+api.handleKeydown(e);
+assert.deepStrictEqual(calls, ['asset']);
+
+reset();
+e = event({ key: 'g', ctrlKey: true });
+api.handleKeydown(e);
+assert.deepStrictEqual(calls, ['jump']);
+
+reset();
+e = event({ key: 'r', ctrlKey: true });
+api.handleKeydown(e);
+assert.deepStrictEqual(calls, ['refresh']);
+
+console.log('EDITOR_ACTIONS_TEST: PASS');

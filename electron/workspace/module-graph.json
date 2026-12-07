@@ -35,7 +35,8 @@
         "editor-insert.js",
         "f9-insert.js",
         "hit-insert.js",
-        "editor-input.js"
+        "editor-input.js",
+        "editor-actions.js"
       ]
     },
     {
@@ -83,6 +84,7 @@
       "f9-insert.js",
       "hit-insert.js",
       "editor-input.js",
+      "editor-actions.js",
       "tag-profile.js",
       "similar-patterns.js",
       "similar.js"
@@ -129,6 +131,7 @@
     "editor-input.js": [
       "editor-dom-core.js",
       "tag-core.js"
-    ]
+    ],
+    "editor-actions.js": []
   }
 }

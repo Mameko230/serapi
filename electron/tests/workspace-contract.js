@@ -21,6 +21,7 @@ const editorInsert = fs.readFileSync(path.join(root, 'workspace', 'editor-insert
 const f9Insert = fs.readFileSync(path.join(root, 'workspace', 'f9-insert.js'), 'utf8');
 const hitInsert = fs.readFileSync(path.join(root, 'workspace', 'hit-insert.js'), 'utf8');
 const editorInput = fs.readFileSync(path.join(root, 'workspace', 'editor-input.js'), 'utf8');
+const editorActions = fs.readFileSync(path.join(root, 'workspace', 'editor-actions.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -33,8 +34,8 @@ const preload = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
 
 assert.ok(app.includes('function insertHit('), 'hit insertion wired');
 assert.ok(hitInsert.includes('const h = selectHits()[Number(index)]')
-  && app.includes('const visible = visibleHits()[Number(e.key) - 1]')
-  && app.includes('insertHit(visible ? selectHits().indexOf(visible) : -1)'),
+  && editorActions.includes('const visible = deps.visibleHits()[Number(event.key) - 1]')
+  && editorActions.includes('deps.insertHit(visible ? deps.selectHits().indexOf(visible) : -1)'),
   'double-click and filtered shortcut insertion resolve the same global hit index');
 assert.ok(css.includes('.overlay:not([hidden]) > .overlay-card')
   && css.includes('animation: none !important;')
@@ -97,7 +98,7 @@ assert.ok(app.includes('function f3PairInfo(') && app.includes('function f3PairI
 }
 assert.ok(!html.includes('concordanceExact') && !app.includes('concordanceState.exact')
   && !html.includes('Ctrl+Shift+K') && !app.includes('Ctrl+Shift+K')
-  && app.includes('openConcordance("")'),
+  && editorActions.includes('deps.openConcordance("")'),
   'exact concordance and its shortcut copy are removed');
 assert.ok(app.includes('function selectedTokensFromRoot')
   && app.includes('function mapFragmentTokensToSource')
@@ -817,8 +818,12 @@ assert.ok(css.includes('.similar-section') && css.includes('.similar-diff-remove
   'similar-sentence candidates/diff are styled');
 assert.ok(html.includes('id="editorActions"') && html.includes('data-act="next-tag"')
   && html.includes('data-act="term"') && app.includes('function initEditorActions')
-  && app.includes('editorActionTooltip'),
+  && app.includes('getEditorActionController') && editorActions.includes('editorActionTooltip'),
   'editor action toolbar exposes actions with shortcut tooltips including F9');
+assert.ok(app.includes('window.SerapiEditorActions.create') === false
+  && app.includes('getEditorActionController') && editorActions.includes('function handleKeydown(')
+  && editorActions.includes('function runAction('),
+  'editor action dispatch is extracted into editor-actions.js with a thin app wrapper');
 assert.ok(html.includes('id="uiFontSize"') && app.includes('ui_font_size')
   && app.includes('ui-font-comfortable') && css.includes('body.ui-font-comfortable'),
   'comfortable interface font size is a persisted UI-only setting');

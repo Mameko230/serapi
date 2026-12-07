@@ -6240,70 +6240,8 @@ async function rejectCurrentSegment() {
 }
 
 function initEditorActions() {
-  const group = document.querySelector("#editorActions");
-  if (!group || group.dataset.bound) return;
-  group.dataset.bound = "1";
-  const tip = document.createElement("div");
-  tip.className = "action-tooltip";
-  tip.id = "editorActionTooltip";
-  tip.hidden = true;
-  document.body.appendChild(tip);
-  let tipTimer = 0;
-  let tipButton = null;
-  const hideTip = () => {
-    clearTimeout(tipTimer);
-    tip.hidden = true;
-    tipButton = null;
-  };
-  const placeTip = (button) => {
-    const rect = button.getBoundingClientRect();
-    tip.hidden = false;
-    const box = tip.getBoundingClientRect();
-    let left = rect.right - box.width;
-    left = Math.max(8, Math.min(window.innerWidth - box.width - 8, left));
-    let top = rect.bottom + 8;
-    if (top + box.height > window.innerHeight - 8) top = rect.top - box.height - 8;
-    tip.style.left = `${Math.round(left)}px`;
-    tip.style.top = `${Math.round(Math.max(8, top))}px`;
-  };
-  const showTip = (button) => {
-    if (!button || !button.dataset.label) return;
-    const keys = String(button.dataset.keys || "").split("|").filter(Boolean);
-    tip.innerHTML = `<b>${esc(button.dataset.label)}</b>`
-      + (keys.length ? `<span class="tip-keys">按 ${keys.map((key) => `<kbd>${esc(key)}</kbd>`).join("")}</span>` : "");
-    tipButton = button;
-    placeTip(button);
-  };
-  const scheduleTip = (button) => {
-    clearTimeout(tipTimer);
-    if (tipButton === button && !tip.hidden) return;
-    tipTimer = setTimeout(() => showTip(button), 350);
-  };
-  group.querySelectorAll(".editor-action").forEach((button) => {
-    button.addEventListener("pointerenter", () => scheduleTip(button));
-    button.addEventListener("pointerleave", hideTip);
-    button.addEventListener("focus", () => scheduleTip(button));
-    button.addEventListener("blur", hideTip);
-  });
-  group.addEventListener("mousedown", (event) => {
-    // Keep the editor selection/caret in place while clicking a toolbar action.
-    if (event.target.closest(".editor-action")) event.preventDefault();
-  });
-  group.addEventListener("click", (event) => {
-    const button = event.target.closest(".editor-action");
-    if (!button) return;
-    hideTip();
-    const action = button.dataset.act;
-    if (action === "confirm") saveCurrentSegment(true);
-    else if (action === "save") saveCurrentSegment(false);
-    else if (action === "copy-source") copySourceToTarget();
-    else if (action === "term") openTermEditor();
-    else if (action === "quick-term") quickAddTerm();
-    else if (action === "next-tag") insertNextTag();
-  });
-  document.addEventListener("keydown", (event) => { if (event.key === "Escape") hideTip(); });
-  window.addEventListener("scroll", hideTip, true);
-  window.addEventListener("resize", hideTip);
+  const controller = getEditorActionController();
+  if (controller) controller.initToolbar();
 }
 
 function copySourceToTarget() {
@@ -12699,100 +12637,45 @@ async function initWelcome(forceShow) {
   return config;
 }
 
-document.addEventListener("keydown", (e) => {
-  if (PERF_ON && e.isComposing) {
-    perfAdd("keydownComposing", 0, { enter: e.key === "Enter" });
-  }
-  if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey
-      && e.target && e.target.closest && e.target.closest("#codePane .target-text")) {
-    e.preventDefault();
-    if (selectionCoversAllTargets()) {
-      clearAllTargetText();
-      return;
-    }
-    insertTargetLineBreak(e.target.closest("#codePane .target-text"));
-    return;
-  }
-  if (e.key === "Backspace" && !e.ctrlKey && !e.metaKey
-      && targetElementOf(e.target) && selectionCoversAllTargets()) {
-    e.preventDefault();
-    clearAllTargetText();
-    return;
-  }
-  const ctrlSelectAll = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a"
-    && targetElementOf(e.target);
-  if (ctrlSelectAll) {
-    e.preventDefault();
-    selectAllTargetText();
-    return;
-  }
-  if (e.key === "Enter" && e.shiftKey && !e.ctrlKey && !e.metaKey) {
-    if (!e.target || !e.target.closest || !e.target.closest("#codePane")) return;
-    e.preventDefault();
-    rejectCurrentSegment();
-    return;
-  }
-  if (e.key === "F9") {
-    e.preventDefault();
-    insertNextTag();
-    return;
-  }
-  const ctrl = e.ctrlKey || e.metaKey;
-  if (!ctrl) return;
-  const targetTag = String((e.target && e.target.tagName) || "").toLowerCase();
-  if (targetTag === "input" || targetTag === "textarea" || targetTag === "select") return;
-  if (e.key.toLowerCase() === "h") {
-    e.preventDefault();
-    openFindReplace();
-    return;
-  }
-  if (e.key.toLowerCase() === "e") {
-    e.preventDefault();
-    openTermEditor();
-    return;
-  }
-  if (e.key.toLowerCase() === "q") {
-    e.preventDefault();
-    quickAddTerm();
-    return;
-  }
-  if (e.key.toLowerCase() === "f" && e.shiftKey) {
-    e.preventDefault();
-    toggleFilterBar();
-    return;
-  }
-  if (e.key.toLowerCase() === "k" && !e.shiftKey) {
-    e.preventDefault();
-    openConcordance("");
-    return;
-  }
-  if (e.key.toLowerCase() === "d") {
-    e.preventDefault();
-    openAssetCapture();
-    return;
-  }
-  if (e.key.toLowerCase() === "g") {
-    e.preventDefault();
-    openJumpDialog();
-    return;
-  }
-  if (/^[1-9]$/.test(e.key)) {
-    e.preventDefault();
-    const visible = visibleHits()[Number(e.key) - 1];
-    insertHit(visible ? selectHits().indexOf(visible) : -1);
-    return;
-  }
-  if (e.key.toLowerCase() === "r") {
-    e.preventDefault();
-    refreshWorkspaceFromEngine();
-  } else if (e.key.toLowerCase() === "s") {
-    e.preventDefault();
-    if (e.shiftKey) copySourceToTarget();
-    else saveCurrentSegment(false);
-  } else if (e.key === "Enter") {
-    e.preventDefault();
-    saveCurrentSegment(true);
-  }
+let editorActionController = null;
+
+function getEditorActionController() {
+  if (editorActionController) return editorActionController;
+  const factory = window.SerapiEditorActions;
+  if (!factory || typeof factory.create !== "function") return null;
+  editorActionController = factory.create({
+    document,
+    window,
+    esc,
+    perfAdd,
+    perfOn: PERF_ON,
+    selectionCoversAllTargets,
+    targetElementOf,
+    selectAllTargetText,
+    clearAllTargetText,
+    insertTargetLineBreak,
+    saveCurrentSegment,
+    copySourceToTarget,
+    rejectCurrentSegment,
+    insertNextTag,
+    openTermEditor,
+    quickAddTerm,
+    openFindReplace,
+    toggleFilterBar,
+    openConcordance,
+    openAssetCapture,
+    openJumpDialog,
+    visibleHits,
+    selectHits,
+    insertHit,
+    refreshWorkspaceFromEngine,
+  });
+  return editorActionController;
+}
+
+document.addEventListener("keydown", (event) => {
+  const controller = getEditorActionController();
+  if (controller) controller.handleKeydown(event);
 });
 
 if (location.hash === "#dark") document.body.classList.add("dark");
