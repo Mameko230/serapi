@@ -9,6 +9,8 @@ const html = fs.readFileSync(path.join(root, 'workspace', 'index.html'), 'utf8')
 const css = fs.readFileSync(path.join(root, 'workspace', 'styles.css'), 'utf8');
 const tagProfile = fs.readFileSync(path.join(root, 'workspace', 'tag-profile.js'), 'utf8');
 const editorDom = fs.readFileSync(path.join(root, 'workspace', 'editor-dom-core.js'), 'utf8');
+const hitsView = fs.readFileSync(path.join(root, 'workspace', 'hits-view.js'), 'utf8');
+const hitsCore = fs.readFileSync(path.join(root, 'workspace', 'hits-core.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -290,7 +292,7 @@ assert.ok(allow.methods.includes('refreshRowCacheByRow'), 'status refresh can by
 assert.ok(app.includes('已提交第') && app.includes('auto-advance')
   && !app.includes('}, 1100);'),
   'Ctrl+Enter confirm advances immediately without the old 1100ms delay');
-assert.ok(app.includes('hit-filter-count'), 'TM/TB/AR filter counts rendered');
+assert.ok(hitsView.includes('hit-filter-count'), 'TM/TB/AR filter counts rendered');
 assert.ok(html.includes('filterInfo'), 'filter bar has a full-document filter status slot');
 
 // 状态分类过滤（2.0.5）：恰好五个分类，旧的关注/审校/完成移除；
@@ -417,7 +419,7 @@ assert.ok(app.includes('function caretVisualLineInfo') && app.includes('visual.l
 assert.ok(app.includes('function ensureSegmentVisible') && app.includes('segListUserScrollAt')
   && app.includes('revealSegmentInList') && app.includes('rect.height * 0.52'),
   'selection/jump keeps the active row visible and space markers center in the text line');
-assert.ok(app.includes('tbName') && app.includes('hit-tb') && app.includes('detail-tb'),
+assert.ok(hitsView.includes('hit-tb') && app.includes('detail-tb'),
   'TB hits show their termbase name in the list and detail');
 assert.ok(app.includes('首次使用 Ctrl+Q') && app.includes('if (!memory || !memory.guid)')
   && app.includes('term-pick-tb'),
@@ -582,7 +584,7 @@ assert.ok(app.includes('languageName(srcLang)') && app.includes('col-label.sourc
 assert.ok(app.includes('Plain selection/auto-advance must never focus') && app.includes('detail = await readDetail();'), 'selecting/auto-advancing reads rows before any Engine activation');
 assert.ok(app.includes('const rows = Array.from(document.querySelectorAll("#codePane .code-row"))') && app.includes('moveTargetCaret'), 'Arrow keys move between paired code rows');
 assert.ok(html.includes('id="tmCompare"') && html.includes('id="tmCompareRestore"')
-  && app.includes('function tmHitSameDocument') && app.includes('data-hit-jump')
+  && app.includes('function tmHitSameDocument') && hitsView.includes('data-hit-jump')
   && app.includes('function restoreTmCompare') && html.includes('TM 跳转对比'),
   'same-document TM hits expose a jump action and a restorable compare pane');
 assert.ok(app.includes('candidate.classList.contains("source-only")')
@@ -611,8 +613,8 @@ assert.ok(app.includes('function isSpaceChar') && app.includes('function punctRe
 assert.ok(app.includes('requestAnimationFrame(syncTargetEditorLayout)')
   && app.includes('window.addEventListener("resize"'),
   'target overlay re-measures after resize/fullscreen');
-assert.ok(app.includes('function hitIdentity') && app.includes('restoreSelectedHit(preserveSelectedKey)')
-  && app.includes('function updateHitRows') && app.includes('lastHitsRenderSignature'),
+assert.ok(hitsCore.includes('function hitIdentity') && app.includes('restoreSelectedHit(preserveSelectedKey)')
+  && hitsView.includes('function updateRows') && hitsView.includes('lastSignature'),
   'TM hits preserve selection and reconcile rows without full repaint');
 assert.ok(app.includes('TM target symbols may omit')
   && app.includes('!usedSource.has(candidate)'),
@@ -689,7 +691,7 @@ assert.ok(app.includes('SerapiRuns.toLines'), 'the editor converts list-row flat
 assert.ok(tagProfile.includes('resolveProfile') && tagProfile.includes('projectKeyFromUrl'), 'tag profile exposes layered resolution and project keys');
 assert.ok(app.includes('function insertTargetLineBreak'), 'Enter inserts a visual/token line break in the target editor');
 assert.ok(app.includes('hitsCache'), 'TM/TB hits are reused briefly instead of refetched on every focus');
-assert.ok(app.includes('hitsLoading') && app.includes('正在读取记忆与术语'), 'TM/TB pane shows a loading state instead of the empty message');
+assert.ok(app.includes('hitsLoading') && hitsView.includes('正在读取记忆与术语'), 'TM/TB pane shows a loading state instead of the empty message');
 assert.ok(app.includes('hitsLoadingKey'), 'an in-flight TM/TB request is not restarted by the 3s workspace refresh');
 assert.ok(app.includes('Start the slow TM/TB request alongside'), 'TM/TB starts in parallel with segment detail work');
 assert.ok(app.includes('const previousTop = listEl ? listEl.scrollTop')
@@ -819,8 +821,8 @@ assert.ok(app.includes('HIT_DETAIL_EXPANDED_KEY') && app.includes('localStorage.
 assert.ok(app.includes('target.closest(".source-text, .target-text, #editorActions")')
   && !app.includes('if (!selection || selection.isCollapsed) clearPaneSelections();'),
   'toolbar and pane clicks preserve both source and target selections');
-assert.ok(app.includes('hit-tb-inline') && app.includes('hit-tag-inline')
-  && app.includes('hit-line') && !app.includes('${tbLine}${hitTagBadge(h)}')
+assert.ok(hitsView.includes('hit-tb-inline') && hitsView.includes('hit-tag-inline')
+  && hitsView.includes('hit-line') && !app.includes('${tbLine}${hitTagBadge(h)}')
   && css.includes('.hit {') && css.includes('padding: 5px 6px;'),
   'hit list uses compact two-line rows and omits newline badges');
 assert.ok(app.includes('function detailBodyHtml') && app.includes('function hitSourcePreview')

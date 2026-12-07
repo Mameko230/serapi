@@ -47,6 +47,7 @@
 | 待发版 | refactor | bridge manifest 全量依赖/顺序校验 | 待提交 | lead | E221 |
 | 待发版 | refactor | hits-core 抽取（hit identity/stats） | 待提交 | lead | E222 |
 | 待发版 | docs | ADR-0005 bridge bundle 方案 | 待提交 | lead | E224 |
+| 待发版 | refactor | hits-view 行渲染/协调抽取 | 待提交 | lead | E225 |
 
 ## 详细记录
 
@@ -207,6 +208,12 @@
 - 改了什么：把 `visibleHits`、`hitIdentity`、`hitDomKey`、`hitTagStats`、`hitTokenLabel` 抽到 `electron/workspace/hits-core.js`；app 保留 wrapper；workspace module graph 18 scripts。
 - 影响：hits 排序/identity/Tag 统计可独立测试；app.js 14,342 → 14,303 行。
 - 守卫：`tests/test_hits_core.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
+
+### refactor: hits-view 抽取（待提交）
+
+- 改了什么：把 hit 行渲染/增量协调 `bindHitRow/updateRows/renderHits` 抽到 `electron/workspace/hits-view.js`，通过注入 store/selectors/insertHit/toast 工作；app 只保留 wrapper。
+- 影响：hits DOM 渲染与命中模型分离；app.js 14,303 → 14,143 行；workspace graph 19 scripts。
+- 守卫：`tests/test_hits_view.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
 ### docs: ADR-0005 bridge bundle 方案（待提交）
 
 - 改了什么：新增 `docs/adr/0005-bridge-bundling.md`（proposed），记录 bridge 从 38 脚本 → 单 IIFE bundle → ESM 的三阶段、构建/测试/回滚边界。

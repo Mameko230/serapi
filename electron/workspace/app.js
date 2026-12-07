@@ -994,7 +994,7 @@ function applySnapshot(snapshot) {
   state.currentLine = Math.max(0, Number(snapshot.currentLine) || 0);
   state.selectedHit = 0;
   state.selectedHitKey = "";
-  lastHitsRenderSignature = "";
+  resetHitsRenderSignature();
   renderNativeProgress();
   document.querySelector("#contextPanel").hidden = contextLines.length === 0;
   const dictionary = snapshot.dictionary || null;
@@ -4504,194 +4504,34 @@ function hitsRenderSignature(rows) {
   ].join("\u0001");
 }
 
-let lastHitsRenderSignature = "";
+const hitsView = window.SerapiHitsView.create({
+  document: window.document,
+  $,
+  state,
+  selectHits,
+  visibleHits,
+  visibleHitRows,
+  hitsRenderSignature,
+  hitTagStats,
+  hitDomKey,
+  termBaseDisplayName,
+  tmHitSameDocument,
+  esc,
+  selectHit,
+  insertHit,
+  jumpToTmHit,
+  renderHitDetail,
+  bindHitsEmptyActions: () => bindHitsEmptyActions(),
+  scheduleTermHighlights: () => scheduleTermHighlights(),
+  requestTermBaseNames: () => requestTermBaseNames(),
+  isLoading: () => hitsLoading,
+  getError: () => hitsError,
+});
 
-function bindHitRow(el) {
-  if (!el || el.dataset.bound === "1") return;
-  el.dataset.bound = "1";
-  const choose = () => selectHit(Number(el.dataset.index));
-  el.addEventListener("click", choose);
-  el.addEventListener("dblclick", (e) => { e.preventDefault(); insertHit(Number(el.dataset.index)); });
-  el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(); } });
-}
-
-function updateHitRows(rows) {
-  const hitList = $("#hitList");
-  if (!hitList) return;
-  const existing = new Map();
-  for (const el of Array.from(hitList.querySelectorAll(".hit"))) {
-    const key = el.dataset.hitKey || "";
-    if (!key || existing.has(key)) el.remove();
-    else existing.set(key, el);
-  }
-  let previous = null;
-  const seen = new Set();
-  rows.forEach(({ hit, index }, position) => {
-    const typeClass = `hit-type-${String(hit.type || "").toLowerCase()}`;
-    const rateText = hit.type === "TM" ? String(hit.rate || "TM") : hit.type;
-    const tbLabel = hit.type === "TB" ? termBaseDisplayName(hit) : "";
-    const stats = hitTagStats(hit);
-    const inlineTag = stats.tags ? `<span class="hit-tag-inline" title="该命中带 Tag">Tag ×${stats.tags}</span>` : "";
-    const jump = tmHitSameDocument(hit)
-      ? `<button class="hit-jump" type="button" data-hit-jump="${index}" title="跳到同一文档中的对应段">跳转</button>` : "";
-    const key = hitDomKey(hit);
-    let el = existing.get(key);
-    if (!seen.has(key) && el) {
-      seen.add(key);
-      el.className = `hit ${typeClass} ${index === state.selectedHit ? "selected" : ""}`;
-      el.dataset.index = String(index);
-      el.dataset.hitKey = key;
-      el.title = `Ctrl+${position + 1} 插入`;
-      const no = el.querySelector(".hit-no");
-      const rate = el.querySelector(".hit-rate");
-      const src = el.querySelector(".hit-src");
-      const tgt = el.querySelector(".hit-tgt");
-      if (no) no.textContent = String(position + 1);
-      if (rate) {
-        rate.textContent = rateText;
-        rate.className = `hit-rate ${hit.type === "TB" ? "tb" : (hit.type === "AR" ? "ar" : "")}`;
-      }
-      if (src) src.textContent = String(hit.src || "");
-      if (tgt) tgt.textContent = String(hit.tgt || "");
-      const oldTag = el.querySelector(".hit-tag-inline");
-      if (stats.tags && !oldTag) {
-        const badge = document.createElement("span");
-        badge.className = "hit-tag-inline";
-        badge.title = "该命中带 Tag";
-        badge.textContent = `Tag ×${stats.tags}`;
-        tgt?.after(badge);
-      } else if (!stats.tags && oldTag) oldTag.remove();
-      const oldJump = el.querySelector("[data-hit-jump]");
-      if (jump && !oldJump) {
-        const btn = document.createElement("button");
-        btn.className = "hit-jump";
-        btn.type = "button";
-        btn.dataset.hitJump = String(index);
-        btn.title = "跳到同一文档中的对应段";
-        btn.textContent = "跳转";
-        btn.addEventListener("click", (event) => {
-          event.stopPropagation();
-          const next = hits[Number(btn.dataset.hitJump)];
-          if (next) jumpToTmHit(next);
-        });
-        tgt?.after(btn);
-      } else if (!jump && oldJump) oldJump.remove();
-    } else {
-      const holder = document.createElement("div");
-      holder.innerHTML = `<div class="hit ${typeClass} ${index === state.selectedHit ? "selected" : ""}" data-index="${index}" data-hit-key="${key}" tabindex="0" title="Ctrl+${position + 1} 插入">
-        <div class="hit-no">${position + 1}</div>
-        <div class="hit-rate ${hit.type === "TB" ? "tb" : (hit.type === "AR" ? "ar" : "")}">${rateText}</div>
-        <div class="hit-text">
-          <div class="hit-line"><div class="hit-src">${esc(hit.src)}</div>${tbLabel ? `<span class="hit-tb-inline">· ${esc(tbLabel)}</span>` : ""}</div>
-          <div class="hit-line"><div class="hit-tgt">${esc(hit.tgt)}</div>${inlineTag}${jump}</div>
-        </div></div>`;
-      el = holder.firstElementChild;
-      seen.add(key);
-    }
-    bindHitRow(el);
-    el.querySelectorAll("[data-hit-jump]").forEach((btn) => {
-      if (btn.dataset.bound === "1") return;
-      btn.dataset.bound = "1";
-      btn.addEventListener("click", (event) => {
-        event.stopPropagation();
-        const next = hits[Number(btn.dataset.hitJump)];
-        if (next) jumpToTmHit(next);
-      });
-    });
-    if (previous) {
-      if (previous.nextElementSibling !== el) previous.after(el);
-    } else if (hitList.firstElementChild !== el) {
-      hitList.prepend(el);
-    }
-    previous = el;
-  });
-  while (previous && previous.nextElementSibling) previous.nextElementSibling.remove();
-  if (!rows.length) hitList.innerHTML = "";
-}
-
-function renderHits() {
-  const hits = selectHits();
-  const list = visibleHits();
-  $("#hitCount").textContent = list.length;
-  const counts = {
-    all: hits.length,
-    TM: hits.filter((h) => h.type === "TM").length,
-    TB: hits.filter((h) => h.type === "TB").length,
-    AR: hits.filter((h) => h.type === "AR").length,
-  };
-  $$("#hitFilters .mini-filter").forEach((btn) => {
-    const type = btn.dataset.type;
-    const label = type === "all" ? "全部" : type;
-    btn.innerHTML = `${label}<span class="hit-filter-count">${counts[type] || 0}</span>`;
-  });
-  const hitList = $("#hitList");
-  if (!list.length && hitsLoading) {
-    hitList.innerHTML = '<div class="rail-empty">正在读取记忆与术语…</div>';
-    renderHitDetail();
-    return;
-  }
-  if (!list.length && hitsError) {
-    hitList.innerHTML = `<div class="empty-state compact">
-      <svg viewBox="0 0 24 24"><path d="M12 3 3 20h18z"/><path d="M12 9v5M12 17h.01"/></svg>
-      <b>记忆与术语读取失败</b><span>${esc(hitsError)}</span>
-      <div class="empty-actions"><button class="primary-btn" type="button" data-hits-retry>重试</button><button class="text-btn" type="button" data-hits-open>打开 memoQ</button></div></div>`;
-    bindHitsEmptyActions();
-    renderHitDetail();
-    return;
-  }
-  const inlineError = hitsError && hits.length
-    ? `<div class="hits-error-inline">刷新失败：${esc(hitsError)} <button class="text-btn" type="button" data-hits-retry>重试</button></div>`
-    : "";
-  const empty = hits.length
-    ? `<div class="empty-state compact"><b>当前筛选没有命中</b><span>当前段有 ${hits.length} 条命中，但都不属于这个类型。</span><div class="empty-actions"><button class="ghost-btn" type="button" data-hits-clear-filter>查看全部</button></div></div>`
-    : `<div class="empty-state compact"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg><b>当前段没有记忆或术语命中</b><span>可以继续翻译，或打开 memoQ 选择其他段。</span><div class="empty-actions"><button class="ghost-btn" type="button" data-hits-open>打开 memoQ</button></div></div>`;
-  const rows = visibleHitRows();
-  const signature = hitsRenderSignature(rows);
-  if (!inlineError && rows.length && signature === lastHitsRenderSignature
-      && hitList.querySelector(".hit")) {
-    // Data and selection are unchanged. Do not replace otherwise identical
-    // rows every auto-refresh; this was the source of the periodic flash.
-    return;
-  }
-  lastHitsRenderSignature = signature;
-  if (!inlineError && rows.length) {
-    updateHitRows(rows);
-  } else {
-    hitList.innerHTML = inlineError + (rows.length ? rows.map(({ hit: h, index: idx }, i) => {
-      const typeClass = `hit-type-${String(h.type || "").toLowerCase()}`;
-      const rateText = h.type === "TM" ? String(h.rate || "TM") : h.type;
-      const tbLabel = h.type === "TB" ? termBaseDisplayName(h) : "";
-      const tags = hitTagStats(h);
-      const inlineTag = tags.tags ? `<span class="hit-tag-inline" title="该命中带 Tag">Tag ×${tags.tags}</span>` : "";
-      const jump = tmHitSameDocument(h)
-        ? `<button class="hit-jump" type="button" data-hit-jump="${idx}" title="跳到同一文档中的对应段">跳转</button>` : "";
-      return `<div class="hit ${typeClass} ${idx === state.selectedHit ? "selected" : ""}" data-index="${idx}" data-hit-key="${hitDomKey(h)}" tabindex="0" title="Ctrl+${i + 1} 插入">
-        <div class="hit-no">${i + 1}</div>
-        <div class="hit-rate ${h.type === "TB" ? "tb" : (h.type === "AR" ? "ar" : "")}">${rateText}</div>
-        <div class="hit-text">
-          <div class="hit-line"><div class="hit-src">${esc(h.src)}</div>${tbLabel ? `<span class="hit-tb-inline">· ${esc(tbLabel)}</span>` : ""}</div>
-          <div class="hit-line"><div class="hit-tgt">${esc(h.tgt)}</div>${inlineTag}${jump}</div>
-        </div></div>`;
-    }).join("") : empty);
-    $$("#hitList .hit").forEach(bindHitRow);
-    $$("#hitList [data-hit-jump]").forEach((btn) => {
-      if (btn.dataset.bound === "1") return;
-      btn.dataset.bound = "1";
-      btn.addEventListener("click", (event) => {
-        event.stopPropagation();
-        const hit = hits[Number(btn.dataset.hitJump)];
-        if (hit) jumpToTmHit(hit);
-      });
-    });
-  }
-  bindHitsEmptyActions();
-  renderHitDetail();
-  // Hits carry the TB terms used by the editor highlight pass. Schedule a
-  // coalesced pass here (shared with renderEditor's timer), but never do an
-  // immediate second scan from ambient work.
-  scheduleTermHighlights();
-  requestTermBaseNames();
-}
+function bindHitRow(el) { return hitsView.bindHitRow(el); }
+function updateHitRows(rows) { return hitsView.updateRows(rows); }
+function renderHits() { return hitsView.renderHits(); }
+function resetHitsRenderSignature() { return hitsView.reset(); }
 
 function bindHitsEmptyActions() {
   document.querySelector("[data-hits-retry]")?.addEventListener("click", () => {
@@ -9794,7 +9634,7 @@ function selectSegment(no, source) {
   hitsLoading = true;
   state.selectedHit = 0;
   state.selectedHitKey = "";
-  lastHitsRenderSignature = "";
+  resetHitsRenderSignature();
   const chosen = segments[idx];
   if (chosen) {
     if (source === "auto-advance") chosen._focusOnRender = true;
