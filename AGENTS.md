@@ -1,44 +1,76 @@
 # AGENTS.md
 
-本仓库的开发 agent 必须遵守 [docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md)。
+所有 agent 必须遵守 `ARCHITECTURE.md`、`CONTEXT_STATE.md` 和 [docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md)。
+
+## 任务开始
+
+先读：
+
+```text
+ARCHITECTURE.md
+CONTEXT_STATE.md
+AGENTS.md
+docs/adr/README.md + 相关 ADR
+docs/MUST_DO.md / docs/P0_GUARD_INDEX.md（涉及 P0 时）
+docs/UNRELEASED.md
+```
+
+不要整篇加载 `HANDOFF.md`，不要全仓重读。
+
+## 先分级，再动手
+
+- **A 类**：单模块局部改动，不新增跨层依赖，不碰公共模型/IPC/存储/写回语义。  
+  直接做；结尾短 note：改动文件、触碰边界、P0、风险、测试。
+- **B 类**：跨模块或新增依赖，但不违反红线。  
+  先给 2 个方案，默认推荐改动最小者；说明依赖方向和回滚方式。
+- **C 类**：触碰 P0、canonical 模型、IPC、存储迁移、自动更新/外发数据、移除兼容层。  
+  禁止直接改；先写 `docs/adr/NNNN-*.md`（proposed），等批准后再实现。
+
+每次回答必须明确：**本次属于 A/B/C 哪一类**。
 
 ## 不可违反的规则
 
-1. 每次提交前跑全量离线测试；新增打包资源必须通过 `tests/test_packaging.py`。
-2. 行为保持的重构与新功能/API 接线分开提交。
-3. 接 memoQ 接口先查 `tests/fixtures/api/`；没有夹具时在代码/PR 标注 `待真机验证` 并补 `docs/SMOKE.md`。合成夹具必须标注 `synthetic: true`。
-4. 每个新功能/真机 bug 必须留下守卫：离线回归测试或 `docs/SMOKE.md` 冒烟步骤，并登记 `docs/BUGS.md` 与 `docs/FEATURE_GUARD_INDEX.md`。
-5. **Windows Release**：`v*` tag 只触发 Windows workflow，Release 直接发布为正式 release 并标记 latest；**Windows 包必须构建**。本轮 **macOS 包不打**，也不跑 macOS workflow/runner；macOS 贡献者暂停，恢复时另评审。全量 N1–N29 可在 release notes 明列未覆盖项后补跑；minor/major 仍要求完整冒烟。细则见 [docs/RELEASE_WINDOWS_PRERELEASE.md](docs/RELEASE_WINDOWS_PRERELEASE.md)。
-6. 真实 URL、项目/文档 GUID、项目名、账号、正文、注释一律脱敏；禁止进入提交、日志、截图或 fixture。
-7. 交付说明必须写明：改了什么、守卫在哪、待真机验证清单。
-8. **字体默认不写死**：UI 字体族/字号/字重默认使用 token（`--font-ui`/`--font-brand`/`--font-mono` 与 UI 字号 token）；编辑器使用 `--font-src`/`--font-tgt`。只有字号与固定行高、控件高度或画布尺寸强绑定时，才允许在组件内显式写局部值，并注明原因。禁止写死字体族（品牌/等宽专用 token 除外）。
-9. **TM/TB 修改后必须最新**：术语新增、编辑、删除或快捷添加后，必须同时失效前端 hits cache 与 Engine raw hits cache（`invalidateHits`），并在用户切换段或插入前强制重读；禁止显示或插入旧命中。
-10. **未发版必须留痕**：每个合入 `main` 的功能/修复/行为变更，必须在同一个 PR 更新 [docs/UNRELEASED.md](docs/UNRELEASED.md)；`CHANGELOG.md` 与 `docs/RELEASE_$ver.md` 只在发版时由 release manager 从该账本整理。未写条目的 PR 不算完成。
+1. 提交前跑 `python scripts/check_arch.py`、`python tests/run_all.py --full`、`cd electron && npm test`。
+2. 行为保持重构与功能/API 接线分开提交；不要用重构掩盖行为变化。
+3. 接 memoQ 接口先查 `tests/fixtures/api/`；没有夹具时在代码/PR 标注“待真机验证”并补 `docs/SMOKE.md`；合成夹具标 `synthetic: true`。
+4. 每个新功能/真机 bug 必须留守卫：离线回归测试或 `docs/SMOKE.md` 编号，并登记 `docs/BUGS.md` 与 `docs/FEATURE_GUARD_INDEX.md`。
+5. Windows Release：`v*` 只触发 Windows workflow；Windows 包必须构建；本轮不打 macOS 包、不跑 macOS runner。细则见 `docs/RELEASE_WINDOWS_PRERELEASE.md`。
+6. 真实 URL、项目/文档 GUID、项目名、账号、正文、注释一律脱敏；不得进入提交、日志、截图或 fixture。
+7. 交付说明写：改了什么、守卫在哪、待真机验证清单。
+8. 字体默认不写死：UI 用 `--font-ui`/`--font-brand`/`--font-mono` 与字号 token；编辑器用 `--font-src`/`--font-tgt`。只有尺寸强绑定时才允许局部显式值并注明原因。
+9. TM/TB 修改后必须同时失效前端 hits cache 和 Engine raw hits cache（`invalidateHits`），切段或插入前强制重读。
+10. 未发版必须留痕：合入 `main` 的功能/修复/行为变更必须在同一个 PR 更新 `docs/UNRELEASED.md`；`CHANGELOG.md` 和 Release notes 只在发版时整理。
 
-## Session 开场
+## P0
 
-只读：`HANDOFF.md` 的索引节 + `docs/UNRELEASED.md`、`docs/LIMITATIONS.md`、`docs/SMOKE.md`、`docs/BUGS.md`。
-不要整篇加载 `HANDOFF.md`，不要全仓重读。
+涉及写回、确认、状态、换行 Tag、权限或隐私时，必须先对照：
 
+```text
+docs/MUST_DO.md
+docs/P0_GUARD_INDEX.md
+```
 
-## P0 功能不变量（强制约束）
+没有真机结果时只能写“已实现，待真机验证”，不得写“已修复”。P0 语义见 `ARCHITECTURE.md` 第 3 节。
 
-以下不是建议，是完成定义。任何改动涉及写回、确认、状态、换行 Tag、权限或隐私时，必须先对照 [docs/MUST_DO.md](docs/MUST_DO.md) 和 [docs/P0_GUARD_INDEX.md](docs/P0_GUARD_INDEX.md)。
+## 修改边界
 
-- **P0-01 不写错行**：保存/确认只能落到当前选中段对应的 rowId；不能回退到旧活动 view 或相邻行。
-- **P0-02 不假保存**：服务器未确认写入成功，不得显示“已保存/已确认”；写后必须能读回验证。
-- **P0-03 不丢译文**：切段、滚动、刷新、重启后，已保存内容不得回退。
-- **P0-04 确认不错行**：确认动作必须和写回使用同一 rowId。
-- **P0-05 不无意改状态**：没有真实编辑操作，不得把已确认段变成“已编辑”。
-- **P0-06 换行 Tag 不丢不多**：对齐原文的空目标行不得生成尾部换行 Tag。
-- **P0-07 不绕过权限**：只读、锁定、跟踪修改、WritePolicy 必须拒绝写入。
-- **P0-08 不泄露隐私**：真实 URL、项目/文档 GUID、项目名、账号、正文、注释不得进入提交、日志、截图或 fixture。
-- **P0-09 失败不破坏内容**：写回/确认失败必须保留当前本地编辑。
+- 新文件原则上 ≤ 600 行；现有超限文件只降不升，硬上限见 `tests/test_architecture_limits.py`。
+- 不新增第二套 Tag、Segment、store 或状态模型。
+- 不绕过 `window.serapiHost` / `engine-api-allowlist.json`。
+- 不引入未在 ADR 中说明的跨层依赖。
+- 连续两次同类补丁必须评估模式化/ADR，不继续堆分支。
 
-### 实现要求
+## 交付格式
 
-1. 改动前指出受影响的 P0 编号；改动后增加或更新对应守卫。
-2. 能离线验证的写单元/契约/集成测试；不能离线验证的写进 `docs/SMOKE.md` 并登记 `docs/BUGS.md`。
-3. 涉及真实行为的改动，没有真机结果时只能写“已实现，待真机验证”，不得写“已修复”。
-4. 提交前必须跑 `tests/run_all.py --full` 和五个 Electron contracts。
-5. 发布前必须通过 `docs/RELEASE_CHECKLIST.md` 的 P0 门禁，并更新 `docs/P0_GUARD_INDEX.md` 状态。
+```text
+分类：A/B/C
+改动：...
+边界：触及/未触及 ...
+P0：...
+守卫：...
+测试：...
+待真机：...
+```
+
+token 纪律：A 类不展开架构；B 类最多两个方案；C 类才写 ADR。  
+不要为了“优化架构”而重构；先证明没有违反红线。

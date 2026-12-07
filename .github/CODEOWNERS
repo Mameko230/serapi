@@ -1,0 +1,15 @@
+# Serapi ownership. Keep the red-line directories under explicit review.
+* @Mameko230
+
+/ARCHITECTURE.md @Mameko230
+/CONTEXT_STATE.md @Mameko230
+/AGENTS.md @Mameko230
+/docs/adr/ @Mameko230
+/docs/MUST_DO.md @Mameko230
+/docs/P0_GUARD_INDEX.md @Mameko230
+/electron/workspace/ @Mameko230
+/bridge/ @Mameko230
+/electron/main.js @Mameko230
+/electron/preload.js @Mameko230
+/electron/sidecar.py @Mameko230
+/scripts/check_arch.py @Mameko230

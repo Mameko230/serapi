@@ -6,9 +6,13 @@
 
 ---
 
+> 架构红线见 `ARCHITECTURE.md`；状态快照见 `CONTEXT_STATE.md`；跨模块决策见 `docs/adr/`。
+> 任务先按 `AGENTS.md` 分为 A/B/C；B 类先给两个方案，C 类先写 ADR。
+
 ## 0. Session 开场（输入纪律）
 
 - [ ] 只读固定简报：交接文档 + `docs/UNRELEASED.md` + `docs/LIMITATIONS.md` + `docs/SMOKE.md` + `docs/BUGS.md`，按需展开，不全仓重读
+- [ ] 任务分类：A / B / C（C 类先写 ADR，等批准）
 - [ ] `HANDOFF.md` 当前为 2.2.1 主线，按索引取节；1.x/PyQt 历史在 `docs/archive/1.x-pyqt/`；代码在 `archive/1.x-pyqt` 分支/tag，不要从旧代码继续开发
 - [ ] 接收任务时只要三样：最小复现步骤、期望行为、实际行为（+相关日志片段，不要整份日志）
 

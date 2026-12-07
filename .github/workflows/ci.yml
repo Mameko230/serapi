@@ -58,6 +58,10 @@ jobs:
             throw 'Electron binary is missing after install.js'
           }
 
+      - name: Architecture guard
+        shell: pwsh
+        run: python scripts/check_arch.py
+
       - name: Offline regression (Python + bridge)
         shell: pwsh
         run: python tests/run_all.py --full

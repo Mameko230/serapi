@@ -1,5 +1,7 @@
 # 架构改造路线与状态
 
+> 架构红线见 `ARCHITECTURE.md`；当前事实快照见 `CONTEXT_STATE.md`；跨模块决策见 `docs/adr/`；统一门禁 `python scripts/check_arch.py`。
+
 > 只记录当前阶段和剩余项，不发版。详细变更见 `docs/UNRELEASED.md`。
 
 ## 已完成

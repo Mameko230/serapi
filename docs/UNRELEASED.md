@@ -42,6 +42,7 @@
 | 待发版 | refactor | sidecar config schema v2 | 待提交 | lead | E216 |
 | 待发版 | refactor | 只读 selector；测试/发布检查去重 | 待提交 | lead | E217 |
 | 待发版 | fix | 锁定行只读、Tag 复制、store 默认值、IME 标点 | 待提交 | lead | E218 |
+| 待发版 | chore | 架构宪法、ADR、CONTEXT_STATE、check-arch、CODEOWNERS | 待提交 | lead | E219 |
 
 ## 详细记录
 
@@ -177,6 +178,13 @@
 - 影响：锁定位与 memoQ 一致；Tag 可在编辑器内复制粘贴；TM/TB 不再因 store 默认值缺失显示读取失败；中文/英文标点输入不重复。
 - 守卫：`test_filter_runtime.js`（锁定行/编辑器、store selector）、`test_store_core.js`、workspace-contract（copy/paste/composition wiring）、SMOKE E218。
 - 真机：待用户按 E218 冒烟。
+
+### chore: 开发规范落地（待提交）
+
+- 改了什么：新增 `ARCHITECTURE.md`（红线/依赖方向/ADR 条件）、`CONTEXT_STATE.md`（短快照）、`docs/adr/0001-0004`（canonical Tag、store/gate、旧编辑器退役、持久化 schema）；`AGENTS.md` 增加 A/B/C 分级和交付格式；PR 模板增加分级/边界/依赖/ADR/check_arch；新增 `scripts/check_arch.py` 统一门禁和 `.github/CODEOWNERS`；CI 增加 Architecture guard。
+- 影响：B/C 类改动有明确升级路径；关键目录有 owner；架构约束不再只靠聊天记录；`test_architecture_limits.py` 增加 app/workspace-contract 只降不升上限。
+- 守卫：`tests/test_governance.py`、`tests/test_architecture_limits.py`、`scripts/check_arch.py`。
+- 备注：这是流程/治理改动，属于 B 类；未改运行时数据模型、IPC 或存储。
 
 ### fix: 慢网确认保持 pending（待提交）
 
