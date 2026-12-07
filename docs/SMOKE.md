@@ -42,7 +42,7 @@
 
 ## 历史冒烟
 
-E11–E103 已归档到 [docs/archive/SMOKE_E11_E103.md](archive/SMOKE_E11_E103.md)。
+旧版 E11–E83 已随旧版退役删除；E84 之后的历史条目见 [docs/archive/SMOKE_HISTORICAL.md](archive/SMOKE_HISTORICAL.md)。
 
 ## E218 锁定段 / Tag clipboard / F9 后标点（待真机）
 
