@@ -180,6 +180,7 @@
     "hits.js",
     "api_client.js",
     "page_info.js",
-    "page_api.js"
+    "page_api.js",
+    "tags_api.js"
   ]
 }

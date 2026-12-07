@@ -1,7 +1,5 @@
 /* 旧版 listTags 与编辑器字符串解析。 */
-(function () {
-  if (window.__mdTagsApi) return;
-  function create(deps) {
+export function create(deps) {
     function listTags(rowNo) {
       try {
         var seg = deps.readCurrent ? deps.readCurrent() : null;
@@ -52,5 +50,4 @@
 
     return { listTags, parseEditorString };
   }
-  window.__mdTagsApi = { create: create };
-})();
+window.__mdTagsApi = { create: create };
