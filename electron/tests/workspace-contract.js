@@ -16,6 +16,7 @@ const qaView = fs.readFileSync(path.join(root, 'workspace', 'qa-view.js'), 'utf8
 const qaFocus = fs.readFileSync(path.join(root, 'workspace', 'qa-focus.js'), 'utf8');
 const termEditor = fs.readFileSync(path.join(root, 'workspace', 'term-editor.js'), 'utf8');
 const termHighlight = fs.readFileSync(path.join(root, 'workspace', 'term-highlight.js'), 'utf8');
+const similarView = fs.readFileSync(path.join(root, 'workspace', 'similar-view.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -191,7 +192,7 @@ assert.ok(app.includes('function segTagsHtml('), 'segment list tag values wired'
 assert.ok(app.includes('function buildTargetTokensFromDom('), 'tag-preserving write path wired');
 assert.ok(app.includes('pendingRowStatus'), 'confirm status guard present');
 assert.ok(app.includes('function armConfirmWatchdog'), 'native autosave confirm watchdog armed');
-assert.ok(app.includes('window.SerapiPatterns'), 'high precision sentence patterns wired');
+assert.ok(similarView.includes('window.SerapiPatterns'), 'high precision sentence patterns wired');
 assert.ok(allow.methods.includes('scanRows'), 'full-document scan API is allowlisted');
 assert.ok(allow.methods.includes('prefetchHits'), 'adjacent TM/TB prefetch API is allowlisted');
 assert.ok(css.includes('#segList::-webkit-scrollbar'), 'segment list scrollbar matches project styling');
@@ -534,7 +535,7 @@ assert.ok(main.includes('If-None-Match') && main.includes('apiEtag')
   'GitHub API release checks use ETag/Last-Modified validators');
 assert.ok(main.includes('cacheFresh && !force') && main.includes('Do not let it suppress'),
   'the update cache is a network-failure fallback, not a release-delay cache');
-assert.ok(app.includes('if (drawer && drawer.hidden) return;'),
+assert.ok(similarView.includes('if (drawer && drawer.hidden) return;'),
   'closed similar drawer does not build pattern candidates during a jump');
 assert.ok(app.includes('rangeOverlapsTerm') && css.includes('text-decoration: underline solid')
   && css.includes('background-color: rgba(196, 124, 74, .10)')
@@ -805,7 +806,7 @@ assert.ok(app.includes('function selectAllTargetText') && app.includes('selectio
 assert.ok(app.includes('getData("text/plain")'),
   'external paste is forced to plain text');
 assert.ok(fs.existsSync(path.join(root, 'workspace', 'similar.js'))
-  && html.includes('similar.js') && app.includes('buildCandidates')
+  && html.includes('similar.js') && similarView.includes('buildCandidates')
   && app.includes('adoptSimilarCandidate'),
   'document-internal similar-sentence suggestions are wired into the rail');
 assert.ok(css.includes('.similar-section') && css.includes('.similar-diff-remove'),

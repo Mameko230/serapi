@@ -54,6 +54,7 @@
 | 待发版 | refactor | qa-focus 高亮/跳转抽取 | 待提交 | lead | E229 |
 | 待发版 | refactor | term-editor 对话框/事件抽取 | 待提交 | lead | E230 |
 | 待发版 | refactor | term-highlight 高亮引擎抽取 | 待提交 | lead | E231 |
+| 待发版 | refactor | similar-view 抽屉渲染抽取 | 待提交 | lead | E232 |
 
 ## 详细记录
 
@@ -256,6 +257,12 @@
 - 改了什么：TB 术语 CSS Custom Highlight 的 term 集合、range 索引、增量 root 更新、35ms 调度抽到 `electron/workspace/term-highlight.js`；app 只保留 wrapper。
 - 影响：app.js 13,685 → 13,501 行；workspace graph 24 scripts。
 - 守卫：`tests/test_term_highlight.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
+
+### refactor: similar-view 抽取（待提交）
+
+- 改了什么：相似句抽屉的 corpus 记忆、候选构建、diff 卡片/详情渲染与 120ms 调度抽到 `electron/workspace/similar-view.js`；app 只保留 wrapper 和采用动作。
+- 影响：app.js 13,501 → 13,402 行；workspace graph 25 scripts。
+- 守卫：`tests/test_similar_view.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
 ### docs: ADR-0005 bridge bundle 方案（待提交）
 
 - 改了什么：新增 `docs/adr/0005-bridge-bundling.md`（proposed），记录 bridge 从 38 脚本 → 单 IIFE bundle → ESM 的三阶段、构建/测试/回滚边界。
