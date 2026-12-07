@@ -31,7 +31,8 @@
         "term-highlight.js",
         "similar-view.js",
         "settings-view.js",
-        "confirm-dialog.js"
+        "confirm-dialog.js",
+        "editor-insert.js"
       ]
     },
     {
@@ -75,6 +76,7 @@
       "similar-view.js",
       "settings-view.js",
       "confirm-dialog.js",
+      "editor-insert.js",
       "tag-profile.js",
       "similar-patterns.js",
       "similar.js"
@@ -106,6 +108,9 @@
     "settings-view.js": [
       "store-core.js"
     ],
-    "confirm-dialog.js": []
+    "confirm-dialog.js": [],
+    "editor-insert.js": [
+      "store-core.js"
+    ]
   }
 }

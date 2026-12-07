@@ -57,6 +57,7 @@
 | 待发版 | refactor | similar-view 抽屉渲染抽取 | 待提交 | lead | E232 |
 | 待发版 | refactor | settings-view 配置回显抽取 | 待提交 | lead | E233 |
 | 待发版 | refactor | confirm-dialog 确认弹窗抽取 | 待提交 | lead | E234 |
+| 待发版 | refactor | editor-insert 纯文本插入抽取（P0） | 待提交 | lead | E235 |
 
 ## 详细记录
 
@@ -277,6 +278,13 @@
 - 改了什么：`appConfirm`/`finishConfirm` 的 pending resolver 与确认弹窗 DOM 写入抽到 `electron/workspace/confirm-dialog.js`；Escape 检查改 `hasPending()`。
 - 影响：app.js 13,363 → 13,345 行；workspace graph 27 scripts。
 - 守卫：`tests/test_confirm_dialog.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
+
+### refactor: editor-insert 抽取（待提交）
+
+- 改了什么：target 编辑器纯文本插入（saved caret/选区、草稿标记、状态提示）抽到 `electron/workspace/editor-insert.js`；app 只保留 wrapper。
+- 影响：app.js 13,345 → 13,316 行；workspace graph 28 scripts。
+- P0：锁定段拒绝、草稿标记、未保存提示语义保持不变。
+- 守卫：`tests/test_editor_insert.js`、`test_workspace_graph.py`、`test_filter_runtime.js`、workspace-contract。
 ### docs: ADR-0005 bridge bundle 方案（待提交）
 
 - 改了什么：新增 `docs/adr/0005-bridge-bundling.md`（proposed），记录 bridge 从 38 脚本 → 单 IIFE bundle → ESM 的三阶段、构建/测试/回滚边界。
