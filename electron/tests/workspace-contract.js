@@ -15,6 +15,7 @@ const filterView = fs.readFileSync(path.join(root, 'workspace', 'filter-view.js'
 const qaView = fs.readFileSync(path.join(root, 'workspace', 'qa-view.js'), 'utf8');
 const qaFocus = fs.readFileSync(path.join(root, 'workspace', 'qa-focus.js'), 'utf8');
 const termEditor = fs.readFileSync(path.join(root, 'workspace', 'term-editor.js'), 'utf8');
+const termHighlight = fs.readFileSync(path.join(root, 'workspace', 'term-highlight.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -274,10 +275,10 @@ assert.ok(app.includes('moveTargetCaret'), 'arrow keys navigate target lines');
 assert.ok(app.includes('tbShowLanguages'), 'TB detail display settings present');
 assert.ok(app.includes('qaRulesEdit'), 'QA rules open in a dedicated editor window');
 assert.ok(app.includes('termHighlightTerms'), 'TB terms highlight source and target');
-assert.ok(app.includes('termHighlightTermsForSide')
-  && app.includes('side === "src" ? hit.src : hit.tgt')
-  && app.includes('updateTermHighlightRoot')
-  && app.includes('termHighlightPending.roots')
+assert.ok(termHighlight.includes('termsForSide')
+  && termHighlight.includes('side === "src" ? hit.src : hit.tgt')
+  && termHighlight.includes('updateRoot')
+  && termHighlight.includes('pending.roots')
   && app.includes('scheduleTermHighlights({ targetOnly: true, root: el, side: "tgt" })')
   && app.includes('compositionend'),
   'TB terms are side-specific and target typing updates only the edited root');
