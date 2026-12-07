@@ -74,8 +74,17 @@
 | 待发版 | refactor | bridge terms_model 通过 registry 显式导出 | 3fea53e | lead | E249（纯重构） |
 | 待发版 | refactor | bridge editor_state 通过 registry 显式导出 | 0487f19 | lead | E250（纯重构） |
 | 待发版 | refactor | bridge row_status 通过 registry 显式导出 | 4f4a307 | lead | E251（纯重构） |
+| 待发版 | refactor | onboarding tour 状态/定位/回放抽取 | 29b1b51 | lead | E252（纯重构，86/86） |
 
 ## 详细记录
+
+### refactor: onboarding tour 抽取（29b1b51）
+
+- 改了什么：14 步/4 步引导状态、spotlight 定位、设置页回放与键盘/点击绑定移入 `electron/workspace/onboarding-tour.js`；`app.js` 只保留 `initTour`/`maybeShowTour` 薄包装。
+- 边界：步骤文案、localStorage key、DOM id 与显示逻辑不变；`app.js` 12,956 → 12,649 行，workspace scripts 32 → 33。
+- 守卫：`tests/test_onboarding_tour.js`（14/4 步、章节映射、模式持久化）、`workspace-contract`、`test_workspace_graph.py`、`test_filter_runtime`。
+- 真机：引导视觉/定位为纯前端重构，无新增真机项。
+
 
 ### refactor: bridge row_status registry 导出（4f4a307）
 

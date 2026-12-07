@@ -16,7 +16,7 @@
 - `electron/workspace/error-core.js`：统一 err/error/reason/code 形状与 retryable。
 - `electron/workspace/clipboard-core.js`：Tag 剪贴板 token/HTML 解析（source/target 通用）。
 - `electron/workspace/module-graph.json`：workspace 30 脚本顺序/依赖契约。
-- app 已抽视图/动作：`hits-core`、`hits-view`、`filter-view`、`qa-view`、`qa-focus`、`term-editor`、`term-highlight`、`similar-view`、`settings-view`、`confirm-dialog`、`editor-insert`、`f9-insert`、`hit-insert`、`editor-input`、`editor-actions`。
+- app 已抽视图/动作：`hits-core`、`hits-view`、`filter-view`、`qa-view`、`qa-focus`、`term-editor`、`term-highlight`、`similar-view`、`settings-view`、`confirm-dialog`、`editor-insert`、`f9-insert`、`hit-insert`、`editor-input`、`editor-actions`、`onboarding-tour`。
 - bridge：`registry.js` 按真实 requires 启动；`comments.js`/`tag_identity.js`/`symbols.js`/`lint.js`/`terms_model.js`/`editor_state.js`/`row_status.js` 已通过 registry `exports` 导出。
 - `electron/workspace/store-core.js`：可观察 store slice；`state`、`segments`、`hits`、`hitsLoading/error/epoch`、`qaIssues`、`filterHits/meta/active` 已由 store 接管。
 - `bridge/tag_identity.js`：source-Tag canonical 查找。
@@ -27,7 +27,7 @@
 
 ## 下一步（按顺序）
 
-1. **app-shell / 剩余视图**：editor action dispatch 已抽（8e3c0d8）；下一步 settings actions、update overlay、onboarding、assets、jump/filter run；目标 `app.js < 8k`。
+1. **app-shell / 剩余视图**：editor action dispatch 已抽（8e3c0d8）；下一步 settings actions、update overlay、assets、jump/filter run；目标 `app.js < 8k`。
 2. **bridge build-time bundle / ESM**：低风险显式导出已完成；进入 ADR-0005 的 bundle/ESM 阶段。
 3. **bridge 剩余 window 模块迁移**：随 bundle/ESM 一并收口。
 4. **测试去静态化**：把 `workspace-contract` 的注释/变量名断言转成 Tag/row/editor 纯函数或 DOM 行为测试。
