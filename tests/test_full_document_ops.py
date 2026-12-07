@@ -49,6 +49,7 @@ def main():
     assert "序号守卫" in doc and "局部结果" in doc, "必须写明旧请求丢弃与不冒充全文"
 
     app = read("electron/workspace/app.js")
+    jump_dialog = read("electron/workspace/jump-dialog.js")
     html = read("electron/workspace/index.html")
     full_filter = read("electron/workspace/full-filter.js")
     rows_api = read("bridge/rows_api.js")
@@ -136,7 +137,7 @@ def main():
         "本机写回/状态变化只补单行过滤缓存"
     assert "function nextVisibleSegmentFrom" in app, \
         "过滤状态下自动跳段只能走命中段"
-    assert "不在当前筛选结果中" in app, \
+    assert "不在当前筛选结果中" in (app + jump_dialog), \
         "过滤状态下跳行到非命中段必须明确提示"
     assert "never replaces the visible workspace window" in rows_api, \
         "scanRows 必须保持“不替换可见窗口”的新拉取策略"

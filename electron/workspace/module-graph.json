@@ -34,6 +34,7 @@
         "settings-word-limits.js",
         "font-settings.js",
         "window-background.js",
+        "jump-dialog.js",
         "confirm-dialog.js",
         "editor-insert.js",
         "f9-insert.js",
@@ -90,6 +91,7 @@
       "settings-word-limits.js",
       "font-settings.js",
       "window-background.js",
+      "jump-dialog.js",
       "confirm-dialog.js",
       "editor-insert.js",
       "f9-insert.js",
@@ -162,6 +164,7 @@
       "store-core.js"
     ],
     "font-settings.js": [],
-    "window-background.js": []
+    "window-background.js": [],
+    "jump-dialog.js": []
   }
 }

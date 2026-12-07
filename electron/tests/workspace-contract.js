@@ -26,7 +26,7 @@ const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
 const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
-const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8');
+const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -146,8 +146,8 @@ assert.ok(main.includes('lastEngineDocumentUrl')
 assert.ok(app.includes('const tgtLineCount = Math.max(1, tgtLineRuns.length)')
   && app.includes('const srcLineCount = Math.max(1, srcLineRuns.length)'),
   'editor source/target row counts follow their normalized run projections');
-assert.ok(app.includes('documentRowTotal = Math.max(Number(documentRowTotal) || 0, target)')
-  && app.includes('enableVirtualRows(target, segments.filter'),
+assert.ok(jumpDialog.includes('setDocumentRowTotal(Math.max(Number(getDocumentRowTotal()) || 0, target))')
+  && jumpDialog.includes('deps.enableVirtualRows(target, getSegments().filter'),
   'document switch does not block jump against a stale 100-row total');
 {
   const vm = require('node:vm');
@@ -413,7 +413,7 @@ assert.ok(css.includes('.workspace-backdrop'), 'the background layer is painted 
 assert.ok(tagProfile.includes('resolveProfile'), 'tag profile remains available');
 assert.ok(html.includes('filter-query.js') && html.includes('filterConditionList'), 'stacked filter UI and pure matcher are wired');
 assert.ok(html.includes('jumpPopover') && html.includes('jumpInput') && html.includes('jumpBtn'), 'Ctrl+G uses an in-app jump popover and visible entry');
-assert.ok(app.includes('jumpToRows') && allowJson.includes('jumpToRows'), 'long-document jump uses the atomic jumpToRows API');
+assert.ok(jumpDialog.includes('jumpToRows') && allowJson.includes('jumpToRows'), 'long-document jump uses the atomic jumpToRows API');
 assert.ok(app.includes('Number(candidate.no) !== Number(seg.no)'), 'detail reads cannot overwrite the selected row identity');
 assert.ok(app.includes('documentRowTotal = Number(listed.value.total)'), 'workspace tracks the real document row total');
 assert.ok(!app.includes('if (info && info.engineVisible) await refreshWorkspaceFromEngine()'), 'hidden Engine still polls for real rows');
@@ -694,8 +694,8 @@ assert.ok(app.includes('paneSelectionRanges') && app.includes('CSS.highlights') 
 assert.ok(html.includes('id="bgEditorOpacity"') && windowBackground.includes('editorOpacity') && windowBackground.includes('--editor-alpha'), 'background controls expose panel/editor transparency');
 assert.ok(app.includes('function applyDocumentFilterResult') && app.includes('prefetchFilteredBlocks'),
   'filtered hits can load and render across the whole document');
-assert.ok(app.includes('withTimeout') && app.includes('jumpBusy')
-  && app.includes('documentRowTotal = Math.max(Number(documentRowTotal) || 0, target)')
+assert.ok(jumpDialog.includes('withTimeout') && app.includes('jumpBusy')
+  && jumpDialog.includes('setDocumentRowTotal(Math.max(Number(getDocumentRowTotal()) || 0, target))')
   && !app.includes('段号超出范围（共 ${max} 段）'),
   'jump times out, cannot re-enter, and does not reject a real target against a stale total');
 assert.ok(allowJson.includes('jumpToRow'), 'jumpToRow is allowed by the Engine API allowlist');
@@ -703,7 +703,7 @@ const detailStart = app.indexOf('async function loadSegmentDetail');
 const detailEnd = app.indexOf('async function', detailStart + 1);
 const detailBody = detailStart >= 0 && detailEnd > detailStart ? app.slice(detailStart, detailEnd) : '';
 assert.ok(detailBody && !detailBody.includes('invokeEngineApi("activateRow"'), 'loadSegmentDetail never activates the Engine row for auto selection');
-assert.ok(app.includes('jumpToRow'), 'explicit jump keeps Engine activation available');
+assert.ok(jumpDialog.includes('jumpToRow'), 'explicit jump keeps Engine activation available');
 assert.ok(app.includes('function applyFilterConditions') && app.includes('function renderFilterChips'), 'filter conditions render and apply');
 assert.ok(html.includes('run-lines.js'), 'flat row runs are normalized in the workspace');
 assert.ok(app.includes('SerapiRuns.toLines'), 'the editor converts list-row flat runs to lines');
