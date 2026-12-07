@@ -90,7 +90,7 @@
 | E198 设置 TM-only | ◐ 标题/说明已改；真机待验 |
 | E199 分界线同步译文列 | ◐ updateSplitHandle 已接 sync；真机待验 |
 | E200 段列表高亮稳定 | ◐ 去掉 ambient 二次扫描/重复 renderEditor/不可见块重绘；真机待验 |
-| E201 慢网确认 pending | ◐ bridge 约16s + pending + watchdog 守卫；真机待验 |
+| E201 慢网确认 pending | ◐ 延长轮询；合成测试核对两次回读、超时未知且不重发；真机待验 |
 | E202 F9 分行/重复 Tag | ◐ 忽略行尾 BR + name/display 去重；真机待验 |
 | E203 空译文退格字号 | ◐ 行首 preventDefault + target 字体 fallback；真机待验 |
 | E204 F9 写回 Tag identity | ◐ sourceTagFor name/display 回退 canonical symbol；真机待验 |

@@ -227,7 +227,7 @@ const similarPatternsJs = fs.readFileSync(path.join(root, 'workspace', 'similar-
 assert.ok(similarPatternsJs.includes('patternSignature') || similarPatternsJs.includes('signature'), 'pattern signature helper present');
 assert.ok(similarPatternsJs.includes('signatureSimilarity'), 'pattern similarity helper present');
 assert.ok(app.includes('function runConfirmWatchdog'), 'native autosave confirm watchdog re-confirms');
-assert.ok(app.includes('normalizeConfirmText'), 'watchdog compares plain target before re-confirm');
+assert.ok(app.includes('row.tgt !== operation.joined'), 'watchdog compares the read-back target before re-confirm');
 assert.ok(app.includes('confirmWatchdogs'), 'confirm watchdog state exists');
 const previewContextJs = fs.readFileSync(path.join(root, '..', 'bridge', 'preview_context.js'), 'utf8');
 assert.ok(previewContextJs.includes('files.map'), 'preview parser reads every preview file');
@@ -431,7 +431,7 @@ assert.ok(app.includes('function jumpSelectTarget') && app.includes('jumpSelectT
 assert.ok(app.includes('revealSegmentInList(current.no, "center")'),
   'clearing a filter recenters the list on the still-focused row');
 assert.ok(app.includes('const total = Math.max(Number(virtualTotal) || 0, Number(documentRowTotal) || 0)')
-  && app.includes('if (documentRowTotal > segments.length) ensureVirtualScaffold()'),
+  && app.includes('if (!docChanged && documentRowTotal > segments.length) ensureVirtualScaffold()'),
   'a first 100-row window expands to the real document total before scrolling/jumping');
 assert.ok(app.includes('singleLine') && app.includes('sourceInlineHtml(s, "seg-tag", true)')
   && app.includes('targetInlineHtml(s, "seg-tag", true)') && css.includes('height: 64px'),
@@ -701,7 +701,7 @@ assert.ok(app.includes('function refreshHitsAfterAction') && app.includes('funct
   && app.includes('hitsEpoch') && app.includes('force: true'),
   'writing, term mutations and switching invalidate/reload TM/TB with stale-while-revalidate');
 assert.ok(app.includes('options.background') || app.includes('{ background: true }'), 'background revalidation does not blank the visible TM/TB pane');
-assert.ok(app.includes('draftTimers.delete(seg.key)'), 'draft timers are cleaned up after saving');
+assert.ok(app.includes('draftTimers.delete(key)'), 'scoped draft timers are cleaned up after saving');
 assert.ok(app.includes('TM/TB and the preview') && app.includes('loadContextForSegment(seg, index)'),
   'refocusing a cached segment still refreshes TM/TB and the preview table');
 assert.ok(app.includes('function diffPlainText') && app.includes('hitRateValue(hit) >= 100'), '>=100% TM hits suppress the source diff and ignore tag placeholders');
@@ -759,20 +759,21 @@ assert.ok(app.includes('statusDowngradeAllowed') && app.includes('const shouldWr
 assert.ok(app.includes('const editSeqAtRead') && app.includes('if (localEditing)')
   && app.includes('liveActive._userEdited'),
   'async detail/snapshot cannot overwrite a segment being typed in');
-assert.ok(app.includes('if (current._userEdited) return;'),
+assert.ok(app.includes('current._userEdited || current._dirty'),
   'auto-advance is cancelled if the translator starts typing');
 assert.ok(app.includes('seg._serverTgt === ""'),
   'an empty private baseline cannot turn Ctrl+Enter into a spurious write');
-assert.ok(app.includes('confirmSegment", [seg.no, seg.key]')
+assert.ok(app.includes('confirmSegment", [operation.seg.no, operation.rowId, requestId], operation.url')
   && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'row_ops.js'), 'utf8')
     .includes('rowIdOverride'),
   'confirm uses the same rowId as write instead of re-resolving a long-document row number');
-assert.ok(app.includes('d.action === "confirm" && d.pending')
+assert.ok(app.includes('data.ok && !data.pending')
+  && app.includes('unknown: !!(data.unknown || data.pending)')
   && app.includes('确认处理中')
   && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'row_ops.js'), 'utf8')
-    .includes('tries < 30')
+    .includes('tries >= 30')
   && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'row_ops.js'), 'utf8')
-    .includes('pending: true'),
+    .includes('ok: false, pending: true'),
   'slow partiallyEdited confirm jobs stay pending instead of flapping to failure');
 assert.ok(app.includes('function projectLines') && app.includes('computeLimitSnapshot')
   && app.includes('projectLines(seg, "tgt")'),
@@ -949,7 +950,7 @@ assert.ok(app.includes('hideEngine')
 assert.ok(app.includes('!docChanged && activeEditing')
   && app.includes('!docChanged && liveActive'),
   'a document change is allowed to refresh even when the previous row was dirty');
-assert.ok(app.includes('Persist the') && app.includes('draftTimers.get(activeEditing.key)'),
+assert.ok(app.includes('Persist the') && app.includes('saveDraftsForSwitch();'),
   'document switch flushes the old draft before replacing the workspace');
 
 assert.ok(app.includes('bare root <div>') && app.includes('Number(row.dataset.line) <= 0')

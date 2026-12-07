@@ -958,7 +958,7 @@ async function loadBuildInfo() {
   } catch (_) {}
 }
 
-function applySnapshot(snapshot) {
+function applySnapshot(snapshot, sameDocument = false) {
   if (!snapshot || !Array.isArray(snapshot.segments) || !snapshot.segments.length) return false;
   enterWorkspaceView();
   const welcome = document.querySelector("#welcome");
@@ -966,11 +966,16 @@ function applySnapshot(snapshot) {
   // 段列表快照来自 Engine 行缓存，可能比服务端旧。已确认/已审校的行不能被
   // 一次旧快照批量降级成“已编辑”；真实降级由 refreshVisibleStatuses() 的
   // 服务端只读状态刷新来确认（它会绕过这里）。
-  const previousStatus = new Map(segments.map((seg) => [String(seg.key), seg.status]));
-  setSegments(snapshot.segments);
+  const previous = new Map(sameDocument ? segments.filter(hasSegmentKey)
+    .map((seg) => [String(seg.key), seg]) : []);
+  setSegments(snapshot.segments.map((seg) => {
+    const old = previous.get(String(seg.key));
+    if (old && old.no === seg.no && (old._dirty || (rowWrites.size && rowWrites.has(documentRowKey(old))))) return old;
+    return seg;
+  }));
   let snapshotChanges = 0;
   for (const seg of segments) {
-    const prev = previousStatus.get(String(seg.key));
+    const prev = previous.get(String(seg.key))?.status;
     if (!prev) continue;
     if (!statusDowngradeAllowed.has(String(seg.key))
         && freshStatusAvailable !== false
@@ -1014,7 +1019,9 @@ async function loadEngineSnapshot() {
   // briefly; with no data the welcome screen takes over instead of demo rows.
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      const listed = await host.invokeEngineApi("listRows", []);
+      const info = host.info ? await host.info().catch(() => null) : null;
+      const engineUrl = String((info && info.engineUrl) || "");
+      const listed = await host.invokeEngineApi("listRows", [], engineUrl);
       if (listed && listed.ok && listed.value && listed.value.ok) {
         if (listed.value.filtered) {
           // 工作区重载后引擎仍停在上一次原生状态过滤上：清掉再重试，绝不把
@@ -1031,6 +1038,8 @@ async function loadEngineSnapshot() {
           if (normalized && normalized.ok && normalized.result) {
             lastRowsSignature = rowsSignature(rows);
             documentRowTotal = Number(listed.value.total) || rows.length;
+            // Seed the document identity on first load.
+            currentDocumentUrl = engineUrl;
             const applied = applySnapshot(normalized.result);
             ensureVirtualScaffold();
             if (!virtualRowsEnabled && documentRowTotal > segments.length) {
@@ -1038,14 +1047,6 @@ async function loadEngineSnapshot() {
               renderSegmentList();
               loadVirtualBlock(segments[state.current] ? segments[state.current].no : 1).catch(() => {});
             }
-            // Seed the document identity on first load. Without this, the first
-            // periodic refresh sees docChanged=true and resets the virtual row
-            // scaffold, leaving segments full but virtualRowsEnabled=false.
-            try {
-              const info = await host.info();
-              const engineUrl = String((info && info.engineUrl) || "");
-              if (engineUrl) currentDocumentUrl = engineUrl;
-            } catch (_) {}
             return applied;
           }
         }
@@ -1106,6 +1107,7 @@ function mergeVirtualRows(rows) {
     if (!Number.isFinite(no) || no < 1 || no > segments.length) continue;
     const existing = segments[no - 1];
     if (existing && (existing._dirty || existing._userEdited)) continue;
+    if (rowWrites.size && hasSegmentKey(existing) && rowWrites.has(documentRowKey(existing))) continue;
     const placeholder = makeVirtualPlaceholder(no);
     segments[no - 1] = Object.assign(placeholder, row, { _virtual: false, _loading: false });
     changed = true;
@@ -1432,7 +1434,7 @@ async function loadWorkspaceSnapshot() {
   return loadEngineSnapshot();
 }
 
-const workspaceStore = window.SerapiStoreCore.createStore({ ui: {} });
+const workspaceStore = window.SerapiStoreCore.createStore();
 function bindStoreGlobal(name, key, initial) {
   workspaceStore.set(key, initial);
   Object.defineProperty(window, name, {
@@ -1567,49 +1569,89 @@ if (PERF_ON) {
   window.addEventListener("beforeunload", perfFlush);
 }
 
-const DRAFT_PREFIX = "serapi:draft:";
+const DRAFT_PREFIX = "serapi:draft:v2:";
 const draftTimers = new Map();
 
+function documentIdentity(url) {
+  try {
+    const parsed = new URL(url);
+    if (!/^https?:$/.test(parsed.protocol) || parsed.username || parsed.password) return "";
+    const route = /^\/memoqweb\/editor\/projects\/([^/]+)\/docs\/([^/]+)(?:\/|$)/.exec(parsed.pathname);
+    return route ? parsed.origin + route[0].replace(/\/$/, "") : "";
+  } catch (_) { return ""; }
+}
+
+function hasSegmentKey(seg) {
+  return !!seg && seg.key !== undefined && seg.key !== null && seg.key !== "";
+}
+
 function draftKey(seg) {
-  return DRAFT_PREFIX + String(seg.key || seg.no) + ":" + String(seg.src || "").length;
+  const doc = documentIdentity(currentDocumentUrl);
+  if (workspaceSource !== "engine-listRows" || !doc || !hasSegmentKey(seg) || seg._virtual) return "";
+  return DRAFT_PREFIX + JSON.stringify([doc, String(seg.key)]);
 }
 
 function draftLinesFromDom() {
   return targetEditorLines().map((el) => String(el.textContent || ""));
 }
 
-function saveDraft(seg, lines, tokens) {
-  if (!seg || !Array.isArray(lines)) return;
+function cancelDraftTimer(key) {
+  clearTimeout(draftTimers.get(key));
+  draftTimers.delete(key);
+}
+
+function saveDraft(seg, lines, tokens, key = draftKey(seg)) {
+  if (!key || !Array.isArray(lines)) return false;
+  cancelDraftTimer(key);
   const __perfT0 = PERF_ON ? performance.now() : 0;
   try {
-    localStorage.setItem(draftKey(seg), window.SerapiPersistenceCore.serializeDraft(seg, lines, tokens));
-  } catch (_) {}
+    localStorage.setItem(key, window.SerapiPersistenceCore.serializeDraft(seg, lines, tokens));
+  } catch (_) { return false; }
   if (PERF_ON) perfAdd("draft", performance.now() - __perfT0, { chars: lines.join(" ").length });
+  return true;
+}
+
+function persistSegmentDraft(seg, key = draftKey(seg)) {
+  if (!key) return false;
+  if (segments[state.current] === seg) return saveDraft(seg, draftLinesFromDom(), buildTargetTokensFromDom(), key);
+  const lines = Array.isArray(seg.tgtLines) ? seg.tgtLines : [String(seg.tgt || "")];
+  const runs = seg.tgtRuns;
+  const tokens = Array.isArray(runs) ? window.SerapiRuns.toLines(runs).flatMap((line, index) => [
+    ...(index ? [{ t: "newline" }] : []),
+    ...(line || []).filter(Boolean).map((run) => run.token || run),
+  ]) : null;
+  return saveDraft(seg, lines, tokens, key);
 }
 
 function saveDraftSoon(seg) {
   if (!seg) return;
   const note = document.querySelector("#autosaveNote");
+  const key = draftKey(seg);
+  if (!key) {
+    if (note) note.textContent = "无法识别文档，草稿未存到本机";
+    return;
+  }
   if (note) note.textContent = "草稿保存中…";
-  clearTimeout(draftTimers.get(seg.key));
-  draftTimers.set(seg.key, setTimeout(() => {
-    saveDraft(seg, draftLinesFromDom(), buildTargetTokensFromDom());
-    draftTimers.delete(seg.key);
-    if (note) note.textContent = "草稿已保存";
+  cancelDraftTimer(key);
+  draftTimers.set(key, setTimeout(() => {
+    const saved = persistSegmentDraft(seg, key);
+    if (note && segments[state.current] === seg) {
+      note.textContent = saved ? "草稿已保存" : "草稿未存到本机";
+    }
   }, 280));
 }
 
 function restoreDraft(seg) {
-  if (!seg) return false;
+  const key = draftKey(seg);
+  if (!key) return false;
   try {
-    const raw = localStorage.getItem(draftKey(seg));
+    const raw = localStorage.getItem(key);
     if (!raw) return false;
     const data = window.SerapiPersistenceCore.normalizeDraft(JSON.parse(raw));
-    if (!data) return false;
-    if (String(data.srcLen) !== String(String(seg.src || "").length)) return false;
+    if (!data || data.source !== String(seg.src || "")) return false;
     const joined = data.lines.join(" ");
     if (joined === String(seg.tgt || "")) return false;
-    if (data.baseTgt !== undefined && String(seg.tgt || "") !== String(data.baseTgt || "")) {
+    if (String(seg.tgt || "") !== data.baseTgt) {
       // The server row changed since this draft was captured. Do not silently
       // overwrite the newer server version; keep the local draft for recovery.
       seg._draftConflict = true;
@@ -1618,16 +1660,16 @@ function restoreDraft(seg) {
     seg.tgtLines = data.lines.slice();
     seg.tgt = joined;
     if (Array.isArray(data.tokens)) seg.tgtRuns = tokensToRuns(data.tokens);
+    seg._dirty = true;
     seg._draftRestored = true;
     return true;
   } catch (_) { return false; }
 }
 
-function clearDraft(seg) {
-  if (!seg) return;
-  clearTimeout(draftTimers.get(seg.key));
-  draftTimers.delete(seg.key);
-  try { localStorage.removeItem(draftKey(seg)); } catch (_) {}
+function clearDraft(seg, key = draftKey(seg)) {
+  if (!key) return;
+  cancelDraftTimer(key);
+  try { localStorage.removeItem(key); } catch (_) {}
 }
 
 function autosaveNote() {
@@ -7173,7 +7215,7 @@ async function rejectCurrentSegment() {
   // memoQ emit an "edited" row update and could leave the Engine status stale
   // after the following reject.
   if (seg._dirty) await saveCurrentSegment(false);
-  segmentDetailCache.delete(String(seg.key));
+  invalidateSegmentDetail(documentRowKey(seg));
   try {
     const rejected = await host.invokeEngineApi("rejectSegment", [seg.no]);
     if (!rejected || !rejected.ok || !rejected.value || !rejected.value.ok) {
@@ -7355,6 +7397,155 @@ function writeFailureText(failure) {
   return raw.slice(0, 180);
 }
 
+const rowWrites = new Map();
+const confirmRequests = new Map();
+const confirmRequestScope = Math.random().toString(36).slice(2);
+let confirmRequestSeq = 0;
+const CONFIRM_RECEIPT_TIMEOUT_MS = 30000;
+
+function documentRowKey(seg, url = currentDocumentUrl) {
+  return JSON.stringify([documentIdentity(url) || url, String(seg.key)]);
+}
+
+function invalidateSegmentDetail(key) {
+  segmentDetailCache.delete(key);
+  segmentDetailInFlight.delete(key);
+}
+
+function rowOperationLive(operation) {
+  const { seg, url, rowId } = operation;
+  return workspaceSource === "engine-listRows" && currentDocumentUrl === url
+    && String(seg.key) === rowId && segments.includes(seg);
+}
+
+function sameEditRevision(operation) {
+  return (operation.seg._localEditSeq || 0) === operation.revision;
+}
+
+function rowOperationNotice(operation, message) {
+  if (!rowOperationLive(operation)) return;
+  const text = "第 " + operation.seg.no + " 段 · " + message;
+  if (segments[state.current] === operation.seg) $("#statusNote").textContent = text;
+  toast(text);
+}
+
+async function decideRowWrite(host, operation, confirm) {
+  const stateReply = await host.invokeEngineApi("editorState", [], operation.url);
+  if (!stateReply || !stateReply.ok || !stateReply.value) {
+    return { allowed: false, reason: "无法核验当前文档的写入权限" };
+  }
+  const flags = stateReply.value.flags || stateReply.value.editFlags || stateReply.value;
+  const decisionReply = await host.sidecar.call("write.decide", {
+    intent: confirm ? "confirm" : "save",
+    state: {
+      tracking: !!flags.tracking,
+      read_only: !!(flags.readOnly || flags.read_only),
+      locked: !!operation.seg.locked,
+      has_row_id: true,
+      author: String(flags.author || ""),
+    },
+  });
+  const decision = decisionReply && decisionReply.ok ? decisionReply.result : null;
+  return {
+    allowed: !!(decision && decision.ok && decision.allowed),
+    reason: (decision && (decision.reason || toastError(decision.error)))
+      || i18nText("workspace.toast.write_blocked", null, "写入被策略阻止"),
+  };
+}
+
+async function requestRowConfirmation(host, operation, onAccepted) {
+  const requestId = confirmRequestScope + ":" + ++confirmRequestSeq;
+  let settle;
+  const result = new Promise((resolve) => { settle = resolve; });
+  const timeout = setTimeout(() => settle({ unknown: true, err: "未收到服务端确认回执" }), CONFIRM_RECEIPT_TIMEOUT_MS);
+  confirmRequests.set(requestId, { operation, settle, onAccepted });
+  try {
+    host.invokeEngineApi("confirmSegment", [operation.seg.no, operation.rowId, requestId], operation.url)
+      .then((reply) => {
+        const value = reply && reply.ok && reply.value;
+        if (!reply || !reply.ok) {
+          settle({ unknown: true, err: writeFailureText(reply && reply.error) });
+        } else if (!value || !value.ok) {
+          settle({ err: writeFailureText(value && value.err || reply && reply.error) });
+        } else if (!value.pending) {
+          settle({ unknown: true, err: "编辑器未提供可核实的确认回执" });
+        } else if (value.requestId !== requestId || String(value.rowId) !== operation.rowId) {
+          settle({ unknown: true, err: "确认回执与请求不一致" });
+        }
+      }, (error) => settle({ unknown: true, err: toastError(error) }));
+    return await result;
+  } finally {
+    clearTimeout(timeout);
+    confirmRequests.delete(requestId);
+  }
+}
+
+function handleConfirmReceipt(event) {
+  const data = event.data || {};
+  const request = confirmRequests.get(data.requestId);
+  if (!request || String(data.rowId) !== request.operation.rowId
+      || Number(data.rowNo) !== Number(request.operation.seg.no)) return;
+  if (!rowOperationLive(request.operation)) {
+    request.settle({ unknown: true });
+    return;
+  }
+  if (event.type === "row-action-accepted") {
+    if (request.onAccepted) request.onAccepted();
+    return;
+  }
+  const status = normalizeStatus(data.mappedStatus || data.status);
+  if (data.ok && !data.pending && statusRank(status) >= statusRank("confirmed")) {
+    request.settle({ ok: true, status });
+  } else {
+    request.settle({ unknown: !!(data.unknown || data.pending),
+      err: data.err || (data.pending ? "确认处理中" : "服务端未证实确认状态") });
+  }
+}
+
+function applyConfirmedRow(operation, status) {
+  const { seg, rowId } = operation;
+  seg.status = status;
+  pendingRowStatus.set(rowId, { status, until: Date.now() + 5000 });
+  statusDowngradeAllowed.delete(rowId);
+  noteFilterStatusChange(seg.no, status, true);
+  renderSegmentList();
+  if (segments[state.current] === seg && !seg._dirty) $("#targetState").textContent = statusLabel(status);
+}
+
+function commitWrittenRevision(operation, written) {
+  const { seg, rowId, joined, lines, tokens } = operation;
+  pendingRowStatus.delete(rowId);
+  statusDowngradeAllowed.add(rowId);
+  if (written.status) seg.status = normalizeStatus(written.status);
+  const tgtRuns = tokensToRuns(tokens);
+  patchFilterCorpusRow({ ...seg, tgt: joined, tgtLines: lines, tgtRuns });
+  noteFilterStatusChange(seg.no, seg.status, true);
+  seg._serverTgt = joined;
+  invalidateSegmentDetail(operation.key);
+  if (detailPending?.key === operation.key) cancelSegmentDetail();
+  if (!sameEditRevision(operation)) {
+    if (seg._dirty) persistSegmentDraft(seg, operation.draftKey);
+    renderSegmentList();
+    return;
+  }
+  seg.tgtLines = lines;
+  seg.tgt = joined;
+  seg.tgtRuns = tgtRuns;
+  seg._hasTags = tokens.some((token) => token && token.t === "tag");
+  seg._dirty = false;
+  seg._userEdited = false;
+  seg._draftRestored = false;
+  seg._detailLoaded = false;
+  seg._localEditSeq = ++operation.revision;
+  clearDraft(seg, operation.draftKey);
+  renderSegmentList();
+  if (segments[state.current] === seg) {
+    $("#targetState").textContent = statusLabel(seg.status);
+    if (autosaveNote()) autosaveNote().textContent = "译文已写回";
+  }
+  refreshHitsAfterAction(seg, "write", 120);
+}
+
 async function saveCurrentSegment(confirm) {
   if (workspaceSource !== "engine-listRows") {
     toast("当前是合成快照，不能写回 memoQ");
@@ -7362,188 +7553,125 @@ async function saveCurrentSegment(confirm) {
   }
   const host = window.serapiHost;
   const seg = segments[state.current];
-  if (!host || !seg || !seg.key) return;
-  segmentDetailCache.delete(String(seg.key));
-  const targetEls = Array.from(document.querySelectorAll("#codePane .target-text"));
-  const tgtLines = targetEls.map((el) => String(el.textContent || ""));
+  if (!host || !hasSegmentKey(seg) || seg._virtual) return;
+  if (!currentDocumentUrl) { toast("当前文档身份未就绪，未执行写入"); return; }
+  const key = documentRowKey(seg);
+  if (rowWrites.has(key)) {
+    toast("该段上一操作尚未结束；当前修改不会自动写回");
+    return;
+  }
+  const rowId = String(seg.key);
+  invalidateSegmentDetail(key);
+  const lines = draftLinesFromDom();
   const tokens = hydrateTargetTagTokens(buildTargetTokensFromDom(), seg);
   if (!tokens.length) tokens.push({ t: "text", v: "" });
-  const joined = tgtLines.join(" ");
-  // Snapshots/detail can replace the segment object and drop the private
-  // baseline. An empty baseline must not turn a plain Ctrl+Enter into a PUT.
-  const serverTgt = (seg._serverTgt === undefined || seg._serverTgt === null || seg._serverTgt === "")
-    ? String(seg.tgt || "")
-    : String(seg._serverTgt || "");
+  const joined = lines.join(" ");
+  const serverTgt = seg._serverTgt === undefined || seg._serverTgt === null || seg._serverTgt === ""
+    ? String(seg.tgt || "") : String(seg._serverTgt);
   const settled = statusRank(seg.status) >= statusRank("confirmed");
   const userEdited = !!seg._userEdited || !!seg._draftRestored;
-  const changed = userEdited || joined !== serverTgt;
-  // 目标文本的换行/空白表示可能与服务端规范化结果不同；已确认行只有真实
-  // 用户编辑才允许 PUT，否则一条无修改的 Ctrl+S 会把行写成 edited。
   const shouldWrite = userEdited || (!settled && joined !== serverTgt);
-    if (!confirm && !userEdited && settled) {
-    pendingRowStatus.delete(String(seg.key));
-    $("#statusNote").textContent = `第 ${seg.no} 段 · 无修改，未写回`;
-    toast("无修改，未写回");
+  const operation = { seg, key, rowId, url: currentDocumentUrl, revision: seg._localEditSeq || 0,
+    joined, lines, tokens, draftKey: draftKey(seg), waiting: false };
+  if (!confirm && !shouldWrite) {
+    rowOperationNotice(operation, "无修改，未写回");
     refreshVisibleStatuses().catch(() => {});
     return;
   }
-  // P0-05：没有真实编辑就不要发 PUT。memoQ 收到目标写入会把行记成 edited，
-  // 已确认段会被一条“无修改的 Ctrl+S”改成已编辑；也会让行缓存/左栏状态漂移。
-  if (!confirm && !changed) {
-    pendingRowStatus.delete(String(seg.key));
-    $("#statusNote").textContent = `第 ${seg.no} 段 · 无修改，未写回`;
-    toast("无修改，未写回");
-    refreshVisibleStatuses().catch(() => {});
-    return;
-  }
+  clearConfirmWatchdog(key);
+  rowWrites.set(key, operation);
+  let wrote = false;
+  let advanceScheduled = false;
+  const advance = () => {
+    if (advanceScheduled) return;
+    advanceScheduled = true;
+    setTimeout(() => {
+      const current = segments[state.current];
+      if (current !== seg || !rowOperationLive(operation) || !sameEditRevision(operation)) return;
+      if (current._userEdited || current._dirty) return;
+      const newer = rowWrites.get(key);
+      if (newer && newer !== operation) return;
+      const next = nextVisibleSegmentFrom(state.current);
+      if (next) {
+        selectSegment(next.no, "auto-advance");
+        toast("已提交第 " + seg.no + " 段确认，跳到第 " + next.no + " 段");
+      }
+    }, 0);
+  };
   try {
-    const stateReply = await host.invokeEngineApi("editorState", []);
-    const flags = (stateReply && stateReply.ok && stateReply.value) || {};
-    const decisionReply = await host.sidecar.call("write.decide", {
-      intent: confirm ? "confirm" : "save",
-      state: {
-        tracking: !!(flags.tracking || (flags.editFlags && flags.editFlags.tracking)),
-        read_only: !!(flags.readOnly || flags.read_only || (flags.editFlags && flags.editFlags.readOnly)),
-        locked: !!seg.locked,
-        has_row_id: true,
-        author: String(flags.author || ""),
-      },
-    });
-    const decision = decisionReply && decisionReply.ok ? decisionReply.result : null;
-    if (!decision || !decision.ok || !decision.allowed) {
-      toast((decision && (decision.reason || toastError(decision.error)))
-        || i18nText("workspace.toast.write_blocked", null, "写入被策略阻止"));
-      return;
-    }
+    const decision = await decideRowWrite(host, operation, confirm);
+    if (!rowOperationLive(operation)) return;
+    if (!decision.allowed) { rowOperationNotice(operation, decision.reason); return; }
     if (shouldWrite) {
-      // A row snapshot can still lose tag attrs when segment detail is absent.
-      // Engine cannot reconstruct such a tag; stop before the write and keep
-      // the draft instead of showing an opaque "unknown" failure.
       if (missingTagAttrs(tokens)) {
-        toast("写回译文失败：Tag 缺少可写回的元数据，请等段详情加载后重试（草稿已保留）");
-        $("#statusNote").textContent = "写回未发送 · Tag 元数据不完整 · 草稿已保留";
+        rowOperationNotice(operation, "写回未发送 · Tag 缺少可写回的元数据，请等段详情加载后重试（草稿已保留）");
         return;
       }
-      // P0-01: write by the selected rowId. If the Engine view is stale or
-      // unmounted, bridge/segment_api fetches just that row and uses a direct
-      // PUT; it never writes the active view or polls/scrolls Engine.
-      const write = await host.invokeEngineApi("writeSegment", [tokens, seg.key]);
-      if (!write || !write.ok || !write.value || !write.value.ok) {
-        const failure = write && (write.value && write.value.err || write.error);
-        const reason = writeFailureText(failure);
-        toast(i18nText("workspace.toast.write_failed", { reason }, reason));
-        $("#statusNote").textContent = `写回译文失败：${reason} · 草稿已保留`;
+      const write = await host.invokeEngineApi("writeSegment", [tokens, rowId], operation.url);
+      if (!rowOperationLive(operation)) return;
+      const written = write && write.ok && write.value;
+      if (!written || !written.ok) {
+        const reason = writeFailureText(written && written.err || write && write.error);
+        const message = i18nText("workspace.toast.write_failed", { reason }, reason);
+        rowOperationNotice(operation, message + " · 草稿已保留");
         return;
       }
-      const returnedSymbols = write.value && write.value.targetSymbols;
-      if (Array.isArray(returnedSymbols) && (returnedSymbols.length || write.value.direct === true)) {
+      if (written.pending || written.rowId == null || String(written.rowId) !== rowId) {
+        rowOperationNotice(operation, "未能核实该段译文已写回 · 草稿已保留");
+        return;
+      }
+      const returnedSymbols = written.targetSymbols;
+      if (Array.isArray(returnedSymbols) && (returnedSymbols.length || written.direct === true)) {
         const expectedKeys = canonicalTagKeys(tokens);
         const actualKeys = symbolTagKeys(returnedSymbols);
         if (JSON.stringify(expectedKeys) !== JSON.stringify(actualKeys)) {
-          toast("写回后的 Tag 与服务端返回不一致（草稿已保留，请重试）");
-          $("#statusNote").textContent = "写回后 Tag 校验失败 · 草稿已保留";
+          rowOperationNotice(operation, "写回后的 Tag 与服务端返回不一致（草稿已保留，请重试）");
           return;
         }
       }
-    }
-    if (!confirm) {
-      // 等只读状态刷新先落地，避免旧缓存快照把刚写入的行短暂显示回旧状态。
+      wrote = true;
       engineRefreshQuietUntil = Math.max(engineRefreshQuietUntil, Date.now() + 900);
+      commitWrittenRevision(operation, written);
     }
-    if (confirm) {
-      // Confirm with the exact rowId used by writeSegment. Passing only rowNo
-      // lets the bridge re-resolve a long document's row from a possibly stale
-      // window, so a different row can be confirmed while this one stays edited.
-      const confirmed = await host.invokeEngineApi("confirmSegment", [seg.no, seg.key]);
-      if (!confirmed || !confirmed.ok || !confirmed.value || !confirmed.value.ok) {
-        const failure = confirmed && (confirmed.value && confirmed.value.err || confirmed.error);
-        toast(`译文已保存，但确认句段失败：${writeFailureText(failure)}（草稿已保留）`);
-        $("#statusNote").textContent = "译文已保存 · 确认句段失败 · 草稿已保留";
-        return;
-      }
-      const confirmedRowId = String(confirmed.value.rowId || "");
-      if (confirmedRowId && confirmedRowId !== String(seg.key)) {
-        toast(`确认行不一致（写入 ${seg.key}，确认 ${confirmedRowId}），请重试`);
-        return;
-      }
-      // The Engine row cache can still hold the pre-confirm meta status even
-      // after the action result. Refresh this exact row (rowNo, not rowId) so
-      // the next readback cannot show the old "edited" value.
-      host.invokeEngineApi("refreshRowCacheByRow", [seg.no]).catch(() => {});
-      traceStatusSources(seg);
-      // confirmSegment returns "pending"; the real status arrives through a
-      // bridge row-action-result event. Keep the optimistic state briefly and
-      // suppress list refreshes that would race the native action.
-      pendingRowStatus.set(String(seg.key), { status: "confirmed", until: Date.now() + 20000 });
-      engineRefreshQuietUntil = Date.now() + 2500;
+    if (!sameEditRevision(operation)) {
+      if (wrote) rowOperationNotice(operation, "上一版译文已写回 · 当前修改未写回");
+      return;
     }
-    seg.tgtLines = tgtLines;
-    seg.tgt = joined;
-    seg.tgtRuns = tokensToRuns(tokens);
-    seg._serverTgt = joined;
-    seg._hasTags = tokens.some((token) => token && token.t === "tag");
-    // 保存不等于“已编辑”：状态以服务端 meta.status 为准。
-    // 确认先乐观 confirmed（pending 12s），等 row-action-result/只读刷新回填。
-    if (confirm) seg.status = "confirmed";
-    // 全文过滤缓存同步：正文写回后补语料，状态补索引并在缓存上重算命中。
-    patchFilterCorpusRow(seg);
-    noteFilterStatusChange(seg.no, seg.status, true);
-    refreshHitsAfterAction(seg, "write", 120);
-    seg._dirty = false;
-    seg._userEdited = false;
-    seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-    seg._draftRestored = false;
-    seg._detailLoaded = false;
-    if (confirm) statusDowngradeAllowed.delete(String(seg.key));
-    else if (shouldWrite) statusDowngradeAllowed.add(String(seg.key));
-    // memoQ 的新版 Engine 会在写 View 后约 5 秒自动 PUT 一次同内容。确认后
-    // 这次原生 autosave 会把行改回 edited；watchdog 在 autosave 窗口后核对内容，
-    // 内容未变才允许补一次 confirm，绝不覆盖用户后续编辑。
-    if (confirm) armConfirmWatchdog(seg, joined, seg._localEditSeq);
-    clearDraft(seg);
-    if (autosaveNote()) autosaveNote().textContent = "草稿已保存";
-    renderSegmentList();
-    // The user may have changed the active row while write/confirm was in
-    // flight. Never push the completed row's content back into a different
-    // editor; only update the editor if it still belongs to this row.
-    const live = segments[state.current];
-    if (live && String(live.key) === String(seg.key)) renderEditor(seg);
-    $("#statusNote").textContent = confirm
-      ? `第 ${seg.no} 段 · 已保存并确认`
-      : `第 ${seg.no} 段 · 已保存`;
-    toast(confirm ? "已确认当前段" : "已保存当前段");
-    refreshNativeProgress(true).catch(() => {});
     if (!confirm) {
-      pendingRowStatus.delete(String(seg.key));
-      // 旧版编辑器没有 rowStatuses：保留原来的“保存即 edited”语义；
-      // 新版由只读状态刷新回填，不能用本地乐观值。
-      if (!(await canUseFreshStatuses(host))) seg.status = "edited";
+      rowOperationNotice(operation, "已保存");
+      refreshNativeProgress(true).catch(() => {});
       refreshVisibleStatuses().catch(() => {});
       scheduleStatusSync(300);
-    } else {
-      // 确认回执/服务端状态可能晚到；用只读状态刷新收敛左栏。
-      setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 800);
-      setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 2200);
+      return;
     }
-    if (confirm) {
-      const confirmedNo = seg.no;
-      // The confirm request is accepted above; do not hold input for the
-      // autosave/status window. Move to the next row on the next task and let
-      // the watchdog/status refresh settle the confirmed row in the background.
-      setTimeout(() => {
-        const current = segments[state.current];
-        if (!current || Number(current.no) !== Number(confirmedNo)) return;
-        if (current._userEdited) return;
-        const start = segments.findIndex((item) => Number(item.no) === Number(confirmedNo));
-        const next = nextVisibleSegmentFrom(start);
-        if (next) {
-          selectSegment(next.no, "auto-advance");
-          toast(`已提交第 ${confirmedNo} 段确认，跳到第 ${next.no} 段`);
-        }
-      }, 0);
+    operation.waiting = true;
+    const prefix = wrote ? "译文已保存 · " : "未提交译文写回 · ";
+    rowOperationNotice(operation, prefix + "确认中");
+    const result = await requestRowConfirmation(host, operation, advance);
+    operation.waiting = false;
+    if (!rowOperationLive(operation)) return;
+    const newerEdit = !sameEditRevision(operation);
+    const suffix = newerEdit ? " · 当前修改未写回" : "";
+    if (!result.ok) {
+      const failure = result.unknown ? prefix + "确认结果未知："
+        : wrote ? "译文已保存，但确认句段失败：" : prefix + "确认未生效：";
+      rowOperationNotice(operation, failure + result.err + suffix);
+      return;
     }
+    applyConfirmedRow(operation, result.status);
+    const label = result.status === "confirmed" ? "已确认" : "已确认（" + statusLabel(result.status) + "）";
+    rowOperationNotice(operation, (newerEdit ? "上一版" : "") + label + suffix);
+    if (!newerEdit) {
+      armConfirmWatchdog(operation);
+      advance();
+    }
+    refreshHitsAfterAction(seg, "write", 120);
+    refreshNativeProgress(true).catch(() => {});
+    setTimeout(() => { if (rowOperationLive(operation)) refreshVisibleStatuses().catch(() => {}); }, 500);
   } catch (err) {
-    toast(i18nText("workspace.toast.write_error", { reason: toastError(err) }, toastError(err)));
+    rowOperationNotice(operation, (wrote ? "译文已保存 · 确认结果未知：" : "写入未核实：") + toastError(err));
+  } finally {
+    rowWrites.delete(key);
   }
 }
 
@@ -8517,112 +8645,68 @@ function pendingStatusProtects(pending, incoming) {
     || (inRank === pendingRank && normalizeStatus(incoming) !== normalizeStatus(pending.status));
 }
 
-function normalizeConfirmText(value) {
-  return String(value == null ? "" : value)
-    .replace(/\r\n?/g, "\n")
-    .replace(/\u00a0/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 function clearConfirmWatchdog(key) {
-  const state = confirmWatchdogs.get(String(key || ""));
-  if (!state) return;
-  if (state.timer) clearTimeout(state.timer);
-  confirmWatchdogs.delete(String(key || ""));
+  const watchdog = confirmWatchdogs.get(key);
+  if (watchdog) clearTimeout(watchdog.timer);
+  confirmWatchdogs.delete(key);
 }
 
-async function runConfirmWatchdog(state) {
+function confirmWatchdogLive(watchdog) {
+  const { operation } = watchdog;
+  return confirmWatchdogs.get(operation.key) === watchdog && !rowWrites.has(operation.key)
+    && rowOperationLive(operation) && sameEditRevision(operation) && !operation.seg._dirty;
+}
+
+async function runConfirmWatchdog(watchdog) {
+  const { operation } = watchdog;
+  const { seg, key, rowId, url } = operation;
   const host = window.serapiHost;
-  const key = String(state.key || "");
-  if (!host || !host.invokeEngineApi || !key) return;
-  const seg = segments.find((item) => String(item.key) === key);
-  if (!seg) { clearConfirmWatchdog(key); return; }
-  // 用户已经继续编辑/重写后，不再用旧确认内容干预。不要用 seg 对象的
-  // _localEditSeq 做身份判据：状态刷新会替换 segments 对象，旧对象上的 seq
-  // 会丢失，导致 watchdog 误以为用户编辑过而跳过（2026-11-30 真机复现）。
-  if (seg._userEdited) {
-        clearConfirmWatchdog(key);
-    return;
-  }
-  // A confirm accepted by memoQ can sit in partiallyEdited for many seconds.
-  // Do not issue a second confirm while the optimistic/pending window is
-  // active: duplicate confirms are what made the status jump between
-  // confirmed and edited (and produced the "确认未生效" toast).
-  const pending = pendingRowStatus.get(key);
-  if (pending && Date.now() < pending.until) {
-    state.timer = setTimeout(() => runConfirmWatchdog(state),
-      Math.min(2000, Math.max(250, pending.until - Date.now())));
-    return;
-  }
+  watchdog.timer = null;
   try {
-    let status = "";
-    const meta = await host.invokeEngineApi("rowStatuses", [[seg.key]]).catch(() => null);
-    if (meta && meta.ok && meta.value && Array.isArray(meta.value.rows)) {
-      const found = meta.value.rows.find((row) => String(row.rowId) === key);
-      if (found) status = String(found.status || "");
-    }
-    if (!status) {
-      const listed = await host.invokeEngineApi("listRows", []).catch(() => null);
-      const rows = listed && listed.ok && listed.value && Array.isArray(listed.value.rows)
-        ? listed.value.rows : [];
-      const row = rows.find((item) => Number(item.rowNo) === Number(seg.no));
-      if (row) status = String(row.status || "");
-    }
+    if (!host || !confirmWatchdogLive(watchdog)) return;
+    const meta = await host.invokeEngineApi("rowStatuses", [[rowId]], url);
+    if (!confirmWatchdogLive(watchdog)) return;
+    const rows = meta && meta.ok && meta.value && meta.value.rows;
+    const status = Array.isArray(rows) && rows.find((row) => String(row.rowId) === rowId)?.status;
+    if (!status) return;
     if (statusRank(status) >= statusRank("confirmed")) {
-      // Native autosave can arrive after the confirm response. Observe a few
-      // short windows; if a later read regresses, confirm again.
-      if ((state.stableChecks || 0) < 4) {
-        state.stableChecks = (state.stableChecks || 0) + 1;
-        state.timer = setTimeout(() => runConfirmWatchdog(state), 1000);
-        return;
-      }
-      clearConfirmWatchdog(key);
+      if (++watchdog.checks <= 6) watchdog.timer = setTimeout(() => runConfirmWatchdog(watchdog), 1000);
       return;
     }
-    // An edited row after an accepted confirm is usually the Engine's late
-    // autosave, not a content change (the target is often unavailable from a
-    // readSegment in a virtual row). Re-confirm the same row a bounded number
-    // of times; never touch the editor or local draft.
-    if (state.attempt >= 2) {
-      clearConfirmWatchdog(key);
-      return;
+    if (normalizeStatus(status) !== "edited" || watchdog.attempts >= 2
+        || operation.tokens.some((token) => token.t !== "text")) return;
+    const read = await host.invokeEngineApi("windowRows", [Number(rowId), 1], url);
+    if (!confirmWatchdogLive(watchdog)) return;
+    const fullRows = read && read.ok && read.value && read.value.rows;
+    const row = Array.isArray(fullRows) && fullRows.find((item) => String(item.rowId) === rowId);
+    if (!row || row.tgt !== operation.joined || normalizeStatus(row.status) !== "edited"
+        || row.locked || row.tgtTags?.length) return;
+    const decision = await decideRowWrite(host, operation, true);
+    if (!decision.allowed || !confirmWatchdogLive(watchdog)) return;
+    rowWrites.set(key, operation);
+    let result;
+    try {
+      result = await requestRowConfirmation(host, operation);
+    } finally {
+      rowWrites.delete(key);
     }
-    state.attempt += 1;
-    const reply = await host.invokeEngineApi("confirmSegment", [seg.no, seg.key]);
-    const ok = !!(reply && reply.ok && reply.value && reply.value.ok);
-    if (!ok) { clearConfirmWatchdog(key); return; }
-    pendingRowStatus.set(key, { status: "confirmed", until: Date.now() + 12000 });
-    statusDowngradeAllowed.delete(key);
-    seg.status = "confirmed";
-    noteFilterStatusChange(seg.no, "confirmed", true);
-    renderSegmentList();
-    if (segments[state.current] === seg) renderEditor(seg);
-    $("#statusNote").textContent = `第 ${seg.no} 段 · 已重新确认`;
-    state.stableChecks = 0;
-    state.timer = setTimeout(() => runConfirmWatchdog(state), 500);
+    if (!result.ok || !confirmWatchdogLive(watchdog)) return;
+    applyConfirmedRow(operation, result.status);
+    watchdog.attempts += 1;
+    watchdog.checks = 0;
+    watchdog.timer = setTimeout(() => runConfirmWatchdog(watchdog), 1000);
   } catch (_) {
-    clearConfirmWatchdog(key);
+  } finally {
+    if (!watchdog.timer && confirmWatchdogs.get(key) === watchdog) clearConfirmWatchdog(key);
   }
 }
 
-function armConfirmWatchdog(seg, expectedText, localSeq) {
-  if (!seg || !seg.key || workspaceSource !== "engine-listRows") return;
-  const key = String(seg.key);
-  clearConfirmWatchdog(key);
-  const state = {
-    key, expectedText: String(expectedText == null ? "" : expectedText),
-    localSeq: Number(localSeq) || 0, attempt: 0, timer: null,
-  };
-  confirmWatchdogs.set(key, state);
-  // Start checking as soon as the confirm response settles instead of waiting
-  // through the whole autosave window; a transient edited must be re-confirmed
-  // before the user checks the web editor. A second pass still covers the
-  // late Engine autosave.
-  // Let the bridge's own accepted-confirm poll settle first; the pending guard
-  // above then prevents a duplicate confirm while the native job is running.
-  state.timer = setTimeout(() => runConfirmWatchdog(state), 3000);
-  }
+function armConfirmWatchdog(operation) {
+  clearConfirmWatchdog(operation.key);
+  const watchdog = { operation, attempts: 0, checks: 0, timer: null };
+  confirmWatchdogs.set(operation.key, watchdog);
+  watchdog.timer = setTimeout(() => runConfirmWatchdog(watchdog), 600);
+}
 
 function rowsSignature(rows) {
   return (rows || []).map((row) => [
@@ -8652,12 +8736,12 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
   const activeKey = segments[state.current] ? segments[state.current].key : "";
   engineRefreshInFlight = true;
   try {
-    let info = null;
-    if (preloaded && preloaded.docUrl) info = { engineUrl: preloaded.docUrl };
-    else {
-      try { info = await host.info(); } catch (_) {}
-    }
+    const info = await host.info().catch(() => null);
     const docUrl = String((info && info.engineUrl) || "");
+    if (!docUrl || (preloaded && !sameEnginePath(docUrl, preloaded.docUrl))) {
+      if (preloaded) scheduleEngineRefresh(180);
+      return false;
+    }
     const docChanged = !!docUrl && docUrl !== currentDocumentUrl;
     // A dirty row belongs to the previous document. Once the Engine has
     // navigated, the periodic/auto refresh must be allowed to install the new
@@ -8665,19 +8749,11 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
     if (!force && !docChanged && activeEditing
         && (activeEditing._userEdited || activeEditing._dirty)) return false;
     if (docChanged) {
-      // Native/task-page navigation bypasses the switch dialog. Persist the
-      // previous document's dirty row before its DOM is replaced, and cancel
-      // the debounced timer so it cannot write new-document text into the old
-      // draft slot.
-      if (activeEditing && (activeEditing._dirty || activeEditing._userEdited)) {
-        clearTimeout(draftTimers.get(activeEditing.key));
-        draftTimers.delete(activeEditing.key);
-        saveDraft(activeEditing, draftLinesFromDom(), buildTargetTokensFromDom());
-      }
       jumpLockTarget = 0;
       jumpLockUntil = 0;
       statusDowngradeAllowed.clear();
       pendingRowStatus.clear();
+      for (const key of confirmWatchdogs.keys()) clearConfirmWatchdog(key);
       similarSeen.clear();
       similarFullCorpus = null;
       similarCandidates = [];
@@ -8688,6 +8764,7 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
       virtualLoadingBlocks.clear();
       virtualBlockLoadedAt.clear();
       virtualBlockStale.clear();
+      cancelSegmentDetail();
       segmentDetailCache.clear();
       segmentDetailInFlight.clear();
       previewRows = {};
@@ -8704,7 +8781,7 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
     if (filterNativeStatusActive || filterNativeStatusBusy) return false;
     const listed = (preloaded && Array.isArray(preloaded.rows))
       ? { ok: true, value: { ok: true, rows: preloaded.rows, total: preloaded.total } }
-      : await host.invokeEngineApi("listRows", []);
+      : await host.invokeEngineApi("listRows", [], docUrl);
     if (listed && listed.ok && listed.value && listed.value.ok && listed.value.filtered) {
       // 残留的原生过滤（工作区重载/清除超时，可能 0 命中）：先清掉再刷新，不能
       // 把命中数当成文档总段数。清除失败时节流重试。
@@ -8718,14 +8795,15 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
     if (listed && listed.ok && listed.value && listed.value.ok
         && Array.isArray(listed.value.rows) && listed.value.rows.length) {
       const rows = listed.value.rows;
-      documentRowTotal = Number(listed.value.total) || rows.length;
-      rememberWorkspaceRows(docUrl, rows, documentRowTotal);
-      if (documentRowTotal > segments.length) ensureVirtualScaffold();
+      const rowTotal = Number(listed.value.total) || rows.length;
+      rememberWorkspaceRows(docUrl, rows, rowTotal);
+      if (!docChanged) documentRowTotal = rowTotal;
+      if (!docChanged && documentRowTotal > segments.length) ensureVirtualScaffold();
       // A page reload can race the first periodic refresh: the full scaffold is
       // already in memory, but the document URL has not been seeded yet and the
       // reset above flipped the virtual flag. Re-activate the existing scaffold
       // instead of replacing it with the bridge's current row window.
-      if (!virtualRowsEnabled && documentRowTotal
+      if (!docChanged && !virtualRowsEnabled && documentRowTotal
           && segments.length === documentRowTotal && segments.some((seg) => seg._virtual)) {
         virtualRowsEnabled = true;
         virtualTotal = documentRowTotal;
@@ -8739,6 +8817,7 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
           const no = Number(row && row.rowNo);
           const seg = no >= 1 && no <= segments.length ? segments[no - 1] : null;
           if (!seg || seg._virtual) continue;
+          if (seg._dirty || (rowWrites.size && rowWrites.has(documentRowKey(seg)))) continue;
           if (row.status) seg.status = row.status;
           if (row.tgt !== undefined) seg.tgt = String(row.tgt || "");
           if (row.src !== undefined) seg.src = String(row.src || "");
@@ -8751,14 +8830,14 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
       // A later listRows may report the document total before the first
       // snapshot did. The signature can match while only 100 bridge rows are
       // materialized, so install the full virtual scaffold before returning.
-      if (!virtualRowsEnabled && documentRowTotal > segments.length) {
+      if (!docChanged && !virtualRowsEnabled && documentRowTotal > segments.length) {
         enableVirtualRows(documentRowTotal, segments);
         renderSegmentList();
         const currentNo = segments[state.current] ? segments[state.current].no : 1;
         loadVirtualBlock(currentNo).catch(() => {});
       }
       const signature = rowsSignature(rows);
-      if (!force && workspaceSource === "engine-listRows" && segments.length && signature === lastRowsSignature) {
+      if (!force && !docChanged && workspaceSource === "engine-listRows" && segments.length && signature === lastRowsSignature) {
         return true;
       }
       const preservedKey = segments[state.current] ? segments[state.current].key : "";
@@ -8767,6 +8846,13 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
         project: { name: "memoQ", file: "", languages: "", progress: null },
       });
       if (normalized && normalized.ok && normalized.result) {
+        if (docChanged || preloaded) {
+          const liveInfo = await host.info().catch(() => null);
+          if (!liveInfo || liveInfo.engineUrl !== docUrl) {
+            scheduleEngineRefresh(180);
+            return false;
+          }
+        }
         if (epoch !== workspaceEpoch) return false;
         const liveActive = segments[state.current];
         if (!force && !docChanged && liveActive
@@ -8778,8 +8864,16 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
             && !normalized.result.segments.some((row) => row.key === activeKey)) {
           return false;
         }
-        applySnapshot(normalized.result);
+        if (docChanged) {
+          // Native/task-page navigation bypasses the switch dialog. Persist the
+          // previous document's dirty row before its DOM is replaced, and cancel
+          // the debounced timer so it cannot write new-document text into the old
+          // draft slot.
+          saveDraftsForSwitch();
+          documentRowTotal = rowTotal;
+        }
         if (docUrl) currentDocumentUrl = docUrl;
+        applySnapshot(normalized.result, !!docUrl && !docChanged);
         ensureVirtualScaffold();
         if (!virtualRowsEnabled && documentRowTotal > segments.length) {
           enableVirtualRows(documentRowTotal, segments);
@@ -9202,15 +9296,17 @@ async function refreshVisibleStatuses() {
   if (!host || !host.invokeEngineApi || !host.sidecar) return false;
   if (workspaceSource !== "engine-listRows" || !segments.length) return false;
   if (statusSyncInFlight || segLoadMoreInFlight || jumpBusy) return false;
+  const documentUrl = currentDocumentUrl;
   if (!(await canUseFreshStatuses(host))) return legacySyncRowStatuses(host);
+  if (currentDocumentUrl !== documentUrl) return false;
   const ids = segments.map(segmentRowId).filter((id) => id !== null);
   if (!ids.length) return false;
   const __perfT0 = PERF_ON ? performance.now() : 0;
   statusSyncInFlight = true;
   const seq = ++statusRefreshSeq;
   try {
-    const reply = await host.invokeEngineApi("rowStatuses", [ids]);
-    if (seq !== statusRefreshSeq) return false;
+    const reply = await host.invokeEngineApi("rowStatuses", [ids], documentUrl);
+    if (seq !== statusRefreshSeq || currentDocumentUrl !== documentUrl) return false;
     const value = reply && reply.ok ? reply.value : null;
     if (!value || !value.ok || !Array.isArray(value.rows)) return false;
     const fresh = new Map();
@@ -9238,7 +9334,7 @@ async function refreshVisibleStatuses() {
         continue;
       }
       const pending = pendingRowStatus.get(key);
-      // 确认/拒绝的请求还在途时，允许短暂保留乐观状态；过期后以服务端为准。
+      // 保留刚核实的确认状态，避免被更早发出的状态读取覆盖。
       if (pendingStatusProtects(pending, status)) continue;
       if (pending) pendingRowStatus.delete(key);
       if (seg.status !== status) {
@@ -9251,7 +9347,7 @@ async function refreshVisibleStatuses() {
     if (changed) {
       renderSegmentList();
       const current = segments[state.current];
-      if (current) {
+      if (current && !current._dirty && !rowWrites.get(documentRowKey(current))?.waiting) {
         $("#targetState").textContent = statusLabel(current.status);
         $("#statusNote").textContent = `第 ${current.no} 段 · ${statusLabel(current.status)}`;
       }
@@ -9322,6 +9418,11 @@ function initEngineEvents() {
   if (!host || !host.onEngineEvent) return;
   host.onEngineEvent((event) => {
     if (!event) return;
+    if ((event.type === "row-action-result" || event.type === "row-action-accepted")
+        && event.data?.action === "confirm") {
+      handleConfirmReceipt(event);
+      return;
+    }
     if (event.type === "row-content-updated") {
       queueRemoteContentRows(event.data && event.data.rows);
       return;
@@ -9330,9 +9431,6 @@ function initEngineEvents() {
       handleEngineRoute(event.data || {});
       return;
     }
-if (event.type === "row-action-result") {
-      const d = event.data || {};
-          }
     if (event.type === "segment-info") {
       const d = event.data || {};
           }
@@ -9413,7 +9511,8 @@ if (event.type === "row-action-result") {
     if (event.type === "row-action-result") {
       const d = event.data || {};
       const rowNo = Number(d.rowNo);
-      const seg = segments.find((s2) => Number(s2.no) === rowNo);
+      if (d.action !== "reject") return;
+      const seg = segments.find((item) => Number(item.no) === rowNo && String(item.key) === String(d.rowId));
       if (!seg) return;
       if (d.ok) {
         const raw = String(d.mappedStatus || d.status || "").toLowerCase();
@@ -9427,27 +9526,20 @@ if (event.type === "row-action-result") {
         // 只保护很短一段时间，让随后到达的只读状态刷新收敛；不再永久钉住，
         // 否则服务端真的回退时左栏会一直显示“已确认”。
         pendingRowStatus.set(String(seg.key), { status: mapped, until: Date.now() + 5000 });
-        clearDraft(seg);
         renderSegmentList();
-        if (segments[state.current] === seg) renderEditor(seg);
-        $("#statusNote").textContent = `第 ${seg.no} 段 · ${statusLabel(mapped)}`;
+        if (segments[state.current] === seg && !seg._dirty) {
+          $("#targetState").textContent = statusLabel(mapped);
+          $("#statusNote").textContent = `第 ${seg.no} 段 · ${statusLabel(mapped)}`;
+        }
         toast(`第 ${seg.no} 段 · ${statusLabel(mapped)}`);
         setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 500);
-      } else if (d.action === "confirm" && d.pending) {
-        // The action was accepted but the native batch job is still reporting
-        // partiallyEdited. Keep the optimistic row and suppress the failure
-        // toast/status downgrade; the watchdog/status refresh will settle it.
-        const key = String(seg.key);
-        pendingRowStatus.set(key, { status: "confirmed", until: Date.now() + 30000 });
-        $("#statusNote").textContent = `第 ${seg.no} 段 · 确认处理中`;
-        toast("确认请求已受理，服务端仍在处理");
-        setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 3000);
       } else {
         pendingRowStatus.delete(String(seg.key));
         renderSegmentList();
-        if (segments[state.current] === seg) renderEditor(seg);
-        $("#statusNote").textContent = `第 ${seg.no} 段 · 确认未生效`;
-        toast("确认未生效：" + String(d.err || "服务端未返回确认状态").slice(0, 100));
+        if (segments[state.current] === seg && !seg._dirty) {
+          $("#statusNote").textContent = `第 ${seg.no} 段 · 拒绝未生效`;
+        }
+        toast(String(d.err || "服务端未返回拒绝状态").slice(0, 100));
         refreshVisibleStatuses().catch(() => {});
       }
       return;
@@ -9463,14 +9555,25 @@ if (event.type === "row-action-result") {
 }
 
 const detailGate = window.SerapiAsyncCore.createGate();
+let detailPending = null;
+
+function cancelSegmentDetail() {
+  if (!detailPending) return;
+  detailGate.cancel("detail");
+  detailPending.seg._detailLoading = false;
+  detailPending = null;
+}
 
 async function loadSegmentDetail(index) {
   if (workspaceSource !== "engine-listRows") return;
   const __detailT0 = PERF_ON ? performance.now() : 0;
   const host = window.serapiHost;
   const seg = segments[index];
-  if (!host || !host.invokeEngineApi || !host.sidecar || !seg) return;
-  if (seg._virtual || !seg.key) {
+  const documentUrl = currentDocumentUrl;
+  if (!host || !host.invokeEngineApi || !host.sidecar || !seg || segments[state.current] !== seg) return;
+  if (detailPending?.seg === seg && detailPending.documentUrl === documentUrl) return;
+  cancelSegmentDetail();
+  if (seg._virtual || !hasSegmentKey(seg)) {
     virtualPriorityUntil = Date.now() + 1200;
     loadVirtualBlock(seg.no).then(() => {
       const live = segments[index];
@@ -9491,7 +9594,10 @@ async function loadSegmentDetail(index) {
     return;
   }
   const detailGeneration = detailGate.begin("detail");
-  seg._detailLoaded = true;
+  const detailKey = documentRowKey(seg, documentUrl);
+  detailPending = { seg, documentUrl, key: detailKey };
+  const isCurrentDetail = () => detailGate.isCurrent("detail", detailGeneration)
+    && currentDocumentUrl === documentUrl && segments[index] === seg && segments[state.current] === seg;
   seg._detailLoading = true;
   seg._detailUnavailable = false;
   // selectSegment/refresh already painted this row before requesting detail.
@@ -9511,16 +9617,16 @@ async function loadSegmentDetail(index) {
   try {
     let raw = null;
     let detail = null;
-    const detailKey = String(seg.key);
     const cachedEntry = segmentDetailCache.get(detailKey);
     const readDetail = async () => {
       if (cachedEntry && Date.now() - cachedEntry.at < SEGMENT_DETAIL_CACHE_TTL_MS) {
         raw = cachedEntry.raw;
         return cachedEntry.detail;
       }
-      const reply = await host.invokeEngineApi("readSegment", [seg.key]);
+      const reply = await host.invokeEngineApi("readSegment", [seg.key], documentUrl);
       if (!reply || !reply.ok || !reply.value) return null;
       const normalized = await host.sidecar.call("workspace.normalize_segment", { segment: reply.value });
+      if (!isCurrentDetail()) return null;
       if (!normalized || !normalized.ok || !normalized.result || !normalized.result.ok) return null;
       const candidate = normalized.result.segment || {};
       // readSegment can fall back to the active view. A detail for another row
@@ -9536,8 +9642,7 @@ async function loadSegmentDetail(index) {
     // If the virtual grid has not rendered this row, keep the loading
     // placeholder instead of activating or showing old detail.
     detail = await readDetail();
-    if (!detailGate.isCurrent("detail", detailGeneration)
-        || segments[state.current] !== seg) return;
+    if (!isCurrentDetail()) return;
     if (!detail) {
       seg._detailLoaded = false;
       seg._detailLoading = false;
@@ -9559,7 +9664,7 @@ async function loadSegmentDetail(index) {
     seg._detailUnavailable = false;
     const safeDetail = Object.assign({}, detail);
     delete safeDetail.no; delete safeDetail.key; delete safeDetail.rowId;
-    const localEditing = !!seg._userEdited
+    const localEditing = !!seg._dirty || !!seg._userEdited
       || (Number(seg._localEditSeq) || 0) !== editSeqAtRead;
     let restoredDraft = false;
     if (localEditing) {
@@ -9580,7 +9685,7 @@ async function loadSegmentDetail(index) {
       restoredDraft = restoreDraft(seg);
       seg._hasTags = Array.isArray(raw.value.tokens) && raw.value.tokens.some((t) => t && t.t === "tag");
     }
-    if (segments[state.current] !== seg) return;
+    seg._detailLoaded = true;
     // The row text is ready now. Make the editor editable before the optional
     // segment metadata and QA lint finish; those panes update independently.
     seg._detailLoading = false;
@@ -9606,45 +9711,57 @@ async function loadSegmentDetail(index) {
     }, 60);
     if (localEditing) {
       // Keep the caret/content exactly where the translator left it.
-      $("#targetState").textContent = statusLabel(seg.status);
+      $("#targetState").textContent = seg._dirty ? "草稿" : statusLabel(seg.status);
       applyLimitSnapshot(seg, computeLimitSnapshot(seg));
     }
     if (restoredDraft) toast("已恢复本地草稿");
     else if (seg._draftConflict) toast("本地草稿与服务器版本不一致，未自动覆盖");
     scheduleHitsPrefetch(seg, index);
     prefetchNextSegmentDetail(index);
+    if (rowWrites.get(documentRowKey(seg))?.waiting) return;
     $("#statusNote").textContent = localEditing
       ? `第 ${seg.no} 段 · 本地编辑已保留`
       : `第 ${seg.no} 段 · 已载入译文`;
   } catch (_) {
-    if (!detailGate.isCurrent("detail", detailGeneration)) return;
+    if (!isCurrentDetail()) return;
     seg._detailLoaded = false;
     seg._detailLoading = false;
     seg._detailUnavailable = true;
-    if (segments[state.current] === seg) renderEditor(seg);
+    renderEditor(seg);
+  } finally {
+    if (detailGate.finish("detail", detailGeneration)) {
+      detailPending = null;
+      seg._detailLoading = false;
+    }
   }
 }
 
 async function prefetchSegmentDetail(seg) {
-  if (!seg || !seg.key || seg._virtual || seg._detailLoaded) return;
+  if (!hasSegmentKey(seg) || seg._virtual || seg._detailLoaded) return;
   const key = String(seg.key);
-  if (segmentDetailCache.has(key) || segmentDetailInFlight.has(key)) return;
+  const documentUrl = currentDocumentUrl;
+  const detailKey = documentRowKey(seg, documentUrl);
+  if (segmentDetailCache.has(detailKey) || segmentDetailInFlight.has(detailKey)) return;
   const host = window.serapiHost;
   if (!host || !host.invokeEngineApi || !host.sidecar) return;
   if (workspaceSource !== "engine-listRows") return;
   const task = (async () => {
     try {
-      const reply = await host.invokeEngineApi("readSegment", [key]);
+      const reply = await host.invokeEngineApi("readSegment", [key], documentUrl);
       if (!reply || !reply.ok || !reply.value) return;
       const normalized = await host.sidecar.call("workspace.normalize_segment", { segment: reply.value });
+      if (currentDocumentUrl !== documentUrl || !segments.includes(seg)) return;
+      if (segmentDetailInFlight.get(detailKey) !== task || segmentDetailCache.has(detailKey)) return;
       if (!normalized || !normalized.ok || !normalized.result || !normalized.result.ok) return;
       const detail = normalized.result.segment || {};
       if (Number(detail.no) !== Number(seg.no)) return;
       if (detail.key !== undefined && String(detail.key) !== key) return;
-      segmentDetailCache.set(key, { at: Date.now(), raw: reply, detail });
+      segmentDetailCache.set(detailKey, { at: Date.now(), raw: reply, detail });
     } catch (_) {}
-  })().finally(() => segmentDetailInFlight.delete(key));
-  segmentDetailInFlight.set(key, task);
+  })().finally(() => {
+    if (segmentDetailInFlight.get(detailKey) === task) segmentDetailInFlight.delete(detailKey);
+  });
+  segmentDetailInFlight.set(detailKey, task);
 }
 
 function prefetchNextSegmentDetail(index) {
@@ -9659,7 +9776,7 @@ function selectSegment(no, source) {
     if (jumpLockTarget && Number(no) !== jumpLockTarget) { jumpLockTarget = 0; jumpLockUntil = 0; }
   clearPaneSelections();
   const previous = segments[state.current];
-  if (previous && previous._dirty) saveDraft(previous, draftLinesFromDom(), buildTargetTokensFromDom());
+  if (previous && previous._dirty) persistSegmentDraft(previous);
   state.current = idx;
   qaFocus = null;
   clearQaFocusHighlight();
@@ -10976,15 +11093,7 @@ function dirtySegmentsForSwitch() {
 }
 
 function saveDraftsForSwitch() {
-  const current = segments[state.current];
-  for (const seg of dirtySegmentsForSwitch()) {
-    // Cancel the autosave timer first: it could fire after the next document is
-    // rendered and write that document's DOM into this segment's draft slot.
-    clearTimeout(draftTimers.get(seg.key));
-    draftTimers.delete(seg.key);
-    if (seg === current) saveDraft(seg, draftLinesFromDom(), buildTargetTokensFromDom());
-    else saveDraft(seg, Array.isArray(seg.tgtLines) ? seg.tgtLines : [String(seg.tgt || "")], null);
-  }
+  for (const seg of dirtySegmentsForSwitch()) persistSegmentDraft(seg);
 }
 
 function discardDraftForSwitch(seg) {
@@ -11272,7 +11381,9 @@ function sameEnginePath(left, right) {
 }
 
 function clearWorkspaceForUnavailableDocument(message) {
+  saveDraftsForSwitch();
   clearTmCompare();
+  cancelSegmentDetail();
   setSegments([]);
   state.current = 0;
   state.currentLine = 0;
@@ -11334,8 +11445,9 @@ async function waitForTaskDocument(documentUrl, seq) {
     if (seq !== taskPicker.seq) return false;
     let info = null;
     try { info = await host.info(); } catch (_) {}
-    if (sameEnginePath(info && info.engineUrl, documentUrl)) {
-      const listed = await host.invokeEngineApi("listRows", []).catch(() => null);
+    const engineUrl = info && info.engineUrl;
+    if (sameEnginePath(engineUrl, documentUrl)) {
+      const listed = await host.invokeEngineApi("listRows", [], engineUrl).catch(() => null);
       if (listed && listed.ok && listed.value && listed.value.ok) return true;
     }
     await new Promise((resolve) => setTimeout(resolve, 350));
@@ -11349,10 +11461,11 @@ async function readEngineRowsForSwitch(documentUrl, seq) {
     if (seq !== taskPicker.seq) return null;
     let info = null;
     try { info = await host.info(); } catch (_) {}
-    if (sameEnginePath(info && info.engineUrl, documentUrl)) {
-      const listed = await host.invokeEngineApi("listRows", []).catch(() => null);
+    const engineUrl = info && info.engineUrl;
+    if (sameEnginePath(engineUrl, documentUrl)) {
+      const listed = await host.invokeEngineApi("listRows", [], engineUrl).catch(() => null);
       if (listed && listed.ok && listed.value && listed.value.ok
-          && Array.isArray(listed.value.rows) && listed.value.rows.length) {
+          && !listed.value.filtered && Array.isArray(listed.value.rows) && listed.value.rows.length) {
         rememberWorkspaceRows(documentUrl, listed.value.rows,
           Number(listed.value.total) || listed.value.rows.length);
         return {

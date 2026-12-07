@@ -133,7 +133,7 @@ function load() {
         return Promise.resolve({
           ok: true, status: 200,
           json: () => Promise.resolve([{
-            id: 4, meta: { status: lastBatchAction === 'reject' ? 'rejected' : 'reviewer1Confirmed' },
+            id: body.rowIds[0], meta: { status: lastBatchAction === 'reject' ? 'rejected' : 'reviewer1Confirmed' },
             target: { symbols: [{ type: 1, value: 65 }] },
           }]),
         });
@@ -167,11 +167,12 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   // 1) 确认第 5 行：rowNo=5 → rowId=4，走原生批量 rows/confirm，再轮询行状态。
   ctx.__fetches.length = 0;
   ctx.__pushes.length = 0;
-  let ret = api.confirmSegment(5);
+  let ret = api.confirmSegment(5, '4', 'synthetic-confirm-5');
   assert.strictEqual(ret.ok, true);
   assert.strictEqual(ret.pending, true);
   assert.strictEqual(ret.rowNo, 5);
   assert.strictEqual(String(ret.rowId), '4');
+  assert.strictEqual(ret.requestId, 'synthetic-confirm-5');
   await delay(900);
   const confirmReq = ctx.__fetches.find(
     (f) => f.url.endsWith('/rows/confirm'));
@@ -183,12 +184,14 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   assert.ok(acceptPush, ctx.__pushes);
   assert.strictEqual(acceptPush.data.action, 'confirm');
   assert.strictEqual(acceptPush.data.rowNo, 5);
+  assert.strictEqual(acceptPush.data.requestId, ret.requestId);
   const confirmPush = ctx.__pushes.map((p) => JSON.parse(p))
     .find((p) => p.type === 'row-action-result');
   assert.ok(confirmPush, ctx.__pushes);
   assert.strictEqual(confirmPush.data.ok, true);
   assert.strictEqual(confirmPush.data.action, 'confirm');
   assert.strictEqual(confirmPush.data.rowNo, 5);
+  assert.strictEqual(confirmPush.data.requestId, ret.requestId);
   assert.strictEqual(confirmPush.data.status, 'reviewer1Confirmed');
   assert.strictEqual(confirmPush.data.mappedStatus, 'reviewer1');
 

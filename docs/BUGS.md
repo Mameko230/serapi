@@ -2,6 +2,15 @@
 
 记录已修复或待修复的 bug、根因类别和守卫位置。守卫必须能在同一类问题再次出现时失败。
 
+## 2026-12-06（写回与草稿，本地已实现，待真机验证）
+
+| bug | 根因类别 | 守卫 |
+|---|---|---|
+| 保存 A 等回执时输入 B，A 的回执覆盖 B 并删除 B 的草稿 | 逻辑竞态：用旧快照无条件结算当前编辑；未匹配文档、行和编辑版本 | `tests/test_workspace_write_receipts.js`（延迟回执、再次明确保存、切段/换文档）；SMOKE PR22-SAVE |
+| 同 rowId、同长度且目标为空的两个文档串草稿；离开段后保存扁平 Tag 模型失败 | 隔离：旧草稿槽不含文档身份；延迟保存读错当前 DOM，或把扁平 token 当成逐行数组 | `tests/test_workspace_write_receipts.js`（文档隔离、延迟保存、Tag/换行、原文及基线核对）；SMOKE PR22-DRAFT |
+| 快速切段再回来详情不加载；换文档可能读到同号旧详情 | 竞态：未完成请求提前标为已加载；缓存和预取仅以 rowId 为键 | `tests/test_workspace_write_receipts.js`（迟到成功与失败、跨文档前台读取与预取）；SMOKE PR22-DRAFT |
+| 确认请求 pending，随后 403，却先显示了成功 | API 语义：把提交当成功；异步结果只按段号匹配；补确认也会乐观更新 | 同一运行时测试及 `tests/test_new_editor_actions.js`（请求关联、回读、403/超时、晚回执）；SMOKE PR22-CONFIRM |
+
 ## 2026-12-04（2.2.1 后 hotfix，待真机）
 
 | bug | 根因类别 | 守卫 |
@@ -31,7 +40,7 @@
 | 设置写着 TM/TB 插入方式 | TB 已固定光标/选区插入，设置实际只影响 TM | 文案改为“TM 插入方式”；SMOKE E198 |
 | 拖动分界线译文列不跟随 | `applySplit/updateSplitHandle` 只改 CSS 栅格，未重测绝对定位 target overlay | updateSplitHandle 调用 syncTargetEditorLayout；SMOKE E199 |
 | 段列表移动高亮抖动 | ambient 额外 punctuation 扫描、detail 重复 renderEditor、虚拟 hover 不可见块重建整列表 | 去掉 ambient 扫描、避免重复 renderEditor、仅相交块重绘；SMOKE E200 |
-| 慢网确认未生效/状态跳动 | bridge 仅轮询4.8s，partiallyEdited 被判失败；UI 清 pending 后刷新降级，watchdog 又重复确认 | 轮询约16s + pending 结果 + watchdog pending 守卫；SMOKE E201 |
+| 慢网确认未生效/状态跳动 | bridge 仅轮询4.8s，partiallyEdited 被判失败；UI 清 pending 后刷新降级，watchdog 又重复确认 | 延长轮询；受理不报成功，耗尽提示未知且不重发；SMOKE E201 |
 | F9 后切段多出第三行 | `targetLineTokens` 把 Chrome 行尾 caret-helper `<br>` 计入 newline，draft tokens 多一条换行 | 忽略行尾 BR；SMOKE E202 |
 | F9 插入重复 Tag | F9 只按 exact signature 统计已有 Tag；TM/旧写回剥掉 attrs 后同形 Tag 被当成缺失 | 增加 name+display 视觉匹配；SMOKE E202 |
 | 空译文退格后大字变小字 | 首行行首 Backspace 走浏览器默认，删除/拆开 `.b-target-line`，光标落入无 target 字体的根节点 | 行首也 preventDefault；target editor 增加字体 fallback；SMOKE E203 |

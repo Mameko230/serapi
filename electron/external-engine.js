@@ -43,9 +43,13 @@ async function evaluate(port, expression) {
   });
 }
 
-async function invoke(port, method, args) {
+async function invoke(port, method, args, documentUrl) {
+  const routeGuard = documentUrl
+    ? 'if (location.href !== ' + JSON.stringify(documentUrl) + ') return { ok: false, error: "document-changed" };'
+    : '';
   const expression = `(async () => {
     try {
+      ${routeGuard}
       const api = window.__md && window.__md.api;
       const fn = api && api[${JSON.stringify(method)}];
       if (typeof fn !== 'function') return { ok: false, error: 'missing-api' };

@@ -6,6 +6,7 @@
 
 ## 待发版摘要
 
+- 晚到的保存回执不覆盖下一版译文；草稿按服务器和文档隔离；确认受理不再显示为已确认。
 - 切换文档：任务/行窗口缓存、bridge-ready 事件、preloaded 透传、两阶段渲染。
 - 设置文案：TM 插入方式（TB 始终光标/选区插入）。
 - 分界线拖动同步 target overlay。
@@ -20,6 +21,9 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | 保存回执按编辑版本结算 | #22 | Serapi | PR22-SAVE 待验 |
+| 待发版 | fix | 本机草稿按文档隔离 | #22 | Serapi | PR22-DRAFT 待验 |
+| 待发版 | fix | 收到可信确认结果才报成功 | #22 | Serapi | PR22-CONFIRM 待验 |
 | 待发版 | perf | 切换文档缓存/事件驱动/两阶段渲染 | 待提交 | lead | E197 待验 |
 | 待发版 | fix | 设置改为“TM 插入方式”，明确 TB 始终光标插入 | 待提交 | lead | E198 待验 |
 | 待发版 | fix | 拖动分界线同步 target overlay | 待提交 | lead | E199 待验 |
@@ -165,10 +169,19 @@
 
 ### fix: 慢网确认保持 pending（待提交）
 
-- 改了什么：bridge 确认轮询从 12×400ms 扩到约16s；超时返回 `pending:true` 而非立即失败。工作区收到 pending 后保留乐观状态、显示“确认处理中”，不删 pending、不刷新降级；confirm watchdog 在 pending 窗口内不重复确认；初始 pending 20s，watchdog 延迟 3s。
-- 影响：memoQ 的 batch job 在网络慢/autosave 窗口内停留在 `partiallyEdited` 时，不再显示“确认未生效”、不再 confirmed↔edited 反复跳动。
+- 改了什么：bridge 轮询最多 30 轮，首次读到确认态可再复核一次；工作区等待回执最多 30 秒。轮询结束仍在处理时提示结果未知，不把受理当成功、不自动重发。
+- 影响：慢网下的 `partiallyEdited` 不会被误判为失败或提前显示为已确认；连续两次回读目标行确认态才报成功。
 - 影响 P0：P0-02/P0-04/P0-05；最终状态仍以服务端确认/只读刷新为准。
-- 守卫：workspace-contract（pending/tries<30）；SMOKE E201，待真机。
+- 守卫：workspace-contract、`tests/test_workspace_write_receipts.js`；SMOKE E201，待真机。
+
+### fix: 写回回执、草稿身份与异步确认（#22）
+
+- 保存只结算已写回的版本；同段后来输入的译文仍可恢复、仍需明确保存。写回和确认都绑定发起时的 Engine 页面及 rowId。
+- 草稿按服务器、项目、文档和段隔离。切文档时只复用仍对应当前 Engine 页面的行窗口，替换工作区前保留旧页最后一次编辑。无归属的旧草稿保留，不自动恢复、迁移或删除。
+- 共用版本化草稿格式；恢复仍须匹配原文和服务端基线。切段后保存也保留内联 Tag 和换行。
+- 详情与预取缓存也按文档和段区分；切回原段仍可重新加载，迟到的详情不覆盖当前编辑。
+- 确认区分受理、核实成功、失败和结果未知；晚到的回执不覆盖后续编辑。只有回读相同纯文本且权限仍允许时才保留补确认。
+- 守卫：`tests/test_workspace_write_receipts.js`、`tests/test_persistence_core.js`、`tests/test_new_editor_actions.js`、workspace-contract；真机仍待 PR22-SAVE、PR22-DRAFT、PR22-CONFIRM。
 
 ## 贡献者填写模板
 

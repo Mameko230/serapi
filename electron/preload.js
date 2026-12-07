@@ -92,7 +92,7 @@ contextBridge.exposeInMainWorld('serapiHost', {
   showEngine: () => ipcRenderer.invoke('engine:show'),
   hideEngine: () => ipcRenderer.invoke('engine:hide'),
   loadEngine: (url, options) => ipcRenderer.invoke('engine:load', String(url), { show: !(options && options.show === false) }),
-  invokeEngineApi: (method, args) => ipcRenderer.invoke('engine:api', String(method), args || []),
+  invokeEngineApi: (method, args, documentUrl) => ipcRenderer.invoke('engine:api', String(method), args || [], documentUrl),
   lintEngine: (payload) => ipcRenderer.invoke('engine:lint', payload || {}),
   sidecar: {
     call: (method, params) => ipcRenderer.invoke('sidecar:call', String(method), params || {}),

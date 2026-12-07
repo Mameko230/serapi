@@ -906,8 +906,8 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 1. Tag pill 的 DOM 只有 data-tag-id，无 raw JSON；
 2. 输入后根 `<div>`/行内 `<p>` 被折回 target line；
 3. 写回后服务端 symbols 的 Tag canonical key 与请求一致；
-4. 服务端把 Tag 改写成 `.rxt` 时提示写回校验失败，不显示成功；
-5. 守卫：workspace-contract、test_new_editor_actions；结果记录 E208。
+4. 服务端把 Tag 改写成 `.rxt` 或直写回执未返回预期 Tag 时，提示校验失败、保留草稿、不显示成功；保存并确认也不发确认请求；
+5. 守卫：workspace-contract、test_new_editor_actions、`tests/test_workspace_write_receipts.js`；结果记录 E208。
 
 ## E207 跨行选区 Tag / 删除光标（2026-12-07，dev 冒烟）
 
@@ -956,9 +956,9 @@ M4 的前置状态（贡献者 2026-11-29 实测）：bundle 未封装签名，�
 ## E201 慢网确认 pending（2026-12-07，待真机）
 
 1. 弱网/服务端 autosave 窗口内确认：不立即出现“确认未生效”；
-2. `partiallyEdited` 持续数秒时，状态显示“确认处理中”，不出现 confirmed↔edited 跳动；
-3. 服务端最终确认后左栏收敛为已确认；
-4. 真正失败时才提示失败，且不丢译文/草稿；
+2. `partiallyEdited` 持续数秒时，提示确认中或已提交，不提前显示已确认；
+3. 目标行两次确认态回读后才报成功，左栏状态收敛为已确认；
+4. 到期仍未核实则提示结果未知，不自动重发；明确拒绝才提示失败，且不丢草稿；
 5. 守卫：workspace-contract、bridge row_ops `pending:true`；结果记录 E201。
 
 ## E200 段列表移动高亮稳定（2026-12-07，待真机）
