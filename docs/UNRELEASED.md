@@ -123,9 +123,19 @@
 | 待发版 | refactor | bridge rows_store ESM 源 | b29b898 | lead | E299（纯重构，115/115） |
 | 待发版 | refactor | bridge hits ESM 源 | 719435f | lead | E300（纯重构，115/115） |
 | 待发版 | refactor | bridge api_client ESM 源 | 8cc209c | lead | E301（纯重构，115/115） |
+| 待发版 | refactor | bridge page_info ESM 源 | d206ac0 | lead | E302（纯重构，115/115） |
+| 待发版 | refactor | bridge page_api ESM 源 | 5b49ae5 | lead | E303（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: bridge page_info / page_api ESM（d206ac0 / 5b49ae5）
+
+- 改了什么：`bridge/page_info.js`、`bridge/page_api.js` 改为 `export` 源，保留 `window.__mdPageInfo` / `window.__mdPageApi` 兼容；测试拼接 ESM 源时加模块级 IIFE，避免 `create` 等顶层函数名冲突。
+- 边界：ping/detect/documentStats/pageMeta、readSource/debugState/selectorSnapshot/editorState 行为不变。
+- 守卫：`test_doc_stats.js`、`test_bridge_contract.js`、`test_bridge_bundle.js`、`test_bridge_graph.py`、`syntax-contract.js`。
+- 真机：页面元数据/诊断 API 仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: bridge hits / api_client ESM（719435f / 8cc209c）
 
