@@ -1905,7 +1905,7 @@ function projectLines(seg, side) {
 }
 
 function tagPillClass(run, rule) {
-  const r = rule || tagRuleFor(run.token || {});
+  const r = rule || tagRuleFor(run.token || run);
   if (r.kind === "placeholder") return "tag-placeholder";
   if (r.kind === "hidden") return "tag-hidden";
   if (r.kind === "color") return "tag-color";
@@ -1950,11 +1950,11 @@ function tagValueOf(token) {
 }
 
 function tagDisplayLabel(run, rule) {
-  const r = rule || tagRuleFor(run.token || {});
-  const token = run.token || {};
+  const token = run.token || { t: "tag", name: run.name || "", display: run.display || run.displayText || "" };
+  const r = rule || tagRuleFor(token);
   const output = tagOutputOf(token);
   const prefix = output ? "#" + output : "";
-  const fallback = String(run.label || run.name || "tag").replace(/^mq:/, "");
+  const fallback = String(run.label || tagDisplayValue(token) || run.name || "tag").replace(/^mq:/, "");
   const value = tagValueOf(token);
   // No matching rule must never hide the tag: the translator has to confirm
   // the value. Matched rules may style it, but keep the value visible too.
@@ -2080,8 +2080,8 @@ function domTagToken(id) {
 }
 
 function renderTagPill(run, rule, pairInfo, focusable) {
-  const r = rule || tagRuleFor(run.token || {});
-  const token = registerDomTagToken(run.token || { t: "tag", name: run.name || "", display: { text: run.label || "" } });
+  const r = rule || tagRuleFor(run.token || run);
+  const token = registerDomTagToken(run.token || { t: "tag", name: run.name || "", display: { text: run.label || tagDisplayValue(run) || "" } });
   const style = r.kind === "color" && r.color ? ` style="--tag-accent:${esc(r.color)}"` : "";
   const icon = tagIconSrc(r);
   const info = pairInfo || {
@@ -5211,10 +5211,10 @@ function initEditorActions() {
 function copySourceToTarget() {
   const seg = segments[state.current];
   if (!seg) return;
-  const sourceLines = Array.isArray(seg.srcLines) && seg.srcLines.length ? seg.srcLines : [String(seg.src || "")];
-  seg.tgtLines = sourceLines.map((line) => String(line || ""));
-  seg.tgt = seg.tgtLines.join(" ");
-  seg.tgtRuns = seg.tgtLines.map((line) => [{ t: "text", v: line }]);
+  const copy = window.SerapiRuns.copySource(runsFor(seg, "src"));
+  seg.tgtLines = copy.lines;
+  seg.tgt = copy.text;
+  seg.tgtRuns = copy.runs;
   seg._dirty = true;
   seg._userEdited = true;
   seg._localEditSeq = (seg._localEditSeq || 0) + 1;
