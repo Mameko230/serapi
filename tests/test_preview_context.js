@@ -3,10 +3,11 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readBridgeSource } = require('./_bridge_source');
 
 const ROOT = path.join(__dirname, '..');
 const previewSrc = fs.readFileSync(path.join(ROOT, 'bridge', 'preview_context.js'), 'utf8');
-const tagIdentitySrc = fs.readFileSync(path.join(ROOT, 'bridge', 'tag_identity.js'), 'utf8');
+const tagIdentitySrc = readBridgeSource('tag_identity.js');
 const segmentSrc = fs.readFileSync(path.join(ROOT, 'bridge', 'segment_view.js'), 'utf8');
 const segmentApiSrc = fs.readFileSync(path.join(ROOT, 'bridge', 'segment_api.js'), 'utf8');
 const rowsStoreSrc = fs.readFileSync(path.join(ROOT, 'bridge', 'rows_store.js'), 'utf8');

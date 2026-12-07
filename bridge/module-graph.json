@@ -169,6 +169,7 @@
     "filter_api.js": "__mdFilter"
   },
   "esm": [
-    "comments.js"
+    "comments.js",
+    "tag_identity.js"
   ]
 }

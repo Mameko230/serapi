@@ -3,10 +3,11 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readBridgeSource } = require('./_bridge_source');
 const context = { window: {}, console, JSON, Object, String };
 context.window = context;
 vm.createContext(context);
-vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'bridge', 'tag_identity.js'), 'utf8'), context);
+vm.runInContext(readBridgeSource('tag_identity.js'), context);
 const api = context.window.__mdTagIdentity;
 const source = {
   type: 2, name: 'mq:rxt', output: '7',
