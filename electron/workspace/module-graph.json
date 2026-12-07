@@ -41,6 +41,7 @@
         "overlay-bindings.js",
         "home-view.js",
         "concordance-view.js",
+        "punctuation-core.js",
         "confirm-dialog.js",
         "editor-insert.js",
         "f9-insert.js",
@@ -104,6 +105,7 @@
       "overlay-bindings.js",
       "home-view.js",
       "concordance-view.js",
+      "punctuation-core.js",
       "confirm-dialog.js",
       "editor-insert.js",
       "f9-insert.js",
@@ -186,6 +188,7 @@
     "similar-overlay.js": [],
     "overlay-bindings.js": [],
     "home-view.js": [],
-    "concordance-view.js": []
+    "concordance-view.js": [],
+    "punctuation-core.js": []
   }
 }

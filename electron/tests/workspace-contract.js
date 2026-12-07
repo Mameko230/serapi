@@ -26,7 +26,7 @@ const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
 const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
-const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8');
+const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -625,9 +625,9 @@ assert.ok(app.includes('function hitDetailTokensMatch')
   && app.includes('hitDetailFallback(hit, "src")')
   && app.includes('filter((token) => token && token.t === "text")'),
   'TM detail validates text tokens and keeps tag/newline rendering');
-assert.ok(app.includes('function isSpaceChar') && app.includes('function punctReplacement')
-  && app.includes('function punctKind') && app.includes('cp >= 0xff01 && cp <= 0xff5e')
-  && app.includes('PUNCT_FULL') && app.includes('／') && app.includes('\\u00a0'),
+assert.ok(punctuationCore.includes('function isSpaceChar') && punctuationCore.includes('function punctReplacement')
+  && punctuationCore.includes('function punctKind') && punctuationCore.includes('cp >= 0xff01 && cp <= 0xff5e')
+  && punctuationCore.includes('PUNCT_FULL') && punctuationCore.includes('，') && punctuationCore.includes('\\u00a0'),
   'punctuation covers CJK/ASCII long tail and NBSP, with full/half conversion');
 assert.ok(app.includes('requestAnimationFrame(syncTargetEditorLayout)')
   && app.includes('window.addEventListener("resize"'),
@@ -1064,11 +1064,11 @@ assert.ok(html.includes('id="latinFont"') && fontSettings.includes('LATIN_FONT_C
 }
 {
   const vm = require('node:vm');
-  const start = app.indexOf('const QUOTE_OPEN_TO_CLOSE');
-  const end = app.indexOf('function renderPunctuationView(', start);
+  const start = punctuationCore.indexOf('const QUOTE_OPEN_TO_CLOSE');
+  const end = punctuationCore.indexOf('function punctKind(', start);
   assert.ok(start >= 0 && end > start, 'quote pairing helpers are present');
   const scope = {};
-  vm.runInNewContext(app.slice(start, end), scope);
+  vm.runInNewContext(punctuationCore.slice(start, end), scope);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(scope.quoteIssuesFromLines(['他说：“你好。”']))), []);
   const unclosed = scope.quoteIssuesFromLines(['他说：“你好。']);
   assert.strictEqual(unclosed.length, 1, JSON.stringify(unclosed));
