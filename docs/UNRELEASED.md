@@ -122,10 +122,10 @@
 
 ### refactor: cache/error 核心与 hits gate（待提交）
 
-- 改了什么：文档行窗口缓存改用 `cache-core.js` TTL/LRU；新增 `error-core.js` 统一 err/error/reason/code 形状并识别 retryable；TM/TB stale 判定改用 `async-core` 的 `hitsGate`，不再裸 `hitsLoadSeq`。
-- 影响：缓存有过期/容量契约；错误文本入口统一；hits 旧响应不能覆盖新段。
-- 守卫：`tests/test_cache_core.js`、`tests/test_error_core.js`、workspace-contract（hitsGate）。
-- 待继续：state store、document/detail 请求协调器、bridge 显式依赖、测试去静态化、文档归档。
+- 改了什么：文档行窗口缓存改用 `cache-core.js` TTL/LRU；新增 `error-core.js` 统一 err/error/reason/code 形状并识别 retryable；TM/TB stale 判定改用 `async-core` 的 `hitsGate`，不再裸 `hitsLoadSeq`；segment detail 和 preview context 接入 detail/context generation gate；bridge graph 增加关键模块 `requires` 顺序校验。
+- 影响：缓存有过期/容量契约；错误文本入口统一；hits/detail/context 旧响应不能覆盖新段。
+- 守卫：`tests/test_cache_core.js`、`tests/test_error_core.js`、`tests/test_bridge_graph.py`、workspace-contract（hitsGate）。
+- 待继续：state store、bridge 真正显式依赖/打包、测试去静态化、文档归档。
 
 ### fix: 慢网确认保持 pending（待提交）
 

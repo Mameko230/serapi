@@ -60,5 +60,14 @@
       "name": "entry",
       "modules": ["bridge.js"]
     }
-  ]
+  ],
+  "requires": {
+    "tag_identity.js": [],
+    "segment_view.js": ["tag_identity.js"],
+    "segment_api.js": ["symbols.js"],
+    "row_ops.js": ["symbols.js"],
+    "hits.js": ["symbols.js"],
+    "rows_api.js": ["rows_store.js"],
+    "bridge.js": []
+  }
 }

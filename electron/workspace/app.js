@@ -6996,10 +6996,13 @@ function applyPreviewContext(rows) {
   if (segments[state.current]) renderContext();
 }
 
+const contextGate = window.SerapiAsyncCore.createGate();
+
 async function loadContextForSegment(seg, index) {
   if (workspaceSource !== "engine-listRows") return;
   const host = window.serapiHost;
   if (!host || !host.invokeEngineApi) return;
+  const generation = contextGate.begin("context");
   try {
     const docKey = String(currentDocumentUrl || "current-document");
     const force = !previewContextDoc || previewContextDoc !== docKey;
@@ -7011,7 +7014,7 @@ async function loadContextForSegment(seg, index) {
       }
     }
     const started = await host.invokeEngineApi("previewContextReq", [force]);
-    if (segments[index] !== seg) return;
+    if (!contextGate.isCurrent("context", generation) || segments[index] !== seg) return;
     if (started && started.ok && started.value && Array.isArray(started.value.rows)) {
       applyPreviewContext(started.value.rows);
     }
@@ -9436,6 +9439,8 @@ if (event.type === "row-action-result") {
   });
 }
 
+const detailGate = window.SerapiAsyncCore.createGate();
+
 async function loadSegmentDetail(index) {
   if (workspaceSource !== "engine-listRows") return;
   const __detailT0 = PERF_ON ? performance.now() : 0;
@@ -9462,6 +9467,7 @@ async function loadSegmentDetail(index) {
     loadContextForSegment(seg, index);
     return;
   }
+  const detailGeneration = detailGate.begin("detail");
   seg._detailLoaded = true;
   seg._detailLoading = true;
   seg._detailUnavailable = false;
@@ -9507,6 +9513,8 @@ async function loadSegmentDetail(index) {
     // If the virtual grid has not rendered this row, keep the loading
     // placeholder instead of activating or showing old detail.
     detail = await readDetail();
+    if (!detailGate.isCurrent("detail", detailGeneration)
+        || segments[state.current] !== seg) return;
     if (!detail) {
       seg._detailLoaded = false;
       seg._detailLoading = false;
@@ -9586,6 +9594,7 @@ async function loadSegmentDetail(index) {
       ? `第 ${seg.no} 段 · 本地编辑已保留`
       : `第 ${seg.no} 段 · 已载入译文`;
   } catch (_) {
+    if (!detailGate.isCurrent("detail", detailGeneration)) return;
     seg._detailLoaded = false;
     seg._detailLoading = false;
     seg._detailUnavailable = true;
