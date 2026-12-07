@@ -5,7 +5,7 @@
 
 - 更新时间：2026-12-07
 - 分支：`refactor/workspace-modules`（从 `main` reset）
-- 最近提交：`34e592f`（移除运行时 bridge 拼接）
+- 最近提交：`cec533d`（入口改为 registry-only 查找）
 - 当前目标：完成 app.js / bridge 的真正模块化；**详细交接见 `docs/MODULARIZATION_HANDOFF.md`**
 - 工作分支：`refactor/workspace-modules`（当前含 8e3c0d8）、`refactor/bridge-modules`（待从最新 main reset）
 

@@ -152,9 +152,18 @@
 | 待发版 | refactor | bridge i18n ESM 源（非入口 37/37） | 4a3a8a8 | lead | E328（纯重构，115/115） |
 | 待发版 | refactor | bridge 入口 ESM 源（38/38） | 4f07be1 | lead | E329（纯重构，115/115） |
 | 待发版 | refactor | 移除运行时 bridge 拼接 | 34e592f | lead | E330（纯重构，115/115） |
+| 待发版 | refactor | bridge 入口 registry-only 查找 | cec533d | lead | E331（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: bridge entry registry-only lookups（cec533d）
+
+- 改了什么：`bridge.js` 的模块查找全部改为 `window.__serapiBridge.require(id)`，删除 `|| window.__md*` 回退；测试用 `_page_source` 提供 registry shim。
+- 边界：模块仍设置 `window.__md*` 兼容全局，但入口不再读取；bridge 启动/API 行为不变。
+- 守卫：`tests/test_bridge_build.js`（禁止入口回退全局）、`test_bridge_bundle.js`、`test_bridge_contract.js`、10 contracts。
+- 真机：bridge 启动与页面 API 仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: remove runtime bridge splice（34e592f）
 
