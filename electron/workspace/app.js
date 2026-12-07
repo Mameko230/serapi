@@ -8621,7 +8621,7 @@ function scheduleEngineRefresh(delay = 700) {
   engineRefreshTimer = setTimeout(refreshWorkspaceFromEngine, delay);
 }
 
-async function refreshWorkspaceFromEngineInner(force = false) {
+async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) {
   const host = window.serapiHost;
   if (!host || !host.invokeEngineApi || !host.sidecar || engineRefreshInFlight || jumpBusy) return false;
   if (Date.now() < engineRefreshQuietUntil) return false;
@@ -8630,9 +8630,12 @@ async function refreshWorkspaceFromEngineInner(force = false) {
   const activeKey = segments[state.current] ? segments[state.current].key : "";
   engineRefreshInFlight = true;
   try {
-    let info = null;
-    try { info = await host.info(); } catch (_) {}
+    const info = await host.info().catch(() => null);
     const docUrl = String((info && info.engineUrl) || "");
+    if (!docUrl || (preloaded && !sameEnginePath(docUrl, preloaded.docUrl))) {
+      if (preloaded) scheduleEngineRefresh(180);
+      return false;
+    }
     const docChanged = !!docUrl && docUrl !== currentDocumentUrl;
     // A dirty row belongs to the previous document. Once the Engine has
     // navigated, the periodic/auto refresh must be allowed to install the new
@@ -8640,11 +8643,6 @@ async function refreshWorkspaceFromEngineInner(force = false) {
     if (!force && !docChanged && activeEditing
         && (activeEditing._userEdited || activeEditing._dirty)) return false;
     if (docChanged) {
-      // Native/task-page navigation bypasses the switch dialog. Persist the
-      // previous document's dirty row before its DOM is replaced, and cancel
-      // the debounced timer so it cannot write new-document text into the old
-      // draft slot.
-      saveDraftsForSwitch();
       jumpLockTarget = 0;
       jumpLockUntil = 0;
       statusDowngradeAllowed.clear();
@@ -8674,7 +8672,9 @@ async function refreshWorkspaceFromEngineInner(force = false) {
     // 文档总段数。工作区列表由 filterHits 驱动，暂停整文档刷新，绝不拿命中数
     // 覆盖文档总段数/骨架。
     if (filterNativeStatusActive || filterNativeStatusBusy) return false;
-    const listed = await host.invokeEngineApi("listRows", [], docUrl);
+    const listed = (preloaded && Array.isArray(preloaded.rows))
+      ? { ok: true, value: { ok: true, rows: preloaded.rows, total: preloaded.total } }
+      : await host.invokeEngineApi("listRows", [], docUrl);
     if (listed && listed.ok && listed.value && listed.value.ok && listed.value.filtered) {
       // 残留的原生过滤（工作区重载/清除超时，可能 0 命中）：先清掉再刷新，不能
       // 把命中数当成文档总段数。清除失败时节流重试。
@@ -8688,7 +8688,9 @@ async function refreshWorkspaceFromEngineInner(force = false) {
     if (listed && listed.ok && listed.value && listed.value.ok
         && Array.isArray(listed.value.rows) && listed.value.rows.length) {
       const rows = listed.value.rows;
-      documentRowTotal = Number(listed.value.total) || rows.length;
+      const rowTotal = Number(listed.value.total) || rows.length;
+      rememberWorkspaceRows(docUrl, rows, rowTotal);
+      if (!docChanged) documentRowTotal = rowTotal;
       if (!docChanged && documentRowTotal > segments.length) ensureVirtualScaffold();
       // A page reload can race the first periodic refresh: the full scaffold is
       // already in memory, but the document URL has not been seeded yet and the
@@ -8737,6 +8739,13 @@ async function refreshWorkspaceFromEngineInner(force = false) {
         project: { name: "memoQ", file: "", languages: "", progress: null },
       });
       if (normalized && normalized.ok && normalized.result) {
+        if (docChanged || preloaded) {
+          const liveInfo = await host.info().catch(() => null);
+          if (!liveInfo || liveInfo.engineUrl !== docUrl) {
+            scheduleEngineRefresh(180);
+            return false;
+          }
+        }
         if (epoch !== workspaceEpoch) return false;
         const liveActive = segments[state.current];
         if (!force && !docChanged && liveActive
@@ -8747,6 +8756,14 @@ async function refreshWorkspaceFromEngineInner(force = false) {
         if (!force && activeKey && !docChanged
             && !normalized.result.segments.some((row) => row.key === activeKey)) {
           return false;
+        }
+        if (docChanged) {
+          // Native/task-page navigation bypasses the switch dialog. Persist the
+          // previous document's dirty row before its DOM is replaced, and cancel
+          // the debounced timer so it cannot write new-document text into the old
+          // draft slot.
+          saveDraftsForSwitch();
+          documentRowTotal = rowTotal;
         }
         if (docUrl) currentDocumentUrl = docUrl;
         applySnapshot(normalized.result, !!docUrl && !docChanged);
@@ -8775,16 +8792,16 @@ async function refreshWorkspaceFromEngineInner(force = false) {
           const idx = segments.findIndex((seg) => seg.key === preservedKey);
           if (idx >= 0) state.current = idx;
         }
+        // Two-phase swap: the segment list and editable body are the first
+        // pixels the translator needs. Hits/context/QA/info can settle in the
+        // next idle slice instead of delaying the new document's first frame.
         renderSegmentList();
-        renderContext();
         renderEditor(segments[state.current]);
-        renderQA();
-        renderHits();
         updateDataSource();
         lastRowsSignature = signature;
-        // 快照状态来自行缓存；立即用服务端只读状态校正一次，避免旧缓存把
-        // 已确认行批量降级成已编辑（左栏 6 行误报的直接来源）。
-        setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 0);
+        scheduleAmbientWork(segments[state.current], state.current, 0);
+        // Status is a read-only reconciliation, never part of the first paint.
+        setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 320);
         loadSegmentDetail(state.current);
         engineRefreshTries = 0;
         toast(`memoQ 文档已就绪：${segments.length} 段`);
@@ -8803,10 +8820,10 @@ async function refreshWorkspaceFromEngineInner(force = false) {
   return false;
 }
 
-async function refreshWorkspaceFromEngine(force = false) {
+async function refreshWorkspaceFromEngine(force = false, preloaded = null) {
   const __perfT0 = PERF_ON ? performance.now() : 0;
   try {
-    return await refreshWorkspaceFromEngineInner(force);
+    return await refreshWorkspaceFromEngineInner(force, preloaded);
   } finally {
     if (PERF_ON) perfAdd("workspaceRefresh", performance.now() - __perfT0, { force: !!force });
   }
@@ -9342,6 +9359,7 @@ function initEngineEvents() {
       return;
     }
     if (event.type === "bridge-ready" || event.type === "rows-updated" || event.type === "row-changed") {
+      if (event.type === "bridge-ready" || event.type === "rows-updated") settleEngineReadyWaiters();
       const evRows = event.data && Array.isArray(event.data.rowIds) ? event.data.rowIds : [];
             if (event.type === "bridge-ready") { if (!engineAuthRequired) setConnectionState(true); freshStatusAvailable = null; }
       if (event.type === "bridge-ready") {
@@ -10957,6 +10975,56 @@ function rememberedSwitchDocChoice() {
 }
 
 const taskPicker = { tasks: [], loading: false, expanded: new Set(), seq: 0 };
+const taskPickerCache = { tasks: [], at: 0 };
+const workspaceRowsCache = new Map();
+const WORKSPACE_ROWS_CACHE_MS = 10 * 60 * 1000;
+let engineReadyWaiters = [];
+
+function rememberWorkspaceRows(docUrl, rows, total) {
+  const key = String(docUrl || "");
+  if (!key || !Array.isArray(rows) || !rows.length) return;
+  while (workspaceRowsCache.size >= 4) workspaceRowsCache.delete(workspaceRowsCache.keys().next().value);
+  workspaceRowsCache.set(key, { at: Date.now(), rows, total: Number(total) || rows.length });
+}
+
+function cachedWorkspaceRows(docUrl) {
+  const key = String(docUrl || "");
+  const entry = workspaceRowsCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.at > WORKSPACE_ROWS_CACHE_MS) {
+    workspaceRowsCache.delete(key);
+    return null;
+  }
+  return entry;
+}
+
+function settleEngineReadyWaiters() {
+  const waiters = engineReadyWaiters;
+  engineReadyWaiters = [];
+  for (const waiter of waiters) {
+    clearTimeout(waiter.timer);
+    waiter.resolve(true);
+  }
+}
+
+function waitForEngineReady(seq, timeoutMs) {
+  return new Promise((resolve) => {
+    if (!window.serapiHost || !window.serapiHost.info) { resolve(false); return; }
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(!!value);
+    };
+    const timer = setTimeout(() => finish(false), Math.max(1000, Number(timeoutMs) || 15000));
+    const waiter = { seq, resolve: () => finish(true), timer };
+    engineReadyWaiters.push(waiter);
+    window.serapiHost.info().then((info) => {
+      if (info && info.engineBridgeReady) finish(true);
+    }).catch(() => {});
+  });
+}
 const TASK_STATUS_LABELS = {
   trNotStarted: "未开始", trInProgress: "编辑中", trConfirmed: "已确认",
   r1NotStarted: "R1 未开始", r1InProgress: "R1 编辑中", r1Confirmed: "R1 已确认",
@@ -11111,19 +11179,41 @@ async function openTaskPicker() {
     if (window.serapiHost && window.serapiHost.hideEngine) await window.serapiHost.hideEngine();
   } catch (_) {}
   overlay.hidden = false;
-  taskPicker.tasks = [];
-  taskPicker.expanded.clear();
-  taskPicker.loading = true;
   const status = document.querySelector("#taskPickerStatus");
   const list = document.querySelector("#taskPickerList");
-  if (status) { status.textContent = "正在读取在线任务…"; status.classList.remove("error"); }
-  if (list) list.innerHTML = "";
+  // Stale-while-revalidate: a cached task list opens instantly and can be
+  // selected immediately; the network refresh updates it in the background.
+  const cachedTasks = Array.isArray(taskPickerCache.tasks) ? taskPickerCache.tasks : [];
+  if (cachedTasks.length) {
+    taskPicker.tasks = cachedTasks.slice();
+    taskPicker.loading = false;
+    taskPicker.expanded.clear();
+    const lastKey = lastTaskProjectKey();
+    if (lastKey) {
+      const remembered = taskPicker.tasks.find((task) =>
+        taskProjectMemoryKey(task.projectGuid) === lastKey);
+      if (remembered) taskPicker.expanded.add(String(remembered.projectGuid));
+    }
+    renderTaskPicker();
+    if (status) status.textContent = "正在刷新在线任务…";
+  } else {
+    taskPicker.tasks = [];
+    taskPicker.expanded.clear();
+    taskPicker.loading = true;
+    if (status) { status.textContent = "正在读取在线任务…"; status.classList.remove("error"); }
+    if (list) list.innerHTML = "";
+  }
+  const refreshSeq = ++taskPicker.seq;
   try {
     const reply = await window.serapiHost.invokeEngineApi("onlineTasksReq", []);
     if (!reply || !reply.ok || !reply.value || !reply.value.ok) {
       throw new Error(reply && (reply.error || (reply.value && reply.value.error)) || "读取失败");
     }
-    taskPicker.tasks = Array.isArray(reply.value.tasks) ? reply.value.tasks : [];
+    if (refreshSeq !== taskPicker.seq) return;
+    const nextTasks = Array.isArray(reply.value.tasks) ? reply.value.tasks : [];
+    taskPickerCache.tasks = nextTasks.slice();
+    taskPickerCache.at = Date.now();
+    taskPicker.tasks = nextTasks;
     taskPicker.expanded.clear();
     const lastKey = lastTaskProjectKey();
     if (lastKey) {
@@ -11133,10 +11223,16 @@ async function openTaskPicker() {
     }
     renderTaskPicker();
   } catch (error) {
-    if (status) { status.textContent = "读取在线任务失败：" + String(error && error.message || error); status.classList.add("error"); }
-    if (list) list.innerHTML = '<div class="task-picker-empty">可以打开原生任务页继续选择。</div>';
+    if (refreshSeq !== taskPicker.seq) return;
+    if (!taskPicker.tasks.length) {
+      if (status) { status.textContent = "读取在线任务失败：" + String(error && error.message || error); status.classList.add("error"); }
+      if (list) list.innerHTML = '<div class="task-picker-empty">可以打开原生任务页继续选择。</div>';
+    } else if (status) {
+      status.textContent = "在线任务刷新失败，显示上次列表";
+      status.classList.add("error");
+    }
   } finally {
-    taskPicker.loading = false;
+    if (refreshSeq === taskPicker.seq) taskPicker.loading = false;
   }
 }
 
@@ -11212,13 +11308,39 @@ async function waitForTaskDocument(documentUrl, seq) {
     if (seq !== taskPicker.seq) return false;
     let info = null;
     try { info = await host.info(); } catch (_) {}
-    if (sameEnginePath(info && info.engineUrl, documentUrl)) {
-      const listed = await host.invokeEngineApi("listRows", []).catch(() => null);
+    const engineUrl = info && info.engineUrl;
+    if (sameEnginePath(engineUrl, documentUrl)) {
+      const listed = await host.invokeEngineApi("listRows", [], engineUrl).catch(() => null);
       if (listed && listed.ok && listed.value && listed.value.ok) return true;
     }
     await new Promise((resolve) => setTimeout(resolve, 350));
   }
   return false;
+}
+
+async function readEngineRowsForSwitch(documentUrl, seq) {
+  const host = window.serapiHost;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    if (seq !== taskPicker.seq) return null;
+    let info = null;
+    try { info = await host.info(); } catch (_) {}
+    const engineUrl = info && info.engineUrl;
+    if (sameEnginePath(engineUrl, documentUrl)) {
+      const listed = await host.invokeEngineApi("listRows", [], engineUrl).catch(() => null);
+      if (listed && listed.ok && listed.value && listed.value.ok
+          && !listed.value.filtered && Array.isArray(listed.value.rows) && listed.value.rows.length) {
+        rememberWorkspaceRows(documentUrl, listed.value.rows,
+          Number(listed.value.total) || listed.value.rows.length);
+        return {
+          rows: listed.value.rows,
+          total: Number(listed.value.total) || listed.value.rows.length,
+          docUrl: documentUrl,
+        };
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, attempt < 2 ? 180 : 320));
+  }
+  return null;
 }
 
 async function openTaskDocument(index) {
@@ -11241,7 +11363,7 @@ async function openTaskDocument(index) {
     const loaded = await window.serapiHost.loadEngine(documentUrl, { show: false });
     if (seq !== taskPicker.seq) return;
     if (!loaded || !loaded.ok) throw new Error("load-engine-failed");
-    const ready = await waitForTaskDocument(documentUrl, seq);
+    const ready = await waitForEngineReady(seq, 15000);
     if (seq !== taskPicker.seq) return;
     if (!ready) {
       clearWorkspaceForUnavailableDocument("memoQ 返回无权查看该文档，或文档已被移除。请重新选择在线任务。");
@@ -11251,10 +11373,36 @@ async function openTaskDocument(index) {
       }
       return;
     }
+    const cachedRows = cachedWorkspaceRows(documentUrl);
+    const preloaded = cachedRows
+      ? { rows: cachedRows.rows, total: cachedRows.total, docUrl: documentUrl }
+      : await readEngineRowsForSwitch(documentUrl, seq);
+    if (seq !== taskPicker.seq) return;
+    if (!preloaded) {
+      // Legacy fallback for a bridge that reports ready before listRows is
+      // materialized. This path is slower but preserves the original safety.
+      const fallback = await waitForTaskDocument(documentUrl, seq);
+      if (seq !== taskPicker.seq) return;
+      if (!fallback) {
+        clearWorkspaceForUnavailableDocument("memoQ 返回无权查看该文档，或文档已被移除。请重新选择在线任务。");
+        if (status) {
+          status.textContent = "无法打开：memoQ 返回无权查看或文档已不可用。请选择其他任务。";
+          status.classList.add("error");
+        }
+        return;
+      }
+    }
+    if (status) status.textContent = "正在载入工作区…";
     closeTaskPicker();
-    // The document is already confirmed by listRows; a refresh hiccup must not
-    // turn a successfully opened document into the unavailable state.
-    await refreshWorkspaceFromEngine(true).catch(() => {});
+    // Cached rows paint the same document immediately; a fresh listRows then
+    // revalidates in the background. Without cache, readiness rows are passed
+    // through so the workspace does not issue a second listRows round-trip.
+    await refreshWorkspaceFromEngine(true, preloaded).catch(() => {});
+    if (cachedRows) {
+      setTimeout(() => {
+        refreshWorkspaceFromEngine().catch(() => {});
+      }, 350);
+    }
   } catch (_) {
     if (seq !== taskPicker.seq) return;
     clearWorkspaceForUnavailableDocument("无法打开该文档。请重新选择在线任务。");

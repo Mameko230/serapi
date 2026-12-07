@@ -36,8 +36,10 @@ function harness(storage = new Map()) {
   const host = {
     info: async () => ({ engineUrl }),
     onEngineEvent: (receive) => { dispatch = receive; },
-    sidecar: { call: async (_, input) => host.decide(input) },
+    sidecar: { call: async (method, input) => method === 'workspace.normalize'
+      ? host.normalize(input.rows) : host.decide(input) },
     decide: async () => ({ ok: true, result: { ok: true, allowed: true } }),
+    normalize: async (rows) => ({ ok: true, result: { segments: rows } }),
     async invokeEngineApi(method, args, expectedUrl) {
       calls.push({ method, args, expectedUrl });
       if (expectedUrl && expectedUrl !== engineUrl) return { ok: false, error: 'document-changed' };
@@ -75,6 +77,9 @@ function harness(storage = new Map()) {
     'renderEditor = (seg) => { target.textContent = seg.tgt; };',
     'renderSegmentList = patchFilterCorpusRow = noteFilterStatusChange = () => {};',
     'refreshHitsAfterAction = scheduleStatusSync = traceStatusSources = () => {};',
+    'enterWorkspaceView = updateDataSource = renderNativeProgress = () => {};',
+    'scheduleSimilarRefresh = scheduleAmbientWork = loadSegmentDetail = () => {};',
+    'resetDocumentFilterForDocumentChange = () => {};',
     'refreshNativeProgress = refreshVisibleStatuses = canUseFreshStatuses = async () => true;',
     'selectSegment = (no) => { state.current = segments.findIndex((seg) => seg.no === no); renderEditor(segments[state.current]); };',
     'initEngineEvents();',
@@ -87,6 +92,10 @@ function harness(storage = new Map()) {
       run('workspaceSource = "engine-listRows"; currentDocumentUrl = engineUrl; segments = rows; state.current = 0; renderEditor(rows[0]);');
     },
     navigateEngine(url) { engineUrl = url; },
+    refresh(preloaded) {
+      ctx.preloaded = preloaded;
+      return run('refreshWorkspaceFromEngine(true, preloaded)');
+    },
     edit(seg, text, flush = true) {
       target.textContent = text;
       seg.tgt = text;
@@ -156,6 +165,70 @@ test('a same-ID same-length row in a different document cannot read or clear the
   workspace.open('doc-a', [reopened]);
   assert.equal(workspace.restore(reopened), true);
   assert.equal(reopened.tgt, 'A draft');
+});
+
+test('a preloaded row window is reused only for the matching live Engine document', async () => {
+  const workspace = harness();
+  const first = row('0', fixture.sourceA, 'First');
+  const second = row('0', fixture.sourceB, 'Second');
+  const docUrl = fixture.origin + fixture.route + 'doc-b';
+  const preloaded = { docUrl, rows: [second], total: 1 };
+  workspace.open('doc-a', [first]);
+  assert.equal(await workspace.refresh(preloaded), false);
+  assert.equal(workspace.target.textContent, 'First');
+
+  const engineUrl = docUrl + '?mode=translation#row=1';
+  workspace.navigateEngine(engineUrl);
+  assert.equal(await workspace.refresh(preloaded), true);
+  assert.equal(workspace.target.textContent, 'Second');
+  assert.equal(workspace.run('currentDocumentUrl'), engineUrl);
+  assert.ok(!workspace.calls.some((call) => call.method === 'listRows'));
+});
+
+test('a preloaded window is not installed if the Engine moves during normalization', async () => {
+  const workspace = harness();
+  const first = row('0', fixture.sourceA, 'First');
+  const second = row('0', fixture.sourceB, 'Second');
+  const docUrl = fixture.origin + fixture.route + 'doc-b';
+  const normalized = deferred();
+  workspace.open('doc-a', [first]);
+  workspace.navigateEngine(docUrl);
+  workspace.host.normalize = () => normalized.promise;
+
+  const switching = workspace.refresh({ docUrl, rows: [second], total: 1 });
+  await drain();
+  workspace.navigateEngine(fixture.origin + fixture.route + 'doc-c');
+  normalized.resolve({ ok: true, result: { segments: [second] } });
+
+  assert.equal(await switching, false);
+  assert.equal(workspace.target.textContent, 'First');
+  assert.equal(workspace.run('currentDocumentUrl'), fixture.origin + fixture.route + 'doc-a');
+});
+
+test('a cached document switch keeps an edit made while its rows are loading in the old draft slot', async () => {
+  const workspace = harness();
+  const first = row('0', fixture.sourceA);
+  const second = row('0', fixture.sourceB);
+  const docUrl = fixture.origin + fixture.route + 'doc-b';
+  const normalized = deferred();
+  workspace.open('doc-a', [first]);
+  workspace.edit(first, 'Earlier draft');
+  workspace.navigateEngine(docUrl);
+  workspace.host.normalize = () => normalized.promise;
+
+  const switching = workspace.refresh({ docUrl, rows: [second], total: 1 });
+  await drain();
+  workspace.edit(first, 'Latest draft', false);
+  normalized.resolve({ ok: true, result: { segments: [second] } });
+  assert.equal(await switching, true);
+  assert.equal(workspace.target.textContent, '');
+  assert.equal(workspace.restore(second), false);
+
+  const reopened = row('0', fixture.sourceA);
+  workspace.open('doc-a', [reopened]);
+  assert.equal(workspace.restore(reopened), true);
+  assert.equal(reopened.tgt, 'Latest draft');
+  assert.ok(!workspace.calls.some((call) => call.method === 'writeSegment'));
 });
 
 test('pending confirmation followed by HTTP 403 never announces success', async () => {

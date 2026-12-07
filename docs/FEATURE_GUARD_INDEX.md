@@ -8,9 +8,9 @@
 
 | 功能 | 必须保持的行为 | 离线守卫 | 真机/冒烟 |
 |---|---|---|---|
-| 写回结算 | 只结算该文档、rowId 和编辑版本。不重渲染覆盖后续编辑，不自动写回下一版 | `tests/test_workspace_write_receipts.js` | E197 待验 |
-| 本机草稿 | 按服务器、项目、文档和 rowId 隔离；旧槽保留，不猜测归属 | `tests/test_workspace_write_receipts.js` | E198 待验 |
-| 新版确认 | 受理时可安全跳段，但不报成功；只认同一请求、同一行的核实结果；失败和超时分别交代译文及确认结果 | `tests/test_workspace_write_receipts.js`；`tests/test_new_editor_actions.js` | E199 待验 |
+| 写回结算 | 只结算该文档、rowId 和编辑版本。不重渲染覆盖后续编辑，不自动写回下一版 | `tests/test_workspace_write_receipts.js` | E199 待验 |
+| 本机草稿 | 按服务器、项目、文档和 rowId 隔离；文档行缓存不能跨页套用；旧槽保留，不猜测归属 | `tests/test_workspace_write_receipts.js` | E200 待验 |
+| 新版确认 | 受理时可安全跳段，但不报成功；只认同一请求、同一行的核实结果；失败和超时分别交代译文及确认结果 | `tests/test_workspace_write_receipts.js`；`tests/test_new_editor_actions.js` | E201 待验 |
 
 ## 2026-12-03 本地（首页 / 会话恢复 / 空态，未发版）
 
@@ -50,7 +50,7 @@
 | Engine QA 返回 | 隐藏 QA/Engine 路由后恢复同一文档；语词检索不得落到 QA 页 | workspace-contract（`restoreEngineDocument` / `concordanceReq` 等待） | E170 |
 | 方向键视觉行 | `codeRows` 只按规范化 run 行数生成行；幽灵行不得进入方向键路径 | workspace-contract（codeRows 行数回归） | E171 |
 | 切换文档跳转 | 初始 100 行窗口不得拒绝真实目标；Engine 显式跳转窗口可按目标探测 | `tests/test_new_editor_rows_api.js` + workspace-contract | E172 |
-| TM/TB 插入方式 | 默认光标处插入；可选覆盖整段；片段插入始终按选区 | `tests/test_hit_order_config.py` + sidecar/workspace contract | E173 |
+| TM 插入方式 | 默认光标处插入；可选覆盖整段；TB 始终光标/选区插入；片段插入始终按选区 | `tests/test_hit_order_config.py` + sidecar/workspace contract | E173/E184 |
 | 语词检索 | Ctrl+K 普通检索；精确模式已移除，旧 Ctrl+Shift+K 入口删除 | concordance 新/旧测试 + workspace-contract | E188 |
 | 英文字体边界 | 英文字体只作用于拉丁文字；中文/日文引号跟随语言字体；不改 token/写回 | workspace-contract（script splitter + `.font-latin`） | E175 |
 | 段内引号配对 | 段内配对、边界空心 amber、段内错误实心 amber；QA 按需“找另一头” | workspace-contract（pairing/QA 断言） | E176 |
@@ -276,10 +276,10 @@
 | TM/TB 动作后刷新 | 切行缓存后强制后台重读；写回/确认/拒绝失效当前行；术语 mutation bump revision 并刷新当前行；旧结果保留、按 rowId 去重、旧行不覆盖当前行 | workspace-contract（refresh helpers/force/epoch/调用点）+ 运行时触发探针 | SMOKE E110 |
 | 长文档列表视口锚点 | 状态/块/过滤重渲染不得把跳转后的列表拉回顶部；保留顶部段号与偏移 | workspace-contract（`previousTop`/anchorOffset） | SMOKE E111（待真机复测） |
 | 确认状态映射与切行保护 | `translated`/`translatedConfirmed` 归入确认；批量确认轮询认可；写回/拒绝异步返回不得覆盖已切换的编辑器 | `tests/test_row_status.js`；workspace-contract；SMOKE E111 | E111（真机二次确认收敛） |
-| 确认 watchdog / row cache | 已核实确认后，只有同文档同 rowId 回读纯文本相同且权限仍允许，才可在 autosave 回退后补确认；补确认也要核实回执；`refreshRowCacheByRow` 用 1 基 rowNo | `tests/test_row_status.js`（标量 rowId 不拆字符）；workspace-contract；`tests/test_workspace_write_receipts.js` | E111 历史基线；E199 新条件待验 |
+| 确认 watchdog / row cache | 已核实确认后，只有同文档同 rowId 回读纯文本相同且权限仍允许，才可在 autosave 回退后补确认；补确认也要核实回执；`refreshRowCacheByRow` 用 1 基 rowNo | `tests/test_row_status.js`（标量 rowId 不拆字符）；workspace-contract；`tests/test_workspace_write_receipts.js` | E111 历史基线；E201 新条件待验 |
 | 项目术语库记忆 | Ctrl+E/Ctrl+Q 按项目保存默认术语库；旧全局键迁移回退；项目 key 脱敏 | workspace-contract（`QUICK_TERM_MAP_KEY`/`quickTermProjectKey`） | E112（待双项目真机） |
 | 首次可编辑性能 | segmentInfo/QA 不挡编辑器；列表重绘延后；`detailFirstEditable` 可观测 | workspace-contract（`detailFirstEditable`/顺序）；`SERAPI_PERF` | E113（初步 172ms） |
-| Ctrl+Enter 自动前进 | 同文档同一行收到服务端受理后可跳段；已切行或继续编辑时不跳，不抢焦点 | `tests/test_workspace_write_receipts.js`；workspace-contract | E116 历史基线；E199 待验 |
+| Ctrl+Enter 自动前进 | 同文档同一行收到服务端受理后可跳段；已切行或继续编辑时不跳，不抢焦点 | `tests/test_workspace_write_receipts.js`；workspace-contract | E116 历史基线；E201 待验 |
 | 原始状态归一化 | `partiallyEdited`/`proofread`/`translated` 等映射到内部状态，显示、排序、pending、watchdog 共用 | workspace-contract（`normalizeStatus`/`statusLabel`）；`tests/test_row_status.js` | E114 |
 | 段信息精简 | 移除角色/上下文/注释/锁定；预览表格排除原文/翻译，保留 ID 及其他信息；紧凑信息区 | workspace-contract + host-contract + `tests/test_preview_context.js` | E114 |
 | 长文档虚拟骨架 | 首次快照只带 100 行、后续 total 晚到时，signature 前补 `enableVirtualRows`；较小快照不得覆盖已建骨架，统一 `ensureVirtualScaffold` | workspace-contract（`enableVirtualRows`/`ensureVirtualScaffold`）；`test_filter_runtime`；SMOKE E115 | E115 |

@@ -63,7 +63,7 @@
 | E170 QA 页面返回后语词检索 | ◐ 已加隐藏 Engine 时恢复文档路由 + concordance 等待；真实 QA 路由待验 |
 | E171 F9 后方向键 | ◐ `codeRows` 改为按规范化 run 行数生成，新增行数回归；真实长段/折行待验 |
 | E172 切换文档跳转 | ◐ bridge 允许显式目标探测 stale 100-row total，工作区不再用旧 total 拒绝；真实切文档待验 |
-| E173 TM/TB 插入方式 | ◐ 设置项、持久化、覆盖整段路径和片段例外已接入；真实 TM/TB/语词检索待验 |
+| E173 TM 插入方式 | ◐ 仅 TM 读取整句模式；TB 固定光标/选区；设置文案已更新；真机待验 |
 | E174 精确语词检索 | 已移除；入口和快捷键文案删除，保留普通 Ctrl+K |
 | E175 英文字体与引号 | ◐ 脚本切分和 `.font-latin` 已接入；真实字体/混排待验 |
 | E176 引号配对 | ◐ 段内配对、空心边界 amber、QA 找另一头已接入；真实长引用待验 |
@@ -86,6 +86,8 @@
 | E194 bridge Tag attributes | ◐ tokens 保留 raw attributes，tagKind 不再固定 empty；真机待验 |
 | E195 译文 Tag 居中 | ◐ `vertical-align: middle`，fixture 中心偏差 0；真机待验 |
 | E196 QA Tag 行定位 | ◐ lint 按行统计 Tag 并输出 side/line；test_lint 覆盖；真机待验 |
+| E197 切换文档性能 | ◐ 任务/行缓存、bridge-ready、preloaded、两阶段渲染已接；真机待验 |
+| E198 设置 TM-only | ◐ 标题/说明已改；真机待验 |
 | E133 20%/0% 筛选与圆角 | ◐ 已加筛选 z-index、muted 按钮、编辑器 clip-path/squircle；待真机确认 |
 | E135 玻璃性能 | ◐ 已移除常驻/阅读层 backdrop-filter；待 0%/20% 光标实测 |
 | E136 TM/TB 详情展开 | ◐ 已加 max-height/滚动/展开按钮/底部留白；待真机确认 |
