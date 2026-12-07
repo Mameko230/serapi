@@ -11,14 +11,14 @@
 ## 验证状态
 
 ```text
-python tests/run_all.py --full    77/77 passed
+python tests/run_all.py --full    78/78 passed
 Electron contracts                10/10 passed
 python scripts/check_arch.py      PASS（治理文件 + 6 个快速门禁）
 ```
 
 ## 当前架构事实
 
-- workspace 模块图：`electron/workspace/module-graph.json`（24 scripts），source/target Tag 剪贴板已抽到 `clipboard-core.js`。
+- workspace 模块图：`electron/workspace/module-graph.json`（25 scripts），source/target Tag 剪贴板已抽到 `clipboard-core.js`。
 - bridge 图：`bridge/module-graph.json` 已为全部 37 个依赖模块声明 requires，`hits.js` 先于 `hits_api.js`；注入由 `bridge/registry.js` 按图启动。
 
 - workspace 领域核心：`tag-core`、`async-core`、`row-core`、`editor-dom-core`、`persistence-core`、`cache-core`、`error-core`、`store-core`。

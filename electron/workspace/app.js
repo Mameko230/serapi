@@ -4342,124 +4342,25 @@ function bindHitsEmptyActions() {
   });
 }
 
-function rememberSimilarSegments() {
-  for (const seg of segments) {
-    if (!seg || !String(seg.src || "").trim()) continue;
-    similarSeen.set(String(seg.no), seg);
-  }
-}
+const similarView = window.SerapiSimilarView.create({
+  document: window.document,
+  esc,
+  runsFor,
+  getSegments: () => segments,
+  getCurrent: () => segments[state.current],
+  getSeen: () => similarSeen,
+  getFullCorpus: () => similarFullCorpus,
+  getCandidates: () => similarCandidates,
+  setCandidates: (value) => { similarCandidates = value; },
+  getSelected: () => similarSelected,
+  setSelected: (value) => { similarSelected = value; },
+  getDetailOpen: () => similarDetailOpen,
+  setDetailOpen: (value) => { similarDetailOpen = value; },
+});
 
-function similarDiffHtml(currentSource, candidateSource) {
-  const ops = window.SerapiSimilar
-    ? window.SerapiSimilar.diffOps(currentSource, candidateSource) : [];
-  return ops.map((op) => {
-    if (op.t === "equal") return esc(op.v);
-    const cls = op.t === "remove" ? "similar-diff-remove" : "similar-diff-add";
-    return `<span class="${cls}">${esc(op.v)}</span>`;
-  }).join("");
-}
-
-function similarTemplateFor(candidate, current) {
-  if (!window.SerapiSimilar || !candidate || !current) return null;
-  const candidateTags = runsFor(candidate.candidateSeg, "tgt")
-    .some((line) => line.some((run) => run && run.t === "tag"));
-  if (candidateTags) return null;
-  return window.SerapiSimilar.clauseTemplate(
-    current.src || "", current.tgt || "",
-    candidate.candidateSeg.src || "", candidate.candidateSeg.tgt || "",
-  );
-}
-
-function scheduleSimilarRefresh(delay = 120) {
-  clearTimeout(similarRefreshTimer);
-  similarRefreshTimer = setTimeout(renderSimilar, delay);
-}
-
-function renderSimilar() {
-  const current = segments[state.current];
-  const listEl = document.querySelector("#similarList");
-  const detailEl = document.querySelector("#similarDetail");
-  const countEl = document.querySelector("#similarCount");
-  const scopeEl = document.querySelector("#similarScope");
-  if (!listEl || !detailEl) return;
-  // The drawer is closed by default. Building pattern candidates over a long
-  // corpus costs seconds; do it only when the user can actually see the list.
-  const drawer = document.querySelector("#similarOverlay");
-  if (drawer && drawer.hidden) return;
-  rememberSimilarSegments();
-  if (!current || !window.SerapiSimilar) {
-    similarCandidates = [];
-    similarDetailOpen = false;
-    if (countEl) countEl.textContent = "0";
-    listEl.innerHTML = '<div class="similar-empty">没有当前段</div>';
-    detailEl.innerHTML = "";
-    detailEl.hidden = true;
-    return;
-  }
-  const corpus = Array.isArray(similarFullCorpus) && similarFullCorpus.length
-    ? similarFullCorpus : Array.from(similarSeen.values());
-  // Prefer grammatical skeleton groups. The lexical similarity path is kept
-  // only as a fallback for old documents without the pattern module.
-  similarCandidates = window.SerapiPatterns
-    ? window.SerapiPatterns.buildCandidates(corpus, current.no, {
-        limit: 6, maxLength: 6, threshold: 0.68,
-      })
-    : window.SerapiSimilar.buildCandidates(corpus, current.no, { limit: 6 });
-  similarSelected = Math.max(0, Math.min(similarSelected, similarCandidates.length - 1));
-  if (countEl) countEl.textContent = String(similarCandidates.length);
-  const toggle = document.querySelector("#similarToggle");
-  if (toggle) {
-    toggle.classList.toggle("has-hits", similarCandidates.length > 0);
-    toggle.title = similarCandidates.length
-      ? `发现 ${similarCandidates.length} 组高置信度句式，点击查看`
-      : "查找同句式组";
-  }
-  if (scopeEl) scopeEl.textContent = `已看 ${corpus.length} 段`;
-  if (!similarCandidates.length) {
-    similarDetailOpen = false;
-    listEl.innerHTML = '<div class="similar-empty">当前已加载/滚动过的段里没有相似句；继续加载后会自动更新。</div>';
-    detailEl.innerHTML = "";
-    detailEl.hidden = true;
-    return;
-  }
-  listEl.innerHTML = similarCandidates.map((candidate, index) => {
-    const selected = index === similarSelected ? " selected" : "";
-    const currentLine = candidate.group[candidate.offset] || candidate.group[0] || {};
-    return `<div class="similar-card${selected}" data-index="${index}" tabindex="0" title="组相似 ${Math.round(candidate.score * 100)}%">
-      <div class="similar-card-top"><span class="similar-score">${Math.round(candidate.score * 100)}%</span><span>第 ${candidate.startNo}–${candidate.endNo} 段</span><span>· ${candidate.length} 句</span></div>
-      <div class="similar-preview">${esc(currentLine.src || "")}</div>
-      <div class="similar-preview target">${esc(currentLine.tgt || "（该段暂无译文）")}</div>
-    </div>`;
-  }).join("");
-  const candidate = similarCandidates[similarSelected];
-  if (!candidate) { detailEl.innerHTML = ""; detailEl.hidden = true; return; }
-  if (!similarDetailOpen) {
-    detailEl.innerHTML = "";
-    detailEl.hidden = true;
-    return;
-  }
-  detailEl.hidden = false;
-  const template = similarTemplateFor(candidate, current);
-  const groupHtml = candidate.group.map((row, index) => {
-    const isCurrent = index === candidate.offset;
-    const src = isCurrent
-      ? similarDiffHtml(current.src || "", row.src || "")
-      : esc(row.src || "");
-    return `<div class="similar-line${isCurrent ? " current" : ""}">
-      <span class="similar-no">${row.no}</span>
-      <div class="similar-src">${src}</div>
-      <div class="similar-tgt">${esc(row.tgt || "—")}</div>
-    </div>`;
-  }).join("");
-  detailEl.innerHTML = `<div class="similar-detail-head"><b>第 ${candidate.startNo}–${candidate.endNo} 段</b><span>组相似 ${Math.round(candidate.score * 100)}%</span><span>当前对应第 ${candidate.candidateNo} 段</span><span class="spacer"></span><button class="similar-close" data-similar-action="close">收起</button></div>
-    <div class="similar-group">${groupHtml}</div>
-    ${template ? `<div class="similar-template-preview">模板：${esc(template.text).replace(/〔([^〕]*)〕/g, '<span class="similar-placeholder">〔$1〕</span>')}</div>` : ""}
-    <div class="similar-actions">
-      <button class="similar-adopt" data-similar-action="adopt">采用当前句</button>
-      ${template ? '<button class="similar-template" data-similar-action="template">采用模板</button>' : ""}
-      <button class="similar-copy" data-similar-action="copy">复制译文</button>
-    </div>`;
-}
+function renderSimilar() { return similarView.render(); }
+function scheduleSimilarRefresh(delay) { return similarView.schedule(delay); }
+function similarTemplateFor(candidate, current) { return similarView.templateFor(candidate, current); }
 
 async function adoptSimilarCandidate(action) {
   if (action === "close") {
