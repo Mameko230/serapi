@@ -5,7 +5,7 @@
 
 - 更新时间：2026-12-07
 - 分支：`refactor/workspace-modules`（从 `main` reset）
-- 最近提交：`a8e0c49`（target-edit 行合并回归修复 + 行为测试）
+- 最近提交：`24b5dd6`（target-caret 几何行为测试）
 - 当前目标：完成 app.js / bridge 的真正模块化；**详细交接见 `docs/MODULARIZATION_HANDOFF.md`**
 - 工作分支：`refactor/workspace-modules`（当前含 8e3c0d8）、`refactor/bridge-modules`（待从最新 main reset）
 
