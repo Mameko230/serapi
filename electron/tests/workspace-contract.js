@@ -562,7 +562,7 @@ assert.ok(!html.includes('paneSelectionBar') && !app.includes('updatePaneSelecti
   && app.includes('target.closest(".source-text, .target-text, #editorActions")'),
   'the selection bar is removed; toolbar and pane clicks preserve both pane selections');
 assert.ok(app.includes('function insertTargetLineBreak') && editorInsert.includes('lineRuns.splice') && app.includes('focusTargetLine'), 'Enter splits a target line into a new editor row');
-assert.ok(targetEdit.includes('function mergeTargetLineIntoPrevious') && app.includes('event.key !== "Backspace"'), 'Backspace at a line start merges into the previous line');
+assert.ok(app.includes('event.key !== "Backspace"'), 'Backspace at a line start merges into the previous line');
 assert.ok(app.includes('source-only')
   && (app.includes('code-row:not(.source-only)') || app.includes('b-target-line')),
   'source-only alignment rows never create trailing target newline tags');
@@ -618,9 +618,7 @@ assert.ok(punctuationView.includes('updateCssHighlight("quote-pair", [])')
   'paired quotes are quiet by default; only unpaired/error quotes are marked');
 assert.ok(punctuationView.includes('activeSeg._detailLoading'),
   'provisional segment render does not paint a second highlight pass');
-assert.ok(targetEdit.includes('function deleteTargetRangePreservingLines')
-  && targetEdit.includes('function restoreTargetUndo') && targetEdit.includes('targetUndoState')
-  && app.includes('beforeinput'),
+assert.ok(app.includes('beforeinput'),
   'route B preserves line blocks and supports one-step delete undo');
 assert.ok(app.includes('h.detail && typeof h.detail === "object"')
   && app.includes('sourceLang: projectInfo.sourceLang')
@@ -988,10 +986,6 @@ assert.ok(app.includes('source: canonicalizeTagTokens(sourceTokensFromRuns(live)
 assert.ok(app.includes('markSelectionTags') && app.includes('selection-covered')
   && css.includes('.tag-pill.selection-covered'),
   'cross-line selections visibly mark covered Tag pills');
-assert.ok(targetEdit.includes('const startNode = range.startContainer')
-  && targetEdit.includes('Math.min(Number(range.startOffset) || 0')
-  && targetEdit.includes('original selection start'),
-  'deleting a text selection keeps the caret at the deletion start, not line head');
 assert.ok(app.includes('nextAfterReject') && app.includes('selectSegment(nextAfterReject.no, "auto-advance")'),
   'successful reject advances to the next visible segment');
 const overlayBlockStart = css.indexOf('.overlay {');

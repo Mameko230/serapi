@@ -28,7 +28,7 @@ function mergeTargetLineIntoPrevious(target) {
   seg._dirty = true;
   seg._userEdited = true;
   seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-  state.currentLine = rowIndex - 1;
+  deps.getState().currentLine = rowIndex - 1;
   deps.renderEditor(seg);
   deps.renderSegmentList();
   deps.saveDraftSoon(seg);
