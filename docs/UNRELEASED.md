@@ -97,8 +97,17 @@
 | 待发版 | refactor | overlay 事件绑定抽取 | 102443b | lead | E272（纯重构，99/99） |
 | 待发版 | refactor | home/welcome 视图抽取 | 73d62ef | lead | E273（纯重构，100/100） |
 | 待发版 | refactor | concordance 视图抽取 | c400636 | lead | E274（纯重构，101/101） |
+| 待发版 | refactor | punctuation core 标点/引号抽取 | 81926f7 | lead | E275（纯重构，102/102） |
 
 ## 详细记录
+
+### refactor: punctuation core 抽取（81926f7）
+
+- 改了什么：标点表、引号配对/问题生成、`isSpaceChar/punctKind/punctReplacement` 与 Quote token 分析移入 `electron/workspace/punctuation-core.js`；`app.js` 保留薄包装供现有视图使用。
+- 边界：标点分类、引号配对、全/半角转换与文案不变；`app.js` 10,459 → 10,303 行，scripts 47 → 48。
+- 守卫：`tests/test_punctuation_core.js`、workspace contract（标点/引号断言迁到模块）、`test_filter_runtime`、48-script graph。
+- 真机：纯前端标点视觉辅助重构，不改写回。
+
 
 ### refactor: concordance 视图抽取（c400636）
 
