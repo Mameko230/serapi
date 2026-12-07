@@ -118,6 +118,12 @@
     ],
     "hits_api.js": [
       "hits.js"
+    ],
+    "editor_detect.js": [
+      "editor_state.js"
+    ],
+    "page_api.js": [
+      "editor_state.js"
     ]
   },
   "exports": {
@@ -125,6 +131,7 @@
     "tag_identity.js": "__mdTagIdentity",
     "symbols.js": "__mdSymbols",
     "lint.js": "__mdLint",
-    "terms_model.js": "__mdTermsModel"
+    "terms_model.js": "__mdTermsModel",
+    "editor_state.js": "__mdState"
   }
 }

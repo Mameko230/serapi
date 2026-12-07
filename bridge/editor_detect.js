@@ -1,6 +1,7 @@
 /* 编辑器类型/版本识别与编辑状态 flags。 */
 (function () {
   if (window.__mdDetect) return;
+  var newEditorStateApi = (window.__serapiBridge && window.__serapiBridge.require('editor_state.js')) || newEditorStateApi;
     function fingerprintHash(value) {
       var h = 2166136261;
       for (var i = 0; i < value.length; i++) {
@@ -13,7 +14,7 @@
     /* 文档级编辑状态：跟踪修改/只读/锁定/作者/schema。写策略依赖它。 */
     function newEditFlags(view) {
       try {
-        if (window.__mdState && window.__mdState.flags) return window.__mdState.flags(view);
+        if (newEditorStateApi && newEditorStateApi.flags) return newEditorStateApi.flags(view);
       } catch (e) {}
       var out = {
         tracking: false, readOnly: false, locked: false, author: '',
