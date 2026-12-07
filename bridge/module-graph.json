@@ -145,6 +145,22 @@
     "capabilities.js": "__mdCapabilities",
     "page_api.js": "__mdPageApi",
     "new_rows.js": "__mdNewRows",
-    "new_rows_dom.js": "__mdNewRowsDom"
+    "new_rows_dom.js": "__mdNewRowsDom",
+    "rows_runtime.js": "__mdRowsRuntime",
+    "hits_api.js": "__mdHitsApi",
+    "segment_view.js": "__mdSegmentView",
+    "filter_workflow.js": "__mdFilterWorkflow",
+    "row_focus.js": "__mdRowFocus",
+    "tags_api.js": "__mdTagsApi",
+    "row_ops.js": "__mdRowOps",
+    "segment_api.js": "__mdSegmentApi",
+    "preview_context.js": "__mdPreviewContext",
+    "terms_api.js": "__mdTermsApi",
+    "terms_add.js": "__mdTermsAdd",
+    "segment_info.js": "__mdSegmentInfo",
+    "concordance_api.js": "__mdConcordance",
+    "tm_hits.js": "__mdTmHits",
+    "task_list_api.js": "__mdOnlineTasks",
+    "rows_api.js": "__mdRowsApi"
   }
 }

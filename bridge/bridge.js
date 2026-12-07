@@ -85,7 +85,7 @@
     var __rowsRuntime = null;
     function newRowsRuntime() {
       if (!__rowsRuntime) {
-        __rowsRuntime = window.__mdRowsRuntime.create({
+        __rowsRuntime = newBridgeModuleApi('rows_runtime.js', '__mdRowsRuntime').create({
           rowTotal: newRowTotal, rowByIndex: newRowByIndex, rowIdOf: newRowIdOf,
           symbolsPlainText: newSymbolsPlainText,
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
@@ -125,7 +125,7 @@
     var __hitsApi = null;
     function newHitsApi() {
       if (!__hitsApi) {
-        __hitsApi = window.__mdHitsApi.create({
+        __hitsApi = newBridgeModuleApi('hits_api.js', '__mdHitsApi').create({
           docBase: newDocApiBase, rowId: newRowIdFor, fetch: newApiFetch,
           activeView: newActiveView, anyView: newAnyView,
           currentSourceTokens: newCurrentSourceTokens,
@@ -180,7 +180,7 @@
     var __segmentView = null;
     function newSegmentView() {
       if (!__segmentView) {
-        __segmentView = window.__mdSegmentView.create({
+        __segmentView = newBridgeModuleApi('segment_view.js', '__mdSegmentView').create({
           pagePmList: pagePmList, page: page, rowIdOf: newRowIdOf,
           rowIndexOf: newRowIndexOf, segmentEl: newSegmentEl,
           docBase: newDocApiBase, headers: newApiHeaders, tagIdentity: window.__serapiBridge ? window.__serapiBridge.require("tag_identity.js") : window.__mdTagIdentity,
@@ -209,11 +209,11 @@
     window.__md.api.documentStats = function () { return newPageInfo().documentStats(); };
 
     // 枚举全部缓存段行（新版表格数据源）
-    window.__md.api.listRows = function () { return newListRows(); }; window.__md.api.startRows = function () { return newRowsApiStart.apply(null, arguments); }; window.__md.api.prevRows = function (count) { return window.__mdRowsApi.prev(newRowsDeps(), count || 100); }; window.__md.api.rowStatuses = function (rowIds) { var ids = Array.isArray(rowIds) ? rowIds : (rowIds == null ? [] : [rowIds]); return newRowsRuntime().newRowsApiStatuses(ids); }; window.__md.api.rowMeta = function () { return newRowsRuntime().newRowsApiMeta(); };
+    window.__md.api.listRows = function () { return newListRows(); }; window.__md.api.startRows = function () { return newRowsApiStart.apply(null, arguments); }; window.__md.api.prevRows = function (count) { return newBridgeModuleApi('rows_api.js', '__mdRowsApi').prev(newRowsDeps(), count || 100); }; window.__md.api.rowStatuses = function (rowIds) { var ids = Array.isArray(rowIds) ? rowIds : (rowIds == null ? [] : [rowIds]); return newRowsRuntime().newRowsApiStatuses(ids); }; window.__md.api.rowMeta = function () { return newRowsRuntime().newRowsApiMeta(); };
     var __filterWorkflow = null;
     function newFilterWorkflow() {
       if (!__filterWorkflow) {
-        __filterWorkflow = window.__mdFilterWorkflow.create({
+        __filterWorkflow = newBridgeModuleApi('filter_workflow.js', '__mdFilterWorkflow').create({
           filterState: newFilterState, filterSet: newFilterSet,
           filterPost: newFilterPost, rowsReset: newRowsApiReset,
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
@@ -247,7 +247,7 @@
     var __rowFocus = null;
     function newRowFocus() {
       if (!__rowFocus) {
-        __rowFocus = window.__mdRowFocus.create({
+        __rowFocus = newBridgeModuleApi('row_focus.js', '__mdRowFocus').create({
           detect: detectEditor, pagePmList: pagePmList, findView: newFindView,
           rowsState: newRowsApiState, rowsStart: newRowsApiStart, rowsTable: newRowsTable,
           rowTotal: newRowTotal, rowByIndex: newRowByIndex,
@@ -270,7 +270,7 @@
     var __tagsApi = null;
     function newTagsApi() {
       if (!__tagsApi) {
-        __tagsApi = window.__mdTagsApi.create({
+        __tagsApi = newBridgeModuleApi('tags_api.js', '__mdTagsApi').create({
           detect: detectEditor,
           readCurrent: function () { var v = newActiveView() || newAnyView(); return v ? newReadSegment(v) : null; },
         });
@@ -292,7 +292,7 @@
     var __rowOps = null;
     function newRowOps() {
       if (!__rowOps) {
-        __rowOps = window.__mdRowOps.create({
+        __rowOps = newBridgeModuleApi('row_ops.js', '__mdRowOps').create({
           docBase: newDocApiBase, rowIdWrite: newRowIdForWrite, rowId: newRowIdFor,
           headers: newApiHeaders, fetch: newApiFetch, rowsState: newRowsApiState,
           rowStatus: newRowStatusFromMeta, refreshRow: newRefreshRowCache,
@@ -319,7 +319,7 @@
     var __segmentApi = null;
     function newSegmentApi() {
       if (!__segmentApi) {
-        __segmentApi = window.__mdSegmentApi.create({
+        __segmentApi = newBridgeModuleApi('segment_api.js', '__mdSegmentApi').create({
           detect: detectEditor, tryFocus: newTryFocusPending,
           findViewByRow: newFindViewByRow, activeView: newActiveView, anyView: newAnyView,
           readView: newReadSegment, editFlags: newEditFlags,
@@ -337,7 +337,7 @@
     var __previewContext = null;
     function newPreviewContext() {
       if (!__previewContext) {
-        __previewContext = window.__mdPreviewContext.create({
+        __previewContext = newBridgeModuleApi('preview_context.js', '__mdPreviewContext').create({
           fetch: newApiFetch, headers: newApiHeaders, docBase: newDocApiBase,
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
         });
@@ -462,7 +462,7 @@
     var __termsApi = null;
     function newTermsApi() {
       if (!__termsApi) {
-        __termsApi = window.__mdTermsApi.create({
+        __termsApi = newBridgeModuleApi('terms_api.js', '__mdTermsApi').create({
           post: apiPost, fetch: newApiFetch, headers: newApiHeaders, docBase: newDocApiBase, newTermRest: true,
           model: newTermsModelApi,
           detectEditor: detectEditor,
@@ -510,7 +510,7 @@
     var __termsAdd = null;
     function newTermsAdd() {
       if (!__termsAdd) {
-        __termsAdd = window.__mdTermsAdd.create({
+        __termsAdd = newBridgeModuleApi('terms_add.js', '__mdTermsAdd').create({
           detect: detectEditor, termCore: termCore, termProjectGuid: termProjectGuid,
           fail: termFail, projectGuid: newProjectGuidFromUrl, langCodes: newTermLangCodes,
           language: termLanguage, primaryTerm: termPrimaryTerm, metaValue: termMetaValue,
@@ -544,7 +544,7 @@
     var __segmentInfo = null;
     function newSegmentInfoApi() {
       if (!__segmentInfo) {
-        __segmentInfo = window.__mdSegmentInfo.create({
+        __segmentInfo = newBridgeModuleApi('segment_info.js', '__mdSegmentInfo').create({
           space: newApiNamespace, rowId: newRowIdFor,
           headers: newApiHeaders, fetch: newApiFetch, commentTexts: newCommentTexts,
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
@@ -563,7 +563,7 @@
     var __concordanceApi = null;
     function newConcordanceApi() {
       if (!__concordanceApi) {
-        __concordanceApi = window.__mdConcordance.create({
+        __concordanceApi = newBridgeModuleApi('concordance_api.js', '__mdConcordance').create({
           docBase: newDocApiBase, headers: newApiHeaders, fetch: newApiFetch,
           symbolsTokens: newSymbolsTokens,
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
@@ -578,7 +578,7 @@
     var __tmHits = null;
     function newTmHits() {
       if (!__tmHits) {
-        __tmHits = window.__mdTmHits.create({
+        __tmHits = newBridgeModuleApi('tm_hits.js', '__mdTmHits').create({
           detect: detectEditor, fetchHits: newFetchHitsApi,
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
         });
@@ -587,7 +587,7 @@
     }
     window.__md.api.tmHitsReq = function (rowNo) { return newTmHits().tmHitsReq(rowNo); }; window.__md.api.prefetchHits = function (rowNo) { return newPrefetchHitsApi(rowNo); }; window.__md.api.invalidateHits = function (rowNo) { return newHitsApi().invalidateHits(rowNo); }; window.__md.api.tmHitsPoll = function () { return newTmHits().tmHitsPoll(); };
     // Sanitized task list; CSRF token/raw response stay inside task_list_api.js.
-    window.__md.api.onlineTasksReq = function () { return window.__mdOnlineTasks ? window.__mdOnlineTasks.fetch() : Promise.resolve({ ok: false, error: 'missing-task-list-api' }); };
+    window.__md.api.onlineTasksReq = function () { var tasks = newBridgeModuleApi('task_list_api.js', '__mdOnlineTasks'); return tasks ? tasks.fetch() : Promise.resolve({ ok: false, error: 'missing-task-list-api' }); };
     // 行变化轮询（300ms）：新旧编辑器分别探测
     setInterval(function () {
       // 签出对话框自动处理：上次会话未正常签入/文档被其他会话持有时，

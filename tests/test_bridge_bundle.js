@@ -41,6 +41,14 @@ for (const id of ['page_info.js', 'capabilities.js', 'page_api.js', 'new_rows.js
   const api = context.window.__serapiBridge.require(id);
   assert.strictEqual(typeof api.create, 'function', id);
 }
+for (const id of ['rows_runtime.js', 'hits_api.js', 'segment_view.js', 'filter_workflow.js', 'row_focus.js', 'tags_api.js', 'row_ops.js', 'segment_api.js', 'preview_context.js', 'terms_api.js', 'terms_add.js', 'segment_info.js', 'concordance_api.js', 'tm_hits.js']) {
+  const api = context.window.__serapiBridge.require(id);
+  assert.strictEqual(typeof api.create, 'function', id);
+}
+const rowsApi = context.window.__serapiBridge.require('rows_api.js');
+assert.strictEqual(typeof rowsApi.start, 'function');
+const tasksApi = context.window.__serapiBridge.require('task_list_api.js');
+assert.strictEqual(typeof tasksApi.fetch, 'function');
 assert.strictEqual(typeof rowFetch.fetchRow, 'function');
 assert.strictEqual(typeof detect.detectEditor, 'function');
 assert.strictEqual(typeof detect.fingerprintHash, 'function');
