@@ -65,6 +65,8 @@
 | Store/请求协调 | UI/segments store slice；状态写入可订阅 | `test_store_core.js`、`test_async_core.js` | E212 |
 | 旧编辑器退役 | 只识别新版 WebTrans；旧 bridge 模块/测试/fixture 删除 | `test_capabilities.js`、`test_bridge_graph.py`、新版 contracts | E213 |
 | Hits store/CI 契约 | hits loading/error/epoch store-backed；CI 检查合并到 release test | `test_filter_runtime.js`、`test_release_workflow.py` | E214 |
+| Tag rules schema/归档 | Tag 规则 `{v:2,rules}`；历史 Release 移入 archive/releases | `test_persistence_core.js`、`test_release_ready.py` | E215 |
+| Sidecar config schema | UI config `schema:2`，旧配置读入升级 | `test_hit_order_config.py` | E216 |
 | F9 光标 | 插入 Tag 后 caret 必须在新 Tag 后 | workspace-contract；fixture 冒烟 | E182 |
 | 更新限流/下载边界 | Atom 优先、API 回退、ETag/304 缓存、镜像只下载、无断点续传 | `electron/tests/workspace-contract.js` + UPDATE_POLICY | E163 |
 

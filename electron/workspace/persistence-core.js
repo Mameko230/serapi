@@ -29,9 +29,29 @@
     });
   }
 
+  function normalizeTagRules(data) {
+    if (!data || typeof data !== "object") return null;
+    const raw = data.rules && typeof data.rules === "object" && !Array.isArray(data.rules)
+      ? data.rules : data;
+    const out = {};
+    let found = false;
+    for (const key of Object.keys(raw)) {
+      if (!Array.isArray(raw[key])) continue;
+      out[key] = raw[key].slice();
+      found = true;
+    }
+    return found ? out : null;
+  }
+
+  function serializeTagRules(rules) {
+    return JSON.stringify({ v: 2, rules: rules && typeof rules === "object" ? rules : {} });
+  }
+
   window.SerapiPersistenceCore = {
     DRAFT_SCHEMA_VERSION,
     normalizeDraft,
     serializeDraft,
+    normalizeTagRules,
+    serializeTagRules,
   };
 })();

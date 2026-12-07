@@ -24,8 +24,8 @@
 2. **Document/detail request coordinator**：文档打开、预取、状态刷新也接入统一 generation/cancel（detail/context 已接）。
 3. **Bridge 显式依赖**：逐步把 `window.__md*` 模块改成显式依赖/打包模块（旧编辑器适配器已退役）。
 4. **测试去静态化**：把 `workspace-contract` 的注释/变量名断言转成 Tag/row/editor 纯函数或 DOM 行为测试。
-5. **文档归档**：`SMOKE/BUGS/SMOKE_RESULTS/FEATURE_GUARD_INDEX` 只保留当前活跃项，历史移入 archive。
-6. **Persistence**：把 UI config / tag rules / cache schema 也纳入版本化迁移，而不只草稿。
+5. **文档归档**：2.2.1 及以前的 Release 已移入 `docs/archive/releases/`；SMOKE E11–E103 已移入 `docs/archive/SMOKE_E11_E103.md`；BUGS/SMOKE_RESULTS/FEATURE_GUARD_INDEX 仍待按活跃项归档。
+6. **Persistence**：Tag rules 与 sidecar UI config 已升级 schema v2；cache schema 待纳入版本化迁移。
 7. **发布脚本**：合并 packaging/release/architecture 重复静态检查，保留一个资源清单来源。
 
 ## 约束

@@ -395,10 +395,11 @@ function defaultTagRules() {
 
 function loadTagRules() {
   try {
-    const raw = JSON.parse(localStorage.getItem(TAG_RULES_KEY) || "{}");
+    const saved = window.SerapiPersistenceCore.normalizeTagRules(
+      JSON.parse(localStorage.getItem(TAG_RULES_KEY) || "{}"));
     const out = defaultTagRules();
     for (const key of Object.keys(out)) {
-      if (Array.isArray(raw[key])) out[key] = raw[key];
+      if (saved && Array.isArray(saved[key])) out[key] = saved[key];
     }
     // Old saved rule sets predate the literal-newline tag. Keep the built-in
     // recognition even when localStorage already has a newlineTags array.
@@ -8303,7 +8304,7 @@ function saveTagRulesEditor() {
     next[key] = parseRuleLines(key, el ? el.value : "");
   }
   tagRules = next;
-  try { localStorage.setItem(TAG_RULES_KEY, JSON.stringify(next)); } catch (_) {}
+  try { localStorage.setItem(TAG_RULES_KEY, window.SerapiPersistenceCore.serializeTagRules(next)); } catch (_) {}
   closeTagRules();
   if (segments.length) renderEditor(segments[state.current]);
   toast("Tag 规则已保存");

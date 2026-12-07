@@ -16,4 +16,10 @@ const serialized = JSON.parse(P.serializeDraft({ src: 'abc', tgt: 'old', _server
 assert.strictEqual(serialized.v, 2);
 assert.strictEqual(serialized.baseTgt, 'server');
 assert.strictEqual(String(serialized.srcLen), '3');
+const legacyRules = P.normalizeTagRules({ newlineTags: ['mq:ch'], colorTags: [] });
+assert.strictEqual(JSON.stringify(legacyRules.newlineTags), JSON.stringify(['mq:ch']));
+const wrapped = P.normalizeTagRules({ v: 2, rules: { newlineTags: ['br'] } });
+assert.deepStrictEqual(JSON.parse(JSON.stringify(wrapped.newlineTags)), ['br']);
+assert.strictEqual(P.normalizeTagRules({ v: 2, rules: {} }), null);
+assert.strictEqual(JSON.parse(P.serializeTagRules({ newlineTags: ['br'] })).v, 2);
 console.log('PERSISTENCE_CORE_TEST: PASS');
