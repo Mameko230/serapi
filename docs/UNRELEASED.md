@@ -105,8 +105,17 @@
 | 待发版 | refactor | 文档切换/草稿选择流程抽取 | 6cd8742 | lead | E280（纯重构，107/107） |
 | 待发版 | refactor | 分栏拖拽/比例持久化抽取 | ebba0c8 | lead | E281（纯重构，108/108） |
 | 待发版 | refactor | Engine 事件路由抽取 | ce60ee8 | lead | E282（纯重构，109/109） |
+| 待发版 | refactor | 主题/UI 配置应用抽取 | 3ba0a3c | lead | E283（纯重构，110/110） |
 
 ## 详细记录
+
+### refactor: ui-config 抽取（3ba0a3c）
+
+- 改了什么：主题/Palette/字号/卡片显示配置归一化与 body/editor CSS token 应用移入 `electron/workspace/ui-config.js`；`app.js` 保留 `applyUiConfig` 薄包装。
+- 边界：旧主题迁移、`--editor-fs`、`ui-font-comfortable`、行高估算与刷新行为不变；`app.js` 9,233 → 9,196 行，scripts 55 → 56。
+- 守卫：`tests/test_ui_config.js`、workspace contract（主题/对比度/字号断言迁移到模块）、`test_filter_runtime`、56-script graph。
+- 真机：纯前端主题/布局重构，无新增真机项。
+
 
 ### refactor: engine events 抽取（ce60ee8）
 
