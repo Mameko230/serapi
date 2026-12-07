@@ -40,7 +40,8 @@
         "onboarding-tour.js",
         "update-center.js",
         "assets-core.js",
-        "asset-capture.js"
+        "asset-capture.js",
+        "assets-panel.js"
       ]
     },
     {
@@ -93,6 +94,7 @@
       "update-center.js",
       "assets-core.js",
       "asset-capture.js",
+      "assets-panel.js",
       "tag-profile.js",
       "similar-patterns.js",
       "similar.js"
@@ -145,6 +147,9 @@
     "update-center.js": [],
     "assets-core.js": [],
     "asset-capture.js": [
+      "assets-core.js"
+    ],
+    "assets-panel.js": [
       "assets-core.js"
     ]
   }

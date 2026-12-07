@@ -24,6 +24,7 @@ const editorInput = fs.readFileSync(path.join(root, 'workspace', 'editor-input.j
 const editorActions = fs.readFileSync(path.join(root, 'workspace', 'editor-actions.js'), 'utf8');
 const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-tour.js'), 'utf8');
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
+const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -110,8 +111,8 @@ assert.ok(app.includes('function selectedTokensFromRoot')
   && app.includes('data-conc-side="tgt"')
   && app.includes('data-token-index='),
   'TM/concordance fragment insertion uses the same token path');
-assert.ok(app.includes('showAssetImportFormat')
-  && app.includes('只能导入 Serapi 个人词库 JSON 文件')
+assert.ok(assetsPanel.includes('showAssetImportFormat')
+  && assetsPanel.includes('只能导入 Serapi 个人词库 JSON 文件')
   && html.includes('导入仅支持 Serapi 个人词库 JSON'),
   'personal asset import rejects non-JSON files with a format hint');
 assert.ok(html.includes('qa-scope') && html.includes('qaOpenMemoq')
@@ -1189,8 +1190,8 @@ assert.ok(main.includes('engine-route') && main.includes('options.show !== false
   && main.includes('silent:') && preload.includes('options.show === false')
   && !main.includes("sendWorkspaceEvent({ type: 'engine-route', data: { kind: routeKind, url"),
   'background restore classifies routes without sending the document URL');
-assert.ok(app.includes('导入第一个术语表') && app.includes('新增第一条词条')
-  && app.includes('先看看示例格式') && app.includes('没有匹配词条')
+assert.ok(assetsPanel.includes('导入第一个术语表') && assetsPanel.includes('新增第一条词条')
+  && assetsPanel.includes('先看看示例格式') && assetsPanel.includes('没有匹配词条')
   && qaView.includes('添加第一条检查规则') && qaView.includes('还没有启用检查规则')
   && hitsView.includes('记忆与术语读取失败') && hitsView.includes('data-hits-retry')
   && app.includes('缩短关键词') && app.includes('切换方向') && app.includes('清空检索'),
