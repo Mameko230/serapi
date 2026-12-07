@@ -85,8 +85,17 @@
 | 待发版 | refactor | jump dialog / Engine 跳行抽取 | 22d06cb | lead | E260（纯重构，94/94） |
 | 待发版 | refactor | settings 分区导航/事件绑定抽取 | c4ac3ea | lead | E261（纯重构，95/95） |
 | 待发版 | refactor | bridge editor_detect 显式导出 | f053e61 | lead | E262（边界收敛，95/95） |
+| 待发版 | refactor | bridge row_fetch 显式导出 | 41f8864 | lead | E263（边界收敛，95/95） |
 
 ## 详细记录
+
+### refactor: bridge row_fetch 显式导出（41f8864）
+
+- 改了什么：`row_fetch.js` 加入 `bridge/module-graph.json` 的 `exports`；`bridge.js` 通过 `require('row_fetch.js')` 取 `fetchRow`，保留 `window.__mdRowFetch` fallback。
+- 边界：`fetchRow` 入参/返回语义不变；新增显式依赖 `bridge.js -> row_fetch.js`。
+- 守卫：`tests/test_bridge_bundle.js` 直接 require 导出、`tests/test_bridge_graph.py` 校验 exports、`check_arch`。
+- 真机：纯 bridge 加载边界重构，无新增真机项。
+
 
 ### refactor: bridge editor_detect 显式导出（f053e61）
 
