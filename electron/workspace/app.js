@@ -8036,69 +8036,32 @@ function updateSplitHandle() {
 }
 
 /* Web welcome / account surface (step 4 skeleton). */
-const LEGACY_OUTER_THEMES = { teal: "paper", blue: "mist", violet: "mist", warm: "paper", dark: "graphite" };
-const LEGACY_EDITOR_THEMES = { light: "follow", sepia: "follow", green: "follow", dark: "graphite" };
-const OUTER_THEMES = ["paper", "mist", "graphite"];
-const EDITOR_THEMES = ["follow", "paper", "mist", "graphite"];
-const TAG_PALETTES = ["follow", "neutral", "jade", "mist", "plum", "sand", "rose"];
+let uiConfigController = null;
+
+function getUiConfigController() {
+  if (uiConfigController) return uiConfigController;
+  const factory = window.SerapiUiConfig;
+  if (!factory || typeof factory.create !== "function") return null;
+  uiConfigController = factory.create({
+    document,
+    getUiConfig: () => uiConfig,
+    setUiConfig: (value) => { uiConfig = value; },
+    renderSettingsState,
+    applyWorkspaceCardVisibility,
+    renderSegmentList,
+    renderEditor,
+    getSegments: () => segments,
+    getState: () => state,
+    getRowEstimate: () => SEG_ROW_ESTIMATE,
+    setRowEstimate: (value) => { SEG_ROW_ESTIMATE = value; },
+    clearRowHeights: () => { segRowHeights.clear(); },
+  });
+  return uiConfigController;
+}
 
 function applyUiConfig(config) {
-  if (!config) return;
-  const outer = LEGACY_OUTER_THEMES[config.outer_theme] || config.outer_theme || uiConfig.outer_theme;
-  const editorTheme = LEGACY_EDITOR_THEMES[config.editor_theme] || config.editor_theme || uiConfig.editor_theme;
-  const palette = config.tag_palette || uiConfig.tag_palette || "follow";
-  uiConfig = {
-    outer_theme: OUTER_THEMES.includes(outer) ? outer : "paper",
-    editor_theme: EDITOR_THEMES.includes(editorTheme) ? editorTheme : "follow",
-    tag_palette: TAG_PALETTES.includes(palette) ? palette : "follow",
-    editor_font_size: Number(config.editor_font_size) || uiConfig.editor_font_size,
-    editor_line_style: config.editor_line_style || uiConfig.editor_line_style,
-    tag_display: config.tag_display || uiConfig.tag_display,
-    hit_order: config.hit_order === "tb" ? "tb" : "tm",
-    hit_insert_mode: config.hit_insert_mode === "replace" ? "replace" : "caret",
-    line_count_mode: config.line_count_mode === "over" ? "over" : "all",
-    text_tone: ["standard", "strong", "high"].includes(config.text_tone)
-      ? config.text_tone : (uiConfig.text_tone || "standard"),
-    ui_font_size: ["standard", "comfortable"].includes(config.ui_font_size)
-      ? config.ui_font_size : (uiConfig.ui_font_size || "comfortable"),
-    show_context_card: config.show_context_card === undefined
-      ? (uiConfig.show_context_card !== false) : config.show_context_card !== false,
-    show_dict_card: config.show_dict_card === undefined
-      ? (uiConfig.show_dict_card === true) : config.show_dict_card === true,
-  };
-  document.body.classList.remove(
-    "dark", "theme-blue", "theme-violet", "theme-warm",
-    "theme-paper", "theme-mist", "theme-graphite",
-    "tag-palette-neutral", "tag-palette-jade", "tag-palette-mist",
-    "tag-palette-plum", "tag-palette-sand", "tag-palette-rose",
-    "text-tone-standard", "text-tone-strong", "text-tone-high",
-  );
-  document.body.classList.add("theme-" + uiConfig.outer_theme);
-  document.body.classList.add("text-tone-" + uiConfig.text_tone);
-  document.body.classList.toggle("ui-font-comfortable", uiConfig.ui_font_size === "comfortable");
-  const nextRowEstimate = uiConfig.ui_font_size === "comfortable" ? 74 : 64;
-  if (SEG_ROW_ESTIMATE !== nextRowEstimate) {
-    SEG_ROW_ESTIMATE = nextRowEstimate;
-    segRowHeights.clear();
-    if (segments.length && document.querySelector("#segList")) renderSegmentList();
-  }
-  document.body.classList.toggle("dark", uiConfig.outer_theme === "graphite");
-  if (uiConfig.tag_palette !== "follow") document.body.classList.add("tag-palette-" + uiConfig.tag_palette);
-  document.documentElement.style.setProperty("--editor-fs", uiConfig.editor_font_size + "px");
-  const body = document.querySelector(".editor-body");
-  if (body) body.classList.toggle("focus-lines", uiConfig.editor_line_style === "focus");
-  const editor = document.querySelector(".editor");
-  if (editor) {
-    editor.classList.remove(
-      "editor-theme-light", "editor-theme-sepia", "editor-theme-dark", "editor-theme-green",
-      "editor-theme-paper", "editor-theme-mist", "editor-theme-graphite",
-    );
-    const resolvedEditor = uiConfig.editor_theme === "follow" ? uiConfig.outer_theme : uiConfig.editor_theme;
-    editor.classList.add("editor-theme-" + resolvedEditor);
-  }
-  renderSettingsState();
-  applyWorkspaceCardVisibility();
-  if (typeof segments !== "undefined" && segments.length) renderEditor(segments[state.current]);
+  const controller = getUiConfigController();
+  if (controller) controller.apply(config);
 }
 
 const confirmDialog = window.SerapiConfirmDialog.create({ document: window.document });
