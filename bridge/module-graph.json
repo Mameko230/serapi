@@ -196,6 +196,7 @@
     "legacy_api.js",
     "row_fetch.js",
     "task_list_api.js",
-    "editor_detect.js"
+    "editor_detect.js",
+    "page_helpers.js"
   ]
 }
