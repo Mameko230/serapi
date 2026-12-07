@@ -157,10 +157,19 @@
 | 待发版 | refactor | 生产 bundle 只暴露入口 API | 7b5c319 | lead | E333（纯重构，115/115） |
 | 待发版 | refactor | workspace-contract 静态断言迁移 | 0bd926d | lead | E334（纯重构，115/115） |
 | 待发版 | refactor | workspace-contract preview/term 去静态化 | 62dee64 | lead | E335（纯重构，115/115） |
+| 待发版 | refactor | workspace-contract similar/settings 去静态化 | 9e0a441 | lead | E337（纯重构，115/115） |
 | 待发版 | docs | 模块化 P0 检查点归档（待真机 E224） | 待提交 | lead | E336（离线 115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: workspace-contract similar/settings 去静态化（9e0a441）
+
+- 改了什么：删除 similar-patterns 源码关键字断言与 settings 源码持久化断言；`test_similar_patterns.js` 覆盖 signature 行为，`test_settings_actions.js` 新增“重开设置恢复上次分区”行为断言。
+- 边界：仅测试守卫迁移；workspace-contract 1170 → 1163 行。
+- 守卫：`test_similar_patterns.js`、`test_settings_actions.js`、10 contracts。
+- 真机：无新增真机项；P0 仍按 E224。
+
 
 ### refactor: workspace-contract preview/term 去静态化（62dee64）
 
