@@ -22,4 +22,10 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(lines[0].map((x) => x.t))), ['t
 assert.strictEqual(lines[0][0].v, 'AB', 'adjacent text runs coalesce');
 assert.strictEqual(lines[0][1].label, '${x}');
 assert.deepStrictEqual(JSON.parse(JSON.stringify(R.lineTexts(lines))), ['AB${x}', 'C', 'D']);
+
+const ROW = context.window.SerapiRowCore;
+assert.strictEqual(ROW.rowId({ key: '7', no: 8 }), 7, 'real rowId wins');
+assert.strictEqual(ROW.rowId({ key: null, no: 8 }), 7, 'legacy row falls back to rowNo-1');
+assert.strictEqual(ROW.rowId({ _virtual: true, key: null, no: 2000 }), null, 'virtual row has no Engine rowId');
+assert.strictEqual(ROW.rowId({ _loading: true, key: null, no: 3 }), null, 'loading row has no Engine rowId');
 console.log('ROW_CORE_TEST: PASS');

@@ -6149,10 +6149,7 @@ function scheduleStatusSync(delay) {
 }
 
 function segmentRowId(seg) {
-  const key = Number(seg && seg.key);
-  if (Number.isFinite(key) && key >= 0) return key;
-  const no = Number(seg && seg.no);
-  return Number.isFinite(no) && no > 0 ? no - 1 : null;
+  return window.SerapiRowCore.rowId(seg);
 }
 
 // Read-only source probe for the confirm/status cache mismatch. It never

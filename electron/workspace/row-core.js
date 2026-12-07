@@ -26,6 +26,20 @@
     return lines.length ? lines : [[]];
   }
 
+  // Engine rowStatuses takes rowIds, not row numbers. Virtual placeholders have
+  // no key and must not be turned into ids for every row of a 2,150-row
+  // scaffold (that made refreshVisibleStatuses query all rows).
+  function rowId(seg) {
+    if (!seg) return null;
+    const raw = seg.key;
+    const key = Number(raw);
+    if (raw !== null && raw !== undefined && String(raw).trim() !== ""
+        && Number.isFinite(key) && key >= 0) return key;
+    if (seg._virtual || seg._loading) return null;
+    const no = Number(seg.no);
+    return Number.isFinite(no) && no > 0 ? no - 1 : null;
+  }
+
   function lineTexts(lines) {
     return (lines || []).map((line) => (line || []).map((run) => {
       if (!run) return "";
@@ -34,5 +48,5 @@
     }).join(""));
   }
 
-  window.SerapiRowCore = { tokensToRuns, lineTexts };
+  window.SerapiRowCore = { tokensToRuns, lineTexts, rowId };
 })();
