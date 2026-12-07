@@ -1,8 +1,5 @@
 /* 能力探测与结构指纹。 */
-(function () {
-  if (window.__mdCapabilities) return;
-
-  function create(deps) {
+export function create(deps) {
     function capabilities() {
       var kind = deps.detect();
       var f = {
@@ -132,5 +129,4 @@
     return { capabilities: capabilities, pageFingerprint: pageFingerprint };
   }
 
-  window.__mdCapabilities = { create: create };
-})();
+window.__mdCapabilities = { create: create };

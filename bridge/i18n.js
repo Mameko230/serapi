@@ -1,8 +1,5 @@
 /* memoQ 注入脚本文案。catalog 由 app/i18n.py 序列化后注入 window.__SERAPI_I18N，
    这里不维护第二份文案源。无构建步骤，保持 ES5。 */
-(function () {
-  if (window.serapiT) return;
-
   var pack = window.__SERAPI_I18N || {};
   var locale = pack.locale || pack.fallback || 'zh-CN';
   var fallback = pack.fallback || 'zh-CN';
@@ -31,7 +28,7 @@
     });
   }
 
-  window.serapiT = function (key, params) {
+export function serapiT(key, params) {
     if (!key) return '';
     var name = String(key);
     var text = lookup(locale, name);
@@ -43,5 +40,6 @@
     return format(text, params, function (missing) {
       warnOnce(name + ':' + missing, 'parameter');
     });
-  };
-})();
+}
+
+window.serapiT = serapiT;

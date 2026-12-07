@@ -1,8 +1,5 @@
 /* 术语服务编排：TB 列表、空模板、快捷添加。网络/推送由 bridge 注入。 */
-(function () {
-  if (window.__mdTermsApi) return;
-
-  function create(deps) {
+export function create(deps) {
     function termTbList(prj, tgtLang) {
       return deps.post('TranslationService/ListServerProjectTBs', {
         projectGuid: prj, targetLanguage: tgtLang || '',
@@ -636,5 +633,4 @@
              termContext, termDetail, termEdit, termQuickAdd, termQuickAddNew };
   }
 
-  window.__mdTermsApi = { create: create };
-})();
+window.__mdTermsApi = { create: create };

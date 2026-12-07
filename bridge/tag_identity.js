@@ -1,14 +1,11 @@
-/* Canonical source-Tag lookup for target token writeback. Pure module. */
-(function () {
-  if (window.__mdTagIdentity) return;
-
-  function displayOf(token) {
+/* Canonical source-Tag lookup for target token writeback. ESM source module. */
+export function displayOf(token) {
     const attrs = token && token.attrs && typeof token.attrs === 'object' ? token.attrs : {};
     const raw = attrs.displayText || token.displayText || token.display || token.label || '';
     return typeof raw === 'object' ? String(raw.text == null ? '' : raw.text) : String(raw == null ? '' : raw);
   }
 
-  function sourceTagFor(token, sourceTags, sourceUsed) {
+export function sourceTagFor(token, sourceTags, sourceUsed) {
     const used = sourceUsed || {};
     const attrs = token && token.attrs ? token.attrs : {};
     const name = String(attrs.name || token.name || '');
@@ -42,5 +39,4 @@
     return null;
   }
 
-  window.__mdTagIdentity = { sourceTagFor, displayOf };
-})();
+window.__mdTagIdentity = { sourceTagFor, displayOf };

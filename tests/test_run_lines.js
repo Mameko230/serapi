@@ -31,4 +31,20 @@ assert.strictEqual(lines[0][0].label, '${PlayerName}');
 assert.strictEqual(R.toLines([{ t: 'text', v: 'a' }, { t: 'newline' }, { t: 'text', v: 'b' }]).length, 2);
 assert.strictEqual(JSON.stringify(R.toLines([])), '[[]]');
 
+
+// Ctrl+Shift+S source-to-target copy keeps Tag identity and labels.
+const sourceRuns = [[
+  { t: 'text', v: 'A' },
+  { t: 'tag', name: 'mq:rxt', label: '${item}', token: { t: 'tag', name: 'mq:rxt', display: '${item}', attrs: { attributes: [{ name: 'val', value: 'v' }] } } },
+  { t: 'text', v: 'B' },
+]];
+const copied = R.copySource(sourceRuns);
+assert.strictEqual(copied.text, 'AB');
+assert.strictEqual(copied.lines[0], 'AB');
+assert.strictEqual(copied.runs[0][1].t, 'tag');
+assert.strictEqual(copied.runs[0][1].label, '${item}');
+assert.strictEqual(copied.runs[0][1].token.name, 'mq:rxt');
+assert.notStrictEqual(copied.runs[0][1].token, sourceRuns[0][1].token, 'token is cloned');
+assert.strictEqual(R.copySource([{ t: 'tag', name: 'mq:rxt', display: '${a}' }]).runs[0][0].label, '${a}',
+  'canonical display-only tag keeps its label');
 console.log('RUN_LINES_TEST: PASS');

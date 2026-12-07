@@ -15,7 +15,8 @@
     "dist:installer": "node scripts/prepare-app-build.cjs && electron-builder --win nsis && node scripts/verify-clean-package.cjs",
     "dist:mac:dir": "npm run build:sidecar && electron-builder --mac --dir",
     "dist:mac": "npm run build:sidecar && electron-builder --mac dmg zip",
-    "smoke:source": "node tests/source-smoke.js"
+    "smoke:source": "node tests/source-smoke.js",
+    "build:bridge": "node scripts/build-bridge-bundle.cjs"
   },
   "devDependencies": {
     "electron": "45.5.0",
@@ -39,6 +40,7 @@
       "error-codes.js",
       "engine-preload.js",
       "bridge-inject.js",
+      "bridge-esm.js",
       "bridge-scripts.json",
       "external-engine.js",
       "engine-errors.js",
@@ -62,7 +64,10 @@
     "extraResources": [
       {
         "from": "../bridge",
-        "to": "bridge"
+        "to": "bridge",
+        "filter": [
+          "bundle.js"
+        ]
       },
       {
         "from": "vendor/serapi-sidecar",

@@ -56,6 +56,8 @@ assert.ok(i18nFiles, 'root i18n catalog is packed into asar');
 assert.match(String(i18nFiles.from), /i18n$/);
 const resources = build.extraResources || [];
 assert.ok(resources.some((resource) => resource.to === 'bridge'), 'packaged bridge assets are copied');
+assert.deepEqual(resources.find((resource) => resource.to === 'bridge').filter, ['bundle.js'], 'packaged bridge ships only the prebuilt bundle');
+assert.match(verifyClean, /prebuilt bridge bundle/, 'package verifier checks the prebuilt bridge bundle');
 assert.ok(!resources.some((resource) => resource.to === 'app'), 'PyQt6 app tree is not packaged');
 assert.ok(resources.some((resource) => resource.to === 'sidecar'), 'sidecar folder is packaged');
 assert.ok(!resources.some((resource) => resource.to === 'sidecar/dictionaries'),

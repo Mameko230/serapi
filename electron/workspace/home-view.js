@@ -1,0 +1,465 @@
+/* Home/welcome surface and remembered-document state. */
+(function () {
+  if (window.SerapiHomeView) return;
+
+  function create(deps) {
+    const document = deps.document;
+    const window = deps.window;
+    const storage = deps.storage;
+function syncWelcomeBack() {
+  const button = document.querySelector("#welcomeBack");
+  if (!button) return;
+  const hasWorkspace = (typeof segments !== "undefined" && getSegments().length > 0)
+    || Boolean(String(getCurrentDocumentUrl() || getVirtualDocumentUrl() || ""));
+  const hasHome = document.body.classList.contains("home-mode");
+  button.hidden = !(hasWorkspace || hasHome);
+  button.textContent = hasWorkspace ? "返回工作区" : "返回首页";
+}
+
+document.querySelector("#welcomeBack")?.addEventListener("click", () => {
+  const welcome = document.querySelector("#welcome");
+  if (welcome) welcome.hidden = true;
+});
+
+const REMEMBER_DOC_KEY = "serapi:rememberLastDocument";
+const LAST_DOC_KEY = "serapi:lastDocumentUrl";
+let homeConfig = null;
+let homeAutoRestoreTimer = 0;
+let homeAutoLoading = false;
+let engineAuthRequired = false;
+let welcomeRefreshHistory = null;
+
+function readRememberLastDocument() {
+  try {
+    const raw = storage.getItem(REMEMBER_DOC_KEY);
+    return raw === null ? true : raw === "1";
+  } catch (_) { return true; }
+}
+
+function writeRememberLastDocument(enabled) {
+  try { storage.setItem(REMEMBER_DOC_KEY, enabled ? "1" : "0"); } catch (_) {}
+  if (!enabled) clearLastDocument();
+  syncRememberDocumentControl();
+}
+
+function readLastDocument() {
+  try {
+    return String(storage.getItem(LAST_DOC_KEY) || "").trim();
+  } catch (_) { return ""; }
+}
+
+function writeLastDocument(url) {
+  const text = String(url || "").trim();
+  if (!text || !/^https?:\/\//i.test(text)) return;
+  try { storage.setItem(LAST_DOC_KEY, text); } catch (_) {}
+  updateHomeActions();
+}
+
+function clearLastDocument() {
+  try { storage.removeItem(LAST_DOC_KEY); } catch (_) {}
+  updateHomeActions();
+}
+
+function sameOrigin(a, b) {
+  try { return new URL(a).origin === new URL(b).origin; } catch (_) { return false; }
+}
+
+function isDocumentUrl(url) {
+  try {
+    const path = new URL(String(url || "")).pathname || "";
+    return /\/memoqweb\/editor\/projects\/[^/]+\/docs\//i.test(path);
+  } catch (_) { return false; }
+}
+
+function syncRememberDocumentControl() {
+  const box = document.querySelector("#rememberDocument");
+  if (box) box.checked = readRememberLastDocument();
+}
+
+function updateHomeActions() {
+  const config = homeConfig || {};
+  const server = String(config.memoq_url || "").trim();
+  const remember = readRememberLastDocument();
+  const last = remember ? readLastDocument() : "";
+  const hasLast = !!(last && (!server || sameOrigin(last, server)));
+  const connect = document.querySelector("#homeConnect");
+  const openLast = document.querySelector("#homeOpenLast");
+  const openEngine = document.querySelector("#homeOpenEngine");
+  if (connect) connect.textContent = server ? "更换连接" : "连接 memoQ";
+  if (openLast) openLast.hidden = !hasLast;
+  if (openEngine) openEngine.hidden = !server;
+}
+
+function setHomeStatus(text, tone) {
+  const el = document.querySelector("#homeStatus");
+  if (!el) return;
+  el.textContent = String(text || "");
+  el.classList.toggle("loading", tone === "loading");
+  el.classList.toggle("error", tone === "error");
+  el.classList.toggle("connected", tone === "connected");
+}
+
+function showHomeView() {
+  const home = document.querySelector("#homeScreen");
+  if (!home) return;
+  document.body.classList.add("workspace-empty", "home-mode");
+  home.hidden = false;
+  const welcome = document.querySelector("#welcome");
+  if (welcome) welcome.hidden = true;
+  deps.updateDataSource();
+}
+
+function enterWorkspaceView() {
+  const home = document.querySelector("#homeScreen");
+  if (home) home.hidden = true;
+  document.body.classList.remove("workspace-empty", "home-mode");
+  const welcome = document.querySelector("#welcome");
+  if (welcome) welcome.hidden = true;
+  homeAutoLoading = false;
+  clearTimeout(homeAutoRestoreTimer);
+}
+
+function openConnectionSheet() {
+  const welcome = document.querySelector("#welcome");
+  if (!welcome) return;
+  welcome.hidden = false;
+  if (typeof syncWelcomeBack === "function") syncWelcomeBack();
+  if (typeof welcomeRefreshHistory === "function") welcomeRefreshHistory().catch(() => {});
+  const input = document.querySelector("#serverInput");
+  if (input) setTimeout(() => { try { input.focus(); input.select(); } catch (_) {} }, 30);
+}
+
+async function rememberCurrentDocument() {
+  if (!readRememberLastDocument()) return;
+  const host = window.serapiHost;
+  if (!host || !host.info) return;
+  try {
+    const info = await host.info();
+    const url = String((info && info.engineUrl) || "");
+    if (isDocumentUrl(url)) writeLastDocument(url);
+  } catch (_) {}
+}
+
+function handleEngineRoute(data) {
+  const kind = String((data && data.kind) || "");
+  if (!kind) return;
+  if (kind === "document") {
+    engineAuthRequired = false;
+    if (document.body.classList.contains("home-mode")) {
+      setHomeStatus("文档已打开，正在载入工作区…", "loading");
+    }
+    return;
+  }
+  if (!document.body.classList.contains("home-mode")) return;
+  homeAutoLoading = false;
+  clearTimeout(homeAutoRestoreTimer);
+  if (kind === "login") {
+    engineAuthRequired = true;
+    deps.setConnectionState(false);
+    setHomeStatus("登录已过期。点“连接 memoQ”重新登录。", "error");
+  } else if (kind === "server") {
+    engineAuthRequired = false;
+    deps.setConnectionState(true);
+    setHomeStatus("已连接 memoQ。打开任务列表选择文档。", "connected");
+    updateHomeActions();
+  }
+}
+
+async function maybeRestoreSession(config) {
+  const host = window.serapiHost;
+  if (!host || !host.loadEngine || !config || !config.memoq_url) {
+    setHomeStatus("还没有连接 memoQ。连接后就可以开始翻译。", "");
+    return;
+  }
+  const server = String(config.memoq_url || "").trim();
+  const last = readRememberLastDocument() ? readLastDocument() : "";
+  const hasLast = !!(last && sameOrigin(last, server));
+  homeAutoLoading = true;
+  clearTimeout(homeAutoRestoreTimer);
+  setHomeStatus(hasLast ? "正在恢复上次文档…" : "正在连接 memoQ…", "loading");
+  updateHomeActions();
+  try {
+    const loaded = await host.loadEngine(hasLast ? last : server, { show: false });
+    if (!loaded || !loaded.ok) {
+      homeAutoLoading = false;
+      setHomeStatus("连接失败。点“连接 memoQ”重试。", "error");
+      return;
+    }
+    homeAutoRestoreTimer = setTimeout(() => {
+      if (!document.body.classList.contains("home-mode") || !homeAutoLoading) return;
+      homeAutoLoading = false;
+      setHomeStatus("连接超时。点“连接 memoQ”或“打开 memoQ”继续。", "error");
+      updateHomeActions();
+    }, 15000);
+  } catch (_) {
+    homeAutoLoading = false;
+    setHomeStatus("连接失败。点“连接 memoQ”重试。", "error");
+  }
+}
+
+function initHome(config) {
+  homeConfig = config || {};
+  showHomeView();
+  updateHomeActions();
+  const recent = document.querySelector("#homeRecent");
+  if (recent) {
+    const names = homeConfig.server_names || {};
+    const items = (homeConfig.server_history || []).filter(Boolean).slice(0, 4);
+    recent.innerHTML = items.map((url) => {
+      let host = url;
+      try { host = new URL(url).host || url; } catch (_) {}
+      const label = names[url] ? names[url] + " · " + host : host;
+      return `<button type="button" data-home-server="${esc(url)}">${esc(label)}</button>`;
+    }).join("");
+    recent.hidden = !items.length;
+    recent.querySelectorAll("[data-home-server]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const input = document.querySelector("#serverInput");
+        if (input) input.value = btn.dataset.homeServer || "";
+        openConnectionSheet();
+      });
+    });
+  }
+  setHomeStatus(homeConfig.memoq_url ? "正在准备上次的会话…" : "还没有连接 memoQ。连接后就可以开始翻译。", homeConfig.memoq_url ? "loading" : "");
+}
+
+function initHomeBindings() {
+  if (initHomeBindings.bound) return;
+  initHomeBindings.bound = true;
+  document.querySelector("#homeConnect")?.addEventListener("click", () => openConnectionSheet());
+  document.querySelector("#homeOpenLast")?.addEventListener("click", async () => {
+    const last = readLastDocument();
+    if (!last) { openConnectionSheet(); return; }
+    setHomeStatus("正在打开上次文档…", "loading");
+    const host = window.serapiHost;
+    if (host && host.loadEngine) {
+      const loaded = await host.loadEngine(last, { show: false }).catch(() => null);
+      if (!loaded || !loaded.ok) setHomeStatus("上次文档打不开，点“连接 memoQ”重试。", "error");
+    }
+  });
+  document.querySelector("#homeOpenEngine")?.addEventListener("click", async () => {
+    const host = window.serapiHost;
+    if (!host) return;
+    if (homeConfig && homeConfig.memoq_url && host.loadEngine) {
+      const loaded = await host.loadEngine(homeConfig.memoq_url, { show: true }).catch(() => null);
+      if (!loaded || !loaded.ok) { openConnectionSheet(); return; }
+    } else if (host.showEngine) {
+      host.showEngine();
+    }
+  });
+  document.querySelector("#homeSettings")?.addEventListener("click", () => deps.openSettings());
+  document.querySelector("#homeCheckUpdate")?.addEventListener("click", () => deps.runUpdateCheck(true));
+}
+
+async function initWelcome(forceShow) {
+  const el = document.querySelector("#welcome");
+  const host = window.serapiHost;
+  if (!el) return;
+  if (!host || !host.sidecar) return;
+  let config = null;
+  try {
+    const reply = await host.sidecar.call("config.get", {});
+    config = reply && reply.ok ? reply.result : null;
+  } catch (_) {}
+  deps.applyUiConfig(config);
+  const query = new URLSearchParams(window.location.search);
+  const force = query.has("welcome") || window.location.hash === "#welcome";
+  // The connection form is an explicit surface. Boot shows home instead;
+  // ?welcome remains available for diagnostics and smoke tests.
+  const shouldShow = !!forceShow || force;
+  const input = document.querySelector("#serverInput");
+  const nameInput = document.querySelector("#serverName");
+  const remember = document.querySelector("#serverRemember");
+  const history = document.querySelector("#serverHistory");
+  let nameFromHistory = false;
+  let selectedHistoryUrl = "";
+  if (config && config.memoq_url) input.value = config.memoq_url;
+  if (config && config.memoq_url && nameInput) {
+    nameInput.value = String((config.server_names || {})[config.memoq_url] || "");
+  }
+  const serverLabel = (url, names) => {
+    const name = String((names || {})[url] || "").trim();
+    let host = url;
+    try { host = new URL(url).host || url; } catch (_) {}
+    return name ? `（${name}）${host}` : host;
+  };
+  const renderHistory = (cfg) => {
+    if (!history) return;
+    const names = (cfg && cfg.server_names) || {};
+    const items = ((cfg && cfg.server_history) || []).filter(Boolean).slice(0, 4);
+    history.innerHTML = items.map((url) => `
+      <span class="quick-server" title="${esc(url)}">
+        <button type="button" class="quick-server-fill" data-url="${esc(url)}">${esc(serverLabel(url, names))}</button>
+        <button type="button" class="quick-server-remove" data-url="${esc(url)}" title="从常用服务器中移除">×</button>
+      </span>`).join("");
+    history.querySelectorAll(".quick-server-fill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        input.value = btn.dataset.url;
+        selectedHistoryUrl = btn.dataset.url;
+        nameFromHistory = true;
+        if (nameInput) nameInput.value = String(names[btn.dataset.url] || "");
+        if (remember) remember.checked = true;
+        input.focus();
+      });
+    });
+    history.querySelectorAll(".quick-server-remove").forEach((btn) => {
+      btn.addEventListener("click", async (event) => {
+        event.stopPropagation();
+        const url = btn.dataset.url;
+        const ok = await appConfirm({
+          title: "移除这台服务器？",
+          body: `${serverLabel(url, names)}\n只会删除本机历史，不会退出当前账号。`,
+          okText: "移除",
+        });
+        if (!ok) return;
+        try {
+          const reply = await host.sidecar.call("config.forget_server", { url });
+          if (!reply || !reply.ok || !reply.result || !reply.result.ok) {
+            toast("移除失败，请稍后再试");
+            return;
+          }
+          config = reply.result.config || config;
+          renderHistory(config);
+          if (input.value.trim() === url) {
+            input.value = "";
+            if (nameInput) nameInput.value = "";
+            selectedHistoryUrl = "";
+            nameFromHistory = false;
+          }
+        } catch (_) {
+          toast("移除失败，请稍后再试");
+        }
+      });
+    });
+  };
+  if (config) renderHistory(config);
+  syncRememberDocumentControl();
+  const rememberDocument = document.querySelector("#rememberDocument");
+  rememberDocument?.addEventListener("change", () => {
+    writeRememberLastDocument(!!rememberDocument.checked);
+  });
+  welcomeRefreshHistory = async () => {
+    try {
+      const reply = await host.sidecar.call("config.get", {});
+      if (!reply || !reply.ok || !reply.result) return;
+      config = reply.result;
+      renderHistory(config);
+      if (config.memoq_url) input.value = config.memoq_url;
+      if (nameInput) nameInput.value = String((config.server_names || {})[input.value.trim()] || "");
+    } catch (_) {}
+  };
+  if (shouldShow) {
+    el.hidden = false;
+    input.focus();
+    input.select();
+  }
+
+  const error = document.querySelector("#welcomeError");
+  const connect = async () => {
+    const raw = String(input.value || "").trim();
+    if (!/^https?:\/\/[^\s]+$/i.test(raw)) {
+      error.textContent = "请输入完整的 http(s) 服务器地址。";
+      input.focus();
+      return;
+    }
+    const name = String((nameInput && nameInput.value) || "").trim().slice(0, 120);
+    const shouldSave = !remember || !!remember.checked;
+    const rememberDoc = document.querySelector("#rememberDocument");
+    writeRememberLastDocument(!rememberDoc || !!rememberDoc.checked);
+    const previousLast = readLastDocument();
+    if (previousLast && !sameOrigin(previousLast, raw)) clearLastDocument();
+    homeConfig = Object.assign({}, homeConfig || {}, { memoq_url: raw });
+    updateHomeActions();
+    error.textContent = "";
+    const btn = document.querySelector("#connectBtn");
+    btn.disabled = true;
+    btn.textContent = "连接中…";
+    try {
+      if (shouldSave) {
+        const saved = await host.sidecar.call("config.remember_server", { url: raw, name });
+        let savedOk = !!(saved && saved.ok && saved.result && saved.result.ok);
+        if (!savedOk && host.rememberServer) {
+          const fallback = await host.rememberServer(raw, name);
+          savedOk = !!(fallback && fallback.ok);
+        }
+        if (!savedOk) {
+          // Some Windows profiles deny writes to ~/.serapi. Do not block the
+          // actual connection for a persistence failure; warn and continue.
+          error.textContent = "";
+          toast("服务器地址未能保存，但本次连接继续");
+        }
+      }
+      const loaded = await host.loadEngine(raw);
+      if (!loaded || !loaded.ok) {
+        const reason = deps.toastError(loaded && loaded.error);
+        error.textContent = deps.i18nText("workspace.toast.open_engine_failed", { reason }, reason);
+        return;
+      }
+      el.hidden = true;
+    } catch (err) {
+      const reason = String(err && err.message || err);
+      error.textContent = deps.i18nText("workspace.toast.connect_failed", { reason }, reason);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "连接";
+    }
+  };
+  document.querySelector("#connectBtn").addEventListener("click", connect);
+  input.addEventListener("input", () => {
+    if (nameFromHistory && input.value.trim() !== selectedHistoryUrl) {
+      if (nameInput) nameInput.value = "";
+      nameFromHistory = false;
+      selectedHistoryUrl = "";
+    }
+  });
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") connect(); });
+  if (nameInput) {
+    nameInput.addEventListener("input", () => { nameFromHistory = false; });
+    nameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") connect(); });
+  }
+  return config;
+}
+
+function handleEngineNavFailed(message) {
+  deps.setConnectionState(false);
+  if (document.body.classList.contains("home-mode")
+      && document.querySelector("#welcome")?.hidden) {
+    homeAutoLoading = false;
+    clearTimeout(homeAutoRestoreTimer);
+    setHomeStatus("memoQ 页面打不开。点“连接 memoQ”重试。", "error");
+    updateHomeActions();
+    return;
+  }
+  deps.showConnectError(String(message || "memoQ 页面打不开"));
+}
+
+function handleEngineDocumentOpened() {
+  engineAuthRequired = false;
+  deps.setConnectionState(true);
+  rememberCurrentDocument();
+  if (document.body.classList.contains("home-mode")) {
+    setHomeStatus("文档已打开，正在载入工作区…", "loading");
+  }
+  deps.scheduleEngineRefresh(180);
+}
+
+
+    return {
+      initHome,
+      initHomeBindings,
+      initWelcome,
+      maybeRestoreSession,
+      enterWorkspaceView,
+      showHomeView,
+      openConnectionSheet,
+      setHomeConfig: (config) => { homeConfig = config || homeConfig || {}; },
+      getHomeConfig: () => homeConfig,
+      isEngineAuthRequired: () => engineAuthRequired,
+      handleRoute: handleEngineRoute,
+      handleEngineNavFailed,
+      handleEngineDocumentOpened,
+    };
+  }
+
+  window.SerapiHomeView = { create };
+})();

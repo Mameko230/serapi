@@ -6,6 +6,15 @@
     return Array.from((root || document).querySelectorAll("#codePane .b-target-editor .target-text"));
   }
 
+  // Document-level editor shortcuts must never swallow Backspace/Arrow/F9
+  // while focus is in a real form control (jump input, term editor, settings).
+  function isTextEntry(node) {
+    if (!node) return false;
+    const el = node.nodeType === 3 ? node.parentElement : node;
+    return !!(el && typeof el.closest === "function"
+      && el.closest("input, textarea, select"));
+  }
+
   function normalizeLines(root) {
     for (const line of lines(root)) {
       for (const child of Array.from(line.childNodes)) {
@@ -93,5 +102,5 @@
     return tokens;
   }
 
-  window.SerapiEditorDom = { lines, normalize, normalizeRoot, normalizeLines, lineTokens, buildTokens };
+  window.SerapiEditorDom = { lines, isTextEntry, normalize, normalizeRoot, normalizeLines, lineTokens, buildTokens };
 })();

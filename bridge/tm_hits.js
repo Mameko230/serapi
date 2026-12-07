@@ -1,8 +1,5 @@
 /* TM/TB hit request: new-editor document API only. */
-(function () {
-  if (window.__mdTmHits) return;
-
-  function create(deps) {
+export function create(deps) {
     function tmHitsReq(rowNo) {
       var fail = function (err) {
         window.__md._tm = { status: 'done', ok: false, err: String(err) };
@@ -32,5 +29,4 @@
 
     return { tmHitsReq: tmHitsReq, tmHitsPoll: tmHitsPoll };
   }
-  window.__mdTmHits = { create: create };
-})();
+window.__mdTmHits = { create: create };

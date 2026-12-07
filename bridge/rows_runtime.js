@@ -1,12 +1,12 @@
 /* 行数据 API / 过滤 / 文档 API 基础运行时。 */
-(function () {
-  if (window.__mdRowsRuntime) return;
-  function create(deps) {
-    function newRowsApiState() { return window.__mdRowsStore.state(); }
+function bridgeModuleApi(id, globalName) { return (window.__serapiBridge && window.__serapiBridge.require(id)) || window[globalName]; }
+  var newRowStatusApi = window.__serapiBridge.require('row_status.js');
+export function create(deps) {
+    function newRowsApiState() { return bridgeModuleApi('rows_store.js', '__mdRowsStore').state(); }
     function newRowStatusFromMeta(meta, hasTarget) {
       try {
-        if (window.__mdRowStatus && window.__mdRowStatus.fromMeta) {
-          return window.__mdRowStatus.fromMeta(meta, hasTarget);
+        if (newRowStatusApi && newRowStatusApi.fromMeta) {
+          return newRowStatusApi.fromMeta(meta, hasTarget);
         }
       } catch (e) {}
       // 新版 row.meta.status 是 memoQ 枚举 camelCase：
@@ -25,7 +25,7 @@
       if (/edited/.test(low)) return hasTarget ? 'edited' : 'untranslated';
       return hasTarget ? 'edited' : 'untranslated';
     }
-    function newRowApiEntry(raw) { return window.__mdRowsStore.entry(raw, deps.symbolsPlainText, newRowStatusFromMeta); }
+    function newRowApiEntry(raw) { return bridgeModuleApi('rows_store.js', '__mdRowsStore').entry(raw, deps.symbolsPlainText, newRowStatusFromMeta); }
     function newRowsDeps() {
       return {
         state: newRowsApiState, filterState: newFilterState, rowTotal: deps.rowTotal,
@@ -38,19 +38,19 @@
       };
     }
     function newRowsApiStart(count) {
-      return window.__mdRowsApi.start(newRowsDeps(), count);
+      return bridgeModuleApi('rows_api.js', '__mdRowsApi').start(newRowsDeps(), count);
     }
     // 长文档跳行：不要从第 1 行慢慢滚，直接把缓存窗换成目标附近的一段连续行。
     // 列表仍显示原始行号；向下滚到底再按 st.next 继续扩批（向上不回补，再跳一次即可）。
     function newRowsApiJump(rowNo) {
-      return window.__mdRowsApi.jump(newRowsDeps(), rowNo);
+      return bridgeModuleApi('rows_api.js', '__mdRowsApi').jump(newRowsDeps(), rowNo);
     }
     // Same jump, but resolve only after the target window has been fetched and
     // return that window in one call. The workspace can then replace the list
     // atomically instead of polling listRows and racing the old 100-row state.
     function newRowsApiJumpAndWait(rowNo) {
       return new Promise(function (resolve) {
-        var started = window.__mdRowsApi.jump(newRowsDeps(), rowNo);
+        var started = bridgeModuleApi('rows_api.js', '__mdRowsApi').jump(newRowsDeps(), rowNo);
         if (!started || !started.ok) { resolve(started || { ok: false, err: '跳行未启动' }); return; }
         var tries = 0;
         var timer = setInterval(function () {
@@ -76,7 +76,7 @@
       });
     }
     function newRowsApiPrepend() {
-      return window.__mdRowsApi.prev(newRowsDeps(), 100);
+      return bridgeModuleApi('rows_api.js', '__mdRowsApi').prev(newRowsDeps(), 100);
     }
     function newRowsApiList() { var f = newFilterState();
       var filteredTotal = (f.active && f.rowIds) ? f.rowIds.length : 0;
@@ -87,23 +87,23 @@
       // validation stays stuck at 100 rows on long documents.
       var domTotal = deps.rowTotal();
       if (!filteredTotal && domTotal && domTotal > st.total) st.total = domTotal;
-      return window.__mdRowsStore.list(st, filteredTotal, domTotal); }
+      return bridgeModuleApi('rows_store.js', '__mdRowsStore').list(st, filteredTotal, domTotal); }
     // 写回/确认后刷新单行缓存：段列表走 API 缓存，不刷新会一直显示保存前的旧译文。
     function newRefreshRowCache(rowId) {
-      return window.__mdRowsApi.refresh(newRowsDeps(), rowId);
+      return bridgeModuleApi('rows_api.js', '__mdRowsApi').refresh(newRowsDeps(), rowId);
     }
     // 只读状态刷新：不返回正文，不改变行内容/缓存窗，只把服务端 meta.status 读回来。
     function newRowsApiStatuses(rowIds) {
-      return window.__mdRowsApi.statuses(newRowsDeps(), rowIds);
+      return bridgeModuleApi('rows_api.js', '__mdRowsApi').statuses(newRowsDeps(), rowIds);
     }
     function newRowsApiMeta() {
-      return window.__mdRowsApi.meta(newRowsDeps());
+      return bridgeModuleApi('rows_api.js', '__mdRowsApi').meta(newRowsDeps());
     }
     function newRowsApiScan(count) {
-      return window.__mdRowsApi.scan(newRowsDeps(), count);
+      return bridgeModuleApi('rows_api.js', '__mdRowsApi').scan(newRowsDeps(), count);
     }
     function newRowsApiWindow(startNo, count) {
-      return window.__mdRowsApi.windowRows(newRowsDeps(), startNo, count);
+      return bridgeModuleApi('rows_api.js', '__mdRowsApi').windowRows(newRowsDeps(), startNo, count);
     }
     /* ---- 新版过滤（原生 filter API，只读视图操作）----
        POST /api/editor/.../filter {filterSet, sorting}
@@ -111,19 +111,19 @@
        → {rangesByRowIds:[{key: rowId, value:[ranges]}]}；key 就是命中的 0 基 rowId，
        空 filterSet 表示清除过滤。只改视图，不改文档内容。
        状态过滤结果通过只读 filterState API 轮询（POST 只返回 pending + req）。 */
-    function newRowsApiReset() { window.__mdRowsStore.reset(); }
-    function newFilterState() { return window.__mdFilter.state(); }
+    function newRowsApiReset() { bridgeModuleApi('rows_store.js', '__mdRowsStore').reset(); }
+    function newFilterState() { return bridgeModuleApi('filter_api.js', '__mdFilter').state(); }
     function newFilterSet(sourceText, targetText, regex, statuses) {
-      return window.__mdFilter.set(sourceText, targetText, regex, statuses);
+      return bridgeModuleApi('filter_api.js', '__mdFilter').set(sourceText, targetText, regex, statuses);
     }
-    function newFilterPost(filterSet, onDone) { return window.__mdFilter.post({ docBase: newDocApiBase, headers: newApiHeaders, fetch: newApiFetch }, filterSet, onDone); }
+    function newFilterPost(filterSet, onDone) { return bridgeModuleApi('filter_api.js', '__mdFilter').post({ docBase: newDocApiBase, headers: newApiHeaders, fetch: newApiFetch }, filterSet, onDone); }
     function newDocApiBase() {
       return newApiNamespace('editor');
     }
     function newApiNamespace(ns) {
       try {
-        if (window.__mdApiClient && window.__mdApiClient.namespaceBase) {
-          return window.__mdApiClient.namespaceBase(ns);
+        var apiClient = bridgeModuleApi('api_client.js', '__mdApiClient'); if (apiClient && apiClient.namespaceBase) {
+          return apiClient.namespaceBase(ns);
         }
       } catch (e) {}
       // /memoqweb/editor/projects/<prj>/docs/<doc> → /memoqweb/editor/api/<ns>/projects/...
@@ -146,16 +146,16 @@
     }
     function newApiFetch(url, init) {
       try {
-        if (window.__mdApiClient && window.__mdApiClient.fetch) {
-          return window.__mdApiClient.fetch(url, init || {});
+        apiClient = bridgeModuleApi('api_client.js', '__mdApiClient'); if (apiClient && apiClient.fetch) {
+          return apiClient.fetch(url, init || {});
         }
       } catch (e) {}
       return fetch(url, init);
     }
     function newApiHeaders() {
       try {
-        if (window.__mdApiClient && window.__mdApiClient.headers) {
-          return window.__mdApiClient.headers();
+        apiClient = bridgeModuleApi('api_client.js', '__mdApiClient'); if (apiClient && apiClient.headers) {
+          return apiClient.headers();
         }
       } catch (e) {}
       // 新版 POST 需要 CSRF + XHR 标记（与页面 axios 封装一致），否则 400。
@@ -173,5 +173,4 @@
 
     return { newRowsApiState, newRowStatusFromMeta, newRowApiEntry, newRowsDeps, newRowsApiStart, newRowsApiJump, newRowsApiJumpAndWait, newRowsApiPrepend, newRowsApiList, newRefreshRowCache, newRowsApiStatuses, newRowsApiMeta, newRowsApiScan, newRowsApiWindow, newRowsApiReset, newFilterState, newFilterSet, newFilterPost, newDocApiBase, newApiNamespace, newRowIdFor, newRowIdForWrite, newApiFetch, newApiHeaders };
   }
-  window.__mdRowsRuntime = { create: create };
-})();
+window.__mdRowsRuntime = { create: create };

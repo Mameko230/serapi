@@ -1,12 +1,9 @@
 /* rows 网络分页/跳窗/单行刷新。依赖由 bridge 注入，状态模型在 rows_store.js。 */
-(function () {
-  if (window.__mdRowsApi) return;
-
-  function entryOf(deps, raw) {
+export function entryOf(deps, raw) {
     return deps.entry(raw);
   }
 
-  function start(deps, count) {
+export function start(deps, count) {
     var st = deps.state();
     if (st.fetching || st.done) return false;
     var f = deps.filterState();
@@ -68,7 +65,7 @@
     return true;
   }
 
-  function jump(deps, rowNo) {
+export function jump(deps, rowNo) {
     var base = deps.docBase();
     if (!base) return { ok: false, err: '文档 API 未就绪' };
     var f = deps.filterState();
@@ -141,7 +138,7 @@
     return { ok: true, pending: true, windowStart: startAt + 1, windowEnd: end };
   }
 
-  function prev(deps, count) {
+export function prev(deps, count) {
     var st = deps.state();
     if (st.fetching) return false;
     if (st.mode !== 'window' || st.windowStart === undefined) return false;
@@ -195,7 +192,7 @@
 
   // 状态权威读取：listRows 返回的是缓存快照，不能拿来纠正左栏状态。
   // 只取 metaOnly，不拉正文/tag；返回每行当前服务端状态，并回写缓存。
-  function statuses(deps, rowIds) {
+export function statuses(deps, rowIds) {
     var ids = [];
     for (var i = 0; i < (rowIds || []).length; i++) {
       var n = Number(rowIds[i]);
@@ -238,7 +235,7 @@
 
   // 原生进度/状态计数：GET /rows/meta。progress.unit 由 memoQ 统计设置决定
   // （words / characters / segments），不能把 words 冒充成字；不传任何查询参数。
-  function rowMeta(deps) {
+export function rowMeta(deps) {
     var base = deps.docBase();
     if (!base) return Promise.resolve({ ok: false, err: '文档 API 路径未找到' });
     var headers = deps.headers();
@@ -272,7 +269,7 @@
     });
   }
 
-  function refresh(deps, rowId) {
+export function refresh(deps, rowId) {
     var rid = parseInt(rowId, 10);
     if (!isFinite(rid) || rid < 0) return false;
     var base = deps.docBase();
@@ -327,7 +324,7 @@
 
   // Explicit full-document scan for pattern search. It fetches pages into a
   // private array and never replaces the visible workspace window.
-  function scan(deps, count) {
+export function scan(deps, count) {
     return new Promise(function (resolve) {
       var base = deps.docBase();
       if (!base) { resolve({ ok: false, err: '文档 API 路径未找到' }); return; }
@@ -377,7 +374,7 @@
 
   // Fetch one explicit row range without replacing the bridge's visible row
   // window. Used to slide the workspace data window under the virtual list.
-  function windowRows(deps, startNo, count) {
+export function windowRows(deps, startNo, count) {
     return new Promise(function (resolve) {
       var base = deps.docBase();
       if (!base) { resolve({ ok: false, err: '文档 API 路径未找到' }); return; }
@@ -440,5 +437,4 @@
     });
   }
 
-  window.__mdRowsApi = { start: start, jump: jump, prev: prev, refresh: refresh, statuses: statuses, meta: rowMeta, scan: scan, windowRows: windowRows };
-})();
+window.__mdRowsApi = { start: start, jump: jump, prev: prev, refresh: refresh, statuses: statuses, meta: rowMeta, scan: scan, windowRows: windowRows };

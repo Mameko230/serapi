@@ -3,13 +3,14 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readBridgeSource, installBridgeShim } = require('./_bridge_source');
 
 const c = { window: null };
 c.window = c;
 vm.createContext(c);
+installBridgeShim(c);
 for (const name of ['symbols.js', 'hits.js']) {
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'bridge', name), 'utf8'),
-    c, { filename: name });
+  vm.runInContext(readBridgeSource(name), c, { filename: name });
 }
 
 const mapped = JSON.parse(JSON.stringify(c.__mdHits.map([

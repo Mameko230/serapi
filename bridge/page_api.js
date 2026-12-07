@@ -1,7 +1,6 @@
 /* 页面诊断 API：readSource / debugState / selectorSnapshot / editorState。 */
-(function () {
-  if (window.__mdPageApi) return;
-  function create(deps) {
+var newEditorStateApi = (window.__serapiBridge && window.__serapiBridge.require('editor_state.js')) || newEditorStateApi;
+export function create(deps) {
     function readSource() {
       return { ok: false, err: '新版编辑器请使用 readSegment.srcTokens' };
     }
@@ -25,7 +24,7 @@
       var flags = deps.editFlags(v);
       var ref = { rowNo: null, rowId: flags.rowId };
       try {
-        if (window.__mdState && window.__mdState.rowRef) ref = window.__mdState.rowRef(v);
+        if (newEditorStateApi && newEditorStateApi.rowRef) ref = newEditorStateApi.rowRef(v);
       } catch (e) {}
       return { ok: !!v, rowNo: ref.rowNo, rowId: ref.rowId, flags: flags,
                writePolicy: { canWrite: !flags.tracking && !flags.readOnly && !flags.locked } };
@@ -33,5 +32,4 @@
 
     return { readSource, debugState, selectorSnapshot, editorState };
   }
-  window.__mdPageApi = { create: create };
-})();
+window.__mdPageApi = { create: create };

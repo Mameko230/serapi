@@ -16,8 +16,8 @@
 - `electron/workspace/error-core.js`：统一 err/error/reason/code 形状与 retryable。
 - `electron/workspace/clipboard-core.js`：Tag 剪贴板 token/HTML 解析（source/target 通用）。
 - `electron/workspace/module-graph.json`：workspace 30 脚本顺序/依赖契约。
-- app 已抽视图/动作：`hits-core`、`hits-view`、`filter-view`、`qa-view`、`qa-focus`、`term-editor`、`term-highlight`、`similar-view`、`settings-view`、`confirm-dialog`、`editor-insert`、`f9-insert`、`hit-insert`、`editor-input`。
-- bridge：`registry.js` 按真实 requires 启动；`comments.js`/`tag_identity.js` 已通过 registry `exports` 导出。
+- app 已抽视图/动作：`hits-core`、`hits-view`、`filter-view`、`qa-view`、`qa-focus`、`term-editor`、`term-highlight`、`similar-view`、`settings-view`、`confirm-dialog`、`editor-insert`、`f9-insert`、`hit-insert`、`editor-input`、`editor-actions`、`onboarding-tour`、`update-center`、`assets-core`、`asset-capture`、`assets-panel`、`settings-word-limits`、`font-settings`、`window-background`、`jump-dialog`、`settings-actions`、`tag-rules-editor`、`similar-overlay`、`overlay-bindings`、`home-view`、`concordance-view`、`punctuation-core`、`punctuation-view`、`task-picker`、`target-caret`、`target-edit`、`document-switch`、`workspace-splitter`、`engine-events`、`ui-config`、`workspace-preferences`、`filter-native`、`hit-menu`、`filter-run`、`segment-detail`、`status-sync`、`page-meta`、`virtual-block`。
+- bridge：`registry.js` 按真实 requires；37 个非入口模块已通过 `exports` 显式导出（bridge 显式导出完成） 启动；`comments.js`/`tag_identity.js`/`symbols.js`/`lint.js`/`terms_model.js`/`editor_state.js`/`row_status.js` 已通过 registry `exports` 导出。
 - `electron/workspace/store-core.js`：可观察 store slice；`state`、`segments`、`hits`、`hitsLoading/error/epoch`、`qaIssues`、`filterHits/meta/active` 已由 store 接管。
 - `bridge/tag_identity.js`：source-Tag canonical 查找。
 - `bridge/module-graph.json`：bridge 4 组加载顺序 + 关键模块 requires 契约。
@@ -27,13 +27,12 @@
 
 ## 下一步（按顺序）
 
-1. **app 编辑器动作**：editor input 已抽；下一步抽 action dispatch/selection/commit 入口；P0 相邻，保持行为。
-2. **app-shell / 剩余视图**：settings actions、update overlay、onboarding、assets、jump/filter run；目标 `app.js < 8k`。
-3. **bridge 纯模块导出**：symbols、lint、terms_model、editor_state、row_status；每个模块一个 PR。
-4. **bridge build-time bundle / ESM**：ADR-0005 已 accepted；最后移除运行时 38 模块拼接和 `window.__md*` 查找。
-5. **测试去静态化**：把 `workspace-contract` 的注释/变量名断言转成 Tag/row/editor 纯函数或 DOM 行为测试。
-6. **文档/发布收尾**：BUGS/SMOKE_RESULTS/FEATURE_GUARD_INDEX 归档；复核版本（旧编辑器退役不建议 patch）。
-7. **P0 真机复测**：Tag 插入、F9、Enter 换行、TM 片段、锁定段、写回/确认、bridge-ready。
+1. **app-shell / 剩余视图**：editor action dispatch 已抽（8e3c0d8）；下一步 settings actions、jump/filter run；目标 `app.js < 8k`。
+2. **bridge build-time bundle / ESM**：build-time bundle 已接入打包，发布包只带预构建 bundle；ESM 源码迁移已开始：`comments.js`、`tag_identity.js`、`symbols.js`、`row_status.js`、`editor_state.js`、`lint.js`、`terms_model.js`、`rows_store.js`、`hits.js`、`api_client.js`、`page_info.js`、`page_api.js`、`tags_api.js`、`tm_hits.js`、`concordance_api.js`、`row_focus.js`、`row_ops.js`、`segment_api.js`、`segment_view.js`、`segment_info.js`、`terms_api.js`、`new_rows.js`、`capabilities.js`、`filter_workflow.js`、`legacy_api.js`、`row_fetch.js`、`task_list_api.js`、`editor_detect.js`、`page_helpers.js`、`new_rows_dom.js`、`filter_api.js`、`hits_api.js`、`terms_add.js`、`rows_runtime.js`、`preview_context.js`、`rows_api.js`、`i18n.js` 38/38 模块（含入口 `bridge.js#startBridge`）已改为 export 源，构建时转经典脚本；运行时拼接已移除，`main.js` 只读预构建 `bundle.js`；入口/模块间查找已 registry-only；生产 bundle 已删除模块兼容全局，只暴露入口 `window.__md.api`。
+3. **bridge 剩余 window 模块迁移**：随 bundle/ESM 一并收口。
+4. **测试去静态化**：持续把 `workspace-contract` 的源码字符串断言迁到纯函数/DOM 行为测试；本轮已迁移 lint 术语匹配、row observer、row refresh、tag identity、direct-write fallback 并新增 observer 行为测试（contract 1200→1184 行）。
+5. **文档/发布收尾**：BUGS/SMOKE_RESULTS/FEATURE_GUARD_INDEX 归档；复核版本（旧编辑器退役不建议 patch）。
+6. **P0 真机复测**：Tag 插入、F9、Enter 换行、TM 片段、锁定段、写回/确认、bridge-ready；收尾清单见 `docs/SMOKE.md` E224。
 
 ## 其他优化（不阻塞当前模块化）
 
@@ -48,3 +47,5 @@
 - 每阶段跑 `tests/run_all.py --full` + 10 个 Electron contracts；
 - 真实行为仍标“已实现，待真机验证”；
 - 不为通过测试提高 `bridge.js` 行数上限。
+
+> Round 50：离线模块化收尾完成（app < 8k、bridge 38/38 ESM、运行时拼接移除、生产仅入口 API）；剩余 P0 真机 E224、分支推送/PR、contract 剩余静态断言。

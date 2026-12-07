@@ -3,11 +3,12 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { transformEsmModule } = require(path.join(__dirname, '..', 'electron', 'bridge-esm'));
 
 const c = { window: null };
 c.window = c;
 vm.createContext(c);
-vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'bridge', 'comments.js'), 'utf8'),
+vm.runInContext(transformEsmModule(fs.readFileSync(path.join(__dirname, '..', 'bridge', 'comments.js'), 'utf8'), 'comments.js'),
   c, { filename: 'comments.js' });
 const C = c.__mdComments;
 

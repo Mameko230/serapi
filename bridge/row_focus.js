@@ -1,7 +1,5 @@
 /* 行激活/聚焦/加载更多。 */
-(function () {
-  if (window.__mdRowFocus) return;
-  function create(deps) {
+export function create(deps) {
     function newFindViewByRow(rowId) {
       var pms = deps.pagePmList();
       for (var i = 0; i < pms.length; i++) {
@@ -81,5 +79,4 @@
 
     return { newFindViewByRow, scrollGridDown, expandRows, activateRow, focusSegment };
   }
-  window.__mdRowFocus = { create: create };
-})();
+window.__mdRowFocus = { create: create };

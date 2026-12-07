@@ -1,8 +1,5 @@
 /* Segment info / comments: new-editor document API only. */
-(function () {
-  if (window.__mdSegmentInfo) return;
-
-  function create(deps) {
+export function create(deps) {
     function fetchNew(rowNo) {
       var base = deps.space('translation');
       var rowId = deps.rowId(rowNo);
@@ -48,5 +45,4 @@
 
     return { fetchNew: fetchNew, segmentInfo: segmentInfo };
   }
-  window.__mdSegmentInfo = { create: create };
-})();
+window.__mdSegmentInfo = { create: create };

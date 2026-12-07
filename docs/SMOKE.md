@@ -336,3 +336,30 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 2. 复制后观察 Tag pill：不应短暂显示 mq:rxt；若出现，记录延迟和操作顺序。
 3. F9 插入同一 Tag 作为对照，确认 F9 路径正常。
 4. 守卫待补：hits/DOM Tag identity 行为测试 + BUGS 记录。
+## E224 模块化收尾 P0 回归（待真机）
+
+> 本轮只完成离线守卫；以下结果均记为「已实现，待真机验证」，不写「已修复」。
+
+1. 打包版启动：`resources/bridge/bundle.js` 存在；Engine 页面 bridge-ready；控制台无 missing module / undefined 模块错误。
+2. 任务选择：在线任务打开文档；有未保存草稿时「保存草稿并退出 / 强制退出 / 记住选择」均按预期工作。
+3. target 编辑：ArrowUp/Down 跨行、Backspace 合并行、跨行选区删除、Ctrl+Z 单步撤销、段落边界跳转正常。
+4. 过滤：状态分类走原生 filter；清除过滤解除守卫；原生不可用时回退全文扫描并明确标注；全文过滤/清除无旧结果回流。
+5. 首页/连接：启动首页；记住上次文档仅同 origin 自动恢复；登录过期回首页；设置/更新入口可用。
+6. 弹层：设置、资产、跳转、Tag 规则、相似句、标点提示、Escape 关闭、拖动/缩放/分栏均正常。
+7. P0 既有条目：Tag 插入/换行、F9、Enter、确认/拒绝、锁定段、写回 rowId 与禁用态按既有 SMOKE 条目复测。
+8. 守卫：`python tests/run_all.py --full`、10 个 Electron contracts、`python scripts/check_arch.py`；结果记录 E224。
+
+## E225 表单焦点 / 设置回显 / 跳转上界（2026-12-07 真机修复）
+
+1. 目标编辑器快捷键不得吞掉表单输入：跳转输入框、术语编辑框、设置输入框内 Backspace/Delete/Arrow/F9 均保留浏览器默认行为；正文 target 编辑区的合并/删除/方向键仍生效。
+2. 术语编辑：右键术语进入编辑，清空译文术语输入框，按 Backspace 能逐个删除；保存路径不变。
+3. 设置回显：切换主题、字号、Tag 显示、行内密度等效果后，设置面板的 active 按钮、字号数字和 select 必须同步当前配置；重新打开设置仍一致。
+4. 跳转上界：文档 2,150 段时输入 2,233 段应提示“文档只有 2,150 段，不能跳到第 2,233 段”，不得扩大虚拟骨架或跳入虚拟占位；输入 2,000 仍正常。
+5. 守卫：`tests/test_editor_dom_core.js`、`tests/test_editor_actions.js`、`tests/test_settings_view.js`、`tests/test_jump_dialog.js`；结果记录 E225。
+
+## E226 任务切换刷新 / Ctrl+Shift+S Tag / Tag undo 显示（2026-12-07 真机修复）
+
+1. 任务窗口从 3 段文档切到 2,150 段文档：工作区状态同步只查询真实已加载行；不得把 2,150 个虚拟占位逐行当 rowId 查询。观察 rowStatuses 参数/耗时。
+2. Ctrl+Shift+S 在含 Tag 段执行：译文必须出现与原文对应的 Tag pill（标签、顺序），不得只有纯文本。
+3. 在译文删除一个 Tag 后 Ctrl+Z：Tag pill 恢复原标签显示，不得回落为 `rxt`；保存前仍是本地草稿。
+4. 守卫：`tests/test_run_lines.js`、`tests/test_row_core.js`、`tests/test_tag_core.js`；结果记录 E226。

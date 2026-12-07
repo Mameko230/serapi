@@ -1,8 +1,5 @@
 /* 当前段读取/写回：新版 view + 旧版 editor 适配入口。 */
-(function () {
-  if (window.__mdSegmentApi) return;
-
-  function create(deps) {
+export function create(deps) {
     function readSegment(rowId) {
       try {
         deps.tryFocus();
@@ -226,5 +223,4 @@
 
     return { readSegment: readSegment, writeSegment: writeSegment };
   }
-  window.__mdSegmentApi = { create: create };
-})();
+window.__mdSegmentApi = { create: create };

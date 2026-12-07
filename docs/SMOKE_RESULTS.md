@@ -594,3 +594,82 @@ memoQ WebTrans 新版术语 API 的 DELETE 端点返回 HTTP 405；Serapi UI 已
 - 本地成功构建：`electron/dist/Serapi 2.1.7.exe`（portable）与 `electron/dist/Serapi-Setup-2.1.7.exe`（installer）；`verify-clean-package` 通过。
 - 解包版 `win-unpacked/Serapi.exe --no-sandbox` 以隔离数据目录启动：首页显示、连接页不自动弹、设置/连接/返回正常，记住上次文档默认勾选，更新状态“已是最新版本 2.1.7”。
 - 仅验证空配置首页与打包完整性；真实 memoQ cookie 恢复、正式安装包升级和 E150–E154 仍待真机。
+
+## 2026-12-07 模块化收尾检查点（离线，待真机 E224）
+
+- 离线：`check_arch PASS`；`tests/run_all.py --full` 115/115；Electron contracts 10/10。
+- 结构：`app.js` 7,998 行（< 8k）；workspace 64 scripts；bridge 38/38 ESM 源；运行时不再拼接，main 只读预构建 `bundle.js`；生产 bundle 只暴露入口 `window.__md.api`。
+- 待真机：按 `docs/SMOKE.md` E224 执行模块化 P0 回归；未执行前不写“已修复”。
+- 已知仍未销项：E223（复制 Tag 编号偶发不一致 / 短暂显示 mq:rxt）仍需真机复测。
+
+## 2026-12-07 模块化真机冒烟（E224 部分，进行中）
+
+环境：Electron dev（CDP），测试服务器 + 两个明确提供的测试文档（含 Tag 文档 / 长文档）。
+结论：**未通过全量 E224；发现 1 个已修复回归 + 1 个待处理 Tag/换行写回问题。**
+
+| 项 | 结果 |
+|---|---|
+| dev 启动 / bridge | PASS：Engine `bridge ready`，入口 API 55 个，无 missing module |
+| 任务切换 | PASS：含 Tag 文档 5 段 ↔ 长文档 2,150 段 |
+| 长文档骨架/滚动 | PASS：2,150 段骨架；滚动加载块；滚动不抢当前段 |
+| 跳转 | PASS：跳转第 2000 段成功，`jumpBusy=false` |
+| 状态过滤 | PASS：原生 `confirmed` 过滤命中 2,092；清除后恢复 2,150 骨架 |
+| 文本过滤 | PASS：关键词过滤命中 1 段；清除后恢复 |
+| 浮层打开/关闭 | PASS：设置、跳转、资产、Tag 规则、高级筛选、任务选择、QA、相似句 |
+| target 行导航 | PASS：ArrowDown/Up 在当前段多行间移动 |
+| target 行合并 | PASS：Backspace 行首合并（2→1 行） |
+| 结构化删除 + undo | PASS：跨行选区删除；单步 undo 恢复 |
+| F9 缺失 Tag | PASS：删除一个目标 Tag 后 F9 重插，Tag 数恢复 |
+| 无修改保存 | PASS：不 PUT，提示“无修改，未写回” |
+| 锁定段保存 | PASS：被写策略拦截，状态不变 |
+| TM 命中插入/写回 | PASS（长文档）：插入后 save → server `edited`；confirm → `confirmed`；reject → `rejected` |
+| Tag 段 F9 后写回 | PASS（Tag 文档）：Tag 数保持，save → server `edited` |
+| target caret wrapper | FAIL（已修）：`placeCaretInTarget` 抛 `targetCaretController is not defined`；修复 `2e1f9ad` |
+| Enter 换行 + Tag 写回 | FAIL（待处理）：Tag 文档第 5 段插入换行后 save，先提示“写回后的 Tag 与服务端返回不一致”，重新加载后复现为 `write ERR HTTP 500`；第 4 段换行 save 返回“已在 WebTrans 更新，本地草稿已保留”。需要在新测试段复测并定位 Tag/newline 序列化 |
+
+测试数据影响（仅两个明确提供的测试文档）：
+
+- 长文档：第 41 段 confirmed、第 42 段 rejected；第 43 段已恢复原内容/状态。
+- Tag 文档：第 4 段 status edited + 本地换行草稿；第 5 段 status edited，内容/Tag 数量已被本次测试改变。
+- 已停止 dev，避免继续写入；建议在 memoQ 历史/版本中恢复这两个测试文档，再用全新测试段复测换行写回。
+
+未覆盖：打包版启动、未保存草稿切换弹窗、E1–E223 全量历史冒烟项。
+
+### Enter + Tag 写回：干净复现与定位
+
+- 用户恢复测试文档后，重新在含 Tag 文档第 5 段复现：1 行 20 字符 + 4/4 个 `mq:rxt`；Enter 后 2 行 53 字符；save 返回“写回后 Tag 校验失败”，server 状态已变 `edited`。
+- `writeSegment` 返回的 Tag 符号为 5 个：4 个 `mq:rxt` + 1 个空 name/空 display/无 attrs 的换行占位；`SerapiTagCore.symbolKeys` 未过滤该占位，导致 expected=4、actual=5。
+- 已用测试段备份直接写回原内容；server 状态仍为 `edited`，需从 memoQ 历史恢复原 reviewer 状态。
+- 结论：不是 memoQ 写接口 500，而是**写回后 Tag 校验误报**；候选修复在 `tag-core.symbolKeys` / 校验层，待批准后补测试并修复。
+
+### Enter + Tag 写回：修复后真机复测
+
+- 修复提交：`ae2029b`。
+- 真实测试文档第 5 段（4 个源/目标 `mq:rxt`）目标行末 Enter → save：
+  - 结果 PASS：`note="第 5 段 · 已保存"`，`toast="已保存当前段"`，`dirty=false`，server 状态 `edited`。
+  - 不再出现“写回后的 Tag 与服务端返回不一致”。
+- 已用测试前备份直接写回原目标内容；server 状态仍为 `edited`，需从 memoQ 历史恢复原 reviewer 状态。
+- dev 已停止。
+
+## 2026-12-07 真机交互修复（E225，0bfcdba）
+
+| 项 | 结果 |
+|---|---|
+| 术语编辑框 Backspace | PASS：目标输入 `test` → `tes` |
+| 跳转框 Backspace | PASS：`2233` → `223` |
+| 表单内 F9 | PASS：不再插入 Tag |
+| 正文 target Backspace | PASS：仍由编辑器接管 |
+| 设置主题回显 | PASS：纸白→石墨，active 与 body 同步 |
+| 设置字号回显 | PASS：16→17，`fontValue` 同步；测试后恢复纸白/16 |
+| 跳转超总段 | PASS：2,150 段文档输入 2,233 被拒并提示 |
+| 正常跳转 | PASS：输入 2,000 正常定位 |
+
+## 2026-12-07 任务切换/Tag 复制修复（E226）
+
+| 项 | 结果 |
+|---|---|
+| 任务切换后状态刷新 | PASS：2,150 段骨架状态查询 ids 2,150→100；rowStatuses 约 635ms→117ms |
+| Ctrl+Shift+S 复制原文 | PASS：译文出现 4 个对应 Tag pill（`${itemName1}` 等），不再纯文本 |
+| 删除 Tag 后 undo | PASS：Tag 标签恢复，不是 `rxt`；本地草稿未保存 |
+| 目标 Tag 初始显示 | PASS：target 默认显示源对应标签，不再 `rxt` |
+| 正常跳转/切换 | PASS：长文档仍为 2,150 段，跳转上界/正常跳转不回归 |

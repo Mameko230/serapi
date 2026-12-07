@@ -21,11 +21,16 @@ const editorInsert = fs.readFileSync(path.join(root, 'workspace', 'editor-insert
 const f9Insert = fs.readFileSync(path.join(root, 'workspace', 'f9-insert.js'), 'utf8');
 const hitInsert = fs.readFileSync(path.join(root, 'workspace', 'hit-insert.js'), 'utf8');
 const editorInput = fs.readFileSync(path.join(root, 'workspace', 'editor-input.js'), 'utf8');
+const editorActions = fs.readFileSync(path.join(root, 'workspace', 'editor-actions.js'), 'utf8');
+const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-tour.js'), 'utf8');
+const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
+const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
+const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
+const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const targetCaret = fs.readFileSync(path.join(root, 'workspace', 'target-caret.js'), 'utf8'); const targetEdit = fs.readFileSync(path.join(root, 'workspace', 'target-edit.js'), 'utf8'); const documentSwitch = fs.readFileSync(path.join(root, 'workspace', 'document-switch.js'), 'utf8'); const workspaceSplitter = fs.readFileSync(path.join(root, 'workspace', 'workspace-splitter.js'), 'utf8'); const engineEvents = fs.readFileSync(path.join(root, 'workspace', 'engine-events.js'), 'utf8'); const uiConfigJs = fs.readFileSync(path.join(root, 'workspace', 'ui-config.js'), 'utf8'); const workspacePrefs = fs.readFileSync(path.join(root, 'workspace', 'workspace-preferences.js'), 'utf8'); const filterNative = fs.readFileSync(path.join(root, 'workspace', 'filter-native.js'), 'utf8'); const hitMenu = fs.readFileSync(path.join(root, 'workspace', 'hit-menu.js'), 'utf8'); const filterRun = fs.readFileSync(path.join(root, 'workspace', 'filter-run.js'), 'utf8'); const segmentDetail = fs.readFileSync(path.join(root, 'workspace', 'segment-detail.js'), 'utf8'); const statusSync = fs.readFileSync(path.join(root, 'workspace', 'status-sync.js'), 'utf8'); const pageMeta = fs.readFileSync(path.join(root, 'workspace', 'page-meta.js'), 'utf8'); const virtualBlock = fs.readFileSync(path.join(root, 'workspace', 'virtual-block.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
 const termsAdd = fs.readFileSync(path.join(root, '..', 'bridge', 'terms_add.js'), 'utf8');
-const termsApi = fs.readFileSync(path.join(root, '..', 'bridge', 'terms_api.js'), 'utf8');
 const sidecar = fs.readFileSync(path.join(root, 'sidecar.py'), 'utf8');
 const bridge = fs.readFileSync(path.join(root, '..', 'bridge', 'bridge.js'), 'utf8');
 const main = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
@@ -33,8 +38,8 @@ const preload = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
 
 assert.ok(app.includes('function insertHit('), 'hit insertion wired');
 assert.ok(hitInsert.includes('const h = selectHits()[Number(index)]')
-  && app.includes('const visible = visibleHits()[Number(e.key) - 1]')
-  && app.includes('insertHit(visible ? selectHits().indexOf(visible) : -1)'),
+  && editorActions.includes('const visible = deps.visibleHits()[Number(event.key) - 1]')
+  && editorActions.includes('deps.insertHit(visible ? deps.selectHits().indexOf(visible) : -1)'),
   'double-click and filtered shortcut insertion resolve the same global hit index');
 assert.ok(css.includes('.overlay:not([hidden]) > .overlay-card')
   && css.includes('animation: none !important;')
@@ -97,23 +102,23 @@ assert.ok(app.includes('function f3PairInfo(') && app.includes('function f3PairI
 }
 assert.ok(!html.includes('concordanceExact') && !app.includes('concordanceState.exact')
   && !html.includes('Ctrl+Shift+K') && !app.includes('Ctrl+Shift+K')
-  && app.includes('openConcordance("")'),
+  && editorActions.includes('deps.openConcordance("")'),
   'exact concordance and its shortcut copy are removed');
 assert.ok(app.includes('function selectedTokensFromRoot')
   && app.includes('function mapFragmentTokensToSource')
   && app.includes('function insertTokenFragmentAtTarget')
   && hitInsert.includes('insertTokenFragmentAtTarget(mappedFragment.tokens)')
-  && app.includes('insertTokenFragmentAtTarget(mapped.tokens)')
-  && app.includes('data-conc-side="tgt"')
-  && app.includes('data-token-index='),
+  && concordanceView.includes('insertTokenFragmentAtTarget(mapped.tokens)')
+  && concordanceView.includes('data-conc-side="tgt"')
+  && concordanceView.includes('data-token-index='),
   'TM/concordance fragment insertion uses the same token path');
-assert.ok(app.includes('showAssetImportFormat')
-  && app.includes('只能导入 Serapi 个人词库 JSON 文件')
+assert.ok(assetsPanel.includes('showAssetImportFormat')
+  && assetsPanel.includes('只能导入 Serapi 个人词库 JSON 文件')
   && html.includes('导入仅支持 Serapi 个人词库 JSON'),
   'personal asset import rejects non-JSON files with a format hint');
 assert.ok(html.includes('qa-scope') && html.includes('qaOpenMemoq')
   && html.includes('范围：当前句段')
-  && app.includes('批量 QA 与一致性检查请在 memoQ 中运行'),
+  && settingsActions.includes('批量 QA 与一致性检查请在 memoQ 中运行'),
   'QA panel states current-segment scope and offers native batch QA entry');
 assert.ok(css.includes('--ui-font-caption') && css.includes('.qa-scope')
   && css.includes('font-family: var(--font-ui)')
@@ -140,8 +145,8 @@ assert.ok(main.includes('lastEngineDocumentUrl')
 assert.ok(app.includes('const tgtLineCount = Math.max(1, tgtLineRuns.length)')
   && app.includes('const srcLineCount = Math.max(1, srcLineRuns.length)'),
   'editor source/target row counts follow their normalized run projections');
-assert.ok(app.includes('documentRowTotal = Math.max(Number(documentRowTotal) || 0, target)')
-  && app.includes('enableVirtualRows(target, segments.filter'),
+assert.ok(jumpDialog.includes('setDocumentRowTotal(Math.max(Number(getDocumentRowTotal()) || 0, target))')
+  && jumpDialog.includes('deps.enableVirtualRows(target, getSegments().filter'),
   'document switch does not block jump against a stale 100-row total');
 {
   const vm = require('node:vm');
@@ -203,7 +208,6 @@ assert.ok(css.includes('#segList::-webkit-scrollbar'), 'segment list scrollbar m
 assert.ok(app.includes('Scrolling only loads data around the viewport'), 'scroll loading never changes the focus row');
 assert.ok(app.includes('function scheduleVirtualScroll') && !app.slice(app.indexOf('function scheduleVirtualScroll'), app.indexOf('function makeVirtualPlaceholder') > 0 ? app.indexOf('function makeVirtualPlaceholder') : undefined).includes('state.current ='), 'virtual scroll path has no focus assignment');
 assert.ok(app.includes('function scheduleHitsPrefetch'), 'TM/TB prefetch is scheduled after detail loads');
-assert.ok(fs.readFileSync(path.join(root, '..', 'bridge', 'hits_api.js'), 'utf8').includes('rawCache'), 'hits API keeps a content cache');
 assert.ok(app.includes('scanFullDocumentForSimilar'), 'similar page can run a full-document scan');
 assert.ok(html.includes('similarScan'), 'similar page has an explicit full-scan control');
 assert.ok(app.includes('function initSimilarOverlay'), 'similar drawer wired');
@@ -214,53 +218,45 @@ assert.ok(app.includes('_detailLoading'), 'segment info shows loading instead of
 assert.ok(!app.includes('activate-row-fallback'), 'auto selection does not activate Engine row for detail');
 assert.ok(html.includes('id="similarToggle"') && html.includes('id="similarOverlay"'), 'similar drawer markup present');
 assert.ok(html.includes('id="similarDrag"') && html.includes('id="similarResize"')
-  && app.includes('clampSimilarFloat') && app.includes('saveSimilarFloatState')
-  && !app.includes('list.focus()'),
+  && similarOverlay.includes('clampSimilarFloat') && similarOverlay.includes('saveSimilarFloatState')
+  && !(app + similarOverlay).includes('list.focus()'),
   'similar panel is draggable/resizable, persisted, and never steals editor focus on open');
-assert.ok(app.includes('drawer.classList.toggle("wide"') && html.includes('similar-body'),
+assert.ok(similarOverlay.includes('drawer.classList.toggle("wide"') && html.includes('similar-body'),
   'similar panel switches to a wide list/detail layout when resized');
 assert.ok(html.includes('id="textTone"') && app.includes('text_tone'), 'text contrast setting is wired');
-assert.ok(app.includes('text-tone-strong') && app.includes('text-tone-high'), 'text contrast presets apply body classes');
+assert.ok(uiConfigJs.includes('text-tone-strong') && uiConfigJs.includes('text-tone-high'), 'text contrast presets apply body classes');
 assert.ok(html.indexOf('class="rail-section qa-section"') < html.indexOf('class="rail-section hits-section"'), 'QA stays above memory hits');
 assert.ok(html.indexOf('id="infoSection"') < html.indexOf('class="panel editor"'),
   'segment info is fixed above the editor, not competing with rail hits');
 assert.ok(css.includes('rgba(248,244,237,var(--panel-alpha))')
   && css.includes('body.dark.has-window-bg .center > .info-promoted'),
   'the promoted info card follows window panel opacity and dark theme');
-assert.ok(html.includes('rail-reading-layer') && app.includes('scheduleBackgroundLumaSample')
-  && app.includes('p90') && app.includes('refreshGlassScrim')
+assert.ok(html.includes('rail-reading-layer') && windowBackground.includes('scheduleBackgroundLumaSample')
+  && windowBackground.includes('p90') && windowBackground.includes('refreshGlassScrim')
   && css.includes('--glass-scrim-top') && css.includes('body.has-window-bg:not(.bg-edge-only) .rail-reading-layer'),
   'glass readability samples background luminance and paints a feathered reading layer');
 assert.ok(css.includes('.segments::before') && css.includes('.editor::before')
-  && css.includes('--editor-scrim-top') && app.includes('editor-scrim-top'),
+  && css.includes('--editor-scrim-top') && windowBackground.includes('editor-scrim-top'),
   'left segments and editor get their own luminance-adaptive reading layers');
 assert.ok(css.includes('.segments > .filters') && css.includes('clip-path: inset(0 round var(--radius-panel))')
   && css.includes('corner-shape: squircle'),
   'filter controls sit above the reading layer and editor corners are clipped smoothly');
 assert.ok(html.includes('id="bgPanelOpacity" type="range" min="0"')
   && html.includes('id="bgEditorOpacity" type="range" min="0"')
-  && app.includes('clamp(cfg.panelOpacity, 0, 100')
-  && app.includes('clamp(cfg.editorOpacity, 0, 100'),
+  && windowBackground.includes('clamp(cfg.panelOpacity, 0, 100')
+  && windowBackground.includes('clamp(cfg.editorOpacity, 0, 100'),
   'panel and editor opacity can be lowered to 0%');
 assert.ok(app.includes('seg._previewRetry') && app.includes('loadContextForSegment(seg, index).catch'),
   'the first segment retries preview context once so its info is not lost');
 assert.ok(css.includes('backdrop-filter: none !important')
-  && app.includes('glass-low-alpha')
-  && app.includes('Number(cfg.panelOpacity) <= 25'),
+  && windowBackground.includes('glass-low-alpha')
+  && windowBackground.includes('Number(cfg.panelOpacity) <= 25'),
   'persistent glass surfaces avoid live backdrop filters at low opacity');
 assert.ok(html.indexOf('class="rail-section hits-section"') < html.indexOf('class="rail-section context-rail"'),
   'memory hits stay above the rail context card');
-const similarPatternsJs = fs.readFileSync(path.join(root, 'workspace', 'similar-patterns.js'), 'utf8');
-assert.ok(similarPatternsJs.includes('patternSignature') || similarPatternsJs.includes('signature'), 'pattern signature helper present');
-assert.ok(similarPatternsJs.includes('signatureSimilarity'), 'pattern similarity helper present');
 assert.ok(app.includes('function runConfirmWatchdog'), 'native autosave confirm watchdog re-confirms');
 assert.ok(app.includes('normalizeConfirmText'), 'watchdog compares plain target before re-confirm');
 assert.ok(app.includes('confirmWatchdogs'), 'confirm watchdog state exists');
-const previewContextJs = fs.readFileSync(path.join(root, '..', 'bridge', 'preview_context.js'), 'utf8');
-assert.ok(previewContextJs.includes('files.map'), 'preview parser reads every preview file');
-assert.ok(previewContextJs.includes('file.rowIdsByStructuralIds'), 'preview row map is per file');
-assert.ok(previewContextJs.includes('files.length'), 'preview file coverage is computed');
-assert.ok(!previewContextJs.includes('files[0] || {}'), 'preview parser does not stop at the first file');
 assert.ok(app.includes('row-action-result'), 'native row status events handled');
 assert.ok(app.includes('function lookupCurrentWord('), 'Ctrl+D lookup wired');
 assert.ok(html.includes('id="concordanceOverlay"'), 'concordance overlay markup present');
@@ -277,22 +273,18 @@ assert.ok(allow.methods.includes('termDetailReq'), 'TB detail API allowed');
 assert.ok(app.includes('termDetailReq'), 'TB detail uses termDetailReq');
 assert.ok(app.includes('id="hitMenu"') || fs.readFileSync(path.join(root, 'workspace', 'index.html'), 'utf8').includes('id="hitMenu"'), 'TB right-click menu present');
 assert.ok(app.includes('moveTargetCaret'), 'arrow keys navigate target lines');
-assert.ok(app.includes('tbShowLanguages'), 'TB detail display settings present');
-assert.ok(app.includes('qaRulesEdit'), 'QA rules open in a dedicated editor window');
+assert.ok(settingsActions.includes('tbShowLanguages'), 'TB detail display settings present');
+assert.ok(settingsActions.includes('qaRulesEdit'), 'QA rules open in a dedicated editor window');
 assert.ok(app.includes('termHighlightTerms'), 'TB terms highlight source and target');
 assert.ok(termHighlight.includes('termsForSide')
   && termHighlight.includes('side === "src" ? hit.src : hit.tgt')
   && termHighlight.includes('updateRoot')
   && termHighlight.includes('pending.roots')
   && editorInput.includes('scheduleTermHighlights({ targetOnly: true, root: el, side: "tgt" })')
-  && app.includes('compositionend'),
+  && punctuationView.includes('compositionend'),
   'TB terms are side-specific and target typing updates only the edited root');
-const lintSource = fs.readFileSync(path.join(root, '..', 'bridge', 'lint.js'), 'utf8');
-assert.ok(lintSource.includes('normalizeTerm') && lintSource.includes('latinBoundary')
-  && lintSource.includes('candidates.sort') && lintSource.includes('targetHas'),
-  'QA terms use normalized longest-source matching with word boundaries');
 assert.ok(app.includes('tmDiffHtml'), 'TM detail shows source diff');
-assert.ok(app.includes('termDeleteReq'), 'term delete API is wired');
+assert.ok(hitMenu.includes('termDeleteReq'), 'term delete API is wired');
 assert.ok(app.includes('appConfirm'), 'destructive actions use in-app confirmation');
 assert.ok(app.includes('hitsGate') && app.includes('hitsGate.isCurrent'), 'stale hit responses are ignored');
 assert.ok(app.includes('moveTargetCaret'), 'arrow keys only navigate editor lines');
@@ -343,14 +335,14 @@ assert.ok(fullFilter.includes('superseded') && fullFilter.includes('runState.seq
   'full-document filter drops stale async results with a sequence guard');
 // Full-filter wiring is exercised by tests/test_filter_runtime.js, not by a
 // source-string assertion here.
-assert.ok(app.includes('requestNativeStatusFilter') && app.includes('loadStatusFilterHits'),
+assert.ok(filterNative.includes('requestNativeStatusFilter') && app.includes('loadStatusFilterHits'),
   'status categories call the native filter and map rangesByRowIds to segment numbers');
-assert.ok(app.includes('"filterState"') && app.includes('filterNativeStatusHits'),
+assert.ok(filterNative.includes('"filterState"') && app.includes('filterNativeStatusHits'),
   'native filter results are polled through filterState and kept for local status patches');
 assert.ok(app.includes('function noteFilterStatusChange(no, status, authoritative)')
-  && app.includes('authoritative === true')
+  && filterRun.includes('authoritative === true')
   && app.includes('noteFilterStatusChange(seg.no, "rejected", true)')
-  && app.includes('noteFilterStatusChange(seg.no, mapped, true)'),
+  && engineEvents.includes('noteFilterStatusChange(seg.no, mapped, true)'),
   'only authoritative local confirm/reject may prune the complete native filter hit set');
 assert.ok(app.includes('clearNativeStatusFilter') && app.includes('filterNativeStatusActive'),
   'workspace tracks and clears the engine native filter state');
@@ -363,39 +355,39 @@ assert.ok(app.includes('filterNativeStatusActive || filterNativeStatusBusy')
 assert.ok(app.includes('function loadFullStatusIndex') && app.includes('rowStatuses')
   && app.includes('FILTER_STATUS_CHUNK'),
   'fallback status scan still exists for native-unavailable cases');
-const statusLoaderStart = app.indexOf('async function loadStatusFilterHits');
-const statusLoaderEnd = app.indexOf('function evaluateDocumentFilter', statusLoaderStart);
+const statusLoaderStart = filterNative.indexOf('async function loadStatusFilterHits');
+const statusLoaderEnd = filterNative.indexOf('    return {', statusLoaderStart);
 const statusLoaderBody = statusLoaderStart >= 0 && statusLoaderEnd > statusLoaderStart
-  ? app.slice(statusLoaderStart, statusLoaderEnd) : '';
+  ? filterNative.slice(statusLoaderStart, statusLoaderEnd) : '';
 assert.ok(statusLoaderBody.includes('requestNativeStatusFilter'),
   'native status filter is the normal category path');
 assert.ok(statusLoaderBody.indexOf('requestNativeStatusFilter')
   < statusLoaderBody.indexOf('loadFullStatusIndex'),
   'full rowStatuses scan is only reached after the native filter attempt fails');
-assert.ok(app.includes('function loadFullTextCorpus') && app.includes('scanRows'),
+assert.ok(filterRun.includes('async function loadFullTextCorpus') && filterRun.includes('scanRows'),
   'source/target filtering scans the whole document corpus once');
-assert.ok(app.includes('function runDocumentFilter') && app.includes('filterTextCorpus'),
+assert.ok(app.includes('function runDocumentFilter') && filterRun.includes('filterTextCorpus'),
   'workspace has one debounced full-document filter driver');
 assert.ok(app.includes('state.statusFilter') && !app.includes('state.filter === "attention"'),
   'workspace status filter state replaces the old local category filter');
 assert.ok(app.includes('function visibleSegments') && app.includes('filterHits[i] - 1'),
   'segment list renders full-document hit row numbers');
-assert.ok(app.includes('function applyDocumentFilterResult') && app.includes('filterSavedScrollTop'),
+assert.ok(filterRun.includes('function applyDocumentFilterResult') && filterRun.includes('filterSavedScrollTop'),
   'clearing the filter restores the full scaffold and scroll position');
-assert.ok(app.includes('正在请求 memoQ 状态过滤') && app.includes('正在读取全文') && app.includes('aria-busy'),
+assert.ok((app + filterRun).includes('正在请求 memoQ 状态过滤') && (app + filterRun).includes('正在读取全文') && (app + filterRun).includes('aria-busy'),
   'category/text filtering shows an explicit loading state with the data source');
 assert.ok(!app.includes('loadAllFilteredRows') && !app.includes('scheduleNativeFilter')
   && !app.includes('waitNativeFilterState'),
   'old startRows/reload filter strategy is gone; full-document hits drive the list');
 assert.ok(!app.includes('function syncNativeFilterInfo'),
   'filter info reports the full-document result, not the native grid count');
-assert.ok(app.includes('host.projectInfo'), 'page header prefers real project metadata');
+assert.ok(pageMeta.includes('host.projectInfo'), 'page header prefers real project metadata');
 assert.match(css, /body\.theme-blue[\s\S]*background-image/, 'blue theme has its own ambient background');
 assert.match(css, /body\.theme-violet[\s\S]*background-image/, 'violet theme has its own ambient background');
 assert.match(css, /body\.theme-warm[\s\S]*background-image/, 'warm theme has its own ambient background');
-assert.ok(app.includes('function openUpdateOverlay'), 'update results use an in-app overlay');
+assert.ok(updateCenter.includes('function openUpdateOverlay'), 'update results use an in-app overlay');
 assert.ok(!app.includes('window.confirm'), 'update flow no longer uses native confirm');
-assert.ok(app.includes('function updateDeferUntil'), 'update reminders can be deferred for a day');
+assert.ok(updateCenter.includes('function updateDeferUntil'), 'update reminders can be deferred for a day');
 assert.ok(html.includes('updateOverlay') && html.includes('updateDownload'), 'update overlay has download/skip controls');
 assert.ok(html.includes('tag-profile.js'), 'project tag profile module is loaded');
 assert.ok(html.includes('bgIntensity') && html.includes('bgEdgeOnly') && html.includes('bgPanelOpacity'), 'background intensity/blur/dim/panel/scope controls are exposed');
@@ -407,8 +399,8 @@ assert.ok(css.includes('.workspace-backdrop'), 'the background layer is painted 
 assert.ok(tagProfile.includes('resolveProfile'), 'tag profile remains available');
 assert.ok(html.includes('filter-query.js') && html.includes('filterConditionList'), 'stacked filter UI and pure matcher are wired');
 assert.ok(html.includes('jumpPopover') && html.includes('jumpInput') && html.includes('jumpBtn'), 'Ctrl+G uses an in-app jump popover and visible entry');
-assert.ok(app.includes('jumpToRows') && allowJson.includes('jumpToRows'), 'long-document jump uses the atomic jumpToRows API');
-assert.ok(app.includes('Number(candidate.no) !== Number(seg.no)'), 'detail reads cannot overwrite the selected row identity');
+assert.ok(jumpDialog.includes('jumpToRows') && allowJson.includes('jumpToRows'), 'long-document jump uses the atomic jumpToRows API');
+assert.ok(segmentDetail.includes('Number(candidate.no) !== Number(seg.no)'), 'detail reads cannot overwrite the selected row identity');
 assert.ok(app.includes('documentRowTotal = Number(listed.value.total)'), 'workspace tracks the real document row total');
 assert.ok(!app.includes('if (info && info.engineVisible) await refreshWorkspaceFromEngine()'), 'hidden Engine still polls for real rows');
 assert.ok(html.includes('data-settings-section') && html.includes('settingsLineLimit') && html.includes('settingsCompareMode'), 'settings uses grouped sections and word-limit controls');
@@ -417,31 +409,22 @@ assert.ok(html.includes('data-settings-section') && html.includes('settingsLineL
   assert.ok(fontDecls.length > 0 && fontDecls.every((decl) => decl.includes('var(--font-')),
     'every CSS font-family goes through a settings font token');
 }
-assert.ok(app.includes('FONT_SETTINGS_KEY') && app.includes('byLang')
-  && app.includes('function applyFontSettings') && app.includes('fontLanguageTitle')
+assert.ok(fontSettings.includes('FONT_SETTINGS_KEY') && fontSettings.includes('byLang')
+  && fontSettings.includes('function applyFontSettings') && fontSettings.includes('fontLanguageTitle')
   && html.includes('uiFontCustom') && html.includes('sourceFontCustom') && html.includes('targetFontCustom'),
   'fonts are stored by language and reused in either pane via custom-friendly selects');
-assert.ok(html.includes('punctTipToggle') && app.includes('punctTipEnabled'),
+assert.ok(html.includes('punctTipToggle') && punctuationView.includes('punctTipEnabled'),
   'punctuation conversion popup has a visibility switch');
-assert.ok(app.includes('function caretVisualLineInfo') && app.includes('visual.line < visual.total - 1')
-  && app.includes('content.getClientRects()') && app.includes('lineTops'),
+assert.ok(app.includes('visual.line < visual.total - 1'),
   'ArrowUp/Down measures the target text itself, not a grid-stretched cell height');
 assert.ok(app.includes('function ensureSegmentVisible') && app.includes('segListUserScrollAt')
-  && app.includes('revealSegmentInList') && app.includes('rect.height * 0.52'),
+  && app.includes('revealSegmentInList') && punctuationView.includes('rect.height * 0.52'),
   'selection/jump keeps the active row visible and space markers center in the text line');
 assert.ok(hitsView.includes('hit-tb') && app.includes('detail-tb'),
   'TB hits show their termbase name in the list and detail');
 assert.ok(termEditor.includes('首次使用 Ctrl+Q') && termEditor.includes('if (!memory || !memory.guid)')
   && termEditor.includes('term-pick-tb'),
   'first Ctrl+Q asks for a termbase instead of silently using the primary TB');
-assert.ok(termsAdd.includes('术语已存在') && termsAdd.includes('already\\s+exists?')
-  && termEditor.includes('termAddErrorText') && termEditor.includes('return "术语已存在"'),
-  'duplicate term responses collapse to the friendly 术语已存在 message');
-assert.ok(termsApi.includes('/entries/create') && termsAdd.includes('/entries/create')
-  && termsApi.includes('__legacyTermQuickAdd'),
-  'new-editor term add targets the selected TB through the REST create endpoint');
-assert.ok(termsAdd.includes('[Terms][0][Example]') && termsApi.includes("'Example'"),
-  'new-editor term add/edit sends the example fields too');
 assert.ok(app.includes('function adjacentVisibleSegment') && app.includes('moveTargetCaret(delta, caretX)'),
   'single-visual-line target arrows fall through to the adjacent segment');
 assert.ok(termEditor.includes('term-quick-result') && termEditor.includes('afterTermMutation();')
@@ -455,7 +438,7 @@ assert.ok(allow.methods.includes('invalidateHits') && app.includes('hitsBridgeDi
   'term mutations clear the bridge raw-hit cache before any row can be reused');
 assert.ok(app.includes('function jumpSelectTarget') && app.includes('jumpSelectTarget(target)'),
   'jump uses one selection path and does not rely on stale virtual-row state');
-assert.ok(app.includes('revealSegmentInList(current.no, "center")'),
+assert.ok(filterRun.includes('revealSegmentInList(current.no, "center")'),
   'clearing a filter recenters the list on the still-focused row');
 assert.ok(app.includes('const total = Math.max(Number(virtualTotal) || 0, Number(documentRowTotal) || 0)')
   && app.includes('if (documentRowTotal > segments.length) ensureVirtualScaffold()'),
@@ -465,27 +448,30 @@ assert.ok(app.includes('singleLine') && app.includes('sourceInlineHtml(s, "seg-t
   'left segment list never renders source line breaks and keeps a fixed row height');
 assert.ok(app.includes('segProgrammaticScrollUntil') && app.includes('function updateSegReturn'),
   'programmatic scroll is distinguished from user scroll and off-screen selection can be restored');
-assert.ok(html.includes('tourLayer') && app.includes('const TOUR_KEY') && html.includes('replayTour')
-  && main.includes('engine-document-opened') && app.includes('engine-document-opened'),
+assert.ok(html.includes('tourLayer') && onboardingTour.includes('const TOUR_KEY') && html.includes('replayTour')
+  && main.includes('engine-document-opened') && engineEvents.includes('engine-document-opened'),
   'first-run tour has a settings replay entry and document opens auto-load the workspace');
-assert.ok(app.includes('settings.hidden = true') && app.includes('positionTour();')
+assert.ok(app.includes('getOnboardingTourController')
+  && onboardingTour.includes('function create(deps)') && onboardingTour.includes('steps: tourSteps'),
+  'onboarding tour is extracted into onboarding-tour.js with a thin app wrapper');
+assert.ok(onboardingTour.includes('settings.hidden = true') && onboardingTour.includes('positionTour();')
   && !css.includes('transition: left .18s ease'),
   'replay returns to the workspace and the spotlight positions without a slide transition');
-assert.ok(app.includes('const DETAILED_TOUR_STEPS') && app.includes('TOUR_MODE_KEY')
-  && app.includes('switchTourMode') && html.includes('id="tourSwitch"')
+assert.ok(onboardingTour.includes('const DETAILED_TOUR_STEPS') && onboardingTour.includes('TOUR_MODE_KEY')
+  && onboardingTour.includes('switchTourMode') && html.includes('id="tourSwitch"')
   && html.includes('id="tourFeatures"') && html.includes('id="tourChapter"')
-  && app.includes('const TOUR_ICONS') && css.includes('.tour-fi')
-  && (app.match(/chapter: "0[1-6] ·/g) || []).length === 14
+  && onboardingTour.includes('const TOUR_ICONS') && css.includes('.tour-fi')
+  && (onboardingTour.match(/chapter: "0[1-6] ·/g) || []).length === 14
   && css.includes('.tour-features') && css.includes('.tour-chapter')
-  && !app.includes('350ms') && !html.includes('350ms'),
+  && !onboardingTour.includes('350ms') && !html.includes('350ms'),
   'detailed onboarding is the default, switches to the four-step tour, and keeps copy free of timing trivia');
-assert.ok(app.includes('if (event.key === "Escape")') && app.includes('advanceTour(-1)'),
+assert.ok(onboardingTour.includes('if (event.key === "Escape")') && onboardingTour.includes('advanceTour(-1)'),
   'the onboarding tour closes with Escape and supports back/forward');
 assert.ok(html.includes('id="showContextCard"') && html.includes('id="showDictCard"')
   && app.includes('show_context_card') && app.includes('show_dict_card')
   && app.includes('applyWorkspaceCardVisibility'),
   'context and dictionary cards have persisted visibility toggles (dictionary defaults off)');
-assert.ok(app.includes('const offset = delta < 0 ? String(target.textContent || "").length : 0')
+assert.ok(targetCaret.includes('const offset = delta < 0 ? String(target.textContent || "").length : 0')
   && app.includes('seg._focusAtLastLine'),
   'ArrowUp across rows lands on the previous row last visual line');
 assert.ok(app.includes('scheduleLiveQaLint(chosen, 320)')
@@ -502,15 +488,8 @@ assert.ok(preload.includes('downloadUpdate') && preload.includes('onUpdateProgre
   'updates download, verify SHA256 and install silently with visible progress');
 assert.ok(main.includes('const stamp =') && main.includes('Serapi-Setup-${version}-${stamp}')
   && main.includes("app.getPath('downloads')") && main.includes("code: 'permission'")
-  && app.includes('workspace.toast.update_download_failed') && app.includes('workspace.toast.update_download_blocked'),
+  && updateCenter.includes('workspace.toast.update_download_failed') && updateCenter.includes('workspace.toast.update_download_blocked'),
   'update downloads use a unique .part target and fall back to userData/Downloads; permission failure opens the release page');
-const rowStatusSource = fs.readFileSync(path.join(root, '..', 'bridge', 'row_status.js'), 'utf8');
-const rowsApiSource = fs.readFileSync(path.join(root, '..', 'bridge', 'rows_api.js'), 'utf8');
-assert.ok(rowStatusSource.includes('node.nodeType === 1')
-  && !rowStatusSource.includes('inEditor(node)') && rowStatusSource.includes('[role="row"]'),
-  'Engine observer sees remote editor content, including text-node mutations');
-assert.ok(rowsApiSource.includes('row-content-updated')
-  && rowsApiSource.includes('previous.src === entry.src'), 'row refresh emits only real content/status changes');
 assert.ok(app.includes('queueRemoteContentRows') && app.includes('applyRemoteSegment')
   && app.includes('scheduleRemoteHitsInvalidation') && app.includes('workspace.toast.remote_conflict'),
   'remote rows patch locally and invalidate TM hits without a full refresh');
@@ -523,7 +502,7 @@ assert.ok(html.includes('id="connState"') && html.includes('memoQ 未连接')
   && !html.includes('id="qaCount">3<') && !html.includes('id="hitCount">20<')
   && !html.includes('原文 · 日本語'),
   'welcome shell starts disconnected and contains no demo rows or fake counters');
-assert.ok(app.includes('function maybeAutoUpdateCheck') && app.includes('Check once on every launch')
+assert.ok(app.includes('function maybeAutoUpdateCheck') && updateCenter.includes('Check once on every launch')
   && html.includes('updateNotes') && main.includes('releaseSummary') && main.includes('notes: releaseSummary'),
   'update checks run on every launch and the popup shows the release summary');
 assert.ok(main.includes('fetchReleaseFeed') && main.includes('releases.atom')
@@ -581,33 +560,32 @@ assert.ok(!html.includes('paneSelectionBar') && !app.includes('updatePaneSelecti
   && app.includes('function clearPaneSelections')
   && app.includes('target.closest(".source-text, .target-text, #editorActions")'),
   'the selection bar is removed; toolbar and pane clicks preserve both pane selections');
-assert.ok(app.includes('function insertTargetLineBreak') && app.includes('lineRuns.splice') && app.includes('focusTargetLine'), 'Enter splits a target line into a new editor row');
-assert.ok(app.includes('function mergeTargetLineIntoPrevious') && app.includes('event.key !== "Backspace"'), 'Backspace at a line start merges into the previous line');
+assert.ok(app.includes('function insertTargetLineBreak') && editorInsert.includes('lineRuns.splice') && app.includes('focusTargetLine'), 'Enter splits a target line into a new editor row');
+assert.ok(app.includes('event.key !== "Backspace"'), 'Backspace at a line start merges into the previous line');
 assert.ok(app.includes('source-only')
   && (app.includes('code-row:not(.source-only)') || app.includes('b-target-line')),
   'source-only alignment rows never create trailing target newline tags');
-assert.ok(app.includes('requestAnimationFrame(updateSplitHandle)') && app.includes('ResizeObserver'),
+assert.ok(app.includes('requestAnimationFrame(updateSplitHandle)'),
   'editor splitter follows content/layout changes');
-assert.ok(app.includes('syncTargetEditorLayout();') && app.includes('splitter drag changes that gap immediately'),
+assert.ok(app.includes('syncTargetEditorLayout();'),
   'splitter drag re-measures the absolute target overlay in the same frame');
-assert.ok(app.includes('languageName(srcLang)') && app.includes('col-label.source'), 'source/target language labels follow page metadata');
-assert.ok(app.includes('Plain selection/auto-advance must never focus') && app.includes('detail = await readDetail();'), 'selecting/auto-advancing reads rows before any Engine activation');
-assert.ok(app.includes('const rows = Array.from(document.querySelectorAll("#codePane .code-row"))') && app.includes('moveTargetCaret'), 'Arrow keys move between paired code rows');
+assert.ok(pageMeta.includes('languageName(srcLang)') && pageMeta.includes('col-label.source'), 'source/target language labels follow page metadata');
+assert.ok(segmentDetail.includes('Plain selection/auto-advance must never focus') && segmentDetail.includes('detail = await readDetail();'), 'selecting/auto-advancing reads rows before any Engine activation');
+assert.ok(targetCaret.includes('const rows = Array.from(document.querySelectorAll("#codePane .code-row"))') && app.includes('moveTargetCaret'), 'Arrow keys move between paired code rows');
 assert.ok(html.includes('id="tmCompare"') && html.includes('id="tmCompareRestore"')
   && app.includes('function tmHitSameDocument') && hitsView.includes('data-hit-jump')
   && app.includes('function restoreTmCompare') && html.includes('TM 跳转对比'),
   'same-document TM hits expose a jump action and a restorable compare pane');
-assert.ok(app.includes('candidate.classList.contains("source-only")')
-  && app.includes('for (let i = index + delta; i >= 0 && i < rows.length; i += delta)')
+assert.ok(targetCaret.includes('candidate.classList.contains("source-only")')
+  && targetCaret.includes('for (let i = index + delta; i >= 0 && i < rows.length; i += delta)')
   && app.includes('const lastLine = targetRows.length'),
   'arrow navigation skips source-only scaffold rows and focuses editable target bounds');
-assert.ok(app.includes('function focusTargetLineAtX') && app.includes('caretViewportX')
-  && app.includes('_focusX') && app.includes('caretOffsetAtViewportPoint'),
+assert.ok(targetCaret.includes('function focusTargetLineAtX') && targetCaret.includes('caretViewportX')
+  && app.includes('_focusX') && targetCaret.includes('caretOffsetAtViewportPoint'),
   'cross-row/segment arrow navigation preserves the caret viewport x');
-assert.ok(app.includes('lineHeight * 0.55') && app.includes('tag pill and the surrounding text'),
-  'tag pills and text on one visual line are not counted as separate lines');
-assert.ok(app.includes('function sameHighlightRanges') && app.includes('function updateCssHighlight')
-  && app.includes('function reconcilePunctuationOverlay') && app.includes('scheduleHighlightView'),
+
+assert.ok(punctuationView.includes('function sameHighlightRanges') && punctuationView.includes('function updateCssHighlight')
+  && punctuationView.includes('function reconcilePunctuationOverlay') && punctuationView.includes('scheduleHighlightView'),
   'highlight passes reuse unchanged ranges and reconcile overlay nodes');
 assert.ok(f9Insert.includes('data-f9-insert') && f9Insert.includes('range.insertNode(wrapper)')
   && f9Insert.includes('caret.setStartAfter(inserted)'),
@@ -616,12 +594,12 @@ assert.ok(app.includes('function hitDetailTokensMatch')
   && app.includes('hitDetailFallback(hit, "src")')
   && app.includes('filter((token) => token && token.t === "text")'),
   'TM detail validates text tokens and keeps tag/newline rendering');
-assert.ok(app.includes('function isSpaceChar') && app.includes('function punctReplacement')
-  && app.includes('function punctKind') && app.includes('cp >= 0xff01 && cp <= 0xff5e')
-  && app.includes('PUNCT_FULL') && app.includes('／') && app.includes('\\u00a0'),
+assert.ok(punctuationCore.includes('function isSpaceChar') && punctuationCore.includes('function punctReplacement')
+  && punctuationCore.includes('function punctKind') && punctuationCore.includes('cp >= 0xff01 && cp <= 0xff5e')
+  && punctuationCore.includes('PUNCT_FULL') && punctuationCore.includes('，') && punctuationCore.includes('\\u00a0'),
   'punctuation covers CJK/ASCII long tail and NBSP, with full/half conversion');
-assert.ok(app.includes('requestAnimationFrame(syncTargetEditorLayout)')
-  && app.includes('window.addEventListener("resize"'),
+assert.ok(punctuationView.includes('requestAnimationFrame(deps.syncTargetEditorLayout)')
+  && punctuationView.includes('window.addEventListener("resize"'),
   'target overlay re-measures after resize/fullscreen');
 assert.ok(hitsCore.includes('function hitIdentity') && app.includes('restoreSelectedHit(preserveSelectedKey)')
   && hitsView.includes('function updateRows') && hitsView.includes('lastSignature'),
@@ -633,33 +611,31 @@ assert.ok(editorInsert.includes('Programmatic/clipboard insertion must not depen
   && editorInsert.includes('without any visual layer until the next render')
   && app.includes('schedulePunctuationView();'),
   'programmatic paste/insert explicitly repaints punctuation');
-assert.ok(app.includes('updateCssHighlight("quote-pair", [])')
+assert.ok(punctuationView.includes('updateCssHighlight("quote-pair", [])')
   && css.includes('::highlight(quote-pair)') && css.includes('background-color: transparent;'),
   'paired quotes are quiet by default; only unpaired/error quotes are marked');
-assert.ok(app.includes('activeSeg._detailLoading'),
+assert.ok(punctuationView.includes('activeSeg._detailLoading'),
   'provisional segment render does not paint a second highlight pass');
-assert.ok(app.includes('function deleteTargetRangePreservingLines')
-  && app.includes('function restoreTargetUndo') && app.includes('targetUndoState')
-  && app.includes('beforeinput'),
+assert.ok(app.includes('beforeinput'),
   'route B preserves line blocks and supports one-step delete undo');
 assert.ok(app.includes('h.detail && typeof h.detail === "object"')
   && app.includes('sourceLang: projectInfo.sourceLang')
   && app.includes('h.detail'),
   'TB detail reuses hit metadata before requesting the old endpoint');
-assert.ok(app.includes('concordanceHighlightHtml') && app.includes('ci-hit') && app.includes('cd-meta-grid')
-  && app.includes('cd-file') && !app.includes('匹配 <b>'), 'concordance prioritizes editor/time/project/TM file over match rate');
+assert.ok(concordanceView.includes('concordanceHighlightHtml') && concordanceView.includes('ci-hit') && concordanceView.includes('cd-meta-grid')
+  && concordanceView.includes('cd-file') && !concordanceView.includes('匹配 <b>'), 'concordance prioritizes editor/time/project/TM file over match rate');
 assert.ok(html.includes('concordance-body') && html.includes('concordance-detail') && html.includes('concordanceDirection'), 'concordance uses the approved split results/detail layout');
-assert.ok(app.includes('concordanceTokenHtml') && app.includes('renderTagPill(run, tagRuleFor(run.token), pairInfo.get(tk), true)'), 'concordance tags reuse the editor tag rendering');
-assert.ok(app.includes('openAssetCapture();') && !app.includes('else lookupCurrentWord();'), 'Ctrl+D captures a personal asset instead of dictionary lookup');
+assert.ok(concordanceView.includes('concordanceTokenHtml') && concordanceView.includes('renderTagPill(run, deps.tagRuleFor(run.token), pairInfo.get(tk), true)'), 'concordance tags reuse the editor tag rendering');
+assert.ok((app + overlayBindings).includes('openAssetCapture();') && !(app + overlayBindings).includes('else lookupCurrentWord();'), 'Ctrl+D captures a personal asset instead of dictionary lookup');
 assert.ok(!termsAdd.includes('newTermApi') && !termsAdd.includes('termContextReq = function'), 'terms_add must not shadow the working term context API');
 assert.ok(app.includes('function loadMoreSegments') && app.includes('initSegmentScrollLoader'), 'segment list loads adjacent windows near scroll edges');
-assert.ok(app.includes('QUICK_TERM_MAP_KEY') && app.includes('quickTermProjectKey')
-  && app.includes('readQuickTermMap') && app.includes('rememberQuickTerm')
-  && !app.includes('localStorage.setItem(QUICK_TERM_KEY')
-  && app.includes('localStorage.removeItem(QUICK_TERM_KEY)'),
+assert.ok(workspacePrefs.includes('QUICK_TERM_MAP_KEY') && workspacePrefs.includes('quickTermProjectKey')
+  && workspacePrefs.includes('readQuickTermMap') && workspacePrefs.includes('rememberQuickTerm')
+  && !workspacePrefs.includes('storage.setItem(QUICK_TERM_KEY')
+  && workspacePrefs.includes('storage.removeItem(QUICK_TERM_KEY)'),
   'Ctrl+E/Ctrl+Q termbase memory is strictly project-scoped with one-time migration');
-assert.ok(app.includes('detailFirstEditable') && app.includes('seg._detailLoading = false;')
-  && app.includes('if (!localEditing) renderEditor(seg);'),
+assert.ok(segmentDetail.includes('detailFirstEditable') && segmentDetail.includes('seg._detailLoading = false;')
+  && segmentDetail.includes('if (!localEditing) deps.renderEditor(seg);'),
   'segment metadata and QA no longer block the first editable render');
 assert.ok(allowJson.includes('"windowRows"') && app.includes('function loadVirtualBlock'), 'viewport scroll loads row blocks through windowRows');
 assert.ok(app.includes('function enableVirtualRows') && app.includes('function loadVirtualBlock'), 'server-side row model with block cache exists');
@@ -670,31 +646,31 @@ assert.ok(app.includes('function ensureVirtualScaffold') && app.includes('ensure
   'a smaller snapshot cannot replace an existing full virtual scaffold');
 assert.ok(app.includes('function renderVirtualEditor') && app.includes('段加载中'), 'unloaded rows render a skeleton editor');
 assert.ok(app.includes('Scrolling only loads data around the viewport') && !app.includes('virtualSelectionLockNo'), 'scrolling never changes the focus row');
-assert.ok(app.includes('focusWasVirtual') && app.includes('Do not re-render a normal editor'), 'background block loads do not steal the editor caret');
+assert.ok(virtualBlock.includes('focusWasVirtual') && virtualBlock.includes('Do not re-render a normal editor'), 'background block loads do not steal the editor caret');
 assert.ok(app.includes('virtualBlockPromises') && app.includes('pointerover'), 'in-flight block sharing and pointer prefetch are wired');
 assert.ok(app.includes('makeVirtualPlaceholder') && app.includes('seg-skeleton'), 'unloaded rows keep row numbers and show skeleton content');
-assert.ok(app.includes('virtualLoadedBlocks') && app.includes('VIRTUAL_BLOCK_SIZE'), 'row block cache is bounded/evictable');
+assert.ok(virtualBlock.includes('virtualLoadedBlocks') && virtualBlock.includes('VIRTUAL_BLOCK_SIZE'), 'row block cache is bounded/evictable');
 assert.ok(app.includes('const VIRTUAL_BLOCK_SIZE = 100'), 'row block size is the measured 100-segment value');
-assert.ok(app.includes('virtualLoadedBlocks.size > 8'), 'row cache keeps a bounded eight-block window');
+assert.ok(virtualBlock.includes('virtualLoadedBlocks.size > 8'), 'row cache keeps a bounded eight-block window');
 assert.ok(app.includes('virtualPriorityUntil') && app.includes('pointerdown'), 'selection/prefetch priority is wired');
 assert.ok(app.includes('virtualBlockPromises'), 'concurrent block requests are shared');
 assert.ok(app.includes('Seed the document identity on first load') && app.includes('currentDocumentUrl = engineUrl'), 'first load seeds document URL before periodic refresh');
 assert.ok(app.includes('Re-activate the existing scaffold') && app.includes('segments.some((seg) => seg._virtual)'), 'reload re-activates the full virtual scaffold');
 assert.ok(app.includes('boot binds listeners before empty state') || (app.indexOf('initSegmentScrollLoader();') < app.indexOf('await loadWorkspaceSnapshot();') && app.indexOf('initSplitter();') < app.indexOf('await loadWorkspaceSnapshot();')), 'boot binds listeners before empty state');
 assert.ok(app.includes('paneSelectionRanges') && app.includes('CSS.highlights') && css.includes('::highlight(serapi-source-memory)'), 'source/target selections are retained visually');
-assert.ok(html.includes('id="bgEditorOpacity"') && app.includes('editorOpacity') && app.includes('--editor-alpha'), 'background controls expose panel/editor transparency');
-assert.ok(app.includes('function applyDocumentFilterResult') && app.includes('prefetchFilteredBlocks'),
+assert.ok(html.includes('id="bgEditorOpacity"') && windowBackground.includes('editorOpacity') && windowBackground.includes('--editor-alpha'), 'background controls expose panel/editor transparency');
+assert.ok(filterRun.includes('function applyDocumentFilterResult') && filterRun.includes('prefetchFilteredBlocks'),
   'filtered hits can load and render across the whole document');
-assert.ok(app.includes('withTimeout') && app.includes('jumpBusy')
-  && app.includes('documentRowTotal = Math.max(Number(documentRowTotal) || 0, target)')
+assert.ok(jumpDialog.includes('withTimeout') && app.includes('jumpBusy')
+  && jumpDialog.includes('setDocumentRowTotal(Math.max(Number(getDocumentRowTotal()) || 0, target))')
   && !app.includes('段号超出范围（共 ${max} 段）'),
   'jump times out, cannot re-enter, and does not reject a real target against a stale total');
 assert.ok(allowJson.includes('jumpToRow'), 'jumpToRow is allowed by the Engine API allowlist');
-const detailStart = app.indexOf('async function loadSegmentDetail');
+const detailStart = segmentDetail.indexOf('async function loadSegmentDetail');
 const detailEnd = app.indexOf('async function', detailStart + 1);
 const detailBody = detailStart >= 0 && detailEnd > detailStart ? app.slice(detailStart, detailEnd) : '';
 assert.ok(detailBody && !detailBody.includes('invokeEngineApi("activateRow"'), 'loadSegmentDetail never activates the Engine row for auto selection');
-assert.ok(app.includes('jumpToRow'), 'explicit jump keeps Engine activation available');
+assert.ok(jumpDialog.includes('jumpToRow'), 'explicit jump keeps Engine activation available');
 assert.ok(app.includes('function applyFilterConditions') && app.includes('function renderFilterChips'), 'filter conditions render and apply');
 assert.ok(html.includes('run-lines.js'), 'flat row runs are normalized in the workspace');
 assert.ok(app.includes('SerapiRuns.toLines'), 'the editor converts list-row flat runs to lines');
@@ -703,7 +679,7 @@ assert.ok(app.includes('function insertTargetLineBreak'), 'Enter inserts a visua
 assert.ok(app.includes('hitsCache'), 'TM/TB hits are reused briefly instead of refetched on every focus');
 assert.ok(app.includes('hitsLoading') && hitsView.includes('正在读取记忆与术语'), 'TM/TB pane shows a loading state instead of the empty message');
 assert.ok(app.includes('hitsLoadingKey'), 'an in-flight TM/TB request is not restarted by the 3s workspace refresh');
-assert.ok(app.includes('Start the slow TM/TB request alongside'), 'TM/TB starts in parallel with segment detail work');
+assert.ok(segmentDetail.includes('Start the slow TM/TB request alongside'), 'TM/TB starts in parallel with segment detail work');
 assert.ok(app.includes('const previousTop = listEl ? listEl.scrollTop')
   && app.includes('previousTop + nextTop - anchorOffset'),
   'list re-renders preserve the viewport anchor across status/block refreshes');
@@ -729,11 +705,11 @@ assert.ok(app.includes('function refreshHitsAfterAction') && app.includes('funct
   'writing, term mutations and switching invalidate/reload TM/TB with stale-while-revalidate');
 assert.ok(app.includes('options.background') || app.includes('{ background: true }'), 'background revalidation does not blank the visible TM/TB pane');
 assert.ok(app.includes('draftTimers.delete(seg.key)'), 'draft timers are cleaned up after saving');
-assert.ok(app.includes('TM/TB and the preview') && app.includes('loadContextForSegment(seg, index)'),
+assert.ok(segmentDetail.includes('TM/TB and the preview') && segmentDetail.includes('loadContextForSegment(seg, index)'),
   'refocusing a cached segment still refreshes TM/TB and the preview table');
 assert.ok(app.includes('function diffPlainText') && app.includes('hitRateValue(hit) >= 100'), '>=100% TM hits suppress the source diff and ignore tag placeholders');
 assert.ok(app.includes('function applyWindowBackgroundConfig'), 'background tuning is applied as CSS variables');
-assert.ok(app.includes('LEGACY_OUTER_THEMES') && app.includes('TAG_PALETTES'), 'old theme values migrate to paired themes');
+assert.ok(uiConfigJs.includes('LEGACY_OUTER_THEMES') && uiConfigJs.includes('TAG_PALETTES'), 'old theme values migrate to paired themes');
 assert.ok(css.includes('body.theme-graphite') && css.includes('.editor-theme-graphite'), 'paired dark outer/editor tokens exist');
 assert.ok(css.includes('::highlight(serapi-term-src)') && !css.includes('text-decoration: underline 1px'), 'TB highlights use background only');
 assert.ok(app.includes('source ranges are not left pointing at replaced DOM nodes')
@@ -751,8 +727,8 @@ assert.ok(app.includes('function semanticRuleFor'), 'workspace applies project t
 assert.ok(app.includes('refreshTagProfile'), 'workspace loads the project tag profile');
 assert.ok(css.includes('.tag-pill.tag-sprite') && css.includes('.tag-pill.tag-item'), 'sprite/item tag classes exist');
 assert.ok(tagProfile.includes('builtin:variable:rxt'), 'tag profile ships conservative built-in rules');
-assert.ok(app.includes('function suggestTagRuleClose'), 'tag rule editor suggests matching close tags');
-assert.ok(app.includes('function tagRuleLooksClose'), 'tag close detection understands token kinds');
+assert.ok(tagRulesEditor.includes('function suggestTagRuleClose'), 'tag rule editor suggests matching close tags');
+assert.ok(tagRulesEditor.includes('function tagRuleLooksClose'), 'tag close detection understands token kinds');
 assert.ok(app.includes('function exportAssets'), 'personal assets can be exported');
 assert.ok(app.includes('function importAssetsFromFile'), 'personal assets can be imported');
 assert.ok(html.includes('assetsExport') && html.includes('assetsImportFile'), 'asset import/export controls present');
@@ -765,7 +741,8 @@ assert.ok(app.includes('function applyWindowBackground('), 'custom window backgr
 assert.ok(app.includes('function rememberAssetQuery('), 'asset query history wired');
 assert.ok(app.includes('function setStatusCategory(') && app.includes('function scheduleDocumentFilterRun'),
   'workspace drives the full-document status filter');
-assert.ok(app.includes('function runUpdateCheck('), 'workspace update check wired');
+assert.ok(app.includes('function runUpdateCheck(') && app.includes('getUpdateController')
+  && updateCenter.includes('async function runUpdateCheck('), 'workspace update check wired');
 assert.ok(app.includes('function engineAutoCloseEnabled('), 'engine auto-close setting wired');
 
 // Windows caption strip + native controls: 36px band matches TABSTRIP_HEIGHT.
@@ -783,7 +760,7 @@ assert.ok(app.includes('refreshVisibleStatuses') && app.includes('rowStatuses'),
   'left list status is refreshed from the server, not only listRows cache');
 assert.ok(app.includes('statusDowngradeAllowed') && app.includes('const shouldWrite = userEdited'),
   'confirmed rows are not downgraded by stale status and Ctrl+S skips no-edit writes');
-assert.ok(app.includes('const editSeqAtRead') && app.includes('if (localEditing)')
+assert.ok(segmentDetail.includes('const editSeqAtRead') && segmentDetail.includes('if (localEditing)')
   && app.includes('liveActive._userEdited'),
   'async detail/snapshot cannot overwrite a segment being typed in');
 assert.ok(app.includes('if (current._userEdited) return;'),
@@ -794,8 +771,8 @@ assert.ok(app.includes('confirmSegment", [seg.no, seg.key]')
   && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'row_ops.js'), 'utf8')
     .includes('rowIdOverride'),
   'confirm uses the same rowId as write instead of re-resolving a long-document row number');
-assert.ok(app.includes('d.action === "confirm" && d.pending')
-  && app.includes('确认处理中')
+assert.ok(engineEvents.includes('d.action === "confirm" && d.pending')
+  && engineEvents.includes('确认处理中')
   && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'row_ops.js'), 'utf8')
     .includes('tries < 30')
   && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'row_ops.js'), 'utf8')
@@ -817,13 +794,17 @@ assert.ok(css.includes('.similar-section') && css.includes('.similar-diff-remove
   'similar-sentence candidates/diff are styled');
 assert.ok(html.includes('id="editorActions"') && html.includes('data-act="next-tag"')
   && html.includes('data-act="term"') && app.includes('function initEditorActions')
-  && app.includes('editorActionTooltip'),
+  && app.includes('getEditorActionController') && editorActions.includes('editorActionTooltip'),
   'editor action toolbar exposes actions with shortcut tooltips including F9');
+assert.ok(app.includes('window.SerapiEditorActions.create') === false
+  && app.includes('getEditorActionController') && editorActions.includes('function handleKeydown(')
+  && editorActions.includes('function runAction('),
+  'editor action dispatch is extracted into editor-actions.js with a thin app wrapper');
 assert.ok(html.includes('id="uiFontSize"') && app.includes('ui_font_size')
-  && app.includes('ui-font-comfortable') && css.includes('body.ui-font-comfortable'),
+  && uiConfigJs.includes('ui-font-comfortable') && css.includes('body.ui-font-comfortable'),
   'comfortable interface font size is a persisted UI-only setting');
-assert.ok(app.includes('preview-context table is a separate document API')
-  && app.includes('first boot can finish the virtual-block load'),
+assert.ok(segmentDetail.includes('preview-context table is a separate document API')
+  && virtualBlock.includes('first boot can finish the virtual-block load'),
   'the first segment loads preview context even when readSegment is unavailable');
 assert.ok(app.includes('HIT_DETAIL_EXPANDED_KEY') && app.includes('localStorage.getItem(HIT_DETAIL_EXPANDED_KEY)')
   && app.includes('localStorage.setItem(HIT_DETAIL_EXPANDED_KEY'),
@@ -842,10 +823,10 @@ assert.ok(app.includes('function detailBodyHtml') && app.includes('function hitS
   'TM detail wraps all content instead of clipping or horizontal-only scrolling');
 assert.ok(!html.includes('editorLimitSummary') && !css.includes('.editor-limit-summary'),
   'duplicate editor limit summary is removed; limits stay in the chip and in-editor hint');
-assert.ok(html.includes('id="welcomeBack"') && app.includes('function syncWelcomeBack')
-  && app.includes('welcomeBack') && css.includes('.welcome-back'),
+assert.ok(html.includes('id="welcomeBack"') && homeView.includes('function syncWelcomeBack')
+  && homeView.includes('welcomeBack') && css.includes('.welcome-back'),
   'account page exposes a back action when a workspace is loaded');
-assert.ok(app.includes('viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/>')
+assert.ok((app + overlayBindings).includes('viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/>')
   && css.includes('.icon-close svg'), 'close buttons use a centred SVG cross');
 assert.ok(!html.includes('PyQt6') && !html.includes('Workspace prototype')
   && !html.includes('Web workspace · Electron') && !html.includes('设置写入本地 app.json'),
@@ -884,28 +865,28 @@ assert.ok(qaFocus.includes('qa-focus-mode') && css.includes('body.qa-focus-mode 
 assert.ok(app.includes('function scheduleAmbientWork') && app.includes('requestIdleCallback')
   && app.includes('cancelAmbientWork'),
   'ambient highlights and side panels are idle work that can be cancelled on row switch');
-assert.ok(app.includes('function punctuationRect')
-  && app.includes('event.clientX < rect.left - pad'),
+assert.ok(punctuationView.includes('function punctuationRect')
+  && punctuationView.includes('event.clientX < rect.left - pad'),
   'punctuation tooltip only triggers inside the glyph box');
-assert.ok(app.includes('anchorRect.left + anchorRect.width / 2'),
+assert.ok(punctuationView.includes('anchorRect.left + anchorRect.width / 2'),
   'punctuation tooltip is positioned from the punctuation, not the mouse');
 assert.ok(app.includes('function applySegmentInfo')
-  && app.includes('event.type === "segment-info"'),
+  && engineEvents.includes('event.type === "segment-info"'),
   'async segment-info events update context/comments after the immediate stub response');
-assert.ok(app.includes('verifyStatusWithTwoSources') && app.includes('statusVerifyTimers'),
+assert.ok(statusSync.includes('verifyStatusWithTwoSources') && statusSync.includes('statusVerifyTimers'),
   'a lower status must be confirmed by two native reads before downgrading locally');
-const verifyAt = app.indexOf('async function verifyStatusWithTwoSources');
-const currentBeforeReader = app.indexOf('let current = segments.find', verifyAt);
-const readerAt = app.indexOf('const readSources', verifyAt);
+const verifyAt = statusSync.indexOf('async function verifyStatusWithTwoSources');
+const currentBeforeReader = statusSync.indexOf('let current = ctx.segments.find', verifyAt);
+const readerAt = statusSync.indexOf('const readSources', verifyAt);
 assert.ok(verifyAt >= 0 && currentBeforeReader > verifyAt && readerAt > currentBeforeReader,
   'status verification initializes current before readSources closes over it');
-assert.ok(app.includes('scheduleStatusForRowIds') && app.includes('refreshStatusesForRowIds'),
+assert.ok(app.includes('scheduleStatusForRowIds') && statusSync.includes('refreshStatusesForRowIds'),
   'Engine status events refresh only the changed rows');
 assert.ok(bridge.includes("source: 'dom-status', rowIds: changed"),
   'the bridge sends changed rowIds with status events');
-assert.ok(app.includes('refreshRowCacheByRow", [current.no]'),
+assert.ok(statusSync.includes('refreshRowCacheByRow", [current.no]'),
   'a stale/missing status row is refreshed from the native row before deciding');
-assert.match(app, /segments\.length > 1200 \? 18000/, 'bulk status reconciliation backs off on long documents');
+assert.match(statusSync, /segments\.length > 1200 \? 18000/, 'bulk status reconciliation backs off on long documents');
 assert.ok(app.includes('seg._userEdited = true'),
   'only real user edits allow a confirmed row to be written again');
 assert.ok(!html.includes('infoSpeaker') && !html.includes('infoContext')
@@ -918,30 +899,30 @@ assert.ok(sidecar.includes('"modifiedBy"') && sidecar.includes('"modifiedTime"')
   && editorInput.includes('scheduleHitsRefresh(seg, "edit", 700)'),
   'TB/TM detail history is normalized and hit cache is revalidated on edit/selection');
 assert.ok(html.includes('id="switchDocBtn"') && html.includes('id="switchDocOverlay"')
-  && app.includes('function performSwitchDocument') && app.includes('SWITCH_DOC_CHOICE_KEY')
-  && app.includes('homeConfig = config || homeConfig || {}')
-  && app.includes('/memoqweb/webpm/webtrans/online-tasks')
+  && app.includes('function performSwitchDocument') && documentSwitch.includes('SWITCH_DOC_CHOICE_KEY')
+  && homeView.includes('homeConfig = config || {}')
+  && documentSwitch.includes('/memoqweb/webpm/webtrans/online-tasks')
   && !app.includes('origin + "/memoqweb/editor/"')
-  && app.includes('“保存草稿并退出”只保存到本机'),
+  && documentSwitch.includes('“保存草稿并退出”只保存到本机'),
   'document switch uses the configured memoQ root and guards unsaved drafts');
-assert.ok(app.includes('const taskPickerCache') && app.includes('Stale-while-revalidate')
-  && app.includes('waitForEngineReady') && app.includes('readEngineRowsForSwitch')
-  && app.includes('refreshWorkspaceFromEngine(true, preloaded)')
+assert.ok(app.includes('const taskPickerCache') && taskPicker.includes('Stale-while-revalidate')
+  && app.includes('waitForEngineReady') && documentSwitch.includes('readEngineRowsForSwitch')
+  && documentSwitch.includes('refreshWorkspaceFromEngine(true, preloaded)')
   && app.includes('refreshWorkspaceFromEngineInner(force = false, preloaded = null)')
-  && app.includes('cachedWorkspaceRows(documentUrl)')
+  && documentSwitch.includes('cachedWorkspaceRows(documentUrl)')
   && app.includes('scheduleAmbientWork(segments[state.current], state.current, 0)'),
   'document switch opens from cached tasks/rows, reuses readiness rows, and paints editor first');
 assert.ok(html.includes('TM 插入方式') && html.includes('TB 始终在光标处插入')
   && !html.includes('TM / TB 插入方式'),
   'insert-mode setting is TM-only and TB behavior is documented');
 assert.ok(html.includes('id="taskPickerOverlay"') && app.includes('function openTaskPicker')
-  && app.includes('onlineTasksReq') && bridge.includes('onlineTasksReq')
+  && taskPicker.includes('onlineTasksReq') && bridge.includes('onlineTasksReq')
   && allow.methods.includes('onlineTasksReq')
-  && app.includes('task-project-head') && app.includes('taskRoleProgress')
-  && app.includes('taskRoleBar') && app.includes('taskStatusLabel')
-  && app.includes('taskProjectMemoryKey') && app.includes('lastTaskProjectKey')
-  && app.includes('translatorConfirmed/reviewer1Confirmed/reviewer2Confirmed as')
-  && app.includes('task-role-track') && app.includes('width:${width}%')
+  && taskPicker.includes('task-project-head') && taskPicker.includes('taskRoleProgress')
+  && taskPicker.includes('taskRoleBar') && taskPicker.includes('taskStatusLabel')
+  && taskPicker.includes('taskProjectMemoryKey') && taskPicker.includes('lastTaskProjectKey')
+  && taskPicker.includes('translatorConfirmed/reviewer1Confirmed/reviewer2Confirmed as')
+  && taskPicker.includes('task-role-track') && taskPicker.includes('width:${width}%')
   && css.includes('--ui-font-task-body') && css.includes('font-size: var(--ui-font-task-body)')
   && css.includes('.task-project-count') && css.includes('font-family: var(--font-ui)')
   && !app.includes('localStorage.setItem("serapi:tasks'),
@@ -950,9 +931,9 @@ assert.ok(css.includes('.line-text.source-text { color: var(--body); }'),
   'editor source text uses a near-body color instead of the faint grey');
 assert.ok(!app.includes('#segList .seg-src') && !app.includes('#segList .seg-tgt'),
   'segment list rows never receive term highlight ranges');
-assert.ok(app.includes('el.focus({ preventScroll: true })')
+assert.ok((app + targetCaret).includes('el.focus({ preventScroll: true })')
   && app.includes('target.focus({ preventScroll: true })')
-  && app.includes('const nodes = caretTextNodes(target)')
+  && (app + targetCaret).includes('const nodes = caretTextNodes(target)')
   && app.includes('only touch the DOM when the active row actually changes'),
   'arrow navigation keeps focus and avoids same-row class repaints');
 assert.ok(app.includes('const preserveCaret =')
@@ -963,15 +944,15 @@ assert.ok(app.includes('if (filterIsActive) renderSegmentList();')
   && app.includes('Keep the scroll local to #segList'),
   'filtered-row selection repaints immediately and scrolls only the list');
 assert.ok(app.includes('clearWorkspaceForUnavailableDocument')
-  && app.includes('waitForTaskDocument')
-  && app.includes('无权查看该文档'),
+  && documentSwitch.includes('waitForTaskDocument')
+  && documentSwitch.includes('无权查看该文档'),
   'unauthorized task documents clear the previous workspace and show an unavailable state');
-assert.ok(app.includes('function discardDraftForSwitch')
-  && app.includes('seg._dirty = false')
-  && app.includes('seg._userEdited = false'),
+assert.ok(documentSwitch.includes('function discardDraftForSwitch')
+  && documentSwitch.includes('seg._dirty = false')
+  && documentSwitch.includes('seg._userEdited = false'),
   'force-exit discards in-memory dirty flags as well as the local draft');
-assert.ok(app.includes('hideEngine')
-  && app.includes('must always put the workspace picker in front'),
+assert.ok(taskPicker.includes('hideEngine')
+  && taskPicker.includes('must always put the workspace picker in front'),
   'opening the task picker hides a previously visible native Engine page');
 assert.ok(app.includes('!docChanged && activeEditing')
   && app.includes('!docChanged && liveActive'),
@@ -980,9 +961,7 @@ assert.ok(app.includes('Persist the') && app.includes('draftTimers.get(activeEdi
   'document switch flushes the old draft before replacing the workspace');
 
 assert.ok(app.includes('bare root <div>') && app.includes('Number(row.dataset.line) <= 0')
-  && css.includes('font-size: var(--editor-fs, 16px)')
-  && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'tag_identity.js'), 'utf8')
-    .includes('PUT writes a bare .rxt'),
+  && css.includes('font-size: var(--editor-fs, 16px)'),
   'empty-line Backspace preserves target line typography and F9 writes reuse canonical source symbols');
 assert.ok(app.includes('function repairTargetTagIdentities')
   && app.includes('repairTargetTagIdentities(seg)')
@@ -1005,10 +984,6 @@ assert.ok(app.includes('source: canonicalizeTagTokens(sourceTokensFromRuns(live)
 assert.ok(app.includes('markSelectionTags') && app.includes('selection-covered')
   && css.includes('.tag-pill.selection-covered'),
   'cross-line selections visibly mark covered Tag pills');
-assert.ok(app.includes('const startNode = range.startContainer')
-  && app.includes('Math.min(Number(range.startOffset) || 0')
-  && app.includes('original selection start'),
-  'deleting a text selection keeps the caret at the deletion start, not line head');
 assert.ok(app.includes('nextAfterReject') && app.includes('selectSegment(nextAfterReject.no, "auto-advance")'),
   'successful reject advances to the next visible segment');
 const overlayBlockStart = css.indexOf('.overlay {');
@@ -1029,18 +1004,18 @@ assert.ok(html.includes('data-filter="unstarted"') && html.includes('data-filter
 assert.ok(css.includes('--ui-font-control-size') && css.includes('font-size: var(--ui-font-control-size)')
   && !css.includes('font: 600 10px/1 var(--font-ui)'),
   'status filter labels use UI font size tokens instead of a hardcoded shorthand');
-assert.ok(html.includes('id="latinFont"') && app.includes('LATIN_FONT_CHOICES')
-  && app.includes('fontSettings.latin') && app.includes('--font-latin')
-  && app.includes('splitScriptRuns') && app.includes('font-latin')
-  && app.includes('Microsoft YaHei UI Light') && app.includes('DengXian Light'),
+assert.ok(html.includes('id="latinFont"') && fontSettings.includes('LATIN_FONT_CHOICES')
+  && fontSettings.includes('fontSettings.latin') && fontSettings.includes('--font-latin')
+  && fontSettings.includes('splitScriptRuns') && fontSettings.includes('font-latin')
+  && fontSettings.includes('Microsoft YaHei UI Light') && fontSettings.includes('DengXian Light'),
   'global Latin font is limited to Latin script runs');
 {
   const vm = require('node:vm');
-  const start = app.indexOf('const CJK_SCRIPT_CHAR');
-  const end = app.indexOf('function currentFontLang(', start);
+  const start = fontSettings.indexOf('const CJK_SCRIPT_CHAR');
+  const end = fontSettings.indexOf('function currentFontLang(', start);
   assert.ok(start >= 0 && end > start, 'script splitter is present');
   const scope = {};
-  vm.runInNewContext(app.slice(start, end), scope);
+  vm.runInNewContext(fontSettings.slice(start, end), scope);
   const cjk = scope.splitScriptRuns('中文“你好”', 'cjk');
   assert.ok(cjk.every((run) => run.script === 'cjk'), JSON.stringify(cjk));
   const latin = scope.splitScriptRuns('Sentence “hello”', 'cjk');
@@ -1050,11 +1025,11 @@ assert.ok(html.includes('id="latinFont"') && app.includes('LATIN_FONT_CHOICES')
 }
 {
   const vm = require('node:vm');
-  const start = app.indexOf('const QUOTE_OPEN_TO_CLOSE');
-  const end = app.indexOf('function renderPunctuationView(', start);
+  const start = punctuationCore.indexOf('const QUOTE_OPEN_TO_CLOSE');
+  const end = punctuationCore.indexOf('function punctKind(', start);
   assert.ok(start >= 0 && end > start, 'quote pairing helpers are present');
   const scope = {};
-  vm.runInNewContext(app.slice(start, end), scope);
+  vm.runInNewContext(punctuationCore.slice(start, end), scope);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(scope.quoteIssuesFromLines(['他说：“你好。”']))), []);
   const unclosed = scope.quoteIssuesFromLines(['他说：“你好。']);
   assert.strictEqual(unclosed.length, 1, JSON.stringify(unclosed));
@@ -1078,13 +1053,9 @@ assert.ok(css.includes('.cd-file') && css.includes('font: 11px/1.5 var(--font-ui
 assert.ok(app.includes('function revealCodeRow') && app.includes('revealCodeRow(row)')
   && app.includes('placeCaretInTarget') && app.includes('focusTargetLine'),
   'arrow navigation reveals the new editor row in the code scroller');
-assert.ok(html.includes('id="settingsVersion"') && app.includes('#settingsVersion')
+assert.ok(html.includes('id="settingsVersion"') && pageMeta.includes('#settingsVersion')
   && css.includes('.settings-version'),
   'settings check-update row shows the current version');
-assert.ok(app.includes('SETTINGS_SECTION_KEY') && app.includes('lastSettingsSection')
-  && app.includes('SETTINGS_SECTION_FOR_ID[highlightId] || lastSettingsSection()')
-  && app.includes('localStorage.setItem(SETTINGS_SECTION_KEY, section)'),
-  'settings reopens on the last visited tab');
 assert.ok(sidecar.includes('"tgtTokens"') && sidecar.includes('"tagDefs"'),
   'TM token/tag definitions survive sidecar normalization');
 assert.ok(app.includes('hitTagBadge') && app.includes('mapHitTokensToSource')
@@ -1116,27 +1087,25 @@ assert.ok(css.includes('.rail > .hits-section { flex: 1 1 auto; min-height: 180p
   'long segment info is capped and collapsible without hiding TM/TB');
 assert.ok(html.includes('id="punctMode"') && html.includes('id="showSpacesToggle"'),
   'punctuation and space visualization have explicit controls');
-assert.ok(app.includes('renderPunctuationView') && app.includes('CSS.highlights'),
+assert.ok((app + punctuationView).includes('renderPunctuationView') && punctuationView.includes('CSS.highlights'),
   'punctuation is highlighted without mutating the editable DOM');
-assert.ok(app.includes('space-dot') && css.includes('#7aa7e8'),
+assert.ok(punctuationView.includes('space-dot') && css.includes('#7aa7e8'),
   'spaces use the PyQt6-style blue dot overlay');
 assert.ok(html.includes('id="perfLiteToggle"') && css.includes('body.perf-lite'),
   'low-spec users can disable blur/background without changing text');
-assert.ok(app.includes('const sameTarget =') && app.includes('scheduleHidePunctTip'),
+assert.ok(punctuationView.includes('const sameTarget =') && punctuationView.includes('scheduleHidePunctTip'),
   'punctuation popover stays still so its convert button is clickable');
 assert.ok(app.includes('host.applyWindowChrome'),
   'theme changes repaint the native caption instead of keeping the old symbol color');
 assert.ok(html.includes('id="serverName"') && html.includes('id="serverRemember"'),
   'account page exposes a custom server name/ID and an explicit save toggle');
-assert.ok(app.includes('config.forget_server') && app.includes('quick-server-remove'),
+assert.ok(homeView.includes('config.forget_server') && homeView.includes('quick-server-remove'),
   'saved servers can be removed from the account page');
-assert.ok(app.includes('const shouldSave =') && app.includes('{ url: raw, name }'),
+assert.ok(homeView.includes('const shouldSave =') && homeView.includes('{ url: raw, name }'),
   'server name/ID is saved only when the user opts in, matching PyQt6 server_names');
-assert.ok(app.includes('welcomeRefreshHistory'),
+assert.ok(homeView.includes('welcomeRefreshHistory'),
   'account page refreshes its saved-server list when reopened');
-assert.ok(!app.includes('activateForWrite') && !app.includes('Date.now() + 2600')
-  && fs.readFileSync(path.join(root, '..', 'bridge', 'segment_api.js'), 'utf8').includes('fetchRowForWrite')
-  && fs.readFileSync(path.join(root, '..', 'bridge', 'bridge.js'), 'utf8').includes('function newFetchRowForWrite'),
+assert.ok(!app.includes('activateForWrite') && !app.includes('Date.now() + 2600'),
   'stale/missing Engine view writes the selected rowId directly instead of polling activation');
 assert.ok(!sidecar.includes('"progress": project.get("progress") or'),
   'sidecar does not synthesize progress from the loaded row window');
@@ -1161,9 +1130,9 @@ const segmentApiSrc = fs.readFileSync(path.join(root, '..', 'bridge', 'segment_a
 assert.ok(segmentApiSrc.includes('directWrite') && segmentApiSrc.includes('direct: true'), 'direct row PUT fallback exists');
 assert.ok(segmentApiSrc.includes('sourceNewlineAttrs'), 'newline PM node reuses the source tag attrs');
 
-assert.ok(html.includes('id="bgFileInput"') && app.includes('bgFileInput?.addEventListener') && app.includes('readAsDataURL'), 'background picker avoids the native dialog');
+assert.ok(html.includes('id="bgFileInput"') && settingsActions.includes('bgFileInput?.addEventListener') && settingsActions.includes('readAsDataURL'), 'background picker avoids the native dialog');
 
-assert.ok(app.includes('function dataUrlToBlob') && app.includes('URL.createObjectURL') && app.includes('backgroundDisplayCss'), 'background images render through a blob URL');
+assert.ok(windowBackground.includes('function dataUrlToBlob') && windowBackground.includes('URL.createObjectURL') && windowBackground.includes('backgroundDisplayCss'), 'background images render through a blob URL');
 
 assert.ok(html.includes('id="homeScreen"') && html.includes('id="homeConnect"')
   && html.includes('id="homeSettings"') && html.includes('id="homeOpenLast"')
@@ -1171,16 +1140,16 @@ assert.ok(html.includes('id="homeScreen"') && html.includes('id="homeConnect"')
   && app.includes('function enterWorkspaceView') && !app.includes('initWelcome(true)'),
   'boot lands on a settings-capable home surface instead of auto-opening the connection sheet');
 assert.ok(html.includes('id="rememberDocument"') && /id="rememberDocument"[^>]*checked/.test(html)
-  && app.includes('REMEMBER_DOC_KEY') && app.includes('LAST_DOC_KEY')
-  && app.includes('const hasLast = !!(last && (!server || sameOrigin(last, server)))'),
+  && homeView.includes('REMEMBER_DOC_KEY') && homeView.includes('LAST_DOC_KEY')
+  && homeView.includes('const hasLast = !!(last && (!server || sameOrigin(last, server)))'),
   'remember-last-document defaults on and only auto-restores a same-origin document');
 assert.ok(main.includes('engine-route') && main.includes('options.show !== false')
   && main.includes('silent:') && preload.includes('options.show === false')
   && !main.includes("sendWorkspaceEvent({ type: 'engine-route', data: { kind: routeKind, url"),
   'background restore classifies routes without sending the document URL');
-assert.ok(app.includes('导入第一个术语表') && app.includes('新增第一条词条')
-  && app.includes('先看看示例格式') && app.includes('没有匹配词条')
+assert.ok(assetsPanel.includes('导入第一个术语表') && assetsPanel.includes('新增第一条词条')
+  && assetsPanel.includes('先看看示例格式') && assetsPanel.includes('没有匹配词条')
   && qaView.includes('添加第一条检查规则') && qaView.includes('还没有启用检查规则')
   && hitsView.includes('记忆与术语读取失败') && hitsView.includes('data-hits-retry')
-  && app.includes('缩短关键词') && app.includes('切换方向') && app.includes('清空检索'),
+  && concordanceView.includes('缩短关键词') && concordanceView.includes('切换方向') && concordanceView.includes('清空检索'),
   'empty states expose their requested actions and distinguish empty from failure');

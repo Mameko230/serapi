@@ -1,8 +1,5 @@
 /* 新版 ProseMirror 视图/读写：view 查找、token、PUT、写回。 */
-(function () {
-  if (window.__mdSegmentView) return;
-
-  function create(deps) {
+export function create(deps) {
     /* ================= 新版编辑器（React + ProseMirror） ================= */
     function newFindView(pmEl) {
       var host = pmEl.parentElement;
@@ -253,5 +250,4 @@
              newViewRow, newReadSegment, newTokenSymbols, newPutRowSync, newWriteSegment };
   }
 
-  window.__mdSegmentView = { create: create };
-})();
+window.__mdSegmentView = { create: create };

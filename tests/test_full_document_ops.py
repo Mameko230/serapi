@@ -49,6 +49,9 @@ def main():
     assert "序号守卫" in doc and "局部结果" in doc, "必须写明旧请求丢弃与不冒充全文"
 
     app = read("electron/workspace/app.js")
+    jump_dialog = read("electron/workspace/jump-dialog.js")
+    filter_native = read("electron/workspace/filter-native.js")
+    filter_run = read("electron/workspace/filter-run.js")
     html = read("electron/workspace/index.html")
     full_filter = read("electron/workspace/full-filter.js")
     rows_api = read("bridge/rows_api.js")
@@ -115,17 +118,17 @@ def main():
         "requestNativeStatusFilter", "loadStatusFilterHits", '"filterState"',
         "filterNativeStatusHits", "function clearNativeStatusFilter",
     ):
-        assert token in app, f"app.js 缺少全文过滤接线：{token}"
+        assert token in (app + filter_native + filter_run), f"app.js 缺少全文过滤接线：{token}"
     for gone in (
         "scheduleNativeFilter", "waitNativeFilterState", "loadAllFilteredRows",
         "state.filter === \"attention\"", "function syncNativeFilterInfo",
     ):
         assert gone not in app, f"app.js 不应再出现旧过滤路径：{gone}"
-    assert "filterReq" in app and '"filterState"' in app, \
+    assert "filterReq" in (app + filter_native) and '"filterState"' in (app + filter_native), \
         "状态分类必须调用原生 filterRef/filterState"
-    status_loader = app.find("async function loadStatusFilterHits")
-    status_loader_end = app.find("function evaluateDocumentFilter", status_loader)
-    status_loader_body = app[status_loader:status_loader_end] if status_loader >= 0 else ""
+    status_loader = filter_native.find("async function loadStatusFilterHits")
+    status_loader_end = filter_native.find("// 统一判定入口", status_loader)
+    status_loader_body = filter_native[status_loader:status_loader_end] if status_loader >= 0 else ""
     assert "requestNativeStatusFilter" in status_loader_body, \
         "状态分类正常路径必须是原生 filter"
     assert status_loader_body.find("requestNativeStatusFilter") < status_loader_body.find("loadFullStatusIndex"), \
@@ -134,9 +137,9 @@ def main():
         "切文档必须清空全文过滤缓存"
     assert "function noteFilterStatusChange" in app and "function patchFilterCorpusRow" in app, \
         "本机写回/状态变化只补单行过滤缓存"
-    assert "function nextVisibleSegmentFrom" in app, \
+    assert "function nextVisibleSegmentFrom" in filter_run, \
         "过滤状态下自动跳段只能走命中段"
-    assert "不在当前筛选结果中" in app, \
+    assert "不在当前筛选结果中" in (app + jump_dialog), \
         "过滤状态下跳行到非命中段必须明确提示"
     assert "never replaces the visible workspace window" in rows_api, \
         "scanRows 必须保持“不替换可见窗口”的新拉取策略"

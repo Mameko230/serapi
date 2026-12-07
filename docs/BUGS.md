@@ -587,3 +587,104 @@
 | 登录后 Cmd+Q 再启动又要重登 | 集成崩溃：memoQ 下发的是无过期时间的 session cookie，Chromium 正常退出即丢弃；2.0.0 删掉了 JSON 快照后没有替代 | `electron/session-cookies.js` + `electron/tests/session-cookies-contract.js`（只提升无生命周期的 cookie，值不改）；`docs/SMOKE.md` E84 |
 
 | 滚动/过滤后写回报“写入行与当前活动行不一致” | Engine 活动 view 停在旧行；目标行未挂载且窗口缓存未命中，direct PUT 无法取到原行 tag | 缓存未命中时只按目标 rowId 取一行，再 direct PUT；不激活/轮询 Engine；workspace-contract + test_direct_write；待真机复测 E65 |
+## 模块化收尾验证记录（2026-12-07）
+
+- 本轮离线守卫 112/112、Electron contracts 10/10、`check_arch PASS`。
+- 未发现新增可复现 bug。E223「复制 Tag 编号偶发不一致 / 短暂显示 mq:rxt」仍待模块化完成后真机修复与复测。
+- 模块化后的真机检查清单见 `docs/SMOKE.md` E224；未执行前不得把相关 P0 项标记为「已修复」。
+
+## 2026-12-07 模块化检查点
+
+- 离线守卫 115/115、contracts 10/10、`check_arch PASS`；未发现新增可复现 bug。
+- E223 仍待真机复测；模块化 P0 清单统一按 `docs/SMOKE.md` E224 执行，离线结果见 `docs/SMOKE_RESULTS.md` 同日检查点。
+
+## 2026-12-07 target-edit 行合并回归（a8e0c49）
+
+- 现象：模块化抽取后 `mergeLine` 引用未定义的 `state`，行合并路径运行时报 `ReferenceError`。
+- 根因：`target-edit.js` 抽取时保留了 `state.currentLine` 裸引用，未改为 `deps.getState()`。
+- 修复：`deps.getState().currentLine`。
+- 守卫：`tests/test_target_edit.js` 覆盖行合并/结构化删除 caret/undo；`workspace-contract` 对应源码断言已迁移。
+- 真机：仍按 E224 复测行合并与 Backspace。
+
+## 2026-12-07 真机冒烟发现
+
+### targetCaretController 未声明（已修复）
+
+- 现象：`placeCaretInTarget` / target 光标相关路径抛 `ReferenceError: targetCaretController is not defined`。
+- 根因：target-caret 抽取时漏声明 lazy controller 变量。
+- 修复：`2e1f9ad` 声明 `let targetCaretController`；`test_target_caret.js` 增加回归断言。
+- 真机：已复测光标路径不再抛错。
+
+### Enter 换行后 Tag 写回失败（已修复 ae2029b）
+
+- 现象：含 Tag 的测试文档第 5 段在目标行插入换行后保存，先报“写回后的 Tag 与服务端返回不一致（草稿已保留）”；重新加载后在同一段复现 `write ERR HTTP 500`。
+- 影响：Tag + 换行保存路径此前被误报；修复后真机 Enter+save 已通过。
+- 修复：`ae2029b`。两处：① `SerapiTagCore.symbolKeys` 忽略无名/无 display 的换行占位；② `hydrateTargetTagTokens` 从 `src.attrs.attributes`/`src.raw.attributes` 复用属性，避免发送裸 `.rxt`。
+- 复测：真实测试文档第 5 段 Enter+save 返回“已保存当前段”，dirty=false，server=edited；已写回测试前内容备份，status 仍 edited，需从 memoQ 历史恢复。
+- 数据：本次测试已改变该测试文档第 4/5 段，建议从 memoQ 历史恢复。
+
+### 复现与根因（2026-12-07 补充）
+
+- 恢复测试文档后重新复现：含 Tag 文档第 5 段（1 行、20 字符、源/目标各 4 个 `mq:rxt`）在目标行末按 Enter → 2 行/53 字符；save 后 server 状态 `edited`，app 提示 Tag 校验失败并保留草稿。
+- 直接调用 `writeSegment` 对比：server `targetSymbols` 共 25 个符号，其中 Tag 符号 5 个（4 个 `mq:rxt` + 1 个 `name=""`、无 display、无 attrs 的换行占位）；app 侧期望 4 个 canonical tag key，`SerapiTagCore.symbolKeys` 未过滤这个无名换行占位，actual 变成 5，触发“不一致”。
+- 根因方向：写回校验把服务端自动生成的空名换行 Tag 当成业务 Tag。候选修复：`tag-core.symbolKeys` 忽略“无 name + 无 display + 无 attributes”的换行占位，或 save 校验对换行 Tag 做同一过滤；需补纯函数测试再修（P0/写回路径，待批准）。
+- 本次复现后已用备份 tokens 直接写回原目标内容；状态仍为 `edited`，需在 memoQ 历史中恢复原状态。
+
+## 2026-12-07 真机交互修复（B 类，0bfcdba）
+
+### 表单输入框被正文快捷键吞掉（已修复）
+
+- 现象：术语编辑框、跳转输入框内 Backspace/Delete 无法删除；跳转输入框按退格无反应。
+- 根因：document 级 target 编辑 keydown 在 `targetElementOf(event.target)` 为空时回退到当前 target 行；输入框焦点也命中这个回退。`editor-actions.handleKeydown` 还对输入框处理 F9/数字快捷键。
+- 修复：`SerapiEditorDom.isTextEntry()` 统一识别 input/textarea/select；target 编辑 Backspace/Delete/Arrow/Ctrl+Z/beforeinput 和 editor-actions 在表单焦点直接返回。正文 target 编辑不受影响。
+- 真机：跳转框 2233→223、术语目标 test→tes；正文 Backspace 仍 preventDefault 并执行合并。
+
+### 设置面板效果已应用但 UI 不回显（已修复）
+
+- 现象：主题/字号等效果生效，设置面板 active 按钮和字号数字仍是旧值。
+- 根因：`settingsView` 创建时捕获了初始 `uiConfig` 对象；`setUiConfig` 之后用新对象替换，视图一直读旧对象。
+- 修复：`settingsView` 改为通过 `getUiConfig()` 读取实时配置（保留 `uiConfig` 对象入参兼容测试）。
+- 真机：纸白→石墨 active 同步，字号 16→17 的 `fontValue` 同步；测试后已恢复纸白/16。
+
+### 跳转可越过文档总段数（已修复）
+
+- 现象：文档 2,150 段，输入 2,233 可定位到虚拟行并提示成功。
+- 根因：`performJumpToSegment` 在虚拟路径无上界校验，先 `enableVirtualRows(target)` 并扩大 `documentRowTotal`。
+- 修复：目标大于已知 total 时，先用 `windowRows([0,1])` 探测真实 total；仍越界则 toast 并返回，不扩骨架。保留首次 listRows 只报 100 段时的合法越窗跳转。
+- 真机：2,233 被拒并提示“文档只有 2,150 段…”；2,000 正常跳转。
+
+### 守卫
+
+- `tests/test_editor_dom_core.js`：isTextEntry。
+- `tests/test_editor_actions.js`：表单焦点不触发 F9/数字/Backspace 编辑器动作。
+- `tests/test_settings_view.js`：getter 配置在替换后仍回显。
+- `tests/test_jump_dialog.js`：越界跳转探测真实 total 并拒绝。
+- `docs/SMOKE.md` E225。
+
+## 2026-12-07 任务切换/Tag 复制/undo 修复（B 类）
+
+### 任务切换后刷新变慢（已修复 183a4eb）
+
+- 现象：从短文档切到 2,150 段长文档后，工作区刷新出现明显停顿。
+- 根因：虚拟占位没有 key，`segmentRowId` 仍用 `rowNo-1` 兜底，`refreshVisibleStatuses` 把 2,150 个虚拟行全部当 rowId 查询；perf log 记录 `rowStatuses rows=2150`，单次约 635ms。
+- 修复：`SerapiRowCore.rowId` 对 `_virtual`/`_loading` 返回 null；状态同步现在只查询真实加载行（同一文档 2,150 骨架实测 ids 2,150→100，rowStatuses 约 117ms）。
+- 说明：Engine 页面导航耗时仍受服务器影响；本次修复的是切换后的工作区状态刷新停顿。
+
+### Ctrl+Shift+S 复制原文不携带 Tag（已修复 4a6ae02）
+
+- 根因：`copySourceToTarget` 从 `srcLines` 生成纯文本 runs，丢弃了 Tag token。
+- 修复：新增 `SerapiRuns.copySource`，按 source run 投影复制 Tag identity/label/newline；真机快捷键复测译文出现 4 个对应 Tag。
+
+### 删除 Tag 后 Ctrl+Z 显示 rxt（已修复 4a6ae02）
+
+- 现象：target 删除 Tag 后 undo，Tag pill 显示 `rxt` 而不是原标签。
+- 根因：target canonical run 没有 `token` 包装时，`renderTagPill`/`tagDisplayLabel` 只读 `run.label`，忽略 `run.display`；undo 恢复的 run 正好是这种形状。
+- 修复：显示回退使用 `tagDisplayValue`/`display`；真机 target 标签恢复为 `${a}` 等源标签，undo 后不再出现 `rxt`。canonical 纯函数测试补 `displayValue`。
+- 注：当前修复在目标用户流程上验证；源文本本身只读，不涉及源行删除。
+
+### 守卫
+
+- `tests/test_row_core.js`：虚拟/加载行无 Engine rowId。
+- `tests/test_run_lines.js`：source→target 复制保留 Tag label/token。
+- `tests/test_tag_core.js`：canonical target display 回退。
+- `docs/SMOKE.md` E226。

@@ -4,7 +4,7 @@
 
   function create(deps) {
     const document = deps.document;
-    const uiConfig = deps.uiConfig;
+    const readUiConfig = typeof deps.getUiConfig === "function" ? deps.getUiConfig : () => deps.uiConfig;
     const currentProjectProfile = deps.currentProjectProfile;
     const fillSettingsWordLimits = deps.fillSettingsWordLimits;
     const engineAutoCloseEnabled = deps.engineAutoCloseEnabled;
@@ -14,6 +14,7 @@
     const setUpdateState = deps.setUpdateState;
 
     function render() {
+      const uiConfig = readUiConfig() || {};
       const font = document.querySelector("#fontValue");
       if (font) font.textContent = String(uiConfig.editor_font_size);
       document.querySelectorAll("#outerTheme button").forEach((btn) => {

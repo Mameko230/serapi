@@ -6,9 +6,10 @@ const path = require('path');
 const vm = require('vm');
 
 const context = { window: {}, console, Promise, XMLHttpRequest: function () {} };
+const { readBridgeSource } = require('./_bridge_source');
 vm.createContext(context);
 for (const file of ['tag_identity.js', 'segment_view.js', 'segment_api.js']) {
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'bridge', file), 'utf8'), context);
+  vm.runInContext(readBridgeSource(file), context);
 }
 const viewApi = context.window.__mdSegmentView.create({ tagIdentity: context.window.__mdTagIdentity });
 assert(viewApi && typeof viewApi.newWriteSegment === 'function');

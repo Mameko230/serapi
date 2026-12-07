@@ -1,8 +1,5 @@
 /* memoQ 预览附加信息：只读解析 preview/meta + preview/html。
  * 输出每行 extras（标签/值/kind）与 speaker/maxLen；不修改页面，不把正文塞进 Qt。 */
-(function () {
-  if (window.__mdPreviewContext) return;
-
   function classify(label) {
     var s = String(label || '');
     if (/話者|送信者|speaker|character|role|キャラ/i.test(s)) return 'speaker';
@@ -95,7 +92,7 @@
              speaker: speaker.join(' / '), maxLen: maxLen };
   }
 
-  function create(deps) {
+export function create(deps) {
 function load(force) {
       var docKey = location.pathname;
       var old = window.__md._previewCtx;
@@ -223,5 +220,4 @@ function load(force) {
     return { previewContextReq: function (force) { return load(!!force); } };
   }
 
-  window.__mdPreviewContext = { create: create };
-})();
+window.__mdPreviewContext = { create: create };

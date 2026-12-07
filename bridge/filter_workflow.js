@@ -12,9 +12,7 @@
  *
  * 待真机验证：状态过滤的 rangesByRowIds 是否覆盖每个命中行；状态枚举是否完全一致。
  */
-(function () {
-  if (window.__mdFilterWorkflow) return;
-  function create(deps) {
+export function create(deps) {
     // 新版：发起一次过滤请求，返回 pending + req；响应只认可 req 最新的那一次。
     function startNew(filterSet, clear) {
       var f = deps.filterState();
@@ -80,5 +78,4 @@
 
     return { filterReq, clearFilterReq, filterState };
   }
-  window.__mdFilterWorkflow = { create: create };
-})();
+window.__mdFilterWorkflow = { create: create };

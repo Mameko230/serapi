@@ -1,7 +1,5 @@
 /* 页面基础 API：ping / detect / documentStats。 */
-(function () {
-  if (window.__mdPageInfo) return;
-  function create(deps) {
+export function create(deps) {
     function ping() { return 'pong'; }
     function detect() { return deps.detect(); }
 
@@ -61,5 +59,4 @@
 
     return { ping, detect, documentStats, pageMeta };
   }
-  window.__mdPageInfo = { create: create };
-})();
+window.__mdPageInfo = { create: create };

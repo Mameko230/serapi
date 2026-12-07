@@ -1,0 +1,248 @@
+/* Target caret measurement and cross-visual-line navigation. */
+(function () {
+  if (window.SerapiTargetCaret) return;
+
+  function create(deps) {
+    const document = deps.document;
+    const window = deps.window;
+function caretTextNodes(el) {
+  const nodes = [];
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      const parent = node.parentElement;
+      if (parent && parent.closest(".tag-pill")) return NodeFilter.FILTER_REJECT;
+      return node.nodeValue ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+    },
+  });
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  return nodes;
+}
+
+function caretTextOffset(el) {
+  const selection = window.getSelection && window.getSelection();
+  if (!selection || !selection.rangeCount) return 0;
+  const range = selection.getRangeAt(0);
+  if (!el.contains(range.startContainer)) return 0;
+  const probe = document.createRange();
+  try {
+    probe.selectNodeContents(el);
+    probe.setEnd(range.startContainer, range.startOffset);
+    return probe.toString().length;
+  } catch (_) { return 0; }
+}
+
+function placeCaretInTarget(el, offset) {
+  if (!el) return;
+  const nodes = caretTextNodes(el);
+  let left = Math.max(0, Number(offset) || 0);
+  let node = nodes[nodes.length - 1] || null;
+  let local = node ? node.nodeValue.length : 0;
+  for (const candidate of nodes) {
+    if (left <= candidate.nodeValue.length) { node = candidate; local = left; break; }
+    left -= candidate.nodeValue.length;
+  }
+  // Focus before installing the range. Focusing after addRange could reset the
+  // selection in Chromium, which made the caret disappear when arrowing
+  // between visual rows.
+  el.focus({ preventScroll: true });
+  const range = document.createRange();
+  if (node) range.setStart(node, Math.max(0, Math.min(local, node.nodeValue.length)));
+  else { range.selectNodeContents(el); range.collapse(false); }
+  range.collapse(true);
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+  markTargetLine(el.closest(".b-target-line") || el);
+  savedTargetRange = range.cloneRange();
+  const row = el.closest(".code-row");
+  requestAnimationFrame(() => deps.revealCodeRow(row));
+}
+
+function caretVisualLineInfo(target) {
+  const selection = window.getSelection && window.getSelection();
+  if (!target || !selection || !selection.rangeCount) return null;
+  const range = selection.getRangeAt(0).cloneRange();
+  range.collapse(true);
+  let rect = range.getBoundingClientRect();
+  if (!rect || (!rect.height && !rect.width)) {
+    const rects = range.getClientRects();
+    rect = rects && rects.length ? rects[0] : null;
+  }
+  if (!rect) {
+    // A caret placed before the first text node can have an empty rect. Probe
+    // the nearest character so the visual-line test still has geometry.
+    try {
+      const probe = range.cloneRange();
+      const node = probe.startContainer;
+      if (node && node.nodeType === 3) {
+        const at = probe.startOffset;
+        if (at < node.nodeValue.length) probe.setEnd(node, at + 1);
+        else if (at > 0) probe.setStart(node, at - 1);
+      } else if (node && node.nodeType === 1) {
+        const child = node.childNodes[Math.min(probe.startOffset, node.childNodes.length - 1)];
+        if (child) probe.selectNodeContents(child);
+      }
+      rect = probe.getBoundingClientRect();
+      if (!rect || (!rect.height && !rect.width)) {
+        const rects = probe.getClientRects();
+        rect = rects && rects.length ? rects[0] : null;
+      }
+    } catch (_) {}
+  }
+  if (!rect) return null;
+  const box = target.getBoundingClientRect();
+  const style = getComputedStyle(target);
+  const lineHeight = parseFloat(style.lineHeight) || (parseFloat(style.fontSize) || 16) * 1.3;
+  const padTop = parseFloat(style.paddingTop) || 0;
+  const padBottom = parseFloat(style.paddingBottom) || 0;
+  let lineTops = [];
+  try {
+    // The target cell can be stretched to the source row's height by the grid.
+    // clientHeight then reports many visual lines even when the target itself
+    // has only one. Measure the actual text ranges instead.
+    const content = document.createRange();
+    content.selectNodeContents(target);
+    const items = Array.from(content.getClientRects())
+      .filter((item) => item && item.width > 0 && item.height > 0)
+      .sort((a, b) => a.top - b.top);
+    for (const item of items) {
+      const top = item.top;
+      // A tag pill and the surrounding text share one visual line but have
+      // different rect tops (the pill is vertically offset). Group rects by
+      // line-height, not by exact top, or a single line becomes 2–3 "visual
+      // lines" and ArrowDown never reaches the next row.
+      if (!lineTops.length || Math.abs(top - lineTops[lineTops.length - 1]) > lineHeight * 0.55) {
+        lineTops.push(top);
+      }
+    }
+  } catch (_) { lineTops = []; }
+  let line = Math.max(0, Math.round((rect.top - box.top - padTop) / lineHeight));
+  let total = Math.max(1, Math.round((target.clientHeight - padTop - padBottom) / lineHeight));
+  if (lineTops.length) {
+    total = lineTops.length;
+    const nearest = lineTops.findIndex((top) => Math.abs(top - rect.top) <= lineHeight * 0.55);
+    line = nearest >= 0 ? nearest : line;
+  }
+  return { line: Math.min(line, total - 1), total };
+}
+
+function caretViewportX() {
+  const selection = window.getSelection && window.getSelection();
+  if (!selection || !selection.rangeCount) return null;
+  const range = selection.getRangeAt(0).cloneRange();
+  range.collapse(true);
+  const rect = range.getBoundingClientRect();
+  if (!rect || (!rect.height && !rect.width)) return null;
+  return rect.left;
+}
+
+function targetVisualLineRect(target, lastLine) {
+  if (!target) return null;
+  try {
+    const content = document.createRange();
+    content.selectNodeContents(target);
+    const rects = Array.from(content.getClientRects())
+      .filter((rect) => rect && rect.width > 0 && rect.height > 0);
+    if (!rects.length) return null;
+    const tops = [];
+    for (const rect of rects) {
+      const top = Math.round(rect.top);
+      if (!tops.includes(top)) tops.push(top);
+    }
+    tops.sort((a, b) => a - b);
+    const top = lastLine ? tops[tops.length - 1] : tops[0];
+    const rect = rects.find((item) => Math.abs(Math.round(item.top) - top) <= 1) || rects[0];
+    return { top: rect.top, height: rect.height };
+  } catch (_) { return null; }
+}
+
+function caretOffsetAtViewportPoint(target, x, y) {
+  if (!target || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  try {
+    let range = null;
+    if (document.caretRangeFromPoint) {
+      range = document.caretRangeFromPoint(x, y);
+    } else if (document.caretPositionFromPoint) {
+      const pos = document.caretPositionFromPoint(x, y);
+      if (pos && pos.offsetNode) {
+        range = document.createRange();
+        range.setStart(pos.offsetNode, pos.offset);
+        range.collapse(true);
+      }
+    }
+    if (!range || !target.contains(range.startContainer)) return null;
+    const probe = document.createRange();
+    probe.selectNodeContents(target);
+    probe.setEnd(range.startContainer, range.startOffset);
+    return probe.toString().length;
+  } catch (_) { return null; }
+}
+
+function focusTargetLineAtX(lineIndex, x, atLastLine) {
+  const target = document.querySelector(`#codePane .b-target-line[data-line="${lineIndex}"]`);
+  if (!target) return deps.focusTargetLine(lineIndex, !atLastLine);
+  const row = target.closest(".code-row");
+  if (row) deps.revealCodeRow(row);
+  const lineRect = targetVisualLineRect(target, atLastLine);
+  const offset = lineRect && Number.isFinite(x)
+    ? caretOffsetAtViewportPoint(target, x, lineRect.top + Math.min(lineRect.height / 2, 9))
+    : null;
+  if (offset !== null) {
+    placeCaretInTarget(target, offset);
+    return true;
+  }
+  return deps.focusTargetLine(lineIndex, !atLastLine);
+}
+
+function moveTargetCaret(delta, x) {
+  const active = deps.targetElementOf(document.activeElement) || deps.targetElementOf((window.getSelection() && window.getSelection().anchorNode));
+  if (!active) return false;
+  const row = active.closest(".code-row");
+  if (!row) return false;
+  // Paired layout: one .target-text per .code-row. Arrow keys move between
+  // adjacent visual lines/rows, not inside a single contenteditable cell.
+  const rows = Array.from(document.querySelectorAll("#codePane .code-row"));
+  const index = rows.indexOf(row);
+  // Source-only scaffold rows can sit between two editable target rows. They
+  // are not navigation stops; skip them instead of treating the key as a
+  // segment boundary (which made ArrowDown/Up jump a whole segment).
+  let next = null;
+  let nextTarget = null;
+  for (let i = index + delta; i >= 0 && i < rows.length; i += delta) {
+    const candidate = rows[i];
+    if (!candidate || candidate.classList.contains("source-only")) continue;
+    const candidateTarget = candidate.querySelector(".target-text");
+    if (!candidateTarget || candidateTarget.isContentEditable === false) continue;
+    next = candidate;
+    nextTarget = candidateTarget;
+    break;
+  }
+  if (!next || !nextTarget) return false;
+  const target = nextTarget;
+  // Cross-row movement lands on the destination visual line but keeps the
+  // caret's viewport x, so a caret in the middle of a line stays in the middle.
+  // Up -> last visual line; down -> first visual line.
+  if (Number.isFinite(x)) {
+    const line = Number(next.dataset.line) || 0;
+    if (focusTargetLineAtX(line, x, delta < 0)) return true;
+  }
+  const offset = delta < 0 ? String(target.textContent || "").length : 0;
+  placeCaretInTarget(target, offset);
+  return true;
+}
+
+    return {
+      nodes: caretTextNodes,
+      offset: caretTextOffset,
+      place: placeCaretInTarget,
+      visualLine: caretVisualLineInfo,
+      viewportX: caretViewportX,
+      visualRect: targetVisualLineRect,
+      offsetAtPoint: caretOffsetAtViewportPoint,
+      focusLineAtX: focusTargetLineAtX,
+      move: moveTargetCaret,
+    };
+  }
+
+  window.SerapiTargetCaret = { create };
+})();

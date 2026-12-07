@@ -3,8 +3,9 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readBridgeSource } = require('./_bridge_source');
 
-const source = fs.readFileSync(path.join(__dirname, '..', 'bridge', 'terms_api.js'), 'utf8');
+const source = readBridgeSource('terms_api.js');
 const context = { console, Promise, URL, JSON, Date };
 context.window = context;
 vm.createContext(context);

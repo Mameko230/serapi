@@ -385,3 +385,31 @@
 | 账号页返回 | 已加载工作区时，账号页可返回，不强制重新登录 | `workspace-contract`（`welcomeBack`/`syncWelcomeBack`） | E147 |
 | 译文行号真实性 | 译文行号只到真实译文行数；source-only 行只保留原文 | `workspace-contract`（`target-gap`） | E147 |
 | Tag 原版文字/深色对比 | 保持透明文字 tag；当前行轻度加深/提亮文字，深色模式提亮语义色；深色标点高亮 | `workspace-contract`（tag/current-row/dark punct） | E147 |
+## 2.2.x 模块化收尾
+
+| 功能 | 必须保持的行为 | 离线守卫 | 真机/冒烟 |
+|---|---|---|---|
+| bridge 预构建 bundle | 发布包只带 `bundle.js`，bridge-ready 与页面 API 不变 | `tests/test_bridge_build.js`；`tests/test_bridge_bundle.js`；`tests/test_packaging.py`；`electron/tests/packaging-contract.js` | E224 |
+| bridge 显式导出 | 37 个非入口模块经 registry `exports` 导出，依赖缺失可定位 | `tests/test_bridge_bundle.js`；`tests/test_bridge_graph.py` | E224 |
+| target 光标/编辑 | 跨行导航、行合并、结构化删除、单步撤销不变 | `tests/test_target_caret.js`；`tests/test_target_edit.js`；workspace contract | E224 |
+| 文档切换/任务选择 | 任务打开、草稿保存/放弃、无权限清空工作区不变 | `tests/test_document_switch.js`；`tests/test_task_picker.js`；workspace contract | E224 |
+| 过滤链 | 原生状态过滤、清除守卫、全文回退、全文过滤不变 | `tests/test_filter_native.js`；`tests/test_filter_runtime.js`；`tests/test_full_document_ops.py` | E224 |
+| 首页/连接 | 首页、记住文档、同 origin 自动恢复、登录过期提示不变 | `tests/test_home_view.js`；workspace/host contract | E224 |
+| 设置/资产/浮层 | 设置、资产、Tag 规则、相似句、标点、分栏、跳转行为不变 | `tests/test_settings_actions.js`；`tests/test_assets_panel.js`；`tests/test_similar_overlay.js`；`tests/test_workspace_splitter.js`；workspace contract | E224 |
+
+## 2026-12-07 模块化收尾守卫补充
+
+| 项 | 必须保持的行为 | 离线守卫 | 真机/冒烟 |
+|---|---|---|---|
+| bridge ESM/预构建 | 38/38 源为 ESM；main 只读 bundle；生产只暴露入口 API | `test_bridge_build.js`、`test_bridge_bundle.js`、`test_bridge_graph.py` | E224 |
+| app 模块提取 | app.js < 8k，filter/status/detail/virtual 行为不变 | `test_filter_runtime.js`、`test_filter_run.js`、`test_segment_detail.js`、`test_workspace_preferences.js` | E224 |
+| contract 去静态化 | 源码字符串断言逐步由行为测试替代 | `test_row_status.js`、`test_preview_context.js`、`test_term_duplicate.js` 等 | — |
+| target 行合并/结构化删除 | 行合并改 `deps.getState()`；跨行删除 caret 保留原 selection start；一步 undo | `tests/test_target_edit.js` | E224 |
+| target caret lazy controller | `placeCaretInTarget` 不抛 ReferenceError；controller 在 getter 前声明 | `tests/test_target_caret.js`（含 app 声明断言） | 真机已复测 |
+| Enter 换行 + Tag 写回 | 插入换行后保存，忽略无名换行占位并复用源 Tag attrs；expected/actual 一致 | `tests/test_tag_core.js`（sourceAttributes/sourceType/占位过滤）；真实 E224 已通过 | E224 PASS（2026-12-07） |
+| 表单焦点快捷键隔离 | 输入框内 Backspace/Delete/Arrow/F9 不被正文 target 编辑吞掉 | `tests/test_editor_dom_core.js`、`tests/test_editor_actions.js`、E225 | 真机已复测 |
+| 设置面板实时回显 | 主题/字号等生效后设置 UI 同步 | `tests/test_settings_view.js`、E225 | 真机已复测 |
+| 跳转上界 | 目标 > 真实 total 时拒绝，不扩虚拟骨架 | `tests/test_jump_dialog.js`、E225 | 真机已复测 |
+| 虚拟行状态刷新 | 虚拟占位不产生 rowId，状态同步只查真实加载行 | `tests/test_row_core.js`、E226 | 真机 perf 已核 |
+| Ctrl+Shift+S Tag 复制 | source Tag identity/label/newline 进入 target | `tests/test_run_lines.js`、E226 | 真机快捷键已核 |
+| Tag undo 显示 | undo 后 Tag pill 显示标签而不是 rxt | `tests/test_tag_core.js`、E226 | 真机已核 |

@@ -3,17 +3,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const manifest = require('./bridge-scripts.json');
+const { transformEsmModule, jsLiteral } = require('./bridge-esm');
 
 function readRequired(file) {
   try { return fs.readFileSync(file, 'utf8'); } catch (err) {
     throw new Error(`bridge injection: missing ${file}: ${err.message}`);
   }
-}
-
-function jsLiteral(value) {
-  return JSON.stringify(value)
-    .replace(/\u2028/g, '\\u2028')
-    .replace(/\u2029/g, '\\u2029');
 }
 
 function buildBundle(appDir, i18nPayload) {
@@ -23,6 +18,7 @@ function buildBundle(appDir, i18nPayload) {
   const graph = JSON.parse(readRequired(path.join(appDir, 'module-graph.json')));
   const requires = graph.requires || {};
   const exportsMap = graph.exports || {};
+  const esmModules = new Set(Array.isArray(graph.esm) ? graph.esm : []);
   const parts = [
     '/* serapi electron bridge bundle */',
     shim,
@@ -33,14 +29,20 @@ function buildBundle(appDir, i18nPayload) {
     parts.push(`window.__SERAPI_I18N = ${jsLiteral(i18nPayload)};`);
   }
   manifest.scripts.forEach((name) => {
-    const source = readRequired(path.join(appDir, name));
+    const raw = readRequired(path.join(appDir, name));
+    const source = esmModules.has(name) ? transformEsmModule(raw, name) : raw;
     const deps = Array.isArray(requires[name]) ? requires[name] : [];
     parts.push(`/* ---- ${name} ---- */`);
     parts.push(`window.__serapiBridge.define(${JSON.stringify(name)}, ${JSON.stringify(deps)}, function () {`);
     parts.push('try {');
     parts.push(source);
     parts.push(`} catch (e) { try { console.error('[serapi:inject] ${name} ' + (e && e.message)); } catch (_) {} }`);
-    if (exportsMap[name]) parts.push(`return window[${JSON.stringify(exportsMap[name])}];`);
+    if (exportsMap[name]) {
+      const globalName = JSON.stringify(exportsMap[name]);
+      parts.push(`const __serapiModuleApi = window[${globalName}];`);
+      parts.push(`try { delete window[${globalName}]; } catch (_) {}`);
+      parts.push('return __serapiModuleApi;');
+    }
     parts.push('});');
   });
   parts.push("window.__serapiBridge.start('bridge.js');");

@@ -7,6 +7,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
+const { execFileSync } = require('node:child_process');
+// Generate the bridge bundle before packaging so runtime never splices sources.
+execFileSync(process.execPath, [path.join(__dirname, 'build-bridge-bundle.cjs')], { stdio: 'inherit' });
+
 const electronDist = path.join(root, 'node_modules', 'electron', 'dist');
 const output = path.join(root, 'dist');
 const knownProfiles = ['SerapiSession', 'profile-test', '.profile', 'SerapiData', 'User Data', 'Default'];

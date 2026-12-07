@@ -3,11 +3,12 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { readBridgeSource } = require('./_bridge_source');
 
 const c = { window: null };
 c.window = c;
 vm.createContext(c);
-vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'bridge', 'symbols.js'), 'utf8'),
+vm.runInContext(readBridgeSource('symbols.js'),
   c, { filename: 'symbols.js' });
 const S = c.__mdSymbols;
 

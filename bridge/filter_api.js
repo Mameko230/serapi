@@ -21,10 +21,8 @@
  * 待真机验证：状态过滤返回的 rangesByRowIds 是否对每个命中行都给出 key
  * （而不是只给有文本 range 的行）；状态枚举是否与当前前端完全一致。
  */
-(function () {
-  if (window.__mdFilter) return;
 
-  function state() {
+export function state() {
     var docKey = location.pathname;
     var st = window.__md._filter;
     if (!st || st.doc !== docKey) {
@@ -37,7 +35,7 @@
   }
 
   // 去空、去重、保留顺序；只接受字符串枚举数组（memoQ 原生枚举）。
-  function normalizeStatuses(statuses) {
+export function normalizeStatuses(statuses) {
     var out = [];
     if (!Array.isArray(statuses)) return out;
     for (var i = 0; i < statuses.length; i++) {
@@ -51,7 +49,7 @@
    *   - 文本条件写 content.source/target（原行为不变）；
    *   - 状态条件写 filterSet.status（原生枚举数组）；
    *   - 两者都为空时返回 {}（= 清除过滤）。 */
-  function set(sourceText, targetText, regex, statuses) {
+export function set(sourceText, targetText, regex, statuses) {
     var src = String(sourceText == null ? '' : sourceText).trim();
     var tgt = String(targetText == null ? '' : targetText).trim();
     var list = normalizeStatuses(statuses);
@@ -74,7 +72,7 @@
     return filterSet;
   }
 
-  function post(deps, filterSet, onDone) {
+export function post(deps, filterSet, onDone) {
     var base = deps.docBase();
     if (!base) return onDone('文档 API 路径未找到');
     var headers = deps.headers();
@@ -97,5 +95,4 @@
     }).catch(function (e) { onDone(String(e.message || e)); });
   }
 
-  window.__mdFilter = { state: state, set: set, post: post };
-})();
+window.__mdFilter = { state: state, set: set, post: post };

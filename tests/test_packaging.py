@@ -18,6 +18,15 @@ files = pkg.get("build", {}).get("files", [])
 for required in ("main.js", "preload.js", "i18n.js", "error-codes.js", "workspace/**", "engine/**"):
     assert required in files, f"electron files missing {required!r}"
 assert any(item.get("from") == "../bridge" for item in pkg["build"]["extraResources"])
+bridge_resource = next(item for item in pkg["build"]["extraResources"] if item.get("to") == "bridge")
+assert bridge_resource.get("filter") == ["bundle.js"], "packaged bridge ships only the prebuilt bundle"
+assert pkg["scripts"].get("build:bridge") == "node scripts/build-bridge-bundle.cjs", \
+    "packaging exposes the bridge bundle build step"
+prepare = (ROOT / "electron" / "scripts" / "prepare-app-build.cjs").read_text(encoding="utf-8")
+assert "build-bridge-bundle.cjs" in prepare, "packaging must generate the prebuilt bridge bundle"
+main = (ROOT / "electron" / "main.js").read_text(encoding="utf-8")
+assert "function loadBridgeBundle" in main and "bundle.js" in main, \
+    "packaged app must inject the prebuilt bridge bundle"
 assert not any(item.get("to") == "sidecar/dictionaries" for item in pkg["build"]["extraResources"]), \
     "Setup must not bundle dictionaries"
 assert "nsis" in pkg["build"]["win"]["target"], "Windows distribution must be Setup-only"

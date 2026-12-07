@@ -31,4 +31,10 @@ assert.strictEqual(tokens[2].v, 'B');
 assert.ok(!tokens.some((t) => t.t === 'newline'), 'trailing caret BR is not a newline');
 const middle = el('DIV', [text('A'), el('BR'), text('B')]);
 assert.ok(E.lineTokens(middle, () => null).some((t) => t.t === 'newline'), 'middle BR stays newline');
+
+const inputEl = { nodeType: 1, tagName: 'INPUT', closest: (sel) => (String(sel).includes('input') ? inputEl : null) };
+const targetEl = { nodeType: 1, tagName: 'DIV', closest: () => null };
+assert.strictEqual(E.isTextEntry(inputEl), true, 'form inputs are text entry');
+assert.strictEqual(E.isTextEntry({ nodeType: 3, parentElement: inputEl }), true, 'input text nodes are text entry');
+assert.strictEqual(E.isTextEntry(targetEl), false, 'target editor line is not a form text entry');
 console.log('EDITOR_DOM_CORE_TEST: PASS');

@@ -2,10 +2,14 @@
 // 提供双编辑器统一的段读写 API（token 流格式与 memoweb-preview 油猴脚本一致）：
 //   {t:'text', v:'字符串', marks:['bold',...]}   — 纯文本
 //   {t:'tag',  name, display, tagType, val, attrs} — tag（新版 attrs 为 PM 节点完整 attrs）
-(function () {
+export function startBridge() {
   if (window.__md) return;
   window.__md = { ready: false, api: {}, _cbs: {}, _lastRowKey: '' };
   function log(s) { try { console.log('[serapi] ' + s); } catch (e) {} }
+  var newSymbolsApi = window.__serapiBridge.require('symbols.js');
+  var newTermsModelApi = window.__serapiBridge.require('terms_model.js');
+  var newRowStatusApi = window.__serapiBridge.require('row_status.js');
+  function newDetectApi() { return window.__serapiBridge.require('editor_detect.js'); }
   new QWebChannel(qt.webChannelTransport, function (channel) {
     var qt = channel.objects.mdBridge;
     window.__md.qt = qt;
@@ -26,18 +30,20 @@
        注意：这里只描述结构，不读取/缓存任何原文、译文或项目数据。 */
     // 选择器规则包由 bridge.py 在启动时从 app/page_rules.json 注入。
     // 页面改版时可替换规则包，不必改 bridge.js。
-    var PAGE = window.__mdPageHelpers.PAGE;
-    function page() { return window.__mdPageHelpers.page(); }
-    function pageGridEl() { return window.__mdPageHelpers.pageGridEl(); }
-    function pageFilterInput(direction) { return window.__mdPageHelpers.pageFilterInput(direction); }
-    function pagePmList() { return window.__mdPageHelpers.pagePmList(); }
+    function newPageHelpersApi() { return window.__serapiBridge.require('page_helpers.js'); }
+    function newBridgeModuleApi(id) { return window.__serapiBridge.require(id); }
+    var PAGE = newPageHelpersApi().PAGE;
+    function page() { return newPageHelpersApi().page(); }
+    function pageGridEl() { return newPageHelpersApi().pageGridEl(); }
+    function pageFilterInput(direction) { return newPageHelpersApi().pageFilterInput(direction); }
+    function pagePmList() { return newPageHelpersApi().pagePmList(); }
 
     /* ---- 新版（React/MUI）虚拟网格：行与单元格结构 ----
        行容器 = .translation-row，外层 [role=row] 带 aria-rowindex（1 起），
        aria-rowcount 是文档总行数；译文/原文编辑器在 [data-segment-type] 里。 */
     var __newRowsDom = null;
     function newNewRowsDom() {
-      if (!__newRowsDom) __newRowsDom = window.__mdNewRowsDom.create({ page: page });
+      if (!__newRowsDom) __newRowsDom = newBridgeModuleApi('new_rows_dom.js', '__mdNewRowsDom').create({ page: page });
       return __newRowsDom;
     }
     function newRowsTable() { return newNewRowsDom().newRowsTable.apply(null, arguments); }
@@ -53,15 +59,15 @@
     function newRowBadges() { return newNewRowsDom().newRowBadges.apply(null, arguments); }
     function newRowStatus() { return newNewRowsDom().newRowStatus.apply(null, arguments); }
     function newHitsPanel() { return newNewRowsDom().newHitsPanel.apply(null, arguments); }
-    function newSegmentSymbols(seg) { return window.__mdSymbols.segmentSymbols(seg); }
-    function newSymbolChar(value) { return window.__mdSymbols.char(value); }
-    function newSymbolsText(seg) { return window.__mdSymbols.text(seg); }
-    function newSymbolsPlainText(seg) { return window.__mdSymbols.plainText(seg); }
-    function newSegText(seg) { return window.__mdSymbols.segText(seg); }
+    function newSegmentSymbols(seg) { return newSymbolsApi.segmentSymbols(seg); }
+    function newSymbolChar(value) { return newSymbolsApi.char(value); }
+    function newSymbolsText(seg) { return newSymbolsApi.text(seg); }
+    function newSymbolsPlainText(seg) { return newSymbolsApi.plainText(seg); }
+    function newSegText(seg) { return newSymbolsApi.segText(seg); }
     // 新版命中符号 → token：文本按码点解码，type=2 是 tag（tagType/inlineTagType/name/display）。
-    function newSymbolsTokens(seg) { return window.__mdSymbols.tokens(seg); }
+    function newSymbolsTokens(seg) { return newSymbolsApi.tokens(seg); }
     // 命中 tag 能否全部按名字映射到当前原文 tag（严格插入前置校验）。
-    function newTagPlan(srcTokens, tgtTokens) { return window.__mdSymbols.tagPlan(srcTokens, tgtTokens); }
+    function newTagPlan(srcTokens, tgtTokens) { return newSymbolsApi.tagPlan(srcTokens, tgtTokens); }
     function newCurrentSourceTokens() {
       try {
         var view = newActiveView() || newAnyView();
@@ -72,14 +78,14 @@
         return srcView ? newSegmentTokens(srcView) : [];
       } catch (e) { return []; }
     }
-    function newSymbolsHaveTags(seg) { return window.__mdSymbols.haveTags(seg); }
+    function newSymbolsHaveTags(seg) { return newSymbolsApi.haveTags(seg); }
     /* ---- 新版段列表（行数据 API，按范围加载）----
        POST /api/editor/projects/<prj>/docs/<doc>/rows {rowIds:[...], scope:'entireRow'}
        绕开虚拟网格：缓存连续行号，加载更多时再取下一批，不会出现行号跳跃。 */
     var __rowsRuntime = null;
     function newRowsRuntime() {
       if (!__rowsRuntime) {
-        __rowsRuntime = window.__mdRowsRuntime.create({
+        __rowsRuntime = newBridgeModuleApi('rows_runtime.js', '__mdRowsRuntime').create({
           rowTotal: newRowTotal, rowByIndex: newRowByIndex, rowIdOf: newRowIdOf,
           symbolsPlainText: newSymbolsPlainText,
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
@@ -104,22 +110,22 @@
     function newApiNamespace() { return newRowsRuntime().newApiNamespace.apply(null, arguments); }
     function newRowIdFor() { return newRowsRuntime().newRowIdFor.apply(null, arguments); }
     function newRowIdForWrite() { return newRowsRuntime().newRowIdForWrite.apply(null, arguments); }
-    function newFetchRowForWrite(rowId) { return window.__mdRowFetch ? window.__mdRowFetch.fetchRow(rowId, { docBase: newDocApiBase, headers: newApiHeaders, rowEntry: newRowApiEntry }) : null; }
+    function newFetchRowForWrite(rowId) { var rowFetch = window.__serapiBridge.require('row_fetch.js'); return rowFetch ? rowFetch.fetchRow(rowId, { docBase: newDocApiBase, headers: newApiHeaders, rowEntry: newRowApiEntry }) : null; }
 
     function newApiFetch() { return newRowsRuntime().newApiFetch.apply(null, arguments); }
     function newApiHeaders() { return newRowsRuntime().newApiHeaders.apply(null, arguments); }
     function newCommentTexts(items) {
-      return (window.__serapiBridge ? window.__serapiBridge.require("comments.js") : window.__mdComments).texts(items);
+      return window.__serapiBridge.require("comments.js").texts(items);
     }
     window.__md.api.commentRanges = function (items) {
-      return (window.__serapiBridge ? window.__serapiBridge.require("comments.js") : window.__mdComments).ranges(items || []);
+      return window.__serapiBridge.require("comments.js").ranges(items || []);
     };
     // 新版段信息：上下文/原始 ID 新版接口不暴露（行 meta 只有状态字段），
     // 注释由 TranslationDocument /comments 接口按 rowId 拉取（只读）。
     var __hitsApi = null;
     function newHitsApi() {
       if (!__hitsApi) {
-        __hitsApi = window.__mdHitsApi.create({
+        __hitsApi = newBridgeModuleApi('hits_api.js', '__mdHitsApi').create({
           docBase: newDocApiBase, rowId: newRowIdFor, fetch: newApiFetch,
           activeView: newActiveView, anyView: newAnyView,
           currentSourceTokens: newCurrentSourceTokens,
@@ -132,7 +138,7 @@
     var __newRows = null;
     function newNewRows() {
       if (!__newRows) {
-        __newRows = window.__mdNewRows.create({
+        __newRows = newBridgeModuleApi('new_rows.js', '__mdNewRows').create({
           rowsState: newRowsApiState, rowsList: newRowsApiList, rowsStart: newRowsApiStart,
           filterState: newFilterState, rowElements: newRowElements, rowsTable: newRowsTable,
           rowIndex: newRowIndexOf, rowId: newRowIdOf, segmentText: newSegmentText,
@@ -147,14 +153,14 @@
     function newScrollTowardRow(rowNo) { return newNewRows().newScrollTowardRow(rowNo); }
     function newTryFocusPending() { return newNewRows().newTryFocusPending(); }
 
-    function fingerprintHash(v) { return window.__mdDetect.fingerprintHash(v); }
-    function newEditFlags(view) { return window.__mdDetect.newEditFlags(view); }
-    function newEditorVersion() { return window.__mdDetect.newEditorVersion(); }
-    function detectEditor() { return window.__mdDetect.detectEditor(); }
+    function fingerprintHash(v) { return newDetectApi().fingerprintHash(v); }
+    function newEditFlags(view) { return newDetectApi().newEditFlags(view); }
+    function newEditorVersion() { return newDetectApi().newEditorVersion(); }
+    function detectEditor() { return newDetectApi().detectEditor(); }
     var __capabilities = null;
     function newCapabilities() {
       if (!__capabilities) {
-        __capabilities = window.__mdCapabilities.create({
+        __capabilities = newBridgeModuleApi('capabilities.js', '__mdCapabilities').create({
           detect: detectEditor, page: page,
           rowsTable: newRowsTable,
           docBase: newDocApiBase, namespace: newApiNamespace,
@@ -174,10 +180,10 @@
     var __segmentView = null;
     function newSegmentView() {
       if (!__segmentView) {
-        __segmentView = window.__mdSegmentView.create({
+        __segmentView = newBridgeModuleApi('segment_view.js', '__mdSegmentView').create({
           pagePmList: pagePmList, page: page, rowIdOf: newRowIdOf,
           rowIndexOf: newRowIndexOf, segmentEl: newSegmentEl,
-          docBase: newDocApiBase, headers: newApiHeaders, tagIdentity: window.__serapiBridge ? window.__serapiBridge.require("tag_identity.js") : window.__mdTagIdentity,
+          docBase: newDocApiBase, headers: newApiHeaders, tagIdentity: window.__serapiBridge.require("tag_identity.js"),
         });
       }
       return __segmentView;
@@ -195,7 +201,7 @@
     /* ================= 统一 API ================= */
     var __pageInfo = null;
     function newPageInfo() {
-      if (!__pageInfo) __pageInfo = window.__mdPageInfo.create({ detect: detectEditor, page: page });
+      if (!__pageInfo) __pageInfo = newBridgeModuleApi('page_info.js', '__mdPageInfo').create({ detect: detectEditor, page: page });
       return __pageInfo;
     }
     window.__md.api.ping = function () { return newPageInfo().ping(); };
@@ -203,11 +209,11 @@
     window.__md.api.documentStats = function () { return newPageInfo().documentStats(); };
 
     // 枚举全部缓存段行（新版表格数据源）
-    window.__md.api.listRows = function () { return newListRows(); }; window.__md.api.startRows = function () { return newRowsApiStart.apply(null, arguments); }; window.__md.api.prevRows = function (count) { return window.__mdRowsApi.prev(newRowsDeps(), count || 100); }; window.__md.api.rowStatuses = function (rowIds) { var ids = Array.isArray(rowIds) ? rowIds : (rowIds == null ? [] : [rowIds]); return newRowsRuntime().newRowsApiStatuses(ids); }; window.__md.api.rowMeta = function () { return newRowsRuntime().newRowsApiMeta(); };
+    window.__md.api.listRows = function () { return newListRows(); }; window.__md.api.startRows = function () { return newRowsApiStart.apply(null, arguments); }; window.__md.api.prevRows = function (count) { return newBridgeModuleApi('rows_api.js', '__mdRowsApi').prev(newRowsDeps(), count || 100); }; window.__md.api.rowStatuses = function (rowIds) { var ids = Array.isArray(rowIds) ? rowIds : (rowIds == null ? [] : [rowIds]); return newRowsRuntime().newRowsApiStatuses(ids); }; window.__md.api.rowMeta = function () { return newRowsRuntime().newRowsApiMeta(); };
     var __filterWorkflow = null;
     function newFilterWorkflow() {
       if (!__filterWorkflow) {
-        __filterWorkflow = window.__mdFilterWorkflow.create({
+        __filterWorkflow = newBridgeModuleApi('filter_workflow.js', '__mdFilterWorkflow').create({
           filterState: newFilterState, filterSet: newFilterSet,
           filterPost: newFilterPost, rowsReset: newRowsApiReset,
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
@@ -224,7 +230,7 @@
     var __pageApi = null;
     function newPageApi() {
       if (!__pageApi) {
-        __pageApi = window.__mdPageApi.create({
+        __pageApi = newBridgeModuleApi('page_api.js', '__mdPageApi').create({
           detect: detectEditor, page: page,
           activeView: newActiveView, anyView: newAnyView,
           editFlags: newEditFlags, pageRules: PAGE,
@@ -241,7 +247,7 @@
     var __rowFocus = null;
     function newRowFocus() {
       if (!__rowFocus) {
-        __rowFocus = window.__mdRowFocus.create({
+        __rowFocus = newBridgeModuleApi('row_focus.js', '__mdRowFocus').create({
           detect: detectEditor, pagePmList: pagePmList, findView: newFindView,
           rowsState: newRowsApiState, rowsStart: newRowsApiStart, rowsTable: newRowsTable,
           rowTotal: newRowTotal, rowByIndex: newRowByIndex,
@@ -264,7 +270,7 @@
     var __tagsApi = null;
     function newTagsApi() {
       if (!__tagsApi) {
-        __tagsApi = window.__mdTagsApi.create({
+        __tagsApi = newBridgeModuleApi('tags_api.js', '__mdTagsApi').create({
           detect: detectEditor,
           readCurrent: function () { var v = newActiveView() || newAnyView(); return v ? newReadSegment(v) : null; },
         });
@@ -286,7 +292,7 @@
     var __rowOps = null;
     function newRowOps() {
       if (!__rowOps) {
-        __rowOps = window.__mdRowOps.create({
+        __rowOps = newBridgeModuleApi('row_ops.js', '__mdRowOps').create({
           docBase: newDocApiBase, rowIdWrite: newRowIdForWrite, rowId: newRowIdFor,
           headers: newApiHeaders, fetch: newApiFetch, rowsState: newRowsApiState,
           rowStatus: newRowStatusFromMeta, refreshRow: newRefreshRowCache,
@@ -313,7 +319,7 @@
     var __segmentApi = null;
     function newSegmentApi() {
       if (!__segmentApi) {
-        __segmentApi = window.__mdSegmentApi.create({
+        __segmentApi = newBridgeModuleApi('segment_api.js', '__mdSegmentApi').create({
           detect: detectEditor, tryFocus: newTryFocusPending,
           findViewByRow: newFindViewByRow, activeView: newActiveView, anyView: newAnyView,
           readView: newReadSegment, editFlags: newEditFlags,
@@ -331,7 +337,7 @@
     var __previewContext = null;
     function newPreviewContext() {
       if (!__previewContext) {
-        __previewContext = window.__mdPreviewContext.create({
+        __previewContext = newBridgeModuleApi('preview_context.js', '__mdPreviewContext').create({
           fetch: newApiFetch, headers: newApiHeaders, docBase: newDocApiBase,
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
         });
@@ -348,7 +354,7 @@
        实测协议（rt_tmtb4）：Row 用 {id, guid} 最小对象即可；DocInstanceId = WebTrans.Core.docInstanceId；
        响应 {Success, Value:{Hits[]}}，Hit.Type 0=TM / 1=TB，信封必查 SessionExpired */
     function apiPost(svc, body) {
-      return window.__mdLegacyApi.post(svc, body);
+      var legacyApi = window.__serapiBridge.require('legacy_api.js'); return legacyApi.post(svc, body);
     }
 
     /* ---- Ctrl+E 添加术语：列表只读；Entry 由 memoQ 原生模块初始化，用户确认后才提交 ---- */
@@ -456,9 +462,9 @@
     var __termsApi = null;
     function newTermsApi() {
       if (!__termsApi) {
-        __termsApi = window.__mdTermsApi.create({
+        __termsApi = newBridgeModuleApi('terms_api.js', '__mdTermsApi').create({
           post: apiPost, fetch: newApiFetch, headers: newApiHeaders, docBase: newDocApiBase, newTermRest: true,
-          model: window.__mdTermsModel,
+          model: newTermsModelApi,
           detectEditor: detectEditor,
           termCore: termCore,
           termProjectGuid: termProjectGuid,
@@ -487,24 +493,24 @@
     function termQuickAddEntry() { return newTermsApi().termQuickAddEntry.apply(null, arguments); }
 
     /* ---- 术语条目结构（读取 PascalCase → 提交 camelCase，均来自真实抓包） ---- */
-    function termMetaList() { return window.__mdTermsModel.termMetaList.apply(null, arguments); }
-    function termMetaName() { return window.__mdTermsModel.termMetaName.apply(null, arguments); }
-    function termMetaValue() { return window.__mdTermsModel.termMetaValue.apply(null, arguments); }
-    function termSetMeta() { return window.__mdTermsModel.termSetMeta.apply(null, arguments); }
-    function termLanguage() { return window.__mdTermsModel.termLanguage.apply(null, arguments); }
-    function termPrimaryTerm() { return window.__mdTermsModel.termPrimaryTerm.apply(null, arguments); }
-    function termExamples() { return window.__mdTermsModel.termExamples.apply(null, arguments); }
-    function termLanguageTerms() { return window.__mdTermsModel.termLanguageTerms.apply(null, arguments); }
-    function termLanguageDetail() { return window.__mdTermsModel.termLanguageDetail.apply(null, arguments); }
-    function termEscapeHtml() { return window.__mdTermsModel.termEscapeHtml.apply(null, arguments); }
-    function termPatchPrettyHtml() { return window.__mdTermsModel.termPatchPrettyHtml.apply(null, arguments); }
-    function termMetaToGui() { return window.__mdTermsModel.termMetaToGui.apply(null, arguments); }
-    function termLanguageToGui() { return window.__mdTermsModel.termLanguageToGui.apply(null, arguments); }
-    function termEntryToGui() { return window.__mdTermsModel.termEntryToGui.apply(null, arguments); }
+    function termMetaList() { return newTermsModelApi.termMetaList.apply(null, arguments); }
+    function termMetaName() { return newTermsModelApi.termMetaName.apply(null, arguments); }
+    function termMetaValue() { return newTermsModelApi.termMetaValue.apply(null, arguments); }
+    function termSetMeta() { return newTermsModelApi.termSetMeta.apply(null, arguments); }
+    function termLanguage() { return newTermsModelApi.termLanguage.apply(null, arguments); }
+    function termPrimaryTerm() { return newTermsModelApi.termPrimaryTerm.apply(null, arguments); }
+    function termExamples() { return newTermsModelApi.termExamples.apply(null, arguments); }
+    function termLanguageTerms() { return newTermsModelApi.termLanguageTerms.apply(null, arguments); }
+    function termLanguageDetail() { return newTermsModelApi.termLanguageDetail.apply(null, arguments); }
+    function termEscapeHtml() { return newTermsModelApi.termEscapeHtml.apply(null, arguments); }
+    function termPatchPrettyHtml() { return newTermsModelApi.termPatchPrettyHtml.apply(null, arguments); }
+    function termMetaToGui() { return newTermsModelApi.termMetaToGui.apply(null, arguments); }
+    function termLanguageToGui() { return newTermsModelApi.termLanguageToGui.apply(null, arguments); }
+    function termEntryToGui() { return newTermsModelApi.termEntryToGui.apply(null, arguments); }
     var __termsAdd = null;
     function newTermsAdd() {
       if (!__termsAdd) {
-        __termsAdd = window.__mdTermsAdd.create({
+        __termsAdd = newBridgeModuleApi('terms_add.js', '__mdTermsAdd').create({
           detect: detectEditor, termCore: termCore, termProjectGuid: termProjectGuid,
           fail: termFail, projectGuid: newProjectGuidFromUrl, langCodes: newTermLangCodes,
           language: termLanguage, primaryTerm: termPrimaryTerm, metaValue: termMetaValue,
@@ -538,7 +544,7 @@
     var __segmentInfo = null;
     function newSegmentInfoApi() {
       if (!__segmentInfo) {
-        __segmentInfo = window.__mdSegmentInfo.create({
+        __segmentInfo = newBridgeModuleApi('segment_info.js', '__mdSegmentInfo').create({
           space: newApiNamespace, rowId: newRowIdFor,
           headers: newApiHeaders, fetch: newApiFetch, commentTexts: newCommentTexts,
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
@@ -557,7 +563,7 @@
     var __concordanceApi = null;
     function newConcordanceApi() {
       if (!__concordanceApi) {
-        __concordanceApi = window.__mdConcordance.create({
+        __concordanceApi = newBridgeModuleApi('concordance_api.js', '__mdConcordance').create({
           docBase: newDocApiBase, headers: newApiHeaders, fetch: newApiFetch,
           symbolsTokens: newSymbolsTokens,
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
@@ -572,7 +578,7 @@
     var __tmHits = null;
     function newTmHits() {
       if (!__tmHits) {
-        __tmHits = window.__mdTmHits.create({
+        __tmHits = newBridgeModuleApi('tm_hits.js', '__mdTmHits').create({
           detect: detectEditor, fetchHits: newFetchHitsApi,
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
         });
@@ -581,7 +587,7 @@
     }
     window.__md.api.tmHitsReq = function (rowNo) { return newTmHits().tmHitsReq(rowNo); }; window.__md.api.prefetchHits = function (rowNo) { return newPrefetchHitsApi(rowNo); }; window.__md.api.invalidateHits = function (rowNo) { return newHitsApi().invalidateHits(rowNo); }; window.__md.api.tmHitsPoll = function () { return newTmHits().tmHitsPoll(); };
     // Sanitized task list; CSRF token/raw response stay inside task_list_api.js.
-    window.__md.api.onlineTasksReq = function () { return window.__mdOnlineTasks ? window.__mdOnlineTasks.fetch() : Promise.resolve({ ok: false, error: 'missing-task-list-api' }); };
+    window.__md.api.onlineTasksReq = function () { var tasks = newBridgeModuleApi('task_list_api.js', '__mdOnlineTasks'); return tasks ? tasks.fetch() : Promise.resolve({ ok: false, error: 'missing-task-list-api' }); };
     // 行变化轮询（300ms）：新旧编辑器分别探测
     setInterval(function () {
       // 签出对话框自动处理：上次会话未正常签入/文档被其他会话持有时，
@@ -605,7 +611,7 @@
     window.__md.api.pageMeta = function () { return newPageInfo().pageMeta(); };
     window.__md.ready = true;
     window.__md.push('bridge-ready', { url: location.href, t: Date.now() });
-    try { window.__mdRowStatus.observe(function (ids) { var changed = (ids || []).slice(); for (var i = 0; i < changed.length; i++) { try { newRefreshRowCache(changed[i]); } catch (e) {} } setTimeout(function () { window.__md.push('rows-updated', { source: 'dom-status', rowIds: changed }); }, 260); }); } catch (e) {}
+    try { newRowStatusApi.observe(function (ids) { var changed = (ids || []).slice(); for (var i = 0; i < changed.length; i++) { try { newRefreshRowCache(changed[i]); } catch (e) {} } setTimeout(function () { window.__md.push('rows-updated', { source: 'dom-status', rowIds: changed }); }, 260); }); } catch (e) {}
     log('bridge ready');
 
     // 会话保活：memoQ 服务器会话闲置会过期，而桌面端可能长时间挂后台不碰网络。
@@ -620,4 +626,7 @@
       }, 5 * 60 * 1000);
     }
   });
-})();
+}
+
+startBridge();
+
