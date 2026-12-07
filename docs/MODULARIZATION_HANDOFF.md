@@ -8,7 +8,7 @@
 ## 一、结论先行
 
 - app.js 已完成本轮模块抽取，**已降到 8k 以内**：`7,998` 行（目标 `< 8k` 达成），仍承担 filter run、应用启动等。
-- bridge 已完成 **registry**、37 个非入口模块显式导出和 **build-time bundle**；ESM 源码迁移已开始：`comments.js`、`tag_identity.js`、`symbols.js`、`row_status.js`、`editor_state.js`、`lint.js`、`terms_model.js`、`rows_store.js`、`hits.js`、`api_client.js`、`page_info.js`、`page_api.js`、`tags_api.js`、`tm_hits.js` 已改为 `export` 源，由 `electron/bridge-esm.js` 构建时转经典脚本，其余模块仍为 classic。
+- bridge 已完成 **registry**、37 个非入口模块显式导出和 **build-time bundle**；ESM 源码迁移已开始：`comments.js`、`tag_identity.js`、`symbols.js`、`row_status.js`、`editor_state.js`、`lint.js`、`terms_model.js`、`rows_store.js`、`hits.js`、`api_client.js`、`page_info.js`、`page_api.js`、`tags_api.js`、`tm_hits.js`、`concordance_api.js`、`row_focus.js` 已改为 `export` 源，由 `electron/bridge-esm.js` 构建时转经典脚本，其余模块仍为 classic。
 - P0 写回/确认/权限没有新增语义；相关插入路径已拆分，但必须真机复测。
 - 模块化收尾真机清单已备：`docs/SMOKE.md` E224；未执行前不得标记“已修复”。
 - 正式版仍未发布；`checkpoint/pre-modularization-2026-12-07` 是最近检查点。
@@ -105,6 +105,8 @@
 | local 5b49ae5 | bridge `page_api.js` 改为 ESM 源 |
 | local 613de6e | bridge `tags_api.js` 改为 ESM 源 |
 | local aafe785 | bridge `tm_hits.js` 改为 ESM 源 |
+| local 87f6387 | bridge `concordance_api.js` 改为 ESM 源 |
+| local 7341c8c | bridge `row_focus.js` 改为 ESM 源 |
 
 ## 三、当前文件与事实
 

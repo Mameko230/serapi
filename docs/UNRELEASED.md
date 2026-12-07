@@ -127,9 +127,19 @@
 | 待发版 | refactor | bridge page_api ESM 源 | 5b49ae5 | lead | E303（纯重构，115/115） |
 | 待发版 | refactor | bridge tags_api ESM 源 | 613de6e | lead | E304（纯重构，115/115） |
 | 待发版 | refactor | bridge tm_hits ESM 源 | aafe785 | lead | E305（纯重构，115/115） |
+| 待发版 | refactor | bridge concordance_api ESM 源 | 87f6387 | lead | E306（纯重构，115/115） |
+| 待发版 | refactor | bridge row_focus ESM 源 | 7341c8c | lead | E307（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: bridge concordance_api / row_focus ESM（87f6387 / 7341c8c）
+
+- 改了什么：`bridge/concordance_api.js`、`bridge/row_focus.js` 改为 `export` 源，保留 `window.__mdConcordance` / `window.__mdRowFocus` 兼容。
+- 边界：concordance 搜索与行聚焦行为不变；bridge 仍由构建转经典脚本。
+- 守卫：`test_bridge_bundle.js`、`test_bridge_graph.py`、`syntax-contract.js`、`packaging-contract.js`。
+- 真机：Concordance 插入与行聚焦仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: bridge tags_api / tm_hits ESM（613de6e / aafe785）
 
