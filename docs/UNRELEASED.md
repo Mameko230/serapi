@@ -175,6 +175,7 @@
 | 待发版 | docs | 模块化 P0 检查点归档（待真机 E224） | 待提交 | lead | E336（离线 115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 | 待发版 | docs | PR 范围/最小验证/协作规范 | 待提交 | lead | 无（docs-only） |
+| 待发版 | chore | 清理已废弃启动脚本/探针/未引用 fixture | 待提交 | lead | 无（repo cleanup） |
 
 ## 详细记录
 
@@ -1095,3 +1096,10 @@
 - 改了什么：新增 `docs/PR_COLLABORATION.md`，补充 AGENTS/CONTRIBUTING/AGENT_CHECKLIST、PR 模板和 bug issue 模板：PR-only、Scope lock、A/B/C 分层最小验证、agent 交接、真机数据清理。
 - 影响：仅协作规范；运行时行为不变。
 - 守卫：无（docs-only）。
+
+### chore: 清理已废弃启动脚本/探针/未引用 fixture（待提交）
+
+- 移除根目录 4 个 Windows `.cmd` 启动/诊断脚本；改用 `npm start -- --no-sandbox` 与文档化环境变量。
+- 移除未引用的 `tests/fixtures/memoq/new_editor_structure.json`。
+- 同步更新 `electron/README.md`、`docs/AGENT_CHECKLIST.md`、`docs/i18n.md`、`reset-login.command` 与 `electron/scripts/engine-smoke.ps1` 的说明。
+- 守卫：全量离线测试与 contracts；无运行时语义变更。

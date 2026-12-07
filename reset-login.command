@@ -3,7 +3,7 @@
 #
 # A Chromium profile written by an older Electron major can make memoQ reject
 # login with HTTP 400 ("服务器不可用"). The Windows build has
-# 重置登录环境.cmd; this is the macOS equivalent. The app also self-migrates on
+# Windows equivalent: clear the login state manually under %LOCALAPPDATA%\Serapi. The app also self-migrates on
 # a Chromium major change, so this script is the manual escape hatch.
 #
 # Run:  bash reset-login.command     (or chmod +x reset-login.command once)
