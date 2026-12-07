@@ -38,7 +38,8 @@
         "editor-input.js",
         "editor-actions.js",
         "onboarding-tour.js",
-        "update-center.js"
+        "update-center.js",
+        "assets-core.js"
       ]
     },
     {
@@ -89,6 +90,7 @@
       "editor-actions.js",
       "onboarding-tour.js",
       "update-center.js",
+      "assets-core.js",
       "tag-profile.js",
       "similar-patterns.js",
       "similar.js"
@@ -138,6 +140,7 @@
     ],
     "editor-actions.js": [],
     "onboarding-tour.js": [],
-    "update-center.js": []
+    "update-center.js": [],
+    "assets-core.js": []
   }
 }

@@ -726,7 +726,7 @@ function main() {
   context.__makeHost = () => buildHost(hostStats);
   context.__layout = layout;
 
-  const scripts = ['async-core.js', 'store-core.js', 'tag-core.js', 'row-core.js', 'editor-dom-core.js', 'persistence-core.js', 'cache-core.js', 'error-core.js', 'clipboard-core.js', 'hits-core.js', 'hits-view.js', 'filter-view.js', 'qa-view.js', 'qa-focus.js', 'term-editor.js', 'term-highlight.js', 'similar-view.js', 'settings-view.js', 'confirm-dialog.js', 'editor-insert.js', 'f9-insert.js', 'hit-insert.js', 'editor-input.js', 'editor-actions.js', 'onboarding-tour.js', 'update-center.js', 'autoreplace.js', 'filter-query.js', 'full-filter.js', 'run-lines.js',
+  const scripts = ['async-core.js', 'store-core.js', 'tag-core.js', 'row-core.js', 'editor-dom-core.js', 'persistence-core.js', 'cache-core.js', 'error-core.js', 'clipboard-core.js', 'hits-core.js', 'hits-view.js', 'filter-view.js', 'qa-view.js', 'qa-focus.js', 'term-editor.js', 'term-highlight.js', 'similar-view.js', 'settings-view.js', 'confirm-dialog.js', 'editor-insert.js', 'f9-insert.js', 'hit-insert.js', 'editor-input.js', 'editor-actions.js', 'onboarding-tour.js', 'update-center.js', 'assets-core.js', 'autoreplace.js', 'filter-query.js', 'full-filter.js', 'run-lines.js',
     'tag-profile.js', 'similar-patterns.js', 'similar.js', 'app.js']
     .map((name) => fs.readFileSync(path.join(WORKSPACE, name), 'utf8')).join('\n;\n');
   // 在 app.js 的同一作用域里注入 host stub 与运行时用例。

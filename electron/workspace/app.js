@@ -6099,37 +6099,29 @@ function applySegmentInfo(data) {
 
 const PERSONAL_KEY = "serapi:personal";
 
+let assetsCoreController = null;
+
+function getAssetsCore() {
+  if (assetsCoreController) return assetsCoreController;
+  const factory = window.SerapiAssetsCore;
+  if (!factory || typeof factory.create !== "function") return null;
+  assetsCoreController = factory.create({ storage: localStorage, key: PERSONAL_KEY });
+  return assetsCoreController;
+}
+
 function localPersonalEntries() {
-  try {
-    const data = JSON.parse(localStorage.getItem(PERSONAL_KEY) || "[]");
-    return Array.isArray(data) ? data : [];
-  } catch (_) { return []; }
+  const core = getAssetsCore();
+  return core ? core.entries() : [];
 }
 
 function saveLocalPersonal(entry) {
-  const entries = localPersonalEntries();
-  const term = String(entry.term || "").trim();
-  const translation = String(entry.translation || "").trim();
-  if (!term || !translation) return false;
-  let item = entries.find((x) => String(x.term || "") === term);
-  if (!item) { item = { term, reading: "", translations: [], created: Date.now() }; entries.push(item); }
-  if (entry.reading) item.reading = String(entry.reading).trim();
-  if (entry.tags !== undefined) item.tags = String(entry.tags || "").trim();
-  if (entry.status) item.status = String(entry.status || "验证中");
-  if (entry.example !== undefined) item.example = String(entry.example || "").trim();
-  item.translations = item.translations || [];
-  item.translations.unshift({ text: translation, note: String(entry.note || "").trim() });
-  try { localStorage.setItem(PERSONAL_KEY, JSON.stringify(entries)); return true; } catch (_) { return false; }
+  const core = getAssetsCore();
+  return core ? core.save(entry) : false;
 }
 
 function localPersonalLookup(word) {
-  const needle = String(word || "").trim();
-  if (!needle) return null;
-  const entry = localPersonalEntries().find((item) => String(item.term || "") === needle);
-  if (!entry) return null;
-  const translation = (entry.translations && entry.translations[0]) || null;
-  if (!translation) return null;
-  return { word: entry.term, name: "个人词库（本机）", entry: String(translation.text || "") };
+  const core = getAssetsCore();
+  return core ? core.lookup(word) : null;
 }
 
 let dictTimer = null;
@@ -6989,22 +6981,8 @@ function rememberAssetQuery(word) {
 }
 
 function assetExportPayload() {
-  return {
-    format: "serapi-personal-assets",
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    entries: sanitizeAssetEntries().map((entry) => ({
-      term: String(entry.term || "").trim(),
-      reading: String(entry.reading || "").trim(),
-      tags: String(entry.tags || "").trim(),
-      status: String(entry.status || "验证中").trim() || "验证中",
-      example: String(entry.example || "").trim(),
-      created: Number(entry.created) || Date.now(),
-      translations: (Array.isArray(entry.translations) ? entry.translations : [])
-        .filter((tr) => tr && String(tr.text || "").trim())
-        .map((tr) => ({ text: String(tr.text).trim(), note: String(tr.note || "").trim() })),
-    })).filter((entry) => entry.term && entry.translations.length),
-  };
+  const core = getAssetsCore();
+  return core ? core.exportPayload() : { format: "serapi-personal-assets", version: 1, entries: [] };
 }
 
 function exportAssets() {
@@ -7023,31 +7001,9 @@ function exportAssets() {
 }
 
 function normalizeImportedAssets(raw) {
-  const source = raw && Array.isArray(raw.entries) ? raw.entries : (Array.isArray(raw) ? raw : null);
-  if (!source) throw new Error("文件不是 Serapi 个人资产 JSON");
-  const out = [];
-  const seen = new Set();
-  for (const item of source) {
-    if (!item || typeof item !== "object") continue;
-    const term = String(item.term || "").trim();
-    if (!term || seen.has(term)) continue;
-    const translations = (Array.isArray(item.translations) ? item.translations : [])
-      .filter((tr) => tr && String(tr.text || "").trim())
-      .map((tr) => ({ text: String(tr.text).trim(), note: String(tr.note || "").trim() }));
-    if (!translations.length) continue;
-    seen.add(term);
-    out.push({
-      term,
-      reading: String(item.reading || "").trim(),
-      tags: String(item.tags || "").trim(),
-      status: String(item.status || "验证中").trim() || "验证中",
-      example: String(item.example || "").trim(),
-      created: Number(item.created) || Date.now(),
-      translations,
-    });
-    if (out.length >= 5000) break;
-  }
-  return out;
+  const core = getAssetsCore();
+  if (!core) throw new Error("个人词库模块未加载");
+  return core.normalizeImported(raw);
 }
 
 function showAssetImportFormat(message) {
@@ -7146,7 +7102,8 @@ let selectedAssetIndex = -1;
 let assetEditTerm = null;
 
 function sanitizeAssetEntries() {
-  return localPersonalEntries().filter((e) => e && String(e.term || "").trim());
+  const core = getAssetsCore();
+  return core ? core.sanitize() : [];
 }
 
 function renderAssetsPanel() {
