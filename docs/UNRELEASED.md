@@ -86,8 +86,17 @@
 | 待发版 | refactor | settings 分区导航/事件绑定抽取 | c4ac3ea | lead | E261（纯重构，95/95） |
 | 待发版 | refactor | bridge editor_detect 显式导出 | f053e61 | lead | E262（边界收敛，95/95） |
 | 待发版 | refactor | bridge row_fetch 显式导出 | 41f8864 | lead | E263（边界收敛，95/95） |
+| 待发版 | refactor | bridge legacy_api/page_helpers 显式导出 | a46cbce | lead | E264（边界收敛，95/95） |
 
 ## 详细记录
+
+### refactor: bridge legacy_api/page_helpers 显式导出（a46cbce）
+
+- 改了什么：`legacy_api.js`、`page_helpers.js` 加入 `bridge/module-graph.json` 的 `exports`；`bridge.js` 通过 registry 取 `post` 与页面选择器 API，`PAGE` 在 bridge 启动时从导出模块读取，保留 `window.__md*` fallback。
+- 边界：`legacy_api.post`、页面选择器/`PAGE` 结构不变；新增显式依赖 `bridge.js -> legacy_api.js/page_helpers.js`。
+- 守卫：`tests/test_bridge_bundle.js` 直接 require 两个导出、`tests/test_bridge_graph.py` 校验 exports、`check_arch`。
+- 真机：纯 bridge 加载边界重构，无新增真机项。
+
 
 ### refactor: bridge row_fetch 显式导出（41f8864）
 

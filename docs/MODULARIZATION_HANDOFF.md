@@ -8,7 +8,7 @@
 ## 一、结论先行
 
 - app.js 已完成一轮模块抽取，但**还不是最终模块化**：`11,383` 行，仍承担 filter run、应用启动等。
-- bridge 已完成 **registry** 和 9 个模块的显式导出，但**还不是 ESM/build-time bundle**：38 个脚本中仍有 29 个通过 `window.__md*` 交换。
+- bridge 已完成 **registry** 和 11 个模块的显式导出，但**还不是 ESM/build-time bundle**：38 个脚本中仍有 27 个通过 `window.__md*` 交换。
 - P0 写回/确认/权限没有新增语义；相关插入路径已拆分，但必须真机复测。
 - 正式版仍未发布；`checkpoint/pre-modularization-2026-12-07` 是最近检查点。
 
@@ -63,6 +63,7 @@
 | local 4f4a307 | `row_status.js` 通过 registry `exports` 导出 |
 | local f053e61 | `editor_detect.js` 通过 registry `exports` 导出 |
 | local 41f8864 | `row_fetch.js` 通过 registry `exports` 导出 |
+| local a46cbce | `legacy_api.js`/`page_helpers.js` 通过 registry `exports` 导出 |
 
 ## 三、当前文件与事实
 
@@ -141,6 +142,8 @@ editor_state.js    -> __mdState
 row_status.js      -> __mdRowStatus
 editor_detect.js   -> __mdDetect
 row_fetch.js       -> __mdRowFetch
+legacy_api.js      -> __mdLegacyApi
+page_helpers.js    -> __mdPageHelpers
 ```
 
 其余 29 个仍直接使用 `window.__md*`。
