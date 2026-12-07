@@ -87,8 +87,17 @@
 | 待发版 | refactor | bridge editor_detect 显式导出 | f053e61 | lead | E262（边界收敛，95/95） |
 | 待发版 | refactor | bridge row_fetch 显式导出 | 41f8864 | lead | E263（边界收敛，95/95） |
 | 待发版 | refactor | bridge legacy_api/page_helpers 显式导出 | a46cbce | lead | E264（边界收敛，95/95） |
+| 待发版 | refactor | bridge factory 模块显式导出 | 68fee7d | lead | E265（边界收敛，95/95） |
 
 ## 详细记录
+
+### refactor: bridge factory 模块显式导出（68fee7d）
+
+- 改了什么：`page_info.js`、`capabilities.js`、`page_api.js`、`new_rows.js`、`new_rows_dom.js` 加入 bridge `exports`；`bridge.js` 通过统一 `newBridgeModuleApi(id, globalName)` 经 registry 取工厂，保留全局 fallback。
+- 边界：五个工厂的 `create` 入参/返回不变；新增显式依赖 `bridge.js -> page_info/capabilities/page_api/new_rows/new_rows_dom`。
+- 守卫：`tests/test_bridge_bundle.js` 直接 require 五个导出、`tests/test_bridge_graph.py` 校验 exports、`check_arch`。
+- 真机：纯 bridge 加载边界重构，无新增真机项。
+
 
 ### refactor: bridge legacy_api/page_helpers 显式导出（a46cbce）
 
