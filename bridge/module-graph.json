@@ -140,6 +140,11 @@
     "editor_detect.js": "__mdDetect",
     "row_fetch.js": "__mdRowFetch",
     "legacy_api.js": "__mdLegacyApi",
-    "page_helpers.js": "__mdPageHelpers"
+    "page_helpers.js": "__mdPageHelpers",
+    "page_info.js": "__mdPageInfo",
+    "capabilities.js": "__mdCapabilities",
+    "page_api.js": "__mdPageApi",
+    "new_rows.js": "__mdNewRows",
+    "new_rows_dom.js": "__mdNewRowsDom"
   }
 }

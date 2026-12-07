@@ -37,6 +37,10 @@ assert.strictEqual(typeof legacyApi.post, 'function');
 const pageHelpers = context.window.__serapiBridge.require('page_helpers.js');
 assert.strictEqual(typeof pageHelpers.page, 'function');
 assert.ok(pageHelpers.PAGE);
+for (const id of ['page_info.js', 'capabilities.js', 'page_api.js', 'new_rows.js', 'new_rows_dom.js']) {
+  const api = context.window.__serapiBridge.require(id);
+  assert.strictEqual(typeof api.create, 'function', id);
+}
 assert.strictEqual(typeof rowFetch.fetchRow, 'function');
 assert.strictEqual(typeof detect.detectEditor, 'function');
 assert.strictEqual(typeof detect.fingerprintHash, 'function');

@@ -31,6 +31,7 @@
     // 选择器规则包由 bridge.py 在启动时从 app/page_rules.json 注入。
     // 页面改版时可替换规则包，不必改 bridge.js。
     function newPageHelpersApi() { return (window.__serapiBridge && window.__serapiBridge.require('page_helpers.js')) || window.__mdPageHelpers; }
+    function newBridgeModuleApi(id, globalName) { return (window.__serapiBridge && window.__serapiBridge.require(id)) || window[globalName]; }
     var PAGE = newPageHelpersApi().PAGE;
     function page() { return newPageHelpersApi().page(); }
     function pageGridEl() { return newPageHelpersApi().pageGridEl(); }
@@ -42,7 +43,7 @@
        aria-rowcount 是文档总行数；译文/原文编辑器在 [data-segment-type] 里。 */
     var __newRowsDom = null;
     function newNewRowsDom() {
-      if (!__newRowsDom) __newRowsDom = window.__mdNewRowsDom.create({ page: page });
+      if (!__newRowsDom) __newRowsDom = newBridgeModuleApi('new_rows_dom.js', '__mdNewRowsDom').create({ page: page });
       return __newRowsDom;
     }
     function newRowsTable() { return newNewRowsDom().newRowsTable.apply(null, arguments); }
@@ -137,7 +138,7 @@
     var __newRows = null;
     function newNewRows() {
       if (!__newRows) {
-        __newRows = window.__mdNewRows.create({
+        __newRows = newBridgeModuleApi('new_rows.js', '__mdNewRows').create({
           rowsState: newRowsApiState, rowsList: newRowsApiList, rowsStart: newRowsApiStart,
           filterState: newFilterState, rowElements: newRowElements, rowsTable: newRowsTable,
           rowIndex: newRowIndexOf, rowId: newRowIdOf, segmentText: newSegmentText,
@@ -159,7 +160,7 @@
     var __capabilities = null;
     function newCapabilities() {
       if (!__capabilities) {
-        __capabilities = window.__mdCapabilities.create({
+        __capabilities = newBridgeModuleApi('capabilities.js', '__mdCapabilities').create({
           detect: detectEditor, page: page,
           rowsTable: newRowsTable,
           docBase: newDocApiBase, namespace: newApiNamespace,
@@ -200,7 +201,7 @@
     /* ================= 统一 API ================= */
     var __pageInfo = null;
     function newPageInfo() {
-      if (!__pageInfo) __pageInfo = window.__mdPageInfo.create({ detect: detectEditor, page: page });
+      if (!__pageInfo) __pageInfo = newBridgeModuleApi('page_info.js', '__mdPageInfo').create({ detect: detectEditor, page: page });
       return __pageInfo;
     }
     window.__md.api.ping = function () { return newPageInfo().ping(); };
@@ -229,7 +230,7 @@
     var __pageApi = null;
     function newPageApi() {
       if (!__pageApi) {
-        __pageApi = window.__mdPageApi.create({
+        __pageApi = newBridgeModuleApi('page_api.js', '__mdPageApi').create({
           detect: detectEditor, page: page,
           activeView: newActiveView, anyView: newAnyView,
           editFlags: newEditFlags, pageRules: PAGE,
