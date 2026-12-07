@@ -19,6 +19,7 @@ const termHighlight = fs.readFileSync(path.join(root, 'workspace', 'term-highlig
 const similarView = fs.readFileSync(path.join(root, 'workspace', 'similar-view.js'), 'utf8');
 const editorInsert = fs.readFileSync(path.join(root, 'workspace', 'editor-insert.js'), 'utf8');
 const f9Insert = fs.readFileSync(path.join(root, 'workspace', 'f9-insert.js'), 'utf8');
+const hitInsert = fs.readFileSync(path.join(root, 'workspace', 'hit-insert.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -30,7 +31,7 @@ const main = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
 const preload = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
 
 assert.ok(app.includes('function insertHit('), 'hit insertion wired');
-assert.ok(app.includes('const h = selectHits()[Number(index)]')
+assert.ok(hitInsert.includes('const h = selectHits()[Number(index)]')
   && app.includes('const visible = visibleHits()[Number(e.key) - 1]')
   && app.includes('insertHit(visible ? selectHits().indexOf(visible) : -1)'),
   'double-click and filtered shortcut insertion resolve the same global hit index');
@@ -100,7 +101,7 @@ assert.ok(!html.includes('concordanceExact') && !app.includes('concordanceState.
 assert.ok(app.includes('function selectedTokensFromRoot')
   && app.includes('function mapFragmentTokensToSource')
   && app.includes('function insertTokenFragmentAtTarget')
-  && app.includes('insertTokenFragmentAtTarget(mappedFragment.tokens)')
+  && hitInsert.includes('insertTokenFragmentAtTarget(mappedFragment.tokens)')
   && app.includes('insertTokenFragmentAtTarget(mapped.tokens)')
   && app.includes('data-conc-side="tgt"')
   && app.includes('data-token-index='),
@@ -547,7 +548,7 @@ assert.ok(html.includes('hitOrder') && app.includes('hit_order'), 'TM/TB order i
 assert.ok(html.includes('hitInsertMode') && app.includes('hit_insert_mode')
   && app.includes('function wholeInsertMode') && app.includes('function insertWholeTextAtTarget')
   && app.includes('function insertWholeTokensAtTarget')
-  && app.includes('h.type === "TM" && wholeInsertMode() === "replace"'),
+  && hitInsert.includes('h.type === "TM" && wholeInsertMode() === "replace"'),
   'TB keeps caret/selection insertion while TM owns whole-sentence mode');
 {
   const vm = require('node:vm');

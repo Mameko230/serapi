@@ -5225,61 +5225,25 @@ function stripHitTagMarkers(text) {
   return String(text || "").replace(/\[[^\[\]]{1,48}\]/g, "");
 }
 
-function insertHit(index) {
-  // Hit rows store the global hits index. Keyboard shortcuts use the visible
-  // order and resolve it back to the global index before calling this.
-  const h = selectHits()[Number(index)];
-  if (!h) { toast("没有可插入的命中"); return; }
-  const seg = segments[state.current];
-  if (h.type === "TM" && seg && Array.isArray(h.tgtTokens) && h.tgtTokens.length) {
-    const selected = selectedTokensFromRoot(
-      document.querySelector('#hitDetail [data-hit-side="tgt"]'),
-      h.tgtTokens,
-    );
-    if (selected && selected.length) {
-      const mappedFragment = mapFragmentTokensToSource(seg, selected);
-      if (!insertTokenFragmentAtTarget(mappedFragment.tokens)) {
-        toast("请先点进译文行");
-        return;
-      }
-      toast(mappedFragment.dropped
-        ? `已插入 TM 片段（跳过 ${mappedFragment.dropped} 个原文没有的 Tag）`
-        : "已插入 TM 片段");
-      return;
-    }
-    const stats = hitTagStats(h);
-    if (stats.tags || stats.newlines) {
-      const mapped = mapFragmentTokensToSource(seg, h.tgtTokens);
-      if (!mapped.tokens.length) {
-        toast("该 TM 的 Tag 与当前原文不对应，没有可插入内容");
-        return;
-      }
-      const insertWhole = wholeInsertMode() === "replace";
-      const inserted = insertWhole
-        ? insertWholeTokensAtTarget(mapped.tokens)
-        : insertTokensAtTarget(mapped.tokens);
-      if (!inserted) { toast("请先点进译文行"); return; }
-      toast(mapped.dropped
-        ? `已插入 TM（跳过 ${mapped.dropped} 个原文没有的 Tag）`
-        : `已插入 TM（${stats.tags} 个 Tag${stats.newlines ? `，含 ${stats.newlines} 个换行` : ""}）`);
-      return;
-    }
-  }
-  // Plain TM/TB: keep the old text insertion path (no tags to map).
-  const text = h.type === "TM"
-    ? String(h.tgtPlain || stripHitTagMarkers(h.tgt || "")).trim()
-    : String(h.tgt || "");
-  if (!text) { toast("该命中没有译文"); return; }
-  // TM has a caret/replace preference. TB always inserts at the caret or over
-  // the user's current selection; it must not inherit the TM whole-sentence
-  // setting.
-  const insertWhole = h.type === "TM" && wholeInsertMode() === "replace";
-  const inserted = insertWhole
-    ? insertWholeTextAtTarget(text)
-    : insertTextAtTarget(text);
-  if (!inserted) { toast("请先点进译文行"); return; }
-  toast(`已插入 ${h.type === "TB" ? "术语" : "TM"} 命中`);
-}
+const hitInsert = window.SerapiHitInsert.create({
+  document: window.document,
+  selectHits,
+  getSegments: () => segments,
+  state,
+  toast,
+  selectedTokensFromRoot,
+  mapFragmentTokensToSource,
+  insertTokenFragmentAtTarget,
+  hitTagStats,
+  wholeInsertMode,
+  insertWholeTokensAtTarget,
+  insertTokensAtTarget,
+  insertWholeTextAtTarget,
+  insertTextAtTarget,
+  stripHitTagMarkers,
+});
+
+function insertHit(index) { return hitInsert.insertHit(index); }
 
 function currentLookupWord() {
   const sel = window.getSelection();
