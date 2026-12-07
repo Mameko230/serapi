@@ -3,11 +3,11 @@
 > 更新时间：2026-12-07  
 > `main`：`bdfd739`；工作分支：`refactor/workspace-modules`（基于 main + 8e3c0d8）
 > 对应分支：`refactor/workspace-modules`、`refactor/bridge-modules`  
-> 当前门禁：`check_arch PASS`；离线 `97/97`；Electron contracts `10/10`。
+> 当前门禁：`check_arch PASS`；离线 `98/98`；Electron contracts `10/10`。
 
 ## 一、结论先行
 
-- app.js 已完成一轮模块抽取，但**还不是最终模块化**：`11,222` 行，仍承担 filter run、应用启动等。
+- app.js 已完成一轮模块抽取，但**还不是最终模块化**：`11,076` 行，仍承担 filter run、应用启动等。
 - bridge 已完成 **registry**、37 个非入口模块显式导出和 **build-time bundle**，但**还不是 ESM 源码**：38 个脚本中仍有 0 个非入口模块通过 `window.__md*` 交换。
 - P0 写回/确认/权限没有新增语义；相关插入路径已拆分，但必须真机复测。
 - 正式版仍未发布；`checkpoint/pre-modularization-2026-12-07` 是最近检查点。
@@ -70,6 +70,7 @@
 | local 6a89fc0 | 打包生成预构建 `bridge/bundle.js` 并由 main 注入 |
 | local 6aafc41 | `tag-rules-editor`：规则构建器/建议/保存 |
 | local 5c5976f | 打包仅带预构建 `bridge/bundle.js` |
+| local 8b1f279 | `similar-overlay`：浮动面板几何/拖拽/缩放 |
 
 ## 三、当前文件与事实
 
@@ -122,6 +123,7 @@ window-background.js
 jump-dialog.js
 settings-actions.js
 tag-rules-editor.js
+similar-overlay.js
 tag-profile.js
 similar-patterns.js
 similar.js

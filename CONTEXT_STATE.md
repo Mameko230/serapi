@@ -5,22 +5,22 @@
 
 - 更新时间：2026-12-07
 - 分支：`refactor/workspace-modules`（从 `main` reset）
-- 最近提交：`5c5976f`（bridge 仅打包预构建 bundle）
+- 最近提交：`8b1f279`（similar overlay 抽取）
 - 当前目标：完成 app.js / bridge 的真正模块化；**详细交接见 `docs/MODULARIZATION_HANDOFF.md`**
 - 工作分支：`refactor/workspace-modules`（当前含 8e3c0d8）、`refactor/bridge-modules`（待从最新 main reset）
 
 ## 验证状态
 
 ```text
-python tests/run_all.py --full    97/97 passed
+python tests/run_all.py --full    98/98 passed
 Electron contracts                10/10 passed
 python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 ```
 
 ## 当前架构事实
 
-- workspace 模块图：`electron/workspace/module-graph.json`（43 scripts）；`app.js` 11,222 行。
-- 已抽 workspace 模块：clipboard/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input/editor-actions/onboarding-tour/update-center/assets-core/asset-capture/assets-panel/settings-word-limits/font-settings/window-background/jump-dialog/settings-actions/tag-rules-editor 等，完整列表见 `docs/MODULARIZATION_HANDOFF.md`。
+- workspace 模块图：`electron/workspace/module-graph.json`（44 scripts）；`app.js` 11,076 行。
+- 已抽 workspace 模块：clipboard/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input/editor-actions/onboarding-tour/update-center/assets-core/asset-capture/assets-panel/settings-word-limits/font-settings/window-background/jump-dialog/settings-actions/tag-rules-editor/similar-overlay 等，完整列表见 `docs/MODULARIZATION_HANDOFF.md`。
 - bridge 图：38 scripts；`registry.js` 按真实 requires 启动；`comments.js`/`tag_identity.js`/`symbols.js`/`lint.js`/`terms_model.js`/`editor_state.js`/`row_status.js`/`editor_detect.js`/`row_fetch.js`/`legacy_api.js`/`page_helpers.js`/全部 37 个非入口模块已通过 registry `exports` 导出，仅 `bridge.js` 入口仍用 `window.__md*`；打包产物只带 `bridge/bundle.js`，main 直接注入；ESM 源码尚未迁移。
 - workspace 领域核心：`tag-core`、`async-core`、`row-core`、`editor-dom-core`、`persistence-core`、`cache-core`、`error-core`、`store-core`。
 - 状态：`state`、`segments`、`hits`、hits loading/error/epoch、`qaIssues`、filter 状态由 store 接管；读取已有 selector。

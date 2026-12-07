@@ -93,8 +93,17 @@
 | 待发版 | refactor | bridge 预构建 bundle 注入 | 6a89fc0 | lead | E268（构建边界，96/96） |
 | 待发版 | refactor | Tag rules editor 构建器/建议/保存抽取 | 6aafc41 | lead | E269（纯重构，97/97） |
 | 待发版 | build | 发布包仅带预构建 bridge bundle | 5c5976f | lead | E270（构建边界，97/97） |
+| 待发版 | refactor | similar 浮动面板几何/拖拽/持久化抽取 | 8b1f279 | lead | E271（纯重构，98/98） |
 
 ## 详细记录
+
+### refactor: similar 浮动面板抽取（8b1f279）
+
+- 改了什么：相似句浮动面板的几何恢复/clamp、拖拽、缩放、折叠、Escape 关闭与 `serapi:similarFloat` 持久化移入 `electron/workspace/similar-overlay.js`；`app.js` 保留 `initSimilarOverlay` 薄包装。
+- 边界：面板 DOM id、几何 clamp、交互行为与存储 key 不变；`app.js` 11,222 → 11,076 行，scripts 43 → 44。
+- 守卫：`tests/test_similar_overlay.js`、workspace contract（similar 断言迁到模块）、`test_filter_runtime`、44-script graph。
+- 真机：纯前端浮动面板重构，无新增真机项。
+
 
 ### build: 发布包仅带预构建 bridge bundle（5c5976f）
 
