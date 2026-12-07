@@ -114,9 +114,18 @@
 | 待发版 | refactor | 状态校验/批量刷新抽取 | b30818d | lead | E290（纯重构，115/115） |
 | 待发版 | refactor | 页面元数据/虚拟块加载抽取 | 4d2dddb | lead | E291（纯重构，115/115） |
 | 待发版 | refactor | bridge 首个 ESM 源模块 + 构建转换 | 6ce3781 | lead | E292（纯重构，115/115） |
+| 待发版 | refactor | bridge tag_identity ESM 源 | 79f9c95 | lead | E293（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: bridge tag_identity ESM（79f9c95）
+
+- 改了什么：`bridge/tag_identity.js` 改为 `export function displayOf/sourceTagFor`，保留 `window.__mdTagIdentity` 兼容；新增 `tests/_bridge_source.js` 统一按 ESM 清单加载桥源码。
+- 边界：source-Tag 精确 raw/名称-显示名回退逻辑不变；bridge 仍由构建转经典脚本。
+- 守卫：`test_tag_identity.js`、`test_preview_context.js`、`test_rows_store.js`、`test_newline_write_attrs.js`、`test_bridge_bundle.js`、`test_bridge_graph.py`。
+- 真机：Tag 写回/换行 Tag 仍按 P0/SMOKE E224 复测。
+
 
 ### refactor: bridge ESM 首模块（6ce3781）
 
