@@ -396,3 +396,11 @@
 | 过滤链 | 原生状态过滤、清除守卫、全文回退、全文过滤不变 | `tests/test_filter_native.js`；`tests/test_filter_runtime.js`；`tests/test_full_document_ops.py` | E224 |
 | 首页/连接 | 首页、记住文档、同 origin 自动恢复、登录过期提示不变 | `tests/test_home_view.js`；workspace/host contract | E224 |
 | 设置/资产/浮层 | 设置、资产、Tag 规则、相似句、标点、分栏、跳转行为不变 | `tests/test_settings_actions.js`；`tests/test_assets_panel.js`；`tests/test_similar_overlay.js`；`tests/test_workspace_splitter.js`；workspace contract | E224 |
+
+## 2026-12-07 模块化收尾守卫补充
+
+| 项 | 必须保持的行为 | 离线守卫 | 真机/冒烟 |
+|---|---|---|---|
+| bridge ESM/预构建 | 38/38 源为 ESM；main 只读 bundle；生产只暴露入口 API | `test_bridge_build.js`、`test_bridge_bundle.js`、`test_bridge_graph.py` | E224 |
+| app 模块提取 | app.js < 8k，filter/status/detail/virtual 行为不变 | `test_filter_runtime.js`、`test_filter_run.js`、`test_segment_detail.js`、`test_workspace_preferences.js` | E224 |
+| contract 去静态化 | 源码字符串断言逐步由行为测试替代 | `test_row_status.js`、`test_preview_context.js`、`test_term_duplicate.js` 等 | — |

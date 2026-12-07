@@ -594,3 +594,10 @@ memoQ WebTrans 新版术语 API 的 DELETE 端点返回 HTTP 405；Serapi UI 已
 - 本地成功构建：`electron/dist/Serapi 2.1.7.exe`（portable）与 `electron/dist/Serapi-Setup-2.1.7.exe`（installer）；`verify-clean-package` 通过。
 - 解包版 `win-unpacked/Serapi.exe --no-sandbox` 以隔离数据目录启动：首页显示、连接页不自动弹、设置/连接/返回正常，记住上次文档默认勾选，更新状态“已是最新版本 2.1.7”。
 - 仅验证空配置首页与打包完整性；真实 memoQ cookie 恢复、正式安装包升级和 E150–E154 仍待真机。
+
+## 2026-12-07 模块化收尾检查点（离线，待真机 E224）
+
+- 离线：`check_arch PASS`；`tests/run_all.py --full` 115/115；Electron contracts 10/10。
+- 结构：`app.js` 7,998 行（< 8k）；workspace 64 scripts；bridge 38/38 ESM 源；运行时不再拼接，main 只读预构建 `bundle.js`；生产 bundle 只暴露入口 `window.__md.api`。
+- 待真机：按 `docs/SMOKE.md` E224 执行模块化 P0 回归；未执行前不写“已修复”。
+- 已知仍未销项：E223（复制 Tag 编号偶发不一致 / 短暂显示 mq:rxt）仍需真机复测。

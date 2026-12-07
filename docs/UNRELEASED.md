@@ -157,6 +157,7 @@
 | 待发版 | refactor | 生产 bundle 只暴露入口 API | 7b5c319 | lead | E333（纯重构，115/115） |
 | 待发版 | refactor | workspace-contract 静态断言迁移 | 0bd926d | lead | E334（纯重构，115/115） |
 | 待发版 | refactor | workspace-contract preview/term 去静态化 | 62dee64 | lead | E335（纯重构，115/115） |
+| 待发版 | docs | 模块化 P0 检查点归档（待真机 E224） | 待提交 | lead | E336（离线 115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录

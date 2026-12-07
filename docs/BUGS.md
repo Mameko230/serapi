@@ -592,3 +592,8 @@
 - 本轮离线守卫 112/112、Electron contracts 10/10、`check_arch PASS`。
 - 未发现新增可复现 bug。E223「复制 Tag 编号偶发不一致 / 短暂显示 mq:rxt」仍待模块化完成后真机修复与复测。
 - 模块化后的真机检查清单见 `docs/SMOKE.md` E224；未执行前不得把相关 P0 项标记为「已修复」。
+
+## 2026-12-07 模块化检查点
+
+- 离线守卫 115/115、contracts 10/10、`check_arch PASS`；未发现新增可复现 bug。
+- E223 仍待真机复测；模块化 P0 清单统一按 `docs/SMOKE.md` E224 执行，离线结果见 `docs/SMOKE_RESULTS.md` 同日检查点。
