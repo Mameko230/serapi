@@ -8,7 +8,7 @@
 ## 一、结论先行
 
 - app.js 已完成本轮模块抽取，**已降到 8k 以内**：`7,998` 行（目标 `< 8k` 达成），仍承担 filter run、应用启动等。
-- bridge 已完成 **registry**、37 个非入口模块显式导出和 **build-time bundle**，但**还不是 ESM 源码**：38 个脚本中仍有 0 个非入口模块通过 `window.__md*` 交换。
+- bridge 已完成 **registry**、37 个非入口模块显式导出和 **build-time bundle**；ESM 源码迁移已开始：`comments.js` 已改为 `export` 源，由 `electron/bridge-esm.js` 构建时转经典脚本，其余模块仍为 classic。
 - P0 写回/确认/权限没有新增语义；相关插入路径已拆分，但必须真机复测。
 - 模块化收尾真机清单已备：`docs/SMOKE.md` E224；未执行前不得标记“已修复”。
 - 正式版仍未发布；`checkpoint/pre-modularization-2026-12-07` 是最近检查点。
@@ -91,6 +91,7 @@
 | local 974f884 | `segment-detail`：详情读取/缓存/预取 |
 | local b30818d | `status-sync`：状态校验/批量刷新/可见行同步 |
 | local 4d2dddb | `page-meta`/`virtual-block`：页面元数据、虚拟块加载 |
+| local 6ce3781 | bridge `comments.js` 改为 ESM 源（build-time transform） |
 
 ## 三、当前文件与事实
 

@@ -113,9 +113,18 @@
 | 待发版 | refactor | 段详情读取/缓存/预取抽取 | 974f884 | lead | E289（纯重构，115/115） |
 | 待发版 | refactor | 状态校验/批量刷新抽取 | b30818d | lead | E290（纯重构，115/115） |
 | 待发版 | refactor | 页面元数据/虚拟块加载抽取 | 4d2dddb | lead | E291（纯重构，115/115） |
+| 待发版 | refactor | bridge 首个 ESM 源模块 + 构建转换 | 6ce3781 | lead | E292（纯重构，115/115） |
 | 待发版 | docs | 模块化收尾 P0 回归清单 E224 | 待提交 | lead | E286（待真机，112/112） |
 
 ## 详细记录
+
+### refactor: bridge ESM 首模块（6ce3781）
+
+- 改了什么：`bridge/comments.js` 改为 `export function` 源；新增 `electron/bridge-esm.js`，在构建时剥离模块关键字并拒绝尚未支持的 import/default；`bridge-inject.js` 按 `module-graph.json#esm` 转换。
+- 边界：bridge 仍输出单个经典脚本，`window.__mdComments` / registry 导出和运行时行为不变；打包文件清单加入 `bridge-esm.js`。
+- 守卫：`tests/test_comments.js`、`tests/_page_source.js`、`test_bridge_bundle.js`、`test_bridge_graph.py`、`syntax-contract.js`、`packaging-contract.js`。
+- 真机：bridge 注入/评论范围映射仍按 P0/SMOKE E224 复测；下一步迁移其余纯模块并最终移除 `window.__md*` 查找。
+
 
 ### refactor: status-sync / page-meta / virtual-block 抽取（b30818d / 4d2dddb）
 
