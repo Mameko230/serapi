@@ -64,6 +64,7 @@
 | Error/请求协调 | error 核心；detail/context/hits generation gate；bridge requires 顺序 | `test_error_core.js`、`test_bridge_graph.py`、workspace-contract | E211 |
 | Store/请求协调 | UI/segments store slice；状态写入可订阅 | `test_store_core.js`、`test_async_core.js` | E212 |
 | 旧编辑器退役 | 只识别新版 WebTrans；旧 bridge 模块/测试/fixture 删除 | `test_capabilities.js`、`test_bridge_graph.py`、新版 contracts | E213 |
+| Hits store/CI 契约 | hits loading/error/epoch store-backed；CI 检查合并到 release test | `test_filter_runtime.js`、`test_release_workflow.py` | E214 |
 | F9 光标 | 插入 Tag 后 caret 必须在新 Tag 后 | workspace-contract；fixture 冒烟 | E182 |
 | 更新限流/下载边界 | Atom 优先、API 回退、ETag/304 缓存、镜像只下载、无断点续传 | `electron/tests/workspace-contract.js` + UPDATE_POLICY | E163 |
 

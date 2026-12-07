@@ -40,12 +40,8 @@ let hitDetailExpanded = (() => {
   try { return localStorage.getItem(HIT_DETAIL_EXPANDED_KEY) !== "0"; } catch (_) { return true; }
 })();
 const hitsGate = window.SerapiAsyncCore.createGate();
-let hitsLoading = false;
-let hitsError = "";
-let hitsLoadingKey = '';
 const hitsCache = new Map();
 const hitsRefreshTimers = new Map();
-let hitsEpoch = 0;
 const HITS_CACHE_LIMIT = 24;
 const HITS_CACHE_TTL_MS = 60000;
 const HITS_REVALIDATE_AFTER_MS = 5000;
@@ -1450,6 +1446,10 @@ bindStoreGlobal("qaIssues", "qaIssues", []);
 bindStoreGlobal("filterHits", "filterHits", []);
 bindStoreGlobal("filterMeta", "filterMeta", null);
 bindStoreGlobal("filterIsActive", "filterIsActive", false);
+bindStoreGlobal("hitsLoading", "hitsLoading", false);
+bindStoreGlobal("hitsError", "hitsError", "");
+bindStoreGlobal("hitsLoadingKey", "hitsLoadingKey", "");
+bindStoreGlobal("hitsEpoch", "hitsEpoch", 0);
 const state = workspaceStore.slice("ui", {
   current: 2, currentLine: 3, statusFilter: "all", hitFilter: "all",
   selectedHit: 0, selectedHitKey: "", contextCollapsed: false,

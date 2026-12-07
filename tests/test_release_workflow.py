@@ -57,6 +57,14 @@ def check(text):
             problems.append("ci.yml 仍包含 offline-macos：会一直排队且消耗 runner")
         if "npm test" not in ci:
             problems.append("ci.yml 没有跑 Electron 契约")
+        for marker in ("pull_request:", "workflow_dispatch:", "offline-windows:",
+                       "python tests/run_all.py --full", "npm ci", "contents: read"):
+            if marker not in ci:
+                problems.append("ci.yml 缺少 " + marker)
+        if "windows-latest" not in ci:
+            problems.append("ci.yml 缺少 Windows 离线 job")
+        if "offline-macos:" in ci:
+            problems.append("ci.yml 仍包含 offline-macos，会占用 runner")
     return problems
 
 

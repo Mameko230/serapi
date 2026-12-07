@@ -37,6 +37,7 @@
 | 待发版 | refactor | 抽取 cache/error 核心，hits 接入 generation gate | 待提交 | lead | E211 |
 | 待发版 | refactor | 单一 UI/segments store；detail/context gate | 待提交 | lead | E212 |
 | 待发版 | refactor | 全面退役旧编辑器适配 | 待提交 | lead | E213 |
+| 待发版 | refactor | hits 派生状态入 store；CI 契约合并 | 待提交 | lead | E214 |
 
 ## 详细记录
 
@@ -141,6 +142,12 @@
 - 影响：旧 `Translation.aspx` 不再被识别或适配；页面能力/错误文案只描述新版；bridge 脚本 41→38，少一层旧 DOM/grid 兼容。
 - 守卫：`tests/test_capabilities.js`（仅新版）、`tests/test_bridge_graph.py`（38 模块）、新版 actions/hits/rows/filter/term 测试；旧适配专用测试已删除。
 - 待继续：terms 的 legacy QTermService fallback 仍保留（新版 REST 不可用时的服务层回退，不属于旧编辑器 DOM 适配）；如需彻底删除，需先确认新版术语接口覆盖。
+
+### refactor: hits 派生状态入 store / CI 契约合并（待提交）
+
+- 改了什么：`hitsLoading/hitsError/hitsLoadingKey/hitsEpoch` 由 store-backed global 接管；`test_ci_workflow.py` 的 CI 检查合并进 `test_release_workflow.py`，删除重复测试文件。
+- 影响：TM/TB loading/error/epoch 也是可观察 store 状态；CI/release 门禁不再两处维护同一 YAML 断言。
+- 守卫：`test_filter_runtime.js`、`test_release_workflow.py`；全量 66/66。
 
 ### fix: 慢网确认保持 pending（待提交）
 
