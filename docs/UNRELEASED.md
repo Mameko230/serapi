@@ -89,8 +89,17 @@
 | 待发版 | refactor | bridge legacy_api/page_helpers 显式导出 | a46cbce | lead | E264（边界收敛，95/95） |
 | 待发版 | refactor | bridge factory 模块显式导出 | 68fee7d | lead | E265（边界收敛，95/95） |
 | 待发版 | refactor | bridge row/hit/term factory 显式导出 | 3decd62 | lead | E266（边界收敛，95/95） |
+| 待发版 | refactor | bridge 非入口模块显式导出完成 | 6fd1cf5 | lead | E267（边界收敛，95/95） |
 
 ## 详细记录
+
+### refactor: bridge 非入口模块显式导出完成（6fd1cf5）
+
+- 改了什么：`i18n.js`、`api_client.js`、`hits.js`、`rows_store.js`、`filter_api.js` 加入 bridge `exports`；`hits_api.js`/`rows_runtime.js` 改经 registry 取依赖，保留全局 fallback。
+- 边界：`serapiT`、API client、hits 映射、rows store、filter API 行为不变；bridge 的 37 个非入口模块现在全部有 `exports`，`bridge.js` 仍最后启动。
+- 守卫：`tests/test_bridge_bundle.js` 直接 require 五个导出、`tests/test_bridge_graph.py` 校验导出映射（`serapiT` 例外）、`check_arch`。
+- 真机：纯 bridge 加载边界重构，无新增真机项。
+
 
 ### refactor: bridge row/hit/term factory 显式导出（3decd62）
 
