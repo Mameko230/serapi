@@ -1,5 +1,5 @@
 // Serapi Web Workspace — real Engine rows only; empty state uses welcome.
-let segments = [];
+
 // Server-side row model: full row-number scaffold + blocks loaded near viewport.
 const VIRTUAL_BLOCK_SIZE = 100;
 const SEG_WINDOW_THRESHOLD = 500;
@@ -32,9 +32,7 @@ let qaFocus = null;
 let contextLines = [];
 let previewRows = {};
 let previewContextDoc = "";
-let qaIssues = [];
 let quoteQaIssues = [];
-let hits = [];
 let tmCompareState = null;
 let targetUndoState = null;
 const HIT_DETAIL_EXPANDED_KEY = "serapi:hitDetailExpanded";
@@ -1437,7 +1435,21 @@ async function loadWorkspaceSnapshot() {
   return loadEngineSnapshot();
 }
 
-const workspaceStore = window.SerapiStoreCore.createStore({ segments, ui: {} });
+const workspaceStore = window.SerapiStoreCore.createStore({ ui: {} });
+function bindStoreGlobal(name, key, initial) {
+  workspaceStore.set(key, initial);
+  Object.defineProperty(window, name, {
+    configurable: true,
+    get() { return workspaceStore.get(key); },
+    set(value) { workspaceStore.set(key, value); },
+  });
+}
+bindStoreGlobal("segments", "segments", []);
+bindStoreGlobal("hits", "hits", []);
+bindStoreGlobal("qaIssues", "qaIssues", []);
+bindStoreGlobal("filterHits", "filterHits", []);
+bindStoreGlobal("filterMeta", "filterMeta", null);
+bindStoreGlobal("filterIsActive", "filterIsActive", false);
 const state = workspaceStore.slice("ui", {
   current: 2, currentLine: 3, statusFilter: "all", hitFilter: "all",
   selectedHit: 0, selectedHitKey: "", contextCollapsed: false,
@@ -1445,9 +1457,8 @@ const state = workspaceStore.slice("ui", {
 });
 
 function setSegments(value) {
-  segments = value;
   workspaceStore.set("segments", value);
-  return segments;
+  return value;
 }
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -9725,9 +9736,6 @@ const FILTER_NATIVE_CLEAR_TIMEOUT_MS = 2500;
 const filterRunState = window.SerapiFullFilter ? window.SerapiFullFilter.createRunState() : { seq: 0 };
 let filterStatusIndex = { doc: "", at: 0, total: 0, byNo: new Map(), inFlight: null, inFlightKey: "", gen: 0 };
 let filterTextCorpus = { doc: "", at: 0, total: 0, rows: [], byNo: new Map(), inFlight: null, inFlightKey: "", gen: 0 };
-let filterHits = [];
-let filterMeta = null;
-let filterIsActive = false;
 let filterBusy = false;
 let filterSavedScrollTop = null;
 let filterDebounceTimer = 0;

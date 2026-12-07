@@ -131,9 +131,9 @@
 
 ### refactor: 单一 UI/segments store 与请求 gate（待提交）
 
-- 改了什么：`store-core.js` 提供可观察 store slice；`state` 改为 store 的 `ui` slice，所有原有 `state.current/selectedHit` 访问保持不变；`segments` 的 3 个替换点统一走 `setSegments()` 同步到 store；detail/context 请求接入 generation gate。
-- 影响：UI 状态写入可订阅/测试；segments 不再完全游离于 store；旧 detail/context 响应不能落到新段。
-- 守卫：`tests/test_store_core.js`、`tests/test_async_core.js`、workspace-contract；完整 store 迁移（hits/qa/filter）仍待继续。
+- 改了什么：`store-core.js` 提供可观察 store slice；`state` 改为 store 的 `ui` slice，所有原有 `state.current/selectedHit` 访问保持不变；`segments`、`hits`、`qaIssues`、`filterHits/meta/active` 通过 store-backed global accessor 接管，原有读写代码不改；detail/context 请求接入 generation gate。
+- 影响：UI/段/命中/QA/过滤状态写入可订阅/测试；旧 detail/context 响应不能落到新段。
+- 守卫：`tests/test_store_core.js`、`tests/test_async_core.js`、workspace-contract；`test_filter_runtime` 验证 workspace 真实运行。
 
 ### refactor: 全面退役旧编辑器适配（待提交）
 
