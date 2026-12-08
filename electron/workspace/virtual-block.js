@@ -34,6 +34,15 @@ async function loadVirtualBlockNow(rowNo, background) {
     const top = list ? list.scrollTop : 0;
     const focusIndex = ctx.state.current;
     const focusWasVirtual = !!(ctx.segments[focusIndex] && ctx.segments[focusIndex]._virtual);
+    const pendingPatch = [];
+    if (list) {
+      const blockFirst = blockStart + 1;
+      const blockLast = blockStart + deps.VIRTUAL_BLOCK_SIZE;
+      for (const node of list.querySelectorAll(".seg")) {
+        const no = Number(node.dataset.no) || 0;
+        if (no >= blockFirst && no <= blockLast && ctx.segments[no - 1] && ctx.segments[no - 1]._virtual) pendingPatch.push(no);
+      }
+    }
     deps.mergeVirtualRows(normalized.result.segments || []);
     ctx.virtualLoadedBlocks.add(blockKey);
     ctx.virtualBlockLoadedAt.set(blockKey, Date.now());
@@ -55,20 +64,12 @@ async function loadVirtualBlockNow(rowNo, background) {
         ctx.virtualBlockStale.delete(key);
       }
     }
-    // Hover prefetch often loads blocks outside the visible window. Rebuilding
-    // the whole list then replaces current/hover rows and makes their highlight
-    // flicker. Only repaint when the loaded block intersects rendered rows;
-    // otherwise keep the DOM and let the next scroll/window change render it.
-    let intersectsRendered = !list;
-    if (list) {
-      const blockFirst = blockStart + 1;
-      const blockLast = blockStart + deps.VIRTUAL_BLOCK_SIZE;
-      for (const node of list.querySelectorAll(".seg")) {
-        const no = Number(node.dataset.no) || 0;
-        if (no >= blockFirst && no <= blockLast) { intersectsRendered = true; break; }
+    if (pendingPatch.length) {
+      for (const no of pendingPatch) {
+        const seg = ctx.segments[no - 1];
+        if (seg && !seg._virtual) deps.patchSegmentListRow(seg);
       }
     }
-    if (intersectsRendered) deps.renderSegmentList();
     if (list) list.scrollTop = top;
     // Do not re-render a normal editor during background block loads: it would
     // steal the caret. Resolve only an editor that is currently showing the

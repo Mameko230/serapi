@@ -5,11 +5,20 @@
   function create(deps) {
     const window = deps.window;
     const ctx = deps.ctx;
+const STATUS_CLASS = { confirmed: "confirmed", edited: "edited", reviewer1: "r1", reviewer2: "r2", rejected: "rejected", untranslated: "untranslated", draft: "edited" };
+function patchStatusRow(seg) {
+  if (ctx.filterIsActive) { deps.renderSegmentList(); return; }
+  const row = window.document.querySelector(`#segList .seg[data-no="${Number(seg.no)}"]`);
+  if (!row) return;
+  row.dataset.status = String(seg.status || "");
+  const badge = row.querySelector(".seg-meta .badge");
+  if (badge) { badge.textContent = deps.statusLabel(seg.status); badge.className = "badge " + (STATUS_CLASS[seg.status] || ""); }
+}
 function applyVerifiedStatus(seg, status) {
   if (!seg || !status || seg.status === status) return false;
   seg.status = status;
   deps.noteFilterStatusChange(seg.no, status);
-  deps.renderSegmentList();
+  patchStatusRow(seg);
   const current = ctx.segments[ctx.state.current];
   if (current && String(current.key) === String(seg.key)) {
     deps.$("#targetState").textContent = deps.targetStateText(current);
@@ -115,6 +124,7 @@ function applyEventStatus(seg, status) {
     if (pending) ctx.pendingRowStatus.delete(key);
   seg.status = status;
   deps.noteFilterStatusChange(seg.no, status);
+  patchStatusRow(seg);
   return true;
 }
 
@@ -190,7 +200,6 @@ async function refreshStatusesForRowIds(rowIds) {
       }
     }
     if (changed) {
-      deps.renderSegmentList();
       const current = ctx.segments[ctx.state.current];
       if (current) {
         deps.$("#targetState").textContent = deps.targetStateText(current);
@@ -252,12 +261,12 @@ async function refreshVisibleStatuses() {
       if (seg.status !== status) {
                 seg.status = status;
         deps.noteFilterStatusChange(seg.no, status);
+        patchStatusRow(seg);
         changed = true;
         if (allowDowngrade && deps.statusRank(status) < deps.statusRank("confirmed")) ctx.statusDowngradeAllowed.delete(key);
       }
     }
     if (changed) {
-      deps.renderSegmentList();
       const current = ctx.segments[ctx.state.current];
       if (current) {
         deps.$("#targetState").textContent = deps.targetStateText(current);

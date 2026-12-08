@@ -431,3 +431,5 @@
 | 术语 500 诊断 | endpoint/status/body 日志 + 空响应体区分 | `tests/test_term_add_diagnostics.js` | E252 |
 
 | 自动跳转过渡 | 一次列表重绘、renderSeq 防旧焦点、focusout 恢复 | `tests/test_auto_advance_focus.js` | E253 |
+
+| 稳定高亮/TM | 状态/周期/hover 只 patch 变化行；hits 空闲不写 DOM | `tests/test_stable_redraw.js` | E254 |

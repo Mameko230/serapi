@@ -151,7 +151,8 @@
     function renderHits() {
       const hits = selectHits();
       const list = visibleHits();
-      $("#hitCount").textContent = list.length;
+      const hitCountEl = $("#hitCount");
+      if (hitCountEl && hitCountEl.textContent !== String(list.length)) hitCountEl.textContent = String(list.length);
       const counts = {
         all: hits.length,
         TM: hits.filter((hit) => hit.type === "TM").length,
@@ -161,7 +162,10 @@
       document.querySelectorAll("#hitFilters .mini-filter").forEach((btn) => {
         const type = btn.dataset.type;
         const label = type === "all" ? "全部" : type;
-        btn.innerHTML = `${label}<span class="hit-filter-count">${counts[type] || 0}</span>`;
+        const value = String(counts[type] || 0);
+        if (btn.dataset.count === value) return;
+        btn.dataset.count = value;
+        btn.innerHTML = `${label}<span class="hit-filter-count">${value}</span>`;
       });
       const rows = visibleHitRows();
       if (!list.length && isLoading()) {

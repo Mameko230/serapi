@@ -3,6 +3,12 @@
 记录已修复或待修复的 bug、根因类别和守卫位置。守卫必须能在同一类问题再次出现时失败。
 
 
+## 2026-12-08（加载完成后段列表/TM 重复重绘）
+
+| bug | 根因类别 | 守卫 |
+|---|---|---|
+| 加载完成后段列表高亮仍重绘；鼠标在段列表移动也会触发高亮抖动；TM 面板后台刷新重复写 DOM | 状态刷新走全量 `renderSegmentList`；虚拟行周期性刷新分支每次都全量重绘；hover 预加载 block 也全量重绘；单行 patch 用 `replaceWith` 替换 active 节点；hits 计数/筛选 chip 在签名短路前无条件写 DOM | 状态改为单行 patch；周期分支只 patch 变化行；hover 只 patch 新加载的占位行；patch 改为原地更新保持 active 外层节点；hits 计数仅在变化时写；`tests/test_stable_redraw.js`；SMOKE E254 |
+
 ## 2026-12-08（确认后自动跳转高亮抖动/光标丢失）
 
 | bug | 根因类别 | 守卫 |
