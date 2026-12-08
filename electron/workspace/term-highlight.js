@@ -87,29 +87,50 @@
 
     function rangesIn(root, list, out) {
       if (!root) return;
+      // Terms can cross text-node boundaries: a leading symbol and a Latin
+      // token may be rendered as separate nodes (e.g. "@" + .font-latin).
+      // Flatten text-node offsets, keep a placeholder for Tag pills so a term
+      // can never match across a Tag, then map hits back to DOM ranges.
+      const entries = [];
+      let flat = "";
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-        acceptNode(node) {
-          const parent = node.parentElement;
-          if (parent && parent.closest(".tag-pill")) return NodeFilter.FILTER_REJECT;
-          return node.nodeValue ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
-        },
+        acceptNode(node) { return node.nodeValue ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT; },
       });
-      while (walker.nextNode() && out.length < 300) {
+      while (walker.nextNode()) {
         const node = walker.currentNode;
+        const parent = node.parentElement;
+        if (parent && parent.closest(".tag-pill")) { flat += "\uFFFC"; continue; }
         const text = String(node.nodeValue || "");
-        const lower = text.toLocaleLowerCase();
-        for (const term of list) {
-          const needle = term.toLocaleLowerCase();
-          let from = 0;
-          while (from <= lower.length - needle.length && out.length < 300) {
-            const at = lower.indexOf(needle, from);
-            if (at < 0) break;
+        const start = flat.length;
+        flat += text;
+        entries.push({ node, start, end: flat.length });
+      }
+      if (!entries.length) return;
+      const lowerFlat = flat.toLocaleLowerCase();
+      const entryAt = (offset, isEnd) => {
+        for (const entry of entries) {
+          if (isEnd ? (offset > entry.start && offset <= entry.end)
+            : (offset >= entry.start && offset < entry.end)) return entry;
+        }
+        return null;
+      };
+      for (const term of list) {
+        const needle = String(term || "").toLocaleLowerCase();
+        if (!needle) continue;
+        let from = 0;
+        while (from <= lowerFlat.length - needle.length && out.length < 300) {
+          const at = lowerFlat.indexOf(needle, from);
+          if (at < 0) break;
+          const end = at + needle.length;
+          const startEntry = entryAt(at, false);
+          const endEntry = entryAt(end, true);
+          if (startEntry && endEntry) {
             const range = document.createRange();
-            range.setStart(node, at);
-            range.setEnd(node, at + needle.length);
+            range.setStart(startEntry.node, at - startEntry.start);
+            range.setEnd(endEntry.node, end - endEntry.start);
             out.push(range);
-            from = at + Math.max(1, needle.length);
           }
+          from = at + Math.max(1, needle.length);
         }
       }
     }
