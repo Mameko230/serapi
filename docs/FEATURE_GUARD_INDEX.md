@@ -48,3 +48,5 @@
 | 详情设置/深色 diff/相似句默认 | 13–20px 设置、低饱和 diff、默认 600px、延迟刷新不抢 caret | `tests/test_ui_config.js`、`test_auto_advance_focus.js` | E257 |
 
 | 跨 text node 术语高亮 | 符号 + `.font-latin` 分节点仍能命中 | `tests/test_term_highlight_cross_node.js`、`tests/test_term_highlight.js` | E258 |
+
+| 选段立即发 hits | 不等待 readSegment/normalize 详情 | `tests/test_hits_select_start.js` | E258 |

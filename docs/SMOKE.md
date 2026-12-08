@@ -467,4 +467,5 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 
 1. 原文/译文同为 `@inuwarai_123zxc`，TB 详情可见该术语；不按快捷键插入也应自动高亮。
 2. dev 已验证：第 2 段 source/target 均出现 `@inuwarai_123zxc` 高亮和 `うぬぼれるな！`/`别自以为是了！` 高亮。
-3. TM/TB 3–4s 仍待复现：记录冷启动首次 TM/TB 与切段后 TM/TB 的时间（ms），并记录 bridge/sidecar 阶段；若无法复现，保留日志与脱敏摘要。
+3. TM/TB 无命中 loading：选段立即发起 hits，不再等 readSegment/normalize；dev 复测目标 <500ms。
+4. 仍有 3–4s 场景时记录冷启动首次 TM/TB 与切段后 TM/TB 的时间（ms），并记录 bridge/sidecar 阶段。

@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | 选段立即发起 TM/TB hits，缩短无命中 loading | 待提交 | lead | E258 |
 | 待发版 | fix | 跨 text node 的符号+英文术语高亮 | 待提交 | lead | E258 |
 | 待发版 | fix | 详情字号设置、深色 diff、相似句默认横向、延迟刷新 caret | 待提交 | lead | E257 |
 | 待发版 | docs | 文档账本瘦身与归档（2.3.1 窗口） | 待提交 | lead | 无（文档） |
@@ -30,6 +31,11 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### fix: 选段立即发 hits（待提交）
+
+- 改了什么：`selectSegment` 不再等 `readSegment`/normalize 详情，立即发起 rowId 级 `loadHitsForSegment`；无命中 loading 主要等待由详情延迟降到 hits 请求本身。
+- 守卫：`tests/test_hits_select_start.js`；E258。
 
 ### fix: 跨节点术语高亮（待提交）
 
