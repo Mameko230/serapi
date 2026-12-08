@@ -20,7 +20,7 @@
 | 接 memoQ API | [BRIDGE_CONTRACT.md](BRIDGE_CONTRACT.md)、`tests/fixtures/api/`、[SMOKE.md](SMOKE.md) |
 | 查历史 bug / 已知限制 | [BUGS.md](BUGS.md)、[LIMITATIONS.md](LIMITATIONS.md)、[SMOKE_RESULTS.md](SMOKE_RESULTS.md) |
 | 查某功能守卫 | [FEATURE_GUARD_INDEX.md](FEATURE_GUARD_INDEX.md) |
-| 发 Windows 版 | [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[RELEASE_WINDOWS_PRERELEASE.md](RELEASE_WINDOWS_PRERELEASE.md)、[RELEASE_TEMPLATE.md](RELEASE_TEMPLATE.md) |
+| 发 Windows 版 | [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[RELEASE_WINDOWS_PRERELEASE.md](RELEASE_WINDOWS_PRERELEASE.md)、[RELEASE_EVIDENCE.example.json](RELEASE_EVIDENCE.example.json)、[RELEASE_TEMPLATE.md](RELEASE_TEMPLATE.md) |
 | 待发版变更 | [UNRELEASED.md](UNRELEASED.md) |
 | 更新策略/隐私 | [UPDATE_POLICY.md](UPDATE_POLICY.md)、[UPDATES.md](UPDATES.md) |
 | 跨平台路径/打包 | [ELECTRON_PARITY.md](ELECTRON_PARITY.md)、[SIGNING_SIGNPATH.md](SIGNING_SIGNPATH.md) |
@@ -53,4 +53,4 @@ docs/archive/
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
 - `main`：以 `git log -1` 为准；此前最近为 `46af719`（#77 稳定高亮/TM 面板）
 - 门禁：`check_arch PASS`、`full 124/124`、Electron contracts `11/11`
-- 文档治理：ADR 6 份；数据流向、验证矩阵、文档入口在本次补充
+- 文档治理：ADR 7 份；数据流向、验证矩阵、文档入口在本次补充
