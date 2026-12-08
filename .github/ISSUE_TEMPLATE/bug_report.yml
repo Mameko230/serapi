@@ -34,6 +34,18 @@ body:
     attributes:
       label: P0 impact
       options: [P0-01 write row, P0-02 no fake save, P0-03 no lost translation, P0-04 confirm row, P0-05 status, P0-06 newline Tag, P0-07 permission, P0-08 privacy, P0-09 failure keeps content, No / Not sure]
+  - type: dropdown
+    id: data_flow
+    attributes:
+      label: Data flow
+      description: Does this bug involve project data leaving the machine or new network destinations?
+      options:
+        - No project data involved
+        - Project data stays local
+        - Project data reaches my own memoQ server only
+        - New external destination / unknown
+    validations:
+      required: true
   - type: textarea
     id: steps
     attributes:

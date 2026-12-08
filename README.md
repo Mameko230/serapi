@@ -119,33 +119,57 @@ Serapi is an unofficial third-party tool, not affiliated with, authorized by, or
 
 ## 开发与源码
 
+**Electron 是唯一主线**：Electron 宿主 + `bridge/` 页面桥接 + Python sidecar + workspace 本地 UI。PyQt6 / 1.x 已归档到 `archive/1.x-pyqt` 分支和 `archive-1.x-pyqt-2026-12-01` tag，不再维护。
+
 - 普通用户：直接下载安装包，不需要安装 Python。
-- 开发者与贡献者：先看 [AGENTS.md](AGENTS.md) 与 [docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md)；Electron 端的说明在 [electron/README.md](electron/README.md)。
+- 开发者与贡献者：先看 [docs/README.md](docs/README.md)（文档入口），再按需读 [AGENTS.md](AGENTS.md)、[docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md)、[docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md)、[docs/MODULE_GOVERNANCE.md](docs/MODULE_GOVERNANCE.md)。
 - 项目边界、开发计划和测试说明：[ROADMAP.md](ROADMAP.md)、[CONTRIBUTING.md](CONTRIBUTING.md)、[TESTING.md](TESTING.md)、[docs/SMOKE.md](docs/SMOKE.md)。
 - 待做需求清单：[docs/BACKLOG.md](docs/BACKLOG.md)。
 - 桥接与页面结构：[docs/BRIDGE_CONTRACT.md](docs/BRIDGE_CONTRACT.md)。
 
-## 从源码运行
+## 开发环境
 
-桌面端是 Electron，页面桥接在 `bridge/`，本地能力由一个 Python sidecar 提供（发布包里用 PyInstaller 打包）。
-
-环境要求：Windows 10/11（macOS 也能启动）、Node.js 22 或更高、Python 3.14 或更高。
+要求 Windows 10/11（macOS 也能启动，但本轮不发布 macOS 包）、Node.js 22 或更高、Python 3.14 或更高。
 
 ```powershell
+# 1) Python sidecar 开发环境
+python -m venv .venv314
+.venv314\Scripts\python -m pip install -r requirements.txt
+
+# 2) Electron 依赖与 bridge bundle
 cd electron
-npm install
+npm ci
+npm run build:bridge
+
+# 3) 启动开发版
 npm start
 ```
 
-开发模式直接使用仓库根目录的 Python 环境（`.venv314`），不需要先打包 sidecar；只有做发布包时才需要（先装好 PyInstaller）：
+开发模式默认使用仓库根目录的 `.venv314` 启动 sidecar；如果使用其他 Python，可显式设置：
+
+```powershell
+$env:SERAPI_PYTHON = "C:\path\to\python.exe"
+npm start
+```
+
+只有做发布包时才需要 PyInstaller 和 sidecar 可执行文件：
 
 ```powershell
 npm run build:sidecar
+npm run dist
 ```
 
 配置目录为 `~/.serapi/`（配置、草稿、个人词库、Tag 规则）。首次启动会从旧目录 `~/.memodesk/` 自动迁移 app.json、草稿和个人资产，不覆盖已有新数据。
 
-PyQt6 / 1.x 源码已归档到 `archive/1.x-pyqt` 分支和 `archive-1.x-pyqt-2026-12-01` tag；main 只保留 Electron 主线。
+## 提交前门禁
+
+```powershell
+python scripts/check_arch.py
+python tests/run_all.py --full
+cd electron && npm test
+```
+
+当前基线：`124/124` 离线测试、`11/11` Electron contracts、`check_arch PASS`。PR-only：所有改动开 PR，不直接 push `main`；新功能/修复必须在同一个 PR 更新 `docs/UNRELEASED.md`。
 
 ## 打包隐私
 

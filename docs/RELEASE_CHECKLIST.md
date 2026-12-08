@@ -42,6 +42,29 @@
 - [ ] macOS 当前暂停：不打、不等回执；恢复时另评审
 - [ ] 失败项已修复并重跑
 
+## 3.1 改动类型 → 验证矩阵
+
+| 改动类型 | 离线测试 | contract | 真机 |
+|---|---|---|---|
+| UI 文案/样式 | 模块测试 | workspace contract | 非必须 |
+| 过滤/命中/详情 | 模块测试 | workspace contract | 建议 SMOKE |
+| 写回/确认/状态 | 模块测试 | workspace + bridge contract | 必须 |
+| Tag canonical / newline | 模块测试 | bridge contract | 必须 |
+| 存储迁移 | 模块测试 | persistence contract | 必须 |
+| 更新/自动下载 | 模块测试 | host/net contract | 必须 |
+| 性能优化 | benchmark | 相关 contract | 长文档建议 |
+
+- [ ] 已按矩阵选择本次最小验证，而不是凭记忆
+- [ ] P0 项仍有“待真机”时，没有把它写成“已修复”
+
+## 3.2 数据流向与发布通道
+
+- [ ] 本次 PR/Release notes 已声明数据流向（读取、离开本机、网络目的地、本地写入、日志敏感字段）
+- [ ] 默认无新增遥测、无第三方 API、无自动上传
+- [ ] 如果本轮改了写回/确认/状态/权限/Tag canonical/存储语义但未真机复测：**只能发 Prerelease，不得 latest**
+- [ ] 如果本轮只改 UI/性能/文档且未碰 P0：披露既有待真机项后可发 latest
+- [ ] 发布通道字段 `release_channel: prerelease | latest` 与 `prerelease`/`make_latest` 一致（workflow 改造前按人工核对）
+
 ## 4. 打包
 
 - [ ] `npm run build:sidecar` 成功，sidecar 包内包含 `serapi_shared/qa_rules.json`，无 `app/`/PyQt/Qt DLL
