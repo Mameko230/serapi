@@ -63,6 +63,29 @@ function withTimeout(promise, ms) {
   ]);
 }
 
+async function ensureSelected(no, line) {
+  const targetNo = Number(no);
+  if (!Number.isFinite(targetNo) || targetNo < 1) return false;
+  let targetSeg = getSegments().find((seg) => Number(seg.no) === targetNo);
+  if (!targetSeg || targetSeg._virtual || targetSeg._loading) {
+    if (getVirtualRowsEnabled()) await deps.loadVirtualBlock(targetNo).catch(() => {});
+    else if (!targetSeg) await deps.applySegmentWindow(targetNo - 1, targetNo).catch(() => {});
+    targetSeg = getSegments().find((seg) => Number(seg.no) === targetNo);
+  }
+  if (!targetSeg || targetSeg._virtual || targetSeg._loading) {
+    deps.toast(`TM 对应段 #${targetNo} 暂时无法定位`);
+    return false;
+  }
+  const jumped = jumpSelectTarget(targetNo);
+  if (jumped) {
+    requestAnimationFrame(() => {
+      if (Number(line) > 0) deps.focusTargetLine(Number(line), false);
+      else deps.focusTargetLine(0, true);
+    });
+  }
+  return jumped;
+}
+
 function jumpSelectTarget(target) {
   const idx = getSegments().findIndex((item) => Number(item.no) === Number(target));
   if (idx < 0) return false;
@@ -188,6 +211,7 @@ async function performJumpToSegment() {
       close: closeJumpDialog,
       perform: performJumpToSegment,
       selectTarget: jumpSelectTarget,
+      ensureSelected,
       render: renderJumpPopover,
     };
   }
