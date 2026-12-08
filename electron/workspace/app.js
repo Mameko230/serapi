@@ -17,7 +17,6 @@ const VIRTUAL_BLOCK_TTL_MS = 4000;
 const virtualBlockLoadedAt = new Map();
 const virtualBlockStale = new Set();
 let virtualScrollTimer = 0;
-let virtualHoverTimer = 0;
 let segListUserScrollAt = 0;
 let segProgrammaticScrollUntil = 0;
 let virtualPriorityUntil = 0;
@@ -1468,14 +1467,6 @@ function initSegmentScrollLoader() {
     }
   }, { passive: true });
   list.addEventListener("wheel", () => { segListUserScrollAt = Date.now(); }, { passive: true });
-  list.addEventListener("pointerover", (event) => {
-    if (!virtualRowsEnabled) return;
-    const row = event.target && event.target.closest ? event.target.closest(".seg") : null;
-    const no = row ? Number(row.dataset.no) : 0;
-    if (!no || Date.now() < virtualPriorityUntil) return;
-    clearTimeout(virtualHoverTimer);
-    virtualHoverTimer = setTimeout(() => loadVirtualBlock(no), 70);
-  }, { passive: true });
   list.addEventListener("scroll", () => {
     if (Date.now() > segProgrammaticScrollUntil) segListUserScrollAt = Date.now();
     updateSegReturn();

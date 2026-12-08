@@ -435,6 +435,14 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 
 1. 长文档加载完成并选中一个有 TM 命中的段，等待 6s 让 TM 首批数据落定。
 2. 使用 MutationObserver 观察 10–25s：`#segList`、`#hitList`、`#hitDetail`、`#hitFilters` 不应有 childList 变化；active 节点应保持同一对象。
-3. 鼠标在段列表移动，触发 hover 预加载 block：active 外层节点不应替换，高亮不应闪。
+3. 鼠标在段列表移动：不应触发 block 预加载或列表重绘，active 外层节点应保持。
 4. 确认一段自动跳转后，等待 1.8s 再观察 4s：segList 不应再全量重绘，焦点保持。
 5. 守卫：`node tests/test_stable_redraw.js`。
+
+## E255 鼠标在段列表移动不再重绘（2026-12-08，dev 已验证）
+
+1. 长文档加载完成，选中一段，等待 3–6s 稳定。
+2. 鼠标在可见段列表上连续移动（跨 5–8 行），不点击、不滚动。
+3. 期间 #segList 不应有 childList 变化，.seg.active 节点身份保持。
+4. 点击/滚动时仍能按需加载 block；不得为了稳定而丢失跳转/滚动加载。
+5. 守卫：node tests/test_stable_redraw.js、workspace-contract。
