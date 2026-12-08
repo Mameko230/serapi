@@ -305,7 +305,20 @@ function scheduleLoadedStatusRefresh(delay) {
   }, delay || 350);
 }
 
+    function watchdogDecision(input) {
+      const data = input || {};
+      if (data.userEdited) return "edited";
+      if (data.status && deps.statusRank(data.status) >= deps.statusRank("reviewer2")) return "reviewer2";
+      const expected = String(data.expectedText == null ? "" : data.expectedText)
+        .replace(/\s+/g, " ").trim();
+      const current = String(data.currentText == null ? "" : data.currentText)
+        .replace(/\s+/g, " ").trim();
+      if (expected && current && expected !== current) return "text-changed";
+      return "continue";
+    }
+
     return {
+      watchdogDecision,
       applyVerifiedStatus,
       verifyStatusWithTwoSources,
       scheduleStatusVerification,

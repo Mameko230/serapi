@@ -3886,6 +3886,7 @@ const editorInput = window.SerapiEditorInput.create({
   scheduleHitsRefresh,
   clearQaFocus: () => { qaFocus = null; clearQaFocusHighlight(); },
   deletePendingRowStatus: (key) => pendingRowStatus.delete(String(key)),
+  clearConfirmWatchdog,
   perfAdd,
   perfOn: PERF_ON,
 });
@@ -5821,6 +5822,19 @@ async function runConfirmWatchdog(state) {
       const row = rows.find((item) => Number(item.rowNo) === Number(seg.no));
       if (row) status = String(row.status || "");
     }
+    const liveText = segments[state.current] === seg
+      ? draftLinesFromDom().join(" ")
+      : String(seg.tgt || "");
+    const statusController = getStatusSyncController();
+    const decision = statusController
+      ? statusController.watchdogDecision({
+        status,
+        userEdited: !!seg._userEdited,
+        expectedText: state.expectedText,
+        currentText: liveText,
+      })
+      : "continue";
+    if (decision !== "continue") { clearConfirmWatchdog(key); return; }
     if (statusRank(status) >= statusRank("confirmed")) {
       // Native autosave can arrive after the confirm response. Observe a few
       // short windows; if a later read regresses, confirm again.

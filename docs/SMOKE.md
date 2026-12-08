@@ -398,3 +398,11 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 3. 应加载目标 block、选中真实段并聚焦；不得选中空白虚拟占位行。
 4. 目标段真不存在/加载失败时应提示“暂时无法定位”，不能静默。
 5. 守卫：`node tests/test_tm_jump_virtual.js`。
+
+## E250 R2 确认行编辑写回（2026-12-08，待真机）
+
+1. 打开一个已 R2 确认的段，在译文加入“了”并保存/确认。
+2. 等待超过 3s watchdog 窗口，再触发状态刷新/切段回来。
+3. 译文必须保留“了”，memoQ 网页与工作区一致；不得被重新确认旧内容。
+4. 普通 confirmed 行仍允许 watchdog 收敛 late autosave；R2 行不得自动补 confirm。
+5. 守卫：`node tests/test_status_watchdog.js`；记录保存/确认方式与结果。

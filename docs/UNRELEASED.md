@@ -12,11 +12,19 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | 修复 R2 确认行编辑后被 watchdog 重新确认旧内容 | 待提交 | lead | E250 待真机 |
 | 待发版 | fix | 修复虚拟行长文档 TM 同文件跳转选中空白占位行 | 待提交 | lead | E249 |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### fix: R2 确认行 watchdog（待提交）
+
+- 根因：watchdog 未比较 `expectedText`，R2 行也会被自动补 confirm；旧 autosave/快照可能让确认落到旧内容。
+- 改了什么：input 取消 watchdog；R2 不自动补确认；当前 target 与 expectedText 不一致立即停止，保留草稿。
+- 决策：`docs/adr/0006-r2-confirm-watchdog.md`。
+- 守卫：`tests/test_status_watchdog.js`；SMOKE E250。
 
 ### fix: TM 同文件跳转（待提交）
 

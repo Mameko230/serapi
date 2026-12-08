@@ -422,3 +422,6 @@
 | 工作区自动打开延迟 | in-flight 刷新不丢失；home poll 750ms；document-opened 60ms | `tests/test_engine_refresh_timing.js` | E248 |
 
 | TM 同文件跳转 | 虚拟占位行先加载 block，再选中真实段 | `tests/test_tm_jump_virtual.js` | E249 |
+
+| R2 watchdog | R2/编辑/expectedText 不重确认旧内容 | `tests/test_status_watchdog.js`、ADR-0006 | E250 |
+
