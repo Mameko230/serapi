@@ -4813,6 +4813,16 @@ function scheduleHitsAutoRefresh(seg, index, cacheKey) {
   }, HITS_AUTO_REFRESH_MS);
 }
 
+function promiseWithTimeout(promise, ms, label) {
+  let timer = 0;
+  return Promise.race([
+    Promise.resolve(promise),
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve({ ok: false, error: label || "timeout" }), Math.max(500, Number(ms) || 5000));
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
 async function loadHitsForSegment(seg, index, options) {
   if (workspaceSource !== "engine-listRows") return;
   const host = window.serapiHost;
@@ -4857,17 +4867,21 @@ async function loadHitsForSegment(seg, index, options) {
     // the pre-mutation entries from its 60s cache.
     if (hitsBridgeDirty) {
       try {
-        await host.invokeEngineApi("invalidateHits", []);
-        hitsBridgeDirty = false;
-      } catch (_) {}
+        await promiseWithTimeout(host.invokeEngineApi("invalidateHits", []), 2000, "invalidate-timeout");
+      } catch (_) {} finally { hitsBridgeDirty = false; }
     }
     if (invalidate || force || !background) {
-      try { await host.invokeEngineApi("invalidateHits", [seg.no]); } catch (_) {}
+      // Fire-and-forget: IPC order still invalidates before the request. A
+      // busy/navigating Engine page must not keep hitsLoading true forever.
+      try {
+        const pending = host.invokeEngineApi("invalidateHits", [seg.no]);
+        if (pending && pending.catch) pending.catch(() => {});
+      } catch (_) {}
     }
     // Hits are fetched by rowId; never activate the Engine row just to read
     // TM/TB. Activation can flash the host and rewrite row status in memoQ.
     const startedAt = PERF_ON ? performance.now() : 0;
-    const started = await host.invokeEngineApi("tmHitsReq", [seg.no]);
+    const started = await promiseWithTimeout(host.invokeEngineApi("tmHitsReq", [seg.no]), 4000, "tmHitsReq-timeout");
     if (!started || !started.ok) throw new Error("记忆与术语请求失败");
     let raw = null;
     // memoQ can take several seconds on a cold row / long document. The old
@@ -4875,12 +4889,12 @@ async function loadHitsForSegment(seg, index, options) {
     // did return results later. Poll up to 6s, then retry the request once.
     for (let round = 0; round < 2 && !raw; round += 1) {
       if (round) {
-        const retried = await host.invokeEngineApi("tmHitsReq", [seg.no]);
+        const retried = await promiseWithTimeout(host.invokeEngineApi("tmHitsReq", [seg.no]), 4000, "tmHitsReq-timeout");
         if (!retried || !retried.ok) return;
       }
       for (let attempt = 0; attempt < 24; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, attempt < 3 ? 80 : 180));
-        const polled = await host.invokeEngineApi("tmHitsPoll", []);
+        const polled = await promiseWithTimeout(host.invokeEngineApi("tmHitsPoll", []), 1500, "tmHitsPoll-timeout");
         if (!polled || !polled.ok || !polled.value) continue;
         const candidate = polled.value;
         const status = typeof candidate === "string" ? (() => { try { return JSON.parse(candidate).status; } catch (_) { return ""; } })() : candidate.status;
@@ -4891,7 +4905,7 @@ async function loadHitsForSegment(seg, index, options) {
     if (PERF_ON) perfAdd("hitsRequest", performance.now() - startedAt, { background: background ? 1 : 0 });
     if (!raw) throw new Error("记忆与术语读取超时");
     const normalizeAt = PERF_ON ? performance.now() : 0;
-    const normalized = await host.sidecar.call("workspace.normalize_hits", { raw });
+    const normalized = await promiseWithTimeout(host.sidecar.call("workspace.normalize_hits", { raw }), 5000, "normalize-hits-timeout");
     if (PERF_ON) perfAdd("hitsNormalize", performance.now() - normalizeAt, { background: background ? 1 : 0 });
     if (!normalized || !normalized.ok || !normalized.result || !normalized.result.ok) {
       throw new Error("记忆与术语格式无效");

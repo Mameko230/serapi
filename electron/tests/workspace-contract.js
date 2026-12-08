@@ -436,7 +436,7 @@ assert.ok(app.includes('afterTermMutation.timer') && termEditor.includes('termBa
   && !termEditor.includes('(fallback && fallback.meta)') && css.includes('font: 8px/1.35 var(--font-ui)'),
   'term edit shows the TB name and mutation refresh survives workspace snapshot replacement');
 assert.ok(allow.methods.includes('invalidateHits') && app.includes('hitsBridgeDirty')
-  && app.includes('await host.invokeEngineApi("invalidateHits", [])'),
+  && app.includes('promiseWithTimeout(host.invokeEngineApi("invalidateHits", [])'),
   'term mutations clear the bridge raw-hit cache before any row can be reused');
 assert.ok(app.includes('function jumpSelectTarget') && app.includes('jumpSelectTarget(target)'),
   'jump uses one selection path and does not rely on stale virtual-row state');
