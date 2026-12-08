@@ -1,9 +1,10 @@
-# 待做需求清单（2.0.4 之后）
+# 待做需求清单（2.3.1 之后）
 
 > 只保留当前 Electron 主线仍需处理的需求。1.x/PyQt 时代的旧需求池已归档到 [archive/1.x-pyqt/BACKLOG_1.x.md](archive/1.x-pyqt/BACKLOG_1.x.md)。
 >
 > 状态约定：`待确认` / `方案中` / `开发中` / `待真机` / `已完成`。
 > 每个实现项落地前先给方案或预览，经用户确认后再改代码。
+> 2026-12-08 补充：P1-1 供应链、P1-2 真机矩阵、P1-3 性能基准、P2-1 文档归档、P2-2 module owner 已登记为 15–19。
 
 ## P0：输入与发布门禁
 
@@ -94,6 +95,42 @@
 - 交互：导入前预览原文/译文/备注；同 source 多行合并为多条 translations；资产列表补译文小字，详情显示释义数。
 - 守卫：解析/合并单测 + 导入预览 contract + SMOKE E169；不得使用真实项目数据。
 
+### 15. 供应链治理：pin + lock + grouped updates
+
+- 状态：`待方案`
+- 现状：Electron 本体已精确钉死，但 `electron-builder`、`ws` 仍有 caret 范围；依赖升级主要靠记忆。
+- 目标：
+  - `electron-builder`、`ws` 改为精确版本并保留 `package-lock.json`；
+  - Dependabot/Renovate 分组：electron-builder 单独 PR、ws 单独 PR、普通 dev patch/minor 一组；
+  - CI 增加 `npm audit --omit=dev` 或 runtime dependency 漏洞检查；
+  - GitHub Actions 尽量 pin 到 commit SHA。
+- 验收：runtime dependency 精确 pin；依赖 PR 必跑 CI；升级失败可回滚 lockfile；不靠关闭依赖机器人解决噪音。
+- 非范围：不做自动合并依赖升级。
+
+### 16. 真机验证矩阵执行
+
+- 状态：`矩阵已进 release checklist，待持续执行`
+- 现状：`docs/RELEASE_CHECKLIST.md` 3.1 已加入“改动类型 → 离线测试/contract/真机”矩阵；P0 项仍需真实 memoQ 回执。
+- 目标：每次 PR/发版按矩阵选择最小验证，不再靠记忆；P0 项不得长期停留在 🧪 而无回执。
+- 验收：
+  - 每个改动类型都有明确最小验证；
+  - release checklist 引用矩阵；
+  - P0 待真机项和 `docs/P0_GUARD_INDEX.md` 状态一致；
+  - 未跑真机的 P0 只能写“待真机”，不得写“已修复”。
+
+### 17. 性能基准门槛
+
+- 状态：`待方案 / 待脚本化`
+- 目标：把已有性能优化固化成可复现脚本：
+  - 100 / 500 / 1000 / 2500 段加载；
+  - 滚动 30 秒帧率；
+  - 选段延迟；
+  - Ctrl+Enter 写回延迟；
+  - TM/TB 命中刷新延迟；
+  - 启动到工作区可用时间。
+- 建议门槛：2500 段滚动不白屏；常规选段 <100ms；正常网络 Ctrl+Enter <300ms；自动进入工作区按 SMOKE 记录 3 次。
+- 验收：脚本可复现；结果写入性能记录；重大性能 PR 附前后对比；基准不牺牲 P0 写回正确性。
+
 ## P2：macOS 与发布信任
 
 ### 8. macOS 签名 / 公证
@@ -108,6 +145,26 @@
 - 状态：`已完成归档 / 持续维护`
 - 本次已将 1.x/PyQt 交接、路线、限制、需求归档到 `docs/archive/1.x-pyqt/`；
 - 后续：README/ROADMAP/HANDOFF 保持 2.0.3 主线信息；文档和截图只用假数据。
+
+### 18. 文档账本瘦身与归档
+
+- 状态：`策略已定，待分批迁移`
+- 现状：`BUGS.md`、`SMOKE_RESULTS.md`、`FEATURE_GUARD_INDEX.md` 持续变大；`docs/README.md` 已写入入口和归档策略。
+- 目标：
+  - `CHANGELOG.md` 只保留正式 release 摘要；
+  - 历史 bug 移入 `docs/archive/bugs/`，当前未闭环留在主文件；
+  - `FEATURE_GUARD_INDEX` 按 P0/P1/P2 拆分；
+  - `SMOKE_RESULTS.md` 只保留最近两个版本 + 当前待办；
+  - 每个文档顶部明确“这个文件回答什么问题”。
+- 验收：入口文档指向新的 Source-of-truth；历史内容只移动不删除；迁移分批，不一次性重写全部账本。
+
+### 19. 下一批 module owner
+
+- 状态：`待方案`
+- 候选：`editor-actions`、`filter-view`、`qa-view`、`term-editor`、`assets-core`、`document-switch`。
+- 原则：先覆盖“状态多、跨模块多、容易写回错”的模块；不为 64 个模块一次性造形式主义 owner 表。
+- 每个新 owner 必须补：files、public、state、deps、tests、SMOKE、P0；没有 owner 的模块不得合入新功能。
+- 验收：`docs/module-owners.json` 与 `docs/MODULE_OWNERSHIP.md` 同步；`tests/test_module_contract.py` 通过。
 
 ## 已完成但保留回归
 

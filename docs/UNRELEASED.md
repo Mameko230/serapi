@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | docs | 将 P1-1~P2-2 治理项登记到 BACKLOG | 待提交 | lead | 无（文档） |
 | 待发版 | fix | 鼠标在段列表移动不再触发 block 加载/重绘 | 待提交 | lead | E255 |
 | 待发版 | chore | 发布通道改为 evidence 驱动，P0 未真机不得 latest | 待提交 | lead | release_channel 测试 |
 | 待发版 | docs | 补文档入口、开发门禁、数据流向与发布验证矩阵 | 待提交 | lead | 无（文档） |
@@ -25,6 +26,11 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### docs: BACKLOG 补 P1/P2 治理项（待提交）
+
+- 改了什么：`docs/BACKLOG.md` 新增 15 供应链 pin/lock、16 真机验证矩阵、17 性能基准、18 文档账本归档、19 下一批 module owner。
+- 影响：只登记待做，不改代码/流程。
 
 ### fix: 段列表 hover 稳定（待提交）
 
