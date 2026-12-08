@@ -422,3 +422,11 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 3. 对比 memoQ 网页版手动添加同一术语的 Network 请求：URL、Content-Type、表单字段、语言代码。
 4. 确认是否仅某个术语库/只读库复现；在可写库成功添加一个测试术语。
 5. 守卫：`node tests/test_term_add_diagnostics.js`。
+
+## E253 确认后自动进入下一段高亮/光标（2026-12-08，dev 已验证，待真机）
+
+1. 长文档虚拟行中确认一段，自动跳到下一段。
+2. 旧段高亮只应切换一次；不应出现 60ms 后回跳/多次滚动。
+3. 自动跳转后编辑框 target 光标应保留；继续输入不应需要重新点击。
+4. 连续确认 5 段重复检查；记录渲染/滚动次数与光标状态。
+5. 守卫：`node tests/test_auto_advance_focus.js`。
