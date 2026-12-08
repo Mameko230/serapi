@@ -1,7 +1,10 @@
-# Serapi Electron host (migration branch)
+# Serapi Electron host
 
-This is the Electron migration skeleton. It is **not** the shipping app yet.
-The PyQt application on `main` is untouched.
+This is the shipping Serapi mainline: Electron host + `bridge/` page bridge +
+Python sidecar + local workspace UI. The PyQt 1.x app is archived under
+`archive/1.x-pyqt` and is no longer the shipping app.
+
+Start with the repository entry map: [`docs/README.md`](../docs/README.md).
 
 ## Layout
 
@@ -19,8 +22,21 @@ electron/
 
 ```bash
 cd electron
-npm install
+npm ci
+npm run build:bridge
 npm start
+```
+
+Sidecar development uses the repository `.venv314` Python. Override it with
+`SERAPI_PYTHON`; set `SERAPI_REMOTE_DEBUG=<port>` to expose the CDP endpoint
+for real-machine diagnostics.
+
+Gates before a PR:
+
+```bash
+python scripts/check_arch.py
+python tests/run_all.py --full
+cd electron && npm test
 ```
 
 On the current development machine, Chromium's profile under roaming

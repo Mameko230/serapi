@@ -1,6 +1,6 @@
 # AGENTS.md
 
-所有 agent 必须遵守 `ARCHITECTURE.md`、`CONTEXT_STATE.md`、[docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md)、[docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md) 和 [docs/MODULE_GOVERNANCE.md](docs/MODULE_GOVERNANCE.md)。
+所有 agent 必须遵守 `ARCHITECTURE.md`、`CONTEXT_STATE.md`、[docs/README.md](docs/README.md)、[docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md)、[docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md) 和 [docs/MODULE_GOVERNANCE.md](docs/MODULE_GOVERNANCE.md)。
 
 ## 任务开始
 
@@ -10,6 +10,7 @@
 ARCHITECTURE.md
 CONTEXT_STATE.md
 AGENTS.md
+docs/README.md（文档入口，按任务跳转）
 docs/MODULE_GOVERNANCE.md
 docs/PR_COLLABORATION.md
 docs/adr/README.md + 相关 ADR
@@ -58,6 +59,19 @@ docs/P0_GUARD_INDEX.md
 ```
 
 没有真机结果时只能写“已实现，待真机验证”，不得写“已修复”。P0 语义见 `ARCHITECTURE.md` 第 3 节。
+
+## 数据流向
+
+每个新功能/修复必须在 PR 中声明数据流向：
+
+- 是否读取项目正文、注释、账号、URL、GUID；
+- 数据是否离开本机受控环境；
+- 是否有新的网络目的地；
+- 是否写入本地文件 / localStorage / profile；
+- 日志是否可能包含正文或敏感字段；
+- 默认禁止新增遥测、第三方 API、自动上传。
+
+如果数据离开本机，按 **C 类**处理，先写 ADR。PR 模板中的“数据流向”必须填写，不能留空。
 
 ## 修改边界
 

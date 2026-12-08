@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | docs | 补文档入口、开发门禁、数据流向与发布验证矩阵 | 待提交 | lead | 无（文档） |
 | 待发版 | fix | 加载完成后段列表/ TM 面板不再重复重绘 | 待提交 | lead | E254 |
 | 待发版 | fix | 修复确认后自动跳转的高亮抖动与光标丢失 | 待提交 | lead | E253 |
 | 待发版 | fix | 术语添加 500 增加 endpoint/status/body 诊断 | `#72` | lead | E252 待真机日志 |
@@ -22,6 +23,12 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### docs: 入口文档与治理字段（待提交）
+
+- 改了什么：README 开发环境/门禁/构建；`electron/README.md` 去 PyQt 主线表述；新增 `docs/README.md`；更新 `CONTEXT_STATE.md`；AGENTS/PR/issue 模板补数据流向；release checklist 补验证矩阵与 latest 门槛说明。
+- 影响：文档-only，不改运行代码；入口文档与 2.3.1 Electron 主线一致。
+- 守卫：check_arch + full + contracts；无 SMOKE。
 
 ### fix: 稳定高亮/TM 空闲重绘（待提交）
 

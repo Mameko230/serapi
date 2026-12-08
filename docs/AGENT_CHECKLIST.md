@@ -14,7 +14,7 @@
 - [ ] 只读固定简报：交接文档 + `docs/UNRELEASED.md` + `docs/LIMITATIONS.md` + `docs/SMOKE.md` + `docs/BUGS.md`，按需展开，不全仓重读
 - [ ] 任务分类：A / B / C（C 类先写 ADR，等批准）
 - [ ] 先确定 owner module / Source-of-truth module；功能不默认写进 `app.js`
-- [ ] `HANDOFF.md` 当前为 2.2.1 主线，按索引取节；1.x/PyQt 历史在 `docs/archive/1.x-pyqt/`；代码在 `archive/1.x-pyqt` 分支/tag，不要从旧代码继续开发
+- [ ] 当前主线是 Electron 2.3.1；先读 `docs/README.md` 入口，不整篇加载 `HANDOFF.md`；1.x/PyQt 历史在 `docs/archive/1.x-pyqt/`，代码在 `archive/1.x-pyqt` 分支/tag，不要从旧代码继续开发
 - [ ] 接收任务时只要三样：最小复现步骤、期望行为、实际行为（+相关日志片段，不要整份日志）
 - [ ] 读 [docs/PR_COLLABORATION.md](PR_COLLABORATION.md) 和 [docs/MODULE_GOVERNANCE.md](MODULE_GOVERNANCE.md)：PR-only、模块 owner、Scope lock、最小验证
 
