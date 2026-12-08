@@ -4866,6 +4866,7 @@ async function loadHitsForSegment(seg, index, options) {
     }
     // Hits are fetched by rowId; never activate the Engine row just to read
     // TM/TB. Activation can flash the host and rewrite row status in memoQ.
+    const startedAt = PERF_ON ? performance.now() : 0;
     const started = await host.invokeEngineApi("tmHitsReq", [seg.no]);
     if (!started || !started.ok) throw new Error("记忆与术语请求失败");
     let raw = null;
@@ -4887,8 +4888,11 @@ async function loadHitsForSegment(seg, index, options) {
         if (status === "error" || status === "failed") throw new Error("记忆与术语读取失败");
       }
     }
+    if (PERF_ON) perfAdd("hitsRequest", performance.now() - startedAt, { background: background ? 1 : 0 });
     if (!raw) throw new Error("记忆与术语读取超时");
+    const normalizeAt = PERF_ON ? performance.now() : 0;
     const normalized = await host.sidecar.call("workspace.normalize_hits", { raw });
+    if (PERF_ON) perfAdd("hitsNormalize", performance.now() - normalizeAt, { background: background ? 1 : 0 });
     if (!normalized || !normalized.ok || !normalized.result || !normalized.result.ok) {
       throw new Error("记忆与术语格式无效");
     }
@@ -4923,6 +4927,7 @@ async function loadHitsForSegment(seg, index, options) {
     hitsLoading = false;
     if (!background && segments[index] === seg && state.current === index) renderHits();
   } finally {
+    if (PERF_ON) perfAdd("hitsTotal", performance.now() - __hitsT0, { background: background ? 1 : 0 });
     if (hitsLoadingKey === cacheKey) hitsLoadingKey = "";
     if (hitsGate.isCurrent("hits", generation)) {
       hitsLoading = false;
@@ -6390,6 +6395,10 @@ function selectSegment(no, source) {
   clearTimeout(hitsAutoRefreshTimer);
   hits = [];
   hitsLoading = true;
+  // A previously invalidated/abandoned request can leave its key behind. If
+  // the next selection has the same cache key, loadHitsForSegment would return
+  // early and the pane would stay on the loading skeleton forever.
+  hitsLoadingKey = "";
   state.selectedHit = 0;
   state.selectedHitKey = "";
   resetHitsRenderSignature();

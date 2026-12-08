@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | 冷启动/切段 TM/TB 永久 loading（残留 key/Engine API 超时） | 待提交 | lead | E260 |
 | 待发版 | fix | 切段/自动跳段 TM/TB 重复刷新与高亮抖动 | 待提交 | lead | E259 |
 | 待发版 | fix | 选段立即发起 TM/TB hits，缩短无命中 loading | 待提交 | lead | E258 |
 | 待发版 | fix | 跨 text node 的符号+英文术语高亮 | 待提交 | lead | E258 |
@@ -32,6 +33,11 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### fix: hit loading 退不出（待提交）
+
+- 改了什么：选段清空残留 `hitsLoadingKey`；Engine API 增加 5s/12s 超时，导航或忙页不再让 TM/TB 永久 loading；hits 增加 request/normalize/total 性能 bucket（仅数值）。
+- 守卫：`tests/test_hits_select_start.js`；E260。
 
 ### fix: 切段刷新/高亮抖动（待提交）
 

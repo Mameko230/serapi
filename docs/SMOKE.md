@@ -475,3 +475,9 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 1. 选择段、确认自动跳段时，TM/TB 栏只出现一次 loading→内容，不应重复刷新。
 2. 编辑区 term highlight 不应因 detail 失败/ambient 重绘而清空再闪。
 3. 守卫：`tests/test_hits_select_start.js`；dev MutationObserver 记录 hits/code/detail 变更。
+
+## E260 冷启动/切段 TM/TB 永久 loading（2026-12-08，dev 已恢复）
+
+1. 冷启动第一段、频繁切段（含第 5 段）时，hitsLoading 必须最终结束；不得永久停在“正在读取记忆与术语”。
+2. 守卫：`tests/test_hits_select_start.js`；Engine API 超时 `engine-api-timeout`；dev 复测 no1/no2/no5 分别约 56/912/472ms。
+3. 若仍永久 loading，记录当前段号、`hitsLoadingKey`、`lastEngineEvent`（不含原文）。

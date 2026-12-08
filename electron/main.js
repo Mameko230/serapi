@@ -1741,11 +1741,24 @@ async function invokeEngineApi(name, args) {
     try { return { ok: true, value: await fn(...${JSON.stringify(argv)}) }; }
     catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   })()`;
+  let timeoutId = 0;
   try {
-    const result = await engine.webContents.executeJavaScript(expr, true);
+    // A renderer navigation or a busy Engine page can leave executeJavaScript
+    // pending forever. The workspace would then show "reading TM/TB" with no
+    // timeout. Bound the bridge call; callers already treat {ok:false} as an
+    // error and can retry on the next selection.
+    const hitMethod = name === 'tmHitsReq' || name === 'tmHitsPoll' || name === 'invalidateHits';
+    const result = await Promise.race([
+      engine.webContents.executeJavaScript(expr, true),
+      new Promise((resolve) => {
+        timeoutId = setTimeout(() => resolve({ ok: false, error: 'engine-api-timeout' }), hitMethod ? 5000 : 12000);
+      }),
+    ]);
     return result || { ok: false, error: 'empty-result' };
   } catch (err) {
     return { ok: false, error: String(err) };
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 ipcMain.handle('engine:api', async (_event, name, args) => {
