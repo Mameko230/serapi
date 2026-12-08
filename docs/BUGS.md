@@ -3,6 +3,12 @@
 记录已修复或待修复的 bug、根因类别和守卫位置。守卫必须能在同一类问题再次出现时失败。
 
 
+## 2026-12-08（TM 同文件跳转失效）
+
+| bug | 根因类别 | 守卫 |
+|---|---|---|
+| 长文档虚拟行模式下，同文件 TM 跳转选中了 `_virtual` 占位行，真实段未加载 | `ensureSegmentSelected` 只判断段号是否存在，未判断占位行；`jumpSelectTarget` 直接选中占位行 | 占位行触发 `loadVirtualBlock` 后重新校验；`tests/test_tm_jump_virtual.js`；SMOKE E249 |
+
 ## 2026-12-08（打开工作区感知变慢）
 
 | bug | 根因类别 | 守卫 |

@@ -3122,25 +3122,7 @@ async function restoreTmCompare() {
   });
 }
 
-async function ensureSegmentSelected(no, line) {
-  const targetNo = Number(no);
-  if (!Number.isFinite(targetNo) || targetNo < 1) return false;
-  if (!segments.some((seg) => Number(seg.no) === targetNo)) {
-    if (virtualRowsEnabled) {
-      await loadVirtualBlock(targetNo).catch(() => {});
-    } else {
-      await applySegmentWindow(targetNo - 1, targetNo).catch(() => {});
-    }
-  }
-  const jumped = jumpSelectTarget(targetNo);
-  if (jumped) {
-    requestAnimationFrame(() => {
-      if (Number(line) > 0) focusTargetLine(Number(line), false);
-      else focusTargetLine(0, true);
-    });
-  }
-  return jumped;
-}
+function ensureSegmentSelected(no, line) { const controller = getJumpDialogController(); return controller ? controller.ensureSelected(no, line) : false; }
 
 async function jumpToTmHit(hit) {
   if (!tmHitSameDocument(hit)) return;

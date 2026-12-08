@@ -12,10 +12,17 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | 修复虚拟行长文档 TM 同文件跳转选中空白占位行 | 待提交 | lead | E249 |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### fix: TM 同文件跳转（待提交）
+
+- 根因：`ensureSegmentSelected` 对 `_virtual/_loading` 占位行判为已存在，跳转只选中占位行。
+- 改了什么：跳转模块检测占位行，先 `loadVirtualBlock` 再重新校验、选择和聚焦；失败明确提示。
+- 守卫：`tests/test_tm_jump_virtual.js`；SMOKE E249。
 
 ## 贡献者填写模板
 
