@@ -3234,6 +3234,8 @@ const hitsView = window.SerapiHitsView.create({
   hitDomKey,
   termBaseDisplayName,
   tmHitSameDocument,
+  isNewlineTag,
+  runsFor,
   esc,
   selectHit,
   insertHit,
@@ -3496,79 +3498,12 @@ function tbDetailHtml(h) {
   return html;
 }
 
-function diffTokens(text) {
-  const value = String(text || "");
-  if (!value) return [];
-  try {
-    if (typeof Intl !== "undefined" && Intl.Segmenter) {
-      const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
-      const parts = Array.from(segmenter.segment(value), (item) => item.segment);
-      if (parts.length <= 220) return parts;
-    }
-  } catch (_) {}
-  return Array.from(value);
-}
-
-function lcsDiff(a, b) {
-  const n = a.length;
-  const m = b.length;
-  const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
-  for (let i = n - 1; i >= 0; i--) {
-    for (let j = m - 1; j >= 0; j--) {
-      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-    }
-  }
-  const ops = [];
-  let i = 0;
-  let j = 0;
-  while (i < n && j < m) {
-    if (a[i] === b[j]) { ops.push({ t: "equal", v: a[i] }); i++; j++; }
-    else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push({ t: "del", v: a[i] }); i++; }
-    else { ops.push({ t: "add", v: b[j] }); j++; }
-  }
-  while (i < n) { ops.push({ t: "del", v: a[i++] }); }
-  while (j < m) { ops.push({ t: "add", v: b[j++] }); }
-  return ops;
-}
-
-function diffPlainText(text) {
-  return String(text || "")
-    .replace(/\[[^\]]*\]/g, " ")
-    .replace(/\b(?:mq:[A-Za-z0-9:_-]+|mqrxt|mqch)\b/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function hitRateValue(hit) {
-  const raw = hit && hit.rate;
-  const value = parseFloat(String(raw == null ? "" : raw).replace(/[^0-9.]/g, ""));
-  return Number.isFinite(value) ? value : 0;
-}
-
 function tmDiffHtml(hit) {
   const seg = segments[state.current];
-  if (!seg || !hit || hit.type !== "TM") return "";
-  const current = diffPlainText(seg.src || "");
-  const candidate = diffPlainText(hit.src || "");
-  if (!current || !candidate) return "";
-  // 100%+ is already "原文一致" from memoQ's perspective. Tag placeholder
-  // notation must not create a fake diff; below 100% compare plain text too.
-  if (hitRateValue(hit) >= 100 || current === candidate) return "";
-  const ops = lcsDiff(diffTokens(current), diffTokens(candidate));
-  if (!ops.some((op) => op.t !== "equal")) {
-    return `<div class="tm-diff"><div class="tm-diff-head"><b>原文差异</b><span>与当前原文一致</span></div></div>`;
-  }
-  const currentHtml = ops.filter((op) => op.t !== "add").map((op) =>
-    op.t === "del" ? `<span class="diff-add">${esc(op.v)}</span>` : `<span class="diff-equal">${esc(op.v)}</span>`).join("");
-  const candidateHtml = ops.filter((op) => op.t !== "del").map((op) =>
-    op.t === "add" ? `<span class="diff-del">${esc(op.v)}</span>` : `<span class="diff-equal">${esc(op.v)}</span>`).join("");
-  return `<div class="tm-diff">
-    <div class="tm-diff-head"><b>原文差异</b><span>当前 vs TM</span></div>
-    <div class="diff-line"><b>当前</b>${currentHtml || "—"}</div>
-    <div class="diff-line"><b>TM</b>${candidateHtml || "—"}</div>
-    <div class="diff-legend"><span class="diff-add">当前独有</span><span class="diff-del">TM 独有</span></div>
-  </div>`;
+  return hitsView.tmDetailHtml(hit, seg, seg ? sourceInlineHtml(seg, "seg-tag", false) : "", hitTargetPreview(hit));
 }
+
+function tmDetailHtml(hit) { return tmDiffHtml(hit); }
 
 function detailBodyHtml(value) {
   return esc(String(value == null ? "" : value)).replace(/\r?\n/g, '<span class="tm-newline" title="换行">↵</span>');
@@ -3634,8 +3569,7 @@ function renderHitDetail() {
       return primary && primary !== termBaseDisplayName(h) ? `<div class="detail-meta">${esc(primary)}</div>` : "";
     })()}
     ${detailHistoryHtml(h)}
-    <div class="detail-segments"><div><span>原文</span><p data-hit-side="src" data-token-root="hit-src">${hitSourcePreview(h)}</p></div><div><span>译文</span><p data-hit-side="tgt" data-token-root="hit-tgt">${hitTargetPreview(h)}</p></div></div>
-    ${h.type === "TM" ? tmDiffHtml(h) : ""}
+    ${h.type === "TM" ? tmDetailHtml(h) : `<div class="detail-segments"><div><span>原文</span><p data-hit-side="src" data-token-root="hit-src">${hitSourcePreview(h)}</p></div><div><span>译文</span><p data-hit-side="tgt" data-token-root="hit-tgt">${hitTargetPreview(h)}</p></div></div>`}
     ${detail}
     <div class="detail-actions"><b>双击插入</b><span>·</span><span>Ctrl+数字快捷插入</span>${h.type === "TB" && h.tbGuid && h.entryId ? `<span class="spacer"></span><span>右键编辑/删除</span>` : ""}</div>`;
   const toggle = document.querySelector("#hitDetailToggle");

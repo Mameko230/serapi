@@ -437,3 +437,5 @@
 | Release channel | evidence 决定 prerelease/latest；P0 未真机不得 latest | `tests/test_release_channel.py`、`tests/test_release_workflow.py` | release workflow |
 
 | 段列表 hover 稳定 | 鼠标移动不预加载/不重绘；点击/滚动仍显式加载 | tests/test_stable_redraw.js | E255 |
+
+| TM/TB 详情可读性 | 三段式 TM diff + `--detail-content-size` 字号 | `tests/test_hits_detail.js`、`tests/test_similar_view.js` | E256 |

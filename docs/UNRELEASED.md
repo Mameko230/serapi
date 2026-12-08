@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | TM/TB 详情可读性与相似句布局 | 待提交 | lead | E256 |
 | 待发版 | docs | 将 P1-1~P2-2 治理项登记到 BACKLOG | 待提交 | lead | 无（文档） |
 | 待发版 | fix | 鼠标在段列表移动不再触发 block 加载/重绘 | 待提交 | lead | E255 |
 | 待发版 | chore | 发布通道改为 evidence 驱动，P0 未真机不得 latest | 待提交 | lead | release_channel 测试 |
@@ -26,6 +27,11 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### fix: 右栏详情/相似句可读性（待提交）
+
+- 改了什么：TM 详情迁入 hits-view，改为有效原文/TM 原文内联 diff/TM 译文三段；TB/TM 正文用 `--detail-content-size: clamp(13px, --editor-fs, 18px)`；相似句默认 480px、候选两行、详情上下排列。
+- 守卫：`tests/test_hits_detail.js`、`tests/test_similar_view.js`；SMOKE E256。
 
 ### docs: BACKLOG 补 P1/P2 治理项（待提交）
 
