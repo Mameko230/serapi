@@ -529,8 +529,9 @@ export function create(deps) {
             var body = {};
             try { body = JSON.parse(txt || '{}') || {}; } catch (e) { body = {}; }
             if (!r2.ok || body.Success === false) {
+              try { console.error("[serapi:term-add] terms/quick-add HTTP " + r2.status + " url=" + String(r2.url || "").split("?")[0] + " body=" + String(txt || "").replace(/\s+/g, " ").slice(0, 800)); } catch (_) {}
               var err = String(body.ErrorMessage || body.ErrorDetails || '').trim();
-              if (!err) err = r2.status === 409 ? '术语已存在' : ('HTTP ' + r2.status);
+              if (!err) err = r2.status === 409 ? '术语已存在' : ('HTTP ' + r2.status + (txt ? '' : ' · 空响应体'));
               if (/already\s+exists?|already\s+present|duplicate|exists?\s+already|term.*exist|已存在|既に存在|már\s+létezik/i.test(err)) {
                 err = '术语已存在';
               }

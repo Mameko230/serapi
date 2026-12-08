@@ -427,3 +427,5 @@
 
 
 | 筛选/草稿提示 | 草稿徽标 + 服务端内容摘要，不改变结果集 | `tests/test_filter_view.js`、workspace-contract | E251 |
+
+| 术语 500 诊断 | endpoint/status/body 日志 + 空响应体区分 | `tests/test_term_add_diagnostics.js` | E252 |

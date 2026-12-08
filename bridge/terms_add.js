@@ -63,8 +63,9 @@ export function create(deps) {
           var body = {};
           try { body = JSON.parse(txt || '{}') || {}; } catch (e) { body = {}; }
           if (!r.ok || body.Success === false) {
+            try { console.error("[serapi:term-add] entries/create HTTP " + r.status + " url=" + String(r.url || "").split("?")[0] + " body=" + String(txt || "").replace(/\s+/g, " ").slice(0, 800)); } catch (_) {}
             var err = String(body.ErrorMessage || body.ErrorDetails || '').trim();
-            if (!err) err = r.status === 409 ? '术语已存在' : ('HTTP ' + r.status);
+            if (!err) err = r.status === 409 ? '术语已存在' : ('HTTP ' + r.status + (txt ? '' : ' · 空响应体'));
             if (/already\s+exists?|already\s+present|duplicate|exists?\s+already|term.*exist|已存在|既に存在|már\s+létezik/i.test(err)) {
               err = '术语已存在';
             }

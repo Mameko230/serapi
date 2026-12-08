@@ -414,3 +414,11 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 3. 筛选摘要应显示“草稿 N 段按服务端内容”，不宣称草稿参与筛选。
 4. 筛选结果集不因本改动改变；用户能辨认服务端命中与本地草稿差异。
 5. 守卫：`node tests/test_filter_view.js`、workspace-contract。
+
+## E252 添加术语 HTTP 500 诊断（2026-12-08，待真机日志）
+
+1. 用 Ctrl+E 添加一个测试术语，记录 UI 错误与引擎页 console 的 `[serapi:term-add]` 行（不得记录真实术语正文）。
+2. 用 Ctrl+Q 重试，记录对应 endpoint（`entries/create` 或 `terms/quick-add`）和 HTTP 状态/body 摘要。
+3. 对比 memoQ 网页版手动添加同一术语的 Network 请求：URL、Content-Type、表单字段、语言代码。
+4. 确认是否仅某个术语库/只读库复现；在可写库成功添加一个测试术语。
+5. 守卫：`node tests/test_term_add_diagnostics.js`。
