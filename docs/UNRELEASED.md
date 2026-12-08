@@ -12,11 +12,18 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | perf | 缩短 memoQ 文档打开后自动进入工作区的等待 | 待提交 | lead | E248 待真机计时 |
 | 待发版 | fix | 修复 2.3.0 安装版连接 memoQ 后 noteEngineNavigation TDZ，工作区不打开 | PR #61 / 5084899 | lead | E247 待真机 |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。 -->
+
+### perf: 缩短自动进入工作区延迟（待提交）
+
+- 改了什么：刷新遇到 in-flight/jump 时 120ms 重试而不是丢弃；home-mode 行轮询 750ms；document-opened 刷新 60ms。
+- 影响：避免一次刷新竞态把首轮工作区刷新拖到 3s 轮询；不改变路由、数据或 P0 语义。
+- 守卫：`tests/test_engine_refresh_timing.js`；SMOKE E248（需真机记录 3 次耗时）。
 
 ### fix: 2.3.0 安装版连接 memoQ 后无工作区（待提交）
 

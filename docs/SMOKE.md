@@ -382,3 +382,11 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 3. 首次空 Engine 页、缓存登录页、真实文档页各触发一次 did-finish-load；均不得出现 TDZ 异常。
 4. 断网/登录过期后重新连接，仍能进入登录页并最终打开工作区。
 5. 守卫：`electron/tests/host-contract.js` 禁止 `const noteEngineNavigation`；记录主进程无异常、工作区打开结果。
+
+## E248 打开 memoQ 后自动进入工作区延迟（2026-12-08，待真机计时）
+
+1. 冷启动并恢复已登录会话，记录从 memoQ 文档 URL 出现到段列表可见的时间。
+2. 同一操作重复 3 次：不得出现 3s 级空白等待；工作区应在首轮 listRows 返回后立即切换。
+3. 点连接/登录后立即切文档，覆盖 in-flight 刷新与跳转锁场景。
+4. 首页停留时不得出现明显 CPU/网络轮询飙升；进入工作区后恢复 3s 稳态轮询。
+5. 守卫：`node tests/test_engine_refresh_timing.js`；记录 3 次耗时。
