@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | 加载完成后段列表/ TM 面板不再重复重绘 | 待提交 | lead | E254 |
 | 待发版 | fix | 修复确认后自动跳转的高亮抖动与光标丢失 | 待提交 | lead | E253 |
 | 待发版 | fix | 术语添加 500 增加 endpoint/status/body 诊断 | `#72` | lead | E252 待真机日志 |
 | 待发版 | fix | 筛选草稿行增加徽标并说明服务端数据源 | `#71` | lead | E251 |
@@ -21,6 +22,12 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### fix: 稳定高亮/TM 空闲重绘（待提交）
+
+- 改了什么：状态刷新、虚拟行周期刷新、hover block 加载改为单行 patch；patch 原地更新保持 active 外层节点；hits 计数只在变化时写。
+- dev 验证：选中 TM 命中段后 idle 10–25s，`#segList/#hitList/#hitDetail/#hitFilters` 0 次 childList；hover 预加载 0 次 segList mutation；active 节点身份保持。
+- 守卫：`tests/test_stable_redraw.js`；SMOKE E254。
 
 ### fix: 自动跳转过渡（待提交）
 

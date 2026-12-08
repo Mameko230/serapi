@@ -430,3 +430,11 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 3. 自动跳转后编辑框 target 光标应保留；继续输入不应需要重新点击。
 4. 连续确认 5 段重复检查；记录渲染/滚动次数与光标状态。
 5. 守卫：`node tests/test_auto_advance_focus.js`。
+
+## E254 加载完成后段列表/TM 不再重绘（2026-12-08，dev 已验证）
+
+1. 长文档加载完成并选中一个有 TM 命中的段，等待 6s 让 TM 首批数据落定。
+2. 使用 MutationObserver 观察 10–25s：`#segList`、`#hitList`、`#hitDetail`、`#hitFilters` 不应有 childList 变化；active 节点应保持同一对象。
+3. 鼠标在段列表移动，触发 hover 预加载 block：active 外层节点不应替换，高亮不应闪。
+4. 确认一段自动跳转后，等待 1.8s 再观察 4s：segList 不应再全量重绘，焦点保持。
+5. 守卫：`node tests/test_stable_redraw.js`。

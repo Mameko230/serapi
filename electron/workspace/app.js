@@ -856,19 +856,21 @@ function markVirtualBlockStaleForRowNo(rowNo) {
 function patchSegmentListRow(seg) {
   const listEl = document.querySelector("#segList");
   if (!listEl || !seg) return;
+  if (filterIsActive) { renderSegmentList(); return; }
   const row = listEl.querySelector(`.seg[data-no="${Number(seg.no)}"]`);
   if (!row) return;
   const wrap = document.createElement("div");
   wrap.innerHTML = segmentRowHtml(seg, segments[state.current] === seg);
   const next = wrap.firstElementChild;
   if (!next) return;
-  row.replaceWith(next);
+  row.className = next.className;
+  for (const name of ["data-no", "data-status", "data-locked"]) { if (next.hasAttribute(name)) row.setAttribute(name, next.getAttribute(name)); else row.removeAttribute(name); }
+  row.innerHTML = next.innerHTML;
   requestAnimationFrame(() => {
     try { measureSegmentWindow(); } catch (_) {}
     try { updateSegReturn(); } catch (_) {}
   });
 }
-
 function scheduleRemoteHitsInvalidation() {
   hitsEpoch += 1;
   hitsGate.cancel("hits");
@@ -1016,14 +1018,13 @@ const virtualBlockContext = {
 };
 
 let virtualBlockController = null;
-
 function getVirtualBlockController() {
   if (virtualBlockController) return virtualBlockController;
   const factory = window.SerapiVirtualBlock;
   if (!factory || typeof factory.create !== "function") return null;
   virtualBlockController = factory.create({
     document, window, ctx: virtualBlockContext, VIRTUAL_BLOCK_SIZE,
-    mergeVirtualRows, makeVirtualPlaceholder, renderSegmentList, renderEditor, loadSegmentDetail,
+    mergeVirtualRows, makeVirtualPlaceholder, renderSegmentList, patchSegmentListRow, renderEditor, loadSegmentDetail,
   });
   return virtualBlockController;
 }
@@ -2820,8 +2821,6 @@ function renderEditor(seg) {
   if (seg._virtual || seg._loading) { renderVirtualEditor(seg); return; }
   repairTargetTagIdentities(seg);
   const __perfT0 = PERF_ON ? performance.now() : 0, renderSeq = state.editorRenderSeq = (Number(state.editorRenderSeq) || 0) + 1;
-  // Status/detail refreshes can re-render the same editable row while the
-  // translator is arrowing through it. Capture a collapsed caret and restore
   // it after the DOM replacement, otherwise the next ArrowDown has no target.
   const activeBefore = targetElementOf(document.activeElement);
   const selectionBefore = window.getSelection && window.getSelection();
@@ -5169,7 +5168,7 @@ async function rejectCurrentSegment() {
     refreshHitsAfterAction(seg, "reject", 120);
     seg._dirty = false;
     seg._userEdited = false;
-    renderSegmentList();
+    patchSegmentListRow(seg);
     const live = segments[state.current];
     if (live && String(live.key) === String(seg.key)) renderEditor(seg);
     $("#statusNote").textContent = `第 ${seg.no} 段 · 已拒绝`;
@@ -5423,7 +5422,7 @@ async function saveCurrentSegment(confirm) {
     if (confirm) armConfirmWatchdog(seg, joined, seg._localEditSeq);
     clearDraft(seg);
     if (autosaveNote()) autosaveNote().textContent = "草稿已保存";
-    renderSegmentList();
+    patchSegmentListRow(seg);
     // The user may have changed the active row while write/confirm was in
     // flight. Never push the completed row's content back into a different
     // editor; only update the editor if it still belongs to this row.
@@ -5866,7 +5865,7 @@ async function runConfirmWatchdog(state) {
     statusDowngradeAllowed.delete(key);
     seg.status = "confirmed";
     noteFilterStatusChange(seg.no, "confirmed", true);
-    renderSegmentList();
+    patchSegmentListRow(seg);
     if (segments[state.current] === seg) renderEditor(seg);
     $("#statusNote").textContent = `第 ${seg.no} 段 · 已重新确认`;
     state.stableChecks = 0;
@@ -6005,17 +6004,20 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
         return true;
       }
       if (virtualRowsEnabled && !docChanged && virtualTotal === documentRowTotal) {
+        const changed = [];
         for (const row of rows) {
           const no = Number(row && row.rowNo);
           const seg = no >= 1 && no <= segments.length ? segments[no - 1] : null;
           if (!seg || seg._virtual) continue;
+          const before = [seg.status, seg.tgt, seg.src, seg.locked, seg.maxLen].join("\u0001");
           if (row.status) seg.status = row.status;
           if (row.tgt !== undefined) seg.tgt = String(row.tgt || "");
           if (row.src !== undefined) seg.src = String(row.src || "");
           if (row.locked !== undefined) seg.locked = !!row.locked;
           if (row.maxLen !== undefined) seg.maxLen = Number(row.maxLen) || 0;
+          if (before !== [seg.status, seg.tgt, seg.src, seg.locked, seg.maxLen].join("\u0001")) changed.push(seg);
         }
-        renderSegmentList();
+        for (const seg of changed) patchSegmentListRow(seg);
         return true;
       }
       // A later listRows may report the document total before the first
@@ -6083,7 +6085,6 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
         updateDataSource();
         lastRowsSignature = signature;
         scheduleAmbientWork(segments[state.current], state.current, 0);
-        // Status is a read-only reconciliation, never part of the first paint.
         setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 320);
         loadSegmentDetail(state.current);
         engineRefreshTries = 0;
@@ -6265,6 +6266,7 @@ async function legacySyncRowStatuses(host) {
 }
 
 const statusSyncContext = {
+  get filterIsActive() { return filterIsActive; },
   get workspaceSource() { return workspaceSource; },
   get segments() { return segments; },
   get state() { return state; },
@@ -6462,9 +6464,7 @@ function selectSegment(no, source) {
       chosen._detailUnavailable = false;
     }
   }
-  // Paint the authoritative row text and move focus first. Hits/context/QA/
   // segment info and ambient highlights are idle work so they cannot delay the
-  // first keystroke. renderEditor schedules highlights after the paint.
   renderEditor(chosen);
   qaIssues = [];
   renderQA();
