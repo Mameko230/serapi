@@ -44,3 +44,5 @@
 
 - [完整功能守卫索引归档](archive/feature-guard/FEATURE_GUARD_INDEX_2026-12-08.md)
 - 新增/修改守卫仍按 `AGENTS.md` 在同一 PR 更新本文件。
+
+| 详情设置/深色 diff/相似句默认 | 13–20px 设置、低饱和 diff、默认 600px、延迟刷新不抢 caret | `tests/test_ui_config.js`、`test_auto_advance_focus.js` | E257 |

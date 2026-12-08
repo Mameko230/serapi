@@ -74,7 +74,7 @@ const requests = [
   { id: 11, method: 'dictionary.query', params: { word: '攻撃力' } },
   { id: 12, method: 'write.decide', params: { intent: 'save', state: { locked: false, has_row_id: true } } },
   { id: 13, method: 'write.decide', params: { intent: 'save', state: { tracking: true } } },
-  { id: 14, method: 'config.update', params: { editor_font_size: 18, outer_theme: 'graphite', editor_theme: 'follow', tag_palette: 'jade', hit_insert_mode: 'replace', line_count_mode: 'over' } },
+  { id: 14, method: 'config.update', params: { editor_font_size: 18, detail_font_size: 17, outer_theme: 'graphite', editor_theme: 'follow', tag_palette: 'jade', hit_insert_mode: 'replace', line_count_mode: 'over' } },
 ];
 const result = spawnSync(python, ['-u', sidecar], {
   cwd: path.join(root, '..'),
@@ -148,6 +148,7 @@ assert.equal(blocked.result.allowed, false);
 assert.ok(blocked.result.reason.includes('跟踪修改'));
 assert.equal(updated.ok, true);
 assert.equal(updated.result.config.editor_font_size, 18);
+assert.equal(updated.result.config.detail_font_size, 17);
 assert.equal(updated.result.config.outer_theme, 'graphite');
 assert.equal(updated.result.config.tag_palette, 'jade');
 assert.equal(updated.result.config.hit_insert_mode, 'replace');

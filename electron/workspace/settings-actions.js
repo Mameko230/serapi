@@ -100,6 +100,12 @@ function initSettings() {
   document.querySelector("#fontPlus").addEventListener("click", () => {
     deps.saveUiConfig({ editor_font_size: Math.min(28, deps.getUiConfig().editor_font_size + 1) });
   });
+  document.querySelector("#detailFontMinus")?.addEventListener("click", () => {
+    deps.saveUiConfig({ detail_font_size: Math.max(13, (deps.getUiConfig().detail_font_size || 16) - 1) });
+  });
+  document.querySelector("#detailFontPlus")?.addEventListener("click", () => {
+    deps.saveUiConfig({ detail_font_size: Math.min(20, (deps.getUiConfig().detail_font_size || 16) + 1) });
+  });
   document.querySelector("#engineAutoClose")?.addEventListener("change", (event) => {
     deps.applyEngineAutoClose(!!(event.target && event.target.checked));
   });

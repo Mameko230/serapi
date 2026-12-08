@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | 详情字号设置、深色 diff、相似句默认横向、延迟刷新 caret | 待提交 | lead | E257 |
 | 待发版 | docs | 文档账本瘦身与归档（2.3.1 窗口） | 待提交 | lead | 无（文档） |
 | 待发版 | fix | TM/TB 详情可读性与相似句布局 | 待提交 | lead | E256 |
 | 待发版 | docs | 将 P1-1~P2-2 治理项登记到 BACKLOG | 待提交 | lead | 无（文档） |
@@ -28,6 +29,11 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### fix: 详情/编辑体验（待提交）
+
+- 改了什么：新增 `detail_font_size` 13–20px 设置并持久化；深色 diff 改低饱和背景+下划线；相似句默认 600px 横向、窄屏回退；`renderEditor` 延迟刷新不移动已聚焦 caret。
+- 守卫：`test_ui_config.js`、`sidecar-contract.js`、`test_auto_advance_focus.js`、`test_similar_view.js`；SMOKE E257。
 
 ### docs: 账本归档（待提交）
 

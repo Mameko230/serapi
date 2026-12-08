@@ -21,6 +21,8 @@ function applyUiConfig(config) {
     editor_theme: EDITOR_THEMES.includes(editorTheme) ? editorTheme : "follow",
     tag_palette: TAG_PALETTES.includes(palette) ? palette : "follow",
     editor_font_size: Number(config.editor_font_size) || current.editor_font_size,
+    detail_font_size: Math.min(20, Math.max(13, Number(config.detail_font_size)
+      || Number(current.detail_font_size) || 16)),
     editor_line_style: config.editor_line_style || current.editor_line_style,
     tag_display: config.tag_display || current.tag_display,
     hit_order: config.hit_order === "tb" ? "tb" : "tm",
@@ -55,6 +57,7 @@ function applyUiConfig(config) {
   document.body.classList.toggle("dark", next.outer_theme === "graphite");
   if (next.tag_palette !== "follow") document.body.classList.add("tag-palette-" + next.tag_palette);
   document.documentElement.style.setProperty("--editor-fs", next.editor_font_size + "px");
+  document.documentElement.style.setProperty("--detail-content-size", next.detail_font_size + "px");
   const body = document.querySelector(".editor-body");
   if (body) body.classList.toggle("focus-lines", next.editor_line_style === "focus");
   const editor = document.querySelector(".editor");
