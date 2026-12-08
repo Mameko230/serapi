@@ -12,34 +12,34 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
-| 待发版 | fix | 术语添加 500 增加 endpoint/status/body 诊断 | 待提交 | lead | E252 待真机日志 |
-| 待发版 | fix | 筛选草稿行增加徽标并说明服务端数据源 | 待提交 | lead | E251 |
-| 待发版 | fix | 修复 R2 确认行编辑后被 watchdog 重新确认旧内容 | 待提交 | lead | E250 待真机 |
-| 待发版 | fix | 修复虚拟行长文档 TM 同文件跳转选中空白占位行 | 待提交 | lead | E249 |
+| 待发版 | fix | 术语添加 500 增加 endpoint/status/body 诊断 | `#72` | lead | E252 待真机日志 |
+| 待发版 | fix | 筛选草稿行增加徽标并说明服务端数据源 | `#71` | lead | E251 |
+| 待发版 | fix | 修复 R2 确认行编辑后被 watchdog 重新确认旧内容 | `#70` | lead | E250 待真机 |
+| 待发版 | fix | 修复虚拟行长文档 TM 同文件跳转选中空白占位行 | `#69` | lead | E249 |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
 
-### fix: 术语添加 500 诊断（待提交）
+### fix: 术语添加 500 诊断（PR #72）
 
 - 改了什么：Ctrl+E 的 `entries/create` 与 Ctrl+Q 的 `terms/quick-add` 失败时记录 endpoint/status/body 摘要；空 body 显示“空响应体”。
 - 目的：先定位 500 是权限、表单字段还是服务端问题，不盲改接口。
 - 守卫：`tests/test_term_add_diagnostics.js`；SMOKE E252。
 
-### fix: 筛选/草稿提示（待提交）
+### fix: 筛选/草稿提示（PR #71）
 
 - 改了什么：`_dirty/_userEdited` 行显示“草稿”徽标；筛选摘要显示“草稿 N 段按服务端内容”；结果集不变。
 - 守卫：`tests/test_filter_view.js`、workspace-contract；SMOKE E251。
 
-### fix: R2 确认行 watchdog（待提交）
+### fix: R2 确认行 watchdog（PR #70）
 
 - 根因：watchdog 未比较 `expectedText`，R2 行也会被自动补 confirm；旧 autosave/快照可能让确认落到旧内容。
 - 改了什么：input 取消 watchdog；R2 不自动补确认；当前 target 与 expectedText 不一致立即停止，保留草稿。
 - 决策：`docs/adr/0006-r2-confirm-watchdog.md`。
 - 守卫：`tests/test_status_watchdog.js`；SMOKE E250。
 
-### fix: TM 同文件跳转（待提交）
+### fix: TM 同文件跳转（PR #69）
 
 - 根因：`ensureSegmentSelected` 对 `_virtual/_loading` 占位行判为已存在，跳转只选中占位行。
 - 改了什么：跳转模块检测占位行，先 `loadVirtualBlock` 再重新校验、选择和聚焦；失败明确提示。
