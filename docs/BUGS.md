@@ -3,6 +3,12 @@
 记录已修复或待修复的 bug、根因类别和守卫位置。守卫必须能在同一类问题再次出现时失败。
 
 
+## 2026-12-08（R2 确认行编辑被 watchdog 打回）
+
+| bug | 根因类别 | 守卫 |
+|---|---|---|
+| 编辑已 R2 确认的行（加入“了”）后写回失效/内容回滚 | watchdog 重新确认前未比较 expectedText；旧 autosave/快照把状态带回 edited 后再次 confirmSegment，可能确认旧 DOM；R2 行也被自动补确认 | input 取消 watchdog；R2 不自动补 confirm；expectedText/当前 target 不一致立即停止；ADR-0006；`tests/test_status_watchdog.js`；SMOKE E250 |
+
 ## 2026-12-08（TM 同文件跳转失效）
 
 | bug | 根因类别 | 守卫 |

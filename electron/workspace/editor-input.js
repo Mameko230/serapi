@@ -21,6 +21,7 @@
     const scheduleHitsRefresh = deps.scheduleHitsRefresh;
     const clearQaFocus = deps.clearQaFocus;
     const deletePendingRowStatus = deps.deletePendingRowStatus;
+    const clearConfirmWatchdog = deps.clearConfirmWatchdog;
     const perfAdd = deps.perfAdd;
     const perfOn = deps.perfOn;
 
@@ -35,6 +36,7 @@
       $("#statusNote").textContent = "草稿 · 有未保存修改";
       $("#targetState").textContent = "草稿";
       normalizeTargetEditorDom();
+      clearConfirmWatchdog(seg.key);
       deletePendingRowStatus(seg.key);
       seg._dirty = true;
       seg._userEdited = true;
