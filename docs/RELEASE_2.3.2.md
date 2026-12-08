@@ -45,7 +45,8 @@ app.js                          -> 7,966 行
 
 ## 安装包
 
-- Windows Setup：`Serapi-Setup-2.3.2.exe`，由 tag `v2.3.2` 的 Windows workflow 构建。
+- Windows Setup：`Serapi-Setup-2.3.2.exe`，`130,784,152` bytes，SHA256 `38E4FD3DF61C6E577CE1A9C128607EA80F9B8EB4F4970B39B7701B9C0CCD319E`。
+- 由 tag `v2.3.2` 的 Windows workflow 构建。
 - size/SHA256 以 Release body 的 `installer:` 行和 CI artifact 为准。
 - Release：<https://github.com/Mameko230/serapi/releases/tag/v2.3.2>（prerelease）
 
