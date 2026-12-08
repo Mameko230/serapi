@@ -21,7 +21,7 @@
 | 查当前 bug / 已知限制 | [BUGS.md](BUGS.md)、[LIMITATIONS.md](LIMITATIONS.md)、[SMOKE_RESULTS.md](SMOKE_RESULTS.md) |
 | 查历史 bug / 老的冒烟结果 | [archive/bugs/README.md](archive/bugs/README.md)、[archive/smoke/README.md](archive/smoke/README.md) |
 | 查某功能守卫 | [FEATURE_GUARD_INDEX.md](FEATURE_GUARD_INDEX.md) |
-| 发 Windows 版 | [RELEASE_2.3.1.md](RELEASE_2.3.1.md)、[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[RELEASE_WINDOWS_PRERELEASE.md](RELEASE_WINDOWS_PRERELEASE.md)、[RELEASE_EVIDENCE.example.json](RELEASE_EVIDENCE.example.json)、[历史 Release](archive/releases/README.md) |
+| 发 Windows 版 | [RELEASE_2.3.2.md](RELEASE_2.3.2.md)、[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[RELEASE_WINDOWS_PRERELEASE.md](RELEASE_WINDOWS_PRERELEASE.md)、[RELEASE_EVIDENCE.example.json](RELEASE_EVIDENCE.example.json)、[历史 Release](archive/releases/README.md) |
 | 待发版变更 | [UNRELEASED.md](UNRELEASED.md) |
 | 更新策略/隐私 | [UPDATE_POLICY.md](UPDATE_POLICY.md)、[UPDATES.md](UPDATES.md) |
 | 跨平台路径/打包 | [ELECTRON_PARITY.md](ELECTRON_PARITY.md)、[SIGNING_SIGNPATH.md](SIGNING_SIGNPATH.md) |
@@ -52,7 +52,7 @@ docs/archive/
 
 ## 当前事实（2026-12-08）
 
-- 版本：`2.3.1`
+- 版本：`2.3.2`（prerelease）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
 - `main`：以 `git log -1` 为准；此前最近为 `2a338cb`（#84 TM/TB 详情与相似句）
 - 门禁：`check_arch PASS`、`full 126/126`、Electron contracts `11/11`
