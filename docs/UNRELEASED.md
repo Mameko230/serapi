@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | 术语添加 500 增加 endpoint/status/body 诊断 | 待提交 | lead | E252 待真机日志 |
 | 待发版 | fix | 筛选草稿行增加徽标并说明服务端数据源 | 待提交 | lead | E251 |
 | 待发版 | fix | 修复 R2 确认行编辑后被 watchdog 重新确认旧内容 | 待提交 | lead | E250 待真机 |
 | 待发版 | fix | 修复虚拟行长文档 TM 同文件跳转选中空白占位行 | 待提交 | lead | E249 |
@@ -19,6 +20,12 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### fix: 术语添加 500 诊断（待提交）
+
+- 改了什么：Ctrl+E 的 `entries/create` 与 Ctrl+Q 的 `terms/quick-add` 失败时记录 endpoint/status/body 摘要；空 body 显示“空响应体”。
+- 目的：先定位 500 是权限、表单字段还是服务端问题，不盲改接口。
+- 守卫：`tests/test_term_add_diagnostics.js`；SMOKE E252。
 
 ### fix: 筛选/草稿提示（待提交）
 
