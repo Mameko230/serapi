@@ -463,8 +463,8 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 4. 确认自动跳段后，在 1.5s 内把光标移到行中，后续详情刷新不得把光标拉回行首；失焦才算失败。
 5. 守卫：ui-config/sidecar/settings/auto-advance tests + 人工观察。
 
-## E258 符号术语高亮与 TM/TB 加载耗时（2026-12-08，待复现）
+## E258 符号术语高亮与 TM/TB 加载耗时（2026-12-08）
 
-1. 原文/译文同为 `@wa_hahaha`，TB 详情可见该术语；不按快捷键插入也应自动高亮。
-2. 记录冷启动首次 TM/TB 与切段后 TM/TB 的时间（ms），并记录 bridge/sidecar 阶段。
-3. 若无法复现，保留日志与文档/段号脱敏摘要。
+1. 原文/译文同为 `@inuwarai_123zxc`，TB 详情可见该术语；不按快捷键插入也应自动高亮。
+2. dev 已验证：第 2 段 source/target 均出现 `@inuwarai_123zxc` 高亮和 `うぬぼれるな！`/`别自以为是了！` 高亮。
+3. TM/TB 3–4s 仍待复现：记录冷启动首次 TM/TB 与切段后 TM/TB 的时间（ms），并记录 bridge/sidecar 阶段；若无法复现，保留日志与脱敏摘要。

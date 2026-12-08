@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | 跨 text node 的符号+英文术语高亮 | 待提交 | lead | E258 |
 | 待发版 | fix | 详情字号设置、深色 diff、相似句默认横向、延迟刷新 caret | 待提交 | lead | E257 |
 | 待发版 | docs | 文档账本瘦身与归档（2.3.1 窗口） | 待提交 | lead | 无（文档） |
 | 待发版 | fix | TM/TB 详情可读性与相似句布局 | 待提交 | lead | E256 |
@@ -29,6 +30,11 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### fix: 跨节点术语高亮（待提交）
+
+- 改了什么：`term-highlight` 不再逐 text node 搜索，改为扁平化 text-node offset，支持 `@` + `.font-latin` 这样的跨节点术语；Tag pill 插入占位符，禁止跨 Tag 误匹配。
+- 守卫：`tests/test_term_highlight_cross_node.js`、`tests/test_term_highlight.js`；SMOKE E258；dev 第 2 段已验证。
 
 ### fix: 详情/编辑体验（待提交）
 
