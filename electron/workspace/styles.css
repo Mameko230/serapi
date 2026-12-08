@@ -357,6 +357,7 @@ body.dark.has-window-bg .editor { background: rgba(30, 34, 35, var(--editor-alph
 .seg-qas { color: var(--red); font-size: 9px; font-weight: 700; }
 .seg.locked .seg-txt { opacity: .72; }
 .seg-lock { color: var(--faint); background: var(--line-soft); border-radius: 4px; padding: 0 4px; font-size: 9px; line-height: 15px; font-weight: 700; }
+.seg-draft { color: var(--amber); background: color-mix(in srgb, var(--amber) 14%, transparent); border-radius: 4px; padding: 0 4px; font-family: var(--font-ui); font-size: var(--ui-font-caption); line-height: 15px; font-weight: 700; }
 .seg-foot { padding: 9px 14px 12px; border-top: 1px solid var(--line-soft); display: flex; align-items: center; justify-content: space-between; color: var(--faint); font-size: 9px; }
 .mini-progress { width: 80px; height: 3px; border-radius: 99px; background: var(--line-soft); overflow: hidden; }
 .mini-progress i { display: block; height: 100%; background: var(--jade); }

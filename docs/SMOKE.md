@@ -406,3 +406,11 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 3. 译文必须保留“了”，memoQ 网页与工作区一致；不得被重新确认旧内容。
 4. 普通 confirmed 行仍允许 watchdog 收敛 late autosave；R2 行不得自动补 confirm。
 5. 守卫：`node tests/test_status_watchdog.js`；记录保存/确认方式与结果。
+
+## E251 筛选与草稿数据源提示（2026-12-08）
+
+1. 编辑一个段产生未写回草稿。
+2. 应用筛选，筛选结果中的草稿行应显示“草稿”徽标。
+3. 筛选摘要应显示“草稿 N 段按服务端内容”，不宣称草稿参与筛选。
+4. 筛选结果集不因本改动改变；用户能辨认服务端命中与本地草稿差异。
+5. 守卫：`node tests/test_filter_view.js`、workspace-contract。

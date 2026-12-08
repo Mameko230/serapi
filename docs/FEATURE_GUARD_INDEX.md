@@ -425,3 +425,5 @@
 
 | R2 watchdog | R2/编辑/expectedText 不重确认旧内容 | `tests/test_status_watchdog.js`、ADR-0006 | E250 |
 
+
+| 筛选/草稿提示 | 草稿徽标 + 服务端内容摘要，不改变结果集 | `tests/test_filter_view.js`、workspace-contract | E251 |

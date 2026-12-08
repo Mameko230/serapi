@@ -27,7 +27,7 @@ const V = context.window.SerapiFilterView.create({
   isBusy: () => false,
   setFilterInfo: (v) => { info = v; },
   documentRowTotal: () => 100,
-  getSegments: () => [{}, {}],
+  getSegments: () => [{ _dirty: true }, {}],
   filterActive: () => true,
   filterMeta: () => ({ category: 'confirmed', total: 100, query: 'x', conditions: [{ value: 'a' }] }),
   filterHits: () => [1, 2],
@@ -37,6 +37,7 @@ V.renderSummary();
 assert.ok(info.includes('状态 分类:confirmed'));
 assert.ok(info.includes('全文 100 段'));
 assert.ok(info.includes('命中 2 段'));
+assert.ok(info.includes('草稿 1 段按服务端内容'));
 const row = V.conditionRow({ field: 'target', op: 'contains', value: 'abc' }, 0);
 assert.ok(row.includes('原文') && row.includes('译文'));
 assert.ok(row.includes('value="abc"'));
