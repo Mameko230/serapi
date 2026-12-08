@@ -1,5 +1,11 @@
 # 更新记录
 
+## 2.3.1（2026-12-08）
+
+- 修复 2.3.0 安装版连接 memoQ 后不打开工作区：主进程 noteEngineNavigation 的 TDZ ReferenceError。
+- 优化文档打开后自动进入工作区：in-flight 刷新 120ms 重试、home-mode 750ms 探测、document-opened 60ms 刷新。
+- 119/119 离线测试、11/11 contracts、check_arch PASS；未重跑完整 N1–N24 真机冒烟。
+
 ## 2.3.0（2026-12-08）
 
 - workspace/bridge 模块化收尾；新增模块治理、owner 表和模块契约守卫，app.js 锁定 7,996 行组合根预算。
