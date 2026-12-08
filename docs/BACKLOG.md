@@ -148,15 +148,15 @@
 
 ### 18. 文档账本瘦身与归档
 
-- 状态：`策略已定，待分批迁移`
-- 现状：`BUGS.md`、`SMOKE_RESULTS.md`、`FEATURE_GUARD_INDEX.md` 持续变大；`docs/README.md` 已写入入口和归档策略。
-- 目标：
-  - `CHANGELOG.md` 只保留正式 release 摘要；
-  - 历史 bug 移入 `docs/archive/bugs/`，当前未闭环留在主文件；
-  - `FEATURE_GUARD_INDEX` 按 P0/P1/P2 拆分；
-  - `SMOKE_RESULTS.md` 只保留最近两个版本 + 当前待办；
-  - 每个文档顶部明确“这个文件回答什么问题”。
-- 验收：入口文档指向新的 Source-of-truth；历史内容只移动不删除；迁移分批，不一次性重写全部账本。
+- 状态：`已完成第一阶段（2026-12-08），后续按版本滚动`
+- 本次结果：
+  - `CHANGELOG.md` 只保留 2.3.1 摘要，2.3.0 及更早移入 `docs/archive/changelog/`；
+  - 历史 `BUGS.md` 移入 `docs/archive/bugs/`，主文件只保留当前未闭环/最近版本；
+  - `SMOKE_RESULTS.md` 只保留 2.3.1 + 当前待办，历史移入 `docs/archive/smoke/`；
+  - `FEATURE_GUARD_INDEX.md` 按 P0/P1/P2 保留核心索引，完整历史移入 `docs/archive/feature-guard/`；
+  - 2.2.2/2.2.3/2.3.0 发布说明移入 `docs/archive/releases/`，2.3.1 作为当前版本直链；
+  - 各文档顶部写明“这个文件回答什么问题”。
+- 后续：2.3.2 发布后把 2.3.1 说明移入 archive，按同一保留窗口滚动。
 
 ### 19. 下一批 module owner
 
