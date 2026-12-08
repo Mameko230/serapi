@@ -435,3 +435,5 @@
 | 稳定高亮/TM | 状态/周期/hover 只 patch 变化行；hits 空闲不写 DOM | `tests/test_stable_redraw.js` | E254 |
 
 | Release channel | evidence 决定 prerelease/latest；P0 未真机不得 latest | `tests/test_release_channel.py`、`tests/test_release_workflow.py` | release workflow |
+
+| 段列表 hover 稳定 | 鼠标移动不预加载/不重绘；点击/滚动仍显式加载 | tests/test_stable_redraw.js | E255 |

@@ -64,7 +64,7 @@ async function loadVirtualBlockNow(rowNo, background) {
         ctx.virtualBlockStale.delete(key);
       }
     }
-    if (pendingPatch.length) {
+    if (pendingPatch.length && !background) {
       for (const no of pendingPatch) {
         const seg = ctx.segments[no - 1];
         if (seg && !seg._virtual) deps.patchSegmentListRow(seg);
@@ -76,7 +76,7 @@ async function loadVirtualBlockNow(rowNo, background) {
     // skeleton for the focus row.
     const editorLoading = !!document.querySelector("#codePane .editor-loading");
     const focusSeg = ctx.segments[focusIndex];
-    if (focusSeg && !focusSeg._virtual && (focusWasVirtual || editorLoading)) {
+    if (!background && focusSeg && !focusSeg._virtual && (focusWasVirtual || editorLoading)) {
       deps.renderEditor(focusSeg);
       deps.loadSegmentDetail(focusIndex);
     }
@@ -85,7 +85,7 @@ async function loadVirtualBlockNow(rowNo, background) {
     // preview context do not require switching away and back.
     const activeIndex = ctx.state.current;
     const activeSeg = ctx.segments[activeIndex];
-    if (activeSeg && !activeSeg._virtual && !activeSeg._detailLoaded) {
+    if (!background && activeSeg && !activeSeg._virtual && !activeSeg._detailLoaded) {
       deps.loadSegmentDetail(activeIndex);
     }
     return true;

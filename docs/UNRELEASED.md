@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | 鼠标在段列表移动不再触发 block 加载/重绘 | 待提交 | lead | E255 |
 | 待发版 | chore | 发布通道改为 evidence 驱动，P0 未真机不得 latest | 待提交 | lead | release_channel 测试 |
 | 待发版 | docs | 补文档入口、开发门禁、数据流向与发布验证矩阵 | 待提交 | lead | 无（文档） |
 | 待发版 | fix | 加载完成后段列表/ TM 面板不再重复重绘 | 待提交 | lead | E254 |
@@ -24,6 +25,13 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### fix: 段列表 hover 稳定（待提交）
+
+- 根因：pointerover 70ms 预加载虚拟 block，加载会触发可见行 patch/详情刷新；鼠标移动即出现 DOM 变化。
+- 改了什么：移除段列表 hover 预加载；点击/滚动仍按需加载；背景 block 加载禁用详情/状态重绘。
+- dev 验证：跨 6 行移动鼠标 1.5s，`#segList` childList 0、active 节点身份保持。
+- 守卫：`tests/test_stable_redraw.js`；SMOKE E255。
 
 ### chore: release channel 与 P0 evidence（待提交）
 

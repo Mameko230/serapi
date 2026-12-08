@@ -54,4 +54,10 @@ assert.ok(appSource.includes('row.className = next.className;') && !appSource.in
   'single-row patches keep the outer active node');
 assert.ok(appSource.includes('for (const seg of changed) patchSegmentListRow(seg);'),
   'periodic virtual refresh patches only changed rows');
+assert.ok(!appSource.includes('virtualHoverTimer')
+  && !appSource.includes('list.addEventListener("pointerover"'),
+  'segment-list hover must not launch background block loads or repaint');
+assert.ok(virtualBlock.includes('!background && focusSeg')
+  && virtualBlock.includes('!background && activeSeg'),
+  'background block loads do not trigger detail/status repaints');
 console.log('STABLE_REDRAW_TEST: PASS');
