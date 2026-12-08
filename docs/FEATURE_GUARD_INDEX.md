@@ -52,3 +52,5 @@
 | 选段立即发 hits | 不等待 readSegment/normalize 详情 | `tests/test_hits_select_start.js` | E258 |
 
 | 切段刷新/高亮稳定性 | 选段只发一次 hits，ambient/失败 detail 不重复重绘 | `tests/test_hits_select_start.js`、`tests/test_stable_redraw.js` | E259 |
+
+| 冷启动/切段 hits 退出 | 残留 loading key/Engine API 超时 | `tests/test_hits_select_start.js`；E260 |

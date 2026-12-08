@@ -71,6 +71,8 @@ assert.ok(Array.isArray(require(path.join(root, 'engine-api-allowlist.json')).me
 assert.match(main, /sidecar:call/, 'main exposes sidecar:call IPC');
 assert.match(main, /engine:api/, 'main exposes engine:api IPC');
 assert.match(main, /invokeEngineApi/, 'engine API calls are guarded by one helper');
+assert.match(main, /engine-api-timeout/, 'engine API calls cannot hang the workspace forever');
+assert.match(main, /hitMethod \? 5000 : 12000/, 'hit APIs have a shorter bridge timeout');
 assert.match(main, /startSidecar/, 'sidecar is started with the host');
 assert.match(main, /SERAPI_ENGINE_INVOKE/, 'engine API has a smoke hook');
 assert.match(main, /SERAPI_SIDECAR_SMOKE/, 'sidecar has a smoke hook');
