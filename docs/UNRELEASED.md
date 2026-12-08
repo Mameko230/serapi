@@ -12,10 +12,18 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | 修复 2.3.0 安装版连接 memoQ 后 noteEngineNavigation TDZ，工作区不打开 | 待提交 | lead | E247 待真机 |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。 -->
+
+### fix: 2.3.0 安装版连接 memoQ 后无工作区（待提交）
+
+- 根因：`did-finish-load` 回调调用 `noteEngineNavigation` 时，`const noteEngineNavigation` 尚未初始化，主进程抛 TDZ ReferenceError；route/document 事件未发出，工作区停在 home。
+- 改了什么：改为函数声明（提升）；host contract 禁止回退为 const。
+- 守卫：`electron/tests/host-contract.js`；SMOKE E247。
+- 真机：待安装包复测，当前不得写成“已修复”。
 
 ## 贡献者填写模板
 

@@ -3,6 +3,12 @@
 记录已修复或待修复的 bug、根因类别和守卫位置。守卫必须能在同一类问题再次出现时失败。
 
 
+## 2026-12-08（2.3.0 安装版连接 memoQ 后无工作区）
+
+| bug | 根因类别 | 守卫 |
+|---|---|---|
+| 2.3.0 安装版连接 memoQ 后无反应，主进程弹出 JavaScript error：Cannot access 'noteEngineNavigation' before initialization | 启动顺序/TDZ：did-finish-load 回调先于 const noteEngineNavigation 初始化执行；异常发生在 route/document 事件前，工作区拿不到打开信号 | 改为 function 声明（提升）；host-contract 禁止 const noteEngineNavigation；SMOKE E247 |
+
 ## 2026-12-08（更新弹窗状态显示）
 
 | bug | 根因类别 | 守卫 |

@@ -374,3 +374,11 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 
 离线守卫：`node tests/test_update_overlay.js`（合成响应；可用 `SERAPI_TEST_CHROMIUM` 做实际 CSS 可见性检查）。
 
+
+## E247 2.3.0 安装版连接 memoQ 后打开工作区（待真机）
+
+1. 安装下一版 Setup，启动后连接 memoQ，主进程不得弹出 “JavaScript error / Cannot access 'noteEngineNavigation' before initialization”。
+2. 登录后进入文档，工作区应从 home 切到段列表，不要求用户手动点“显示工作区”。
+3. 首次空 Engine 页、缓存登录页、真实文档页各触发一次 did-finish-load；均不得出现 TDZ 异常。
+4. 断网/登录过期后重新连接，仍能进入登录页并最终打开工作区。
+5. 守卫：`electron/tests/host-contract.js` 禁止 `const noteEngineNavigation`；记录主进程无异常、工作区打开结果。

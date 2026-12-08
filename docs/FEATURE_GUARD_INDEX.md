@@ -416,3 +416,5 @@
 | 更新弹窗状态 | 检查中/已最新/失败/有更新分别显示对应内容；只有应用内下载显示进度；重开不残留旧状态 | `tests/test_update_overlay.js` | E246 |
 | readSegment 未挂载行 | 请求 rowId 无 view 时不返回另一行；身份匹配才用活动 view | `electron/tests/bridge-contract.js` | 真机待验 |
 
+
+| 2.3.0 启动顺序 | did-finish-load 早于 route 初始化；工作区必须能打开 | `electron/tests/host-contract.js` | E247 |

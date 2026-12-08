@@ -862,7 +862,11 @@ function createViews() {
     } catch (_) {}
     return '';
   }
-  const noteEngineNavigation = (url) => {
+  // Function declaration, not const: did-finish-load can fire before the
+  // definition line executes (notably for the installed app's blank/cached
+  // engine page), which previously threw a TDZ ReferenceError and skipped the
+  // route/document event that reveals the workspace.
+  function noteEngineNavigation(url) {
     const tab = activeEngineTab();
     if (tab && /^https?:/.test(String(url || ''))) { tab.url = String(url); broadcastTabs(); }
     const routeKind = engineRouteKind(url);
@@ -884,7 +888,7 @@ function createViews() {
       autoReturnArmed = true;
       sendWorkspaceEvent({ type: 'engine-document-opened' });
     }
-  };
+  }
   engine.webContents.on('did-navigate', (_event, url) => noteEngineNavigation(url));
   engine.webContents.on('did-navigate-in-page', (_event, url) => noteEngineNavigation(url));
   const initialTab = addEngineTab(ENGINE_URL, 'memoQ', true);
