@@ -25,7 +25,7 @@ async function loadSegmentDetail(index) {
     // The detail endpoint only runs once per segment. TM/TB and the preview
     // table must still refresh when the translator comes back to this row; the
     // caches make both instant.
-    if (ctx.segments[ctx.state.current] === seg) {
+    if (ctx.segments[ctx.state.current] === seg && !seg._hitsStartedOnSelect) {
       deps.loadHitsForSegment(seg, index);
       deps.scheduleLiveQaLint(seg, 0);
     }
@@ -85,10 +85,13 @@ async function loadSegmentDetail(index) {
       seg._detailLoading = false;
       seg._detailUnavailable = true;
       if (ctx.segments[ctx.state.current] === seg) {
-        deps.renderEditor(seg);
+        // The provisional editable body is already on screen. Replacing it on
+        // a failed detail read destroys and recreates the term-highlight DOM
+        // (visible highlight jitter) without adding any text.
+        if (!alreadyPainted) deps.renderEditor(seg);
         // Hits are rowId-based and do not need the Engine detail view. Load
         // them even when the virtual row is not rendered/activated.
-        deps.loadHitsForSegment(seg, index).catch(() => {});
+        if (!seg._hitsStartedOnSelect) deps.loadHitsForSegment(seg, index).catch(() => {});
         deps.scheduleHitsPrefetch(seg, index);
         // Segment detail can be unavailable until memoQ materializes the row,
         // but the preview-context table is a separate document API. Load it
@@ -136,7 +139,7 @@ async function loadSegmentDetail(index) {
     if (deps.PERF_ON) deps.perfAdd("detailFirstEditable", performance.now() - __detailT0);
     // Start the slow TM/TB request alongside QA; segment metadata is no longer
     // part of the visible info panel.
-    deps.loadHitsForSegment(seg, index).catch(() => {});
+    if (!seg._hitsStartedOnSelect) deps.loadHitsForSegment(seg, index).catch(() => {});
     deps.loadContextForSegment(seg, index);
     deps.scheduleLiveQaLint(seg, 0);
     // Metadata/QA are background work now. Defer the full list repaint so it

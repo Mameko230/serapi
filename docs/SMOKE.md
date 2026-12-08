@@ -469,3 +469,9 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 2. dev 已验证：第 2 段 source/target 均出现 `@inuwarai_123zxc` 高亮和 `うぬぼれるな！`/`别自以为是了！` 高亮。
 3. TM/TB 无命中 loading：选段立即发起 hits，不再等 readSegment/normalize；dev 复测目标 <500ms。
 4. 仍有 3–4s 场景时记录冷启动首次 TM/TB 与切段后 TM/TB 的时间（ms），并记录 bridge/sidecar 阶段。
+
+## E259 切段/自动跳段刷新与高亮抖动（2026-12-08，dev 待观察）
+
+1. 选择段、确认自动跳段时，TM/TB 栏只出现一次 loading→内容，不应重复刷新。
+2. 编辑区 term highlight 不应因 detail 失败/ambient 重绘而清空再闪。
+3. 守卫：`tests/test_hits_select_start.js`；dev MutationObserver 记录 hits/code/detail 变更。
