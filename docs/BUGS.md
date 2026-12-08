@@ -3,6 +3,12 @@
 记录已修复或待修复的 bug、根因类别和守卫位置。守卫必须能在同一类问题再次出现时失败。
 
 
+## 2026-12-08（打开工作区感知变慢）
+
+| bug | 根因类别 | 守卫 |
+|---|---|---|
+| 打开 memoQ 后自动进入工作区的体感变慢 | 启动刷新竞态：document-opened 的刷新若遇到 in-flight/跳转会被直接丢弃，只能等 3s idle poll；document-opened 还预留 180ms | 丢弃时 120ms 重试；home-mode poll 750ms；document-opened 60ms；`tests/test_engine_refresh_timing.js`；SMOKE E248 |
+
 ## 2026-12-08（2.3.0 安装版连接 memoQ 后无工作区）
 
 | bug | 根因类别 | 守卫 |

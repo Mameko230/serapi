@@ -418,3 +418,5 @@
 
 
 | 2.3.0 启动顺序 | did-finish-load 早于 route 初始化；工作区必须能打开 | `electron/tests/host-contract.js` | E247 |
+
+| 工作区自动打开延迟 | in-flight 刷新不丢失；home poll 750ms；document-opened 60ms | `tests/test_engine_refresh_timing.js` | E248 |

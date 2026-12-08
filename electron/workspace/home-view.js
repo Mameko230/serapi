@@ -440,7 +440,7 @@ function handleEngineDocumentOpened() {
   if (document.body.classList.contains("home-mode")) {
     setHomeStatus("文档已打开，正在载入工作区…", "loading");
   }
-  deps.scheduleEngineRefresh(180);
+  deps.scheduleEngineRefresh(60);
 }
 
 

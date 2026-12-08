@@ -5915,7 +5915,7 @@ function scheduleEngineRefresh(delay = 700) {
 
 async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) {
   const host = window.serapiHost;
-  if (!host || !host.invokeEngineApi || !host.sidecar || engineRefreshInFlight || jumpBusy) return false;
+  if (!host || !host.invokeEngineApi || !host.sidecar || engineRefreshInFlight || jumpBusy) { if (host && host.sidecar) scheduleEngineRefresh(120); return false; }
   if (Date.now() < engineRefreshQuietUntil) return false;
   const activeEditing = segments[state.current];
   const epoch = workspaceEpoch;
@@ -6124,7 +6124,7 @@ async function pollEngineForRealRows() {
     // refreshWorkspaceFromEngine keep this from re-rendering an unchanged list.
     await refreshWorkspaceFromEngine();
   } catch (_) {}
-  engineDataPollTimer = setTimeout(pollEngineForRealRows, 3000);
+  engineDataPollTimer = setTimeout(pollEngineForRealRows, document.body.classList.contains("home-mode") ? 750 : 3000);
 }
 
 function resetHeaderPlaceholder() {
