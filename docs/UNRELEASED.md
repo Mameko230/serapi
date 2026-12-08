@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | PERF_ON 下 hits 计时变量未声明导致永久 loading | 待提交 | lead | E260 |
 | 待发版 | fix | hits 加载的 workspace host 调用加超时 | 待提交 | lead | E260 |
 | 待发版 | fix | 冷启动/切段 TM/TB 永久 loading（残留 key/Engine API 超时） | 待提交 | lead | E260 |
 | 待发版 | fix | 切段/自动跳段 TM/TB 重复刷新与高亮抖动 | 待提交 | lead | E259 |
@@ -34,6 +35,11 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### fix: PERF_ON hits 计时（待提交）
+
+- 改了什么：补上 `__hitsT0` 声明；hits cache key 去掉不稳定的 `src.length`，只用 row key + epoch。
+- 守卫：`tests/test_hits_select_start.js`；E260。
 
 ### fix: hits host 调用超时（待提交）
 

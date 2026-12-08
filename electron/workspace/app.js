@@ -4733,8 +4733,10 @@ function scheduleHitsPrefetch(seg, index) {
 }
 
 function hitsCacheKeyFor(seg) {
-  return String(seg && (seg.key || seg.no) || "") + ":"
-    + String(seg && seg.src || "").length + ":" + hitsEpoch;
+  // RowId/key is the hit identity. Do not include source length: the
+  // provisional listRows body and the later normalized detail can differ in
+  // length, which would turn one selection into two raw-hit requests.
+  return String(seg && (seg.key || seg.no) || "") + ":" + hitsEpoch;
 }
 
 function scheduleHitsRefresh(seg, reason, delay) {
@@ -4832,6 +4834,7 @@ async function loadHitsForSegment(seg, index, options) {
   const force = !!(options && options.force);
   const invalidate = !!(options && options.invalidate);
   const cacheKey = hitsCacheKeyFor(seg);
+  const __hitsT0 = PERF_ON ? performance.now() : 0;
   const cached = hitsCache.get(cacheKey);
   const preserveSelectedKey = state.selectedHitKey;
   if (cached && !force && Date.now() - cached.at < HITS_CACHE_TTL_MS && !background) {
