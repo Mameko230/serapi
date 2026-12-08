@@ -80,6 +80,10 @@ assert.match(main, /injectBridge/, 'main injects the bridge bundle');
 assert.match(main, /engine:load/, 'main validates engine URL loading');
 assert.ok(Array.isArray(bridgeManifest.scripts) && bridgeManifest.scripts.length >= 30,
   'bridge manifest covers the memoQ page bundles');
+assert.match(main, /function noteEngineNavigation\(url\)/,
+  'engine navigation is a hoisted function, safe for early did-finish-load');
+assert.doesNotMatch(main, /const noteEngineNavigation/,
+  'engine navigation must not be a const captured by an earlier load callback');
 assert.match(bridgeInject, /qwebchannel-shim/, 'bridge injector uses the QWebChannel shim');
 assert.match(bridgeInject, /page_rules\.json/, 'bridge injector carries page rules');
 assert.match(bridgeInject, /registry\.js/, 'bridge injector loads the module registry');
