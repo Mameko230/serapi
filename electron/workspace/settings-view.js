@@ -17,6 +17,8 @@
       const uiConfig = readUiConfig() || {};
       const font = document.querySelector("#fontValue");
       if (font) font.textContent = String(uiConfig.editor_font_size);
+      const detailFont = document.querySelector("#detailFontValue");
+      if (detailFont) detailFont.textContent = String(uiConfig.detail_font_size || 16);
       document.querySelectorAll("#outerTheme button").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.outer === uiConfig.outer_theme);
       });

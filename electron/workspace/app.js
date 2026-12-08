@@ -2866,6 +2866,8 @@ function renderEditor(seg) {
     const atLastLine = !!seg._focusAtLastLine;
     requestAnimationFrame(() => {
       if (renderSeq !== state.editorRenderSeq) return;
+      const activeInside = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest("#codePane"));
+      if (activeInside && !seg._detailLoading) { seg._focusOnRender = false; seg._focusAtLastLine = false; seg._focusX = null; return; }
       const live = segments[state.current];
       if (!live || String(live.key) !== String(seg.key)) return;
       const targetRows = targetEditorLines();

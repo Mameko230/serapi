@@ -150,6 +150,7 @@ def _public_config(cfg):
         "editor_theme": cfg.get("editor_theme") or "follow",
         "tag_palette": cfg.get("tag_palette") or "follow",
         "editor_font_size": cfg.get("editor_font_size") or 16,
+        "detail_font_size": cfg.get("detail_font_size") or 16,
         "editor_line_style": cfg.get("editor_line_style") or "zebra",
         "tag_display": cfg.get("tag_display") or "long",
         "hit_order": cfg.get("hit_order") or "tm",
@@ -793,6 +794,12 @@ def _config_update(params):
         except (TypeError, ValueError):
             return {"ok": False, "error": "bad-font-size"}
         cfg["editor_font_size"] = max(12, min(28, size))
+    if "detail_font_size" in data:
+        try:
+            size = int(data.get("detail_font_size"))
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "bad-detail-font-size"}
+        cfg["detail_font_size"] = max(13, min(20, size))
     if "ui_font_size" in data:
         value = str(data.get("ui_font_size") or "")
         if value not in ("standard", "comfortable"):

@@ -35,4 +35,5 @@ assert.ok(classes.has('theme-graphite'));
 assert.ok(classes.has('tag-palette-jade'));
 assert.ok(classes.has('text-tone-strong'));
 assert.strictEqual(rootStyle.get('--editor-fs'), '18px');
+assert.strictEqual(rootStyle.get('--detail-content-size'), '16px');
 console.log('UI_CONFIG_TEST: PASS');

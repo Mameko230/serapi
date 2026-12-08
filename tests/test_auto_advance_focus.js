@@ -11,4 +11,6 @@ assert.ok(app.includes('if (source !== "auto-advance") setTimeout(() => ensureSe
   'auto-advance does not schedule duplicate visibility corrections');
 assert.ok(app.includes('document.addEventListener("focusout", recover)'),
   'auto-advance recovers focus lost to a late detail/status repaint');
+assert.ok(app.includes('activeInside && !seg._detailLoading'),
+  'late detail render must not move an already-focused caret back to line start');
 console.log('AUTO_ADVANCE_FOCUS_TEST: PASS');

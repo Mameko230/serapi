@@ -27,7 +27,7 @@ function clampSimilarFloat(rect) {
   const margin = 8;
   const maxW = Math.max(340, window.innerWidth - margin * 2);
   const maxH = Math.max(240, window.innerHeight - margin * 2);
-  const w = Math.min(Math.max(380, Number(rect.width) || 480), maxW);
+  const w = Math.min(Math.max(380, Number(rect.width) || 600), maxW);
   const h = Math.min(Math.max(240, Number(rect.height) || 330), maxH);
   const x = Math.min(Math.max(margin, Number(rect.left) || 0), Math.max(margin, window.innerWidth - w - margin));
   const y = Math.min(Math.max(margin, Number(rect.top) || 0), Math.max(margin, window.innerHeight - h - margin));
@@ -51,8 +51,8 @@ function initSimilarOverlay() {
     if (saved.left !== undefined && saved.top !== undefined) {
       const rect = clampSimilarFloat({
         left: saved.left, top: saved.top,
-        width: Number(saved.width) <= 408 ? 480 : saved.width,
-        height: Number(saved.height) <= 330 ? 360 : saved.height,
+        width: Number(saved.width) <= 480 ? 600 : saved.width,
+        height: Number(saved.height) <= 360 ? 400 : saved.height,
       });
       drawer.style.left = rect.left + "px";
       drawer.style.top = rect.top + "px";
@@ -69,7 +69,8 @@ function initSimilarOverlay() {
       drawer.style.height = "";
     }
     drawer.classList.toggle("collapsed", !!saved.collapsed);
-    drawer.classList.toggle("wide", drawer.getBoundingClientRect().width >= 560);
+    drawer.classList.toggle("wide", window.innerWidth >= 600
+      || drawer.getBoundingClientRect().width >= 560);
     if (collapse) collapse.textContent = saved.collapsed ? "□" : "—";
   };
 
@@ -103,6 +104,7 @@ function initSimilarOverlay() {
     drawer.style.cssText = "";
     drawer.classList.remove("collapsed", "wide");
     drawer.hidden = false;
+    applyGeometry();
     deps.renderSimilar();
   });
 
