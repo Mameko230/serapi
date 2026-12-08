@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | hits 加载的 workspace host 调用加超时 | 待提交 | lead | E260 |
 | 待发版 | fix | 冷启动/切段 TM/TB 永久 loading（残留 key/Engine API 超时） | 待提交 | lead | E260 |
 | 待发版 | fix | 切段/自动跳段 TM/TB 重复刷新与高亮抖动 | 待提交 | lead | E259 |
 | 待发版 | fix | 选段立即发起 TM/TB hits，缩短无命中 loading | 待提交 | lead | E258 |
@@ -33,6 +34,11 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### fix: hits host 调用超时（待提交）
+
+- 改了什么：`loadHitsForSegment` 对 invalidate/tmHitsReq/poll/sidecar normalize 加 1.5–5s 超时；前台 invalidate 改为不阻塞请求；主进程 Engine API 另有 5s/12s 超时。
+- 守卫：`tests/test_hits_select_start.js`；E260。
 
 ### fix: hit loading 退不出（待提交）
 
