@@ -1,4 +1,4 @@
-# Serapi 交接文件（2.3.0 主线）
+# Serapi 交接文件（2.3.1 主线）
 
 > 给新工作区/新会话用。**不要**把真实 memoQ URL、项目/文档/术语库 GUID、用户名、原文/译文、抓包样例写进本文件、提交、Issue 或 fixture。
 >
@@ -7,16 +7,24 @@
 ## 身份与状态
 
 - 项目：**Serapi**，GitHub 仓库 `Mameko230/serapi`（public）
-- 当前版本：`2.3.0`，单一来源 `serapi_shared/version.py` 的 `APP_VERSION`
+- 当前版本：`2.3.1`，单一来源 `serapi_shared/version.py` 的 `APP_VERSION`
 - 未发版变更账本：[docs/UNRELEASED.md](docs/UNRELEASED.md)（贡献者必填；CHANGELOG 只收已发版）
-- 最新 Release/tag：`v2.3.0`（Windows Setup-only）
-- 当前 `main`：2.3.0 模块化收尾、模块治理、更新弹窗状态、bridge 未挂载行读取守卫、Tag canonical 写回（以 `git log -1` 为准）
+- 最新 Release/tag：`v2.3.1`（Windows Setup-only）
+- 当前 `main`：2.3.1 TDZ 修复、自动进入工作区提速、2.3.0 模块化/模块治理（以 `git log -1` 为准）
 - 技术栈：Electron 45 宿主 + 本地 workspace + memoQ Engine BrowserView + Python stdio sidecar
 - PyQt6 / 1.x 源码：已归档到 `archive/1.x-pyqt` 分支和 `archive-1.x-pyqt-2026-12-01` tag；main 不再包含 `app/`。
 
+## 2026-12-08 2.3.1 当前状态
+
+- Release/tag：`v2.3.1`（Windows Setup-only，latest）。
+- Setup：`Serapi-Setup-2.3.1.exe`；大小与 SHA256 以 Release body 的 `installer:` 行和 CI artifact 为准。
+- 本版包含：修复 2.3.0 安装版 `noteEngineNavigation` TDZ（连接 memoQ 后不打开工作区）；优化文档打开后自动进入工作区（in-flight 刷新 120ms 重试、home-mode 750ms 探测、document-opened 60ms 刷新）。
+- 验证：119/119 离线、11/11 contracts、check_arch PASS；未重跑完整 N1–N24 真机冒烟。
+- 本版 macOS 暂停，不包含 macOS 包。
+
 ## 2026-12-08 2.3.0 当前状态
 
-- Release/tag：`v2.3.0`（Windows Setup-only，latest）。
+- Release/tag：`v2.3.0`（Windows Setup-only，上一版）。
 - Setup：`Serapi-Setup-2.3.0.exe`；大小与 SHA256 以 Release body 的 `installer:` 行和 CI artifact 为准。
 - Release：<https://github.com/Mameko230/serapi/releases/tag/v2.3.0>。
 - 本版包含：workspace/bridge 模块化收尾、模块治理/owner 表/模块契约守卫、app.js 7,996 行组合根预算、更新弹窗状态、bridge 未挂载行读取守卫、慢网确认 pending、Tag canonical/data-tag-id 写回验真、切换文档缓存/两阶段渲染、锁定行/Tag 剪贴板/IME 标点。

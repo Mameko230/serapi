@@ -5,4 +5,4 @@
 CI 浼氭牎楠?tag 鍘绘帀 v 鍚庝笌 APP_VERSION 涓€鑷达紝閬垮厤瀹㈡埛绔増鏈拰 Release 瀵逛笉涓娿€?
 """
 
-APP_VERSION = "2.3.0"
+APP_VERSION = "2.3.1"
