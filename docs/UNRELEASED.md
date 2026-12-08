@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | docs | 文档账本瘦身与归档（2.3.1 窗口） | 待提交 | lead | 无（文档） |
 | 待发版 | fix | TM/TB 详情可读性与相似句布局 | 待提交 | lead | E256 |
 | 待发版 | docs | 将 P1-1~P2-2 治理项登记到 BACKLOG | 待提交 | lead | 无（文档） |
 | 待发版 | fix | 鼠标在段列表移动不再触发 block 加载/重绘 | 待提交 | lead | E255 |
@@ -27,6 +28,11 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### docs: 账本归档（待提交）
+
+- 改了什么：BUGS/SMOKE_RESULTS/FEATURE_GUARD_INDEX/CHANGELOG 历史移入 `docs/archive/`；2.2.2/2.2.3/2.3.0 release notes 归档；主文件只保留 2.3.1 窗口；`docs/README` 与 BACKLOG #18 更新。
+- 验证：归档链接、守卫测试、check_arch/full/contracts。
 
 ### fix: 右栏详情/相似句可读性（待提交）
 
