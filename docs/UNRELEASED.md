@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | 修复确认后自动跳转的高亮抖动与光标丢失 | 待提交 | lead | E253 |
 | 待发版 | fix | 术语添加 500 增加 endpoint/status/body 诊断 | `#72` | lead | E252 待真机日志 |
 | 待发版 | fix | 筛选草稿行增加徽标并说明服务端数据源 | `#71` | lead | E251 |
 | 待发版 | fix | 修复 R2 确认行编辑后被 watchdog 重新确认旧内容 | `#70` | lead | E250 待真机 |
@@ -20,6 +21,11 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### fix: 自动跳转过渡（待提交）
+
+- 改了什么：auto-advance 立即重绘列表、跳过重复 ensure；renderEditor 增加 renderSeq 防旧 rAF；详情重绘后 focusout 恢复 body 焦点。
+- 验证：dev 长文档（2150 段）确认跳转后 0–4s 光标保持；守卫 `tests/test_auto_advance_focus.js`；SMOKE E253。
 
 ### fix: 术语添加 500 诊断（PR #72）
 

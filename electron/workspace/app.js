@@ -2819,7 +2819,7 @@ function renderEditor(seg) {
   if (!seg) return;
   if (seg._virtual || seg._loading) { renderVirtualEditor(seg); return; }
   repairTargetTagIdentities(seg);
-  const __perfT0 = PERF_ON ? performance.now() : 0;
+  const __perfT0 = PERF_ON ? performance.now() : 0, renderSeq = state.editorRenderSeq = (Number(state.editorRenderSeq) || 0) + 1;
   // Status/detail refreshes can re-render the same editable row while the
   // translator is arrowing through it. Capture a collapsed caret and restore
   // it after the DOM replacement, otherwise the next ArrowDown has no target.
@@ -2867,7 +2867,7 @@ function renderEditor(seg) {
     { lines: (seg.tgtLines || []).length, tags: Array.isArray(seg.tgtTags) ? seg.tgtTags.length : 0 });
   if (preserveCaret) {
     requestAnimationFrame(() => {
-      if (segments[state.current] !== seg) return;
+      if (renderSeq !== state.editorRenderSeq || segments[state.current] !== seg) return;
       const target = document.querySelector(`#codePane .b-target-line[data-line="${preserveLine}"]`);
       if (target) placeCaretInTarget(target, preserveOffset);
     });
@@ -2875,6 +2875,7 @@ function renderEditor(seg) {
   if (seg._focusOnRender && segments[state.current] === seg) {
     const atLastLine = !!seg._focusAtLastLine;
     requestAnimationFrame(() => {
+      if (renderSeq !== state.editorRenderSeq) return;
       const live = segments[state.current];
       if (!live || String(live.key) !== String(seg.key)) return;
       const targetRows = targetEditorLines();
@@ -6455,6 +6456,7 @@ function selectSegment(no, source) {
   const chosen = segments[idx];
   if (chosen) {
     if (source === "auto-advance") chosen._focusOnRender = true;
+    if (source === "auto-advance") { const recover = () => requestAnimationFrame(() => { const live = segments[state.current]; if (live && Number(live.no) === Number(no) && !live._userEdited && document.activeElement === document.body) focusTargetLine(0, true); }); document.addEventListener("focusout", recover); setTimeout(() => document.removeEventListener("focusout", recover), 5000); }
     if (!chosen._detailLoaded) {
       chosen._detailLoading = true;
       chosen._detailUnavailable = false;
@@ -6468,9 +6470,8 @@ function selectSegment(no, source) {
   renderQA();
   if (chosen) scheduleLiveQaLint(chosen, 320);
   scheduleAmbientWork(chosen, idx, 0);
-  // A filtered list is small; updating it immediately avoids the old row
   // staying highlighted for 60ms and then visibly swapping/jittering.
-  if (filterIsActive) renderSegmentList();
+  if (filterIsActive || source === "auto-advance") renderSegmentList();
   else scheduleSegmentListRender(60);
   $("#statusNote").textContent = `第 ${segments[idx].no} 段 · ${statusLabel(segments[idx].status)}`;
   scrollSegmentListTo(no, "nearest");
@@ -6478,8 +6479,8 @@ function selectSegment(no, source) {
   // Delayed window/height measurements can move the active row outside the
   // viewport after the initial scroll. Re-assert only for an explicit
   // selection, never while the user is freely scrolling.
-  setTimeout(() => ensureSegmentVisible(no), 120);
-  setTimeout(() => ensureSegmentVisible(no), 320);
+  if (source !== "auto-advance") setTimeout(() => ensureSegmentVisible(no), 120);
+  if (source !== "auto-advance") setTimeout(() => ensureSegmentVisible(no), 320);
   loadSegmentDetail(idx);
   // Detail may already be cached; the preview table still needs its own
   // document-scoped request on every explicit selection.

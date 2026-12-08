@@ -1,0 +1,14 @@
+// Confirm/auto-advance transition guards: one list paint, stale rAF ignored,
+// focus recovered after detail/status repaint.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
+assert.ok(app.includes('renderSeq !== state.editorRenderSeq'), 'stale render rAFs must not move the caret');
+assert.ok(app.includes('if (filterIsActive || source === "auto-advance") renderSegmentList();'),
+  'auto-advance paints the new active row without the 60ms stale highlight');
+assert.ok(app.includes('if (source !== "auto-advance") setTimeout(() => ensureSegmentVisible(no), 120);'),
+  'auto-advance does not schedule duplicate visibility corrections');
+assert.ok(app.includes('document.addEventListener("focusout", recover)'),
+  'auto-advance recovers focus lost to a late detail/status repaint');
+console.log('AUTO_ADVANCE_FOCUS_TEST: PASS');

@@ -942,7 +942,7 @@ assert.ok(app.includes('const preserveCaret =')
   && app.includes('if (preserveCaret)')
   && app.includes('focused && !seg._detailLoading'),
   'cross-segment arrow keeps a pending caret and restores it across detail re-renders');
-assert.ok(app.includes('if (filterIsActive) renderSegmentList();')
+assert.ok(app.includes('if (filterIsActive || source === "auto-advance") renderSegmentList();')
   && app.includes('Keep the scroll local to #segList'),
   'filtered-row selection repaints immediately and scrolls only the list');
 assert.ok(app.includes('clearWorkspaceForUnavailableDocument')
