@@ -16,7 +16,7 @@
 | #76 加载完成后段列表/TM 重复重绘；hover 触发重绘 | 全量重绘/status 刷新 | `tests/test_stable_redraw.js`；E254/E255 dev 通过 |
 | TM/TB 详情与相似句可读性 | 详情渲染在 app、字号固定、相似句窄列 | `tests/test_hits_detail.js`、`tests/test_similar_view.js`；E256 人工观察 |
 | 符号+英文术语（如 `@inuwarai_123zxc`）原文=译文时不自动高亮，插入后才出现 | Term highlight 按单个 text node 搜索，`@` 与 `.font-latin` 分属两个节点，跨节点 term 匹配失败 | `tests/test_term_highlight_cross_node.js`、`tests/test_term_highlight.js`；E258 dev 已验证 |
-| TM/TB 加载体感 3–4s | 冷启动/切段后 TM/TB 请求与 normalize 耗时；dev 当前文档实测典型 0.2–1.2s，未复现 3–4s | 待用户场景 perf 日志；`docs/SMOKE.md` E258 |
+| TM/TB 无命中 loading 约 1.1s | `selectSegment` 先等 `readSegment`/normalize，之后才发 hits；hits 本身约 30–124ms | 已改为选段立即 `loadHitsForSegment`；`tests/test_hits_select_start.js`；E258 dev 待复测 |
 | 2.3.0 安装版连接 memoQ 后不打开工作区 | 主进程 `noteEngineNavigation` TDZ | `electron/tests/host-contract.js`；E247，**用户真机确认已修复**，待 2.3.1 安装包复测 |
 
 ## 2.3.1 相关修复

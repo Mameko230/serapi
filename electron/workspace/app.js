@@ -6391,6 +6391,9 @@ function selectSegment(no, source) {
       chosen._detailUnavailable = false;
     }
   }
+  // Start rowId-scoped TM/TB immediately; do not wait for readSegment/normalize
+  // detail. The hit endpoint is independent of the active editor row.
+  if (chosen) loadHitsForSegment(chosen, idx).catch(() => {});
   // segment info and ambient highlights are idle work so they cannot delay the
   renderEditor(chosen);
   qaIssues = [];
