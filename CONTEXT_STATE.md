@@ -42,6 +42,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 - #65/#66/#68：修复已合入并 dev 验证，待安装包正式复测。
 - #74：自动跳转 dev 真机通过，待安装包复测 E253。
 - #67：术语添加 HTTP 500 未能复现；诊断已合入，等待具体术语库/日志。
+- Release channel 已改为 `docs/release-evidence.json` 驱动；P0 未真机复测只能 prerelease（ADR-0007）。
 - 文档入口、数据流向字段、验证矩阵、P0 latest 门槛正在补；release workflow 与依赖 pin 另开 PR。
 - `BUGS.md` / `SMOKE_RESULTS.md` / `FEATURE_GUARD_INDEX.md` 仍偏大，归档迁移分批进行。
 - `app.js` 只降不升；新业务逻辑必须进 owner module。
@@ -53,7 +54,7 @@ ARCHITECTURE.md
 CONTEXT_STATE.md
 AGENTS.md
 docs/README.md
-docs/adr/0001-0006
+docs/adr/0001-0007
 docs/MODULE_GOVERNANCE.md
 docs/PR_COLLABORATION.md
 scripts/check_arch.py

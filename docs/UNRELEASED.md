@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | chore | 发布通道改为 evidence 驱动，P0 未真机不得 latest | 待提交 | lead | release_channel 测试 |
 | 待发版 | docs | 补文档入口、开发门禁、数据流向与发布验证矩阵 | 待提交 | lead | 无（文档） |
 | 待发版 | fix | 加载完成后段列表/ TM 面板不再重复重绘 | 待提交 | lead | E254 |
 | 待发版 | fix | 修复确认后自动跳转的高亮抖动与光标丢失 | 待提交 | lead | E253 |
@@ -23,6 +24,12 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### chore: release channel 与 P0 evidence（待提交）
+
+- 改了什么：新增 `scripts/release_channel.py`、`docs/RELEASE_EVIDENCE.example.json`；tag workflow 读取 `docs/release-evidence.json` 决定 prerelease/latest；latest 要求 P0 evidence 全 pass，声明 `p0_touched=false` 但改动 P0 敏感路径会失败。
+- 决策：`docs/adr/0007-release-channel-p0-evidence.md`。
+- 守卫：`tests/test_release_channel.py`、`tests/test_release_workflow.py`。
 
 ### docs: 入口文档与治理字段（待提交）
 

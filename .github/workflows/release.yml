@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -94,6 +96,24 @@ jobs:
           if ($wanted -ne $env:APP_VERSION) { throw "tag $tag does not match APP_VERSION $env:APP_VERSION" }
           Write-Host "version ok: $env:APP_VERSION"
 
+      - name: Resolve release channel
+        id: channel
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $prev = git tag --sort=-version:refname | Where-Object { $_ -ne $tag } | Select-Object -First 1
+          $channelArgs = @(
+            "scripts/release_channel.py",
+            "--version", $env:APP_VERSION,
+            "--tag", $tag,
+            "--output", $env:GITHUB_OUTPUT,
+            "--env-output", $env:GITHUB_ENV
+          )
+          if ($prev) { $channelArgs += @("--prev-tag", $prev) }
+          python @channelArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Build sidecar and Setup
         working-directory: electron
         env:
@@ -113,7 +133,7 @@ jobs:
           if (-not (Test-Path $notes)) { throw "missing release notes: docs/RELEASE_$ver.md" }
           $setupHash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash
           $body = Get-Content $notes -Raw
-          $body += "`n`n## CI artifact checksums`n`n"
+          $body += "`n`nrelease-channel: $env:RELEASE_CHANNEL`n`n## CI artifact checksums`n`n"
           $body += "installer: $($setup.Name)  $($setup.Length) bytes  SHA256 $setupHash`n"
           Set-Content -Path 'dist\release-body.md' -Value $body -Encoding utf8
 
@@ -121,8 +141,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          prerelease: false
-          make_latest: true
+          prerelease: ${{ steps.channel.outputs.prerelease == 'true' }}
+          make_latest: ${{ steps.channel.outputs.make_latest }}
           body_path: electron/dist/release-body.md
           files: |
             electron/dist/Serapi-Setup-${{ env.APP_VERSION }}.exe

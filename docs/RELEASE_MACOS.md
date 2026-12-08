@@ -8,7 +8,7 @@
 
 - `v*` tag 触发 `.github/workflows/release.yml`；
 - workflow **只构建 Windows Setup**；
-- Release 直接发布为正式 release 并标记 latest；
+- macOS 发布暂停；恢复时 Release channel 仍由 `docs/release-evidence.json` 决定，不直接假定 latest；
 - 不再运行 `build-mac`，不需要 macOS runner。
 
 ## 2. 贡献者 macOS 验证

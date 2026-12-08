@@ -271,7 +271,7 @@
 | 单行译文方向键 | 译文只有一视觉行时，末行 ↑/↓ 应切相邻段而不是吞键 | workspace-contract（`adjacentVisibleSegment`） | E119 |
 | 空格标记 | 空格蓝点垂直居中，尺寸足够小，不压字 | workspace-contract（`rect.height * 0.52`） | E119 |
 | 一键更新 | 每次启动自动检查；Atom feed 优先 + 15 分钟缓存；有新版本直接弹窗并显示更新摘要；API 403 显示 reset 时间；下载后校验 SHA256，静默安装；直连失败才走镜像 | workspace-contract（`maybeAutoUpdateCheck`/`updateNotes`/`releaseSummary`/`fetchLatestRelease`/`UPDATE_CACHE_PATH`/`retryAt`） | E119/E121/E125 |
-| Windows 正式发布 | tag 只构建 Windows，直接 `prerelease:false` + `make_latest:true`；不再等待 macOS；release notes 含更新摘要 | `tests/test_release_workflow.py` + `docs/RELEASE_WINDOWS_PRERELEASE.md` | E121 |
+| Windows 正式发布 | tag 只构建 Windows；`release-evidence.json` 决定 prerelease/latest，P0 未真机不得 latest；不再等待 macOS；release notes 含更新摘要 | `tests/test_release_channel.py`、`tests/test_release_workflow.py` + `docs/RELEASE_WINDOWS_PRERELEASE.md` | E121 |
 | 术语库名称与刷新 | TB 显示真实库名，未知时隐藏而不是显示“术语库”；新增/修改/快捷添加后清缓存并刷新当前 TM/TB | workspace-contract（`hit-tb`、`term-quick-result`→`afterTermMutation`） | E119/E120 |
 | Ctrl+K 详情 | 显示编辑者、编辑时间、项目、TM 来源文件名；不显示匹配率 | workspace-contract（`cd-meta-grid`/`cd-file`） | E120 |
 | 自动进入工作区 | 打开/切换 memoQ 文档后自动回到工作区并刷新；网址页给出地址来源和自动载入提示 | workspace-contract + main（`engine-document-opened`/`autoReturnArmed`） | E120 |
@@ -433,3 +433,5 @@
 | 自动跳转过渡 | 一次列表重绘、renderSeq 防旧焦点、focusout 恢复 | `tests/test_auto_advance_focus.js` | E253 |
 
 | 稳定高亮/TM | 状态/周期/hover 只 patch 变化行；hits 空闲不写 DOM | `tests/test_stable_redraw.js` | E254 |
+
+| Release channel | evidence 决定 prerelease/latest；P0 未真机不得 latest | `tests/test_release_channel.py`、`tests/test_release_workflow.py` | release workflow |

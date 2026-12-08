@@ -39,7 +39,7 @@ A/B/C 只定边界风险；所有 PR 还必须执行 **Scope lock** 与 **最小
 2. 行为保持重构与功能/API 接线分开提交；不要用重构掩盖行为变化。
 3. 接 memoQ 接口先查 `tests/fixtures/api/`；没有夹具时在代码/PR 标注“待真机验证”并补 `docs/SMOKE.md`；合成夹具标 `synthetic: true`。
 4. 每个新功能/真机 bug 必须留守卫：离线回归测试或 `docs/SMOKE.md` 编号，并登记 `docs/BUGS.md` 与 `docs/FEATURE_GUARD_INDEX.md`。
-5. Windows Release：`v*` 只触发 Windows workflow；Windows 包必须构建；本轮不打 macOS 包、不跑 macOS runner。细则见 `docs/RELEASE_WINDOWS_PRERELEASE.md`。
+5. Windows Release：`v*` 只触发 Windows workflow；Windows 包必须构建；Release channel（prerelease/latest）由 `docs/release-evidence.json` 决定，P0 未真机复测不得 latest；本轮不打 macOS 包、不跑 macOS runner。细则见 `docs/RELEASE_WINDOWS_PRERELEASE.md`。
 6. 真实 URL、项目/文档 GUID、项目名、账号、正文、注释一律脱敏；不得进入提交、日志、截图或 fixture。
 7. 交付说明写：改了什么、守卫在哪、待真机验证清单。
 8. 字体默认不写死：UI 用 `--font-ui`/`--font-brand`/`--font-mono` 与字号 token；编辑器用 `--font-src`/`--font-tgt`。只有尺寸强绑定时才允许局部显式值并注明原因。

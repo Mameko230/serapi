@@ -16,7 +16,7 @@
 
 # 发布检查清单（Release Gate）
 
-> **Windows Release（2026-12-02 起）**：tag 只触发 Windows workflow，Release 直接发布为正式 release 并标记 latest；Windows 包必须构建。本轮 macOS 包不打、不等待 macOS 回执，也不跑 mac workflow/runner。细则见 `RELEASE_WINDOWS_PRERELEASE.md`。未跑全量 N1–N24 时，必须在 Release notes 明列未覆盖项。
+> **Windows Release（2026-12-02 起）**：tag 只触发 Windows workflow；Release channel 由 `docs/release-evidence.json` 决定，P0 真机未复测时只能 prerelease。Windows 包必须构建。本轮 macOS 包不打、不等待 macOS 回执，也不跑 mac workflow/runner。细则见 `RELEASE_WINDOWS_PRERELEASE.md`。未跑全量 N1–N24 时，必须在 Release notes 明列未覆盖项。
 
 ## 1. 代码与测试
 
@@ -63,7 +63,8 @@
 - [ ] 默认无新增遥测、无第三方 API、无自动上传
 - [ ] 如果本轮改了写回/确认/状态/权限/Tag canonical/存储语义但未真机复测：**只能发 Prerelease，不得 latest**
 - [ ] 如果本轮只改 UI/性能/文档且未碰 P0：披露既有待真机项后可发 latest
-- [ ] 发布通道字段 `release_channel: prerelease | latest` 与 `prerelease`/`make_latest` 一致（workflow 改造前按人工核对）
+- [ ] `docs/release-evidence.json` 已从 `docs/RELEASE_EVIDENCE.example.json` 填写并提交
+- [ ] evidence 的 `channel` 与 workflow 的 `prerelease`/`make_latest` 一致（由 `scripts/release_channel.py` 校验）
 
 ## 4. 打包
 
@@ -76,7 +77,8 @@
 
 ## 5. 发布节奏
 
-- [ ] **Windows Release**：tag 只触发 Windows workflow，Release 直接发布为正式 release 并标记 latest；Windows 包必须构建
+- [ ] **Windows Release**：tag 只触发 Windows workflow；`docs/release-evidence.json` 决定 prerelease/latest；Windows 包必须构建
+- [ ] `docs/release-evidence.json` 版本与 `APP_VERSION` 一致；latest 时 `p0_latest_ready=true` 且 P0 evidence 全 pass
 - [ ] minor/major 仍按完整冒烟执行
 - [ ] Release notes 明列未覆盖的真机项
 - [ ] `docs/RELEASE_$ver.md` 含“更新摘要”，供应用内更新弹窗展示

@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
-"""发布流水线守卫：Windows-only 正式 Release；macOS 暂停。
+"""发布流水线守卫：Windows-only；release channel 由 evidence 决定。
 
-策略：tag 触发的 release 只构建 Windows 产物，直接发布为正式 release 并标记 latest。
+策略：tag 触发的 release 只构建 Windows 产物；`docs/release-evidence.json`
+决定 prerelease/latest，P0 真机未复测时只能是 prerelease。
 macOS 不在本仓库的 GitHub runner 上跑，当前阶段也不等待 macOS 补包。
 """
 import re
@@ -27,10 +28,18 @@ def check(text):
             problems.append("规则文档没有明确 Windows Setup 必须构建")
         if "macOS 包本轮不打" not in policy_text:
             problems.append("规则文档没有明确本轮 macOS 包不打")
-    if "prerelease: false" not in text:
-        problems.append("Windows tag release 必须直接发布为正式 release")
-    if "make_latest: true" not in text:
-        problems.append("Windows 正式 release 必须标记为 latest")
+    if "scripts/release_channel.py" not in text:
+        problems.append("release workflow 必须调用 release_channel.py")
+    if "id: channel" not in text:
+        problems.append("release workflow 缺少 channel 输出步骤")
+    if "prerelease: ${{ steps.channel.outputs.prerelease == 'true' }}" not in text:
+        problems.append("release workflow 的 prerelease 必须由 evidence 决定")
+    if "make_latest: ${{ steps.channel.outputs.make_latest }}" not in text:
+        problems.append("release workflow 的 make_latest 必须由 evidence 决定")
+    if "prerelease: false" in text or "make_latest: true" in text:
+        problems.append("release workflow 不应硬编码 latest/prerelease")
+    if "fetch-depth: 0" not in text:
+        problems.append("release workflow 必须 fetch-depth: 0 以比较上一 tag")
     if "electron/dist/Serapi ${{ env.APP_VERSION }}.exe" in text:
         problems.append("Windows 只发布 Setup，不应再上传 portable")
     if "electron/dist/Serapi-Setup-${{ env.APP_VERSION }}.exe" not in text:

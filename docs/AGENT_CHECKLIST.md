@@ -61,7 +61,7 @@
 
 ## 6. 版本纪律
 
-- [ ] **Windows Setup-only Release**：tag 只跑 Windows workflow，Release 直接发布为正式 release 并标记 latest；只发 Setup，不构建 portable、不捆绑词典；macOS 包不打、不跑 mac workflow；细则见 `docs/RELEASE_WINDOWS_PRERELEASE.md`
+- [ ] **Windows Setup-only Release**：tag 只跑 Windows workflow；Release channel 由 `docs/release-evidence.json` 决定，P0 未真机只能 prerelease；只发 Setup，不构建 portable、不捆绑词典；macOS 包不打、不跑 mac workflow；细则见 `docs/RELEASE_WINDOWS_PRERELEASE.md`
 - [ ] minor/major 版本仍要求完整 N1–N24 冒烟通过
 - [ ] patch 未跑全量冒烟时，Release notes 必须明列未覆盖项
 - [ ] `docs/UNRELEASED.md` 的待发版条目已整理进 `docs/RELEASE_$ver.md` 和 `CHANGELOG.md`，并清空候选池

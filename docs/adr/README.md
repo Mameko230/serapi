@@ -24,5 +24,6 @@ superseded   被更新的 ADR 取代
 | 0004 | 持久化 schema 版本化 | accepted |
 | 0005 | Bridge 单 bundle 到 ESM | accepted |
 | 0006 | R2/确认 watchdog 不覆盖新编辑 | accepted |
+| 0007 | Release channel 与 P0 真机证据绑定 | accepted |
 
 > 这 4 个是追溯记录（retro-ADR），用于固定已经落地但此前只存在于 commit/roadmap 的决定。

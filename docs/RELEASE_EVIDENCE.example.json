@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "version": "X.Y.Z",
+  "channel": "prerelease",
+  "p0_touched": true,
+  "p0_latest_ready": false,
+  "p0_evidence": [
+    {
+      "id": "P0-01",
+      "status": "pending",
+      "smoke": "E65"
+    },
+    {
+      "id": "P0-04",
+      "status": "pending",
+      "smoke": "E87"
+    }
+  ],
+  "notes": "Replace this example with docs/release-evidence.json for a real tag. status: pass | partial | pending | skip. latest requires p0_latest_ready=true and all listed P0 evidence pass."
+}
