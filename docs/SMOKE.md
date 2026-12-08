@@ -446,3 +446,11 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 3. 期间 #segList 不应有 childList 变化，.seg.active 节点身份保持。
 4. 点击/滚动时仍能按需加载 block；不得为了稳定而丢失跳转/滚动加载。
 5. 守卫：node tests/test_stable_redraw.js、workspace-contract。
+
+## E256 TM/TB 详情与相似句可读性（2026-12-08，dev 待观察）
+
+1. TM 详情显示三段：有效的原文句段、TM 原文文本（内联新增红色、删除红色删除线）、TM 译文文本；Tag/换行结构差异有单独提示。
+2. TB 术语、定义、例句字号与原文内容接近（clamp 13–18px），详情不溢出。
+3. 相似句抽屉默认约 480px，候选原文/译文各两行可读；详情原文和译文上下排列，长文可滚动/展开。
+4. 全程不改变插入/写回行为。
+5. 守卫：`tests/test_hits_detail.js`、`tests/test_similar_view.js`。

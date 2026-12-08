@@ -209,7 +209,111 @@
       requestTermBaseNames();
     }
 
-    return { rowHtml, bindHitRow, updateRows, renderHits, reset };
+    function diffTokens(text) {
+      const value = String(text || "");
+      if (!value) return [];
+      try {
+        if (typeof Intl !== "undefined" && Intl.Segmenter) {
+          const parts = Array.from(new Intl.Segmenter("ja", { granularity: "word" }).segment(value), (item) => item.segment);
+          if (parts.length <= 220) return parts;
+        }
+      } catch (_) {}
+      return Array.from(value);
+    }
+
+    function lcsDiff(a, b) {
+      const n = a.length;
+      const m = b.length;
+      const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+      for (let i = n - 1; i >= 0; i -= 1) {
+        for (let j = m - 1; j >= 0; j -= 1) {
+          dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+        }
+      }
+      const ops = [];
+      let i = 0;
+      let j = 0;
+      while (i < n && j < m) {
+        if (a[i] === b[j]) { ops.push({ t: "equal", v: a[i] }); i += 1; j += 1; }
+        else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push({ t: "del", v: a[i] }); i += 1; }
+        else { ops.push({ t: "add", v: b[j] }); j += 1; }
+      }
+      while (i < n) ops.push({ t: "del", v: a[i++] });
+      while (j < m) ops.push({ t: "add", v: b[j++] });
+      return ops;
+    }
+
+    function diffPlainText(text) {
+      return String(text || "")
+        .replace(/\[[^\]]*\]/g, " ")
+        .replace(/\b(?:mq:[A-Za-z0-9:_-]+|mqrxt|mqch)\b/gi, " ")
+        .replace(/\s+/g, " ").trim();
+    }
+
+    function hitRateValue(hit) {
+      const value = parseFloat(String((hit && hit.rate) ?? "").replace(/[^0-9.]/g, ""));
+      return Number.isFinite(value) ? value : 0;
+    }
+
+    function structureStats(seg, hit) {
+      const count = (runs) => {
+        let tags = 0;
+        let newlines = 0;
+        for (const line of Array.isArray(runs) ? runs : []) {
+          for (const run of Array.isArray(line) ? line : []) {
+            if (!run) continue;
+            if (run.t === "newline") { newlines += 1; continue; }
+            if (run.t !== "tag") continue;
+            if (deps.isNewlineTag(run.name, run.display || run.label)) newlines += 1;
+            else tags += 1;
+          }
+        }
+        return { tags, newlines };
+      };
+      const current = count(deps.runsFor(seg, "src"));
+      const tokens = Array.isArray(hit && hit.srcTokens) ? hit.srcTokens : [];
+      let tags = 0;
+      let newlines = 0;
+      for (const token of tokens) {
+        if (!token) continue;
+        if (token.t === "newline") { newlines += 1; continue; }
+        if (token.t !== "tag") continue;
+        if (deps.isNewlineTag(token.name, token.display || token.label)) newlines += 1;
+        else tags += 1;
+      }
+      return { current, candidate: { tags, newlines } };
+    }
+
+    function diffHtml(hit, seg) {
+      if (!seg || !hit || hit.type !== "TM") return "";
+      const current = diffPlainText(seg.src || "");
+      const candidate = diffPlainText(hit.src || "");
+      if (!candidate) return "";
+      if (hitRateValue(hit) >= 100 || current === candidate) {
+        return `<span class="tm-inline-diff"><span class="diff-equal">${esc(candidate)}</span></span>`;
+      }
+      const html = lcsDiff(diffTokens(current), diffTokens(candidate)).map((op) => {
+        if (op.t === "equal") return `<span class="diff-equal">${esc(op.v)}</span>`;
+        if (op.t === "add") return `<span class="tm-inline-add">${esc(op.v)}</span>`;
+        return `<span class="tm-inline-del">${esc(op.v)}</span>`;
+      }).join("");
+      return `<span class="tm-inline-diff">${html || "—"}</span>`;
+    }
+
+    function tmDetailHtml(hit, seg, sourceHtml, targetHtml) {
+      if (!hit || !seg) return "";
+      const stats = structureStats(seg, hit);
+      const note = stats.current.tags !== stats.candidate.tags || stats.current.newlines !== stats.candidate.newlines
+        ? `<div class="tm-struct-note">结构差异 · Tag ${stats.current.tags} → ${stats.candidate.tags} · 换行 ${stats.current.newlines} → ${stats.candidate.newlines}</div>`
+        : "";
+      return `<div class="tm-detail">
+        <div class="tm-detail-block"><span class="tm-detail-label">有效的原文句段</span><p class="tm-detail-text">${sourceHtml || "—"}</p></div>
+        <div class="tm-detail-block"><span class="tm-detail-label">TM 原文文本</span><p class="tm-detail-text">${diffHtml(hit, seg)}</p>${note}</div>
+        <div class="tm-detail-block"><span class="tm-detail-label">TM 译文文本</span><p class="tm-detail-text">${targetHtml || "—"}</p></div>
+      </div>`;
+    }
+
+    return { rowHtml, bindHitRow, updateRows, renderHits, reset, tmDetailHtml };
   }
 
   window.SerapiHitsView = { create };

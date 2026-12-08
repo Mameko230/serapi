@@ -709,7 +709,7 @@ assert.ok(app.includes('options.background') || app.includes('{ background: true
 assert.ok(app.includes('draftTimers.delete(seg.key)'), 'draft timers are cleaned up after saving');
 assert.ok(segmentDetail.includes('TM/TB and the preview') && segmentDetail.includes('loadContextForSegment(seg, index)'),
   'refocusing a cached segment still refreshes TM/TB and the preview table');
-assert.ok(app.includes('function diffPlainText') && app.includes('hitRateValue(hit) >= 100'), '>=100% TM hits suppress the source diff and ignore tag placeholders');
+assert.ok(hitsView.includes('function diffPlainText') && hitsView.includes('hitRateValue(hit) >= 100'), '>=100% TM hits suppress the source diff and ignore tag placeholders');
 assert.ok(app.includes('function applyWindowBackgroundConfig'), 'background tuning is applied as CSS variables');
 assert.ok(uiConfigJs.includes('LEGACY_OUTER_THEMES') && uiConfigJs.includes('TAG_PALETTES'), 'old theme values migrate to paired themes');
 assert.ok(css.includes('body.theme-graphite') && css.includes('.editor-theme-graphite'), 'paired dark outer/editor tokens exist');
