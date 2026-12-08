@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "version": "2.3.2",
+  "channel": "prerelease",
+  "p0_touched": true,
+  "p0_latest_ready": false,
+  "p0_evidence": [
+    {"id": "P0-01", "status": "pending", "smoke": "E65/E68"},
+    {"id": "P0-02", "status": "pending", "smoke": "E65/E168"},
+    {"id": "P0-03", "status": "pending", "smoke": "E55/E65"},
+    {"id": "P0-04", "status": "pending", "smoke": "E68/E87"},
+    {"id": "P0-05", "status": "pending", "smoke": "E57/E253"},
+    {"id": "P0-06", "status": "pending", "smoke": "E56/E72"},
+    {"id": "P0-07", "status": "pending", "smoke": "E80 待真机"},
+    {"id": "P0-08", "status": "pending", "smoke": "提交前人工脱敏"},
+    {"id": "P0-09", "status": "pending", "smoke": "E168"}
+  ],
+  "notes": "2.3.2 prerelease. electron/main.js 与 electron/sidecar.py 有启动超时/配置字段变更，命中 P0 敏感路径检测，因此 p0_touched=true；本轮未完成 P0 真机矩阵，channel 只能 prerelease，p0_latest_ready=false。"
+}

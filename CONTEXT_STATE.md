@@ -4,22 +4,22 @@
 > 这是事实快照，不是路线图；最近变更见 `docs/UNRELEASED.md`。
 
 - 更新时间：2026-12-08
-- 分支：`main`（以 `git log -1` 为准；文档快照时为 `46af719`）
-- 最近主线：2.3.1 发布后，合入 TDZ/自动跳转/稳定高亮等修复；当前正在补仓库文档入口与治理字段
+- 分支：`main`（以 `git log -1` 为准；发布准备分支 `release/2.3.2`）
+- 最近主线：2.3.2 prerelease 准备，合入 TDZ/自动跳转/稳定高亮等修复；当前正在补仓库文档入口与治理字段
 - 当前目标：按模块推进功能；先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
 - 文档入口：`docs/README.md`
 
 ## 验证状态
 
 ```text
-python tests/run_all.py --full    126/126 passed
+python tests/run_all.py --full    128/128 passed
 Electron contracts                11/11 passed
 python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 ```
 
 ## 当前架构事实
 
-- workspace 模块图：`electron/workspace/module-graph.json`（64 scripts）；`app.js` 7,923 行组合根预算；bridge 38/38 ESM 源 + 预构建 bundle。
+- workspace 模块图：`electron/workspace/module-graph.json`（64 scripts）；`app.js` 7,966 行组合根预算；bridge 38/38 ESM 源 + 预构建 bundle。
 - 已抽 workspace 模块：hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input/editor-actions/onboarding-tour/update-center/assets/settings/font/window-background/jump-dialog/home-view/concordance/punctuation/task-picker/target-caret/target-edit/document-switch/workspace-splitter/engine-events/ui-config/preferences/filter-native/hit-menu/filter-run/segment-detail/status-sync/page-meta/virtual-block 等；完整列表见 `docs/MODULARIZATION_HANDOFF.md`。
 - 模块治理：`docs/MODULE_GOVERNANCE.md` 定义 owner/公开面/状态所有权；`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记首批 8 个高风险模块；`tests/test_module_contract.py` 守卫 owner/测试/冒烟/依赖，`tests/test_architecture_limits.py` 锁定 app.js 7,996 行。
 - 状态：`state`、`segments`、`hits`、hits loading/error/epoch、`qaIssues`、filter 状态由 store 接管；异步 QA/hits/detail/context 均有 generation gate。
@@ -29,6 +29,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 
 ## 最近合入
 
+- 2.3.2（prerelease）：右栏可读性、跨节点术语高亮、TM/TB loading 稳定性；P0 真机矩阵仍待复测。
 - 2.3.1：TDZ 修复、工作区自动打开提速。
 - #69：TM 同文件跳转先加载虚拟 block。
 - #70：R2 watchdog 不再重新确认旧内容（ADR-0006）。

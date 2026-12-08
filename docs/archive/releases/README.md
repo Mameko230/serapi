@@ -1,12 +1,12 @@
 # 历史 Release 说明
 
 > 归档回答：**某个历史版本的发布说明、已知问题和安装包信息是什么？**
-> 当前版本发布说明看 [docs/RELEASE_2.3.1.md](../../RELEASE_2.3.1.md)。
+> 当前版本发布说明看 [docs/RELEASE_2.3.2.md](../../RELEASE_2.3.2.md)。
 
 ## 当前 / 历史
 
-- 当前：`docs/RELEASE_2.3.1.md`（保留在 `docs/` 根目录）
-- 历史：本目录 `RELEASE_2.0.0.md` ～ `RELEASE_2.3.0.md`
+- 当前：`docs/RELEASE_2.3.2.md`（保留在 `docs/` 根目录，prerelease）
+- 历史：本目录 `RELEASE_2.0.0.md` ～ `RELEASE_2.3.1.md`
 
 ## 规则
 
