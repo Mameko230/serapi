@@ -12,12 +12,18 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | 筛选草稿行增加徽标并说明服务端数据源 | 待提交 | lead | E251 |
 | 待发版 | fix | 修复 R2 确认行编辑后被 watchdog 重新确认旧内容 | 待提交 | lead | E250 待真机 |
 | 待发版 | fix | 修复虚拟行长文档 TM 同文件跳转选中空白占位行 | 待提交 | lead | E249 |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### fix: 筛选/草稿提示（待提交）
+
+- 改了什么：`_dirty/_userEdited` 行显示“草稿”徽标；筛选摘要显示“草稿 N 段按服务端内容”；结果集不变。
+- 守卫：`tests/test_filter_view.js`、workspace-contract；SMOKE E251。
 
 ### fix: R2 确认行 watchdog（待提交）
 

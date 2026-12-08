@@ -50,6 +50,8 @@
       if (condCount) parts.push("条件 " + condCount);
       parts.push("全文 " + Number(total).toLocaleString() + " 段");
       parts.push("命中 " + hits.length.toLocaleString() + " 段");
+      const draftCount = getSegments().filter((seg) => seg && (seg._dirty || seg._userEdited)).length;
+      if (draftCount) parts.push(`草稿 ${draftCount} 段按服务端内容`);
       if (meta.unknownStatus) parts.push(meta.unknownStatus + " 段状态未知未计入");
       if (meta.missingRows) parts.push(meta.missingRows + " 段正文缺失未计入");
       setFilterInfo(parts.join(" · "));

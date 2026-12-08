@@ -198,6 +198,8 @@ assert.ok(app.includes('function normalizeStatus') && app.includes('function sta
   && app.includes('partiallyEdited') && app.includes('statusClassOf'),
   'raw memoQ statuses including partiallyEdited are normalized before display');
 assert.ok(app.includes('function segTagsHtml('), 'segment list tag values wired');
+assert.ok(app.includes('class="seg-draft"') && app.includes('筛选使用 memoQ 已保存内容') && css.includes('.seg-draft'),
+  'dirty rows show a draft badge and explain the server-side filter source');
 assert.ok(app.includes('function buildTargetTokensFromDom('), 'tag-preserving write path wired');
 assert.ok(app.includes('pendingRowStatus'), 'confirm status guard present');
 assert.ok(app.includes('function armConfirmWatchdog'), 'native autosave confirm watchdog armed');
