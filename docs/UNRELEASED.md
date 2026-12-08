@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | 切段/自动跳段 TM/TB 重复刷新与高亮抖动 | 待提交 | lead | E259 |
 | 待发版 | fix | 选段立即发起 TM/TB hits，缩短无命中 loading | 待提交 | lead | E258 |
 | 待发版 | fix | 跨 text node 的符号+英文术语高亮 | 待提交 | lead | E258 |
 | 待发版 | fix | 详情字号设置、深色 diff、相似句默认横向、延迟刷新 caret | 待提交 | lead | E257 |
@@ -31,6 +32,11 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### fix: 切段刷新/高亮抖动（待提交）
+
+- 改了什么：选段早发 hits 后，segment-detail 不再重复发；ambient 在 hitsLoading 时不重绘骨架；hit detail 增加 signature 短路；detail 失败且编辑器已绘制时不再重绘正文。
+- 守卫：`tests/test_hits_select_start.js`、`tests/test_stable_redraw.js`；SMOKE E259。
 
 ### fix: 选段立即发 hits（待提交）
 

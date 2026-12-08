@@ -34,6 +34,7 @@ let previewContextDoc = "";
 let quoteQaIssues = [];
 let tmCompareState = null;
 const HIT_DETAIL_EXPANDED_KEY = "serapi:hitDetailExpanded";
+let hitDetailSignature = "";
 let hitDetailExpanded = (() => {
   try { return localStorage.getItem(HIT_DETAIL_EXPANDED_KEY) !== "0"; } catch (_) { return true; }
 })();
@@ -85,7 +86,10 @@ function scheduleAmbientWork(seg, index, delay) {
     const live = segments[state.current];
     if (!live || !seg || String(live.key) !== String(seg.key)) return;
     const t0 = PERF_ON ? performance.now() : 0;
-    renderHits();
+    // A selection already owns the hit pane while its rowId request is in
+    // flight. Rendering the loading skeleton again here creates a second
+    // blank->content paint (visible TM/TB flicker); the response renders once.
+    if (!hitsLoading) renderHits();
     renderContext();
     renderQA();
     renderSegmentInfoExtras();
@@ -3559,7 +3563,14 @@ function detailHistoryHtml(h) {
 function renderHitDetail() {
   const h = selectHits()[state.selectedHit];
   const host = $("#hitDetail");
-  if (!h) { host.innerHTML = ""; host.classList.remove("expanded"); return; }
+  if (!h) { hitDetailSignature = ""; host.innerHTML = ""; host.classList.remove("expanded"); return; }
+  const signature = [
+    state.current, hitIdentity(h), h.type, h.rate, h.src, h.tgt, h.meta, h.res,
+    h.created, h.modifiedTime, h._tbDetailLoading ? 1 : 0, h._tbDetailError || "",
+    h._tbDetail ? 1 : 0, hitDetailExpanded ? 1 : 0, termBaseDisplayName(h),
+  ].join("\u0001");
+  if (signature === hitDetailSignature && host.firstChild) return;
+  hitDetailSignature = signature;
   host.classList.toggle("expanded", hitDetailExpanded);
   const typeLabel = h.type === "TB" ? "术语" : (h.type === "AR" ? "AR 增强替换" : "TM 记忆");
   const detail = h.type === "TB" ? tbDetailHtml(h) : "";
@@ -6393,7 +6404,10 @@ function selectSegment(no, source) {
   }
   // Start rowId-scoped TM/TB immediately; do not wait for readSegment/normalize
   // detail. The hit endpoint is independent of the active editor row.
-  if (chosen) loadHitsForSegment(chosen, idx).catch(() => {});
+  if (chosen) {
+    chosen._hitsStartedOnSelect = true;
+    loadHitsForSegment(chosen, idx).catch(() => {});
+  }
   // segment info and ambient highlights are idle work so they cannot delay the
   renderEditor(chosen);
   qaIssues = [];

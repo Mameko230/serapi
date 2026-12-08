@@ -8,4 +8,10 @@ const start = app.indexOf('function selectSegment(no, source)');
 const block = app.slice(start, app.indexOf('/* ---- 全文过滤', start));
 assert.ok(block.indexOf('loadHitsForSegment(chosen, idx)') < block.indexOf('renderEditor(chosen)'),
   'hits start immediately, not after readSegment/detail');
+assert.ok(app.includes('chosen._hitsStartedOnSelect = true'), 'selection marks the early request');
+const detail = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'segment-detail.js'), 'utf8');
+assert.ok(detail.includes('!seg._hitsStartedOnSelect'), 'detail refresh skips the duplicate hits request');
+assert.ok(app.includes('if (!hitsLoading) renderHits();'), 'ambient work does not repaint the loading skeleton twice');
+assert.ok(app.includes('signature === hitDetailSignature'), 'unchanged hit detail is not rewritten');
+assert.ok(detail.includes('if (!alreadyPainted) deps.renderEditor(seg)'), 'failed detail read does not repaint the provisional editor');
 console.log('HITS_SELECT_START_TEST: PASS');
