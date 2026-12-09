@@ -31,6 +31,8 @@ assert.strictEqual(typeof lint.analyze, 'function');
 assert.strictEqual(symbols.text({ symbols: [{ type: 1, value: 20320 }] }), '你');
 const rowStatus = context.window.__serapiBridge.require('row_status.js');
 assert.strictEqual(rowStatus.fromMeta({ status: 'rejected' }, true), 'rejected');
+assert.ok(bundle.includes('function activeRowId()'), 'remote row refresh can infer the active grid row');
+assert.ok(bundle.includes("addEventListener('input'"), 'engine text edits trigger a row refresh');
 const tagIdentity = context.window.__serapiBridge.require('tag_identity.js');
 const detect = context.window.__serapiBridge.require('editor_detect.js');
 const rowFetch = context.window.__serapiBridge.require('row_fetch.js');

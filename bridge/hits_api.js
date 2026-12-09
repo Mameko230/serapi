@@ -1,10 +1,11 @@
 /* 新版命中 API：按 rowId 拉取并映射为 Serapi 命中模型。 */
 function newHitsMapper() { return window.__serapiBridge.require('hits.js'); }
 export function create(deps) {
-    function hitsForRow(rowNo) {
+    function hitsForRow(rowNo, rowId) {
       var base = deps.docBase();
       if (!base) return { err: '新版文档 API 路径未找到' };
-      return { rowId: deps.rowId(rowNo), base: base };
+      var explicit = rowId === null || rowId === undefined ? '' : String(rowId);
+      return { rowId: explicit || deps.rowId(rowNo), base: base };
     }
     function mapEntries(entries) {
       return newHitsMapper().map(entries || [], deps.currentSourceTokens());
@@ -32,8 +33,8 @@ export function create(deps) {
 
     // Fetch raw hits by rowId only. This does not depend on the active editor
     // row and therefore can warm adjacent rows before the user selects them.
-    function fetchRawHits(rowNo, onDone, onFail) {
-      var packed = hitsForRow(rowNo);
+    function fetchRawHits(rowNo, onDone, onFail, rowId) {
+      var packed = hitsForRow(rowNo, rowId);
       if (packed.err) return onFail(packed.err);
       var rowId = packed.rowId;
       deps.fetch(packed.base + '/rows/' + encodeURIComponent(rowId) + '/hits',
@@ -64,11 +65,11 @@ export function create(deps) {
       return true;
     }
 
-    function fetchHits(rowNo, onFail) {
+    function fetchHits(rowNo, onFail, rowId) {
       ensureDoc();
-      var packed = hitsForRow(rowNo);
+      var packed = hitsForRow(rowNo, rowId);
       if (packed.err) return onFail(packed.err);
-      var rowId = packed.rowId;
+      rowId = packed.rowId;
       var cached = rowId !== null && rowId !== undefined ? rawCache[String(rowId)] : null;
       if (cached && Date.now() - cached.at < 60000) {
         if (finishHits(rowNo, rowId, cached.entries)) return;
@@ -77,18 +78,18 @@ export function create(deps) {
         if (!finishHits(rowNo, id, entries)) {
           onFail('行已切走');
         }
-      }, onFail);
+      }, onFail, rowId);
     }
 
-    function prefetchHits(rowNo) {
+    function prefetchHits(rowNo, rowId) {
       ensureDoc();
-      fetchRawHits(rowNo, function () {}, function () {});
+      fetchRawHits(rowNo, function () {}, function () {}, rowId);
       return { ok: true, rowNo: rowNo };
     }
 
-    function invalidateHits(rowNo) {
+    function invalidateHits(rowNo, rowId) {
       ensureDoc();
-      var packed = rowNo === undefined || rowNo === null ? null : hitsForRow(rowNo);
+      var packed = rowNo === undefined || rowNo === null ? null : hitsForRow(rowNo, rowId);
       if (packed && packed.err) return { ok: false, err: packed.err };
       if (packed) {
         var key = String(packed.rowId);

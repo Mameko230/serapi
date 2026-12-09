@@ -15,10 +15,55 @@ export function fromMeta(meta, hasTarget) {
   return hasTarget ? 'edited' : 'untranslated';
 }
 
+function rowIdFromElement(el) {
+  try {
+    if (!el || !el.closest) return '';
+    var roleRow = el.closest('[role="row"]');
+    if (roleRow) {
+      var tr = roleRow.querySelector('.translation-row');
+      var rid = tr && tr.getAttribute('data-row-id');
+      if (rid !== null && rid !== undefined && rid !== '') return String(rid);
+    }
+    var cell = el.closest('[id^="status-cell-"]');
+    var mm = cell && /status-cell-(\d+)/.exec(cell.id || '');
+    if (mm) return String(mm[1]);
+    var direct = el.closest('[data-row-id]');
+    if (direct) return String(direct.getAttribute('data-row-id') || '');
+  } catch (e) {}
+  return '';
+}
+
+function activeRowId() {
+  try {
+    var active = document.activeElement;
+    var rid = rowIdFromElement(active);
+    if (rid) return rid;
+    // A native confirm/status cell can take focus away from the editor. Fall
+    // back to the selected grid row so the same remote-content refresh still
+    // runs when the Engine only reports a mutation outside role="row".
+    var selected = document.querySelector('[role="row"][aria-selected="true"] .translation-row[data-row-id]');
+    if (selected) {
+      var value = selected.getAttribute('data-row-id');
+      if (value !== null && value !== undefined && value !== '') return String(value);
+    }
+  } catch (e) {}
+  return '';
+}
+
 export function observe(onChange) {
   if (!window.MutationObserver || !document.body) return;
   var timer = null;
   var changedRows = {};
+  function queue(rid) {
+    if (rid) changedRows[rid] = true;
+    if (timer) return;
+    timer = setTimeout(function () {
+      timer = null;
+      var ids = Object.keys(changedRows);
+      changedRows = {};
+      try { onChange(ids); } catch (e) {}
+    }, 250);
+  }
   var observer = new MutationObserver(function (mutations) {
     var relevant = false;
     for (var i = 0; i < mutations.length; i++) {
@@ -26,37 +71,38 @@ export function observe(onChange) {
       var node = m.target;
       try {
         var el = node && (node.nodeType === 1 ? node : (node.parentElement || node.parentNode));
-        var roleRow = el && el.closest && el.closest('[role="row"]');
-        if (!roleRow) continue;
         // 正文变化也要进入行刷新：远端编辑发生在 Engine 的编辑器里。
         // 工作区自己的输入不会修改 Engine；本地写回的 echo 由内容 hash 去重。
-        // memoQ 新版状态单元格是 .translation-row 的兄弟节点，
-        // 不能只按 .translation-row 过滤，否则拒绝/确认状态永远收不到。
-        var tr = roleRow.querySelector('.translation-row');
-        var rid = tr && tr.getAttribute('data-row-id');
-        if ((rid === null || rid === undefined || rid === '') && el.closest) {
-          var cell = el.closest('[id^="status-cell-"]');
-          var mm = cell && /status-cell-(\d+)/.exec(cell.id || '');
-          if (mm) rid = mm[1];
-        }
-        if (rid !== null && rid !== undefined && rid !== '') changedRows[rid] = true;
+        // memoQ 新版状态单元格是 .translation-row 的兄弟节点，不能只按
+        // .translation-row 过滤，否则拒绝/确认状态永远收不到。
+        var rid = rowIdFromElement(el) || activeRowId();
+        if (rid) changedRows[rid] = true;
         if (m.type === 'attributes') { relevant = true; break; }
         if (m.type === 'characterData' && node.parentElement) { relevant = true; break; }
         if (m.type === 'childList') { relevant = true; break; }
       } catch (e) {}
     }
-    if (!relevant || timer) return;
-    timer = setTimeout(function () {
-      timer = null;
-      var ids = Object.keys(changedRows);
-      changedRows = {};
-      try { onChange(ids); } catch (e) {}
-    }, 250);
+    if (!relevant) return;
+    var pending = Object.keys(changedRows);
+    if (pending.length) queue(pending[0]);
   });
   observer.observe(document.body, {
     subtree: true, attributes: true, childList: true, characterData: true,
     attributeFilter: ['class', 'aria-label', 'data-status', 'style'],
   });
+  // Text edits inside the new Engine can be reported before the grid status
+  // cell mutates. Capture them directly so Serapi refreshes the active row
+  // without waiting for a segment switch.
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('input', function () {
+      var rid = activeRowId();
+      if (rid) queue(rid);
+    }, true);
+    document.addEventListener('compositionend', function () {
+      var rid = activeRowId();
+      if (rid) queue(rid);
+    }, true);
+  }
 }
 
 window.__mdRowStatus = { fromMeta: fromMeta, observe: observe };
