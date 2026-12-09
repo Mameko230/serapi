@@ -490,7 +490,7 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 
 ## E262 网页端编辑/确认实时刷新（2026-12-09，待 Setup 复测）
 
-1. memoQ 网页端修改/确认当前可见行，Serapi 编辑器文本和左栏应在秒级更新，不应必须切段。
+1. memoQ 网页端修改/确认当前可见行，Serapi 编辑器文本和左栏应在秒级更新，不应必须切段；当前行每 1.2s 只读 read-through 作为事件兜底。
 2. 长文档、不滚动场景也要覆盖。
 3. 若仍不刷新，记录是否有 Engine event、当前 rowId 和 row-content-updated。
 
