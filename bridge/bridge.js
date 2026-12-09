@@ -585,6 +585,24 @@ export function startBridge() {
       }
       return __tmHits;
     }
+    // Workspace selects a row (without activating it in memoQ), so the bridge
+    // watches that row's server revision itself. refreshRowCache only pushes
+    // row-content-updated when the row revision actually changes.
+    var __watchedRowId = '';
+    var __watchRowTimer = 0;
+    function ensureWatchedRow() {
+      if (__watchRowTimer) return;
+      __watchRowTimer = setInterval(function () {
+        if (__watchedRowId) try { newRefreshRowCache(__watchedRowId); } catch (e) {}
+      }, 700);
+    }
+    window.__md.api.watchRow = function (rowId) {
+      var id = rowId === null || rowId === undefined ? '' : String(rowId).trim();
+      if (!id) return { ok: false, err: 'missing-row-id' };
+      __watchedRowId = id;
+      ensureWatchedRow();
+      return { ok: true };
+    };
     window.__md.api.tmHitsReq = function (rowNo, rowId) { return newTmHits().tmHitsReq(rowNo, rowId); }; window.__md.api.prefetchHits = function (rowNo, rowId) { return newPrefetchHitsApi(rowNo, rowId); }; window.__md.api.invalidateHits = function (rowNo, rowId) { return newHitsApi().invalidateHits(rowNo, rowId); }; window.__md.api.tmHitsPoll = function () { return newTmHits().tmHitsPoll(); };
     // Sanitized task list; CSRF token/raw response stay inside task_list_api.js.
     window.__md.api.onlineTasksReq = function () { var tasks = newBridgeModuleApi('task_list_api.js', '__mdOnlineTasks'); return tasks ? tasks.fetch() : Promise.resolve({ ok: false, error: 'missing-task-list-api' }); };

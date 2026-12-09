@@ -849,6 +849,12 @@ function applyRemoteStatus(seg, status, rev) {
   return getRemoteSyncController().applyStatus(seg, status, rev);
 }
 
+function watchActiveEngineRow(seg) {
+  const host = window.serapiHost;
+  if (!host || !host.invokeEngineApi || !seg || !seg.key) return;
+  host.invokeEngineApi("watchRow", [seg.key]).catch(() => {});
+}
+
 function isConfirmedStatusValue(value) {
   const status = normalizeStatus(value);
   return status === "confirmed" || status === "reviewer1" || status === "reviewer2";
@@ -6426,6 +6432,7 @@ function selectSegment(no, source) {
   // detail. The hit endpoint is independent of the active editor row.
   if (chosen) {
     chosen._hitsStartedOnSelect = true;
+    watchActiveEngineRow(chosen);
     loadHitsForSegment(chosen, idx).catch(() => {});
   }
   // segment info and ambient highlights are idle work so they cannot delay the
@@ -7953,6 +7960,7 @@ async function bootWorkspace() {
   setInterval(() => { if (workspaceSource === "engine-listRows") refreshPageMeta(); }, 5000);
   scheduleEngineRefresh(2500);
   pollEngineForRealRows();
+  watchActiveEngineRow(segments[state.current]);
   loadSegmentDetail(state.current);
 }
 document.querySelector("#tmCompareRestore")?.addEventListener("click", restoreTmCompare);

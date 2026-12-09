@@ -23,6 +23,7 @@
 
 ### refactor: remote-sync（待提交）
 
+- bridge 新增 `watchRow`：workspace 只传当前 rowId，bridge 每 700ms 只读 refresh 该行；row rev 未变不推事件。
 - 新增 `electron/workspace/remote-sync.js`：单调 rev、重复/旧事件丢弃、内容+状态原子应用、dirty conflict。
 - bridge `rows_api.refresh` 生成 row rev，并只对 rev 变化推送 `row-content-updated`，避免重复 render。
 - `applyRemoteSegment`、status-sync 状态写入改走 remote-sync；移除 #102 的 workspace 轮询。
