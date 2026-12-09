@@ -703,6 +703,7 @@ function applySnapshot(snapshot) {
   projectInfo = Object.assign({}, projectInfo, snapshot.project || {});
   workspaceSource = snapshot.source || (snapshot.synthetic ? "synthetic" : "engine-listRows");
   state.current = Math.max(0, Math.min(segments.length - 1, Number(snapshot.current) || 0));
+  if (segments[state.current]) watchActiveEngineRow(segments[state.current]);
   state.currentLine = Math.max(0, Number(snapshot.currentLine) || 0);
   state.selectedHit = 0;
   state.selectedHitKey = "";
