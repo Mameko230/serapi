@@ -16,7 +16,7 @@ function patchStatusRow(seg) {
 }
 function applyVerifiedStatus(seg, status) {
   if (!seg || !status || seg.status === status) return false;
-  if (!deps.applyRemoteStatus(seg, status)) return false;
+  seg.status = status;
   deps.noteFilterStatusChange(seg.no, status);
   patchStatusRow(seg);
   const current = ctx.segments[ctx.state.current];
@@ -121,8 +121,8 @@ function applyEventStatus(seg, status) {
   const key = String(seg.key);
   const pending = ctx.pendingRowStatus.get(key);
   if (pendingStatusProtects(pending, status)) return false;
-  if (pending) ctx.pendingRowStatus.delete(key);
-  if (!deps.applyRemoteStatus(seg, status)) return false;
+    if (pending) ctx.pendingRowStatus.delete(key);
+  seg.status = status;
   deps.noteFilterStatusChange(seg.no, status);
   patchStatusRow(seg);
   return true;
@@ -259,7 +259,7 @@ async function refreshVisibleStatuses() {
       if (pendingStatusProtects(pending, status)) continue;
       if (pending) ctx.pendingRowStatus.delete(key);
       if (seg.status !== status) {
-        if (!deps.applyRemoteStatus(seg, status)) continue;
+                seg.status = status;
         deps.noteFilterStatusChange(seg.no, status);
         patchStatusRow(seg);
         changed = true;

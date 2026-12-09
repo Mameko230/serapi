@@ -1,6 +1,6 @@
 # ADR-0008: Remote row revision 与单一同步 writer
 
-- Status: accepted
+- Status: proposed
 - Owner: maintainer
 - Date: 2026-12-09
 - Supersedes: none
