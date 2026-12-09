@@ -59,7 +59,7 @@ async function startUpdateDownload(update) {
   const installer = update && update.installer;
   const button = document.querySelector("#updateDownload");
   if (!host || !host.downloadUpdate || !installer) return;
-  const attempt = Symbol();
+  const attempt = { phase: "starting" };
   updateDownloadAttempt = attempt;
   const progress = document.querySelector("#updateProgress");
   if (progress) progress.hidden = false;
@@ -103,7 +103,12 @@ function initUpdateProgress() {
   if (initUpdateProgress.bound) return;
   initUpdateProgress.bound = true;
   window.serapiHost?.onUpdateProgress?.((data) => {
-    if (updateDownloadAttempt) updateProgressUi(data);
+    const attempt = updateDownloadAttempt;
+    const phase = data?.phase;
+    if (!attempt || attempt.phase === "installing") return;
+    if (attempt.phase === "verified" && phase !== "source" && phase !== "installing") return;
+    attempt.phase = phase;
+    updateProgressUi(data);
   });
 }
 
