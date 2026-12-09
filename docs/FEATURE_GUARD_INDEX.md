@@ -35,7 +35,7 @@
 
 | 功能 | 守卫 | 冒烟 |
 |---|---|---|
-| 更新检查/弹窗 | `tests/test_update_center.js`；`tests/test_update_overlay.js`；host/net contract | E121/E246 |
+| 更新检查/弹窗（安装启动后忽略迟到的旧进度） | `tests/test_update_center.js`；`tests/test_update_overlay.js`；host/net contract | E121/E246 |
 | Release evidence/channel | `tests/test_release_channel.py`；`tests/test_release_workflow.py` | 发布流程 |
 | 发版/安装包 | `electron/tests/packaging-contract.js`；`tests/test_release_ready.py` | 发布 checklist |
 | 字体/样式 token | `tests/test_style_modules.py`；workspace-contract | E224 |
