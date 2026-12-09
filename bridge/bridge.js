@@ -585,15 +585,15 @@ export function startBridge() {
       }
       return __tmHits;
     }
-    // Workspace selects a row without activating it; watch both that row and
-    // the Engine's active row. refreshRowCache pushes only on a revision change.
-    var __watchedRowId = '', __watchRowTimer = 0;
+    // Workspace selects a row (without activating it in memoQ), so the bridge
+    // watches that row's server revision itself. refreshRowCache only pushes
+    // row-content-updated when the row revision actually changes.
+    var __watchedRowId = '';
+    var __watchRowTimer = 0;
     function ensureWatchedRow() {
       if (__watchRowTimer) return;
       __watchRowTimer = setInterval(function () {
-        var id = __watchedRowId;
-        try { var v = newActiveView(), a = v && v.state && v.state.doc && v.state.doc.attrs && v.state.doc.attrs.rowId; if (a != null && a !== '') id = String(a); } catch (e) {}
-        if (id) try { newRefreshRowCache(id); } catch (e) {}
+        if (__watchedRowId) try { newRefreshRowCache(__watchedRowId); } catch (e) {}
       }, 700);
     }
     window.__md.api.watchRow = function (rowId) {
