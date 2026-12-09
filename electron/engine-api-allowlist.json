@@ -20,7 +20,6 @@
     "scanRows",
     "windowRows",
     "refreshRowCacheByRow",
-    "watchRow",
     "listTags",
     "segmentInfo",
     "tmHitsReq",
