@@ -923,6 +923,11 @@ function applyRemoteSegment(remote) {
   }
   if (remote.key) target.key = remote.key;
   target._remoteUpdatedAt = Date.now();
+  // A remote R2/confirmed update must not be followed by a stale cached
+  // "edited" downgrade from a local save allowance.
+  if (statusChanged && isConfirmedStatusValue(nextStatus)) {
+    statusDowngradeAllowed.delete(String(target.key));
+  }
   if (statusChanged) noteFilterStatusChange(target.no, nextStatus, false);
   if (statusChanged && filterIsActive) scheduleSegmentListRender(60);
   patchSegmentListRow(target);
@@ -6266,6 +6271,32 @@ function scheduleLoadedStatusRefresh(delay) { const c = getStatusSyncController(
 
 function host() { return window.serapiHost; }
 
+let activeRowPollTimer = 0;
+let activeRowPollInFlight = false;
+
+// The Engine can update the web editor without a reliable row event (especially
+// for external confirm). Read through the visible row at a low frequency so the
+// workspace cannot stay on stale text until the translator switches segments.
+async function pollActiveEngineRow() {
+  if (activeRowPollInFlight || document.hidden || workspaceSource !== "engine-listRows") return;
+  if (segLoadMoreInFlight || jumpBusy) return;
+  const seg = segments[state.current];
+  if (!seg || !seg.key || seg._virtual || seg._loading || seg._dirty || seg._userEdited) return;
+  const host = window.serapiHost;
+  if (!host || !host.invokeEngineApi) return;
+  activeRowPollInFlight = true;
+  try {
+    await host.invokeEngineApi("refreshRowCacheByRow", [seg.no]);
+  } catch (_) {} finally {
+    activeRowPollInFlight = false;
+  }
+}
+
+function startActiveRowPoll() {
+  if (activeRowPollTimer) return;
+  activeRowPollTimer = setInterval(pollActiveEngineRow, 1200);
+}
+
 let detailSyncTimer = null;
 let detailSyncInFlight = false;
 
@@ -7947,6 +7978,7 @@ async function bootWorkspace() {
   initSegmentScrollLoader();
   resetHeaderPlaceholder();
   scheduleStatusSync(900);
+  startActiveRowPoll();
   setInterval(() => { if (workspaceSource === "engine-listRows") refreshPageMeta(); }, 5000);
   scheduleEngineRefresh(2500);
   pollEngineForRealRows();

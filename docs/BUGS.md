@@ -23,7 +23,7 @@
 | 2.3.0 安装版连接 memoQ 后不打开工作区 | 主进程 `noteEngineNavigation` TDZ | `electron/tests/host-contract.js`；E247，**用户真机确认已修复**，待 2.3.1 安装包复测 |
 
 | #97 R2 行编辑后 Ctrl+S/确认不写回，服务端文本和 R2 状态不变 | 已确认快照可能丢失 `_userEdited`；save 对已确认行只看 flag，文本差异被跳过 | `electron/tests/workspace-contract.js`；E261 待 2.3.2 Setup 复测 |
-| #98 memoQ 网页端确认/编辑后编辑器文本和左栏不实时刷新，必须切段 | bridge 行监听只覆盖部分 DOM 变化，网页编辑/确认事件未稳定触发 row-content refresh | `tests/test_bridge_bundle.js`；E262 待 Setup 复测 |
+| #98 memoQ 网页端确认/编辑后编辑器文本和左栏不实时刷新，必须切段 | bridge 行监听只覆盖部分 DOM 变化，网页编辑/确认事件未稳定触发 row-content refresh；新增当前行低频 read-through 和远端 R2 清除本地降级许可 | `tests/test_bridge_bundle.js`；E262 待 Setup 复测 |
 | #99 2.3.2 prerelease 长文档经常检测不到术语 | TM/TB 早发请求仍用 rowNo 推导 rowId；长文档虚拟行可能取错行/空命中 | `tests/test_hits_prefetch.js`；E263 待 Setup 复测 |
 
 ## 2.3.1 相关修复
