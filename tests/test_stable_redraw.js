@@ -34,6 +34,7 @@ const api = context.window.SerapiStatusSync.create({
   statusLabel: (s) => s === 'confirmed' ? '已确认' : s,
   $: () => ({ textContent: '' }),
   segmentRowId: () => '0',
+  applyRemoteStatus: (target, status) => { target.status = status; return true; },
 });
 const seg = { no: 3, key: 'k', status: 'edited' };
 assert.strictEqual(api.applyVerifiedStatus(seg, 'confirmed'), true);
