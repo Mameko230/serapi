@@ -56,7 +56,6 @@
         "filter-run.js",
         "segment-detail.js",
         "status-sync.js",
-        "remote-sync.js",
         "page-meta.js",
         "virtual-block.js",
         "confirm-dialog.js",
@@ -137,7 +136,6 @@
       "filter-run.js",
       "segment-detail.js",
       "status-sync.js",
-      "remote-sync.js",
       "page-meta.js",
       "virtual-block.js",
       "confirm-dialog.js",
@@ -247,7 +245,6 @@
     "segment-detail.js": [],
     "status-sync.js": [],
     "page-meta.js": [],
-    "virtual-block.js": [],
-    "remote-sync.js": []
+    "virtual-block.js": []
   }
 }

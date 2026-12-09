@@ -835,19 +835,10 @@ let remoteContentTimer = 0;
 let remoteNormalizeSeq = 0;
 let remoteHitsInvalidateTimer = 0;
 const remoteConflictNotified = new Set();
-let remoteSyncController = null;
-
-function getRemoteSyncController() {
-  if (remoteSyncController) return remoteSyncController;
-  remoteSyncController = window.SerapiRemoteSync.create({
-    getSegments: () => segments,
-  });
-  return remoteSyncController;
-}
-
-function applyRemoteStatus(seg, status, rev) {
-  return getRemoteSyncController().applyStatus(seg, status, rev);
-}
+const REMOTE_CONTENT_FIELDS = [
+  "src", "tgt", "srcLines", "tgtLines", "srcRuns", "tgtRuns",
+  "srcTags", "tgtTags", "status", "rate", "locked",
+];
 
 function isConfirmedStatusValue(value) {
   const status = normalizeStatus(value);
@@ -910,8 +901,15 @@ function applyRemoteSegment(remote) {
     markVirtualBlockStaleForRowNo(no);
     return;
   }
-  const result = getRemoteSyncController().apply(remote);
-  if (result.kind === "conflict") {
+  const oldStatus = normalizeStatus(target.status);
+  const nextStatus = normalizeStatus(remote.status);
+  const sourceChanged = String(target.src || "") !== String(remote.src || "");
+  const targetChanged = String(target.tgt || "") !== String(remote.tgt || "");
+  const textChanged = sourceChanged || targetChanged;
+  const statusChanged = oldStatus !== nextStatus;
+  const becameConfirmed = isConfirmedStatusValue(nextStatus) && !isConfirmedStatusValue(oldStatus);
+  if (!textChanged && !statusChanged) return;
+  if (target._dirty || target._userEdited) {
     target._remoteUpdated = true;
     const conflictKey = String(target.key || target.no);
     if (!remoteConflictNotified.has(conflictKey)) {
@@ -920,28 +918,29 @@ function applyRemoteSegment(remote) {
     }
     return;
   }
-  if (result.kind !== "applied") return;
-  const seg = result.seg;
-  if (result.statusChanged) {
-    noteFilterStatusChange(seg.no, normalizeStatus(seg.status), false);
-    if (filterIsActive) scheduleSegmentListRender(60);
+  for (const field of REMOTE_CONTENT_FIELDS) {
+    if (remote[field] !== undefined) target[field] = remote[field];
   }
-  patchSegmentListRow(seg);
+  if (remote.key) target.key = remote.key;
+  target._remoteUpdatedAt = Date.now();
+  if (statusChanged) noteFilterStatusChange(target.no, nextStatus, false);
+  if (statusChanged && filterIsActive) scheduleSegmentListRender(60);
+  patchSegmentListRow(target);
   if (state.current === no - 1) {
-    if (result.textChanged || result.statusChanged) {
-      seg._detailLoaded = false;
+    if (textChanged || statusChanged) {
+      target._detailLoaded = false;
       scheduleDetailSync(320);
     }
-    if (result.textChanged) {
-      renderEditor(seg);
-      scheduleLiveQaLint(seg, 320);
+    if (textChanged) {
+      renderEditor(target);
+      scheduleLiveQaLint(target, 320);
     }
-    $("#targetState").textContent = targetStateText(seg);
-    $("#statusNote").textContent = `第 ${seg.no} 段 · ${statusLabel(seg.status)}`;
-    if (result.becameConfirmed) refreshHitsAfterAction(seg, "remote-confirm", 150);
-    if (result.sourceChanged) refreshHitsAfterAction(seg, "remote-source", 150);
+    $("#targetState").textContent = targetStateText(target);
+    $("#statusNote").textContent = `第 ${target.no} 段 · ${statusLabel(target.status)}`;
+    if (becameConfirmed) refreshHitsAfterAction(target, "remote-confirm", 150);
+    if (sourceChanged) refreshHitsAfterAction(target, "remote-source", 150);
   }
-  if (result.statusChanged) refreshNativeProgress();
+  if (statusChanged) refreshNativeProgress();
 }
 
 function queueRemoteContentRows(rows) {
@@ -5899,7 +5898,6 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
       jumpLockUntil = 0;
       statusDowngradeAllowed.clear();
       pendingRowStatus.clear();
-      getRemoteSyncController().reset();
       similarSeen.clear();
       similarFullCorpus = null;
       similarCandidates = [];
@@ -6200,7 +6198,7 @@ async function legacySyncRowStatuses(host) {
       }
       const pending = pendingRowStatus.get(key);
       if (pendingStatusProtects(pending, status)) continue;
-      if (!applyRemoteStatus(seg, status)) continue;
+      seg.status = status;
       noteFilterStatusChange(seg.no, status);
       changed = true;
     }
@@ -6247,7 +6245,6 @@ function getStatusSyncController() {
     PERF_ON,
     perfAdd,
     segmentRowId,
-    applyRemoteStatus,
     statusRank,
     noteFilterStatusChange,
     renderSegmentList,
