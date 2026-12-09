@@ -3,6 +3,22 @@ export function entryOf(deps, raw) {
     return deps.entry(raw);
   }
 
+// Stable revision for a row snapshot. The workspace remote-sync owner drops
+// duplicate/stale events; without this, a repeated row-cache refresh would
+// look like a new remote edit and re-render the editor.
+var emittedRowRevisions = Object.create(null);
+
+function rowRevision(entry) {
+    var text = [entry && entry.rowId, entry && entry.src, entry && entry.tgt,
+      entry && entry.status, entry && entry.locked ? 1 : 0].join('\u0001');
+    var h = 2166136261;
+    for (var i = 0; i < text.length; i += 1) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0) || 1;
+  }
+
 export function start(deps, count) {
     var st = deps.state();
     if (st.fetching || st.done) return false;
@@ -293,8 +309,9 @@ export function refresh(deps, rowId) {
           var entry = entryOf(deps, rows[i]);
           if (!entry) continue;
           var previous = st.rows[entry.rowNo] || null;
+          var revision = rowRevision(entry);
           var payload = {
-            rowId: entry.rowId, rowNo: entry.rowNo,
+            rowId: entry.rowId, rowNo: entry.rowNo, rev: revision,
             src: entry.src, tgt: entry.tgt, status: entry.status,
             rate: entry.rate, locked: entry.locked,
             srcRuns: entry.srcRuns, tgtRuns: entry.tgtRuns,
@@ -302,11 +319,19 @@ export function refresh(deps, rowId) {
           };
           // Never invent a cache hole for a row outside the current block;
           // the workspace can still patch an already-loaded row from the event.
-          if (!previous) { contentRows.push(payload); continue; }
+          if (!previous) {
+            if (emittedRowRevisions[entry.rowId] !== revision) {
+              contentRows.push(payload);
+              emittedRowRevisions[entry.rowId] = revision;
+            }
+            continue;
+          }
           st.rows[entry.rowNo] = entry;
           refreshedIds.push(entry.rowId);
           if (previous.src === entry.src && previous.tgt === entry.tgt
               && previous.status === entry.status) continue;
+          if (emittedRowRevisions[entry.rowId] === revision) continue;
+          emittedRowRevisions[entry.rowId] = revision;
           contentRows.push(payload);
         }
         if (refreshedIds.length) {

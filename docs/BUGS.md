@@ -22,7 +22,7 @@
 | TM/TB 无命中 loading 约 1.1s | `selectSegment` 先等 `readSegment`/normalize，之后才发 hits；hits 本身约 30–124ms | 已改为选段立即 `loadHitsForSegment`；`tests/test_hits_select_start.js`；E258 dev 待复测 |
 | 2.3.0 安装版连接 memoQ 后不打开工作区 | 主进程 `noteEngineNavigation` TDZ | `electron/tests/host-contract.js`；E247，**用户真机确认已修复**，待 2.3.1 安装包复测 |
 
-| #97 R2 行编辑后 Ctrl+S/确认不写回，服务端文本和 R2 状态不变 | 已确认快照可能丢失 `_userEdited`；save 对已确认行只看 flag，文本差异被跳过 | `electron/tests/workspace-contract.js`；E261 待 2.3.2 Setup 复测 |
+| #97 R2 行编辑后 Ctrl+S/确认不写回，服务端文本和 R2 状态不变 | 已确认快照可能丢失 `_userEdited`；save 对已确认行只看 flag，文本差异被跳过；ADR-0008 统一 remote-sync 后待真机 | `electron/tests/workspace-contract.js`、`test_remote_sync.js`；E261 待 2.3.2 Setup 复测 |
 | #98 memoQ 网页端确认/编辑后编辑器文本和左栏不实时刷新，必须切段 | bridge 行监听只覆盖部分 DOM 变化，网页编辑/确认事件未稳定触发 row-content refresh | `tests/test_bridge_bundle.js`；E262 待 Setup 复测 |
 | #99 2.3.2 prerelease 长文档经常检测不到术语 | TM/TB 早发请求仍用 rowNo 推导 rowId；长文档虚拟行可能取错行/空命中 | `tests/test_hits_prefetch.js`；E263 待 Setup 复测 |
 

@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | refactor | ADR-0008 remote row revision/单一 sync writer | 待提交 | lead | E261/E262 |
 | 待发版 | fix | R2 行文本差异允许写回，修复 Ctrl+S/确认静默跳过 | 待提交 | lead | E261 |
 | 待发版 | fix | Engine 网页端 input/状态变化触发实时行刷新 | 待提交 | lead | E262 |
 | 待发版 | fix | TM/TB 请求显式使用 rowId，修复长文档术语漏检 | 待提交 | lead | E263 |
@@ -19,6 +20,13 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### refactor: remote-sync（待提交）
+
+- 新增 `electron/workspace/remote-sync.js`：单调 rev、重复/旧事件丢弃、内容+状态原子应用、dirty conflict。
+- bridge `rows_api.refresh` 生成 row rev，并只对 rev 变化推送 `row-content-updated`，避免重复 render。
+- `applyRemoteSegment`、status-sync 状态写入改走 remote-sync；移除 #102 的 workspace 轮询。
+- 守卫：`tests/test_remote_sync.js`、`tests/test_stable_redraw.js`、workspace contract；E261/E262。
 
 ### fix: R2 行写回/实时刷新/术语检测（待提交）
 
