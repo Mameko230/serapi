@@ -760,8 +760,8 @@ assert.ok(allow.methods.includes('rowStatuses'), 'fresh row-status API is allowl
 assert.ok(allow.methods.includes('rowMeta'), 'native progress API is allowlisted');
 assert.ok(app.includes('refreshVisibleStatuses') && app.includes('rowStatuses'),
   'left list status is refreshed from the server, not only listRows cache');
-assert.ok(app.includes('statusDowngradeAllowed') && app.includes('const shouldWrite = userEdited'),
-  'confirmed rows are not downgraded by stale status and Ctrl+S skips no-edit writes');
+assert.ok(app.includes('statusDowngradeAllowed') && app.includes('const shouldWrite = userEdited || changed'),
+  'confirmed rows write real text changes even if an async snapshot lost _userEdited');
 assert.ok(segmentDetail.includes('const editSeqAtRead') && segmentDetail.includes('if (localEditing)')
   && app.includes('liveActive._userEdited'),
   'async detail/snapshot cannot overwrite a segment being typed in');

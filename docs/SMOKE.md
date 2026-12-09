@@ -481,3 +481,20 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 1. 冷启动第一段、频繁切段（含第 5 段）时，hitsLoading 必须最终结束；不得永久停在“正在读取记忆与术语”。
 2. 守卫：`tests/test_hits_select_start.js`；Engine API 超时 `engine-api-timeout`；dev 复测 no1/no2/no5 分别约 56/912/472ms。
 3. 若仍永久 loading，记录当前段号、`hitsLoadingKey`、`lastEngineEvent`（不含原文）。
+
+## E261 R2 行编辑/确认写回（2026-12-09，待 2.3.2 Setup 复测）
+
+1. R2 行编辑文本后 Ctrl+S，服务端文本应变化，行状态应变 edited；不能静默 no-op。
+2. 确认后网页端写回应执行；等待后服务端内容与编辑器一致。
+3. 只贴脱敏段号/状态，不贴正文。
+
+## E262 网页端编辑/确认实时刷新（2026-12-09，待 Setup 复测）
+
+1. memoQ 网页端修改/确认当前可见行，Serapi 编辑器文本和左栏应在秒级更新，不应必须切段。
+2. 长文档、不滚动场景也要覆盖。
+3. 若仍不刷新，记录是否有 Engine event、当前 rowId 和 row-content-updated。
+
+## E263 长文档术语检测（2026-12-09，待 Setup 复测）
+
+1. 长文档选段后 TB 命中/术语高亮应稳定；不能偶发空白或取错行。
+2. 记录脱敏段号、命中数量、是否切换段后恢复。

@@ -4727,7 +4727,7 @@ function scheduleHitsPrefetch(seg, index) {
       const key = String(target.key);
       if (Date.now() - (hitsPrefetchAt.get(key) || 0) < 90000) continue;
       hitsPrefetchAt.set(key, Date.now());
-      host.invokeEngineApi("prefetchHits", [target.no]).catch(() => {});
+      host.invokeEngineApi("prefetchHits", [target.no, target.key]).catch(() => {});
     }
   }, 320);
 }
@@ -4877,14 +4877,14 @@ async function loadHitsForSegment(seg, index, options) {
       // Fire-and-forget: IPC order still invalidates before the request. A
       // busy/navigating Engine page must not keep hitsLoading true forever.
       try {
-        const pending = host.invokeEngineApi("invalidateHits", [seg.no]);
+        const pending = host.invokeEngineApi("invalidateHits", [seg.no, seg.key]);
         if (pending && pending.catch) pending.catch(() => {});
       } catch (_) {}
     }
     // Hits are fetched by rowId; never activate the Engine row just to read
     // TM/TB. Activation can flash the host and rewrite row status in memoQ.
     const startedAt = PERF_ON ? performance.now() : 0;
-    const started = await promiseWithTimeout(host.invokeEngineApi("tmHitsReq", [seg.no]), 4000, "tmHitsReq-timeout");
+    const started = await promiseWithTimeout(host.invokeEngineApi("tmHitsReq", [seg.no, seg.key]), 4000, "tmHitsReq-timeout");
     if (!started || !started.ok) throw new Error("记忆与术语请求失败");
     let raw = null;
     // memoQ can take several seconds on a cold row / long document. The old
@@ -4892,7 +4892,7 @@ async function loadHitsForSegment(seg, index, options) {
     // did return results later. Poll up to 6s, then retry the request once.
     for (let round = 0; round < 2 && !raw; round += 1) {
       if (round) {
-        const retried = await promiseWithTimeout(host.invokeEngineApi("tmHitsReq", [seg.no]), 4000, "tmHitsReq-timeout");
+        const retried = await promiseWithTimeout(host.invokeEngineApi("tmHitsReq", [seg.no, seg.key]), 4000, "tmHitsReq-timeout");
         if (!retried || !retried.ok) return;
       }
       for (let attempt = 0; attempt < 24; attempt += 1) {
@@ -5254,22 +5254,13 @@ async function saveCurrentSegment(confirm) {
   const serverTgt = (seg._serverTgt === undefined || seg._serverTgt === null || seg._serverTgt === "")
     ? String(seg.tgt || "")
     : String(seg._serverTgt || "");
-  const settled = statusRank(seg.status) >= statusRank("confirmed");
   const userEdited = !!seg._userEdited || !!seg._draftRestored;
-  const changed = userEdited || joined !== serverTgt;
-  // 目标文本的换行/空白表示可能与服务端规范化结果不同；已确认行只有真实
-  // 用户编辑才允许 PUT，否则一条无修改的 Ctrl+S 会把行写成 edited。
-  const shouldWrite = userEdited || (!settled && joined !== serverTgt);
-    if (!confirm && !userEdited && settled) {
-    pendingRowStatus.delete(String(seg.key));
-    $("#statusNote").textContent = `第 ${seg.no} 段 · 无修改，未写回`;
-    toast("无修改，未写回");
-    refreshVisibleStatuses().catch(() => {});
-    return;
-  }
-  // P0-05：没有真实编辑就不要发 PUT。memoQ 收到目标写入会把行记成 edited，
-  // 已确认段会被一条“无修改的 Ctrl+S”改成已编辑；也会让行缓存/左栏状态漂移。
-  if (!confirm && !changed) {
+  const changed = joined !== serverTgt;
+  // P0-05：没有真实编辑/文本差异不要发 PUT；已确认段不能被无修改 Ctrl+S
+  // 改成 edited。但若编辑器文本确实不同于服务端基线，说明用户编辑过；
+  // 即使快照/状态刷新丢了 _userEdited，已确认行也必须允许写回（#97）。
+  const shouldWrite = userEdited || changed;
+  if (!confirm && !shouldWrite) {
     pendingRowStatus.delete(String(seg.key));
     $("#statusNote").textContent = `第 ${seg.no} 段 · 无修改，未写回`;
     toast("无修改，未写回");
