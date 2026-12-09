@@ -50,6 +50,17 @@ async function assertUpdateOverlay(equal, visible) {
   const actions = '.update-actions';
   const notes = '#updateNotes';
   const progressBox = '#updateProgress';
+  const installingText = '正在启动安装程序…';
+  const verifiedText = '校验通过，准备安装…';
+  const sourceText = '正在连接下载源…';
+  const downloadText = '正在下载安装包…';
+  const mirror = 'https://mirror.invalid/installer.exe';
+  const reportProgress = (phase, percent, source) => progress({ synthetic: true, phase, percent, source });
+  const expectProgress = (text, percent, label) => {
+    equal(select('#updateProgressPct').textContent, percent + '%', label + ' percent');
+    equal(select('#updateProgressText').textContent, text, label + ' text');
+    equal(select('#updateProgressBar').style.transform, 'scaleX(' + percent / 100 + ')', label + ' bar');
+  };
   const expect = (title, detail, ...shown) => {
     equal(visible('#updateOverlay'), true, 'dialog is open');
     equal(select('#updateTitle').textContent, title, 'dialog title');
@@ -95,10 +106,24 @@ async function assertUpdateOverlay(equal, visible) {
   equal(request.digest, release.installer.digest, 'installer request digest');
   equal(download.disabled, true, 'install action disabled during download');
   equal(select('#updateProgressPct').textContent, '0%', 'initial progress');
-  progress({ synthetic: true, phase: 'download', percent: 40 });
-  equal(select('#updateProgressPct').textContent, '40%', 'reported progress');
+  reportProgress('source', 0, release.installer.url);
+  reportProgress('download', 40, release.installer.url);
+  expectProgress(downloadText, 40, 'reported progress');
+  reportProgress('source', 0, mirror);
+  expectProgress(sourceText, 0, 'mirror fallback can reset progress');
+  reportProgress('download', 30, mirror);
+  expectProgress(downloadText, 30, 'mirror download can advance');
+  reportProgress('verified', 100);
+  reportProgress('installing', 100);
+  expectProgress(installingText, 100, 'installation starts before success receipt');
+  reportProgress('download', 90, mirror);
+  expectProgress(installingText, 100, 'late download before success receipt');
+  reportProgress('verified', 100);
+  reportProgress('source', 0, release.installer.url);
+  expectProgress(installingText, 100, 'late verified or source cannot replace installing');
 
   close.onclick();
+  equal(visible(progressBox), false, 'closing hides download progress');
   const reopened = runUpdateCheck(true);
   progress({ synthetic: true, phase: 'download', percent: 75 });
   checking();
@@ -114,13 +139,27 @@ async function assertUpdateOverlay(equal, visible) {
   equal(select(notes).textContent, '', 'old release notes cleared');
 
   const blockedDownload = download.onclick();
+  reportProgress('source', 0, release.installer.url);
+  reportProgress('verified', 100);
+  reportProgress('download', 90, release.installer.url);
+  expectProgress(verifiedText, 100, 'late download cannot replace verification result');
+  reportProgress('source', 0, release.installer.url);
+  expectProgress(sourceText, 0, 'explicit new source attempt is allowed before installing');
+  reportProgress('download', 20, release.installer.url);
+  expectProgress(downloadText, 20, 'download can advance again after source retry');
+  reportProgress('verified', 100);
   finishDownload({ synthetic: true, ok: false, code: 'permission', error: 'EACCES' });
   await blockedDownload;
   equal(opened, release.url, 'permission fallback opens the release page');
   equal(visible(progressBox), false, 'no progress remains after switching to browser');
   equal(download.textContent, '重试下载', 'download failure leaves a retry action');
+  reportProgress('installing', 100);
+  equal(visible(progressBox), false, 'old progress cannot restore failed download');
 
   const successfulDownload = download.onclick();
+  expectProgress('准备下载…', 0, 'retry starts with fresh progress');
+  reportProgress('download', 45, release.installer.url);
+  expectProgress(downloadText, 45, 'retry accepts fresh download events');
   finishDownload({ synthetic: true, ok: true });
   await successfulDownload;
   progress({ synthetic: true, phase: 'download', percent: 90 });
