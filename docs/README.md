@@ -55,6 +55,6 @@ docs/archive/
 
 - 版本：`2.3.2`（prerelease）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
-- `main`：以 `git log -1` 为准；此前最近为 `8e35c95`（#121 row-switch-orchestrator 切行详情会话）
+- `main`：以 `git log -1` 为准；此前最近为 `fca1b5d`（#122 hits-manager 行关联与请求生命周期）
 - 门禁：`check_arch PASS`、`full 133/133`、Electron contracts `11/11`
 - 文档治理：ADR 9 份；数据流向、验证矩阵、文档入口、账本归档已落地
