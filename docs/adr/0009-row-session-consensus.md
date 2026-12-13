@@ -1,9 +1,9 @@
 # ADR-0009: 行会话、自动保存、确认与状态权威共识
 
-- Status: proposed
+- Status: accepted
 - Owner: maintainer
 - Date: 2026-12-13
-- Supersedes: none while proposed；接受后的关系见“与 ADR-0006/0008 的关系”
+- Supersedes: ADR-0006、ADR-0008（范围见“与 ADR-0006/0008 的关系”）
 
 ## Context
 
@@ -145,9 +145,9 @@ autosave-manager
 
 ## 与 ADR-0006/0008 的关系
 
-- 本 ADR 为 proposed 时，ADR-0006 仍是 accepted，ADR-0008 仍是 proposed；本提案不预先改变它们的状态，也不改变现有实现。
-- 本 ADR 被接受后，ADR-0006 中“普通 confirmed 行可由 watchdog 自动再次确认”的口径被取代；其“不覆盖新编辑、R2 不自动补确认、文本不一致退出”的保护原则保留并纳入新 coordinator/watchdog 验证语义。ADR-0006 的状态变更应在接受本 ADR 的同一决策流程中明确记录。
-- 本 ADR 被接受后，ADR-0008 作为整体实施方案由本 ADR 取代，不得直接按 #108 之前的实现恢复。revision/单 writer 等概念只有在符合本 ADR 的权威源、pending、冲突和模块顺序时才能另行设计复用。
+- 本 ADR 已于 2026-12-13 由仓库主明确接受；ADR-0006 与 ADR-0008 同步标记为 superseded。本状态变更只落决策口径，不代表实现已经完成。
+- ADR-0006 中“普通 confirmed 行可由 watchdog 自动再次确认”的口径已被取代；其“不覆盖新编辑、R2 不自动补确认、文本不一致退出”的保护原则保留并纳入新 coordinator/watchdog 验证语义。
+- ADR-0008 作为整体实施方案由本 ADR 取代，不得直接按 #108 之前的实现恢复。revision/单 writer 等概念只有在符合本 ADR 的权威源、pending、冲突和模块顺序时才能另行设计复用。
 
 ## Consequences
 
