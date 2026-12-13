@@ -5371,9 +5371,8 @@ async function saveCurrentSegment(confirm) {
     seg._detailLoaded = false;
     if (confirm) statusDowngradeAllowed.delete(String(seg.key));
     else if (shouldWrite) statusDowngradeAllowed.add(String(seg.key));
-    // memoQ 的新版 Engine 会在写 View 后约 5 秒自动 PUT 一次同内容。确认后
-    // 这次原生 autosave 会把行改回 edited；watchdog 在 autosave 窗口后核对内容，
-    // 内容未变才允许补一次 confirm，绝不覆盖用户后续编辑。
+    // memoQ 的原生 autosave 可能在确认后晚到。watchdog 只读核对内容与状态；
+    // 未收敛时保留现场并请求明确用户操作，绝不自动二次确认或覆盖后续编辑。
     if (confirm) armConfirmWatchdog(seg, joined, seg._localEditSeq);
     clearDraft(seg);
     if (autosaveNote()) autosaveNote().textContent = "草稿已保存";
@@ -5714,7 +5713,6 @@ const pendingRowStatus = new Map();
 const statusDowngradeAllowed = new Set();
 const statusVerifyTimers = new Map();
 const statusVerifyInFlight = new Set();
-const confirmWatchdogs = new Map();
 const STATUS_RANK = { untranslated: 0, draft: 0, edited: 1, rejected: 1, confirmed: 2, reviewer1: 3, reviewer2: 4 };
 function statusRank(status) { return STATUS_RANK[normalizeStatus(status)] ?? 0; }
 function pendingStatusProtects(pending, incoming) {
@@ -5728,125 +5726,32 @@ function pendingStatusProtects(pending, incoming) {
     || (inRank === pendingRank && normalizeStatus(incoming) !== normalizeStatus(pending.status));
 }
 
-function normalizeConfirmText(value) {
-  return String(value == null ? "" : value)
-    .replace(/\r\n?/g, "\n")
-    .replace(/\u00a0/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+const confirmCoordinator = window.SerapiConfirmCoordinator.create({
+  window,
+  getSegments: () => segments,
+  getState: () => state,
+  getWorkspaceSource: () => workspaceSource,
+  pendingRowStatus,
+  statusRank,
+  readLines: draftLinesFromDom,
+  setTimeout,
+  clearTimeout,
+  onFailure: ({ seg, reason }) => {
+    const message = reason === "text-changed"
+      ? "确认后文本发生变化"
+      : reason === "verification-failed" ? "确认结果读取失败" : "确认状态未收敛";
+    $("#statusNote").textContent = `第 ${seg.no} 段 · ${message} · 当前内容已保留`;
+    toast(`${message}，请检查该段后手动重试`);
+  },
+});
 
 function clearConfirmWatchdog(key) {
-  const state = confirmWatchdogs.get(String(key || ""));
-  if (!state) return;
-  if (state.timer) clearTimeout(state.timer);
-  confirmWatchdogs.delete(String(key || ""));
-}
-
-async function runConfirmWatchdog(state) {
-  const host = window.serapiHost;
-  const key = String(state.key || "");
-  if (!host || !host.invokeEngineApi || !key) return;
-  const seg = segments.find((item) => String(item.key) === key);
-  if (!seg) { clearConfirmWatchdog(key); return; }
-  // 用户已经继续编辑/重写后，不再用旧确认内容干预。不要用 seg 对象的
-  // _localEditSeq 做身份判据：状态刷新会替换 segments 对象，旧对象上的 seq
-  // 会丢失，导致 watchdog 误以为用户编辑过而跳过（2026-11-30 真机复现）。
-  if (seg._userEdited) {
-        clearConfirmWatchdog(key);
-    return;
-  }
-  // A confirm accepted by memoQ can sit in partiallyEdited for many seconds.
-  // Do not issue a second confirm while the optimistic/pending window is
-  // active: duplicate confirms are what made the status jump between
-  // confirmed and edited (and produced the "确认未生效" toast).
-  const pending = pendingRowStatus.get(key);
-  if (pending && Date.now() < pending.until) {
-    state.timer = setTimeout(() => runConfirmWatchdog(state),
-      Math.min(2000, Math.max(250, pending.until - Date.now())));
-    return;
-  }
-  try {
-    let status = "";
-    const meta = await host.invokeEngineApi("rowStatuses", [[seg.key]]).catch(() => null);
-    if (meta && meta.ok && meta.value && Array.isArray(meta.value.rows)) {
-      const found = meta.value.rows.find((row) => String(row.rowId) === key);
-      if (found) status = String(found.status || "");
-    }
-    if (!status) {
-      const listed = await host.invokeEngineApi("listRows", []).catch(() => null);
-      const rows = listed && listed.ok && listed.value && Array.isArray(listed.value.rows)
-        ? listed.value.rows : [];
-      const row = rows.find((item) => Number(item.rowNo) === Number(seg.no));
-      if (row) status = String(row.status || "");
-    }
-    const liveText = segments[state.current] === seg
-      ? draftLinesFromDom().join(" ")
-      : String(seg.tgt || "");
-    const statusController = getStatusSyncController();
-    const decision = statusController
-      ? statusController.watchdogDecision({
-        status,
-        userEdited: !!seg._userEdited,
-        expectedText: state.expectedText,
-        currentText: liveText,
-      })
-      : "continue";
-    if (decision !== "continue") { clearConfirmWatchdog(key); return; }
-    if (statusRank(status) >= statusRank("confirmed")) {
-      // Native autosave can arrive after the confirm response. Observe a few
-      // short windows; if a later read regresses, confirm again.
-      if ((state.stableChecks || 0) < 4) {
-        state.stableChecks = (state.stableChecks || 0) + 1;
-        state.timer = setTimeout(() => runConfirmWatchdog(state), 1000);
-        return;
-      }
-      clearConfirmWatchdog(key);
-      return;
-    }
-    // An edited row after an accepted confirm is usually the Engine's late
-    // autosave, not a content change (the target is often unavailable from a
-    // readSegment in a virtual row). Re-confirm the same row a bounded number
-    // of times; never touch the editor or local draft.
-    if (state.attempt >= 2) {
-      clearConfirmWatchdog(key);
-      return;
-    }
-    state.attempt += 1;
-    const reply = await host.invokeEngineApi("confirmSegment", [seg.no, seg.key]);
-    const ok = !!(reply && reply.ok && reply.value && reply.value.ok);
-    if (!ok) { clearConfirmWatchdog(key); return; }
-    pendingRowStatus.set(key, { status: "confirmed", until: Date.now() + 12000 });
-    statusDowngradeAllowed.delete(key);
-    seg.status = "confirmed";
-    noteFilterStatusChange(seg.no, "confirmed", true);
-    patchSegmentListRow(seg);
-    if (segments[state.current] === seg) renderEditor(seg);
-    $("#statusNote").textContent = `第 ${seg.no} 段 · 已重新确认`;
-    state.stableChecks = 0;
-    state.timer = setTimeout(() => runConfirmWatchdog(state), 500);
-  } catch (_) {
-    clearConfirmWatchdog(key);
-  }
+  confirmCoordinator.clear(key);
 }
 
 function armConfirmWatchdog(seg, expectedText, localSeq) {
-  if (!seg || !seg.key || workspaceSource !== "engine-listRows") return;
-  const key = String(seg.key);
-  clearConfirmWatchdog(key);
-  const state = {
-    key, expectedText: String(expectedText == null ? "" : expectedText),
-    localSeq: Number(localSeq) || 0, attempt: 0, timer: null,
-  };
-  confirmWatchdogs.set(key, state);
-  // Start checking as soon as the confirm response settles instead of waiting
-  // through the whole autosave window; a transient edited must be re-confirmed
-  // before the user checks the web editor. A second pass still covers the
-  // late Engine autosave.
-  // Let the bridge's own accepted-confirm poll settle first; the pending guard
-  // above then prevents a duplicate confirm while the native job is running.
-  state.timer = setTimeout(() => runConfirmWatchdog(state), 3000);
-  }
+  confirmCoordinator.arm(seg, expectedText, localSeq);
+}
 
 function rowsSignature(rows) {
   return (rows || []).map((row) => [

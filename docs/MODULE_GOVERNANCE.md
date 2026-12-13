@@ -2,7 +2,7 @@
 
 > 目的：让功能改动落在正确的模块里，避免“文件拆了，状态和行为又回到 app.js”。  
 > 关系：本文件是 `ARCHITECTURE.md` / `AGENTS.md` / `docs/PR_COLLABORATION.md` 的模块维度补充；冲突时以架构红线、P0 和 `AGENTS.md` 为准。  
-> 当前事实：workspace 模块图 65 个脚本，`app.js` 实际 7,956 行、硬上限 7,996 行；bridge 38/38 个源模块已 ESM 化并由 registry 导出。
+> 当前事实：workspace 模块图 66 个脚本，`app.js` 实际 7,861 行、硬上限 7,996 行；bridge 38/38 个源模块已 ESM 化并由 registry 导出。
 
 ## 1. 什么是“模块”
 
@@ -168,6 +168,6 @@ PR 模板要求写“模块测试文件”，没有直接测试时必须解释�
 2. 给 6–8 个高风险模块建 owner 表并接入 CODEOWNERS；
 3. 加 module contract 守卫（owner/测试/依赖方向/app.js 上限）；
 4. 再做 CSS 分段和字号审计；
-5. 新功能从下一单开始按本规范走，不对 65 个模块做一次性回填。
+5. 新功能从下一单开始按本规范走，不对 66 个模块做一次性回填。
 
 当前守卫：`tests/test_module_contract.py`（owner/文件/测试/冒烟/依赖路径）和 `tests/test_architecture_limits.py`（app.js 7,996 行组合根预算；只降不升）。

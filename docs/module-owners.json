@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-08",
+  "updated": "2026-12-13",
   "note": "High-risk module ownership map. The readable version is docs/MODULE_OWNERSHIP.md. Add modules here before changing their public surface or state ownership.",
   "modules": [
     {
@@ -92,6 +92,17 @@
       "deps": [],
       "tests": ["tests/test_autosave_manager.js"],
       "smoke": ["E264"],
+      "p0": true
+    },
+    {
+      "module": "confirm-coordinator",
+      "owner": "workspace-confirm",
+      "files": ["electron/workspace/confirm-coordinator.js"],
+      "public": ["create(deps): arm/clear/watchdogDecision"],
+      "state": "confirm watchdog timer lifecycle and read-only verification",
+      "deps": [],
+      "tests": ["tests/test_confirm_coordinator.js", "tests/test_status_watchdog.js"],
+      "smoke": ["E250", "E265"],
       "p0": true
     },
     {
