@@ -3,7 +3,7 @@
 > 架构红线见 `ARCHITECTURE.md`；当前事实快照见 `CONTEXT_STATE.md`；跨模块决策见 `docs/adr/`；统一门禁 `python scripts/check_arch.py`。
 
 > 只记录当前阶段和剩余项，不发版。详细变更见 `docs/UNRELEASED.md`。  
-> 交接快照与恢复命令见 `docs/MODULARIZATION_HANDOFF.md`。
+> 模块职责与 owner 见 `docs/MODULE_GOVERNANCE.md`、`docs/MODULE_OWNERSHIP.md`；模块化决策见 `docs/adr/`。
 
 ## 已完成
 

@@ -119,7 +119,7 @@ Serapi is an unofficial third-party tool, not affiliated with, authorized by, or
 
 ## 开发与源码
 
-**Electron 是唯一主线**：Electron 宿主 + `bridge/` 页面桥接 + Python sidecar + workspace 本地 UI。PyQt6 / 1.x 已归档到 `archive/1.x-pyqt` 分支和 `archive-1.x-pyqt-2026-12-01` tag，不再维护。
+**Electron 是唯一主线**：Electron 宿主 + `bridge/` 页面桥接 + Python sidecar + workspace 本地 UI。PyQt6 / 1.x 已退役，不再维护；历史文档仅用于追溯。
 
 - 普通用户：直接下载安装包，不需要安装 Python。
 - 开发者与贡献者：先看 [docs/README.md](docs/README.md)（文档入口），再按需读 [AGENTS.md](AGENTS.md)、[docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md)、[docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md)、[docs/MODULE_GOVERNANCE.md](docs/MODULE_GOVERNANCE.md)。
@@ -228,12 +228,12 @@ npm test
 - 打包与 i18n：`electron/`、`i18n/`、`scripts/check_i18n.py`。
 - PyQt6 / 1.x 源码已归档，不在当前主线；见 `docs/PYQT6_RETIREMENT.md`。
 - 术语模型与服务：`bridge/terms_model.js`、`bridge/terms_api.js`。
-- 完整架构、拆分原则与模块职责见 [docs/BRIDGE_CONTRACT.md](docs/BRIDGE_CONTRACT.md) 和 [HANDOFF.md](HANDOFF.md)。
+- 完整架构、拆分原则与模块职责见 [ARCHITECTURE.md](ARCHITECTURE.md)、[docs/BRIDGE_CONTRACT.md](docs/BRIDGE_CONTRACT.md) 和 [docs/MODULE_GOVERNANCE.md](docs/MODULE_GOVERNANCE.md)。
 
 ## 结构与拆分原则
 
 - Electron 主进程只做窗口、IPC 和浏览器视图管理；页面逻辑放 `electron/workspace/`。
-- `mainwindow.py` 只做 UI 装配与端口；新逻辑放独立模块/coordinator。
+- workspace 新逻辑按 owner module 归属；`electron/workspace/app.js` 只做组合根与 wiring，不承载新业务规则。
 - `bridge.js` 只做页面门面；新 REST/状态/领域逻辑放 `bridge/*_api.js` / `bridge/*_model.js`。
 - 新功能必须补独立测试；全量 `tests/run_all.py --full` 通过。
 - 不允许提高 `tests/test_architecture_limits.py` 的行数上限；只能在拆分后下调。

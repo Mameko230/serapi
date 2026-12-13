@@ -46,9 +46,10 @@ docs/archive/
   feature-guard/# 历史功能守卫索引
   changelog/    # 历史 CHANGELOG
   1.x-pyqt/     # 1.x PyQt 历史交接（main 不再开发）
+  legacy-entry/ # 已退役的 HANDOFF、模块化交接与迁移审查
 ```
 
-2026-12-08 第一批归档已完成（2.3.1 窗口）；后续每发一版滚动迁移上一版说明/结果。迁移前先保证入口文档和当前账本已指向新的 Source-of-truth。
+2026-12-08 第一批归档已完成（2.3.1 窗口）；后续每发一版滚动迁移上一版说明/结果。2026-12-13 旧 HANDOFF、模块化交接与迁移审查已归入 `legacy-entry/`，不再作为入口。迁移前先保证入口文档和当前账本已指向新的 Source-of-truth。
 
 ## 当前事实（2026-12-08）
 
