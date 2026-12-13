@@ -183,7 +183,11 @@ console.log('ELECTRON_I18N: PASS');
         env = dict(os.environ,
                    SERAPI_ELECTRON_I18N=str(ROOT / "electron" / "i18n.js"),
                    SERAPI_I18N_DIR=str(self.tmp))
-        proc = subprocess.run([shutil.which("node"), "-e", script],
+        # Windows .cmd shims can silently truncate a multiline -e argument.
+        # Use a real script file, as the inject loader test below already does.
+        path = self.tmp / "run_electron_i18n.js"
+        path.write_text(script, encoding="utf-8")
+        proc = subprocess.run([shutil.which("node"), str(path)],
                               capture_output=True, text=True, encoding="utf-8",
                               env=env)
         self.assertEqual(proc.returncode, 0, proc.stderr)
