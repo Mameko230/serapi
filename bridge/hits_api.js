@@ -2,10 +2,11 @@
 function newHitsMapper() { return window.__serapiBridge.require('hits.js'); }
 export function create(deps) {
     function hitsForRow(rowNo, rowId) {
+      var explicit = rowId === null || rowId === undefined ? '' : String(rowId);
+      if (!explicit) return { err: 'TM/TB 请求缺少显式 rowId' };
       var base = deps.docBase();
       if (!base) return { err: '新版文档 API 路径未找到' };
-      var explicit = rowId === null || rowId === undefined ? '' : String(rowId);
-      return { rowId: explicit || deps.rowId(rowNo), base: base };
+      return { rowId: explicit, base: base };
     }
     function mapEntries(entries) {
       return newHitsMapper().map(entries || [], deps.currentSourceTokens());
@@ -57,10 +58,14 @@ export function create(deps) {
       // Tag alignment is revalidated at insertion time, while text hits remain
       // readable immediately.
       var mapped = mapEntries(entries);
-      window.__md._tm = { status: 'done', ok: true,
-                          tm: mapped.tm, tb: mapped.tb, at: mapped.at };
+      var id = String(rowId);
+      var result = { status: 'done', ok: true, rowId: id,
+                     tm: mapped.tm, tb: mapped.tb, at: mapped.at };
+      var slots = window.__md._tmByRow || (window.__md._tmByRow = {});
+      slots[id] = result;
+      window.__md._tm = result;
       try {
-        deps.push('tm-hits', { row: rowNo, tm: mapped.tm, tb: mapped.tb, at: mapped.at });
+        deps.push('tm-hits', { row: rowNo, rowId: id, tm: mapped.tm, tb: mapped.tb, at: mapped.at });
       } catch (e) {}
       return true;
     }
@@ -83,8 +88,10 @@ export function create(deps) {
 
     function prefetchHits(rowNo, rowId) {
       ensureDoc();
-      fetchRawHits(rowNo, function () {}, function () {}, rowId);
-      return { ok: true, rowNo: rowNo };
+      var packed = hitsForRow(rowNo, rowId);
+      if (packed.err) return { ok: false, err: packed.err };
+      fetchRawHits(rowNo, function () {}, function () {}, packed.rowId);
+      return { ok: true, rowNo: rowNo, rowId: packed.rowId };
     }
 
     function invalidateHits(rowNo, rowId) {

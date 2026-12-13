@@ -16,7 +16,7 @@
 | 任务 | 文档 |
 |---|---|
 | 新建/修改 workspace 模块 | [MODULE_GOVERNANCE.md](MODULE_GOVERNANCE.md)、[MODULE_OWNERSHIP.md](MODULE_OWNERSHIP.md)、[module-owners.json](module-owners.json) |
-| 接触 P0 写回/确认/状态 | [MUST_DO.md](MUST_DO.md)、[P0_GUARD_INDEX.md](P0_GUARD_INDEX.md)、[SMOKE.md](SMOKE.md) |
+| 接触 P0 写回/确认/状态/TM/TB 行关联 | [MUST_DO.md](MUST_DO.md)、[P0_GUARD_INDEX.md](P0_GUARD_INDEX.md)、[SMOKE.md](SMOKE.md) |
 | 接 memoQ API | [BRIDGE_CONTRACT.md](BRIDGE_CONTRACT.md)、`tests/fixtures/api/`、[SMOKE.md](SMOKE.md) |
 | 查当前 bug / 已知限制 | [BUGS.md](BUGS.md)、[LIMITATIONS.md](LIMITATIONS.md)、[SMOKE_RESULTS.md](SMOKE_RESULTS.md) |
 | 查历史 bug / 老的冒烟结果 | [archive/bugs/README.md](archive/bugs/README.md)、[archive/smoke/README.md](archive/smoke/README.md) |
@@ -55,6 +55,6 @@ docs/archive/
 
 - 版本：`2.3.2`（prerelease）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
-- `main`：以 `git log -1` 为准；此前最近为 `8c2f718`（#120 status-authority 状态投影闸门）
-- 门禁：`check_arch PASS`、`full 132/132`、Electron contracts `11/11`
+- `main`：以 `git log -1` 为准；此前最近为 `8e35c95`（#121 row-switch-orchestrator 切行详情会话）
+- 门禁：`check_arch PASS`、`full 133/133`、Electron contracts `11/11`
 - 文档治理：ADR 9 份；数据流向、验证矩阵、文档入口、账本归档已落地

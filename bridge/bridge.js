@@ -585,7 +585,7 @@ export function startBridge() {
       }
       return __tmHits;
     }
-    window.__md.api.tmHitsReq = function (rowNo, rowId) { return newTmHits().tmHitsReq(rowNo, rowId); }; window.__md.api.prefetchHits = function (rowNo, rowId) { return newPrefetchHitsApi(rowNo, rowId); }; window.__md.api.invalidateHits = function (rowNo, rowId) { return newHitsApi().invalidateHits(rowNo, rowId); }; window.__md.api.tmHitsPoll = function () { return newTmHits().tmHitsPoll(); };
+    window.__md.api.tmHitsReq = function (rowNo, rowId) { return newTmHits().tmHitsReq(rowNo, rowId); }; window.__md.api.prefetchHits = function (rowNo, rowId) { return newPrefetchHitsApi(rowNo, rowId); }; window.__md.api.invalidateHits = function (rowNo, rowId) { return newHitsApi().invalidateHits(rowNo, rowId); }; window.__md.api.tmHitsPoll = function (rowNo, rowId) { return newTmHits().tmHitsPoll(rowNo, rowId); };
     // Sanitized task list; CSRF token/raw response stay inside task_list_api.js.
     window.__md.api.onlineTasksReq = function () { var tasks = newBridgeModuleApi('task_list_api.js', '__mdOnlineTasks'); return tasks ? tasks.fetch() : Promise.resolve({ ok: false, error: 'missing-task-list-api' }); };
     // 行变化轮询（300ms）：新旧编辑器分别探测
