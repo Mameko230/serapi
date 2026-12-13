@@ -428,6 +428,13 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 3. 在同一行强制刷新以及切文档/清空工作区后重复检查；旧选择会话和请求必须失效，不得投影到新文档。
 4. 守卫：`node tests/test_row_switch_orchestrator.js`、`node tests/test_segment_detail.js`、`node tests/test_filter_runtime.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、请求次序和结果，不记录正文。
 
+## E268 TM/TB 行关联与请求生命周期（2026-12-13，待真机）
+
+1. 在脱敏测试文档中让段 A、段 B 的 TM/TB 请求并发，B 先完成、A 后完成；A 的轮询在 A 完成前必须保持 pending，不得读取 B 的结果，A 完成后也不得覆盖 B 的分槽。
+2. 在同一行强制刷新期间让旧请求迟到失败；旧 error/finally 不得写入新请求的错误状态或清除新请求 loading，新请求应独立完成。
+3. 在长文档虚拟行上检查请求、结果和 `tm-hits` 事件均带显式 rowId；缺少 rowId 时必须拒绝，不得使用 rowNo-1 兜底。
+4. 守卫：`node tests/test_hits_manager.js`、`node tests/test_filter_runtime.js`、`node tests/test_new_editor_hits.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、rowId、请求次序和结果，不记录正文或真实项目数据。
+
 ## E251 筛选与草稿数据源提示（2026-12-08）
 
 1. 编辑一个段产生未写回草稿。

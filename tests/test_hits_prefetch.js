@@ -34,17 +34,17 @@ const deps = {
 const api = context.window.__mdHitsApi.create(deps);
 
 (async () => {
-  api.prefetchHits(2);
+  api.prefetchHits(2, '1');
   await new Promise((r) => setTimeout(r, 5));
   assert.strictEqual(fetched, 1, 'prefetch fetches adjacent raw hits');
   // Engine view may still show row 1 while workspace window advanced to row 2.
-  api.fetchHits(2, (err) => { throw new Error(err); });
+  api.fetchHits(2, (err) => { throw new Error(err); }, '1');
   await new Promise((r) => setTimeout(r, 5));
   assert.strictEqual(fetched, 1, 'selected row reuses prefetched raw cache');
   assert.ok(pushed.some((item) => item.type === 'tm-hits' && item.payload.row === 2), 'cached hits are mapped for the selected row');
   assert.strictEqual(activeRow, 1, 'hits loading does not require the Engine view row to match');
   api.invalidateHits();
-  api.fetchHits(2, (err) => { throw new Error(err); });
+  api.fetchHits(2, (err) => { throw new Error(err); }, '1');
   await new Promise((r) => setTimeout(r, 5));
   assert.strictEqual(fetched, 2, 'term mutation invalidation bypasses the 60s raw cache');
   console.log('HITS_PREFETCH_TEST: PASS');

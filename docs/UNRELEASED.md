@@ -11,6 +11,7 @@
 - confirm-coordinator 只读 watchdog 已实现，禁止后台自动二次确认；E250/E265 待真机验证。
 - status-authority 统一状态来源分类与 pending 投影闸门，防止旧后台响应覆盖 save/confirm；E266 待真机验证。
 - row-switch-orchestrator 统一切行选择会话与请求代际，A→B→A 重新读取且旧响应不污染行详情或缓存；E267 待真机验证。
+- hits-manager 与 Bridge 按显式 rowId 隔离 TM/TB 请求和结果，旧 error/finally 不污染新请求；E268 待真机验证。
 
 ## 条目
 
@@ -23,6 +24,7 @@
 | 待发版 | fix | 确认 watchdog 改为只读验证，禁止后台自动二次确认 | #119 | lead | E250/E265 待真机 |
 | 待发版 | fix | 统一状态来源与 pending 投影闸门，旧后台响应不覆盖 save/confirm | #120 | lead | E266 待真机 |
 | 待发版 | fix | A→B→A 重新读取详情，旧选择/请求不覆盖行或缓存 | #121 | lead | E267 待真机 |
+| 待发版 | fix | TM/TB 按显式 rowId 分槽，旧请求不污染新状态 | #122 | lead | E268 待真机 |
 
 ## 详细记录
 
@@ -62,3 +64,10 @@
 - 详情请求开始只标记 loading，成功且通过 selection/request/当前行校验后才标记 loaded 并写入缓存；A→B→A 会重新读取，旧 A/B 响应不得覆盖新 A。
 - 本地编辑保护、hits 触发和 prefetch 逻辑保持原样；未实现完整 hits-manager、document-session、confirm single-flight 或跳行事务。
 - 守卫：`tests/test_row_switch_orchestrator.js`、`tests/test_segment_detail.js`、`tests/test_filter_runtime.js`、`electron/tests/workspace-contract.js`；E267 待真机。
+
+### fix: TM/TB 行关联与请求生命周期（#122，已实现，待真机验证）
+
+- 新增 `hits-manager`，统一拥有显式 rowId 请求 token、响应行匹配和失效；缓存命中也会使旧请求失效，旧 catch/finally 不得写新状态或清除新 loading。
+- Bridge 使用 `_tmByRow` 按 rowId 分槽，保留 `_tm` 仅作最近结果兼容视图；`tmHitsPoll(rowNo,rowId)`、结果和 `tm-hits` 事件都带 rowId，缺少显式 rowId 的请求/prefetch 直接拒绝，不再回退 rowNo-1。
+- 仅实现 G2 行关联与请求生命周期；G5 document fallback、G6 target edit 触发矩阵、G7 术语局部失效及 document-session 不在本 PR。
+- 守卫：`tests/test_hits_manager.js`、`tests/test_filter_runtime.js`、`tests/test_new_editor_hits.js`、`tests/test_hits_prefetch.js`、`electron/tests/workspace-contract.js`；E268 待真机。

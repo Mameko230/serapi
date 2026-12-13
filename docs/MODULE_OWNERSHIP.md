@@ -2,7 +2,7 @@
 
 > 模块契约和变更协议见 `docs/MODULE_GOVERNANCE.md`。  
 > 机器可读版本：`docs/module-owners.json`；CODEOWNERS 只做 GitHub review 路由，不替代本表。  
-> 先登记高风险模块；新模块或公开面/状态所有权变化时同步更新，不做 68 个模块的一次性回填。
+> 先登记高风险模块；新模块或公开面/状态所有权变化时同步更新，不做 69 个模块的一次性回填。
 
 ## 1. Owner 角色
 
@@ -15,6 +15,7 @@ workspace-detail   段详情/上下文读取与缓存
 workspace-status   行状态投影、刷新、页面元数据
 workspace-status-authority 状态来源分类、pending 生命周期与投影闸门
 workspace-row-switch 切行选择会话、请求代际与失效
+workspace-hits-manager TM/TB 行关联、请求 token 与失效
 workspace-tag      canonical Tag 身份与 token 转换
 workspace-editor   target 光标、行编辑、插入
 workspace-autosave 草稿快照、逐行防抖计时器、立即保存与取消
@@ -35,6 +36,7 @@ bridge             bridge registry 与页面读/写契约
 | status | workspace-status | `status-sync.js`, `page-meta.js` | 行状态投影/刷新、页面元数据 | `create(deps)` | `test_status_filter.js`, `test_row_status.js` | E104 | 是 |
 | status-authority | workspace-status-authority | `status-authority.js` | 状态来源分类、pending 生命周期、投影闸门 | `create(deps): begin/get/clear/clearAll/canProject/classify/pendingDelay` | `test_status_authority.js`, `test_filter_runtime.js` | E266 | 是 |
 | row-switch-orchestrator | workspace-row-switch | `row-switch-orchestrator.js` | 切行选择会话、请求代际与文档失效 | `create(): begin/capture/beginRequest/isCurrent/invalidate` | `test_row_switch_orchestrator.js`, `test_segment_detail.js` | E267 | 是 |
+| hits-manager | workspace-hits-manager | `hits-manager.js` | TM/TB 行关联、请求 token 与失效 | `create(): begin/isCurrent/matches/invalidate` | `test_hits_manager.js`, `test_filter_runtime.js` | E268 | 是 |
 | tag | workspace-tag | `tag-core.js` | canonical Tag 身份、token 转换 | canonical helpers | `test_tag_core.js`, `test_tag_identity.js` | E218/E223 | 是 |
 | target-editor | workspace-editor | `target-edit.js`, `target-caret.js`, `editor-insert.js` | target 光标/行编辑/token 插入 | `create(deps)` | `test_target_edit.js`, `test_target_caret.js`, `test_editor_insert.js` | E224/E225 | 是 |
 | autosave-manager | workspace-autosave | `autosave-manager.js` | 输入时草稿快照、逐行防抖计时器、立即保存与取消 | `create(deps): saveSoon/saveNow/cancel` | `test_autosave_manager.js` | E264 | 是 |

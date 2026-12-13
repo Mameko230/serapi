@@ -11,7 +11,7 @@
 
 | 编号 | P0 不变量 | 离线守卫 | 运行时/真机 | 状态 |
 |---|---|---|---|---|
-| P0-01 | 不写错行：写回只能落到当前选中段的 rowId | `tests/test_direct_write.js`；`electron/tests/workspace-contract.js` 的 direct row PUT 断言 | SMOKE E65、E68；写后服务器回读 rowId | 🧪 |
+| P0-01 | 不写错行：写回只能落到当前选中段的 rowId；TM/TB 命中不得跨行串用 | `tests/test_direct_write.js`；`tests/test_hits_manager.js`；`tests/test_filter_runtime.js`；`electron/tests/workspace-contract.js` 的 direct row PUT 与 hits 生命周期断言 | SMOKE E65、E68、E268；写后服务器回读 rowId，乱序命中按行隔离 | 🧪 |
 | P0-02 | 不假保存：服务器未确认就不能显示成功 | `tests/test_direct_write.js`；`tests/test_row_statuses_api.js`；workspace contract 状态只读刷新断言 + 慢网确认 pending | 写后重新读取目标行内容；失败保留草稿 | 🧪 |
 | P0-03 | 不丢译文：切段/滚动/刷新/重启后已保存内容仍在 | `tests/test_save_flow.py`；`tests/test_segment_sync.py`；`tests/test_row_switch_orchestrator.js`；SMOKE E55/E65 | 真实长文档保存后刷新/切文档回读；E267 切行竞态 | 🧪 |
 | P0-04 | 确认不错行：写回和确认使用同一 rowId | `tests/test_row_actions.py`；`electron/tests/workspace-contract.js`；row_ops 接受并校验显式 rowId | SMOKE E68/E87；确认后服务器状态回读 | 🧪 |

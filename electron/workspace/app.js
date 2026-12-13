@@ -38,7 +38,7 @@ let hitDetailSignature = "";
 let hitDetailExpanded = (() => {
   try { return localStorage.getItem(HIT_DETAIL_EXPANDED_KEY) !== "0"; } catch (_) { return true; }
 })();
-const hitsGate = window.SerapiAsyncCore.createGate();
+const hitsManager = window.SerapiHitsManager.create();
 const hitsCache = new Map();
 const hitsRefreshTimers = new Map();
 const HITS_CACHE_LIMIT = 24;
@@ -881,7 +881,7 @@ function patchSegmentListRow(seg) {
 }
 function scheduleRemoteHitsInvalidation() {
   hitsEpoch += 1;
-  hitsGate.cancel("hits");
+  hitsManager.invalidate();
   hitsCache.clear();
   hitsBridgeDirty = true;
   clearTimeout(remoteHitsInvalidateTimer);
@@ -4778,7 +4778,7 @@ function refreshHitsAfterAction(seg, reason, delay) {
 
 function afterTermMutation() {
   hitsEpoch += 1;
-  hitsGate.cancel("hits");
+  hitsManager.invalidate();
   hitsLoadingKey = "";
   hitsCache.clear();
   hitsBridgeDirty = true;
@@ -4847,7 +4847,7 @@ async function loadHitsForSegment(seg, index, options) {
   const cached = hitsCache.get(cacheKey);
   const preserveSelectedKey = state.selectedHitKey;
   if (cached && !force && Date.now() - cached.at < HITS_CACHE_TTL_MS && !background) {
-    hits = cached.hits;
+    hitsManager.begin(seg); hits = cached.hits;
     hitsLoading = false;
     hitsError = "";
     if (hitsLoadingKey === cacheKey) hitsLoadingKey = "";
@@ -4863,7 +4863,7 @@ async function loadHitsForSegment(seg, index, options) {
     return;
   }
   if (hitsLoadingKey === cacheKey) return;
-  const generation = hitsGate.begin("hits");
+  const request = hitsManager.begin(seg);
   hitsLoadingKey = cacheKey;
   if (!background) {
     hitsError = "";
@@ -4906,8 +4906,9 @@ async function loadHitsForSegment(seg, index, options) {
       }
       for (let attempt = 0; attempt < 24; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, attempt < 3 ? 80 : 180));
-        const polled = await promiseWithTimeout(host.invokeEngineApi("tmHitsPoll", []), 1500, "tmHitsPoll-timeout");
-        if (!polled || !polled.ok || !polled.value) continue;
+        if (!hitsManager.isCurrent(request)) return;
+        const polled = await promiseWithTimeout(host.invokeEngineApi("tmHitsPoll", [seg.no, seg.key]), 1500, "tmHitsPoll-timeout");
+        if (!polled || !polled.ok || !polled.value || !hitsManager.matches(request, polled.value)) continue;
         const candidate = polled.value;
         const status = typeof candidate === "string" ? (() => { try { return JSON.parse(candidate).status; } catch (_) { return ""; } })() : candidate.status;
         if (status === "done") { raw = candidate; break; }
@@ -4922,8 +4923,7 @@ async function loadHitsForSegment(seg, index, options) {
     if (!normalized || !normalized.ok || !normalized.result || !normalized.result.ok) {
       throw new Error("记忆与术语格式无效");
     }
-    if (!hitsGate.isCurrent("hits", generation)
-        || segments[index] !== seg || state.current !== index) return;
+    if (!hitsManager.isCurrent(request) || segments[index] !== seg || state.current !== index) return;
     const nextHits = normalized.result.hits || [];
     const arHit = buildAutoreplaceHit(seg, nextHits);
     if (arHit) nextHits.unshift(arHit);
@@ -4947,16 +4947,15 @@ async function loadHitsForSegment(seg, index, options) {
       scheduleLiveQaLint(seg, 0);
     }
   } catch (err) {
-    const entry = hitsCache.get(cacheKey);
-    if (entry) entry.refreshing = false;
+    if (!hitsManager.isCurrent(request)) return;
+    const entry = hitsCache.get(cacheKey); if (entry) entry.refreshing = false;
     hitsError = String(err && err.message || err || "记忆与术语读取失败").slice(0, 160);
     hitsLoading = false;
     if (!background && segments[index] === seg && state.current === index) renderHits();
   } finally {
     if (PERF_ON) perfAdd("hitsTotal", performance.now() - __hitsT0, { background: background ? 1 : 0 });
-    if (hitsLoadingKey === cacheKey) hitsLoadingKey = "";
-    if (hitsGate.isCurrent("hits", generation)) {
-      hitsLoading = false;
+    if (hitsManager.isCurrent(request)) {
+      if (hitsLoadingKey === cacheKey) hitsLoadingKey = ""; hitsLoading = false;
       if (!background && segments[index] === seg && state.current === index) renderHits();
     }
   }
