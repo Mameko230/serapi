@@ -15,6 +15,7 @@
 | 换行 Tag 不丢/不多 | `tests/test_newline_runs.js`；`tests/test_newline_tags.py`；`tests/test_newline_write_attrs.js` | E56/E72/E82 |
 | 权限/只读/WritePolicy | `tests/test_write_policy.py`；`tests/test_save_flow.py` | 待真机 |
 | 隐私脱敏 | `tests/test_api_fixtures.py`；`tests/test_process_guards.py` | 提交前人工 |
+| 切行草稿按输入时快照保存，旧 timer 不读取新行 DOM | `tests/test_autosave_manager.js`；`tests/test_document_switch.js`；workspace-contract | E264 |
 
 ## P1（核心工作区）
 

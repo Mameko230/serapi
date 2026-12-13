@@ -84,6 +84,17 @@
       "p0": true
     },
     {
+      "module": "autosave-manager",
+      "owner": "workspace-autosave",
+      "files": ["electron/workspace/autosave-manager.js"],
+      "public": ["create(deps): saveSoon/saveNow/cancel"],
+      "state": "input-time draft snapshots and per-row debounce timer lifecycle",
+      "deps": [],
+      "tests": ["tests/test_autosave_manager.js"],
+      "smoke": ["E264"],
+      "p0": true
+    },
+    {
       "module": "update",
       "owner": "workspace-update",
       "files": ["electron/workspace/update-center.js"],
