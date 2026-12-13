@@ -1,6 +1,6 @@
 # ADR-0010: Tag 原生实例身份、单一写回计划与显示投影
 
-- Status: proposed
+- Status: accepted
 - Owner: maintainer
 - Date: 2026-12-14
 - Supersedes: none（补充 ADR-0001）
