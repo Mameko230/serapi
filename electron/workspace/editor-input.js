@@ -18,7 +18,6 @@
     const scheduleTermHighlights = deps.scheduleTermHighlights;
     const saveDraftSoon = deps.saveDraftSoon;
     const scheduleLiveQaLint = deps.scheduleLiveQaLint;
-    const scheduleHitsRefresh = deps.scheduleHitsRefresh;
     const clearQaFocus = deps.clearQaFocus;
     const deletePendingRowStatus = deps.deletePendingRowStatus;
     const clearConfirmWatchdog = deps.clearConfirmWatchdog;
@@ -51,7 +50,6 @@
       scheduleTermHighlights({ targetOnly: true, root: el, side: "tgt" });
       saveDraftSoon(seg);
       scheduleLiveQaLint(seg, 320);
-      scheduleHitsRefresh(seg, "edit", 700);
       if (perfOn) perfAdd("input", performance.now() - t0,
         { lines: targetRows.length, composing: false });
     }

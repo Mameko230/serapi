@@ -4,9 +4,9 @@
 > 这是事实快照，不是路线图；最近变更见 `docs/UNRELEASED.md`。
 
 - 更新时间：2026-12-13
-- 分支：`feat/document-fallback`（以 `git log -1` 为准；发布准备分支 `release/2.3.2`）
-- 最近主线：`fca1b5d`；#122 合入 hits-manager 薄接口与 G2
-- 当前目标：按 ADR-0009 顺序逐模块 PR；本分支实现 document-switch 的 G5 fallback rows 复用，后续 G6/G7 与 document-session 仍分开处理
+- 分支：`feat/target-edit-trigger-matrix`（以 `git log -1` 为准；发布准备分支 `release/2.3.2`）
+- 最近主线：`53563fb`；#124 合入 document-switch 的 G5 fallback rows 复用
+- 当前目标：按 ADR-0009 顺序逐模块 PR；本分支实现 target-editor 的 G6 输入触发矩阵，后续 G7 与 document-session 仍分开处理
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
 
 ## 验证状态
@@ -19,7 +19,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 
 ## 当前架构事实
 
-- workspace 模块图：`electron/workspace/module-graph.json`（69 scripts）；`app.js` 7,852 行组合根预算；bridge 38/38 ESM 源 + 预构建 bundle。
+- workspace 模块图：`electron/workspace/module-graph.json`（69 scripts）；`app.js` 7,851 行组合根预算；bridge 38/38 ESM 源 + 预构建 bundle。
 - 已抽 workspace 模块：autosave-manager/confirm-coordinator/status-authority/row-switch-orchestrator/hits-manager/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input/editor-actions/onboarding-tour/update-center/assets/settings/font/window-background/jump-dialog/home-view/concordance/punctuation/task-picker/target-caret/target-edit/document-switch/workspace-splitter/engine-events/ui-config/preferences/filter-native/hit-menu/filter-run/segment-detail/status-sync/page-meta/virtual-block 等；完整脚本与依赖顺序见 `electron/workspace/module-graph.json`，模块职责见 `docs/MODULE_GOVERNANCE.md`。
 - 模块治理：`docs/MODULE_GOVERNANCE.md` 定义 owner/公开面/状态所有权；`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记 14 个高风险模块；`tests/test_module_contract.py` 守卫 owner/测试/冒烟/依赖，`tests/test_architecture_limits.py` 锁定 app.js 7,996 行。
 - 状态：`state`、`segments`、`hits`、hits loading/error/epoch、`qaIssues`、filter 状态由 store 接管；异步 QA/detail/context 使用 generation gate，hits 使用 rowId 关联的请求 token。
@@ -40,6 +40,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 - #120：合入 status-authority 薄接口与 G4 pending 投影闸门。
 - #121：合入 row-switch-orchestrator 薄接口与 G3 切行详情会话。
 - #122：合入 hits-manager 薄接口与 G2 命中行关联。
+- #124：合入 document-switch 的 G5 fallback rows 复用。
 - 2.3.2（prerelease）：右栏可读性、跨节点术语高亮、TM/TB loading 稳定性；P0 真机矩阵仍待复测。
 - 2.3.1：TDZ 修复、工作区自动打开提速。
 - #69：TM 同文件跳转先加载虚拟 block。
@@ -51,7 +52,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 
 ## 已知未完成
 
-- Phase A 只读审计已完成；G1 草稿快照、G8 只读 watchdog、G4 pending 投影闸门、G3 切行详情会话、G2 命中行关联与 G5 文档 fallback rows 复用已实现并有离线守卫，E250/E264/E265/E266/E267/E268/E269 待真机；G6/G7 与 ADR-0009 其余目标行为仍待各自模块 PR，不得写成当前实现。
+- Phase A 只读审计已完成；G1 草稿快照、G8 只读 watchdog、G4 pending 投影闸门、G3 切行详情会话、G2 命中行关联、G5 文档 fallback rows 复用与 G6 target 输入触发矩阵已实现并有离线守卫，E250/E264/E265/E266/E267/E268/E269/E270 待真机；G7 与 ADR-0009 其余目标行为仍待各自模块 PR，不得写成当前实现。
 - #65/#66/#68：修复已合入并 dev 验证，待安装包正式复测。
 - #74：自动跳转 dev 真机通过，待安装包复测 E253。
 - #67：术语添加 HTTP 500 未能复现；诊断已合入，等待具体术语库/日志。

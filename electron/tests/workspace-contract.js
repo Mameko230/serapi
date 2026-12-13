@@ -910,8 +910,9 @@ assert.ok(sidecar.includes('"modifiedBy"') && sidecar.includes('"modifiedTime"')
   && sidecar.includes('"creator"') && sidecar.includes('"created"')
   && app.includes('detailHistoryHtml') && app.includes('detail-created')
   && app.includes('invalidate || force || !background')
-  && editorInput.includes('scheduleHitsRefresh(seg, "edit", 700)'),
-  'TB/TM detail history is normalized and hit cache is revalidated on edit/selection');
+  && !editorInput.includes('scheduleHitsRefresh')
+  && app.includes('scheduleHitsRefresh(seg, "switch", 150)'),
+  'TB/TM detail history is normalized; target edits stay local while selection revalidates hits');
 assert.ok(html.includes('id="switchDocBtn"') && html.includes('id="switchDocOverlay"')
   && app.includes('function performSwitchDocument') && documentSwitch.includes('SWITCH_DOC_CHOICE_KEY')
   && homeView.includes('homeConfig = config || {}')

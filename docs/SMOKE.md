@@ -541,3 +541,10 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 3. 确认打开的是目标文档、段数与行身份正确；不可用或切换序列过期时仍走原失败/取消路径，不得把空数组当成有效文档。
 4. 有本地草稿时先分别覆盖“保存草稿并退出”和“强制退出”；fallback 只复用读取结果，不得新增服务端写回、确认或状态修改。
 5. 守卫：`node tests/test_document_switch.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段数、请求次序和结果。
+
+## E270 target 输入触发矩阵（2026-12-13，待真机）
+
+1. 在脱敏测试段已有 TM/TB hits 时连续编辑 target，并在 Engine 页面观察请求；输入本身不得触发 `tmHitsReq`，不得清除前端 hits cache 或 Engine raw hits cache。
+2. 输入停顿后，target-only 术语高亮、草稿快照、live QA、字数/行数限制和标点视图仍按原路径更新；dirty 与 localEditSeq 正常推进，locked/IME 组合输入不改模型。
+3. 不新增服务端请求时，AR 继续根据当前 source 和已有 hits 本地生成；切行与显式强制刷新仍会重新校验 hits，不得被本项一并禁用。
+4. 守卫：`node tests/test_editor_input.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、请求次数和结果，不记录正文、真实 URL 或项目数据。

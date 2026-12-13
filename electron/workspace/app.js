@@ -3833,7 +3833,6 @@ const editorInput = window.SerapiEditorInput.create({
   scheduleTermHighlights,
   saveDraftSoon,
   scheduleLiveQaLint,
-  scheduleHitsRefresh,
   clearQaFocus: () => { qaFocus = null; clearQaFocusHighlight(); },
   deletePendingRowStatus: (key) => statusAuthority.clear(key),
   clearConfirmWatchdog,
