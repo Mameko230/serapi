@@ -1,8 +1,8 @@
 # Serapi Electron host
 
 This is the shipping Serapi mainline: Electron host + `bridge/` page bridge +
-Python sidecar + local workspace UI. The PyQt 1.x app is archived under
-`archive/1.x-pyqt` and is no longer the shipping app.
+Python sidecar + local workspace UI. The PyQt 1.x app is retired and is no
+longer the shipping app.
 
 Start with the repository entry map: [`docs/README.md`](../docs/README.md).
 
