@@ -10,6 +10,7 @@
 - autosave-manager 草稿快照与逐行 timer 生命周期已实现，E264 待真机验证。
 - confirm-coordinator 只读 watchdog 已实现，禁止后台自动二次确认；E250/E265 待真机验证。
 - status-authority 统一状态来源分类与 pending 投影闸门，防止旧后台响应覆盖 save/confirm；E266 待真机验证。
+- row-switch-orchestrator 统一切行选择会话与请求代际，A→B→A 重新读取且旧响应不污染行详情或缓存；E267 待真机验证。
 
 ## 条目
 
@@ -21,6 +22,7 @@
 | 待发版 | fix | 切行草稿使用输入时快照，旧 timer 不读取新行 DOM | #118 / b3b6765 | lead | E264 待真机 |
 | 待发版 | fix | 确认 watchdog 改为只读验证，禁止后台自动二次确认 | #119 | lead | E250/E265 待真机 |
 | 待发版 | fix | 统一状态来源与 pending 投影闸门，旧后台响应不覆盖 save/confirm | #120 | lead | E266 待真机 |
+| 待发版 | fix | A→B→A 重新读取详情，旧选择/请求不覆盖行或缓存 | #121 | lead | E267 待真机 |
 
 ## 详细记录
 
@@ -53,3 +55,10 @@
 - 读取开始后新建的 pending 也不会被旧 `rowStatuses`、`listRows`、整文档快照、单行缓存刷新、后台事件或筛选状态覆盖，不再按状态 rank 放行；过期后恢复观察语义。
 - 保存期间同样建立 pending，成功后清除并保持“保存不等于确认”；确认受理后保留 pending 等明确回执。未实现完整 confirm single-flight、跳行事务或 hits/document-switch 改造。
 - 守卫：`tests/test_status_authority.js`、`tests/test_filter_runtime.js`、`tests/test_confirm_coordinator.js`、`electron/tests/workspace-contract.js`；E266 待真机。
+
+### fix: A→B→A 切行详情会话（#121，已实现，待真机验证）
+
+- 新增 `row-switch-orchestrator`，统一拥有 selection token、request token、同显式切行重建和切文档失效；`segment-detail` 改经该窄接口。
+- 详情请求开始只标记 loading，成功且通过 selection/request/当前行校验后才标记 loaded 并写入缓存；A→B→A 会重新读取，旧 A/B 响应不得覆盖新 A。
+- 本地编辑保护、hits 触发和 prefetch 逻辑保持原样；未实现完整 hits-manager、document-session、confirm single-flight 或跳行事务。
+- 守卫：`tests/test_row_switch_orchestrator.js`、`tests/test_segment_detail.js`、`tests/test_filter_runtime.js`、`electron/tests/workspace-contract.js`；E267 待真机。

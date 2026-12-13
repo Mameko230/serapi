@@ -233,7 +233,7 @@ npm test
 ## 结构与拆分原则
 
 - Electron 主进程只做窗口、IPC 和浏览器视图管理；页面逻辑放 `electron/workspace/`。
-- workspace 新逻辑按 owner module 归属；`electron/workspace/app.js` 只做组合根与 wiring，不承载新业务规则。
+- workspace 新逻辑按 owner module 归属；切行会话与请求代际由 `row-switch-orchestrator.js` 负责，`electron/workspace/app.js` 只做组合根与 wiring，不承载新业务规则。
 - `bridge.js` 只做页面门面；新 REST/状态/领域逻辑放 `bridge/*_api.js` / `bridge/*_model.js`。
 - 新功能必须补独立测试；全量 `tests/run_all.py --full` 通过。
 - 不允许提高 `tests/test_architecture_limits.py` 的行数上限；只能在拆分后下调。

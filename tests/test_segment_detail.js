@@ -11,13 +11,17 @@ context.window.serapiHost = {
   sidecar: { call: async () => null },
 };
 vm.createContext(context);
-vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'segment-detail.js'), 'utf8'), context);
+for (const name of ['row-switch-orchestrator.js', 'segment-detail.js']) {
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', name), 'utf8'), context);
+}
 
 const seg = { no: 1, key: 'k1', _virtual: false, _detailLoaded: false, _detailLoading: false };
 const segments = [seg];
 const state = { current: 0 };
 const calls = [];
 const noop = () => {};
+const rowSwitch = context.window.SerapiRowSwitchOrchestrator.create();
+rowSwitch.begin(seg);
 const api = context.window.SerapiSegmentDetail.create({
   document: { querySelector: () => null }, window: context.window,
   ctx: {
@@ -27,7 +31,7 @@ const api = context.window.SerapiSegmentDetail.create({
     get qaIssues() { return []; }, set qaIssues(v) {},
     get hits() { return []; }, set hits(v) {},
   },
-  detailGate: { begin: () => 1, isCurrent: () => true },
+  rowSwitch,
   segmentDetailCache: new Map(), segmentDetailInFlight: new Map(),
   SEGMENT_DETAIL_CACHE_TTL_MS: 15000, PERF_ON: false, perfAdd: noop,
   loadVirtualBlock: async () => {}, renderEditor: () => calls.push('render'),

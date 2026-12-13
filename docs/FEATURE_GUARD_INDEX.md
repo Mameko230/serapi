@@ -18,6 +18,7 @@
 | 切行草稿按输入时快照保存，旧 timer 不读取新行 DOM | `tests/test_autosave_manager.js`；`tests/test_document_switch.js`；workspace-contract | E264 |
 | 确认 watchdog 只读验证，未收敛可见且不自动二次确认；新编辑使旧验证失效 | `tests/test_confirm_coordinator.js`；`tests/test_status_watchdog.js`；workspace-contract | E250/E265 |
 | save/confirm pending 不被读取期间到达的非权威高低 rank 状态覆盖，过期恢复观察 | `tests/test_status_authority.js`；`tests/test_filter_runtime.js`；workspace-contract | E266 |
+| A→B→A 必须重新读取；旧选择/请求不得完成行详情或污染缓存，切文档全部失效 | `tests/test_row_switch_orchestrator.js`；`tests/test_segment_detail.js`；`tests/test_filter_runtime.js`；workspace-contract | E267 |
 
 ## P1（核心工作区）
 
