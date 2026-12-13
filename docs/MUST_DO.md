@@ -103,7 +103,7 @@
 ## 8. 项目流程约束（来自 AGENTS.md，必须遵守）
 
 - [ ] 每次提交前跑全量离线测试 `tests/run_all.py --full`。 
-- [ ] 全部 Electron contracts 全 PASS（当前 10 个，以 `electron/package.json` 的 `test` 为准）：
+- [ ] 全部 Electron contracts 全 PASS（当前 11 个，以 `electron/package.json` 的 `test` 为准）：
   - host
   - platform
   - sidecar
@@ -134,7 +134,7 @@
 7. 语词检索高亮/Tag/作者/双栏布局。
 8. 原文/译文双选区 + Ctrl+E。
 9. 背景透明度和升级持久化。
-10. 全量离线测试 + 全部 Electron contracts（当前 10 个）。
+10. 全量离线测试 + 全部 Electron contracts（当前 11 个）。
 
 ---
 

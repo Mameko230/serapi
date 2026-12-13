@@ -165,7 +165,7 @@
 | 15 | 先评估再改代码 | AGENT_CHECKLIST §12.1 | ✅ | 已成文 |
 | 16 | 先看设计预览再实现 | AGENT_CHECKLIST §12.1 | ✅ | 已成文 |
 | 17 | 不明确指令不 commit/push/发版 | MUST_DO、AGENTS | ✅ | 已遵守 |
-| 18 | 提交前全量测试 + contracts | AGENTS、TESTING、AGENT_CHECKLIST | ✅ | 文档已统一为当前 10 个；2.2.1 已跑 62/62、10/10 |
+| 18 | 提交前全量测试 + contracts | AGENTS、TESTING、AGENT_CHECKLIST | ✅ | 文档已统一为当前 11 个；2.2.1 已跑 62/62、10/10 |
 | 19 | 真机/干净安装 | RELEASE_CHECKLIST、SMOKE | ✅/⚠️ | 2.2.1 仍列 E164、E166–E168 待真机；符合 patch 明列缺口，但不是“全绿” |
 | 20 | Release notes 不乱码、不丢 checksum | RELEASE_CHECKLIST §5、UPDATE_POLICY §2 | ✅ | 已补 UTF-8 / force tag hash 同步规则 |
 | 21 | 隐私脱敏 | P0-08、AGENTS | ✅ | 明确红线 |
@@ -223,7 +223,7 @@
 
 - `AGENT_CHECKLIST.md` 已明确当前 Electron 主线与文档入口；
 - `AGENT_CHECKLIST.md` Windows Prerelease 已改为 Setup-only 正式 Release；
-- `MUST_DO.md` / `AGENT_CHECKLIST.md` contracts 已统一为当前 10 个；
+- `MUST_DO.md` / `AGENT_CHECKLIST.md` contracts 已统一为当前 11 个；
 - `RELEASE_CHECKLIST.md` N1–N15 已统一为 N1–N24；
 - `桌面端UI规范.md` 顶部已加适用范围指针：PyQt6 基线，Electron Tag 以 `UI_TAG_SPEC.md` 为准。
 

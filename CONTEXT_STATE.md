@@ -3,11 +3,11 @@
 > 换 agent / 压缩上下文时先读这里，再看 `ARCHITECTURE.md`、`AGENTS.md` 和 `docs/README.md`。
 > 这是事实快照，不是路线图；最近变更见 `docs/UNRELEASED.md`。
 
-- 更新时间：2026-12-08
+- 更新时间：2026-12-13
 - 分支：`main`（以 `git log -1` 为准；发布准备分支 `release/2.3.2`）
-- 最近主线：2.3.2 prerelease 准备，合入 TDZ/自动跳转/稳定高亮等修复；当前正在补仓库文档入口与治理字段
-- 当前目标：按模块推进功能；先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
-- 文档入口：`docs/README.md`
+- 最近主线：`e1d7d3e`；#112 退役旧入口文档，#113 纳入行会话模块化共识 ADR，#114 修复 i18n 门禁
+- 当前目标：ADR-0009 方向已获仓库主接受；先完成 Phase A 只读审计，再按 autosave → confirm → status-authority 等顺序逐模块 PR；#115 为 ADR 状态收尾，待仓库主合入
+- 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
 
 ## 验证状态
 
@@ -29,6 +29,9 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 
 ## 最近合入
 
+- #112：退役旧入口文档并清理现行引用。
+- #113：新增 ADR-0009 行会话模块化共识（proposed；接受状态收尾见 #115）。
+- #114：修复 i18n loader 测试的多行 node eval 兼容性。
 - 2.3.2（prerelease）：右栏可读性、跨节点术语高亮、TM/TB loading 稳定性；P0 真机矩阵仍待复测。
 - 2.3.1：TDZ 修复、工作区自动打开提速。
 - #69：TM 同文件跳转先加载虚拟 block。
@@ -40,11 +43,11 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 
 ## 已知未完成
 
+- Phase A 只读审计尚待完成；不得把 ADR-0009 的目标行为写成当前实现。
 - #65/#66/#68：修复已合入并 dev 验证，待安装包正式复测。
 - #74：自动跳转 dev 真机通过，待安装包复测 E253。
 - #67：术语添加 HTTP 500 未能复现；诊断已合入，等待具体术语库/日志。
 - Release channel 已改为 `docs/release-evidence.json` 驱动；P0 未真机复测只能 prerelease（ADR-0007）。
-- 文档入口、数据流向字段、验证矩阵、P0 latest 门槛正在补；release workflow 与依赖 pin 另开 PR。
 - 文档账本第一批归档已完成：BUGS/SMOKE_RESULTS/FEATURE_GUARD_INDEX/CHANGELOG/release notes 已迁移，后续按版本滚动。
 - `app.js` 只降不升；新业务逻辑必须进 owner module。
 
@@ -55,7 +58,7 @@ ARCHITECTURE.md
 CONTEXT_STATE.md
 AGENTS.md
 docs/README.md
-docs/adr/0001-0007
+docs/adr/0001-0009
 docs/MODULE_GOVERNANCE.md
 docs/PR_COLLABORATION.md
 scripts/check_arch.py
