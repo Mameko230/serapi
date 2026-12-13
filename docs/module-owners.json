@@ -118,13 +118,14 @@
       "files": [
         "electron/workspace/target-edit.js",
         "electron/workspace/target-caret.js",
-        "electron/workspace/editor-insert.js"
+        "electron/workspace/editor-insert.js",
+        "electron/workspace/editor-input.js"
       ],
       "public": ["create(deps)"],
-      "state": "target caret/line editing and token insertion",
+      "state": "target input normalization, local edit feedback, caret/line editing and token insertion",
       "deps": ["tag-core.js", "store-core.js"],
-      "tests": ["tests/test_target_edit.js", "tests/test_target_caret.js", "tests/test_editor_insert.js"],
-      "smoke": ["E224", "E225"],
+      "tests": ["tests/test_target_edit.js", "tests/test_target_caret.js", "tests/test_editor_insert.js", "tests/test_editor_input.js"],
+      "smoke": ["E224", "E225", "E270"],
       "p0": true
     },
     {

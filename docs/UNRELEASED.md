@@ -13,6 +13,7 @@
 - row-switch-orchestrator 统一切行选择会话与请求代际，A→B→A 重新读取且旧响应不污染行详情或缓存；E267 待真机验证。
 - hits-manager 与 Bridge 按显式 rowId 隔离 TM/TB 请求和结果，旧 error/finally 不污染新请求；E268 待真机验证。
 - document-switch fallback 成功后复用同一次明确 rows，避免额外 `listRows` 与空 preloaded 竞态；E269 待真机验证。
+- target 输入不再默认失效并重新请求 TM/TB hits，本地高亮、草稿、live QA 与编辑代际保持独立；E270 待真机验证。
 
 ## 条目
 
@@ -27,6 +28,7 @@
 | 待发版 | fix | A→B→A 重新读取详情，旧选择/请求不覆盖行或缓存 | #121 | lead | E267 待真机 |
 | 待发版 | fix | TM/TB 按显式 rowId 分槽，旧请求不污染新状态 | #122 | lead | E268 待真机 |
 | 待发版 | fix | 文档 fallback 复用明确 rows，避免空 preloaded 与重复读取 | #124 | lead | E269 待真机 |
+| 待发版 | fix | target 输入不默认刷新 TM/TB，保留本地高亮、草稿与 QA | #126 | lead | E270 待真机 |
 
 ## 详细记录
 
@@ -80,3 +82,10 @@
 - fallback 成功后把这份明确投影传给 `refreshWorkspaceFromEngine(true, preloaded)`，避免额外读取观察到不同文档状态；空 rows、失败和过期切换仍走原路径。
 - 仅实现 G5；G6 target edit 触发矩阵、G7 术语局部失效和完整 document-session 不在本 PR。
 - 守卫：`tests/test_document_switch.js`、`electron/tests/workspace-contract.js`；E269 待真机。
+
+### fix: target 输入触发矩阵（#126，已实现，待真机验证）
+
+- `editor-input.js` 纳入现有 `target-editor` owner；删除每次有效 target 输入后的 `scheduleHitsRefresh` 依赖、调用与组合根 wiring，不再默认失效并重新请求服务端 TM/TB。
+- dirty/localEditSeq、target-only 术语高亮、草稿快照、live QA、限制/标点和确认失效保持原路径；locked/IME 输入仍不触碰模型。
+- AR 继续根据当前 source 与已有 hits 本地生成，不新增 AR 状态或服务端刷新；切行和显式刷新保持原语义。G7 术语局部失效不在本 PR。
+- 守卫：`tests/test_editor_input.js`、`electron/tests/workspace-contract.js`；E270 待真机。

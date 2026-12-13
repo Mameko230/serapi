@@ -18,7 +18,7 @@ workspace-row-switch 切行选择会话、请求代际与失效
 workspace-hits-manager TM/TB 行关联、请求 token 与失效
 workspace-document 文档打开/切换、fallback rows 与草稿选择
 workspace-tag      canonical Tag 身份与 token 转换
-workspace-editor   target 光标、行编辑、插入
+workspace-editor   target 输入、本地编辑反馈、光标、行编辑、插入
 workspace-autosave 草稿快照、逐行防抖计时器、立即保存与取消
 workspace-confirm  确认 watchdog 生命周期与只读验证
 workspace-update   更新检查、弹层、下载进度
@@ -40,7 +40,7 @@ bridge             bridge registry 与页面读/写契约
 | hits-manager | workspace-hits-manager | `hits-manager.js` | TM/TB 行关联、请求 token 与失效 | `create(): begin/isCurrent/matches/invalidate` | `test_hits_manager.js`, `test_filter_runtime.js` | E268 | 是 |
 | document-switch | workspace-document | `document-switch.js` | 文档打开/切换、fallback rows 与未保存草稿选择 | `create(deps)` | `test_document_switch.js` | E269 | 是 |
 | tag | workspace-tag | `tag-core.js` | canonical Tag 身份、token 转换 | canonical helpers | `test_tag_core.js`, `test_tag_identity.js` | E218/E223 | 是 |
-| target-editor | workspace-editor | `target-edit.js`, `target-caret.js`, `editor-insert.js` | target 光标/行编辑/token 插入 | `create(deps)` | `test_target_edit.js`, `test_target_caret.js`, `test_editor_insert.js` | E224/E225 | 是 |
+| target-editor | workspace-editor | `target-edit.js`, `target-caret.js`, `editor-insert.js`, `editor-input.js` | target 输入规范化、本地编辑反馈、光标/行编辑/token 插入 | `create(deps)` | `test_target_edit.js`, `test_target_caret.js`, `test_editor_insert.js`, `test_editor_input.js` | E224/E225/E270 | 是 |
 | autosave-manager | workspace-autosave | `autosave-manager.js` | 输入时草稿快照、逐行防抖计时器、立即保存与取消 | `create(deps): saveSoon/saveNow/cancel` | `test_autosave_manager.js` | E264 | 是 |
 | confirm-coordinator | workspace-confirm | `confirm-coordinator.js` | 确认 watchdog timer 生命周期、只读状态/文本验证 | `create(deps): arm/clear/watchdogDecision` | `test_confirm_coordinator.js`, `test_status_watchdog.js` | E250/E265 | 是 |
 | update | workspace-update | `update-center.js` | 更新检查/弹层/下载进度 | `create(deps)` | `test_update_center.js`, `test_update_overlay.js` | E246 | 否 |
