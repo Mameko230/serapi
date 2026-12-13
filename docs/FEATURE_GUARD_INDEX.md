@@ -23,6 +23,8 @@
 | 文档 fallback 成功必须复用明确 rows，refresh 不得再读一次或收到空 preloaded | `tests/test_document_switch.js`；workspace-contract | E269 |
 | target 输入保留 dirty/localEditSeq、target-only 高亮、草稿与 live QA，但不默认刷新服务端 TM/TB | `tests/test_editor_input.js`；workspace-contract | E270 |
 | 术语新增/编辑/快速新增/删除只失效当前行，双 cache 按序失效且不重建工作区 | `tests/test_hits_manager.js`；`tests/test_term_editor.js`；`tests/test_filter_runtime.js`；workspace-contract | E271 |
+| 重复同形 Tag 绑定唯一 source occurrence，写回逐序核对 output/NumID 与完整属性，歧义失败保留草稿 | `tests/test_tag_core.js`；`tests/test_tag_identity.js`；`tests/test_newline_write_attrs.js` | E272 |
+| 样式规则只更新局部 pill 且保持 registry/nativeRef；换行结构仍走既有行投影 | `tests/test_tag_rules_editor.js`；`tests/test_tag_projection.js` | E273 |
 
 ## P1（核心工作区）
 

@@ -49,6 +49,8 @@ workspace 负责形成唯一写回计划；bridge 消费计划，不再二次决
 
 readback 至少验证 Tag 数量与顺序、source occurrence、output/NumID、完整原生属性及成对开闭关系；纯文本与既有状态规则保持原语义。
 
+真机确认 memoQ 行 API 的 `attributes` 是数组，ProseMirror 是同属性的 name-keyed object；两者只能在 bridge 视图边界转换，禁止把数组下标写入 PM 属性名。行 API 响应还可能省略 output/NumID：view 路径在服务器响应后合并 PM 的原生编号再严格验真；direct 路径只允许忽略响应中缺失的编号字段，顺序、已返回编号、canonical identity 与完整原生属性仍逐项严格比较，不回退排序语义 key。
+
 ### 4. 显示规则是独立 projection
 
 ```text

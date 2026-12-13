@@ -382,7 +382,7 @@
         </select>
         <input id="rulePattern" type="text" placeholder="Tag 模式，如 mq:rxt 或 ${*}" autocomplete="off">
         <input id="ruleClose" type="text" placeholder="关闭模式（可选）" autocomplete="off">
-        <input id="ruleColor" type="color" value="#e11d48" title="标色">
+        <input id="ruleColorValue" type="color" value="#e11d48" title="标色" aria-label="Tag 标色颜色">
         <label class="rule-wild"><input id="ruleWildcard" type="checkbox">自动加 *</label>
         <button class="primary-btn" id="ruleAdd">添加规则</button>
       </div>
@@ -865,6 +865,7 @@
 <script src="window-background.js"></script>
 <script src="jump-dialog.js"></script>
 <script src="settings-actions.js"></script>
+<script src="tag-projection.js"></script>
 <script src="tag-rules-editor.js"></script>
 <script src="similar-overlay.js"></script>
 <script src="overlay-bindings.js"></script>

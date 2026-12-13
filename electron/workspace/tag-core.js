@@ -110,6 +110,28 @@
     next.canonicalKey = "tag:" + JSON.stringify([
       name, semanticType, display, attributes.map((item) => [item.name, item.value]),
     ]);
+    const priorRef = token.nativeRef && typeof token.nativeRef === "object" ? token.nativeRef : null;
+    // Row-cache symbols carry raw.type=2, while the ProseMirror detail carries
+    // the same native identity under attrs (including output/NumID). Both are
+    // source evidence; a nativeRef is never synthesized without one of them.
+    const symbol = priorRef && priorRef.symbol && typeof priorRef.symbol === "object"
+      ? priorRef.symbol : (Number(raw.type) === 2 ? raw
+        : (output !== undefined || attrs.NumID !== undefined ? {
+          type: 2, name, tagType: inline, inlineTagType: inline,
+          display: { text: display, isSpecial: !!attrs.isSpecial },
+          attributes: attrs.attributes, output, NumID: attrs.NumID,
+        } : null));
+    if (symbol) {
+      const nativeSymbol = Object.assign({}, symbol, {
+        output: output === undefined ? symbol.output : output,
+        attributes: sourceAttributes({ raw: symbol }).length
+          ? sourceAttributes({ raw: symbol }) : attributes,
+      });
+      next.nativeRef = Object.assign({}, priorRef, {
+        symbol: nativeSymbol,
+        output: nativeSymbol.output,
+      });
+    }
     return next;
   }
 
@@ -119,15 +141,141 @@
     ));
   }
 
-  function keys(tokens) {
-    return canonicalize(tokens)
-      .filter((token) => token && token.t === "tag")
-      .filter((token) => !isNewline(token))
-      .map((token) => token.canonicalKey)
-      .sort();
+  function nativeKey(symbol) {
+    const item = symbol && typeof symbol === "object" ? symbol : {};
+    const rawDisplay = item.display && typeof item.display === "object" ? item.display.text : item.display;
+    return JSON.stringify([
+      String(item.name || ""), item.output === undefined || item.output === null ? "" : String(item.output),
+      item.NumID === undefined || item.NumID === null ? "" : String(item.NumID),
+      String(rawDisplay == null ? "" : rawDisplay), Number(item.inlineTagType || item.tagType || 0),
+      canonicalAttributes({ raw: item }).map((attr) => [attr.name, attr.type, attr.value]),
+    ]);
   }
 
-  function symbolKeys(symbols) {
+  function sourceOccurrences(tokens) {
+    const counts = Object.create(null);
+    let ordinal = 0;
+    return canonicalize(tokens).map((token) => {
+      if (!token || token.t !== "tag" || isNewline(token) || !token.nativeRef) return token;
+      const occurrence = counts[token.canonicalKey] || 0;
+      counts[token.canonicalKey] = occurrence + 1;
+      token.nativeRef = Object.assign({}, token.nativeRef, { occurrence, ordinal: ordinal++ });
+      return token;
+    });
+  }
+
+  function legacyAttributeValues(token) {
+    const attributes = canonicalAttributes(token);
+    if (!attributes.length || !attributes.every((item) => /^\d+$/.test(item.name))) return null;
+    return JSON.stringify(attributes.map((item) => [item.type, item.value]).sort());
+  }
+
+  function sourceAttributeValues(source) {
+    return JSON.stringify(canonicalAttributes(source).map((item) => [item.type, item.value]).sort());
+  }
+
+  function sameNativeLocator(source, ref) {
+    const left = source && source.nativeRef && source.nativeRef.symbol;
+    const right = ref && ref.symbol;
+    if (!left || !right || String(source.name || "") !== String(right.name || "")) return false;
+    const ids = ["output", "NumID"];
+    let compared = false;
+    for (const key of ids) {
+      const a = left[key];
+      const b = right[key];
+      if (a === undefined || a === null || String(a) === ""
+          || b === undefined || b === null || String(b) === "") continue;
+      if (String(a) !== String(b)) return false;
+      compared = true;
+    }
+    return compared;
+  }
+
+  // Bind once at the workspace boundary. Repeated visual Tags are resolved by
+  // their complete occurrence group; partial/legacy ambiguous groups fail
+  // explicitly instead of letting each downstream consumer guess again.
+  function bindSourceTags(tokens, sourceTokens) {
+    const sources = sourceOccurrences(sourceTokens).filter((token) => (
+      token && token.t === "tag" && !isNewline(token) && token.nativeRef
+    ));
+    const targets = canonicalize(tokens);
+    const targetCounts = Object.create(null);
+    const sourceCounts = Object.create(null);
+    const targetSeen = Object.create(null);
+    for (const token of targets) {
+      if (token && token.t === "tag" && !isNewline(token)) {
+        targetCounts[token.canonicalKey] = (targetCounts[token.canonicalKey] || 0) + 1;
+      }
+    }
+    for (const token of sources) sourceCounts[token.canonicalKey] = (sourceCounts[token.canonicalKey] || 0) + 1;
+    const used = new Set();
+    return targets.map((original) => {
+      let token = original;
+      if (!token || token.t !== "tag" || isNewline(token)) return token;
+      const semanticOccurrence = targetSeen[token.canonicalKey] || 0;
+      targetSeen[token.canonicalKey] = semanticOccurrence + 1;
+      let candidates = sources.filter((source, index) => !used.has(index) && (
+        source.canonicalKey === token.canonicalKey
+        || (source.name === token.name && source.display === token.display)
+      ));
+      let source = null;
+      let sourceIndex = -1;
+      const ref = token.nativeRef;
+      if (ref) {
+        const key = nativeKey(ref.symbol);
+        const exact = candidates.filter((candidate) => nativeKey(candidate.nativeRef.symbol) === key);
+        if (exact.length === 1) source = exact[0];
+        // ProseMirror detail can identify an occurrence by output/NumID even
+        // when a legacy target's display or attribute names have degraded.
+        // Only a unique native locator is authoritative; never guess by order.
+        if (!source) {
+          const nativeMatches = sources.filter((candidate, index) => (
+            !used.has(index) && sameNativeLocator(candidate, ref)
+          ));
+          if (nativeMatches.length === 1) source = nativeMatches[0];
+        }
+      }
+      if (!source) {
+        // Legacy writes could turn the attribute list into numeric keys and
+        // allocate a fresh output. Recover only when the complete typed value
+        // multiset identifies one source Tag; identical value groups stay
+        // ambiguous. This is runtime compatibility, not a persisted migration.
+        const legacyValues = legacyAttributeValues(token);
+        if (legacyValues !== null) {
+          const legacyMatches = sources.filter((candidate, index) => (
+            !used.has(index) && String(candidate.name || "") === String(token.name || "")
+            && sourceAttributeValues(candidate) === legacyValues
+          ));
+          if (legacyMatches.length === 1) source = legacyMatches[0];
+        }
+      }
+      if (!source && targetCounts[token.canonicalKey] > 0
+          && targetCounts[token.canonicalKey] === sourceCounts[token.canonicalKey]) {
+        const group = sources.filter((candidate) => candidate.canonicalKey === token.canonicalKey);
+        source = group[semanticOccurrence] || null;
+        if (source && used.has(sources.indexOf(source))) source = null;
+      }
+      if (!source && candidates.length === 1) source = candidates[0];
+      if (!source) {
+        token.nativeError = candidates.length
+          ? "Tag 与原文 occurrence 存在歧义，已拒绝写回"
+          : "原文中找不到对应的 Tag occurrence，已拒绝写回";
+        delete token.nativeRef;
+        return token;
+      }
+      sourceIndex = sources.indexOf(source);
+      used.add(sourceIndex);
+      const bound = canonicalToken(Object.assign({}, token, {
+        name: source.name, display: source.display, displayText: source.display,
+        tagType: source.tagType, attrs: source.attrs, raw: source.raw,
+        nativeRef: Object.assign({}, source.nativeRef, { sourceIndex }),
+      }));
+      delete bound.nativeError;
+      return bound;
+    });
+  }
+
+  function symbolTokens(symbols) {
     const tokens = [];
     for (const symbol of (Array.isArray(symbols) ? symbols : [])) {
       if (!symbol || Number(symbol.type) !== 2) continue;
@@ -135,11 +283,7 @@
       const rawDisplay = symbol.display && typeof symbol.display === "object"
         ? symbol.display.text : symbol.display;
       const display = String(rawDisplay == null ? "" : rawDisplay);
-      if (name === "mq:ch" || display === "br") continue;
-      // memoQ returns an unnamed, attribute-less Tag symbol for a line break
-      // created by Enter. It is not a business Tag and must not enter writeback
-      // identity comparison (name/display empty, attributes absent).
-      if (!name && !display) continue;
+      if (name === "mq:ch" || display === "br" || (!name && !display)) continue;
       const selfClosed = Number(symbol.inlineTagType) === 2;
       tokens.push(canonicalToken({
         t: "tag", name, display,
@@ -154,7 +298,51 @@
         raw: symbol,
       }));
     }
-    return tokens.map((token) => token.canonicalKey).sort();
+    return tokens;
+  }
+
+  function verifySymbols(tokens, symbols, options) {
+    const expected = canonicalize(tokens).filter((token) => token && token.t === "tag" && !isNewline(token));
+    const actual = symbolTokens(symbols);
+    if (expected.length !== actual.length) return { ok: false, err: "Tag 数量或顺序不一致" };
+    const occurrences = new Set();
+    for (let i = 0; i < expected.length; i += 1) {
+      const want = expected[i];
+      const got = actual[i];
+      if (want.nativeError || !want.nativeRef) return { ok: false, err: want.nativeError || "Tag 缺少原生引用" };
+      let nativeEqual = nativeKey(want.nativeRef.symbol) === nativeKey(got.nativeRef.symbol);
+      if (!nativeEqual && options && options.allowMissingNativeIds) {
+        // Direct row API responses omit output/NumID on the real memoQ route.
+        // Ignore only fields absent from that response; order, canonical
+        // identity, every supplied ID and complete native attrs remain strict.
+        const wantKey = JSON.parse(nativeKey(want.nativeRef.symbol));
+        const gotKey = JSON.parse(nativeKey(got.nativeRef.symbol));
+        for (const index of [1, 2]) if (gotKey[index] === "") wantKey[index] = "";
+        nativeEqual = JSON.stringify(wantKey) === JSON.stringify(gotKey);
+      }
+      if (want.canonicalKey !== got.canonicalKey || !nativeEqual) {
+        return { ok: false, err: "Tag 编号、属性或 occurrence 与服务端不一致" };
+      }
+      const ref = want.nativeRef;
+      const occurrence = ref.sourceIndex === undefined ? ref.ordinal : ref.sourceIndex;
+      if (occurrence !== undefined) {
+        if (occurrences.has(occurrence)) return { ok: false, err: "同一原文 Tag occurrence 被重复使用" };
+        occurrences.add(occurrence);
+      }
+    }
+    return { ok: true };
+  }
+
+  function keys(tokens) {
+    return canonicalize(tokens)
+      .filter((token) => token && token.t === "tag")
+      .filter((token) => !isNewline(token))
+      .map((token) => token.canonicalKey)
+      .sort();
+  }
+
+  function symbolKeys(symbols) {
+    return symbolTokens(symbols).map((token) => token.canonicalKey).sort();
   }
 
   function signature(token) {
@@ -174,6 +362,11 @@
     canonicalize,
     sourceAttributes,
     sourceType,
+    nativeKey,
+    sourceOccurrences,
+    bindSourceTags,
+    symbolTokens,
+    verifySymbols,
     keys,
     symbolKeys,
     signature,

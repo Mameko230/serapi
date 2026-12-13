@@ -171,7 +171,7 @@ function renderTagRulesEditor() {
     if (el) el.value = formatRuleLines(key);
   }
   renderTagRuleList();
-  const color = document.querySelector("#ruleColor");
+  const color = document.querySelector("#ruleColorValue");
   const kind = document.querySelector("#ruleKind");
   if (color && kind) color.style.display = kind.value === "colorTags" ? "" : "none";
 }
@@ -180,7 +180,7 @@ function addTagRuleFromBuilder() {
   const kind = document.querySelector("#ruleKind");
   const patternInput = document.querySelector("#rulePattern");
   const closeInput = document.querySelector("#ruleClose");
-  const colorInput = document.querySelector("#ruleColor");
+  const colorInput = document.querySelector("#ruleColorValue");
   const wildcard = document.querySelector("#ruleWildcard");
   const key = kind ? kind.value : "newlineTags";
   let pattern = String(patternInput && patternInput.value || "").trim();
@@ -216,7 +216,20 @@ function closeTagRules() {
   if (overlay) overlay.hidden = true;
 }
 
+function applyRuleProjection(before) {
+  if (!getSegments().length) return;
+  const seg = getSegments()[getState().current];
+  const after = deps.tagRuleStructureSignature ? deps.tagRuleStructureSignature(seg) : "";
+  // Newline rules change visual line structure and need the existing row
+  // projection. Pure pill styles never rebuild the editor or canonical Tokens.
+  if (before !== after) deps.renderEditor(seg);
+  else if (deps.refreshTagRuleProjection) deps.refreshTagRuleProjection(seg);
+  else deps.renderEditor(seg);
+}
+
 function saveTagRulesEditor() {
+  const seg = getSegments()[getState().current];
+  const before = deps.tagRuleStructureSignature ? deps.tagRuleStructureSignature(seg) : "";
   const next = {};
   for (const key of Object.keys(TAG_RULE_FIELDS)) {
     const el = document.querySelector(TAG_RULE_FIELDS[key]);
@@ -225,15 +238,17 @@ function saveTagRulesEditor() {
   setTagRules(next);
   try { storage.setItem(tagRulesKey, deps.persistenceCore.serializeTagRules(next)); } catch (_) {}
   closeTagRules();
-  if (getSegments().length) deps.renderEditor(getSegments()[getState().current]);
+  applyRuleProjection(before);
   deps.toast("Tag 规则已保存");
 }
 
 function resetTagRulesEditor() {
+  const seg = getSegments()[getState().current];
+  const before = deps.tagRuleStructureSignature ? deps.tagRuleStructureSignature(seg) : "";
   setTagRules(defaultTagRules());
   try { storage.removeItem(tagRulesKey); } catch (_) {}
   renderTagRulesEditor();
-  if (getSegments().length) deps.renderEditor(getSegments()[getState().current]);
+  applyRuleProjection(before);
   deps.toast("已恢复默认 Tag 规则");
 }
 

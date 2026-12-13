@@ -101,7 +101,7 @@ document.querySelector("#concordanceClose")?.addEventListener("click", closeConc
   document.querySelector("#termSubmit")?.addEventListener("click", submitTermAdd);
   document.querySelector("#ruleAdd")?.addEventListener("click", addTagRuleFromBuilder);
   document.querySelector("#ruleKind")?.addEventListener("change", () => {
-    const color = document.querySelector("#ruleColor");
+    const color = document.querySelector("#ruleColorValue");
     if (color) color.style.display = document.querySelector("#ruleKind").value === "colorTags" ? "" : "none";
   });
   document.querySelector("#tagRuleList")?.addEventListener("click", (event) => {

@@ -2064,12 +2064,18 @@ function f3PairInfoFromRuns(lines, side) {
 }
 
 const domTagRegistry = new Map();
+const domTagIds = new WeakMap();
 let domTagSeq = 0;
 
 function registerDomTagToken(token) {
+  if (token && typeof token === "object") {
+    const cachedId = domTagIds.get(token);
+    if (cachedId && domTagRegistry.has(cachedId)) return cachedId;
+  }
   const canonical = canonicalTagToken(token || { t: "tag", name: "", display: "" });
   const id = `tg-${++domTagSeq}`;
   domTagRegistry.set(id, canonical);
+  if (token && typeof token === "object") domTagIds.set(token, id);
   // Keep hit-detail renders from growing the registry forever while leaving
   // plenty of headroom for the current editor/hit DOM.
   if (domTagRegistry.size > 20000) {
@@ -2295,6 +2301,35 @@ const {
   visualKey: tagVisualKey,
   displayValue: tagDisplayValue,
 } = TagCore;
+
+const tagProjection = window.SerapiTagProjection.create({
+  document,
+  resolveToken: domTagToken,
+  ruleFor: tagRuleFor,
+  displayLabel: tagDisplayLabel,
+  pillClass: tagPillClass,
+  iconSrc: tagIconSrc,
+  esc,
+});
+
+function tagRuleStructureSignature(seg) {
+  if (!seg) return "";
+  const signature = [];
+  for (const side of ["src", "tgt"]) {
+    runsFor(seg, side).forEach((line, lineIndex) => {
+      (line || []).forEach((run, runIndex) => {
+        if (run && run.t === "tag" && tagRuleFor(run.token || run).kind === "newline") {
+          signature.push(`${side}:${lineIndex}:${runIndex}`);
+        }
+      });
+    });
+  }
+  return signature.join("|");
+}
+
+function refreshTagRuleProjection() {
+  return tagProjection.refresh();
+}
 
 const f9Insert = window.SerapiF9Insert.create({
   document: window.document,
@@ -2765,58 +2800,28 @@ function renderVirtualEditor(seg) {
 
 function repairTargetTagIdentities(seg) {
   if (!seg || !Array.isArray(seg.tgtRuns)) return;
-  const toLines = (runs) => {
-    if (window.SerapiRuns && typeof window.SerapiRuns.toLines === "function") {
-      try { return window.SerapiRuns.toLines(runs || []); } catch (_) {}
-    }
-    return Array.isArray(runs) && Array.isArray(runs[0]) ? runs : [runs || []];
-  };
-  const srcTags = [];
-  for (const line of toLines(seg.srcRuns)) {
-    for (const run of (Array.isArray(line) ? line : [])) {
-      if (run && run.t === "tag" && run.token) srcTags.push(canonicalTagToken(run.token));
+  const targetRuns = [];
+  for (const line of runsFor(seg, "tgt")) {
+    for (const run of line || []) {
+      if (run && run.t === "tag" && run.token) targetRuns.push(run);
     }
   }
-  if (!srcTags.length) return;
-  const displayOf = (token) => tagDisplayValue(token) || tagValueOf(token);
-  const used = new Set();
-  for (const line of toLines(seg.tgtRuns)) {
-    for (const run of (Array.isArray(line) ? line : [])) {
-      if (!run || run.t !== "tag" || !run.token) continue;
-      const token = run.token;
-      const attrs = token.attrs && typeof token.attrs === "object" ? token.attrs : {};
-      const name = String(token.name || attrs.name || "");
-      const display = displayOf(token);
-      const hasAttrs = Array.isArray(attrs.attributes) && attrs.attributes.length > 0;
-      if (hasAttrs && display && display !== name) continue;
-      const genericDisplay = !display || display === name || display === "rxt";
-      let match = -1;
-      for (let i = 0; i < srcTags.length; i += 1) {
-        if (used.has(i)) continue;
-        const candidate = srcTags[i];
-        if (String(candidate.name || (candidate.attrs && candidate.attrs.name) || "") !== name) continue;
-        const candidateDisplay = displayOf(candidate);
-        if (!genericDisplay && candidateDisplay && candidateDisplay !== display) continue;
-        match = i;
-        break;
-      }
-      if (match < 0) continue;
-      const source = srcTags[match];
-      used.add(match);
-      const sourceDisplay = displayOf(source) || display || name;
-      const canonical = canonicalTagToken({
-        t: "tag",
-        name: String(source.name || (source.attrs && source.attrs.name) || name),
-        display: sourceDisplay,
-        tagType: source.tagType,
-        attrs: source.attrs,
-        raw: source.raw || source,
-      });
-      Object.assign(token, canonical);
-      run.token = token;
-      run.label = canonical.display;
-      run.name = canonical.name;
-    }
+  if (!targetRuns.length) return;
+  const bound = window.SerapiTagCore.bindSourceTags(
+    targetRuns.map((run) => run.token), sourceTokensFromRuns(seg));
+  let cursor = 0;
+  for (const run of targetRuns) {
+    const token = bound[cursor++];
+    if (!token || token.t !== "tag") continue;
+    const previousRef = run.token.nativeRef;
+    const nextRef = token.nativeRef;
+    if (previousRef && nextRef
+        && previousRef.sourceIndex === nextRef.sourceIndex
+        && window.SerapiTagCore.nativeKey(previousRef.symbol) === window.SerapiTagCore.nativeKey(nextRef.symbol)
+        && run.token.canonicalKey === token.canonicalKey) continue;
+    run.token = token;
+    run.label = token.display;
+    run.name = token.name;
   }
 }
 
@@ -5162,52 +5167,20 @@ function copySourceToTarget() {
 }
 
 function hydrateTargetTagTokens(tokens, seg) {
-  const sourceTags = [];
-  for (const line of runsFor(seg, "src")) {
-    for (const run of line) {
-      if (run && run.t === "tag" && run.token) sourceTags.push(run.token);
-    }
-  }
-  const displayOf = (token) => tagDisplayValue(token);
-  const used = new Set();
-  for (const token of Array.isArray(tokens) ? tokens : []) {
-    if (!token || token.t !== "tag") continue;
-    const attrs = token.attrs;
-    const attrsComplete = !!(attrs && attrs.name
-      && Array.isArray(attrs.attributes) && attrs.attributes.length);
-    if (attrsComplete) continue;
-    const display = displayOf(token);
-    let src = sourceTags.find((candidate) => (
-      !used.has(candidate)
-      && String(candidate.name || "") === String(token.name || "")
-      && display && displayOf(candidate) === display
-    ));
-    // Older broken writes can leave a bare .rxt with no display at all.
-    // Recover by pairing the remaining target tags with unused source tags in
-    // order; the caller still sees exactly the source symbols memoQ needs.
-    if (!src && !display) {
-      src = sourceTags.find((candidate) => (
-        !used.has(candidate) && String(candidate.name || "") === String(token.name || "")
-      ));
-    }
-    if (!src) continue;
-    used.add(src);
-    // The DOM may only carry the flat source tag fields. Give the write path
-    // the canonical attrs/raw symbol so memoQ does not receive a bare .rxt.
-    token.raw = src;
-    token.attrs = {
-      name: src.name,
-      type: window.SerapiTagCore.sourceType(src) || "inline-self-closed",
-      displayText: displayOf(src),
-      attributes: window.SerapiTagCore.sourceAttributes(src),
-    };
-  }
-  return canonicalizeTagTokens(tokens);
+  // The workspace is the only layer that binds target Tokens to source
+  // occurrences. The bridge verifies and consumes nativeRef; it never makes a
+  // second name/display decision or falls back to an unverified raw symbol.
+  return window.SerapiTagCore.bindSourceTags(tokens, sourceTokensFromRuns(seg));
 }
 
 function missingTagAttrs(tokens) {
   for (const token of Array.isArray(tokens) ? tokens : []) {
-    if (token && token.t === "tag" && !token.attrs) return token;
+    if (!token || token.t !== "tag") continue;
+    const symbol = token.nativeRef && token.nativeRef.symbol;
+    const hasNativeId = symbol && [symbol.output, symbol.NumID].some((value) => (
+      value !== undefined && value !== null && String(value) !== ""
+    ));
+    if (token.nativeError || !token.attrs || !token.nativeRef || !hasNativeId) return token;
   }
   return null;
 }
@@ -5284,9 +5257,11 @@ async function saveCurrentSegment(confirm) {
       // A row snapshot can still lose tag attrs when segment detail is absent.
       // Engine cannot reconstruct such a tag; stop before the write and keep
       // the draft instead of showing an opaque "unknown" failure.
-      if (missingTagAttrs(tokens)) {
-        toast("写回译文失败：Tag 缺少可写回的元数据，请等段详情加载后重试（草稿已保留）");
-        $("#statusNote").textContent = "写回未发送 · Tag 元数据不完整 · 草稿已保留";
+      const invalidTag = missingTagAttrs(tokens);
+      if (invalidTag) {
+        const reason = invalidTag.nativeError || "Tag 缺少可写回的原生引用，请等段详情加载后重试";
+        toast(`写回译文失败：${reason}（草稿已保留）`);
+        $("#statusNote").textContent = `写回未发送 · ${reason} · 草稿已保留`;
         return;
       }
       // P0-01: write by the selected rowId. If the Engine view is stale or
@@ -5302,11 +5277,12 @@ async function saveCurrentSegment(confirm) {
       }
       const returnedSymbols = write.value && write.value.targetSymbols;
       if (Array.isArray(returnedSymbols) && (returnedSymbols.length || write.value.direct === true)) {
-        const expectedKeys = canonicalTagKeys(tokens);
-        const actualKeys = symbolTagKeys(returnedSymbols);
-        if (JSON.stringify(expectedKeys) !== JSON.stringify(actualKeys)) {
-          toast("写回后的 Tag 与服务端返回不一致（草稿已保留，请重试）");
-          $("#statusNote").textContent = "写回后 Tag 校验失败 · 草稿已保留";
+        const verification = window.SerapiTagCore.verifySymbols(tokens, returnedSymbols, {
+          allowMissingNativeIds: write.value.direct === true,
+        });
+        if (!verification.ok) {
+          toast(`写回后的 Tag 校验失败：${verification.err}（草稿已保留，请重试）`);
+          $("#statusNote").textContent = `写回后 Tag 校验失败 · ${verification.err} · 草稿已保留`;
           return;
         }
       }
@@ -5508,6 +5484,8 @@ function getTagRulesEditorController() {
     getSegments: () => segments,
     getState: () => state,
     renderEditor,
+    tagRuleStructureSignature,
+    refreshTagRuleProjection,
     persistenceCore: window.SerapiPersistenceCore,
     toast,
   });

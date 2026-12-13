@@ -136,40 +136,10 @@ export function create(deps) {
           // 写回普通 tag 时优先复用原文原始 symbol：NumID/output 和属性值都
           // 由原文决定，避免导出时编号/内容与原文不一致。
           var srcTag = sourceTagFor(tk);
-          if (srcTag) {
-            out.push(JSON.parse(JSON.stringify(srcTag)));
-            continue;
+          if (!srcTag) {
+            throw new Error(tk.nativeError || 'Tag 无法唯一对应原文 occurrence，已拒绝写回');
           }
-          var raw = tk.raw;
-          if (raw && typeof raw === 'object' && Number(raw.type) === 2) {
-            out.push(raw);
-            continue;
-          }
-          var attrs = tk.attrs || {};
-          var tagType = Number(attrs.tagType);
-          if (!isFinite(tagType)) {
-            tagType = String(attrs.type || '') === 'inline-self-closed' ? 2 : 1;
-          }
-          var inline = Number(attrs.inlineTagType);
-          if (!isFinite(inline)) inline = tagType;
-          var attrsArr = [];
-          if (Array.isArray(attrs.attributes)) {
-            attrsArr = attrs.attributes;
-          } else if (attrs.attributes && typeof attrs.attributes === 'object') {
-            attrsArr = Object.keys(attrs.attributes).map(function (k) {
-              var v = attrs.attributes[k] || {};
-              return { name: k, type: (v.type === undefined ? 1 : v.type),
-                       value: (v.value === undefined ? String(v) : v.value) };
-            });
-          }
-          var disp = attrs.display;
-          if (!disp || typeof disp !== 'object') {
-            disp = { isSpecial: !!attrs.isSpecial,
-                     text: String(attrs.displayText == null ? '' : attrs.displayText) };
-          }
-          out.push({ type: 2, tagType: tagType, inlineTagType: inline,
-                     name: String(attrs.name || tk.name || ''), attributes: attrsArr,
-                     display: disp });
+          out.push(JSON.parse(JSON.stringify(srcTag)));
         }
       }
       return out;
@@ -200,6 +170,22 @@ export function create(deps) {
       return parsed;
     }
 
+    function newViewAttrs(attrs) {
+      var out = JSON.parse(JSON.stringify(attrs || {}));
+      // Row/canonical symbols use an attribute array; ProseMirror uses a map
+      // keyed by attribute name. Convert only at this transport boundary so
+      // numeric array indexes can never become memoQ attribute names.
+      if (Array.isArray(out.attributes)) {
+        var keyed = {};
+        for (var ai = 0; ai < out.attributes.length; ai++) {
+          var attr = out.attributes[ai] || {};
+          var name = String(attr.name || '');
+          if (name) keyed[name] = attr;
+        }
+        out.attributes = keyed;
+      }
+      return out;
+    }
     function newWriteSegment(view, tokens, sourceNewlineAttrs) {
       var schema = view.state.schema;
       // 目标段已有 mq:ch 时克隆它的 attrs 作为兜底；优先用同段原文的
@@ -220,7 +206,7 @@ export function create(deps) {
           nodes.push(schema.text(tk.v, mk.length ? mk : undefined));
         } else if (tk.t === 'tag') {
           if (!tk.attrs) return { ok: false, err: 'tag 缺少 attrs，无法重建' };
-          nodes.push(schema.nodes.tag.create(tk.attrs));
+          nodes.push(schema.nodes.tag.create(newViewAttrs(tk.attrs)));
         } else if (tk.t === 'newline') {
           // 第一个换行对应原文第一个 mq:ch；多出的换行复用最后一颗原文 attrs
           // （memoQ 对同型特殊 tag 会共用编号，不会凭空多出 tag）。
@@ -232,7 +218,7 @@ export function create(deps) {
           }
           newlineCursor += 1;
           if (attrs) {
-            nodes.push(schema.nodes.tag.create(JSON.parse(JSON.stringify(attrs))));
+            nodes.push(schema.nodes.tag.create(newViewAttrs(attrs)));
             continue;
           }
           nodes.push(schema.nodes.tag.create({
@@ -246,8 +232,30 @@ export function create(deps) {
       return { ok: true };
     }
 
+    function newReadbackSymbols(view, symbols) {
+      var out = JSON.parse(JSON.stringify(Array.isArray(symbols) ? symbols : []));
+      // memoQ's row API omits the display output/NumID even when the editor
+      // retains them. After the server response, combine its authoritative
+      // symbols with the post-write PM native numbering in tag order.
+      var tags = newSegmentTokens(view).filter(function (token) { return token.t === 'tag'; });
+      var cursor = 0;
+      for (var i = 0; i < out.length; i++) {
+        if (Number(out[i] && out[i].type) !== 2) continue;
+        var token = tags[cursor++];
+        var attrs = token && token.attrs || {};
+        if (out[i].output === undefined || out[i].output === null || String(out[i].output) === '') {
+          if (attrs.output !== undefined) out[i].output = attrs.output;
+        }
+        if ((out[i].NumID === undefined || out[i].NumID === null) && attrs.NumID !== undefined) {
+          out[i].NumID = attrs.NumID;
+        }
+      }
+      return out;
+    }
+
     return { newFindView, newAnyView, newActiveView, newSegmentTokens,
-             newViewRow, newReadSegment, newTokenSymbols, newPutRowSync, newWriteSegment };
+             newViewRow, newReadSegment, newTokenSymbols, newPutRowSync, newWriteSegment,
+             newReadbackSymbols };
   }
 
 window.__mdSegmentView = { create: create };

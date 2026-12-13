@@ -131,8 +131,10 @@ assert.ok(app.includes('f3-mapped') && css.includes('.tag-pill.f3-tag.f3-mapped'
   'mapped style tags collapse and literal newline tags are recognized');
 assert.ok(app.includes('function hydrateTargetTagTokens')
   && app.includes('hydrateTargetTagTokens(buildTargetTokensFromDom(), seg)')
-  && app.includes('Older broken writes can leave a bare .rxt'),
-  'writeback hydrates flat/bare DOM tag tokens from the current source tags');
+  && app.includes('SerapiTagCore.bindSourceTags(tokens, sourceTokensFromRuns(seg))')
+  && app.includes('SerapiTagCore.verifySymbols(tokens, returnedSymbols, {')
+  && app.includes('allowMissingNativeIds: write.value.direct === true'),
+  'workspace binds native source occurrences once and strictly verifies readback');
 assert.ok(app.includes('function missingTagAttrs')
   && app.includes('function writeFailureText')
   && app.includes('Tag 缺少可写回的元数据')
@@ -181,8 +183,14 @@ assert.ok(jumpDialog.includes('setDocumentRowTotal(Math.max(Number(getDocumentRo
   vm.runInNewContext(app.slice(start, end), scope);
   assert.ok(scope.missingTagAttrs([{ t: 'text', v: 'ok' }, { t: 'tag', name: 'mq:rxt' }]),
     'missing tag attrs are detected before write');
-  assert.strictEqual(scope.missingTagAttrs([{ t: 'tag', attrs: { name: 'mq:rxt' } }]), null,
-    'writable tag attrs pass preflight');
+  assert.strictEqual(scope.missingTagAttrs([{ t: 'tag', attrs: { name: 'mq:rxt' },
+    nativeRef: { sourceIndex: 0, symbol: { type: 2, name: 'mq:rxt', output: '1' } } }]), null,
+    'a tag with complete nativeRef passes preflight');
+  assert.ok(scope.missingTagAttrs([{ t: 'tag', attrs: { name: 'mq:rxt' },
+    nativeRef: { sourceIndex: 0, symbol: { type: 2, name: 'mq:rxt' } } }]),
+    'a nativeRef without output/NumID is incomplete and cannot be written');
+  assert.ok(scope.missingTagAttrs([{ t: 'tag', attrs: { name: 'mq:rxt' },
+    nativeError: 'ambiguous occurrence' }]), 'ambiguous native occurrence is rejected before write');
   assert.match(scope.writeFailureText({ err: 'tag 缺少 attrs，无法重建' }),
     /缺少可写回的元数据/);
   assert.match(scope.writeFailureText({ err: 'HTTP 500' }), /HTTP 500/);
@@ -984,12 +992,12 @@ assert.ok(app.includes('bare root <div>') && app.includes('Number(row.dataset.li
   'empty-line Backspace preserves target line typography and F9 writes reuse canonical source symbols');
 assert.ok(app.includes('function repairTargetTagIdentities')
   && app.includes('repairTargetTagIdentities(seg)')
-  && app.includes('toLines(seg.tgtRuns)'),
-  'target tags written as bare .rxt are repaired from source identity on render');
+  && app.includes('SerapiTagCore.bindSourceTags('),
+  'target tag display repair uses the same unique source occurrence binding');
 assert.ok(app.includes('data-tag-id=') && app.includes('domTagToken(')
   && !app.includes('data-token="${esc(token)}"'),
   'editor Tag pills expose a registry id instead of serialized raw JSON');
-assert.ok(app.includes('symbolTagKeys') && app.includes('写回后的 Tag 与服务端返回不一致')
+assert.ok(app.includes('SerapiTagCore.verifySymbols(tokens, returnedSymbols, {') && app.includes('写回后的 Tag 校验失败')
   && editorInput.includes('normalizeTargetEditorDom')
   && editorInput.includes('seg.tgtRuns = canonicalizeTagTokens(buildTargetTokensFromDom())'),
   'write verifies returned Tag symbols; browser input goes through one structural boundary');

@@ -227,8 +227,10 @@ export function create(deps) {
               mappedStatus: mapped, tgt: fullTgt.slice(0, 60), tgtFull: fullTgt,
             });
           } catch (e) {}
+                    var responseSymbols = (row.target && row.target.symbols) || [];
                     return { ok: true, status: status, rowNo: rowNo, rowId: String(rid),
-                             targetSymbols: (row.target && row.target.symbols) || [] };
+                             targetSymbols: deps.readbackSymbols
+                               ? deps.readbackSymbols(view, responseSymbols) : responseSymbols };
         }
         return { ok: false, err: '不在新版编辑器页面' };
       } catch (e) { return { ok: false, err: 'write ERR ' + e.message }; }
