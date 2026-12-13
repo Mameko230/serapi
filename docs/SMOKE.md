@@ -153,13 +153,13 @@
 4. 相似句抽屉关闭后不改变右栏其它区域；扫描全文失败显示明确状态；
 5. 守卫：`electron/tests/workspace-contract.js`；真机记录到 `docs/SMOKE_RESULTS.md`。
 
-## E93 确认后原生 autosave 不把状态改回（2026-11-30）
+## E93 确认后原生 autosave 只读验证（2026-11-30，待真机）
 
 1. 在长文档选中已编辑段，确认后保持应用不操作；
-2. 约 5 秒时 memoQ Engine 会发一次同内容原生 PUT；等待 10 秒后左栏、Engine、网页版都应保持确认态/R2，不得变回 edited；
-3. 等待期间左栏不得出现“确认态 → edited”的回退；watchdog 只在内容未变时补确认，用户真实编辑后必须停止；
-4. 确认真实编辑过该段后，watchdog 必须以 `skip-user-edit` 退出，不能拿旧内容覆盖新译文；
-5. 守卫：`electron/tests/workspace-contract.js`；真机结果记录到 `docs/SMOKE_RESULTS.md`。
+2. 约 5 秒时 memoQ Engine 可能发一次同内容原生 PUT；watchdog 只读核对状态和内容，不得后台自动二次 confirm 或伪造本地 confirmed；
+3. 若 late autosave 使状态未收敛，界面必须提示并保留当前内容，由用户手动处理；用户真实编辑后旧验证必须停止；
+4. 确认真实编辑过该段后，watchdog 不得拿旧内容覆盖新译文，读取中的旧事务必须失效；
+5. 守卫：`electron/tests/workspace-contract.js`、`node tests/test_confirm_coordinator.js`；真机结果记录到 `docs/SMOKE_RESULTS.md`。
 
 ## E94 长文档段信息多文件预览（2026-11-30）
 
@@ -401,11 +401,18 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 
 ## E250 R2 确认行编辑写回（2026-12-08，待真机）
 
-1. 打开一个已 R2 确认的段，在译文加入“了”并保存/确认。
+1. 打开一个已 R2 确认的段，在脱敏测试译文中做一处可识别修改并保存/确认。
 2. 等待超过 3s watchdog 窗口，再触发状态刷新/切段回来。
-3. 译文必须保留“了”，memoQ 网页与工作区一致；不得被重新确认旧内容。
-4. 普通 confirmed 行仍允许 watchdog 收敛 late autosave；R2 行不得自动补 confirm。
-5. 守卫：`node tests/test_status_watchdog.js`；记录保存/确认方式与结果。
+3. 译文必须保留新内容，memoQ 网页与工作区一致；不得被重新确认旧内容。
+4. watchdog 对普通 confirmed 行和 R2 行都只读验证，均不得后台自动二次 confirm；新编辑必须使读取中的旧验证失效。
+5. 守卫：`node tests/test_status_watchdog.js`、`node tests/test_confirm_coordinator.js`；仅记录脱敏段号、保存/确认方式、状态和结果，不记录正文。
+
+## E265 确认 watchdog 只读验证（2026-12-13，待真机）
+
+1. 确认一个普通 confirmed 脱敏测试段，模拟或等待 late autosave 使读回状态晚到 edited；watchdog 应提示“确认状态未收敛”，保留当前内容并请求手动处理，不得自动二次 confirm 或伪造 confirmed。
+2. 确认后在状态读取尚未返回时继续编辑或触发 clear；旧事务必须失效，不得弹出来自旧读取的冲突提示，也不得写入新内容。
+3. 模拟状态读取失败，界面应提示读取失败并保留当前内容；pending 确认窗口内不得提前发出验证读取。
+4. 守卫：`node tests/test_confirm_coordinator.js`、`node tests/test_status_watchdog.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、状态和结果。
 
 ## E251 筛选与草稿数据源提示（2026-12-08）
 

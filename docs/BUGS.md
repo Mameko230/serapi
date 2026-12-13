@@ -26,6 +26,7 @@
 | #98 memoQ 网页端确认/编辑后编辑器文本和左栏不实时刷新，必须切段 | bridge 行监听只覆盖部分 DOM 变化，网页编辑/确认事件未稳定触发 row-content refresh | `tests/test_bridge_bundle.js`；E262 待 Setup 复测 |
 | #99 2.3.2 prerelease 长文档经常检测不到术语 | TM/TB 早发请求仍用 rowNo 推导 rowId；长文档虚拟行可能取错行/空命中 | `tests/test_hits_prefetch.js`；E263 待 Setup 复测 |
 | 切行后旧行本地草稿可能混入新行 DOM | 延迟回调执行时才读取活动编辑器，且普通切行未取消旧行 timer | `tests/test_autosave_manager.js`；E264；已实现，待真机验证 |
+| G8 普通 confirmed 行的 watchdog 可后台二次 confirm，未收敛与读取失败不可见 | 确认 watchdog 拥有隐式写入与本地 confirmed 投影，缺少独立只读事务边界 | `tests/test_confirm_coordinator.js`、`tests/test_status_watchdog.js`；E250/E265；已实现，待真机验证 |
 
 ## 2.3.1 相关修复
 

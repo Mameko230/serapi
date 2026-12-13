@@ -16,6 +16,7 @@
 | 权限/只读/WritePolicy | `tests/test_write_policy.py`；`tests/test_save_flow.py` | 待真机 |
 | 隐私脱敏 | `tests/test_api_fixtures.py`；`tests/test_process_guards.py` | 提交前人工 |
 | 切行草稿按输入时快照保存，旧 timer 不读取新行 DOM | `tests/test_autosave_manager.js`；`tests/test_document_switch.js`；workspace-contract | E264 |
+| 确认 watchdog 只读验证，未收敛可见且不自动二次确认；新编辑使旧验证失效 | `tests/test_confirm_coordinator.js`；`tests/test_status_watchdog.js`；workspace-contract | E250/E265 |
 
 ## P1（核心工作区）
 
@@ -30,7 +31,7 @@
 | 自动跳转/焦点 | `tests/test_auto_advance_focus.js` | E253 |
 | 稳定高亮/无空闲重绘 | `tests/test_stable_redraw.js` | E254/E255 |
 | TM 同文件跳转 | `tests/test_tm_jump_virtual.js` | E249 |
-| R2/watchdog | `tests/test_status_watchdog.js` | E250 |
+| R2/新编辑使旧确认验证失效 | `tests/test_status_watchdog.js`；`tests/test_confirm_coordinator.js` | E250/E265 |
 
 ## P2（发布/维护/UI）
 

@@ -8,6 +8,7 @@
 
 - 已合入 R2 行编辑/确认写回、Engine 网页端实时行刷新、长文档 TM/TB 显式 rowId 三项修复；E261–E263 仍待 2.3.2 Setup 复测。
 - autosave-manager 草稿快照与逐行 timer 生命周期已实现，E264 待真机验证。
+- confirm-coordinator 只读 watchdog 已实现，禁止后台自动二次确认；E250/E265 待真机验证。
 
 ## 条目
 
@@ -16,7 +17,8 @@
 | 待发版 | fix | R2 行文本差异允许写回，修复 Ctrl+S/确认静默跳过 | #100 / 8cbcec5 | lead | E261 |
 | 待发版 | fix | Engine 网页端 input/状态变化触发实时行刷新 | #100 / 8cbcec5 | lead | E262 |
 | 待发版 | fix | TM/TB 请求显式使用 rowId，修复长文档术语漏检 | #100 / 8cbcec5 | lead | E263 |
-| 待发版 | fix | 切行草稿使用输入时快照，旧 timer 不读取新行 DOM | #118 / 45d0c46 | lead | E264 待真机 |
+| 待发版 | fix | 切行草稿使用输入时快照，旧 timer 不读取新行 DOM | #118 / b3b6765 | lead | E264 待真机 |
+| 待发版 | fix | 确认 watchdog 改为只读验证，禁止后台自动二次确认 | #119 | lead | E250/E265 待真机 |
 
 ## 详细记录
 
@@ -35,3 +37,10 @@
 - 普通切行和切文档通过 `saveNow` 取消旧回调并保存明确快照；同 row 采用 latest snapshot wins。
 - 仅改变本地草稿保存时序，不新增服务端写回、自动确认、队列、retry 或远端状态语义。
 - 守卫：`tests/test_autosave_manager.js`、`tests/test_document_switch.js`、`electron/tests/workspace-contract.js`；E264 待真机。
+
+### fix: 确认 watchdog 只读验证（#119，已实现，待真机验证）
+
+- 新增 `confirm-coordinator`，统一拥有 watchdog timer 生命周期、状态读取和文本比较；`status-sync` 不再承担该职责。
+- 普通 confirmed 行与 R2 行均只读验证；未收敛、文本变化或读取失败时保留现场并提示手动处理，不自动二次 `confirmSegment`，不伪造本地 confirmed。
+- 新编辑或 `clear` 使读取中的旧验证失效；pending 窗口内不提前读取。
+- 守卫：`tests/test_confirm_coordinator.js`、`tests/test_status_watchdog.js`、`electron/tests/workspace-contract.js`；E250/E265 待真机。
