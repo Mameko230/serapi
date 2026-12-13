@@ -13,7 +13,7 @@
 |---|---|---|---|---|
 | P0-01 | 不写错行：写回只能落到当前选中段的 rowId | `tests/test_direct_write.js`；`electron/tests/workspace-contract.js` 的 direct row PUT 断言 | SMOKE E65、E68；写后服务器回读 rowId | 🧪 |
 | P0-02 | 不假保存：服务器未确认就不能显示成功 | `tests/test_direct_write.js`；`tests/test_row_statuses_api.js`；workspace contract 状态只读刷新断言 + 慢网确认 pending | 写后重新读取目标行内容；失败保留草稿 | 🧪 |
-| P0-03 | 不丢译文：切段/滚动/刷新/重启后已保存内容仍在 | `tests/test_save_flow.py`；`tests/test_segment_sync.py`；SMOKE E55/E65 | 真实长文档保存后刷新/切文档回读 | 🧪 |
+| P0-03 | 不丢译文：切段/滚动/刷新/重启后已保存内容仍在 | `tests/test_save_flow.py`；`tests/test_segment_sync.py`；`tests/test_row_switch_orchestrator.js`；SMOKE E55/E65 | 真实长文档保存后刷新/切文档回读；E267 切行竞态 | 🧪 |
 | P0-04 | 确认不错行：写回和确认使用同一 rowId | `tests/test_row_actions.py`；`electron/tests/workspace-contract.js`；row_ops 接受并校验显式 rowId | SMOKE E68/E87；确认后服务器状态回读 | 🧪 |
 | P0-05 | 不无意改状态：无编辑时已确认行保持已确认 | `tests/test_row_status.py`；`tests/test_row_statuses_api.js`；`tests/test_status_authority.js`；`tests/test_filter_runtime.js`；workspace contract 无修改不写回 + 不永久 pin + rowIds/双源校验断言；`tests/test_similar.js`（相似句只进本地草稿，不自动保存） | SMOKE 历史归档 E57/E71/E80/E88、E266；自动跳转/Engine 直接编辑后检查状态 | 🧪 |
 | P0-06 | 换行 Tag 不丢/不多：对齐行不产生尾部 Tag；编号与源 tag 一致 | `tests/test_newline_runs.js`；`tests/test_newline_tags.py`；`tests/test_newline_write_attrs.js`（view 节点 + PUT symbol 都带源 output；F9 hydrated token 回退 canonical symbol）；`tests/test_sidecar_hit_tokens.py`（TM Tag 保留） | SMOKE E56/E72/E82；真实多换行 Tag/TM 插入对比 | 🧪 |

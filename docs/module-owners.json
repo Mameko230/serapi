@@ -37,9 +37,9 @@
       "owner": "workspace-detail",
       "files": ["electron/workspace/segment-detail.js"],
       "public": ["create(deps)"],
-      "state": "segment detail/context cache and request generation",
-      "deps": ["cache-core.js", "async-core.js"],
-      "tests": ["tests/test_segment_detail.js"],
+      "state": "segment detail/context cache and current-response projection",
+      "deps": ["row-switch-orchestrator.js"],
+      "tests": ["tests/test_segment_detail.js", "tests/test_row_switch_orchestrator.js"],
       "smoke": ["E92", "E94"],
       "p0": false
     },
@@ -66,6 +66,17 @@
       "deps": [],
       "tests": ["tests/test_status_authority.js", "tests/test_filter_runtime.js"],
       "smoke": ["E266"],
+      "p0": true
+    },
+    {
+      "module": "row-switch-orchestrator",
+      "owner": "workspace-row-switch",
+      "files": ["electron/workspace/row-switch-orchestrator.js"],
+      "public": ["create(): begin/capture/beginRequest/isCurrent/invalidate"],
+      "state": "row selection sessions, request tokens and document invalidation",
+      "deps": [],
+      "tests": ["tests/test_row_switch_orchestrator.js", "tests/test_segment_detail.js"],
+      "smoke": ["E267"],
       "p0": true
     },
     {

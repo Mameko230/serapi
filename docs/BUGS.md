@@ -28,6 +28,7 @@
 | 切行后旧行本地草稿可能混入新行 DOM | 延迟回调执行时才读取活动编辑器，且普通切行未取消旧行 timer | `tests/test_autosave_manager.js`；E264；已实现，待真机验证 |
 | G8 普通 confirmed 行的 watchdog 可后台二次 confirm，未收敛与读取失败不可见 | 确认 watchdog 拥有隐式写入与本地 confirmed 投影，缺少独立只读事务边界 | `tests/test_confirm_coordinator.js`、`tests/test_status_watchdog.js`；E250/E265；已实现，待真机验证 |
 | G4 读取期间新建的 save/confirm pending 可被旧后台响应覆盖 | 多源状态只在读取前检查 pending，且按 rank 决定投影，缺少统一来源权威与生命周期 | `tests/test_status_authority.js`、`tests/test_filter_runtime.js`；E266；已实现，待真机验证 |
+| G3 A→B→A 时旧详情响应可复用假 loaded 状态或污染缓存 | 请求开始即标记 loaded，缓存写入早于 selection/request 校验 | `tests/test_row_switch_orchestrator.js`、`tests/test_segment_detail.js`；E267；已实现，待真机验证 |
 
 ## 2.3.1 相关修复
 

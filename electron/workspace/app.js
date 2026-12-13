@@ -5808,7 +5808,7 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
       jumpLockTarget = 0;
       jumpLockUntil = 0;
       statusDowngradeAllowed.clear();
-      statusAuthority.clearAll();
+      statusAuthority.clearAll(); rowSwitch.invalidate();
       similarSeen.clear();
       similarFullCorpus = null;
       similarCandidates = [];
@@ -6237,7 +6237,7 @@ function initEngineEvents() {
   if (controller) controller.init();
 }
 
-const detailGate = window.SerapiAsyncCore.createGate();
+const rowSwitch = window.SerapiRowSwitchOrchestrator.create();
 
 const segmentDetailContext = {
   get workspaceSource() { return workspaceSource; },
@@ -6258,7 +6258,7 @@ function getSegmentDetailController() {
     document,
     window,
     ctx: segmentDetailContext,
-    detailGate,
+    rowSwitch,
     segmentDetailCache,
     segmentDetailInFlight,
     SEGMENT_DETAIL_CACHE_TTL_MS,
@@ -6296,7 +6296,7 @@ function selectSegment(no, source) {
   clearPaneSelections();
   const previous = segments[state.current];
   if (previous && previous._dirty) saveDraftNow(previous);
-  state.current = idx;
+  state.current = idx; rowSwitch.begin(segments[idx]);
   qaFocus = null;
   clearQaFocusHighlight();
   clearTimeout(hitsAutoRefreshTimer);
@@ -6901,7 +6901,7 @@ function taskStatusLabel(status) {
 function clearWorkspaceForUnavailableDocument(message) {
   clearTmCompare();
   setSegments([]);
-  state.current = 0;
+  state.current = 0; rowSwitch.invalidate();
   state.currentLine = 0;
   documentRowTotal = 0;
   virtualRowsEnabled = false;

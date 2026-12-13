@@ -421,6 +421,13 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 3. pending 过期后恢复服务端观察语义；保存成功本身不得被当作确认。筛选状态与整文档快照也遵守同一闸门。
 4. 守卫：`node tests/test_status_authority.js`、`node tests/test_filter_runtime.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、来源、状态和结果，真实正文不得进入日志。
 
+## E267 A→B→A 切行详情会话（2026-12-13，待真机）
+
+1. 在脱敏测试文档中选择段 A，在详情读取尚未完成时切到段 B，再立即切回段 A；返回 A 必须发起新的详情读取，不得把未完成的 A 当作已加载。
+2. 让新 A 响应先返回、旧 A 与 B 的响应后返回；当前编辑器和段详情缓存必须保留新 A，旧响应不得覆盖当前行或污染缓存。
+3. 在同一行强制刷新以及切文档/清空工作区后重复检查；旧选择会话和请求必须失效，不得投影到新文档。
+4. 守卫：`node tests/test_row_switch_orchestrator.js`、`node tests/test_segment_detail.js`、`node tests/test_filter_runtime.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、请求次序和结果，不记录正文。
+
 ## E251 筛选与草稿数据源提示（2026-12-08）
 
 1. 编辑一个段产生未写回草稿。
