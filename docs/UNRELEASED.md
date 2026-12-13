@@ -32,7 +32,7 @@
 | 待发版 | fix | 文档 fallback 复用明确 rows，避免空 preloaded 与重复读取 | #124 | lead | E269 待真机 |
 | 待发版 | fix | target 输入不默认刷新 TM/TB，保留本地高亮、草稿与 QA | #126 | lead | E270 待真机 |
 | 待发版 | fix | 术语修改只失效当前行，不重建工作区或清其他行缓存 | #128 | lead | E271 待真机 |
-| 待发版 | fix | Tag 原生 occurrence、单一写回计划与局部规则投影 | 待 PR | lead | E272/E273 部分 dev 真机通过 |
+| 待发版 | fix | Tag 原生 occurrence、单一写回计划与局部规则投影 | #131 | lead | E272/E273 部分 dev 真机通过 |
 
 ## 详细记录
 
@@ -101,7 +101,7 @@
 - 当前行局部请求使用 force/invalidate，保证 `invalidateHits(rowNo,rowId)` 先于 `tmHitsReq`；旧响应代际守卫和 stale-hit 插入保护保持。完整 document-session 不在本 PR。
 - 守卫：`tests/test_hits_manager.js`、`tests/test_term_editor.js`、`tests/test_filter_runtime.js`、`electron/tests/workspace-contract.js`；E271 待真机。
 
-### fix: Tag 原生 occurrence 与局部显示投影（待 PR）
+### fix: Tag 原生 occurrence 与局部显示投影（#131）
 
 - canonical token 同时持有语义身份与原生 source occurrence；workspace 唯一绑定，bridge 只消费并验真，旧数据仅在唯一原生或语义证据下恢复，歧义保留草稿并拒绝写回。
 - 明确区分行 API 属性数组和 PM name-keyed attributes，避免数字下标成为属性名；view 在服务器响应后合并 PM 编号，direct 仅允许行 API 缺失编号，仍严格核对顺序与完整属性。
