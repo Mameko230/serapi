@@ -196,7 +196,9 @@ const api = context.window.__mdPreviewContext.create({
   assert.strictEqual(wroteNewline.ok, true, wroteNewline);
   assert.strictEqual(createdTags.length, 1, createdTags);
   assert.strictEqual(createdTags[0].output, '1', createdTags[0]);
-  assert.deepStrictEqual(createdTags[0].attributes, srcNewlineAttrs.attributes);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(createdTags[0].attributes)), {
+    val: { type: 1, name: 'val', value: '\r\n' },
+  }, 'PM receives name-keyed attributes independently of the row API array');
 
   // 行缓存保留原始 source tag；写回优先用它，避免 ProseMirror attrs 丢 tagType。
   const rawTag = { type: 2, tagType: 1, inlineTagType: 2, name: 'mq:ch',

@@ -197,6 +197,7 @@ export function startBridge() {
     function newTokenSymbols() { return newSegmentView().newTokenSymbols.apply(null, arguments); }
     function newPutRowSync() { return newSegmentView().newPutRowSync.apply(null, arguments); }
     function newWriteSegment() { return newSegmentView().newWriteSegment.apply(null, arguments); }
+    function newReadbackSymbols() { return newSegmentView().newReadbackSymbols.apply(null, arguments); }
 
     /* ================= 统一 API ================= */
     var __pageInfo = null;
@@ -324,7 +325,7 @@ export function startBridge() {
           findViewByRow: newFindViewByRow, activeView: newActiveView, anyView: newAnyView,
           readView: newReadSegment, editFlags: newEditFlags,
           writeView: newWriteSegment, refreshRow: newRefreshRowCache, putRow: newPutRowSync,
-          tokenSymbols: newTokenSymbols, rowStatus: newRowStatusFromMeta,
+          tokenSymbols: newTokenSymbols, readbackSymbols: newReadbackSymbols, rowStatus: newRowStatusFromMeta,
           symbolsText: newSymbolsText, symbolsPlain: newSymbolsPlainText,
           rowsState: newRowsApiState, fetchRowForWrite: newFetchRowForWrite,
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },

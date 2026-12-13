@@ -115,11 +115,11 @@
     {
       "module": "tag",
       "owner": "workspace-tag",
-      "files": ["electron/workspace/tag-core.js"],
-      "public": ["canonical token helpers"],
-      "state": "canonical Tag identity and token conversion",
+      "files": ["electron/workspace/tag-core.js", "electron/workspace/tag-projection.js"],
+      "public": ["canonical token helpers", "local visual projection"],
+      "state": "canonical Tag identity, native occurrence and token conversion; stateless visual projection",
       "deps": [],
-      "tests": ["tests/test_tag_core.js", "tests/test_tag_identity.js"],
+      "tests": ["tests/test_tag_core.js", "tests/test_tag_identity.js", "tests/test_tag_projection.js"],
       "smoke": ["E218", "E223"],
       "p0": true
     },

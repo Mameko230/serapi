@@ -86,7 +86,10 @@ function load() {
     this.status = 200;
     this.responseText = JSON.stringify({
       type: 'edtr', id: 4, meta: { status: 'partiallyEdited' },
-      source: { symbols: [] }, target: { symbols: [{ type: 1, value: 65 }] },
+      source: { symbols: [{ type: 2, name: 'mq:rxt', tagType: 1, inlineTagType: 1,
+        display: { isSpecial: true, text: '2' },
+        attributes: [{ type: 1, name: 'val', value: '${a}' }] }] },
+      target: { symbols: [{ type: 1, value: 65 }] },
     });
   };
   let lastBatchAction = '';
@@ -134,6 +137,9 @@ function load() {
           ok: true, status: 200,
           json: () => Promise.resolve([{
             id: 4, meta: { status: lastBatchAction === 'reject' ? 'rejected' : 'reviewer1Confirmed' },
+            source: { symbols: [{ type: 2, name: 'mq:rxt', tagType: 1, inlineTagType: 1,
+              display: { isSpecial: true, text: '2' },
+              attributes: [{ type: 1, name: 'val', value: '${a}' }] }] },
             target: { symbols: [{ type: 1, value: 65 }] },
           }]),
         });
@@ -290,16 +296,18 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   Object.defineProperty(host, '__reactFiber$test', { value: fiber, enumerable: true });
   ctx.__document.querySelectorAll = (sel) =>
     (String(sel).indexOf('ProseMirror') >= 0 ? [pm] : []);
+  api.startRows(5);
+  await tick();
   ctx.__xhrs.length = 0;
   ctx.__pushes.length = 0;
   const written = api.writeSegment([
     { t: 'text', v: 'AB' },
     { t: 'tag', name: 'mq:rxt',
-      attrs: { tagType: 1, inlineTagType: 1, name: 'mq:rxt',
+      attrs: { tagType: 1, inlineTagType: 1, name: 'mq:rxt', displayText: '2',
                attributes: [{ type: 1, name: 'val', value: '${a}' }],
                display: { isSpecial: true, text: '2' } } },
   ], 4);
-  assert.strictEqual(written.ok, true, written);
+  assert.strictEqual(written.ok, true, JSON.stringify(written));
   assert.ok(Array.isArray(written.targetSymbols), 'write returns server target symbols for Tag verification');
   assert.strictEqual(ctx.__xhrs.length, 1);
   const xhr = ctx.__xhrs[0];

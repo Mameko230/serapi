@@ -555,3 +555,19 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 2. 每次成功修改后，段 A 的旧 hits 立即可见地失效且不能插入；只重新请求段 A。段 B 的前端 hits cache 与刷新 timer 不得因 A 的术语修改被清空。
 3. 在 Engine 页面核对当前行 `invalidateHits(rowNo,rowId)` 先于对应 `tmHitsReq`；不得为局部术语修改调用无 rowId 的全量 raw-hit 清除。旧请求的迟到响应仍不得污染新结果。
 4. 守卫：`node tests/test_hits_manager.js`、`node tests/test_term_editor.js`、`node tests/test_filter_runtime.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏 rowId、请求次序和结果，不记录术语正文、真实项目或 URL。
+
+## E272 重复同形 Tag 原生 occurrence 与严格写回验真（2026-12-14，待真机）
+
+1. 在脱敏测试文档选择含重复同形但不同 output/NumID 的 Tag 段，记录段号、源 occurrence 次序和编号序列，不记录正文或真实属性值。
+2. 通过 F9、整句命中和片段原子选区分别插入，网页端 pill 编号应与对应源 occurrence 一致；原文没有的 Tag 不得写入。
+3. 保存后核对 PUT 与服务器 readback 的 Tag 数量、顺序、output/NumID 和完整属性；交换编号或篡改属性的合成 readback 必须失败，不得被排序语义比较掩盖。行 API 属性数组与 PM name-keyed object 必须仅在边界转换；view 在服务器响应后合并 PM 编号，direct 只能忽略响应缺失的编号字段，不得放宽顺序或属性验证。
+4. 对无法唯一恢复的旧 token，确认写回在发送前拒绝、原因明确且草稿保留；不得回退 raw symbol 或猜测第一个同形 Tag。
+5. 恢复测试段正文与状态。守卫：`node tests/test_tag_core.js`、`node tests/test_tag_identity.js`、`node tests/test_newline_write_attrs.js`；仅记录脱敏段号、编号序列、布尔结果和恢复状态。
+
+## E273 Tag 规则局部视觉投影与性能（2026-12-14，待真机）
+
+1. 在含多个 Tag 的脱敏测试段放置光标，分别新增、编辑、快速新增和删除颜色、占位、隐藏、粗体、斜体、下划线规则。
+2. 规则保存后 pill 应立即正确显示；`data-tag-id`、canonical token、nativeRef、相邻文本节点和光标保持，不产生服务器写回或状态变化。
+3. 纯样式规则保存的完整 `renderEditor()` 次数必须为 0，局部投影次数为 1；相同 token 重复投影复用 registry id，不重复 canonicalize。相对旧路径的整树渲染与 registry canonicalize 次数下降 100%，source 匹配只保留 workspace 决策与 bridge 原生引用验真。
+4. 修改换行规则时允许走既有行结构投影，行数、Tag 原子性和写回语义不得改变；刷新后及切行返回仍显示正确。
+5. 守卫：`node tests/test_tag_rules_editor.js`、`node tests/test_tag_projection.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏规则类型、调用计数和布尔结果。
