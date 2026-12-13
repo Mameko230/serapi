@@ -28,7 +28,7 @@
 | 待发版 | fix | A→B→A 重新读取详情，旧选择/请求不覆盖行或缓存 | #121 | lead | E267 待真机 |
 | 待发版 | fix | TM/TB 按显式 rowId 分槽，旧请求不污染新状态 | #122 | lead | E268 待真机 |
 | 待发版 | fix | 文档 fallback 复用明确 rows，避免空 preloaded 与重复读取 | #124 | lead | E269 待真机 |
-| 待发版 | fix | target 输入不默认刷新 TM/TB，保留本地高亮、草稿与 QA | 本 PR | lead | E270 待真机 |
+| 待发版 | fix | target 输入不默认刷新 TM/TB，保留本地高亮、草稿与 QA | #126 | lead | E270 待真机 |
 
 ## 详细记录
 
@@ -83,7 +83,7 @@
 - 仅实现 G5；G6 target edit 触发矩阵、G7 术语局部失效和完整 document-session 不在本 PR。
 - 守卫：`tests/test_document_switch.js`、`electron/tests/workspace-contract.js`；E269 待真机。
 
-### fix: target 输入触发矩阵（本 PR，已实现，待真机验证）
+### fix: target 输入触发矩阵（#126，已实现，待真机验证）
 
 - `editor-input.js` 纳入现有 `target-editor` owner；删除每次有效 target 输入后的 `scheduleHitsRefresh` 依赖、调用与组合根 wiring，不再默认失效并重新请求服务端 TM/TB。
 - dirty/localEditSeq、target-only 术语高亮、草稿快照、live QA、限制/标点和确认失效保持原路径；locked/IME 输入仍不触碰模型。
