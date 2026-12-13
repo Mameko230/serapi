@@ -28,7 +28,7 @@ const ctx = {
 const noop = () => {};
 const api = context.window.SerapiFilterRun.create({
   document: { querySelector: () => null, createRange: () => ({}) }, window: context.window, ctx,
-  filterRunState: { seq: 0 },
+  filterRunState: { seq: 0 }, statusAuthority: { canProject: () => true },
   renderFilterSummary: noop, renderFilterChips: noop, renderFilterConditionEditor: noop,
   renderFilterButtons: noop, renderSegmentList: noop, renderEditor: noop, selectSegment: noop,
   revealSegmentInList: noop, toast: noop, i18nText: (key, params, fallback) => fallback,

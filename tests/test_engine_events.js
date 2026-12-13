@@ -18,7 +18,7 @@ const deps = {
   queueRemoteContentRows: noop, handleEngineRoute: (data) => calls.push(['route', data.kind]),
   setConnectionState: (v) => calls.push(['connection', v]), isEngineAuthRequired: () => false,
   settleEngineReadyWaiters: noop, getSegments: () => [], getState: () => ({ current: 0 }),
-  pendingRowStatus: new Map(), clearDraft: noop, renderSegmentList: noop, renderEditor: noop,
+  statusAuthority: { begin: noop, clear: noop }, clearDraft: noop, renderSegmentList: noop, renderEditor: noop,
   refreshVisibleStatuses: async () => {}, statusLabel: (s) => s, $: () => ({ textContent: '' }),
   toast: noop, refreshPageMeta: noop, refreshTagProfile: noop, scheduleStatusForRowIds: noop,
   scheduleStatusSync: noop, scheduleLoadedStatusRefresh: noop, noteRowsUpdatedForFilter: noop,

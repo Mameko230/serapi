@@ -414,6 +414,13 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 3. 模拟状态读取失败，界面应提示读取失败并保留当前内容；pending 确认窗口内不得提前发出验证读取。
 4. 守卫：`node tests/test_confirm_coordinator.js`、`node tests/test_status_watchdog.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、状态和结果。
 
+## E266 多源状态投影的 pending 权威（2026-12-13，待真机）
+
+1. 在脱敏测试文档中分别执行保存和确认，并让 `rowStatuses` / `listRows` / 单行缓存刷新延迟返回；读取开始后再建立 save/confirm pending。
+2. pending 期间，非权威响应无论返回较低 rank 的 edited 或较高 rank 的 reviewer2，都不得覆盖当前操作状态；明确 ack/readback/用户操作仍可投影。
+3. pending 过期后恢复服务端观察语义；保存成功本身不得被当作确认。筛选状态与整文档快照也遵守同一闸门。
+4. 守卫：`node tests/test_status_authority.js`、`node tests/test_filter_runtime.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、来源、状态和结果，真实正文不得进入日志。
+
 ## E251 筛选与草稿数据源提示（2026-12-08）
 
 1. 编辑一个段产生未写回草稿。

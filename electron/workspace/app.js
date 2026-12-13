@@ -689,6 +689,11 @@ function applySnapshot(snapshot) {
   for (const seg of segments) {
     const prev = previousStatus.get(String(seg.key));
     if (!prev) continue;
+    if (seg.status && !statusAuthority.canProject({ key: seg.key, status: seg.status, source: "listRows" })) {
+      const pending = statusAuthority.get(seg.key);
+      if (pending) seg.status = pending.status;
+      continue;
+    }
     if (!statusDowngradeAllowed.has(String(seg.key))
         && freshStatusAvailable !== false
         && statusRank(prev) >= statusRank("confirmed") && statusRank(seg.status) < statusRank(prev)) {
@@ -3362,7 +3367,7 @@ function setCurrentTargetFromTokens(tokens) {
   seg._dirty = true;
   seg._userEdited = true;
   seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-  pendingRowStatus.delete(String(seg.key));
+  statusAuthority.clear(seg.key);
   saveDraftSoon(seg);
   renderEditor(seg);
   const first = targetTextElements()[0];
@@ -3655,7 +3660,7 @@ function clearAllTargetText() {
   seg._dirty = true;
   seg._userEdited = true;
   seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-  pendingRowStatus.delete(String(seg.key));
+  statusAuthority.clear(seg.key);
   saveDraftSoon(seg);
   renderEditor(seg);
   const first = targetTextElements()[0];
@@ -3830,7 +3835,7 @@ const editorInput = window.SerapiEditorInput.create({
   scheduleLiveQaLint,
   scheduleHitsRefresh,
   clearQaFocus: () => { qaFocus = null; clearQaFocusHighlight(); },
-  deletePendingRowStatus: (key) => pendingRowStatus.delete(String(key)),
+  deletePendingRowStatus: (key) => statusAuthority.clear(key),
   clearConfirmWatchdog,
   perfAdd,
   perfOn: PERF_ON,
@@ -4057,7 +4062,7 @@ function insertTokensAtTarget(tokens) {
   seg._dirty = true;
   seg._userEdited = true;
   seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-  pendingRowStatus.delete(String(seg.key));
+  statusAuthority.clear(seg.key);
   saveDraftSoon(seg);
   renderEditor(seg);
   $("#statusNote").textContent = "草稿 · 已插入含换行 Tag 的 TM（覆盖整段）";
@@ -5126,7 +5131,7 @@ async function rejectCurrentSegment() {
       toast("拒绝失败：" + ((rejected && (rejected.value && rejected.value.err || rejected.error)) || "unknown"));
       return;
     }
-    pendingRowStatus.set(String(seg.key), { status: "rejected", until: Date.now() + 8000 });
+    statusAuthority.begin(seg.key, "rejected", 8000, "reject");
     seg.status = "rejected";
     noteFilterStatusChange(seg.no, "rejected", true);
     refreshHitsAfterAction(seg, "reject", 120);
@@ -5168,7 +5173,7 @@ function copySourceToTarget() {
   seg._dirty = true;
   seg._userEdited = true;
   seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-  pendingRowStatus.delete(String(seg.key));
+  statusAuthority.clear(seg.key);
   renderEditor(seg);
   const target = document.querySelector("#codePane .target-text");
   if (target) target.focus();
@@ -5265,12 +5270,14 @@ async function saveCurrentSegment(confirm) {
   // 即使快照/状态刷新丢了 _userEdited，已确认行也必须允许写回（#97）。
   const shouldWrite = userEdited || changed;
   if (!confirm && !shouldWrite) {
-    pendingRowStatus.delete(String(seg.key));
+    statusAuthority.clear(seg.key);
     $("#statusNote").textContent = `第 ${seg.no} 段 · 无修改，未写回`;
     toast("无修改，未写回");
     refreshVisibleStatuses().catch(() => {});
     return;
   }
+  let statusOperation = null;
+  let keepStatusPending = false;
   try {
     const stateReply = await host.invokeEngineApi("editorState", []);
     const flags = (stateReply && stateReply.ok && stateReply.value) || {};
@@ -5290,6 +5297,9 @@ async function saveCurrentSegment(confirm) {
         || i18nText("workspace.toast.write_blocked", null, "写入被策略阻止"));
       return;
     }
+    statusOperation = statusAuthority.begin(seg.key,
+      confirm ? "confirmed" : String(seg.status || "edited"), confirm ? 20000 : 12000,
+      confirm ? "confirm" : "save");
     if (shouldWrite) {
       // A row snapshot can still lose tag attrs when segment detail is absent.
       // Engine cannot reconstruct such a tag; stop before the write and keep
@@ -5349,7 +5359,8 @@ async function saveCurrentSegment(confirm) {
       // confirmSegment returns "pending"; the real status arrives through a
       // bridge row-action-result event. Keep the optimistic state briefly and
       // suppress list refreshes that would race the native action.
-      pendingRowStatus.set(String(seg.key), { status: "confirmed", until: Date.now() + 20000 });
+      statusAuthority.begin(seg.key, "confirmed", 20000, "confirm");
+      keepStatusPending = true;
       engineRefreshQuietUntil = Date.now() + 2500;
     }
     seg.tgtLines = tgtLines;
@@ -5388,7 +5399,8 @@ async function saveCurrentSegment(confirm) {
     toast(confirm ? "已确认当前段" : "已保存当前段");
     refreshNativeProgress(true).catch(() => {});
     if (!confirm) {
-      pendingRowStatus.delete(String(seg.key));
+      statusAuthority.clear(seg.key, statusOperation);
+      statusOperation = null;
       // 旧版编辑器没有 rowStatuses：保留原来的“保存即 edited”语义；
       // 新版由只读状态刷新回填，不能用本地乐观值。
       if (!(await canUseFreshStatuses(host))) seg.status = "edited";
@@ -5418,6 +5430,8 @@ async function saveCurrentSegment(confirm) {
     }
   } catch (err) {
     toast(i18nText("workspace.toast.write_error", { reason: toastError(err) }, toastError(err)));
+  } finally {
+    if (statusOperation && !keepStatusPending) statusAuthority.clear(seg.key, statusOperation);
   }
 }
 
@@ -5707,7 +5721,6 @@ let engineRefreshInFlight = false;
 let engineRefreshQuietUntil = 0;
 let lastRowsSignature = "";
 let currentDocumentUrl = "";
-const pendingRowStatus = new Map();
 // 已确认/已审校行默认不允许被旧快照或 metaOnly 缓存降级；只有本机真的发出
 // 一次写回后才放行，避免「确认后等一会又变编辑」和「Ctrl+S 无修改变编辑」。
 const statusDowngradeAllowed = new Set();
@@ -5715,23 +5728,14 @@ const statusVerifyTimers = new Map();
 const statusVerifyInFlight = new Set();
 const STATUS_RANK = { untranslated: 0, draft: 0, edited: 1, rejected: 1, confirmed: 2, reviewer1: 3, reviewer2: 4 };
 function statusRank(status) { return STATUS_RANK[normalizeStatus(status)] ?? 0; }
-function pendingStatusProtects(pending, incoming) {
-  if (!pending || !pending.status || Date.now() >= pending.until) return false;
-  const inRank = statusRank(incoming);
-  const pendingRank = statusRank(pending.status);
-  // Same-rank terminals are distinct (edited vs rejected). Keep the local
-  // action until its pending window closes instead of letting a stale read
-  // flip rejected -> edited or confirmed -> rejected.
-  return inRank < pendingRank
-    || (inRank === pendingRank && normalizeStatus(incoming) !== normalizeStatus(pending.status));
-}
+const statusAuthority = window.SerapiStatusAuthority.create({ now: () => Date.now() });
 
 const confirmCoordinator = window.SerapiConfirmCoordinator.create({
   window,
   getSegments: () => segments,
   getState: () => state,
   getWorkspaceSource: () => workspaceSource,
-  pendingRowStatus,
+  statusAuthority,
   statusRank,
   readLines: draftLinesFromDom,
   setTimeout,
@@ -5804,7 +5808,7 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
       jumpLockTarget = 0;
       jumpLockUntil = 0;
       statusDowngradeAllowed.clear();
-      pendingRowStatus.clear();
+      statusAuthority.clearAll();
       similarSeen.clear();
       similarFullCorpus = null;
       similarCandidates = [];
@@ -5868,7 +5872,9 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
           const seg = no >= 1 && no <= segments.length ? segments[no - 1] : null;
           if (!seg || seg._virtual) continue;
           const before = [seg.status, seg.tgt, seg.src, seg.locked, seg.maxLen].join("\u0001");
-          if (row.status) seg.status = row.status;
+          if (row.status && statusAuthority.canProject({
+            key: seg.key, status: row.status, source: "listRows",
+          })) seg.status = row.status;
           if (row.tgt !== undefined) seg.tgt = String(row.tgt || "");
           if (row.src !== undefined) seg.src = String(row.src || "");
           if (row.locked !== undefined) seg.locked = !!row.locked;
@@ -5918,19 +5924,6 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
           loadVirtualBlock(currentNo).catch(() => {});
         }
         updateDataSource();
-        // Do not let an older list snapshot overwrite a just-confirmed row
-        // before the native row-action result arrives.
-        for (const seg of segments) {
-          const pending = pendingRowStatus.get(String(seg.key));
-          if (!pending) continue;
-          if (pendingStatusProtects(pending, seg.status)) {
-            // A list snapshot older than the last native action must not pull the
-            // row status backwards or flip rejected <-> edited.
-            seg.status = pending.status;
-          } else {
-            pendingRowStatus.delete(String(seg.key));
-          }
-        }
         if (preservedKey && !docChanged) {
           const idx = segments.findIndex((seg) => seg.key === preservedKey);
           if (idx >= 0) state.current = idx;
@@ -6103,8 +6096,7 @@ async function legacySyncRowStatuses(host) {
         scheduleStatusVerification(seg);
         continue;
       }
-      const pending = pendingRowStatus.get(key);
-      if (pendingStatusProtects(pending, status)) continue;
+      if (!statusAuthority.canProject({ key, status, source: "listRows" })) continue;
       seg.status = status;
       noteFilterStatusChange(seg.no, status);
       changed = true;
@@ -6131,7 +6123,6 @@ const statusSyncContext = {
   get statusVerifyTimers() { return statusVerifyTimers; },
   get statusVerifyInFlight() { return statusVerifyInFlight; },
   get statusDowngradeAllowed() { return statusDowngradeAllowed; },
-  get pendingRowStatus() { return pendingRowStatus; },
   get freshStatusAvailable() { return freshStatusAvailable; }, set freshStatusAvailable(v) { freshStatusAvailable = v; },
   get statusRefreshSeq() { return statusRefreshSeq; }, set statusRefreshSeq(v) { statusRefreshSeq = v; },
   get statusSyncTimer() { return statusSyncTimer; }, set statusSyncTimer(v) { statusSyncTimer = v; },
@@ -6149,6 +6140,7 @@ function getStatusSyncController() {
   statusSyncController = factory.create({
     window,
     ctx: statusSyncContext,
+    statusAuthority,
     PERF_ON,
     perfAdd,
     segmentRowId,
@@ -6207,7 +6199,7 @@ function getEngineEventsController() {
     settleEngineReadyWaiters,
     getSegments: () => segments,
     getState: () => state,
-    pendingRowStatus,
+    statusAuthority,
     clearDraft,
     renderSegmentList,
     renderEditor,
@@ -6478,7 +6470,7 @@ function getFilterRunController() {
   const factory = window.SerapiFilterRun;
   if (!factory || typeof factory.create !== "function") return null;
   filterRunController = factory.create({
-    document, window, ctx: filterRunContext, filterRunState,
+    document, window, ctx: filterRunContext, filterRunState, statusAuthority,
     renderFilterSummary, renderFilterChips, renderFilterConditionEditor, renderFilterButtons,
     renderSegmentList, renderEditor, selectSegment, revealSegmentInList, toast, i18nText,
     clearNativeStatusFilter, canUseNativeStatusFilter, loadStatusFilterHits,

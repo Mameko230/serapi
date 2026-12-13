@@ -5,6 +5,7 @@
   function create(deps) {
     const window = deps.window;
     const ctx = deps.ctx;
+    const statusAuthority = deps.statusAuthority;
 const STATUS_CLASS = { confirmed: "confirmed", edited: "edited", reviewer1: "r1", reviewer2: "r2", rejected: "rejected", untranslated: "untranslated", draft: "edited" };
 function patchStatusRow(seg) {
   if (ctx.filterIsActive) { deps.renderSegmentList(); return; }
@@ -14,8 +15,9 @@ function patchStatusRow(seg) {
   const badge = row.querySelector(".seg-meta .badge");
   if (badge) { badge.textContent = deps.statusLabel(seg.status); badge.className = "badge " + (STATUS_CLASS[seg.status] || ""); }
 }
-function applyVerifiedStatus(seg, status) {
+function applyVerifiedStatus(seg, status, source = "readback") {
   if (!seg || !status || seg.status === status) return false;
+  if (!statusAuthority.canProject({ key: seg.key, status, source })) return false;
   seg.status = status;
   deps.noteFilterStatusChange(seg.no, status);
   patchStatusRow(seg);
@@ -37,8 +39,7 @@ async function verifyStatusWithTwoSources(key, expectedStatus) {
   try {
     const seg = ctx.segments.find((item) => String(item.key) === String(key));
     if (!seg || seg.status !== expectedStatus) return;
-    const pending = ctx.pendingRowStatus.get(key);
-    if (pending && Date.now() < pending.until) return;
+    if (statusAuthority.get(key)) return;
     const id = deps.segmentRowId(seg);
     if (id === null) return;
     const host = window.serapiHost;
@@ -87,12 +88,12 @@ async function verifyStatusWithTwoSources(key, expectedStatus) {
       // After a forced single-row read, the Engine row cache is the tie-breaker:
       // it is what memoQ's own grid shows. metaOnly may still be stale.
       if (listStatus && deps.statusRank(listStatus) < deps.statusRank(current.status)) {
-        applyVerifiedStatus(current, listStatus);
+        applyVerifiedStatus(current, listStatus, "refreshRowCacheByRow");
       } else if (!listStatus && metaStatus && deps.statusRank(metaStatus) < deps.statusRank(current.status)) {
-        applyVerifiedStatus(current, metaStatus);
+        applyVerifiedStatus(current, metaStatus, "refreshRowCacheByRow");
       }
     } else if (accepted()) {
-      applyVerifiedStatus(current, metaStatus || listStatus);
+      applyVerifiedStatus(current, metaStatus || listStatus, "rowStatuses");
     }
   } catch (_) {
   } finally {
@@ -116,12 +117,9 @@ const pendingStatusEventIds = new Set();
 let statusEventTimer = null;
 let statusEventInFlight = false;
 
-function applyEventStatus(seg, status) {
+function applyEventStatus(seg, status, source = "status-event") {
   if (!seg || !status || seg.status === status) return false;
-  const key = String(seg.key);
-  const pending = ctx.pendingRowStatus.get(key);
-  if (pendingStatusProtects(pending, status)) return false;
-    if (pending) ctx.pendingRowStatus.delete(key);
+  if (!statusAuthority.canProject({ key: seg.key, status, source })) return false;
   seg.status = status;
   deps.noteFilterStatusChange(seg.no, status);
   patchStatusRow(seg);
@@ -254,10 +252,8 @@ async function refreshVisibleStatuses() {
         scheduleStatusVerification(seg);
         continue;
       }
-      const pending = ctx.pendingRowStatus.get(key);
-      // 确认/拒绝的请求还在途时，允许短暂保留乐观状态；过期后以服务端为准。
-      if (pendingStatusProtects(pending, status)) continue;
-      if (pending) ctx.pendingRowStatus.delete(key);
+      // Bulk observations cannot settle or overwrite an active save/confirm.
+      if (!statusAuthority.canProject({ key, status, source: "rowStatuses" })) continue;
       if (seg.status !== status) {
                 seg.status = status;
         deps.noteFilterStatusChange(seg.no, status);

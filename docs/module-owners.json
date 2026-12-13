@@ -58,6 +58,17 @@
       "p0": true
     },
     {
+      "module": "status-authority",
+      "owner": "workspace-status-authority",
+      "files": ["electron/workspace/status-authority.js"],
+      "public": ["create(deps): begin/get/clear/clearAll/canProject/classify/pendingDelay"],
+      "state": "row status source classification and pending-operation projection lifecycle",
+      "deps": [],
+      "tests": ["tests/test_status_authority.js", "tests/test_filter_runtime.js"],
+      "smoke": ["E266"],
+      "p0": true
+    },
+    {
       "module": "tag",
       "owner": "workspace-tag",
       "files": ["electron/workspace/tag-core.js"],
