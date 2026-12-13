@@ -30,7 +30,7 @@
 | 待发版 | fix | TM/TB 按显式 rowId 分槽，旧请求不污染新状态 | #122 | lead | E268 待真机 |
 | 待发版 | fix | 文档 fallback 复用明确 rows，避免空 preloaded 与重复读取 | #124 | lead | E269 待真机 |
 | 待发版 | fix | target 输入不默认刷新 TM/TB，保留本地高亮、草稿与 QA | #126 | lead | E270 待真机 |
-| 待发版 | fix | 术语修改只失效当前行，不重建工作区或清其他行缓存 | 本 PR | lead | E271 待真机 |
+| 待发版 | fix | 术语修改只失效当前行，不重建工作区或清其他行缓存 | #128 | lead | E271 待真机 |
 
 ## 详细记录
 
@@ -92,7 +92,7 @@
 - AR 继续根据当前 source 与已有 hits 本地生成，不新增 AR 状态或服务端刷新；切行和显式刷新保持原语义。G7 术语局部失效不在本 PR。
 - 守卫：`tests/test_editor_input.js`、`electron/tests/workspace-contract.js`；E270 待真机。
 
-### fix: 术语修改的当前行局部失效（本 PR，已实现，待真机验证）
+### fix: 术语修改的当前行局部失效（#128，已实现，待真机验证）
 
 - `hits-manager` 新增 `afterTermMutation(deps)`，统一拥有当前行术语修改后的前端 cache/timer 失效、可见旧 hits 清理和局部刷新；不再递增全局 epoch、清空所有行或设置全局 Engine raw-hit dirty。
 - `term-editor` 登记为高风险 owner；add/edit/quick-add/delete 成功路径统一只做局部失效，不再调用 `refreshWorkspaceFromEngine()` 重建工作区。
