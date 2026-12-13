@@ -51,10 +51,10 @@ docs/archive/
 
 2026-12-08 第一批归档已完成（2.3.1 窗口）；后续每发一版滚动迁移上一版说明/结果。2026-12-13 旧 HANDOFF、模块化交接与迁移审查已归入 `legacy-entry/`，不再作为入口。迁移前先保证入口文档和当前账本已指向新的 Source-of-truth。
 
-## 当前事实（2026-12-08）
+## 当前事实（2026-12-13）
 
 - 版本：`2.3.2`（prerelease）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
-- `main`：以 `git log -1` 为准；此前最近为 `2a338cb`（#84 TM/TB 详情与相似句）
-- 门禁：`check_arch PASS`、`full 126/126`、Electron contracts `11/11`
-- 文档治理：ADR 7 份；数据流向、验证矩阵、文档入口、账本归档已落地
+- `main`：以 `git log -1` 为准；此前最近为 `e1d7d3e`（#113 行会话模块化共识 ADR）
+- 门禁：`check_arch PASS`、`full 128/128`、Electron contracts `11/11`
+- 文档治理：ADR 9 份；数据流向、验证矩阵、文档入口、账本归档已落地
