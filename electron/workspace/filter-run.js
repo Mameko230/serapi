@@ -6,6 +6,7 @@
     const document = deps.document;
     const window = deps.window;
     const ctx = deps.ctx;
+    const statusAuthority = deps.statusAuthority;
 function evaluateDocumentFilter(options) {
   const mod = window.SerapiFullFilter;
   const opts = options || {};
@@ -318,6 +319,7 @@ function markFilterHitStatuses() {
     }
     if (!status && nativeStatus) status = nativeStatus;
     if (!status) continue;
+    if (seg.status !== status && !statusAuthority.canProject({ key: seg.key, status, source: "filter-status" })) continue;
     seg.status = status;
     seg._filterStatusKnown = true;
   }

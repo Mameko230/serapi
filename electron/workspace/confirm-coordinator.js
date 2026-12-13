@@ -43,9 +43,7 @@
     }
 
     function pendingDelay(key) {
-      const pending = deps.pendingRowStatus.get(key);
-      if (!pending || Date.now() >= pending.until) return 0;
-      return Math.min(2000, Math.max(250, pending.until - Date.now()));
+      return deps.statusAuthority.pendingDelay(key);
     }
 
     function fail(state, seg, reason, status) {

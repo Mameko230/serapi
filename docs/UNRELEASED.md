@@ -9,6 +9,7 @@
 - 已合入 R2 行编辑/确认写回、Engine 网页端实时行刷新、长文档 TM/TB 显式 rowId 三项修复；E261–E263 仍待 2.3.2 Setup 复测。
 - autosave-manager 草稿快照与逐行 timer 生命周期已实现，E264 待真机验证。
 - confirm-coordinator 只读 watchdog 已实现，禁止后台自动二次确认；E250/E265 待真机验证。
+- status-authority 统一状态来源分类与 pending 投影闸门，防止旧后台响应覆盖 save/confirm；E266 待真机验证。
 
 ## 条目
 
@@ -19,6 +20,7 @@
 | 待发版 | fix | TM/TB 请求显式使用 rowId，修复长文档术语漏检 | #100 / 8cbcec5 | lead | E263 |
 | 待发版 | fix | 切行草稿使用输入时快照，旧 timer 不读取新行 DOM | #118 / b3b6765 | lead | E264 待真机 |
 | 待发版 | fix | 确认 watchdog 改为只读验证，禁止后台自动二次确认 | #119 | lead | E250/E265 待真机 |
+| 待发版 | fix | 统一状态来源与 pending 投影闸门，旧后台响应不覆盖 save/confirm | #120 | lead | E266 待真机 |
 
 ## 详细记录
 
@@ -44,3 +46,10 @@
 - 普通 confirmed 行与 R2 行均只读验证；未收敛、文本变化或读取失败时保留现场并提示手动处理，不自动二次 `confirmSegment`，不伪造本地 confirmed。
 - 新编辑或 `clear` 使读取中的旧验证失效；pending 窗口内不提前读取。
 - 守卫：`tests/test_confirm_coordinator.js`、`tests/test_status_watchdog.js`、`electron/tests/workspace-contract.js`；E250/E265 待真机。
+
+### fix: 多源状态投影统一 pending 权威（#120，已实现，待真机验证）
+
+- 新增 `status-authority`，统一拥有来源分类、save/confirm pending 生命周期与投影闸门；ack/readback/明确用户操作是权威来源。
+- 读取开始后新建的 pending 也不会被旧 `rowStatuses`、`listRows`、整文档快照、单行缓存刷新、后台事件或筛选状态覆盖，不再按状态 rank 放行；过期后恢复观察语义。
+- 保存期间同样建立 pending，成功后清除并保持“保存不等于确认”；确认受理后保留 pending 等明确回执。未实现完整 confirm single-flight、跳行事务或 hits/document-switch 改造。
+- 守卫：`tests/test_status_authority.js`、`tests/test_filter_runtime.js`、`tests/test_confirm_coordinator.js`、`electron/tests/workspace-contract.js`；E266 待真机。

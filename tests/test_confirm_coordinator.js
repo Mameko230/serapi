@@ -7,7 +7,9 @@ const vm = require('vm');
 const context = { window: {}, console, Date, JSON, Array, String, Object, Number, Math, Promise };
 context.window = context;
 vm.createContext(context);
-vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'confirm-coordinator.js'), 'utf8'), context);
+for (const name of ['status-authority.js', 'confirm-coordinator.js']) {
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', name), 'utf8'), context);
+}
 
 let nextTimer = 1;
 const timers = new Map();
@@ -29,7 +31,7 @@ function setup(options = {}) {
   timers.clear();
   const seg = { no: 1, key: 'row-a', tgt: 'A final', _userEdited: false };
   const state = { current: 0 };
-  const pendingRowStatus = new Map();
+  const statusAuthority = context.window.SerapiStatusAuthority.create({ now: () => Date.now() });
   const failures = [];
   const calls = [];
   let confirmCalls = 0;
@@ -54,14 +56,14 @@ function setup(options = {}) {
     getSegments: () => [seg],
     getState: () => state,
     getWorkspaceSource: () => 'engine-listRows',
-    pendingRowStatus,
+    statusAuthority,
     statusRank: (value) => RANK[String(value)] ?? 0,
     readLines: () => ['A final'],
     setTimeout: setTimeoutFake,
     clearTimeout: clearTimeoutFake,
     onFailure: (failure) => failures.push(failure),
   });
-  return { api, seg, pendingRowStatus, failures, calls, confirmCalls: () => confirmCalls };
+  return { api, seg, statusAuthority, failures, calls, confirmCalls: () => confirmCalls };
 }
 
 (async () => {
@@ -98,7 +100,7 @@ function setup(options = {}) {
 
   // Pending confirmation delays verification without issuing engine reads.
   env = setup({ status: 'edited' });
-  env.pendingRowStatus.set(env.seg.key, { status: 'confirmed', until: Date.now() + 10000 });
+  env.statusAuthority.begin(env.seg.key, 'confirmed', 10000, 'confirm');
   env.api.arm(env.seg, 'A final', 1);
   await runNextTimer();
   assert.deepStrictEqual(env.calls, []);

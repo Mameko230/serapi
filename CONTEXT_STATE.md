@@ -5,23 +5,23 @@
 
 - 更新时间：2026-12-13
 - 分支：`main`（以 `git log -1` 为准；发布准备分支 `release/2.3.2`）
-- 最近主线：`b3b6765`；#118 合入 autosave-manager 薄接口与 G1
-- 当前目标：按 autosave → confirm → status-authority 等顺序逐模块 PR；本分支实现 confirm-coordinator 薄接口与 G8，后续 status-authority/hits 仍分开处理
+- 最近主线：`46dafad`；#119 合入 confirm-coordinator 薄接口与 G8
+- 当前目标：按 autosave → confirm → status-authority 等顺序逐模块 PR；本分支实现 status-authority 薄接口与 G4，后续 row-switch-orchestrator/hits 仍分开处理
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
 
 ## 验证状态
 
 ```text
-python tests/run_all.py --full    130/130 passed
+python tests/run_all.py --full    131/131 passed
 Electron contracts                11/11 passed
 python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 ```
 
 ## 当前架构事实
 
-- workspace 模块图：`electron/workspace/module-graph.json`（66 scripts）；`app.js` 7,861 行组合根预算；bridge 38/38 ESM 源 + 预构建 bundle。
-- 已抽 workspace 模块：autosave-manager/confirm-coordinator/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input/editor-actions/onboarding-tour/update-center/assets/settings/font/window-background/jump-dialog/home-view/concordance/punctuation/task-picker/target-caret/target-edit/document-switch/workspace-splitter/engine-events/ui-config/preferences/filter-native/hit-menu/filter-run/segment-detail/status-sync/page-meta/virtual-block 等；完整脚本与依赖顺序见 `electron/workspace/module-graph.json`，模块职责见 `docs/MODULE_GOVERNANCE.md`。
-- 模块治理：`docs/MODULE_GOVERNANCE.md` 定义 owner/公开面/状态所有权；`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记 10 个高风险模块；`tests/test_module_contract.py` 守卫 owner/测试/冒烟/依赖，`tests/test_architecture_limits.py` 锁定 app.js 7,996 行。
+- workspace 模块图：`electron/workspace/module-graph.json`（67 scripts）；`app.js` 7,853 行组合根预算；bridge 38/38 ESM 源 + 预构建 bundle。
+- 已抽 workspace 模块：autosave-manager/confirm-coordinator/status-authority/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input/editor-actions/onboarding-tour/update-center/assets/settings/font/window-background/jump-dialog/home-view/concordance/punctuation/task-picker/target-caret/target-edit/document-switch/workspace-splitter/engine-events/ui-config/preferences/filter-native/hit-menu/filter-run/segment-detail/status-sync/page-meta/virtual-block 等；完整脚本与依赖顺序见 `electron/workspace/module-graph.json`，模块职责见 `docs/MODULE_GOVERNANCE.md`。
+- 模块治理：`docs/MODULE_GOVERNANCE.md` 定义 owner/公开面/状态所有权；`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记 11 个高风险模块；`tests/test_module_contract.py` 守卫 owner/测试/冒烟/依赖，`tests/test_architecture_limits.py` 锁定 app.js 7,996 行。
 - 状态：`state`、`segments`、`hits`、hits loading/error/epoch、`qaIssues`、filter 状态由 store 接管；异步 QA/hits/detail/context 均有 generation gate。
 - 持久化：草稿 v2、Tag rules v2、sidecar config v2；用户数据目录为 `~/.serapi/`。
 - Bridge：旧编辑器适配已退役；生产包只带 `bridge/bundle.js`，由 `bridge-inject.js` 注入。
@@ -36,6 +36,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 - #116：同步当前代码、测试与真机账本。
 - #117：完成 Phase A 只读审计并登记 G1–G8 缺口。
 - #118：合入 autosave-manager 薄接口与 G1 草稿快照守卫。
+- #119：合入 confirm-coordinator 薄接口与 G8 只读 watchdog。
 - 2.3.2（prerelease）：右栏可读性、跨节点术语高亮、TM/TB loading 稳定性；P0 真机矩阵仍待复测。
 - 2.3.1：TDZ 修复、工作区自动打开提速。
 - #69：TM 同文件跳转先加载虚拟 block。
@@ -47,7 +48,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 
 ## 已知未完成
 
-- Phase A 只读审计已完成；G1 草稿快照与 G8 只读 watchdog 已实现并有离线守卫，E250/E264/E265 待真机；G2–G7 与 ADR-0009 其余目标行为仍待各自模块 PR，不得写成当前实现。
+- Phase A 只读审计已完成；G1 草稿快照、G8 只读 watchdog 与 G4 pending 投影闸门已实现并有离线守卫，E250/E264/E265/E266 待真机；G2、G3、G5–G7 与 ADR-0009 其余目标行为仍待各自模块 PR，不得写成当前实现。
 - #65/#66/#68：修复已合入并 dev 验证，待安装包正式复测。
 - #74：自动跳转 dev 真机通过，待安装包复测 E253。
 - #67：术语添加 HTTP 500 未能复现；诊断已合入，等待具体术语库/日志。

@@ -250,6 +250,15 @@ const TEST_CODE = `
   clearTimeout(engineDataPollTimer);
   scheduleStatusSync = () => {};
   scheduleEngineRefresh = () => {};
+  // G4: a whole snapshot that was already in flight cannot overwrite a newer save/confirm.
+  const snapshotBeforePending = segments.map((seg) => ({ ...seg }));
+  const pendingSnapshotKey = segments[0].key;
+  statusAuthority.begin(pendingSnapshotKey, "confirmed", 20000, "confirm");
+  applySnapshot({ source: "engine-listRows", current: 0, segments: snapshotBeforePending.map((seg, index) =>
+    index === 0 ? { ...seg, status: "reviewer2" } : { ...seg }) });
+  if (segments[0].status !== "confirmed") fail("in-flight snapshot overwrote an active confirm");
+  statusAuthority.clear(pendingSnapshotKey);
+  applySnapshot({ source: "engine-listRows", current: 0, segments: snapshotBeforePending });
   if (documentRowTotal !== 250) fail("document total mismatch: " + documentRowTotal);
   if (!virtualRowsEnabled) fail("long document should use the row skeleton");
   if (segments.length !== 250) fail("full scaffold expected, got " + segments.length);
@@ -726,7 +735,7 @@ function main() {
   context.__makeHost = () => buildHost(hostStats);
   context.__layout = layout;
 
-  const scripts = ['async-core.js', 'store-core.js', 'tag-core.js', 'row-core.js', 'editor-dom-core.js', 'persistence-core.js', 'cache-core.js', 'error-core.js', 'clipboard-core.js', 'hits-core.js', 'hits-view.js', 'filter-view.js', 'qa-view.js', 'qa-focus.js', 'term-editor.js', 'term-highlight.js', 'similar-view.js', 'settings-view.js', 'settings-word-limits.js', 'font-settings.js', 'window-background.js', 'jump-dialog.js', 'settings-actions.js', 'tag-rules-editor.js', 'similar-overlay.js', 'overlay-bindings.js', 'home-view.js', 'concordance-view.js', 'punctuation-core.js', 'punctuation-view.js', 'task-picker.js', 'target-caret.js', 'target-edit.js', 'autosave-manager.js', 'document-switch.js', 'workspace-splitter.js', 'engine-events.js', 'ui-config.js', 'workspace-preferences.js', 'filter-native.js', 'hit-menu.js', 'filter-run.js', 'segment-detail.js', 'confirm-coordinator.js', 'status-sync.js', 'page-meta.js', 'virtual-block.js', 'confirm-dialog.js', 'editor-insert.js', 'f9-insert.js', 'hit-insert.js', 'editor-input.js', 'editor-actions.js', 'onboarding-tour.js', 'update-center.js', 'assets-core.js', 'asset-capture.js', 'assets-panel.js', 'autoreplace.js', 'filter-query.js', 'full-filter.js', 'run-lines.js',
+  const scripts = ['async-core.js', 'store-core.js', 'tag-core.js', 'row-core.js', 'editor-dom-core.js', 'persistence-core.js', 'cache-core.js', 'error-core.js', 'clipboard-core.js', 'hits-core.js', 'hits-view.js', 'filter-view.js', 'qa-view.js', 'qa-focus.js', 'term-editor.js', 'term-highlight.js', 'similar-view.js', 'settings-view.js', 'settings-word-limits.js', 'font-settings.js', 'window-background.js', 'jump-dialog.js', 'settings-actions.js', 'tag-rules-editor.js', 'similar-overlay.js', 'overlay-bindings.js', 'home-view.js', 'concordance-view.js', 'punctuation-core.js', 'punctuation-view.js', 'task-picker.js', 'target-caret.js', 'target-edit.js', 'autosave-manager.js', 'document-switch.js', 'workspace-splitter.js', 'status-authority.js', 'engine-events.js', 'ui-config.js', 'workspace-preferences.js', 'filter-native.js', 'hit-menu.js', 'filter-run.js', 'segment-detail.js', 'confirm-coordinator.js', 'status-sync.js', 'page-meta.js', 'virtual-block.js', 'confirm-dialog.js', 'editor-insert.js', 'f9-insert.js', 'hit-insert.js', 'editor-input.js', 'editor-actions.js', 'onboarding-tour.js', 'update-center.js', 'assets-core.js', 'asset-capture.js', 'assets-panel.js', 'autoreplace.js', 'filter-query.js', 'full-filter.js', 'run-lines.js',
     'tag-profile.js', 'similar-patterns.js', 'similar.js', 'app.js']
     .map((name) => fs.readFileSync(path.join(WORKSPACE, name), 'utf8')).join('\n;\n');
   // 在 app.js 的同一作用域里注入 host stub 与运行时用例。
