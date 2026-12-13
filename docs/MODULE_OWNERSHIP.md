@@ -15,7 +15,8 @@ workspace-detail   段详情/上下文读取与缓存
 workspace-status   行状态投影、刷新、页面元数据
 workspace-status-authority 状态来源分类、pending 生命周期与投影闸门
 workspace-row-switch 切行选择会话、请求代际与失效
-workspace-hits-manager TM/TB 行关联、请求 token 与失效
+workspace-hits-manager TM/TB 行关联、请求 token、当前行术语局部失效与刷新
+workspace-term-editor 术语编辑请求与新增/编辑/快速新增/删除结果处理
 workspace-document 文档打开/切换、fallback rows 与草稿选择
 workspace-tag      canonical Tag 身份与 token 转换
 workspace-editor   target 输入、本地编辑反馈、光标、行编辑、插入
@@ -37,7 +38,8 @@ bridge             bridge registry 与页面读/写契约
 | status | workspace-status | `status-sync.js`, `page-meta.js` | 行状态投影/刷新、页面元数据 | `create(deps)` | `test_status_filter.js`, `test_row_status.js` | E104 | 是 |
 | status-authority | workspace-status-authority | `status-authority.js` | 状态来源分类、pending 生命周期、投影闸门 | `create(deps): begin/get/clear/clearAll/canProject/classify/pendingDelay` | `test_status_authority.js`, `test_filter_runtime.js` | E266 | 是 |
 | row-switch-orchestrator | workspace-row-switch | `row-switch-orchestrator.js` | 切行选择会话、请求代际与文档失效 | `create(): begin/capture/beginRequest/isCurrent/invalidate` | `test_row_switch_orchestrator.js`, `test_segment_detail.js` | E267 | 是 |
-| hits-manager | workspace-hits-manager | `hits-manager.js` | TM/TB 行关联、请求 token 与失效 | `create(): begin/isCurrent/matches/invalidate` | `test_hits_manager.js`, `test_filter_runtime.js` | E268 | 是 |
+| hits-manager | workspace-hits-manager | `hits-manager.js` | TM/TB 行关联、请求 token、当前行术语局部失效与刷新 | `create(): begin/isCurrent/matches/invalidate/afterTermMutation(deps)` | `test_hits_manager.js`, `test_filter_runtime.js` | E268/E271 | 是 |
+| term-editor | workspace-term-editor | `term-editor.js` | 术语编辑请求及 add/edit/quick-add/delete 结果处理 | `create(deps)` | `test_term_editor.js` | E271 | 是 |
 | document-switch | workspace-document | `document-switch.js` | 文档打开/切换、fallback rows 与未保存草稿选择 | `create(deps)` | `test_document_switch.js` | E269 | 是 |
 | tag | workspace-tag | `tag-core.js` | canonical Tag 身份、token 转换 | canonical helpers | `test_tag_core.js`, `test_tag_identity.js` | E218/E223 | 是 |
 | target-editor | workspace-editor | `target-edit.js`, `target-caret.js`, `editor-insert.js`, `editor-input.js` | target 输入规范化、本地编辑反馈、光标/行编辑/token 插入 | `create(deps)` | `test_target_edit.js`, `test_target_caret.js`, `test_editor_insert.js`, `test_editor_input.js` | E224/E225/E270 | 是 |
@@ -58,6 +60,6 @@ bridge             bridge registry 与页面读/写契约
 
 ## 4. 后续扩展
 
-- 下一批优先：`editor-actions`、`filter-view`、`qa-view`、`term-editor`、`assets-core`、`document-switch`。
+- 下一批优先：`editor-actions`、`filter-view`、`qa-view`、`assets-core`。
 - `docs/module-owners.json` 已接入 `tests/test_module_contract.py`，检查 owner/文件/测试/冒烟/依赖和 app.js 组合根预算。
 - 不要求一次性覆盖全部模块；先保证高风险功能不会再回到 `app.js`。

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-13",
+  "updated": "2026-12-14",
   "note": "High-risk module ownership map. The readable version is docs/MODULE_OWNERSHIP.md. Add modules here before changing their public surface or state ownership.",
   "modules": [
     {
@@ -83,11 +83,22 @@
       "module": "hits-manager",
       "owner": "workspace-hits-manager",
       "files": ["electron/workspace/hits-manager.js"],
-      "public": ["create(): begin/isCurrent/matches/invalidate"],
-      "state": "row-correlated TM/TB request tokens and lifecycle invalidation",
+      "public": ["create(): begin/isCurrent/matches/invalidate/afterTermMutation(deps)"],
+      "state": "row-correlated TM/TB request tokens, lifecycle invalidation and current-row term mutation cache/timer lifecycle",
       "deps": [],
       "tests": ["tests/test_hits_manager.js", "tests/test_filter_runtime.js"],
-      "smoke": ["E268"],
+      "smoke": ["E268", "E271"],
+      "p0": true
+    },
+    {
+      "module": "term-editor",
+      "owner": "workspace-term-editor",
+      "files": ["electron/workspace/term-editor.js"],
+      "public": ["create(deps)"],
+      "state": "term editor requests and add/edit/quick-add/delete result handling",
+      "deps": ["store-core.js"],
+      "tests": ["tests/test_term_editor.js"],
+      "smoke": ["E271"],
       "p0": true
     },
     {

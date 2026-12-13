@@ -4393,7 +4393,6 @@ const termEditor = window.SerapiTermEditor.create({
   scheduleTermHighlights,
   clearPaneSelections,
   afterTermMutation,
-  refreshWorkspaceFromEngine,
 });
 
 function openTermEditor() { return termEditor.openEditor(); }
@@ -4763,9 +4762,7 @@ function scheduleHitsRefresh(seg, reason, delay) {
   }, Math.max(0, Number(delay) || 0)));
 }
 
-// Explicit local actions invalidate only the current row. Term mutations bump
-// the epoch and invalidate every cached hit row, but still refresh only the
-// focused row; other rows revalidate when the translator switches back.
+// Explicit local actions invalidate only the current row.
 function refreshHitsAfterAction(seg, reason, delay) {
   if (!seg) return;
   const key = hitsCacheKeyFor(seg);
@@ -4776,37 +4773,22 @@ function refreshHitsAfterAction(seg, reason, delay) {
 }
 
 function afterTermMutation() {
-  hitsEpoch += 1;
-  hitsManager.invalidate();
-  hitsLoadingKey = "";
-  hitsCache.clear();
-  hitsBridgeDirty = true;
-  // Remove old rows immediately: while the fresh request is in flight the user
-  // must not be able to insert a pre-mutation hit.
-  hits = [];
-  hitsLoading = true;
-  state.selectedHit = 0;
-  renderHits();
-  for (const timer of hitsRefreshTimers.values()) clearTimeout(timer);
-  hitsRefreshTimers.clear();
-  // Do not capture the segment object here: term handlers call
-  // refreshWorkspaceFromEngine() immediately afterwards, replacing segments
-  // with fresh objects. Refresh whatever row is current when the timer fires.
-  clearTimeout(afterTermMutation.timer);
-  // The bridge also caches raw row hits for 60s. A term mutation must clear
-  // that cache before the next request, otherwise the UI stays stale for up to
-  // a minute even though the workspace cache was invalidated.
-  try {
-    const clear = window.serapiHost && window.serapiHost.invokeEngineApi
-      ? window.serapiHost.invokeEngineApi("invalidateHits", [])
-      : null;
-    if (clear && clear.catch) clear.catch(() => {});
-  } catch (_) {}
-  afterTermMutation.timer = setTimeout(() => {
-    const live = segments[state.current];
-    if (!live) return;
-    loadHitsForSegment(live, state.current, { background: false, force: true }).catch(() => {});
-  }, 120);
+  afterTermMutation.timer = hitsManager.afterTermMutation({
+    getCurrentSegment: () => segments[state.current],
+    cacheKeyFor: hitsCacheKeyFor,
+    cache: hitsCache,
+    refreshTimers: hitsRefreshTimers,
+    setLoadingKey: (value) => { hitsLoadingKey = value; },
+    clearVisible: () => {
+      hits = [];
+      hitsLoading = true;
+      state.selectedHit = 0;
+      renderHits();
+    },
+    // force/invalidate clears this row's Engine raw hits before tmHitsReq.
+    loadHits: (seg) => loadHitsForSegment(seg, segments.indexOf(seg),
+      { background: false, force: true, invalidate: true }).catch(() => {}),
+  });
 }
 
 function scheduleHitsAutoRefresh(seg, index, cacheKey) {

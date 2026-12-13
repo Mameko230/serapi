@@ -1,7 +1,7 @@
 # 未发版变更
 
 > 基线：`v2.3.2`
-> 最后更新：2026-12-13
+> 最后更新：2026-12-14
 > 维护规则：**每个合入 `main` 的功能或修复，作者在同一个 PR 里加一条**。`CHANGELOG.md` 和 `docs/RELEASE_$ver.md` 只在发版时由 release manager 从本文件整理，不在这里写发布历史。
 
 ## 待发版摘要
@@ -14,6 +14,7 @@
 - hits-manager 与 Bridge 按显式 rowId 隔离 TM/TB 请求和结果，旧 error/finally 不污染新请求；E268 待真机验证。
 - document-switch fallback 成功后复用同一次明确 rows，避免额外 `listRows` 与空 preloaded 竞态；E269 待真机验证。
 - target 输入不再默认失效并重新请求 TM/TB hits，本地高亮、草稿、live QA 与编辑代际保持独立；E270 待真机验证。
+- 术语新增、编辑、快速新增和删除统一只失效当前行，保留其他行 cache/timer，不再重建工作区；Engine raw hits 在当前行请求前失效，E271 待真机验证。
 
 ## 条目
 
@@ -29,6 +30,7 @@
 | 待发版 | fix | TM/TB 按显式 rowId 分槽，旧请求不污染新状态 | #122 | lead | E268 待真机 |
 | 待发版 | fix | 文档 fallback 复用明确 rows，避免空 preloaded 与重复读取 | #124 | lead | E269 待真机 |
 | 待发版 | fix | target 输入不默认刷新 TM/TB，保留本地高亮、草稿与 QA | #126 | lead | E270 待真机 |
+| 待发版 | fix | 术语修改只失效当前行，不重建工作区或清其他行缓存 | #128 | lead | E271 待真机 |
 
 ## 详细记录
 
@@ -89,3 +91,10 @@
 - dirty/localEditSeq、target-only 术语高亮、草稿快照、live QA、限制/标点和确认失效保持原路径；locked/IME 输入仍不触碰模型。
 - AR 继续根据当前 source 与已有 hits 本地生成，不新增 AR 状态或服务端刷新；切行和显式刷新保持原语义。G7 术语局部失效不在本 PR。
 - 守卫：`tests/test_editor_input.js`、`electron/tests/workspace-contract.js`；E270 待真机。
+
+### fix: 术语修改的当前行局部失效（#128，已实现，待真机验证）
+
+- `hits-manager` 新增 `afterTermMutation(deps)`，统一拥有当前行术语修改后的前端 cache/timer 失效、可见旧 hits 清理和局部刷新；不再递增全局 epoch、清空所有行或设置全局 Engine raw-hit dirty。
+- `term-editor` 登记为高风险 owner；add/edit/quick-add/delete 成功路径统一只做局部失效，不再调用 `refreshWorkspaceFromEngine()` 重建工作区。
+- 当前行局部请求使用 force/invalidate，保证 `invalidateHits(rowNo,rowId)` 先于 `tmHitsReq`；旧响应代际守卫和 stale-hit 插入保护保持。完整 document-session 不在本 PR。
+- 守卫：`tests/test_hits_manager.js`、`tests/test_term_editor.js`、`tests/test_filter_runtime.js`、`electron/tests/workspace-contract.js`；E271 待真机。

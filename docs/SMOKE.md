@@ -548,3 +548,10 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 2. 输入停顿后，target-only 术语高亮、草稿快照、live QA、字数/行数限制和标点视图仍按原路径更新；dirty 与 localEditSeq 正常推进，locked/IME 组合输入不改模型。
 3. 不新增服务端请求时，AR 继续根据当前 source 和已有 hits 本地生成；切行与显式强制刷新仍会重新校验 hits，不得被本项一并禁用。
 4. 守卫：`node tests/test_editor_input.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、请求次数和结果，不记录正文、真实 URL 或项目数据。
+
+## E271 术语修改的当前行局部失效（2026-12-14，待真机）
+
+1. 在脱敏测试文档中段 A 有可见 hits、相邻段 B 已有缓存时，分别执行术语新增、编辑、快速新增和删除；四条成功路径都不得调用整文档工作区重建，当前行正文、选行和草稿保持不变。
+2. 每次成功修改后，段 A 的旧 hits 立即可见地失效且不能插入；只重新请求段 A。段 B 的前端 hits cache 与刷新 timer 不得因 A 的术语修改被清空。
+3. 在 Engine 页面核对当前行 `invalidateHits(rowNo,rowId)` 先于对应 `tmHitsReq`；不得为局部术语修改调用无 rowId 的全量 raw-hit 清除。旧请求的迟到响应仍不得污染新结果。
+4. 守卫：`node tests/test_hits_manager.js`、`node tests/test_term_editor.js`、`node tests/test_filter_runtime.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏 rowId、请求次序和结果，不记录术语正文、真实项目或 URL。
