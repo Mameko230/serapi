@@ -533,3 +533,11 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 2. 返回段 A，恢复内容必须是 A 的输入时快照，不得混入 B 的正文或 Tag；状态不得因本地草稿保存而自动确认。
 3. 同一段连续输入时只保留最新快照；切文档选择“保存草稿并退出”时同样不得串入新文档 DOM。
 4. 守卫：`node tests/test_autosave_manager.js`、`node tests/test_document_switch.js`；仅记录脱敏段号、状态和结果，不记录正文。
+
+## E269 文档切换 fallback rows 复用（2026-12-13，待真机）
+
+1. 在脱敏测试文档中模拟或捕获前 8 次 `listRows` 尚未 materialize、随后 fallback 成功的打开过程；记录脱敏请求次数与结果，不记录真实 URL、GUID 或正文。
+2. fallback 成功后，工作区必须直接使用该次明确 rows/total/docUrl 投影；`refreshWorkspaceFromEngine` 不得收到 `null` preloaded，也不得紧接着发出额外 `listRows`。
+3. 确认打开的是目标文档、段数与行身份正确；不可用或切换序列过期时仍走原失败/取消路径，不得把空数组当成有效文档。
+4. 有本地草稿时先分别覆盖“保存草稿并退出”和“强制退出”；fallback 只复用读取结果，不得新增服务端写回、确认或状态修改。
+5. 守卫：`node tests/test_document_switch.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段数、请求次序和结果。

@@ -30,6 +30,7 @@
 | G4 读取期间新建的 save/confirm pending 可被旧后台响应覆盖 | 多源状态只在读取前检查 pending，且按 rank 决定投影，缺少统一来源权威与生命周期 | `tests/test_status_authority.js`、`tests/test_filter_runtime.js`；E266；已实现，待真机验证 |
 | G3 A→B→A 时旧详情响应可复用假 loaded 状态或污染缓存 | 请求开始即标记 loaded，缓存写入早于 selection/request 校验 | `tests/test_row_switch_orchestrator.js`、`tests/test_segment_detail.js`；E267；已实现，待真机验证 |
 | G2 A/B 命中响应互相满足轮询，旧 error/finally 可污染新请求状态 | Bridge 所有行共享 `_tm`，工作区 catch/finally 缺少完整请求代际校验 | `tests/test_hits_manager.js`、`tests/test_filter_runtime.js`；E268；已实现，待真机验证 |
+| G5 文档 fallback 成功后仍传空 preloaded，导致额外读取与竞态窗口 | fallback 只返回 boolean，已读取 rows 未传给工作区 refresh | `tests/test_document_switch.js`；E269；已实现，待真机验证 |
 
 ## 2.3.1 相关修复
 

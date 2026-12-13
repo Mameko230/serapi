@@ -91,6 +91,17 @@
       "p0": true
     },
     {
+      "module": "document-switch",
+      "owner": "workspace-document",
+      "files": ["electron/workspace/document-switch.js"],
+      "public": ["create(deps)"],
+      "state": "task document opening, readiness fallback rows and unsaved-draft choice",
+      "deps": [],
+      "tests": ["tests/test_document_switch.js"],
+      "smoke": ["E269"],
+      "p0": true
+    },
+    {
       "module": "tag",
       "owner": "workspace-tag",
       "files": ["electron/workspace/tag-core.js"],
