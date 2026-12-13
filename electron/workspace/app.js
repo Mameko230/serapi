@@ -1235,7 +1235,6 @@ if (PERF_ON) {
 }
 
 const DRAFT_PREFIX = "serapi:draft:";
-const draftTimers = new Map();
 
 function draftKey(seg) {
   return DRAFT_PREFIX + String(seg.key || seg.no) + ":" + String(seg.src || "").length;
@@ -1254,16 +1253,22 @@ function saveDraft(seg, lines, tokens) {
   if (PERF_ON) perfAdd("draft", performance.now() - __perfT0, { chars: lines.join(" ").length });
 }
 
+const autosaveManager = window.SerapiAutosaveManager.create({
+  delay: 280,
+  setTimeout,
+  clearTimeout,
+  readLines: draftLinesFromDom,
+  readTokens: buildTargetTokensFromDom,
+  saveDraft,
+  getNote: () => document.querySelector("#autosaveNote"),
+});
+
 function saveDraftSoon(seg) {
-  if (!seg) return;
-  const note = document.querySelector("#autosaveNote");
-  if (note) note.textContent = "草稿保存中…";
-  clearTimeout(draftTimers.get(seg.key));
-  draftTimers.set(seg.key, setTimeout(() => {
-    saveDraft(seg, draftLinesFromDom(), buildTargetTokensFromDom());
-    draftTimers.delete(seg.key);
-    if (note) note.textContent = "草稿已保存";
-  }, 280));
+  autosaveManager.saveSoon(seg);
+}
+
+function saveDraftNow(seg, lines, tokens) {
+  autosaveManager.saveNow(seg, lines, tokens);
 }
 
 function restoreDraft(seg) {
@@ -1292,8 +1297,7 @@ function restoreDraft(seg) {
 
 function clearDraft(seg) {
   if (!seg) return;
-  clearTimeout(draftTimers.get(seg.key));
-  draftTimers.delete(seg.key);
+  autosaveManager.cancel(seg);
   try { localStorage.removeItem(draftKey(seg)); } catch (_) {}
 }
 
@@ -5890,9 +5894,7 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
       // the debounced timer so it cannot write new-document text into the old
       // draft slot.
       if (activeEditing && (activeEditing._dirty || activeEditing._userEdited)) {
-        clearTimeout(draftTimers.get(activeEditing.key));
-        draftTimers.delete(activeEditing.key);
-        saveDraft(activeEditing, draftLinesFromDom(), buildTargetTokensFromDom());
+        saveDraftNow(activeEditing);
       }
       jumpLockTarget = 0;
       jumpLockUntil = 0;
@@ -6396,7 +6398,7 @@ function selectSegment(no, source) {
     if (jumpLockTarget && Number(no) !== jumpLockTarget) { jumpLockTarget = 0; jumpLockUntil = 0; }
   clearPaneSelections();
   const previous = segments[state.current];
-  if (previous && previous._dirty) saveDraft(previous, draftLinesFromDom(), buildTargetTokensFromDom());
+  if (previous && previous._dirty) saveDraftNow(previous);
   state.current = idx;
   qaFocus = null;
   clearQaFocusHighlight();
@@ -7066,10 +7068,7 @@ function getDocumentSwitchController() {
     document,
     window,
     storage: localStorage,
-    draftTimers,
-    draftLinesFromDom,
-    buildTargetTokensFromDom,
-    saveDraft,
+    saveDraftNow,
     clearDraft,
     getSegments: () => segments,
     getState: () => state,

@@ -2,7 +2,7 @@
 
 > 模块契约和变更协议见 `docs/MODULE_GOVERNANCE.md`。  
 > 机器可读版本：`docs/module-owners.json`；CODEOWNERS 只做 GitHub review 路由，不替代本表。  
-> 先登记高风险模块；新模块或公开面/状态所有权变化时同步更新，不做 64 个模块的一次性回填。
+> 先登记高风险模块；新模块或公开面/状态所有权变化时同步更新，不做 65 个模块的一次性回填。
 
 ## 1. Owner 角色
 
@@ -15,6 +15,7 @@ workspace-detail   段详情/上下文读取与缓存
 workspace-status   行状态投影、刷新、页面元数据
 workspace-tag      canonical Tag 身份与 token 转换
 workspace-editor   target 光标、行编辑、插入
+workspace-autosave 草稿快照、逐行防抖计时器、立即保存与取消
 workspace-update   更新检查、弹层、下载进度
 bridge             bridge registry 与页面读/写契约
 ```
@@ -31,6 +32,7 @@ bridge             bridge registry 与页面读/写契约
 | status | workspace-status | `status-sync.js`, `page-meta.js` | 行状态投影/刷新、页面元数据 | `create(deps)` | `test_status_filter.js`, `test_row_status.js` | E104 | 是 |
 | tag | workspace-tag | `tag-core.js` | canonical Tag 身份、token 转换 | canonical helpers | `test_tag_core.js`, `test_tag_identity.js` | E218/E223 | 是 |
 | target-editor | workspace-editor | `target-edit.js`, `target-caret.js`, `editor-insert.js` | target 光标/行编辑/token 插入 | `create(deps)` | `test_target_edit.js`, `test_target_caret.js`, `test_editor_insert.js` | E224/E225 | 是 |
+| autosave-manager | workspace-autosave | `autosave-manager.js` | 输入时草稿快照、逐行防抖计时器、立即保存与取消 | `create(deps): saveSoon/saveNow/cancel` | `test_autosave_manager.js` | E264 | 是 |
 | update | workspace-update | `update-center.js` | 更新检查/弹层/下载进度 | `create(deps)` | `test_update_center.js`, `test_update_overlay.js` | E246 | 否 |
 | bridge-read | bridge | `bridge/segment_api.js`, `bridge/row_ops.js` | 挂载 view 读写、rowId 身份守卫 | `readSegment` / `writeSegment` | `electron/tests/bridge-contract.js`, `test_direct_write.js` | E84 | 是 |
 

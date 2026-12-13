@@ -14,8 +14,7 @@ const noop = () => {};
 const calls = [];
 const api = context.window.SerapiDocumentSwitch.create({
   document: { querySelector: () => null }, window: context.window, storage,
-  draftTimers: new Map(), draftLinesFromDom: () => [], buildTargetTokensFromDom: () => [],
-  saveDraft: noop, clearDraft: noop,
+  saveDraftNow: noop, clearDraft: noop,
   getSegments: () => [], getState: () => ({ current: 0 }),
   getCurrentDocumentUrl: () => 'https://memoq.example/projects/p/docs/d',
   getHomeConfig: () => ({ memoq_url: 'https://memoq.example' }),

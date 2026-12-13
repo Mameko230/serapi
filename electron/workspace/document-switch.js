@@ -32,12 +32,9 @@ function dirtySegmentsForSwitch() {
 function saveDraftsForSwitch() {
   const current = getSegments()[getState().current];
   for (const seg of dirtySegmentsForSwitch()) {
-    // Cancel the autosave timer first: it could fire after the next document is
-    // rendered and write that document's DOM into this segment's draft slot.
-    clearTimeout(deps.draftTimers.get(seg.key));
-    deps.draftTimers.delete(seg.key);
-    if (seg === current) deps.saveDraft(seg, deps.draftLinesFromDom(), deps.buildTargetTokensFromDom());
-    else deps.saveDraft(seg, Array.isArray(seg.tgtLines) ? seg.tgtLines : [String(seg.tgt || "")], null);
+    // saveNow cancels the old timer before persisting an explicit snapshot.
+    if (seg === current) deps.saveDraftNow(seg);
+    else deps.saveDraftNow(seg, Array.isArray(seg.tgtLines) ? seg.tgtLines : [String(seg.tgt || "")], null);
   }
 }
 
