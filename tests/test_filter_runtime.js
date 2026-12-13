@@ -521,12 +521,20 @@ const TEST_CODE = `
   stats().deferNormalizeHits = true;
   stats().hitsRequests = [];
   stats().normalizeHits = [];
+  stats().hitEvents = [];
   const oldHits = loadHitsForSegment(hitSeg, 0, { force: true });
   await waitFor("old hits request", () => stats().hitsRequests.length === 1);
   stats().hitsSlots[hitSeg.key] = { status: "done", ok: true, rowId: hitSeg.key, tm: [], tb: [], at: [] };
   await waitFor("old hits normalize", () => stats().normalizeHits.length === 1);
+  const eventCountBeforeMutation = stats().hitEvents.length;
   afterTermMutation();
   await waitFor("replacement hits request", () => stats().hitsRequests.length === 2);
+  const mutationEvents = stats().hitEvents.slice(eventCountBeforeMutation, eventCountBeforeMutation + 2);
+  if (mutationEvents.length !== 2 || mutationEvents[0].type !== "invalidate"
+    || mutationEvents[0].rowId !== hitSeg.key || mutationEvents[1].type !== "request"
+    || mutationEvents[1].rowId !== hitSeg.key) {
+    fail("term mutation must invalidate only the current Engine row before its request: " + JSON.stringify(mutationEvents));
+  }
   const replacementHitKey = hitsCacheKeyFor(hitSeg);
   if (hitsLoadingKey !== replacementHitKey) fail("replacement hits request must own the loading key");
   stats().normalizeHits.shift().reject(new Error("synthetic stale hits failure"));
@@ -717,8 +725,13 @@ function buildHost(hostStats) {
       if (name === 'segmentInfo') {
         return { ok: true, value: { ok: true, contextId: '', originalId: '', comments: [], speaker: '' } };
       }
+      if (name === 'invalidateHits') {
+        hostStats.hitEvents.push({ type: 'invalidate', rowNo: argv[0], rowId: argv[1] });
+        return { ok: true, value: { ok: true, rowId: argv[1] } };
+      }
       if (name === 'tmHitsReq') {
         const rowId = String(argv[1]);
+        hostStats.hitEvents.push({ type: 'request', rowNo: argv[0], rowId });
         hostStats.hitsRequests.push({ rowNo: argv[0], rowId });
         hostStats.hitsSlots[rowId] = { status: hostStats.hitsManual ? 'pending' : 'done',
           ok: true, rowId, tm: [], tb: [], at: [] };
@@ -741,7 +754,7 @@ function main() {
     rowStatuses: 0, scanRows: 0, statusDelay: 0, corpusDelay: 0,
     filterReq: 0, filterState: 0, clearFilterReq: 0, listRows: 0,
     filterDelay: 0, nativeFail: false, filterCapability: true,
-    hitsRequests: [], hitsSlots: {}, hitsManual: false,
+    hitsRequests: [], hitsSlots: {}, hitsManual: false, hitEvents: [],
     deferNormalizeHits: false, normalizeHits: [],
   };
   const context = {

@@ -26,6 +26,44 @@ function managerLifecycle() {
   assert.ok(!manager.isCurrent(currentB));
 }
 
+async function termMutationLocal() {
+  const context = {
+    window: {}, console, JSON, String, Map, Promise, setTimeout, clearTimeout,
+  };
+  context.window = context;
+  vm.createContext(context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'hits-manager.js'), 'utf8'), context);
+  const manager = context.SerapiHitsManager.create();
+  const current = { no: 1, key: 'A' };
+  const other = { no: 2, key: 'B' };
+  const cache = new Map([['A:0', { hits: ['old-A'] }], ['B:0', { hits: ['cached-B'] }]]);
+  const refreshTimers = new Map([
+    ['A', setTimeout(() => {}, 10000)],
+    ['B', setTimeout(() => {}, 10000)],
+  ]);
+  let loadingKey = 'A:0';
+  let visibleClears = 0;
+  const loads = [];
+  manager.afterTermMutation({
+    getCurrentSegment: () => current,
+    cacheKeyFor: (seg) => seg.key + ':0',
+    cache,
+    refreshTimers,
+    setLoadingKey: (value) => { loadingKey = value; },
+    clearVisible: () => { visibleClears += 1; },
+    loadHits: (seg) => { loads.push(seg.key); return Promise.resolve(); },
+  });
+  assert.strictEqual(cache.has('A:0'), false, 'mutated row cache must be invalidated');
+  assert.deepStrictEqual(cache.get('B:0'), { hits: ['cached-B'] }, 'other row cache must survive');
+  assert.strictEqual(refreshTimers.has('A'), false, 'mutated row timer must be cancelled');
+  assert.strictEqual(refreshTimers.has('B'), true, 'other row timer must survive');
+  assert.strictEqual(loadingKey, '');
+  assert.strictEqual(visibleClears, 1, 'stale visible hits must be removed before reload');
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.deepStrictEqual(loads, ['A'], 'only the affected current row is reloaded');
+  clearTimeout(refreshTimers.get('B'));
+}
+
 async function bridgeRowCorrelation() {
   const pending = new Map();
   const context = {
@@ -81,6 +119,7 @@ async function bridgeRowCorrelation() {
 
 (async () => {
   managerLifecycle();
+  await termMutationLocal();
   await bridgeRowCorrelation();
   console.log('HITS_MANAGER_TEST: PASS');
 })().catch((err) => { console.error(err); process.exitCode = 1; });

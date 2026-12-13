@@ -26,7 +26,6 @@
     const scheduleTermHighlights = deps.scheduleTermHighlights;
     const clearPaneSelections = deps.clearPaneSelections;
     const afterTermMutation = deps.afterTermMutation;
-    const refreshWorkspaceFromEngine = deps.refreshWorkspaceFromEngine;
 
     let termPending = null;
     let termQuickContext = null;
@@ -281,7 +280,6 @@ async function handleTermEvent(event) {
       clearPaneSelections();
       afterTermMutation();
       toast("术语修改已保存");
-      refreshWorkspaceFromEngine();
     } else {
       setTermStatus("保存失败：" + String(data.err || "memoQ 拒绝"), true);
       termPending = null;
@@ -298,7 +296,6 @@ async function handleTermEvent(event) {
       clearPaneSelections();
       afterTermMutation();
       toast("术语已写入 memoQ 术语库");
-      refreshWorkspaceFromEngine();
     } else {
       setTermStatus(termAddErrorText(data.err, "memoQ 拒绝添加"), true);
       termPending = null;
@@ -308,7 +305,6 @@ async function handleTermEvent(event) {
   if (event.type === "term-quick-result") {
     if (data.ok) {
       afterTermMutation();
-      refreshWorkspaceFromEngine();
       toast("术语已添加到 memoQ" + (data.tbName ? "：" + data.tbName : ""));
     } else {
       toast(termAddErrorText(data.err));

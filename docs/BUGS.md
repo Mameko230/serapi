@@ -32,6 +32,7 @@
 | G2 A/B 命中响应互相满足轮询，旧 error/finally 可污染新请求状态 | Bridge 所有行共享 `_tm`，工作区 catch/finally 缺少完整请求代际校验 | `tests/test_hits_manager.js`、`tests/test_filter_runtime.js`；E268；已实现，待真机验证 |
 | G5 文档 fallback 成功后仍传空 preloaded，导致额外读取与竞态窗口 | fallback 只返回 boolean，已读取 rows 未传给工作区 refresh | `tests/test_document_switch.js`；E269；已实现，待真机验证 |
 | G6 每次 target 输入都失效并重新请求 TM/TB hits | 输入规范化路径混入默认服务端刷新，与本地高亮/QA/草稿反馈耦合 | `tests/test_editor_input.js`、workspace-contract；E270；已实现，待真机验证 |
+| G7 术语修改清空所有行缓存且新增/编辑/快速新增重建工作区 | 全局 epoch/cache/timer 与 Engine dirty 绑定术语局部行为，成功路径刷新边界不一致 | `tests/test_hits_manager.js`、`tests/test_term_editor.js`、`tests/test_filter_runtime.js`；E271；已实现，待真机验证 |
 
 ## 2.3.1 相关修复
 

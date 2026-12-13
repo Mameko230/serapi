@@ -442,14 +442,17 @@ assert.ok(termEditor.includes('首次使用 Ctrl+Q') && termEditor.includes('if 
 assert.ok(app.includes('function adjacentVisibleSegment') && app.includes('moveTargetCaret(delta, caretX)'),
   'single-visual-line target arrows fall through to the adjacent segment');
 assert.ok(termEditor.includes('term-quick-result') && termEditor.includes('afterTermMutation();')
-  && app.includes('refreshWorkspaceFromEngine();'),
-  'Ctrl+Q add invalidates and refreshes the current TM/TB column');
+  && !termEditor.includes('refreshWorkspaceFromEngine')
+  && hitsManager.includes('function afterTermMutation'),
+  'term add/edit/quick-add/delete invalidate locally without rebuilding the workspace');
 assert.ok(app.includes('afterTermMutation.timer') && termEditor.includes('termBaseDisplayName(fallback)')
   && !termEditor.includes('(fallback && fallback.meta)') && css.includes('font: 8px/1.35 var(--font-ui)'),
-  'term edit shows the TB name and mutation refresh survives workspace snapshot replacement');
-assert.ok(allow.methods.includes('invalidateHits') && app.includes('hitsBridgeDirty')
-  && app.includes('promiseWithTimeout(host.invokeEngineApi("invalidateHits", [])'),
-  'term mutations clear the bridge raw-hit cache before any row can be reused');
+  'term edit shows the TB name and keeps a single local mutation timer');
+assert.ok(allow.methods.includes('invalidateHits')
+  && app.includes('if (invalidate || force || !background)')
+  && app.includes('{ background: false, force: true, invalidate: true }')
+  && hitsManager.includes('deps.cache.delete') && hitsManager.includes('deps.refreshTimers.delete'),
+  'term mutations invalidate only the current frontend row and its Engine raw hits before reload');
 assert.ok(app.includes('function jumpSelectTarget') && app.includes('jumpSelectTarget(target)'),
   'jump uses one selection path and does not rely on stale virtual-row state');
 assert.ok(filterRun.includes('revealSegmentInList(current.no, "center")'),
