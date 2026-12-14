@@ -33,7 +33,7 @@
 | 待发版 | fix | target 输入不默认刷新 TM/TB，保留本地高亮、草稿与 QA | #126 | lead | E270 待真机 |
 | 待发版 | fix | 术语修改只失效当前行，不重建工作区或清其他行缓存 | #128 | lead | E271 待真机 |
 | 待发版 | fix | Tag 原生 occurrence、单一写回计划与局部规则投影 | #131 | lead | E272/E273 部分 dev 真机通过 |
-| 待发版 | fix | TM 整句/片段与换行拆分保留同形 Tag 原生身份 | 待开 PR | lead | E272 view 真机通过，direct 待覆盖 |
+| 待发版 | fix | TM 整句/片段与换行拆分保留同形 Tag 原生身份 | #132 | lead | E272 view 真机通过，direct 待覆盖 |
 
 ## 详细记录
 
@@ -109,7 +109,7 @@
 - 纯样式规则只刷新现有 pill，保留 DOM host、registry id/nativeRef 和光标；修复颜色输入与高级文本框重复 id。不同 output/NumID 的同形组合、direct 真机和其他规则操作仍待覆盖。
 - 守卫：`tests/test_tag_core.js`、`tests/test_tag_identity.js`、`tests/test_newline_write_attrs.js`、`tests/test_tag_projection.js`、`tests/test_tag_rules_editor.js`；E272/E273 部分 dev 真机通过。
 
-### fix: TM 同形 Tag 整句/片段身份保留（待开 PR）
+### fix: TM 同形 Tag 整句/片段身份保留（#132）
 
 - TM 映射直接返回带 source occurrence 的 canonical token，不再把 editor run 二次包装成 token；整句、片段、相似句和 concordance 继续共用 `tokensToRuns()` 唯一投影。
 - TM 译文详情补齐既有 `data-hit-side="tgt"` 选区契约；换行拆分先把扁平 token 投影为 run，避免相邻同形 Tag 在 DOM 回读时丢失 nativeRef。
