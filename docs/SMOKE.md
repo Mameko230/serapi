@@ -587,3 +587,11 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 2. view 写回 readback：期望编号为空而服务端补发同一语义身份编号时必须接受；期望有编号而服务端缺编号必须拒绝；direct 的 `allowMissingNativeIds` 例外不变，顺序、canonical identity、完整原生属性始终严格。
 3. 项目规则 pattern=`<br>`、分类换行保存后，编辑器 pill 不得消失、单行段源行不得碎化；换行规则只按 Tag 内部名匹配，颜色/隐藏等视觉分类保留显示文本匹配。测试规则清空后段恢复原显示。
 4. 恢复测试段内容、草稿与项目规则（rules/deleted 归零）。守卫：`node tests/test_f9_occurrence.js`、`node tests/test_tag_core.js`、`node tests/test_tag_profile.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、toast 文案、计数和布尔结果，不记录正文、真实 URL 或项目数据。
+
+## E276 Enter 拦截真实路径、写回 nodeType 与规则显示名称（2026-12-14，dev 部分通过）
+
+1. 修复前记录：真实打字路径 keydown 目标是 `.b-target-editor`（contenteditable 在行容器根），Enter 未被拦截；浏览器 insertParagraph 分段（行数 +1、行内 `<br>` +1、光标元素级漂移），模型完全未更新；随后 Backspace/写回连锁错乱，Ctrl+Enter 写回报 `write ERR Cannot read properties of null (reading 'nodeType')`。记录器只记按键类型、行数/br 计数、光标节点类型，不记正文。
+2. 修复后 dev 复测：编辑器根派发 Enter，状态栏「已插入第 N 行」，DOM 行数 +1、`<br>` 计数 0、模型行与 DOM 一致；新空行行首 Backspace 合并回原行数，光标落回上一行文本节点；`isComposing` 的 Enter 不拦截（留给输入法提交组词）。
+3. 写回：Ctrl+Enter 不再出现 nodeType 空指针，推进到 token 绑定层；本段源换行 Tag 弱编号（同名同号）触发「Tag 无法唯一对应原文 occurrence」，属独立未闭环问题（见 BUGS）。
+4. 点源文 br pill 新建规则：显示名称由 `<br>` 改为 `br`（剥 `#NumID` 前缀与尖括号）；pattern 仍自动填内部名，定位语义不变。
+5. 恢复测试段规则与状态。守卫：`node tests/test_editor_actions.js`、`node tests/test_tag_core.js`；仅记录脱敏计数、toast 文案与布尔结果。

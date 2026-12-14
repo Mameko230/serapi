@@ -28,6 +28,8 @@
 | F9 可选择部分同形 occurrence；异构换行按视觉顺序写回；额外 Enter/明确副本不消耗 occurrence，无来源 Tag 零 PUT；同语义弱快照不得降级强原生身份，弱证据 F9 零插入 | `tests/test_tag_write_plan.js`；`tests/test_f9_occurrence.js`；`tests/test_segment_detail.js`；`tests/test_tag_identity.js`；`tests/test_newline_tags.py`；`tests/test_workspace_lines.py`；workspace-contract | E274 |
 | 已绑定源 occurrence 的弱编号 Tag（output/NumID 未载入）允许 F9 插入与写回，服务端 readback 补发编号为权威；写回预检不再以缺编号单独阻塞，nativeError／无 symbol／无 attrs 仍拒 | `tests/test_f9_occurrence.js`；`tests/test_tag_core.js`；workspace-contract | E275 |
 | Tag 规则换行分类只按内部名匹配（display 永不触发换行语义）；颜色/隐藏等视觉分类保留显示文本匹配 | `tests/test_tag_profile.js` | E275 |
+| 编辑器根聚焦时 Enter 必须由应用拦截：keydown 目标是根时从 selection 回退解析当前行，isComposing 让给输入法；浏览器默认 insertParagraph 不得进入 DOM | `tests/test_editor_actions.js` | E276 |
+| 点源 pill 新建规则的显示名称剥离 `#NumID` 前缀与尖括号（`<br>`→`br`、`</b>`→`b`）；规则定位只由 pattern（内部名）决定 | `tests/test_tag_core.js` | E276 |
 
 ## P1（核心工作区）
 

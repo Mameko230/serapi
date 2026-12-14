@@ -58,6 +58,18 @@
     return display.replace(/^#\S+\s+/, "").trim();
   }
 
+  // Rule-dialog default label: a human-readable name for the Tag. The locating
+  // key is the rule pattern (internal name, ADR-0010); the label only needs to
+  // read well, so memoQ displayText decorations are stripped ("<br>" -> "br").
+  function suggestRuleLabel(token, value) {
+    if (value !== undefined && value !== null && String(value).trim() !== "") {
+      return String(value).trim();
+    }
+    const display = displayValue(token);
+    const inner = display.replace(/^[\s</]+/, "").replace(/>\s*$/, "").trim();
+    return inner || display;
+  }
+
   // Source tokens from the bridge may carry attributes at top level or under
   // attrs/raw. The write path must reuse the same raw attributes instead of
   // sending a bare .rxt.
@@ -416,6 +428,7 @@
     isNewline,
     canonicalAttributes,
     displayValue,
+    suggestRuleLabel,
     canonicalToken,
     canonicalize,
     sourceAttributes,

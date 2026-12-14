@@ -55,6 +55,7 @@ const api = context.window.SerapiEditorActions.create(deps);
 function event(overrides) {
   return Object.assign({
     key: '', ctrlKey: false, metaKey: false, shiftKey: false,
+    isComposing: false,
     target: { tagName: 'DIV' }, prevented: false,
     preventDefault() { this.prevented = true; },
   }, overrides || {});
@@ -180,6 +181,46 @@ e = event({ key: 'r', ctrlKey: true });
 api.handleKeydown(e);
 assert.deepStrictEqual(calls, ['refresh']);
 
+
+reset();
+// --- E276: Enter must intercept when the editor root holds focus ---
+// contenteditable lives on .b-target-editor, so a real keydown targets the
+// root, not a .target-text line; the line is resolved from the selection.
+const editorRoot = {
+  tagName: 'DIV',
+  closest(sel) {
+    if (sel === '#codePane .b-target-editor' || sel === '#codePane') return this;
+    return null;
+  },
+};
+const selLine = {
+  tagName: 'DIV', isTarget: true,
+  closest(sel) {
+    if (sel === '#codePane .target-text' || sel === '#codePane') return this;
+    return null;
+  },
+};
+deps.window.getSelection = () => ({ anchorNode: selLine, rangeCount: 1 });
+e = event({ key: 'Enter', target: editorRoot });
+api.handleKeydown(e);
+assert.ok(e.prevented, 'Enter from the editor root is intercepted');
+assert.deepStrictEqual(calls, ['lineBreak'], 'line break fires via the selection-resolved line');
+
+// IME composition Enter commits the composition; it must not insert a break.
+reset();
+e = event({ key: 'Enter', target: editorRoot, isComposing: true });
+api.handleKeydown(e);
+assert.strictEqual(e.prevented, false, 'composition Enter is left to the IME');
+assert.deepStrictEqual(calls, []);
+
+// A stale editor selection must not hijack Enter in dialogs etc.
+reset();
+const dialogEl = { tagName: 'DIV', closest: () => null };
+e = event({ key: 'Enter', target: dialogEl });
+api.handleKeydown(e);
+assert.strictEqual(e.prevented, false, 'Enter outside the editor is not intercepted');
+assert.deepStrictEqual(calls, []);
+delete deps.window.getSelection;
 
 reset();
 const textEntry = { tagName: 'INPUT', closest: (sel) => (String(sel).includes('input') ? textEntry : null) };

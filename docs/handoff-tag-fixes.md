@@ -195,3 +195,25 @@ node "working files/cdp-eval-tag-ui.js" 9224 "<target URL 非敏感片段>" "<JS
 - 三个问题各自修了什么：F9 弱编号放行 / 写回不阻塞 / `<br>` 规则过滤；
 - 哪些是真机通过、哪些仍待 `direct:true`、Setup 或完整 P0 矩阵复测；
 - 分类（本次属 C 类，按 ADR-0010 边界执行）、守卫位置、最小验证证据。
+
+---
+
+## 七、后续 Bug 批次（E276，2026-12-14 闭环）
+
+用户在 E275 合入后又报告三个问题，已定位并修复（单一 PR，账本见 UNRELEASED/BUGS/
+FEATURE_GUARD_INDEX/SMOKE E276/P0_GUARD_INDEX）：
+
+1. **Enter 加换行后光标漂移、显示不正确、行内冒出 `<br>`**：`editor-actions.js` Enter
+   分支要求 `event.target.closest('.target-text')`，而 contenteditable 在
+   `.b-target-editor` 根上，真实 keydown 目标是根 → 拦截从未生效，Chrome 默认
+   insertParagraph 分段。修复：目标在编辑器内时从 selection 回退解析行（同 Backspace
+   分支策略）+ `isComposing` 守卫。
+2. **写回 `write ERR ... null.nodeType`**：是问题 1 畸形 DOM 的下游（memoQ 页内空
+   指针）。Enter 修复后消除；写回推进到 token 绑定层后暴露独立问题——源换行 Tag 弱
+   编号（同名同号）时多换行位置绑定被拒「Tag 无法唯一对应原文 occurrence」，登记未
+   闭环，待独立 PR。
+3. **点源 pill 新建规则显示名称填 `<br>`**：`tag-core.js` 新增 `suggestRuleLabel()`
+   剥 `#NumID` 前缀与尖括号（→`br`）；定位仍只由 pattern（内部名）决定。
+
+守卫：`tests/test_editor_actions.js`、`tests/test_tag_core.js`。dev 真机复测：Enter/
+Backspace 拦截、0 残留 br、模型与 DOM 一致、写回 nodeType 消除。
