@@ -65,8 +65,7 @@ export function create(deps) {
             var nl = null;
             for (var ni = 0; ni < srcTags.length; ni++) {
               var ns = srcTags[ni] || {};
-              if (String(ns.name || '') === 'mq:ch'
-                  || String((ns.display && ns.display.text) || '') === 'br') {
+              if (String(ns.name || '') === 'mq:ch') {
                 nl = JSON.parse(JSON.stringify(ns));
                 break;
               }
@@ -134,8 +133,7 @@ export function create(deps) {
             for (var sni = 0; sni < srcViewTokens.length; sni++) {
               var sn = srcViewTokens[sni] || {};
               var snName = String(sn.name || (sn.attrs && sn.attrs.name) || '');
-              var snDisplay = String((sn.display && sn.display.text) || '');
-              if (sn.t === 'tag' && (snName === 'mq:ch' || snDisplay === 'br')) {
+              if (sn.t === 'tag' && snName === 'mq:ch') {
                 sourceNewlineAttrs.push(JSON.parse(JSON.stringify(sn.attrs || {})));
               }
             }
@@ -159,8 +157,7 @@ export function create(deps) {
             sourceTags = rawTags;
             for (var ri = 0; ri < rawTags.length; ri++) {
               var rs = rawTags[ri] || {};
-              if (String(rs.name || '') === 'mq:ch' ||
-                  String((rs.display && rs.display.text) || '') === 'br') {
+              if (String(rs.name || '') === 'mq:ch') {
                 newlineSymbol = JSON.parse(JSON.stringify(rs));
                 break;
               }
@@ -190,8 +187,7 @@ export function create(deps) {
               // symbol 可能没有 output，必须一起补，否则 PUT 仍是一颗新 tag。
               for (var sti = 0; sti < sourceTags.length; sti++) {
                 var stTag = sourceTags[sti] || {};
-                if ((String(stTag.name || '') === 'mq:ch'
-                     || String((stTag.display && stTag.display.text) || '') === 'br')
+                if (String(stTag.name || '') === 'mq:ch'
                     && (stTag.output === undefined || stTag.output === null || String(stTag.output) === '')) {
                   stTag.output = srcOutput;
                 }

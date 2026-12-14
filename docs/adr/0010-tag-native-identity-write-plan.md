@@ -4,7 +4,7 @@
 - Owner: maintainer
 - Date: 2026-12-14
 - Supersedes: none（补充 ADR-0001）
-- Approval: 用户于 2026-12-14 确认四项核心决策，并授权按方案实现、验证和通过 PR 合入
+- Approval: 用户于 2026-12-14 确认四项核心决策，并再次确认项目级换行、异构顺序与明确额外副本后授权实现、验证和通过 PR 合入
 
 ## Context
 
@@ -59,7 +59,23 @@ canonical identity + tag rules → pill 样式/显示投影
 
 新增、编辑、快速新增规则只改变视觉投影，不创建 memoQ Tag、不改变 nativeRef、不自动写回。更新应局限于受影响 pill，保持光标、选区与草稿；不得为刷新样式执行完整 `renderEditor()`。
 
-### 5. 性能验收与实施顺序
+### 5. 项目级换行与有序原生身份
+
+全局只内置空键值 `mq:ch` 换行；`\n` 是同一语义的文字表现，不是另一种原生 Tag。`<br>` 等其他换行必须由当前“服务器＋项目”的 Tag 方案显式定义，不得由旧全局 `serapi:tagRules` 或 `display=br` 隐式升级。旧全局自定义规则只在用户点击“导入到本项目”后复制为项目规则，不自动扩散，也不再直接参与显示。
+
+原始 run 中的换行必须保留原生 token/symbol；视觉换行只是 projection。workspace 在写回前按译文视觉顺序消费原文换行队列，并把每个换行恢复为带 `nativeRef` 的 canonical `t:tag`。因此原文为 `<br> → mq:ch` 时，两次换行严格写回同一顺序，bridge 不再按 name/display 另选换行。
+
+原文范围外的 Enter 不弹窗：默认复制原文中最后一个由当前项目显式定义的换行类型；没有项目自定义换行时复制原文 `mq:ch`。原文没有可用模板时不得伪造原生身份，保留草稿并拒绝写回。上例的第三次换行因此是 `<br>` 的明确额外副本，最终为 `<br> → mq:ch → <br>`，不重排前两项。
+
+### 6. 明确额外副本与未知重复
+
+用户从有效原文或已绑定译文 Tag 复制时，剪贴板 token 必须保留完整 `nativeRef`，并标记 `copyOfSource`。额外副本共享被复制实例的原生编号和键值模板，但不消耗 source occurrence；F9 仍只选择全局第一个尚未使用的原文 occurrence，不生成额外副本。
+
+`copyOfSource` 不是语义白名单：只有 sourceIndex、完整原生 symbol 与当前原文精确匹配时才有效，且不能使其他无证据 token 获得身份。外部粘贴、旧草稿或未知重复无法证明来源时继续无编号、零 PUT 并保留草稿。readback 对额外副本仍逐项验证数量、视觉顺序、canonical identity、编号和完整属性，但不要求 copy 与首份的 source occurrence 唯一。
+
+`nativeRef.sourceIndex` 统一表示原始 source Tag 序列的零基索引，普通 Tag 与换行共用同一坐标；bridge 只消费该写回计划。旧运行时引用只有完整原生 symbol 同时匹配时才可按旧普通 Tag 坐标兼容恢复，禁止仅凭索引放行。
+
+### 7. 性能验收与实施顺序
 
 先记录相同操作的 canonicalize/序列化、source 匹配、配对扫描、整树渲染和同步写回阶段计数。目标为热路径冗余转换、匹配与整树渲染次数合计至少下降 50%，不承诺未经测量的绝对延迟。
 
@@ -84,10 +100,15 @@ canonical identity + tag rules → pill 样式/显示投影
 
 - `tests/test_tag_core.js`
 - `tests/test_tag_identity.js`
-- `tests/test_tag_rules_editor.js`
+- `tests/test_tag_write_plan.js`
+- `tests/test_f9_occurrence.js`
+- `tests/test_tag_profile.js`
+- `tests/test_tag_projection.js`
 - `tests/test_editor_dom_core.js`
 - `tests/test_newline_runs.js`
 - `tests/test_newline_write_attrs.js`
+- `tests/test_newline_tags.py`
+- `tests/test_workspace_lines.py`
 - `electron/tests/workspace-contract.js`
 - `docs/P0_GUARD_INDEX.md` P0-06、P0-09
 - `docs/SMOKE.md` 既有 Tag/写回条目及本轮新增脱敏条目

@@ -26,7 +26,7 @@ const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
 const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
-const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const targetCaret = fs.readFileSync(path.join(root, 'workspace', 'target-caret.js'), 'utf8'); const targetEdit = fs.readFileSync(path.join(root, 'workspace', 'target-edit.js'), 'utf8'); const autosaveManager = fs.readFileSync(path.join(root, 'workspace', 'autosave-manager.js'), 'utf8'); const documentSwitch = fs.readFileSync(path.join(root, 'workspace', 'document-switch.js'), 'utf8'); const workspaceSplitter = fs.readFileSync(path.join(root, 'workspace', 'workspace-splitter.js'), 'utf8'); const engineEvents = fs.readFileSync(path.join(root, 'workspace', 'engine-events.js'), 'utf8'); const uiConfigJs = fs.readFileSync(path.join(root, 'workspace', 'ui-config.js'), 'utf8'); const workspacePrefs = fs.readFileSync(path.join(root, 'workspace', 'workspace-preferences.js'), 'utf8'); const filterNative = fs.readFileSync(path.join(root, 'workspace', 'filter-native.js'), 'utf8'); const hitMenu = fs.readFileSync(path.join(root, 'workspace', 'hit-menu.js'), 'utf8'); const filterRun = fs.readFileSync(path.join(root, 'workspace', 'filter-run.js'), 'utf8'); const rowSwitchOrchestrator = fs.readFileSync(path.join(root, 'workspace', 'row-switch-orchestrator.js'), 'utf8'); const segmentDetail = fs.readFileSync(path.join(root, 'workspace', 'segment-detail.js'), 'utf8'); const statusAuthority = fs.readFileSync(path.join(root, 'workspace', 'status-authority.js'), 'utf8'); const confirmCoordinator = fs.readFileSync(path.join(root, 'workspace', 'confirm-coordinator.js'), 'utf8'); const statusSync = fs.readFileSync(path.join(root, 'workspace', 'status-sync.js'), 'utf8'); const pageMeta = fs.readFileSync(path.join(root, 'workspace', 'page-meta.js'), 'utf8'); const virtualBlock = fs.readFileSync(path.join(root, 'workspace', 'virtual-block.js'), 'utf8');
+const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const targetCaret = fs.readFileSync(path.join(root, 'workspace', 'target-caret.js'), 'utf8'); const targetEdit = fs.readFileSync(path.join(root, 'workspace', 'target-edit.js'), 'utf8'); const autosaveManager = fs.readFileSync(path.join(root, 'workspace', 'autosave-manager.js'), 'utf8'); const documentSwitch = fs.readFileSync(path.join(root, 'workspace', 'document-switch.js'), 'utf8'); const workspaceSplitter = fs.readFileSync(path.join(root, 'workspace', 'workspace-splitter.js'), 'utf8'); const engineEvents = fs.readFileSync(path.join(root, 'workspace', 'engine-events.js'), 'utf8'); const uiConfigJs = fs.readFileSync(path.join(root, 'workspace', 'ui-config.js'), 'utf8'); const workspacePrefs = fs.readFileSync(path.join(root, 'workspace', 'workspace-preferences.js'), 'utf8'); const filterNative = fs.readFileSync(path.join(root, 'workspace', 'filter-native.js'), 'utf8'); const hitMenu = fs.readFileSync(path.join(root, 'workspace', 'hit-menu.js'), 'utf8'); const filterRun = fs.readFileSync(path.join(root, 'workspace', 'filter-run.js'), 'utf8'); const rowSwitchOrchestrator = fs.readFileSync(path.join(root, 'workspace', 'row-switch-orchestrator.js'), 'utf8'); const segmentDetail = fs.readFileSync(path.join(root, 'workspace', 'segment-detail.js'), 'utf8'); const statusAuthority = fs.readFileSync(path.join(root, 'workspace', 'status-authority.js'), 'utf8'); const confirmCoordinator = fs.readFileSync(path.join(root, 'workspace', 'confirm-coordinator.js'), 'utf8'); const statusSync = fs.readFileSync(path.join(root, 'workspace', 'status-sync.js'), 'utf8'); const pageMeta = fs.readFileSync(path.join(root, 'workspace', 'page-meta.js'), 'utf8'); const virtualBlock = fs.readFileSync(path.join(root, 'workspace', 'virtual-block.js'), 'utf8');
 const hitsManager = fs.readFileSync(path.join(root, 'workspace', 'hits-manager.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
@@ -64,8 +64,8 @@ assert.ok(app.includes('document.querySelectorAll("#codePane .tag-pill")'),
   'source pill selection gets the same covered style');
 assert.ok(editorInput.includes('if (event && event.isComposing) return;'),
   'target input normalization is deferred until IME composition ends');
-assert.ok(f9Insert.includes('const sourceTags = []')
-  && f9Insert.includes('if (!missing)') && f9Insert.includes('isNewlineTag(tokenName, tokenDisplay)')
+assert.ok(f9Insert.includes('sourceOccurrences(sourceTokensFromRuns(seg)')
+  && f9Insert.includes('selectNext(sourceTags, targetTags') && f9Insert.includes('deps.isNewline(name, display, token)')
   && f9Insert.includes('range.insertNode(wrapper)'),
   'F9 restores one missing tag, skips real newlines, and inserts inside the target line');
 assert.ok(app.includes('lines[Math.min(Math.max(0, state.currentLine), lines.length - 1)]')
@@ -135,12 +135,12 @@ assert.ok(app.includes('f3-mapped') && css.includes('.tag-pill.f3-tag.f3-mapped'
   'mapped style tags collapse and literal newline tags are recognized');
 assert.ok(app.includes('function hydrateTargetTagTokens')
   && app.includes('hydrateTargetTagTokens(buildTargetTokensFromDom(), seg)')
-  && app.includes('SerapiTagCore.bindSourceTags(tokens, sourceTokensFromRuns(seg))')
+  && app.includes('return tagWritePlan.write(tokens, sourceTokensFromRuns(seg));')
   && app.includes('SerapiTagCore.verifySymbols(tokens, returnedSymbols, {')
   && app.includes('allowMissingNativeIds: write.value.direct === true'),
   'workspace binds native source occurrences once and strictly verifies readback');
 assert.ok(app.includes('function mapHitTokensToSource')
-  && app.includes('window.SerapiTagCore.sourceOccurrences(sourceTokensFromRuns(seg))')
+  && app.includes('window.SerapiTagCore.sourceOccurrences(sourceTokensFromRuns(seg), isProjectNewlineToken)')
   && app.includes('out.push(sourceTag);')
   && !app.includes('out.push({ t: "tag", label: hitTokenLabel(token), name, token: sourceTag });'),
   'TM whole and fragment insertion preserve one flat canonical token stream');
@@ -168,6 +168,8 @@ assert.ok(jumpDialog.includes('setDocumentRowTotal(Math.max(Number(getDocumentRo
   const scope = {
     state: { currentLine: 0 },
     runsFor: (seg, side) => side === 'src' ? seg.srcRuns : seg.tgtRuns,
+    sourceTokensFromRuns: () => [],
+    tagWritePlan: { locateSourceRuns: (lines) => lines },
     f3PairInfoFromRuns: () => ({ get: () => null }),
     renderRuns: () => '',
   };
@@ -761,8 +763,10 @@ assert.ok(app.includes('function semanticRuleFor'), 'workspace applies project t
 assert.ok(app.includes('refreshTagProfile'), 'workspace loads the project tag profile');
 assert.ok(css.includes('.tag-pill.tag-sprite') && css.includes('.tag-pill.tag-item'), 'sprite/item tag classes exist');
 assert.ok(tagProfile.includes('builtin:variable:rxt'), 'tag profile ships conservative built-in rules');
-assert.ok(tagRulesEditor.includes('function suggestTagRuleClose'), 'tag rule editor suggests matching close tags');
-assert.ok(tagRulesEditor.includes('function tagRuleLooksClose'), 'tag close detection understands token kinds');
+assert.ok(tagProfile.includes('mergeLegacyRules') && tagProfile.includes('legacyCustomCount'),
+  'legacy global rules migrate only by explicit project import');
+assert.ok(html.includes('tagProfileImportLegacy') && html.includes('tag-write-plan.js'),
+  'project migration and the single write plan are wired');
 assert.ok(app.includes('function exportAssets'), 'personal assets can be exported');
 assert.ok(app.includes('function importAssetsFromFile'), 'personal assets can be imported');
 assert.ok(html.includes('assetsExport') && html.includes('assetsImportFile'), 'asset import/export controls present');

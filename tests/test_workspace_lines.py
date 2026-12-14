@@ -30,4 +30,19 @@ assert seg["tgtLines"] == ["A", "B"], seg["tgtLines"]
 assert seg["srcLines"] == ["source"], seg["srcLines"]
 assert any(run.get("t") == "newline" for run in seg["tgtRuns"]), seg["tgtRuns"]
 assert seg["srcRuns"][1]["token"] == token, seg["srcRuns"]
+
+# Detail normalization must preserve native newline identity for the workspace
+# write plan. Only the workspace's project-aware projection may split lines.
+ch = {"t": "tag", "name": "mq:ch", "display": "br",
+      "attrs": {"name": "mq:ch", "output": "1", "displayText": "br"}}
+custom_br = {"t": "tag", "name": "mq:rxt", "display": "<br>",
+             "attrs": {"name": "mq:rxt", "output": "2", "displayText": "<br>"}}
+detail = sidecar._workspace_normalize_segment({"segment": {
+    "ok": True, "rowId": "4", "rowNo": 5,
+    "srcTokens": [ch, custom_br], "tokens": [],
+}})
+assert detail["ok"], detail
+detail_runs = detail["segment"]["srcRuns"][0]
+assert [run["token"] for run in detail_runs] == [ch, custom_br], detail_runs
+assert all(run["t"] == "tag" for run in detail_runs), detail_runs
 print("WORKSPACE_LINE_PROJECTION_TEST: PASS")

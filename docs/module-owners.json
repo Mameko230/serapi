@@ -115,12 +115,12 @@
     {
       "module": "tag",
       "owner": "workspace-tag",
-      "files": ["electron/workspace/tag-core.js", "electron/workspace/tag-projection.js"],
-      "public": ["canonical token helpers", "local visual projection"],
-      "state": "canonical Tag identity, native occurrence and token conversion; stateless visual projection",
-      "deps": [],
-      "tests": ["tests/test_tag_core.js", "tests/test_tag_identity.js", "tests/test_tag_projection.js"],
-      "smoke": ["E218", "E223"],
+      "files": ["electron/workspace/tag-core.js", "electron/workspace/tag-write-plan.js", "electron/workspace/tag-projection.js", "electron/workspace/tag-profile.js"],
+      "public": ["canonical token helpers", "ordered native write plan", "project profile and explicit legacy migration", "local visual projection"],
+      "state": "canonical Tag identity, native occurrence, ordered write plan and project rules; stateless visual projection",
+      "deps": ["tag-core.js"],
+      "tests": ["tests/test_tag_core.js", "tests/test_tag_write_plan.js", "tests/test_tag_identity.js", "tests/test_tag_profile.js", "tests/test_tag_projection.js"],
+      "smoke": ["E218", "E223", "E274"],
       "p0": true
     },
     {

@@ -103,8 +103,7 @@ export function create(deps) {
       var newlineSymbols = [];
       for (var ni = 0; ni < (sourceTags || []).length; ni++) {
         var ns = sourceTags[ni] || {};
-        if (String(ns.name || '') === 'mq:ch' ||
-            String((ns.display && ns.display.text) || '') === 'br') {
+        if (String(ns.name || '') === 'mq:ch') {
           newlineSymbols.push(JSON.parse(JSON.stringify(ns)));
         }
       }

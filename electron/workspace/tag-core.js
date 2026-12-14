@@ -3,14 +3,17 @@
 (function () {
   if (window.SerapiTagCore) return;
 
-  function isNewline(token) {
+  function isNewline(token, projectRule) {
     if (!token) return false;
     if (token.t === "newline") return true;
     const attrs = token.attrs && typeof token.attrs === "object" ? token.attrs : {};
     const name = String(token.name || attrs.name || "");
     const raw = attrs.displayText || token.displayText || token.display || token.label || "";
     const display = String(typeof raw === "object" ? (raw.text || "") : raw).trim();
-    return name === "mq:ch" || display === "br" || display === "\n";
+    // display=br is not global newline evidence: projects may assign that
+    // presentation to a different native Tag. Only mq:ch is built in.
+    return name === "mq:ch" || (!name && display === "\n")
+      || (typeof projectRule === "function" && !!projectRule(token));
   }
 
   function canonicalAttributes(token) {
@@ -152,16 +155,29 @@
     ]);
   }
 
-  function sourceOccurrences(tokens) {
+  function sourceOccurrences(tokens, projectRule) {
     const counts = Object.create(null);
     let ordinal = 0;
+    let sourceIndex = 0;
     return canonicalize(tokens).map((token) => {
-      if (!token || token.t !== "tag" || isNewline(token) || !token.nativeRef) return token;
-      const occurrence = counts[token.canonicalKey] || 0;
-      counts[token.canonicalKey] = occurrence + 1;
-      token.nativeRef = Object.assign({}, token.nativeRef, { occurrence, ordinal: ordinal++ });
+      if (!token || token.t !== "tag" || !token.nativeRef) return token;
+      const ref = { sourceIndex: sourceIndex++ };
+      if (!isNewline(token, projectRule)) {
+        const occurrence = counts[token.canonicalKey] || 0;
+        counts[token.canonicalKey] = occurrence + 1;
+        ref.occurrence = occurrence;
+        ref.ordinal = ordinal++;
+      }
+      token.nativeRef = Object.assign({}, token.nativeRef, ref);
       return token;
     });
+  }
+
+  function copyToken(token) {
+    const canonical = canonicalToken(token);
+    if (!canonical || canonical.t !== "tag" || !canonical.nativeRef) return canonical;
+    canonical.nativeRef = Object.assign({}, canonical.nativeRef, { copyOfSource: true });
+    return canonical;
   }
 
   function legacyAttributeValues(token) {
@@ -191,51 +207,57 @@
     return compared;
   }
 
-  // Bind once at the workspace boundary. Repeated visual Tags are resolved by
-  // their complete occurrence group; partial/legacy ambiguous groups fail
-  // explicitly instead of letting each downstream consumer guess again.
-  function bindSourceTags(tokens, sourceTokens) {
-    const sources = sourceOccurrences(sourceTokens).filter((token) => (
-      token && token.t === "tag" && !isNewline(token) && token.nativeRef
+  // Bind once at the workspace boundary. Explicit clipboard copies share a
+  // source template without consuming it; every other Tag consumes at most one.
+  function bindSourceTags(tokens, sourceTokens, projectRule) {
+    const sources = sourceOccurrences(sourceTokens, projectRule).filter((token) => (
+      token && token.t === "tag" && !isNewline(token, projectRule) && token.nativeRef
     ));
     const targets = canonicalize(tokens);
     const targetCounts = Object.create(null);
     const sourceCounts = Object.create(null);
     const targetSeen = Object.create(null);
     for (const token of targets) {
-      if (token && token.t === "tag" && !isNewline(token)) {
+      if (token && token.t === "tag" && !isNewline(token, projectRule)) {
         targetCounts[token.canonicalKey] = (targetCounts[token.canonicalKey] || 0) + 1;
       }
     }
     for (const token of sources) sourceCounts[token.canonicalKey] = (sourceCounts[token.canonicalKey] || 0) + 1;
     const used = new Set();
     return targets.map((original) => {
-      let token = original;
-      if (!token || token.t !== "tag" || isNewline(token)) return token;
+      const token = original;
+      if (!token || token.t !== "tag" || isNewline(token, projectRule)) return token;
       const semanticOccurrence = targetSeen[token.canonicalKey] || 0;
       targetSeen[token.canonicalKey] = semanticOccurrence + 1;
-      let candidates = sources.filter((source, index) => !used.has(index) && (
-        source.canonicalKey === token.canonicalKey
-        || (source.name === token.name && source.display === token.display)
-      ));
-      let source = null;
-      let sourceIndex = -1;
       const ref = token.nativeRef;
-      if (ref) {
+      let source = null;
+      let isCopy = false;
+      if (ref && ref.copyOfSource === true && ref.symbol) {
+        const matches = sources.filter((candidate) => (
+          (ref.sourceIndex === undefined || candidate.nativeRef.sourceIndex === ref.sourceIndex)
+          && nativeKey(candidate.nativeRef.symbol) === nativeKey(ref.symbol)
+        ));
+        if (matches.length === 1) { source = matches[0]; isCopy = true; }
+      }
+      const candidates = sources.filter((candidate, index) => !used.has(index) && (
+        candidate.canonicalKey === token.canonicalKey
+        || (candidate.name === token.name && candidate.display === token.display)
+      ));
+      if (!source && ref) {
         const key = nativeKey(ref.symbol);
-        // F9/TM mapping can explicitly select a subset of an identical group.
-        // Its occurrence is authoritative only when the complete native symbol
-        // still matches; stale or persisted order hints never override identity.
+        const indexed = Number.isInteger(ref.sourceIndex) ? candidates.filter((candidate) => (
+          candidate.nativeRef.sourceIndex === ref.sourceIndex
+          && (ref.occurrence === undefined || candidate.nativeRef.occurrence === ref.occurrence)
+          && nativeKey(candidate.nativeRef.symbol) === key
+        )) : [];
+        if (indexed.length === 1) source = indexed[0];
         const occurrenceMatches = Number.isInteger(ref.occurrence) ? candidates.filter((candidate) => (
           candidate.nativeRef.occurrence === ref.occurrence
           && nativeKey(candidate.nativeRef.symbol) === key
         )) : [];
-        if (occurrenceMatches.length === 1) source = occurrenceMatches[0];
+        if (!source && occurrenceMatches.length === 1) source = occurrenceMatches[0];
         const exact = candidates.filter((candidate) => nativeKey(candidate.nativeRef.symbol) === key);
         if (!source && exact.length === 1) source = exact[0];
-        // ProseMirror detail can identify an occurrence by output/NumID even
-        // when a legacy target's display or attribute names have degraded.
-        // Only a unique native locator is authoritative; never guess by order.
         if (!source) {
           const nativeMatches = sources.filter((candidate, index) => (
             !used.has(index) && sameNativeLocator(candidate, ref)
@@ -243,11 +265,7 @@
           if (nativeMatches.length === 1) source = nativeMatches[0];
         }
       }
-      if (!source) {
-        // Legacy writes could turn the attribute list into numeric keys and
-        // allocate a fresh output. Recover only when the complete typed value
-        // multiset identifies one source Tag; identical value groups stay
-        // ambiguous. This is runtime compatibility, not a persisted migration.
+      if (!source && !isCopy) {
         const legacyValues = legacyAttributeValues(token);
         if (legacyValues !== null) {
           const legacyMatches = sources.filter((candidate, index) => (
@@ -257,26 +275,26 @@
           if (legacyMatches.length === 1) source = legacyMatches[0];
         }
       }
-      if (!source && targetCounts[token.canonicalKey] > 0
+      if (!source && !isCopy && targetCounts[token.canonicalKey] > 0
           && targetCounts[token.canonicalKey] === sourceCounts[token.canonicalKey]) {
         const group = sources.filter((candidate) => candidate.canonicalKey === token.canonicalKey);
         source = group[semanticOccurrence] || null;
         if (source && used.has(sources.indexOf(source))) source = null;
       }
-      if (!source && candidates.length === 1) source = candidates[0];
+      if (!source && !isCopy && candidates.length === 1) source = candidates[0];
       if (!source) {
-        token.nativeError = candidates.length
+        token.nativeError = candidates.length || (ref && ref.copyOfSource)
           ? "Tag 与原文 occurrence 存在歧义，已拒绝写回"
           : "原文中找不到对应的 Tag occurrence，已拒绝写回";
         delete token.nativeRef;
         return token;
       }
-      sourceIndex = sources.indexOf(source);
-      used.add(sourceIndex);
+      const sourceIndex = sources.indexOf(source);
+      if (!isCopy) used.add(sourceIndex);
       const bound = canonicalToken(Object.assign({}, token, {
         name: source.name, display: source.display, displayText: source.display,
         tagType: source.tagType, attrs: source.attrs, raw: source.raw,
-        nativeRef: Object.assign({}, source.nativeRef, { sourceIndex }),
+        nativeRef: Object.assign({}, source.nativeRef, isCopy ? { copyOfSource: true } : {}),
       }));
       delete bound.nativeError;
       return bound;
@@ -291,7 +309,9 @@
       const rawDisplay = symbol.display && typeof symbol.display === "object"
         ? symbol.display.text : symbol.display;
       const display = String(rawDisplay == null ? "" : rawDisplay);
-      if (name === "mq:ch" || display === "br" || (!name && !display)) continue;
+      // Every native Tag participates in strict readback once the workspace has
+      // bound it, including mq:ch and project-defined newline Tags.
+      if (!name && !display) continue;
       const selfClosed = Number(symbol.inlineTagType) === 2;
       tokens.push(canonicalToken({
         t: "tag", name, display,
@@ -310,8 +330,16 @@
   }
 
   function verifySymbols(tokens, symbols, options) {
-    const expected = canonicalize(tokens).filter((token) => token && token.t === "tag" && !isNewline(token));
-    const actual = symbolTokens(symbols);
+    const projectRule = options && options.isProjectNewline;
+    const expected = canonicalize(tokens).filter((token) => (
+      token && token.t === "tag" && (!isNewline(token, projectRule) || token.nativeRef || token.nativeError)
+    ));
+    let actual = symbolTokens(symbols);
+    // Legacy callers still pass unbound t:newline separators. Keep their old
+    // comparison shape; bound write plans verify every native newline as a Tag.
+    if (!expected.some((token) => isNewline(token, projectRule))) {
+      actual = actual.filter((token) => !isNewline(token, projectRule));
+    }
     if (expected.length !== actual.length) return { ok: false, err: "Tag 数量或顺序不一致" };
     const occurrences = new Set();
     for (let i = 0; i < expected.length; i += 1) {
@@ -333,7 +361,7 @@
       }
       const ref = want.nativeRef;
       const occurrence = ref.sourceIndex === undefined ? ref.ordinal : ref.sourceIndex;
-      if (occurrence !== undefined) {
+      if (occurrence !== undefined && ref.copyOfSource !== true) {
         if (occurrences.has(occurrence)) return { ok: false, err: "同一原文 Tag occurrence 被重复使用" };
         occurrences.add(occurrence);
       }
@@ -350,7 +378,8 @@
   }
 
   function symbolKeys(symbols) {
-    return symbolTokens(symbols).map((token) => token.canonicalKey).sort();
+    return symbolTokens(symbols).filter((token) => !isNewline(token))
+      .map((token) => token.canonicalKey).sort();
   }
 
   function signature(token) {
@@ -372,6 +401,7 @@
     sourceType,
     nativeKey,
     sourceOccurrences,
+    copyToken,
     bindSourceTags,
     symbolTokens,
     verifySymbols,

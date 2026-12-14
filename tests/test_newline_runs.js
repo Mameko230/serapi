@@ -25,7 +25,17 @@ const rowStatus = () => 'confirmed';
 const entry = store.entry(raw, plainText, rowStatus);
 assert(entry, 'entry created');
 assert.strictEqual(entry.src, 'AB');
-assert(entry.srcRuns.some((run) => run.t === 'newline'), 'newline run preserved');
-assert(!entry.srcRuns.some((run) => run.t === 'tag'), 'newline tag is not rendered as a tag pill');
+const newlineRun = entry.srcRuns.find((run) => run.t === 'newline');
+assert(newlineRun, 'newline run preserved');
+assert(newlineRun.token && newlineRun.token.raw.name === 'mq:ch',
+  'visual newline retains its native source token');
+assert(!entry.srcRuns.some((run) => run.t === 'tag'), 'built-in newline is not rendered as a tag pill');
 assert.strictEqual(entry.tgt, 'C');
+const custom = store.entry({
+  id: 1, meta: {}, source: { symbols: [{
+    type: 2, name: 'mq:rxt', inlineTagType: 2, display: { text: '<br>' }, attributes: [],
+  }] }, target: { symbols: [] },
+}, plainText, rowStatus);
+assert(custom.srcRuns.some((run) => run.t === 'tag' && run.token.name === 'mq:rxt'),
+  'custom display=br stays a native Tag until the project classifies it');
 console.log('NEWLINE_RUNS_TEST: PASS');

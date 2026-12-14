@@ -48,8 +48,12 @@ assert.deepStrictEqual(tagged.srcRuns[1].token.raw, amount);
 assert.deepStrictEqual(tagged.tgtRuns[0].token.raw, color);
 vm.runInContext(require('./_bridge_source').readBridgeSource('tag_identity.js'), c);
 vm.runInContext(readBridgeSource('segment_view.js'), c);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'tag-core.js'), 'utf8'), c);
 const view = c.__mdSegmentView.create({ tagIdentity: c.__mdTagIdentity });
-const symbols = view.newTokenSymbols([tagged.srcRuns[1].token, tagged.tgtRuns[0].token], null, [color, amount]);
+const bound = c.SerapiTagCore.bindSourceTags(
+  [tagged.srcRuns[1].token, tagged.tgtRuns[0].token],
+  [tagged.srcRuns[0].token, tagged.srcRuns[1].token]);
+const symbols = view.newTokenSymbols(bound, null, [color, amount]);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(symbols)), [amount, color],
   'same-name placeholders must retain their own attrs when saved in the new order');
 

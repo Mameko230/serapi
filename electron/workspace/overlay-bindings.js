@@ -18,13 +18,8 @@
     const renderAssetsPanel = deps.renderAssetsPanel;
     const exportAssets = deps.exportAssets;
     const importAssetsFromFile = deps.importAssetsFromFile;
-    const closeTagRules = deps.closeTagRules;
-    const saveTagRulesEditor = deps.saveTagRulesEditor;
-    const resetTagRulesEditor = deps.resetTagRulesEditor;
     const closeTermEditor = deps.closeTermEditor;
     const submitTermAdd = deps.submitTermAdd;
-    const addTagRuleFromBuilder = deps.addTagRuleFromBuilder;
-    const deleteTagRule = deps.deleteTagRule;
     const saveAssetCapture = deps.saveAssetCapture;
     const finishConfirm = deps.finishConfirm;
     const requestSwitchDocument = deps.requestSwitchDocument;
@@ -94,22 +89,8 @@ document.querySelector("#concordanceClose")?.addEventListener("click", closeConc
     if (event.target) event.target.value = "";
     await deps.importAssetsFromFile(file);
   });
-  document.querySelector("#tagRulesClose")?.addEventListener("click", closeTagRules);
-  document.querySelector("#tagRulesSave")?.addEventListener("click", saveTagRulesEditor);
-  document.querySelector("#tagRulesReset")?.addEventListener("click", resetTagRulesEditor);
   document.querySelector("#termClose")?.addEventListener("click", closeTermEditor);
   document.querySelector("#termSubmit")?.addEventListener("click", submitTermAdd);
-  document.querySelector("#ruleAdd")?.addEventListener("click", addTagRuleFromBuilder);
-  document.querySelector("#ruleKind")?.addEventListener("change", () => {
-    const color = document.querySelector("#ruleColorValue");
-    if (color) color.style.display = document.querySelector("#ruleKind").value === "colorTags" ? "" : "none";
-  });
-  document.querySelector("#tagRuleList")?.addEventListener("click", (event) => {
-    const btn = event.target && event.target.closest ? event.target.closest("[data-rule-delete]") : null;
-    if (!btn) return;
-    const parts = String(btn.dataset.ruleDelete || "").split(":");
-    deps.deleteTagRule(parts[0], Number(parts[1]));
-  });
   document.querySelector("#assetCaptureSave")?.addEventListener("click", saveAssetCapture);
   document.querySelector("#confirmCancel")?.addEventListener("click", () => deps.finishConfirm(false));
   document.querySelector("#confirmOk")?.addEventListener("click", () => deps.finishConfirm(true));
@@ -148,7 +129,7 @@ document.querySelector("#concordanceClose")?.addEventListener("click", closeConc
       deps.closeSwitchDocDialog();
     }
   });
-  document.querySelectorAll("#concordanceOverlay, #helpOverlay, #assetCaptureOverlay, #assetsPanelOverlay, #tagRulesOverlay, #termOverlay").forEach((overlay) => {
+  document.querySelectorAll("#concordanceOverlay, #helpOverlay, #assetCaptureOverlay, #assetsPanelOverlay, #termOverlay").forEach((overlay) => {
     overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.hidden = true; });
   });
   document.addEventListener("keydown", (e) => {

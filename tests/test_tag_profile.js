@@ -15,9 +15,11 @@ assert(T && typeof T.resolveProfile === 'function', 'tag profile module loads');
 // 1) Built-in defaults are usable without a project profile.
 const empty = T.emptyProfile('proj');
 let resolved = T.resolveProfile(empty);
-assert(resolved.length >= 3, 'built-in rules are present');
+assert(resolved.length >= 2, 'built-in rules are present');
 assert.equal(T.classifyToken({ name: 'mq:ch', display: 'br' }, resolved).category, 'newline');
 assert.equal(T.classifyToken({ t: 'newline' }, resolved).category, 'newline');
+assert.equal(T.classifyToken({ name: 'mq:rxt', display: '<br>' }, resolved).category, 'variable',
+  'display=br is not a global newline rule');
 let rxt = T.classifyToken({ name: 'mq:rxt', display: '${item}' }, resolved);
 assert.equal(rxt.category, 'variable');
 assert.equal(rxt.countForLimit, false);
@@ -75,5 +77,36 @@ assert.equal(T.saveProjectProfile(memory, saved), true);
 assert.equal(T.loadProjectProfile(memory, 'https://host|abc').rules.length, 1);
 assert.equal(T.loadProjectProfile(memory, 'https://host|other').rules.length, 0);
 assert.equal(T.removeProjectProfile(memory, 'https://host|abc'), true);
+
+// 7) Project newline classification and explicit legacy migration.
+const newlineProfile = T.emptyProfile('https://host|abc');
+assert.equal(T.legacyCustomCount({ newlineTags: ['mq:ch', '\\n'] }), 0,
+  'built-in empty-key newline needs no migration');
+const legacy = {
+  newlineTags: ['mq:ch', 'mq:rxt'],
+  colorTags: [{ pattern: 'mq:color', color: '#123456' }],
+  boldTags: [{ pattern: 'mq:bold', close: 'mq:/bold' }],
+};
+assert.equal(T.legacyCustomCount(legacy), 3);
+const migrated = T.mergeLegacyRules(newlineProfile, legacy);
+const migratedRules = T.resolveProfile(migrated);
+assert.equal(T.classifyToken({ name: 'mq:rxt', display: '<br>' }, migratedRules).category, 'newline');
+assert.equal(T.classifyToken({ name: 'mq:bold' }, migratedRules).category, 'bold');
+assert.equal(T.classifyToken({ name: 'mq:bold' }, migratedRules).rule.close, 'mq:/bold');
+assert.equal(T.loadProjectProfile(memory, 'https://host|other').rules.length, 0,
+  'migration never leaks into another project');
+const projected = T.tagRulesFromProfile(migratedRules);
+assert(projected.newlineTags.some((rule) => rule.pattern === 'mq:rxt'));
+assert(!projected.newlineTags.some((rule) => rule.pattern === 'br'),
+  'display text is not silently installed as a project pattern');
+assert.equal(projected.boldTags[0].close, 'mq:/bold');
+
+// 8) Style-only changes keep the editor projection; newline changes rebuild lines.
+const styled = T.resolveProfile(T.mergeLegacyRules(newlineProfile, legacy));
+const recolored = styled.map((rule) => rule.category === 'color'
+  ? { ...rule, color: '#654321' } : rule);
+assert.equal(T.structureSignature(styled), T.structureSignature(recolored));
+const noCustomNewline = styled.filter((rule) => rule.category !== 'newline' || rule.pattern === 'mq:ch');
+assert.notEqual(T.structureSignature(styled), T.structureSignature(noCustomNewline));
 
 console.log('TAG_PROFILE_TEST: PASS');

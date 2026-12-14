@@ -174,25 +174,14 @@ function defaultTagRules() {
   return JSON.parse(JSON.stringify(TAG_RULE_DEFAULTS));
 }
 
-function loadTagRules() {
+function loadLegacyTagRules() {
   try {
-    const saved = window.SerapiPersistenceCore.normalizeTagRules(
+    return window.SerapiPersistenceCore.normalizeTagRules(
       JSON.parse(localStorage.getItem(TAG_RULES_KEY) || "{}"));
-    const out = defaultTagRules();
-    for (const key of Object.keys(out)) {
-      if (saved && Array.isArray(saved[key])) out[key] = saved[key];
-    }
-    // Old saved rule sets predate the literal-newline tag. Keep the built-in
-    // recognition even when localStorage already has a newlineTags array.
-    if (!out.newlineTags.some((entry) => {
-      const value = typeof entry === "string" ? entry : entry && entry.pattern;
-      return normalizeRuleText(value) === "\\n";
-    })) out.newlineTags.push("\\n");
-    return out;
   } catch (_) { return defaultTagRules(); }
 }
 
-let tagRules = loadTagRules();
+let tagRules = defaultTagRules();
 
 function normalizeRuleText(value) {
   return String(value || "").trim().toLowerCase().replace(/\s+/g, "");
@@ -221,15 +210,16 @@ function findRuleEntry(key, name, display) {
   return null;
 }
 
-function isNewlineTag(name, display) {
-  if (name === "mq:ch" || name === "\\n" || name === "\n"
-      || display === "br" || display === "\\n" || display === "\n") return true;
-  return !!findRuleEntry("newlineTags", name, display);
+function isNewlineTag(name, display, token) {
+  if (token && semanticRuleFor(token)?.kind === "newline") return true;
+  return name === "mq:ch" || name === "\\n" || name === "\n"
+    || (!name && (display === "\\n" || display === "\n"));
 }
 
 const TAG_PROFILE_CATEGORY_LABELS = {
   newline: "换行", color: "颜色", sprite: "Sprite", item: "道具",
   variable: "变量", placeholder: "占位符", style: "样式", hidden: "隐藏",
+  bold: "加粗", italic: "斜体", underline: "下划线",
 };
 let tagProfileEditingId = "";
 let tagProfileEditingBuiltin = false;
@@ -311,6 +301,7 @@ function openTagProfileEditor(rule) {
   set("#tagProfileLabel", rule.label || "");
   set("#tagProfileIcon", rule.icon || "");
   set("#tagProfileColor", rule.color || "#e11d48");
+  set("#tagProfileClosePattern", rule.close || "");
   set("#tagProfileMaxChars", rule.limits && rule.limits.maxChars || "");
   set("#tagProfileMaxLines", rule.limits && rule.limits.maxLines || "");
   check("#tagProfileCountForLimit", rule.countForLimit);
@@ -334,7 +325,7 @@ function readTagProfileForm(existingId) {
     label: val("#tagProfileLabel"),
     icon: val("#tagProfileIcon"),
     color: val("#tagProfileColor"),
-    close: "",
+    close: val("#tagProfileClosePattern"),
     priority: 0,
     enabled: true,
     countForLimit: checked("#tagProfileCountForLimit"),
@@ -393,6 +384,20 @@ async function saveProjectQaSettings() {
   setTagProfileStatus("项目字数限制已保存");
 }
 
+async function importLegacyTagRulesToProject() {
+  if (!tagProfileProjectKey) { setTagProfileStatus("未识别项目，不能导入"); return; }
+  const legacy = loadLegacyTagRules();
+  const count = window.SerapiTagProfile.legacyCustomCount(legacy);
+  if (!count) { setTagProfileStatus("没有可导入的旧自定义规则"); return; }
+  const profile = window.SerapiTagProfile.mergeLegacyRules(currentProjectProfile(), legacy);
+  if (!window.SerapiTagProfile.saveProjectProfile(localStorage, profile)) {
+    setTagProfileStatus("导入失败，项目方案未改变"); return;
+  }
+  await refreshTagProfile(true);
+  renderTagProfileList();
+  setTagProfileStatus(`已导入 ${count} 条规则到本项目`);
+}
+
 async function openTagProfile() {
   const overlay = document.querySelector("#tagProfileOverlay");
   if (!overlay) return;
@@ -400,6 +405,11 @@ async function openTagProfile() {
   if (project) {
     project.textContent = tagProfileProjectKey || "未识别项目：当前只使用默认规则";
     project.title = tagProfileProjectKey || "";
+  }
+  const importButton = document.querySelector("#tagProfileImportLegacy");
+  if (importButton) {
+    importButton.disabled = !tagProfileProjectKey
+      || !window.SerapiTagProfile.legacyCustomCount(loadLegacyTagRules());
   }
   const profile = currentProjectProfile();
   fillProjectQaForm(profile.settings || {});
@@ -426,6 +436,7 @@ function initTagProfileUi() {
     openTagProfileEditor({ id: "", category: "variable", pattern: "", label: "", qaExempt: true, countForLimit: false, limits: {} });
     tagProfileEditingId = "";
   });
+  document.querySelector("#tagProfileImportLegacy")?.addEventListener("click", importLegacyTagRulesToProject);
   document.querySelector("#tagProfileSave")?.addEventListener("click", saveTagProfileRule);
   document.querySelector("#tagProfileCancel")?.addEventListener("click", () => { document.querySelector("#tagProfileEditor").hidden = true; });
   document.querySelector("#tagProfileQaSave")?.addEventListener("click", saveProjectQaSettings);
@@ -456,7 +467,19 @@ function semanticRuleFor(token) {
   if (hit.category === 'color') return { kind: 'color', color: rule.color || '#e11d48', close: rule.close || '' };
   if (hit.category === 'placeholder' || hit.category === 'variable') return { kind: 'placeholder', rule };
   if (hit.category === 'sprite' || hit.category === 'item') return { kind: hit.category, icon: rule.icon || '', label: rule.label || '' };
+  if (['bold', 'italic', 'underline'].includes(hit.category)) return { kind: hit.category, close: rule.close || '' };
   return null;
+}
+
+function isProjectNewlineToken(token) {
+  const semantic = semanticRuleFor(token);
+  return semantic && semantic.kind === 'newline';
+}
+
+function isProjectCustomNewlineToken(token) {
+  if (!window.SerapiTagProfile || !tagProfileResolved) return false;
+  const hit = window.SerapiTagProfile.classifyToken(token || {}, tagProfileResolved);
+  return !!(hit && hit.category === 'newline' && hit.rule && hit.rule.source === 'project');
 }
 
 async function refreshTagProfile(force) {
@@ -466,15 +489,23 @@ async function refreshTagProfile(force) {
     const info = await host.info();
     const key = window.SerapiTagProfile.projectKeyFromUrl((info && info.engineUrl) || '');
     if (!force && key === tagProfileProjectKey && tagProfileResolved) return;
+    const projectChanged = key !== tagProfileProjectKey;
+    const previousStructure = window.SerapiTagProfile.structureSignature(tagProfileResolved || []);
     tagProfileProjectKey = key;
     const profile = window.SerapiTagProfile.loadProjectProfile(localStorage, key);
-    tagProfileProjectKey = key;
     tagProfileSettings = profile.settings || null;
     tagProfileResolved = window.SerapiTagProfile.resolveProfile(profile);
+    tagRules = window.SerapiTagProfile.tagRulesFromProfile(tagProfileResolved);
     if (segments.length) {
-      renderSegmentList();
-      renderContext();
-      renderEditor(segments[state.current]);
+      const structureChanged = previousStructure
+        !== window.SerapiTagProfile.structureSignature(tagProfileResolved);
+      if (projectChanged || structureChanged) {
+        renderSegmentList();
+        renderContext();
+        renderEditor(segments[state.current]);
+      } else {
+        refreshTagRuleProjection();
+      }
       renderHits();
     }
   } catch (_) {}
@@ -1926,7 +1957,7 @@ function tagPillClass(run, rule) {
 }
 
 function tagOutputOf(token) {
-  if (!token || typeof token !== "object") return "";
+  if (!token || typeof token !== "object" || token.nativeError) return "";
   for (const box of [token.attrs, token]) {
     if (!box || typeof box !== "object") continue;
     for (const key of ["output", "id"]) {
@@ -2278,17 +2309,7 @@ function buildTargetTokensFromDom() {
 }
 
 function sourceTokensFromRuns(seg) {
-  const tokens = [];
-  const lines = runsFor(seg, "src");
-  lines.forEach((line, i) => {
-    if (i) tokens.push({ t: "newline" });
-    for (const run of line || []) {
-      if (!run) continue;
-      if (run.t === "text") tokens.push({ t: "text", v: String(run.v || "") });
-      else if (run.t === "tag" && run.token) tokens.push(run.token);
-    }
-  });
-  return tokens;
+  return window.SerapiRowCore.rawTokens(seg && seg.srcRuns);
 }
 
 const TagCore = window.SerapiTagCore;
@@ -2302,6 +2323,12 @@ const {
   displayValue: tagDisplayValue,
 } = TagCore;
 
+const tagWritePlan = window.SerapiTagWritePlan.create({
+  TagCore,
+  isProjectNewline: isProjectNewlineToken,
+  isProjectCustomNewline: isProjectCustomNewlineToken,
+});
+
 const tagProjection = window.SerapiTagProjection.create({
   document,
   resolveToken: domTagToken,
@@ -2311,21 +2338,6 @@ const tagProjection = window.SerapiTagProjection.create({
   iconSrc: tagIconSrc,
   esc,
 });
-
-function tagRuleStructureSignature(seg) {
-  if (!seg) return "";
-  const signature = [];
-  for (const side of ["src", "tgt"]) {
-    runsFor(seg, side).forEach((line, lineIndex) => {
-      (line || []).forEach((run, runIndex) => {
-        if (run && run.t === "tag" && tagRuleFor(run.token || run).kind === "newline") {
-          signature.push(`${side}:${lineIndex}:${runIndex}`);
-        }
-      });
-    });
-  }
-  return signature.join("|");
-}
 
 function refreshTagRuleProjection() {
   return tagProjection.refresh();
@@ -2349,8 +2361,9 @@ const f9Insert = window.SerapiF9Insert.create({
   toast,
   $,
   autosaveNote,
-  runsFor,
-  canonicalTagToken,
+  sourceTokensFromRuns,
+  sourceOccurrences: TagCore.sourceOccurrences,
+  isProjectNewlineToken,
   canonicalizeTagTokens,
   tagSignature,
   tagVisualKey,
@@ -2360,7 +2373,7 @@ const f9Insert = window.SerapiF9Insert.create({
 function insertNextTag() { return f9Insert.insertNextTag(); }
 
 function codeRows(seg, qaLine = -1) {
-  const srcLineRuns = runsFor(seg, "src");
+  const srcLineRuns = tagWritePlan.locateSourceRuns(runsFor(seg, "src"), sourceTokensFromRuns(seg));
   const tgtLineRuns = runsFor(seg, "tgt");
   const srcPairInfo = f3PairInfoFromRuns(srcLineRuns, `src-${seg.key || seg.no}`);
   const tgtPairInfo = f3PairInfoFromRuns(tgtLineRuns, `tgt-${seg.key || seg.no}`);
@@ -2808,7 +2821,7 @@ function repairTargetTagIdentities(seg) {
   }
   if (!targetRuns.length) return;
   const bound = window.SerapiTagCore.bindSourceTags(
-    targetRuns.map((run) => run.token), sourceTokensFromRuns(seg));
+    targetRuns.map((run) => run.token), sourceTokensFromRuns(seg), isProjectNewlineToken);
   let cursor = 0;
   for (const run of targetRuns) {
     const token = bound[cursor++];
@@ -3936,7 +3949,7 @@ function mapHitTokensToSource(seg, tokens) {
   // Whole and fragment hits share the same canonical source occurrences as F9
   // and writeback. Raw run tokens omit nativeRef and make partial repeated
   // groups impossible to hydrate without guessing.
-  const pool = window.SerapiTagCore.sourceOccurrences(sourceTokensFromRuns(seg))
+  const pool = window.SerapiTagCore.sourceOccurrences(sourceTokensFromRuns(seg), isProjectNewlineToken)
     .filter((token) => token && token.t === "tag");
   const bySig = new Map();
   for (const tag of pool) {
@@ -4106,7 +4119,11 @@ const clipboardCore = window.SerapiClipboardCore.create({
   escape: esc,
 });
 
-function clipboardTokensFromRange(range) { return clipboardCore.tokensFromRange(range); }
+function clipboardTokensFromRange(range) {
+  return clipboardCore.tokensFromRange(range).map((token) => (
+    token && token.t === "tag" ? TagCore.copyToken(token) : token
+  ));
+}
 function clipboardTokensFromHtml(html) { return clipboardCore.tokensFromHtml(html); }
 function sanitizeTargetClipboardHtml(html) { return clipboardCore.sanitizeHtml(html); }
 
@@ -4131,7 +4148,7 @@ function selectedTargetContainsTag(event) {
     html = pill.outerHTML;
     text = String(pill.textContent || "").trim();
     const token = domTagToken(pill.getAttribute("data-tag-id"));
-    tokens = token ? [token] : [];
+    tokens = token ? [TagCore.copyToken(token)] : [];
   }
   if (!event.clipboardData) return false;
   event.preventDefault();
@@ -4147,8 +4164,9 @@ function selectedTargetContainsTag(event) {
 
 async function copyTagPill(pill) {
   if (!pill) return;
-  const token = domTagToken(pill.getAttribute("data-tag-id"));
-  if (!token) return;
+  const sourceToken = domTagToken(pill.getAttribute("data-tag-id"));
+  if (!sourceToken) return;
+  const token = TagCore.copyToken(sourceToken);
   const html = renderTagPill({ t: "tag", label: hitTokenLabel(token), name: String(token.name || ""), token });
   const text = String(pill.textContent || "").trim();
   try {
@@ -5172,7 +5190,7 @@ function hydrateTargetTagTokens(tokens, seg) {
   // The workspace is the only layer that binds target Tokens to source
   // occurrences. The bridge verifies and consumes nativeRef; it never makes a
   // second name/display decision or falls back to an unverified raw symbol.
-  return window.SerapiTagCore.bindSourceTags(tokens, sourceTokensFromRuns(seg));
+  return tagWritePlan.write(tokens, sourceTokensFromRuns(seg));
 }
 
 function missingTagAttrs(tokens) {
@@ -5281,6 +5299,7 @@ async function saveCurrentSegment(confirm) {
       if (Array.isArray(returnedSymbols) && (returnedSymbols.length || write.value.direct === true)) {
         const verification = window.SerapiTagCore.verifySymbols(tokens, returnedSymbols, {
           allowMissingNativeIds: write.value.direct === true,
+          isProjectNewline: isProjectNewlineToken,
         });
         if (!verification.ok) {
           toast(`写回后的 Tag 校验失败：${verification.err}（草稿已保留，请重试）`);
@@ -5469,51 +5488,6 @@ function concordanceTokenHtml(tokens, query) {
   return controller ? controller.tokenHtml(tokens, query) : "";
 }
 
-let tagRulesEditorController = null;
-
-function getTagRulesEditorController() {
-  if (tagRulesEditorController) return tagRulesEditorController;
-  const factory = window.SerapiTagRulesEditor;
-  if (!factory || typeof factory.create !== "function") return null;
-  tagRulesEditorController = factory.create({
-    document,
-    storage: localStorage,
-    esc,
-    getTagRules: () => tagRules,
-    setTagRules: (value) => { tagRules = value; },
-    defaultTagRules,
-    tagRulesKey: TAG_RULES_KEY,
-    getSegments: () => segments,
-    getState: () => state,
-    renderEditor,
-    tagRuleStructureSignature,
-    refreshTagRuleProjection,
-    persistenceCore: window.SerapiPersistenceCore,
-    toast,
-  });
-  return tagRulesEditorController;
-}
-
-function renderTagRulesEditor() {
-  const controller = getTagRulesEditorController();
-  if (controller) controller.render();
-}
-
-function renderTagRuleList() {
-  const controller = getTagRulesEditorController();
-  if (controller) controller.renderList();
-}
-
-function addTagRuleFromBuilder() {
-  const controller = getTagRulesEditorController();
-  if (controller) controller.add();
-}
-
-function deleteTagRule(key, index) {
-  const controller = getTagRulesEditorController();
-  if (controller) controller.remove(key, index);
-}
-
 let assetsPanelController = null;
 
 function getAssetsPanelController() {
@@ -5573,25 +5547,7 @@ function closeAssetsPanel() {
   const panel = getAssetsPanelController();
   if (panel) panel.close();
 }
-function openTagRules() {
-  const controller = getTagRulesEditorController();
-  if (controller) controller.open();
-}
-
-function closeTagRules() {
-  const controller = getTagRulesEditorController();
-  if (controller) controller.close();
-}
-
-function saveTagRulesEditor() {
-  const controller = getTagRulesEditorController();
-  if (controller) controller.save();
-}
-
-function resetTagRulesEditor() {
-  const controller = getTagRulesEditorController();
-  if (controller) controller.reset();
-}
+function openTagRules() { return openTagProfile(); }
 
 let overlayBindingsController = null;
 
@@ -5617,13 +5573,8 @@ function getOverlayBindingsController() {
     renderAssetsPanel,
     exportAssets,
     importAssetsFromFile,
-    closeTagRules,
-    saveTagRulesEditor,
-    resetTagRulesEditor,
     closeTermEditor,
     submitTermAdd,
-    addTagRuleFromBuilder,
-    deleteTagRule,
     saveAssetCapture,
     finishConfirm,
     requestSwitchDocument,

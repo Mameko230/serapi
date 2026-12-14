@@ -305,7 +305,12 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     { t: 'tag', name: 'mq:rxt',
       attrs: { tagType: 1, inlineTagType: 1, name: 'mq:rxt', displayText: '2',
                attributes: [{ type: 1, name: 'val', value: '${a}' }],
-               display: { isSpecial: true, text: '2' } } },
+               display: { isSpecial: true, text: '2' } },
+      nativeRef: { sourceIndex: 0, occurrence: 0, symbol: {
+        type: 2, name: 'mq:rxt', tagType: 1, inlineTagType: 1,
+        display: { isSpecial: true, text: '2' },
+        attributes: [{ type: 1, name: 'val', value: '${a}' }],
+      } } },
   ], 4);
   assert.strictEqual(written.ok, true, JSON.stringify(written));
   assert.ok(Array.isArray(written.targetSymbols), 'write returns server target symbols for Tag verification');
