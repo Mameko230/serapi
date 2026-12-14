@@ -223,8 +223,16 @@
       const ref = token.nativeRef;
       if (ref) {
         const key = nativeKey(ref.symbol);
+        // F9/TM mapping can explicitly select a subset of an identical group.
+        // Its occurrence is authoritative only when the complete native symbol
+        // still matches; stale or persisted order hints never override identity.
+        const occurrenceMatches = Number.isInteger(ref.occurrence) ? candidates.filter((candidate) => (
+          candidate.nativeRef.occurrence === ref.occurrence
+          && nativeKey(candidate.nativeRef.symbol) === key
+        )) : [];
+        if (occurrenceMatches.length === 1) source = occurrenceMatches[0];
         const exact = candidates.filter((candidate) => nativeKey(candidate.nativeRef.symbol) === key);
-        if (exact.length === 1) source = exact[0];
+        if (!source && exact.length === 1) source = exact[0];
         // ProseMirror detail can identify an occurrence by output/NumID even
         // when a legacy target's display or attribute names have degraded.
         // Only a unique native locator is authoritative; never guess by order.

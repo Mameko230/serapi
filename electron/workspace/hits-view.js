@@ -309,7 +309,7 @@
       return `<div class="tm-detail">
         <div class="tm-detail-block"><span class="tm-detail-label">有效的原文句段</span><p class="tm-detail-text">${sourceHtml || "—"}</p></div>
         <div class="tm-detail-block"><span class="tm-detail-label">TM 原文文本</span><p class="tm-detail-text">${diffHtml(hit, seg)}</p>${note}</div>
-        <div class="tm-detail-block"><span class="tm-detail-label">TM 译文文本</span><p class="tm-detail-text">${targetHtml || "—"}</p></div>
+        <div class="tm-detail-block"><span class="tm-detail-label">TM 译文文本</span><p class="tm-detail-text" data-hit-side="tgt" data-token-root="hit-tgt">${targetHtml || "—"}</p></div>
       </div>`;
     }
 

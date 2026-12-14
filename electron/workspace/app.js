@@ -3933,12 +3933,11 @@ function hitTargetPreview(hit) {
 }
 
 function mapHitTokensToSource(seg, tokens) {
-  const pool = [];
-  for (const line of runsFor(seg, "src")) {
-    for (const run of line) {
-      if (run && run.t === "tag" && run.token) pool.push(run.token);
-    }
-  }
+  // Whole and fragment hits share the same canonical source occurrences as F9
+  // and writeback. Raw run tokens omit nativeRef and make partial repeated
+  // groups impossible to hydrate without guessing.
+  const pool = window.SerapiTagCore.sourceOccurrences(sourceTokensFromRuns(seg))
+    .filter((token) => token && token.t === "tag");
   const bySig = new Map();
   for (const tag of pool) {
     const sig = tagSignature(tag);
@@ -3981,7 +3980,10 @@ function mapHitTokensToSource(seg, tokens) {
       if (sourceTag) usedSource.add(sourceTag);
     }
     if (!sourceTag) { dropped += 1; continue; }
-    out.push({ t: "tag", label: hitTokenLabel(token), name, token: sourceTag });
+    // This function returns canonical tokens, not editor runs. tokensToRuns()
+    // owns the single token→run projection; wrapping here hides nativeRef one
+    // level deeper and makes repeated source occurrences unbindable.
+    out.push(sourceTag);
   }
   return { tokens: out, dropped };
 }
