@@ -155,6 +155,14 @@
     ]);
   }
 
+  function hasWritableNativeRef(token) {
+    const symbol = token && token.nativeRef && token.nativeRef.symbol;
+    if (!symbol || typeof symbol !== "object") return false;
+    return ["output", "NumID"].some((key) => (
+      symbol[key] !== undefined && symbol[key] !== null && String(symbol[key]) !== ""
+    ));
+  }
+
   function sourceOccurrences(tokens, projectRule) {
     const counts = Object.create(null);
     let ordinal = 0;
@@ -400,6 +408,7 @@
     sourceAttributes,
     sourceType,
     nativeKey,
+    hasWritableNativeRef,
     sourceOccurrences,
     copyToken,
     bindSourceTags,

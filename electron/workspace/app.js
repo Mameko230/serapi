@@ -859,8 +859,8 @@ function mergeVirtualRows(rows) {
     if (!Number.isFinite(no) || no < 1 || no > segments.length) continue;
     const existing = segments[no - 1];
     if (existing && (existing._dirty || existing._userEdited)) continue;
-    const placeholder = makeVirtualPlaceholder(no);
-    segments[no - 1] = Object.assign(placeholder, row, { _virtual: false, _loading: false });
+    const placeholder = makeVirtualPlaceholder(no), merged = window.SerapiSegmentDetail.mergeSourceSnapshot(existing, row, window.SerapiRowCore, window.SerapiTagCore);
+    segments[no - 1] = Object.assign(placeholder, merged, { _virtual: false, _loading: false });
     changed = true;
   }
   return changed;
@@ -929,7 +929,7 @@ function scheduleRemoteHitsInvalidation() {
 
 function applyRemoteSegment(remote) {
   if (!remote || workspaceSource !== "engine-listRows") return;
-  const no = Number(remote.no);
+  remote = window.SerapiSegmentDetail.mergeSourceSnapshot(segments[Number(remote.no) - 1], remote, window.SerapiRowCore, window.SerapiTagCore); const no = Number(remote.no);
   if (!Number.isFinite(no) || no < 1) return;
   const target = segments[no - 1];
   if (!target) return;
@@ -2363,6 +2363,7 @@ const f9Insert = window.SerapiF9Insert.create({
   autosaveNote,
   sourceTokensFromRuns,
   sourceOccurrences: TagCore.sourceOccurrences,
+  hasWritableNativeRef: TagCore.hasWritableNativeRef,
   isProjectNewlineToken,
   canonicalizeTagTokens,
   tagSignature,
@@ -6166,8 +6167,7 @@ function getSegmentDetailController() {
   const factory = window.SerapiSegmentDetail;
   if (!factory || typeof factory.create !== "function") return null;
   segmentDetailController = factory.create({
-    document,
-    window,
+    document, window, RowCore: window.SerapiRowCore, TagCore,
     ctx: segmentDetailContext,
     rowSwitch,
     segmentDetailCache,

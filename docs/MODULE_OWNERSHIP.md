@@ -34,7 +34,7 @@ bridge             bridge registry 与页面读/写契约
 |---|---|---|---|---|---|---|---|
 | filter | workspace-filter | `filter-run.js`, `filter-native.js`, `filter-query.js` | 过滤条件、原生状态过滤、全文过滤运行/缓存 | `create(deps)` | `test_filter_run.js`, `test_filter_native.js`, `test_filter_query.js` | E104/E105 | 否 |
 | hits | workspace-hits | `hits-core.js`, `hits-view.js` | 命中身份/排序、渲染、预取时序 | `create(deps)` | `test_hits_core.js`, `test_hits_view.js`, `test_hits.js` | E101 | 否 |
-| segment-detail | workspace-detail | `segment-detail.js` | 段详情/上下文缓存、当前响应投影 | `create(deps)` | `test_segment_detail.js`, `test_row_switch_orchestrator.js` | E92/E94 | 否 |
+| segment-detail | workspace-detail | `segment-detail.js` | 段详情/上下文缓存、当前响应投影与同语义源身份保护 | `create(deps)`, `mergeSourceSnapshot(...)` | `test_segment_detail.js`, `test_row_switch_orchestrator.js` | E92/E94/E274 | 是 |
 | status | workspace-status | `status-sync.js`, `page-meta.js` | 行状态投影/刷新、页面元数据 | `create(deps)` | `test_status_filter.js`, `test_row_status.js` | E104 | 是 |
 | status-authority | workspace-status-authority | `status-authority.js` | 状态来源分类、pending 生命周期、投影闸门 | `create(deps): begin/get/clear/clearAll/canProject/classify/pendingDelay` | `test_status_authority.js`, `test_filter_runtime.js` | E266 | 是 |
 | row-switch-orchestrator | workspace-row-switch | `row-switch-orchestrator.js` | 切行选择会话、请求代际与文档失效 | `create(): begin/capture/beginRequest/isCurrent/invalidate` | `test_row_switch_orchestrator.js`, `test_segment_detail.js` | E267 | 是 |

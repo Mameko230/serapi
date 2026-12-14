@@ -579,3 +579,4 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 3. 从有效原文 Tag 复制额外副本到译文，副本与首份共享完整原生键值但不消耗 occurrence；F9 仍只选择第一个未使用 occurrence。未知外部粘贴或无来源重复必须无编号、在 PUT 前拒绝并保留草稿。
 4. 旧 `serapi:tagRules` 不得自动生效；只有点击“导入旧全局规则”后才复制到当前项目。纯样式保存的完整 `renderEditor()` 次数为 0，修改换行结构才允许完整重投影。
 5. 恢复测试段正文与状态。守卫：`node tests/test_tag_write_plan.js`、`node tests/test_f9_occurrence.js`、`node tests/test_tag_identity.js`、`node tests/test_tag_profile.js`、`node tests/test_tag_projection.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、编号次序、PUT 次数、渲染计数和布尔结果。
+6. 先载入带完整 output/NumID 的源详情，再触发行列表与后台弱快照；源文本、行结构和语义 token 不变时，可写回身份数量不得下降，F9 仍按原 occurrence 插入。真实源变化不得复用旧身份；仅弱证据时 F9 必须零 DOM 插入、零 PUT 并保留现场。direct 证据必须来自 Engine `writeSegment` 返回的 `direct:true`，仅激活相邻段但目标 view 仍挂载时不得记为 direct。守卫增加 `node tests/test_segment_detail.js`。

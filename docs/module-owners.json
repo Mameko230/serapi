@@ -36,12 +36,12 @@
       "module": "segment-detail",
       "owner": "workspace-detail",
       "files": ["electron/workspace/segment-detail.js"],
-      "public": ["create(deps)"],
+      "public": ["create(deps)", "mergeSourceSnapshot(current,candidate,RowCore,TagCore)"],
       "state": "segment detail/context cache and current-response projection",
-      "deps": ["row-switch-orchestrator.js"],
+      "deps": ["row-switch-orchestrator.js", "row-core.js", "tag-core.js"],
       "tests": ["tests/test_segment_detail.js", "tests/test_row_switch_orchestrator.js"],
-      "smoke": ["E92", "E94"],
-      "p0": false
+      "smoke": ["E92", "E94", "E274"],
+      "p0": true
     },
     {
       "module": "status",
