@@ -55,9 +55,11 @@ assert.strictEqual(copyFirst[0].nativeRef.copyOfSource, true);
 assert.strictEqual(copyFirst[1].nativeRef.copyOfSource, undefined);
 assert.strictEqual(T.verifySymbols(copyFirst, [rxt, rxt]).ok, true);
 
-// The same repeated native evidence without copy provenance remains rejected.
+// 2026-12-14 consensus: the same repeated native evidence without copy
+// provenance is legal (numbers only mark "same content"); both positions bind.
 const unknownDuplicate = T.bindSourceTags([source[0], source[0]], source);
-assert(unknownDuplicate[1].nativeError && !unknownDuplicate[1].nativeRef);
+assert(unknownDuplicate.every((item) => !item.nativeError && item.nativeRef));
+assert.strictEqual(T.verifySymbols(unknownDuplicate, [rxt, rxt]).ok, true);
 
 // Source indexes share one raw Tag coordinate across ordinary Tags and newlines.
 const mixedSource = [token(br), token(rxt), token(ch), token({ ...rxt, output: '8' })];
@@ -85,5 +87,23 @@ assert.deepStrictEqual(sourceLines[0].map((run) => run.token.nativeRef.sourceInd
 const twoCopies = T.bindSourceTags(sourceLines[0].map((run) => T.copyToken(run.token)), [sameA, sameB]);
 assert(twoCopies.every((item) => !item.nativeError && item.nativeRef.copyOfSource));
 assert.deepStrictEqual(twoCopies.map((item) => item.nativeRef.sourceIndex), [0, 1]);
+
+// 2026-12-14 consensus (E276 遗留边界): weak-snapshot newline Tags share one
+// name-based number (同名同号). Eight visual positions binding two identities
+// is legal; every position writes back without occurrence-level rejection.
+const weakBr = symbol('mq:rxt', '1', '<br>', '<br>');
+const weakBrSource = [token(weakBr), token(weakBr), token(weakBr)];
+const eightPositions = [];
+for (let i = 0; i < 8; i += 1) eightPositions.push({ t: 'newline' });
+const weakPlanned = planner.write(eightPositions, [
+  { t: 'text', v: '源' }, ...weakBrSource,
+]);
+const weakTags = weakPlanned.filter((item) => item.t === 'tag');
+assert.strictEqual(weakTags.length, 8);
+assert.ok(weakTags.every((item) => !item.nativeError),
+  'repeated weak-number newline positions never block the write plan');
+assert.strictEqual(T.verifySymbols(weakPlanned, [
+  weakBr, weakBr, weakBr, weakBr, weakBr, weakBr, weakBr, weakBr,
+]).ok, true, 'repeated weak identities survive strict readback');
 
 console.log('TAG_WRITE_PLAN_TEST: PASS');

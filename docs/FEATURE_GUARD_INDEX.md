@@ -28,6 +28,8 @@
 | F9 可选择部分同形 occurrence；异构换行按视觉顺序写回；额外 Enter/明确副本不消耗 occurrence，无来源 Tag 零 PUT；同语义弱快照不得降级强原生身份，弱证据 F9 零插入 | `tests/test_tag_write_plan.js`；`tests/test_f9_occurrence.js`；`tests/test_segment_detail.js`；`tests/test_tag_identity.js`；`tests/test_newline_tags.py`；`tests/test_workspace_lines.py`；workspace-contract | E274 |
 | 已绑定源 occurrence 的弱编号 Tag（output/NumID 未载入）允许 F9 插入与写回，服务端 readback 补发编号为权威；写回预检不再以缺编号单独阻塞，nativeError／无 symbol／无 attrs 仍拒 | `tests/test_f9_occurrence.js`；`tests/test_tag_core.js`；workspace-contract | E275 |
 | Tag 规则换行分类只按内部名匹配（display 永不触发换行语义）；颜色/隐藏等视觉分类保留显示文本匹配 | `tests/test_tag_profile.js` | E275 |
+| 弱编号/同名同号/陈旧 ref/种类不符一律不阻塞写回：显式 ref 解析 → 种类级绑定（不占用 occurrence）→ 外来 Tag 按自身身份写回；桥接不拒绝重复消费；readback 保留写回保真（数量/顺序/属性），重复 occurrence 不再拒绝 | `tests/test_tag_identity.js`；`tests/test_tag_core.js`；`tests/test_tag_write_plan.js`；`tests/test_newline_write_attrs.js`；workspace-contract | E277 |
+| 外来 Tag 警告制：QA 明确文案「译文包含原文不存在的 tag」，复用现有 tags 规则；`invokeEngineLint` 经 `__serapiBridge.require('lint.js')` 回退，真实页面实时 QA 可用 | `tests/test_lint.js` | E277 |
 | 编辑器根聚焦时 Enter 必须由应用拦截：keydown 目标是根时从 selection 回退解析当前行，isComposing 让给输入法；浏览器默认 insertParagraph 不得进入 DOM | `tests/test_editor_actions.js` | E276 |
 | 点源 pill 新建规则的显示名称剥离 `#NumID` 前缀与尖括号（`<br>`→`br`、`</b>`→`b`）；规则定位只由 pattern（内部名）决定 | `tests/test_tag_core.js` | E276 |
 

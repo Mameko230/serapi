@@ -205,6 +205,8 @@ assert.ok(jumpDialog.includes('setDocumentRowTotal(Math.max(Number(getDocumentRo
     'a nativeRef without symbol cannot form a server Tag structure');
   assert.ok(scope.missingTagAttrs([{ t: 'tag', attrs: { name: 'mq:rxt' },
     nativeError: 'ambiguous occurrence' }]), 'ambiguous native occurrence is rejected before write');
+  assert.strictEqual(scope.missingTagAttrs([{ t: 'tag', name: 'custom:z',
+    attrs: { name: 'custom:z', type: 'inline-self-closed', attributes: [] } }]), null, 'foreign Tag passes preflight');
   assert.match(scope.writeFailureText({ err: 'tag 缺少 attrs，无法重建' }),
     /缺少可写回的元数据/);
   assert.match(scope.writeFailureText({ err: 'HTTP 500' }), /HTTP 500/);

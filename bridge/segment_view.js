@@ -133,10 +133,16 @@ export function create(deps) {
           }
         } else if (tk.t === 'tag') {
           // 写回普通 tag 时优先复用原文原始 symbol：NumID/output 和属性值都
-          // 由原文决定，避免导出时编号/内容与原文不一致。
-          var srcTag = sourceTagFor(tk);
+          // 由原文决定，避免导出时编号/内容与原文不一致。2026-12-14 consensus:
+          // 外来 Tag（原文没有的种类）按自身身份写回，不阻塞、不消耗原文；
+          // 只有 nativeError（身份无法解析）才拒绝。
+          if (tk.nativeError) throw new Error(tk.nativeError);
+          var srcTag = tk.nativeRef ? sourceTagFor(tk)
+            : (tagIdentity ? tagIdentity.foreignSymbolFor(tk) : null);
           if (!srcTag) {
-            throw new Error(tk.nativeError || 'Tag 无法唯一对应原文 occurrence，已拒绝写回');
+            throw new Error(tk.nativeRef
+              ? 'Tag 无法唯一对应原文 occurrence，已拒绝写回'
+              : 'Tag 缺少可写回的元数据，已拒绝写回');
           }
           out.push(JSON.parse(JSON.stringify(srcTag)));
         }

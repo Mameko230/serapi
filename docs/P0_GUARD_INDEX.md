@@ -75,7 +75,7 @@
 
 - Enter 真实路径拦截（keydown 目标是编辑器根时从 selection 回退解析行 + isComposing 守卫），浏览器默认 insertParagraph 不再进入 DOM；连带消除写回 `nodeType` 空指针（畸形 DOM 下游），写回推进到 token 绑定层。E276 dev Enter/Backspace/写回链路复测通过，状态 🧪。
 - 点源 pill 规则显示名称人读化（`<br>`→`br`，剥 `#NumID` 与尖括号），定位仍只由 pattern（内部名）决定，分类语义未变；E276 单测覆盖，状态 🧪。
-- 未闭环：源换行 Tag 弱编号（同名同号）时多换行位置写回被桥接拒绝「Tag 无法唯一对应原文 occurrence」，待独立修复（跳过重名模板或回退 `t:newline` 由桥接有序扩展）。
+- E277 已闭环：源换行 Tag 弱编号（同名同号）时多换行位置写回不再被桥接拒绝。编号只标记"相同内容"（memoQ 语义，用户 grilling 确认）：重复 occurrence、弱编号、陈旧 ref、外来种类一律不阻塞写回；绑定分显式 ref → 种类级（copyOfSource）→ 外来自身身份三层；唯一硬拒绝只剩形不成服务端结构的 Token；readback 保留写回保真（数量/顺序/完整属性）。外来 Tag 走 QA 警告制（含 `invokeEngineLint` 注册表回退修复）。dev 真机：第 5 段重复弱编号 Tag + 额外换行写回及 readback 通过，恢复后 5 行 4 pill；状态 🧪（direct 路径与恢复后正文目检待补）。
 
 > 本索引不代替 `docs/SMOKE.md`。SMOKE 才是真实 memoQ 行为的验收记录。
 

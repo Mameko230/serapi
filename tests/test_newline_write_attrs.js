@@ -113,8 +113,13 @@ const hydratedF9Token = {
   },
   raw: { ...rawRxt, output: '99', extraCacheField: 'diff' },
 };
-assert.throws(() => viewApi.newTokenSymbols([hydratedF9Token], null, [rawRxt]),
-  /occurrence/, 'bridge does not recover identity from name/display');
+// 2026-12-14 consensus: a Tag with its own complete identity but no nativeRef
+// is foreign — written as its own symbol, never consuming a source occurrence.
+const foreignSymbols = viewApi.newTokenSymbols([hydratedF9Token], null, [rawRxt]);
+assert.strictEqual(foreignSymbols.length, 1);
+assert.strictEqual(String(foreignSymbols[0].output), '99',
+  'a no-ref Tag writes its own identity instead of consuming a source occurrence');
+assert.strictEqual(foreignSymbols[0].attributes.length, 1);
 const boundF9Token = { ...hydratedF9Token,
   nativeRef: { sourceIndex: 0, occurrence: 0, symbol: rawRxt } };
 const f9Symbols = viewApi.newTokenSymbols([boundF9Token], null, [rawRxt]);
@@ -129,7 +134,8 @@ const boundRepeated = {
 const repeatedSymbols = viewApi.newTokenSymbols([boundRepeated], null, [rawRxt, repeatedRxt]);
 assert.strictEqual(String(repeatedSymbols[0].output), '8',
   'PUT consumes the exact workspace-bound occurrence');
-assert.throws(() => viewApi.newTokenSymbols([hydratedF9Token], null, [rawRxt, repeatedRxt]),
-  /occurrence/, 'ambiguous raw fallback is rejected instead of writing the wrong NumID');
+const foreignAgainstTwo = viewApi.newTokenSymbols([hydratedF9Token], null, [rawRxt, repeatedRxt]);
+assert.strictEqual(String(foreignAgainstTwo[0].output), '99',
+  'ambiguity among source Tags is irrelevant for a foreign Tag: its own identity wins');
 
 console.log('NEWLINE_WRITE_ATTRS_TEST: PASS');

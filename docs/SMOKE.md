@@ -581,6 +581,13 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 5. 恢复测试段正文与状态。守卫：`node tests/test_tag_write_plan.js`、`node tests/test_f9_occurrence.js`、`node tests/test_tag_identity.js`、`node tests/test_tag_profile.js`、`node tests/test_tag_projection.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、编号次序、PUT 次数、渲染计数和布尔结果。
 6. 先载入带完整 output/NumID 的源详情，再触发行列表与后台弱快照；源文本、行结构和语义 token 不变时，可写回身份数量不得下降，F9 仍按原 occurrence 插入。真实源变化不得复用旧身份；仅弱证据时 F9 必须零 DOM 插入、零 PUT 并保留现场。direct 证据必须来自 Engine `writeSegment` 返回的 `direct:true`，仅激活相邻段但目标 view 仍挂载时不得记为 direct。守卫增加 `node tests/test_segment_detail.js`。
 
+## E277 Tag 写回 memoQ 语义（弱编号/重复/外来 Tag 不阻塞，2026-12-14，dev 通过）
+
+1. 弱快照段（源含多个同名同号弱编号换行 Tag）修复前写回被拒「Tag 无法唯一对应原文 occurrence」；修复后 Enter 加视觉换行再 Ctrl+S，写回必须成功、readback 校验通过、状态正常。只记段号、行数、pill 计数、toast 摘要，不记正文。
+2. 外来 Tag：lintEngine 端到端（workspace → Engine `__mdLint`）对原文不存在种类的 Tag 必须返回「译文包含原文不存在的 tag」警告；写回本身不因此阻塞。
+3. 实时 QA：真实页面 lintEngine 不再 missing-lint，段内 QA 警告（数字/tag/行长按现有规则）正常列出。
+4. 恢复测试段内容（删除额外换行并保存），段号、行数、pill 计数与基线一致；恢复后正文仍需用户目检确认。守卫：`node tests/test_tag_identity.js`、`node tests/test_tag_core.js`、`node tests/test_tag_write_plan.js`、`node tests/test_newline_write_attrs.js`、`node tests/test_lint.js`、`node electron/tests/workspace-contract.js`。
+
 ## E275 F9 弱编号放行、写回不阻塞与换行规则内部名匹配（2026-12-14，dev 部分通过）
 
 1. 在含弱快照 Tag（已绑定源 occurrence、output/NumID 未载入）的脱敏段，修复前记录 F9 toast「Tag 原生编号尚未载入，请等段详情加载后重试」与零插入、写回发送前拒绝与零 PUT；修复后 F9 插入成功且 token 保留完整 nativeRef，写回预检不再以缺编号单独阻塞。段号、toast 文案、pill 计数、有无 PUT 只记脱敏值。

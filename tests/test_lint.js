@@ -245,3 +245,14 @@ ret = L.analyze({
 assert.strictEqual(ret.warnings.length, 0, ret.warnings);
 
 console.log('LINT_TEST: PASS');
+
+// 2026-12-14 consensus: a Tag kind the source does not contain is warn-only,
+// never a writeback block. The lint message names it explicitly.
+ret = L.analyze({
+  source: [txt('abc')],
+  target: [tag('1', 'open', 'b'), txt('abc'), tag('2', 'open', 'i')],
+  rules: { tags: true },
+});
+const foreignWarn = ret.warnings.filter((w) => /原文不存在/.test(w.message || ''));
+assert.strictEqual(foreignWarn.length, 2, JSON.stringify(ret.warnings));
+assert.ok(ret.warnings.every((w) => w.rule === 'tags'), 'foreign Tag kinds stay in the tags rule');

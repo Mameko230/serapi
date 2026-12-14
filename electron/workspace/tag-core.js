@@ -243,7 +243,9 @@
       }
     }
     for (const token of sources) sourceCounts[token.canonicalKey] = (sourceCounts[token.canonicalKey] || 0) + 1;
-    const used = new Set();
+    // 2026-12-14 consensus (memoQ semantics): numbers only mark "same content",
+    // never a consumable occurrence. Resolution is purely by explicit evidence
+    // (nativeRef / ordinal groups); nothing blocks on prior consumption.
     return targets.map((original) => {
       const token = original;
       if (!token || token.t !== "tag" || isNewline(token, projectRule)) return token;
@@ -259,7 +261,7 @@
         ));
         if (matches.length === 1) { source = matches[0]; isCopy = true; }
       }
-      const candidates = sources.filter((candidate, index) => !used.has(index) && (
+      const candidates = sources.filter((candidate) => (
         candidate.canonicalKey === token.canonicalKey
         || (candidate.name === token.name && candidate.display === token.display)
       ));
@@ -279,17 +281,15 @@
         const exact = candidates.filter((candidate) => nativeKey(candidate.nativeRef.symbol) === key);
         if (!source && exact.length === 1) source = exact[0];
         if (!source) {
-          const nativeMatches = sources.filter((candidate, index) => (
-            !used.has(index) && sameNativeLocator(candidate, ref)
-          ));
+          const nativeMatches = sources.filter((candidate) => sameNativeLocator(candidate, ref));
           if (nativeMatches.length === 1) source = nativeMatches[0];
         }
       }
       if (!source && !isCopy) {
         const legacyValues = legacyAttributeValues(token);
         if (legacyValues !== null) {
-          const legacyMatches = sources.filter((candidate, index) => (
-            !used.has(index) && String(candidate.name || "") === String(token.name || "")
+          const legacyMatches = sources.filter((candidate) => (
+            String(candidate.name || "") === String(token.name || "")
             && sourceAttributeValues(candidate) === legacyValues
           ));
           if (legacyMatches.length === 1) source = legacyMatches[0];
@@ -299,18 +299,44 @@
           && targetCounts[token.canonicalKey] === sourceCounts[token.canonicalKey]) {
         const group = sources.filter((candidate) => candidate.canonicalKey === token.canonicalKey);
         source = group[semanticOccurrence] || null;
-        if (source && used.has(sources.indexOf(source))) source = null;
       }
       if (!source && !isCopy && candidates.length === 1) source = candidates[0];
       if (!source) {
-        token.nativeError = candidates.length || (ref && ref.copyOfSource)
-          ? "Tag 与原文 occurrence 存在歧义，已拒绝写回"
-          : "原文中找不到对应的 Tag occurrence，已拒绝写回";
+        const uniformKind = candidates.length > 0
+          && candidates.every((candidate) => candidate.canonicalKey === candidates[0].canonicalKey);
+        if (token.name && uniformKind) {
+          // Kind-level binding (2026-12-14 consensus): the Tag belongs to one
+          // unambiguous kind the source contains. Numbers only mark "same
+          // content", so any Tag of that kind — with or without occurrence
+          // evidence, even a stale ref — writes with the canonical kind
+          // identity and claims no occurrence; repeats and shortfalls are
+          // legal and never block writeback.
+          const kind = candidates[0];
+          const bound = canonicalToken(Object.assign({}, token, {
+            name: kind.name, display: kind.display, displayText: kind.display,
+            tagType: kind.tagType, attrs: kind.attrs, raw: kind.raw,
+            nativeRef: Object.assign({}, kind.nativeRef, { copyOfSource: true }),
+          }));
+          delete bound.nativeError;
+          return bound;
+        }
+        if (token.attrs) {
+          // Foreign Tag: the source does not contain an unambiguous kind for
+          // it. memoQ writes it as its own identity; QA flags it. Stale ref
+          // evidence is dropped — it must not block a writable Tag.
+          const foreign = Object.assign({}, token);
+          delete foreign.nativeError;
+          delete foreign.nativeRef;
+          return foreign;
+        }
+        token.nativeError = ref
+          ? (candidates.length
+            ? "Tag 与原文 occurrence 存在歧义，已拒绝写回"
+            : "原文中找不到对应的 Tag occurrence，已拒绝写回")
+          : "Tag 缺少可写回的元数据，已拒绝写回";
         delete token.nativeRef;
         return token;
       }
-      const sourceIndex = sources.indexOf(source);
-      if (!isCopy) used.add(sourceIndex);
       const bound = canonicalToken(Object.assign({}, token, {
         name: source.name, display: source.display, displayText: source.display,
         tagType: source.tagType, attrs: source.attrs, raw: source.raw,
@@ -361,11 +387,18 @@
       actual = actual.filter((token) => !isNewline(token, projectRule));
     }
     if (expected.length !== actual.length) return { ok: false, err: "Tag 数量或顺序不一致" };
-    const occurrences = new Set();
     for (let i = 0; i < expected.length; i += 1) {
       const want = expected[i];
       const got = actual[i];
-      if (want.nativeError || !want.nativeRef) return { ok: false, err: want.nativeError || "Tag 缺少原生引用" };
+      if (want.nativeError) return { ok: false, err: want.nativeError };
+      if (!want.nativeRef) {
+        // Foreign Tag (2026-12-14 consensus): the server stores it under its own
+        // identity; numbers remain server-authority, kind/attrs must round-trip.
+        if (want.canonicalKey !== got.canonicalKey) {
+          return { ok: false, err: "Tag 编号、属性或 occurrence 与服务端不一致" };
+        }
+        continue;
+      }
       let nativeEqual = nativeKey(want.nativeRef.symbol) === nativeKey(got.nativeRef.symbol);
       if (!nativeEqual && options && options.allowMissingNativeIds) {
         // Direct row API responses omit output/NumID on the real memoQ route.
@@ -392,12 +425,8 @@
       if (want.canonicalKey !== got.canonicalKey || !nativeEqual) {
         return { ok: false, err: "Tag 编号、属性或 occurrence 与服务端不一致" };
       }
-      const ref = want.nativeRef;
-      const occurrence = ref.sourceIndex === undefined ? ref.ordinal : ref.sourceIndex;
-      if (occurrence !== undefined && ref.copyOfSource !== true) {
-        if (occurrences.has(occurrence)) return { ok: false, err: "同一原文 Tag occurrence 被重复使用" };
-        occurrences.add(occurrence);
-      }
+      // 2026-12-14 consensus: repeating the same occurrence is legal (numbers
+      // only mark "same content"), so no duplicate-consumption check remains.
     }
     return { ok: true };
   }
