@@ -62,6 +62,7 @@
 
 | 现象 | 根因 | 守卫 / 状态 |
 |---|---|---|
+| v2.3.4 tag 触发 release workflow 时 `test_filter_runtime.js` 偶发失败（本地与 PR CI 多次通过）：「local status changes must not rescan the whole document」 | 该用例含多个 sleep/waitFor 时序断言，CI runner 负载高时 debounce/重扫窗口被拉长，断言窗口过紧 | 已重跑通过（同 commit）；未闭环——下轮把该用例的时序等待改为条件轮询再收紧断言 |
 | #110 更新下载回执前，迟到进度把安装 100% 覆盖成下载 90% | 弹窗只检查下载尝试是否活跃，未过滤已过期的阶段 | `tests/test_update_overlay.js`；E246，Setup 更新链路待验 |
 | 译文插入 emoji（非 BMP 字符）写回整体 400：`symbols[N]` 无法转 `System.UInt16` | `segment_view.js` 按码点切分文本，码点 >0xFFFF 产生超 UInt16 的 symbol value | `tests/test_newline_write_attrs.js`；E279 dev 真机通过 |
 | Ctrl+A 全选 + Backspace 内容清空但换行行全部残留；且 Ctrl+A 拦截门对 contenteditable 根恒为 null，真机上从未生效 | 删除路径刻意保行结构且浏览器默认选择的 range 端点是编辑器根（非行节点），解析不到行直接放弃 | `tests/test_target_edit.js`、`tests/test_editor_actions.js`；E279 dev 真机通过 |
