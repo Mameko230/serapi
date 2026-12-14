@@ -75,3 +75,4 @@
 | R2 行写回 | 已确认行文本差异必须允许写回，不依赖易丢的 _userEdited | `electron/tests/workspace-contract.js` | E261 |
 | 网页端实时刷新 | Engine input/状态变化触发 row-content refresh | `tests/test_bridge_bundle.js`、`tests/test_bridge_contract.js` | E262 |
 | 长文档术语检测 | TM/TB 请求显式使用 rowId，不按 DOM rowNo 回退 | `tests/test_hits_prefetch.js` | E263 |
+| Tag 规则两层模型（全局播种 `mq:ch` + 项目覆盖/禁用）、display 条件具体身份绑定、点 pill 命中编辑原层/未命中按具体身份新增、旧全局规则一次性自动迁移 | `tests/test_tag_profile.js`；workspace-contract | E278 |

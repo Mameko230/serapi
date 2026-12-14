@@ -1,11 +1,16 @@
 /* Project-scoped tag semantics foundation.
  *
- * Two layers:
- *   built-in profile (read-only, versioned) + project profile (overrides/custom)
+ * Two persisted layers:
+ *   global custom profile (factory-seeded, user-modifiable, shared across projects)
+ *   + project profile (overrides/custom, per project)
  *
  * Project profiles store only diffs, never a stale full copy. Project rules are
- * resolved before built-ins so a project can always win: replace a built-in by
- * id, disable it with `deleted`, or add custom rules.
+ * resolved before the global layer so a project can always win: replace a
+ * global rule by id, disable it with `deleted`, or add custom rules.
+ *
+ * E278: the family fallback (mq:rxt 占位变量) was removed. Unconfigured tags
+ * classify as "unknown" and render exactly as memoQ shows them; rules created
+ * from a clicked tag bind its specific identity (name + display condition).
  */
 (function () {
   if (window.SerapiTagProfile) return;
@@ -31,8 +36,11 @@
     unknown:     { countForLimit: false, qaExempt: true },
   };
 
-  // Intentionally conservative: only tags whose semantics are certain become
-  // built-ins. Project-specific tags are added/overridden graphically later.
+  // Factory seed for the global layer. Intentionally conservative: only tags
+  // whose semantics are certain ship by default, and there is deliberately NO
+  // family fallback rule — unconfigured tags render as-is (E278). The seed is
+  // written to storage on first run and becomes user-modifiable from then on.
+  const GLOBAL_PROFILE_KEY = 'serapi:tagProfile:global';
   const BUILTIN_RULES = [
     {
       id: 'builtin:newline:mq-ch',
@@ -40,16 +48,6 @@
       pattern: 'mq:ch',
       label: '换行',
       priority: 100,
-      countForLimit: false,
-      qaExempt: true,
-      limits: { maxChars: null, maxLines: null },
-    },
-    {
-      id: 'builtin:variable:rxt',
-      category: 'variable',
-      pattern: 'mq:rxt',
-      label: '占位变量',
-      priority: 50,
       countForLimit: false,
       qaExempt: true,
       limits: { maxChars: null, maxLines: null },
@@ -96,6 +94,7 @@
       id: String(raw.id || ('project:' + pattern)),
       category,
       pattern,
+      display: String(raw.display || ''),
       close: String(raw.close || ''),
       label: String(raw.label || ''),
       icon: String(raw.icon || ''),
@@ -114,7 +113,7 @@
     if (!raw || typeof raw !== 'object') return profile;
     profile.projectKey = String(raw.projectKey || projectKey || '');
     profile.rules = Array.isArray(raw.rules)
-      ? raw.rules.map((rule) => normalizeRule(rule, { source: 'project' })).filter(Boolean)
+      ? raw.rules.map((rule) => normalizeRule(rule)).filter(Boolean)
       : [];
     profile.deleted = Array.isArray(raw.deleted)
       ? raw.deleted.map((id) => String(id || '')).filter(Boolean)
@@ -140,20 +139,39 @@
     return BUILTIN_RULES.map((rule) => normalizeRule(rule, { source: 'builtin' }));
   }
 
+  function matchPattern(pattern, value) {
+    const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+    try { return new RegExp('^' + escaped + '$').test(value); } catch (_) { return value === pattern; }
+  }
+
   function ruleMatches(rule, name, display) {
     if (!rule || rule.enabled === false) return false;
     const pattern = String(rule.pattern || '').trim();
     if (!pattern) return false;
+    // A display condition narrows the rule to one specific tag identity: the
+    // name must match the pattern AND the display must match the condition.
+    // Without it, legacy behavior stands: pattern matches name OR display.
+    const displayPattern = String(rule.display || '').trim();
+    if (displayPattern) {
+      return matchPattern(pattern, String(name || '')) && matchPattern(displayPattern, String(display || ''));
+    }
     const values = [String(name || ''), String(display || '')];
-    return values.some((value) => {
-      const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
-      try { return new RegExp('^' + escaped + '$').test(value); } catch (_) { return value === pattern; }
-    });
+    return values.some((value) => matchPattern(pattern, value));
   }
 
-  function resolveProfile(projectProfile) {
+  function resolveProfile(projectProfile, globalProfile) {
     const project = normalizeProfile(projectProfile, projectProfile && projectProfile.projectKey);
-    const builtins = builtinRules();
+    // Single-arg callers (and storage-less environments) get the factory seed.
+    const global = globalProfile === undefined
+      ? normalizeProfile({ projectKey: GLOBAL_PROFILE_KEY, rules: BUILTIN_RULES }, GLOBAL_PROFILE_KEY)
+      : normalizeProfile(globalProfile, GLOBAL_PROFILE_KEY);
+    const globalById = new Map();
+    for (const rule of global.rules) {
+      if (!rule || !rule.id) continue;
+      globalById.set(rule.id, rule);
+    }
+    const globalDeleted = new Set(global.deleted);
+    const globalRules = global.rules.filter((rule) => rule.enabled !== false && !globalDeleted.has(rule.id));
     const projectById = new Map();
     for (const rule of project.rules) {
       if (!rule || !rule.id) continue;
@@ -163,7 +181,7 @@
     const deleted = new Set(project.deleted);
     const projectRules = project.rules.filter((rule) => rule.enabled !== false && !deleted.has(rule.id));
     const projectIds = new Set(projectRules.map((rule) => rule.id));
-    const mergedBuiltins = builtins
+    const mergedGlobal = globalRules
       .filter((rule) => !deleted.has(rule.id))
       .map((rule) => projectById.has(rule.id) ? null : rule)
       .filter(Boolean);
@@ -173,7 +191,7 @@
       .map((rule, index) => ({ rule, index }))
       .sort((a, b) => (b.rule.priority - a.rule.priority) || (a.index - b.index))
       .map((item) => item.rule);
-    return sortRules(projectRules).concat(sortRules(mergedBuiltins));
+    return sortRules(projectRules).concat(sortRules(mergedGlobal));
   }
 
   function classifyToken(token, resolvedOrProfile) {
@@ -192,7 +210,10 @@
       // Newline semantics bind to the native Tag identity (name) only. Display
       // text is presentational (ADR-0010); a display-keyed newline rule would
       // reclassify inline Tags as line breaks and remove them from the editor.
-      const matched = rule.category === 'newline'
+      // A rule WITH a display condition may pass display through: the name
+      // match stays mandatory, the condition only narrows within the family.
+      const hasDisplayCondition = !!String(rule.display || '').trim();
+      const matched = rule.category === 'newline' && !hasDisplayCondition
         ? ruleMatches(rule, name, '')
         : ruleMatches(rule, name, display);
       if (!matched) continue;
@@ -308,10 +329,58 @@
     try { storage.removeItem('serapi:tagProfile:' + projectKey); return true; } catch (_) { return false; }
   }
 
+  function factoryGlobalProfile() {
+    const profile = normalizeProfile({ projectKey: GLOBAL_PROFILE_KEY, rules: BUILTIN_RULES },
+      GLOBAL_PROFILE_KEY);
+    profile.rules = profile.rules.map((rule) => ({ ...rule, source: 'global' }));
+    return profile;
+  }
+
+  // Seeding persists immediately so the factory preset becomes a real,
+  // user-modifiable layer on first run and never reappears once deleted.
+  function loadGlobalProfile(storage) {
+    if (!storage) return factoryGlobalProfile();
+    let raw = null;
+    try { raw = JSON.parse(storage.getItem(GLOBAL_PROFILE_KEY) || 'null'); } catch (_) { raw = null; }
+    if (!raw) {
+      const seeded = factoryGlobalProfile();
+      try { storage.setItem(GLOBAL_PROFILE_KEY, JSON.stringify(seeded)); } catch (_) {}
+      return seeded;
+    }
+    const profile = normalizeProfile(raw, GLOBAL_PROFILE_KEY);
+    profile.rules = profile.rules.map((rule) => (rule.source === 'project' ? { ...rule, source: 'global' } : rule));
+    return profile;
+  }
+
+  function saveGlobalProfile(storage, profile) {
+    if (!storage || !profile) return false;
+    try {
+      const body = normalizeProfile(profile, GLOBAL_PROFILE_KEY);
+      body.projectKey = GLOBAL_PROFILE_KEY;
+      body.rules = body.rules.map((rule) => ({ ...rule, source: 'global' }));
+      body.updatedAt = Date.now();
+      storage.setItem(GLOBAL_PROFILE_KEY, JSON.stringify(body));
+      return true;
+    } catch (_) { return false; }
+  }
+
+  // Decides what clicking a source-tag pill should do: edit the rule that
+  // matched, or propose a new rule bound to the tag's specific identity
+  // (name + display) — never a family-wide pattern (E278).
+  function pillRuleAction(token, resolvedOrProfile) {
+    const hit = classifyToken(token || {}, resolvedOrProfile);
+    if (hit && hit.rule) return { mode: 'edit', rule: hit.rule };
+    const name = String((token && (token.name || (token.attrs && token.attrs.name))) || '');
+    const display = String((token && (token.display && (token.display.text || token.display)
+      || (token.attrs && token.attrs.displayText))) || '');
+    return { mode: 'new', pattern: name, display, label: '' };
+  }
+
   window.SerapiTagProfile = {
     VERSION,
     CATEGORIES,
     CATEGORY_DEFAULTS,
+    GLOBAL_PROFILE_KEY,
     BUILTIN_RULES: builtinRules,
     builtinRules,
     emptyProfile,
@@ -319,6 +388,7 @@
     resolveProfile,
     classifyToken,
     ruleMatches,
+    pillRuleAction,
     tagRulesFromProfile,
     structureSignature,
     legacyCustomCount,
@@ -327,5 +397,7 @@
     loadProjectProfile,
     saveProjectProfile,
     removeProjectProfile,
+    loadGlobalProfile,
+    saveGlobalProfile,
   };
 })();

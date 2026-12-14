@@ -387,39 +387,51 @@
       <button class="text-btn" id="tagProfileClose">关闭</button>
     </div>
     <div class="tag-profile-project" id="tagProfileProject"></div>
-    <div class="tag-profile-toolbar">
-      <button class="primary-btn" id="tagProfileNew">新增规则</button>
-      <button class="ghost-btn" id="tagProfileImportLegacy">导入旧全局规则</button>
-      <button class="ghost-btn" id="tagProfileReset">恢复默认</button>
-      <span class="spacer"></span>
-      <span class="tag-profile-status" id="tagProfileStatus" role="status" aria-live="polite"></span>
+    <div class="tag-profile-tabs">
+      <button class="text-btn tab-active" id="tagProfileTabRules" type="button">Tag 规则</button>
+      <button class="text-btn" id="tagProfileTabQa" type="button">字数限制</button>
     </div>
-    <div class="tag-profile-list" id="tagProfileList"></div>
-    <div class="tag-profile-editor" id="tagProfileEditor" hidden>
-      <div class="tag-profile-form-grid">
-        <label>分类<select id="tagProfileCategory">
-          <option value="newline">换行</option><option value="color">颜色</option>
-          <option value="sprite">Sprite</option><option value="item">道具</option>
-          <option value="variable">变量</option><option value="placeholder">占位符</option>
-          <option value="style">样式</option><option value="bold">加粗</option>
-          <option value="italic">斜体</option><option value="underline">下划线</option><option value="hidden">隐藏</option>
-        </select></label>
-        <label>Tag 模式<input id="tagProfilePattern" type="text" placeholder="mq:rxt 或 item_*" autocomplete="off"></label>
-        <label>显示名称<input id="tagProfileLabel" type="text" placeholder="道具 / 占位变量" autocomplete="off"></label>
-        <label>图标<input id="tagProfileIcon" type="text" placeholder="图标路径（可选）" autocomplete="off"></label>
-        <label>颜色<input id="tagProfileColor" type="color" value="#e11d48"></label>
-        <label>关闭模式<input id="tagProfileClosePattern" type="text" placeholder="成对样式的关闭 Tag（可选）" autocomplete="off"></label>
-        <label class="settings-check"><input id="tagProfileCountForLimit" type="checkbox">计入字数限制</label>
-        <label class="settings-check"><input id="tagProfileQaExempt" type="checkbox">无明确信息时跳过 QA</label>
-        <label>占位最多字数<input id="tagProfileMaxChars" type="number" min="0" step="1"></label>
-        <label>占位最多行数<input id="tagProfileMaxLines" type="number" min="0" step="1"></label>
+    <div id="tagProfilePanelRules">
+      <div class="tag-profile-toolbar">
+        <button class="primary-btn" id="tagProfileNew">新增规则</button>
+        <button class="ghost-btn" id="tagProfileReset">恢复默认</button>
+        <span class="spacer"></span>
+        <span class="tag-profile-status" id="tagProfileStatus" role="status" aria-live="polite"></span>
       </div>
-      <div class="tag-profile-editor-actions">
-        <button class="primary-btn" id="tagProfileSave">保存规则</button>
-        <button class="text-btn" id="tagProfileCancel">取消</button>
+      <div class="tag-profile-list" id="tagProfileList"></div>
+      <div class="tag-profile-editor" id="tagProfileEditor" hidden>
+        <div class="tag-profile-form-grid">
+          <label>分类<select id="tagProfileCategory">
+            <option value="newline">换行</option><option value="color">颜色</option>
+            <option value="sprite">Sprite</option><option value="item">道具</option>
+            <option value="variable">变量</option><option value="placeholder">占位符</option>
+            <option value="style">样式</option><option value="bold">加粗</option>
+            <option value="italic">斜体</option><option value="underline">下划线</option><option value="hidden">隐藏</option>
+          </select></label>
+          <label data-tpf="pattern">Tag 模式<input id="tagProfilePattern" type="text" placeholder="mq:rxt 或 item_*" autocomplete="off"></label>
+          <label data-tpf="display">显示内容条件<input id="tagProfileDisplayPattern" type="text" placeholder="留空=整个家族；填写后只命中此内容的 Tag" autocomplete="off"></label>
+          <label data-tpf="label">显示名称<input id="tagProfileLabel" type="text" placeholder="道具 / 占位变量" autocomplete="off"></label>
+          <label data-tpf="icon">图标<input id="tagProfileIcon" type="text" placeholder="图标路径（可选）" autocomplete="off"></label>
+          <label data-tpf="color">颜色<input id="tagProfileColor" type="color" value="#e11d48"></label>
+          <label data-tpf="close">关闭模式<input id="tagProfileClosePattern" type="text" placeholder="成对样式的关闭 Tag（可选）" autocomplete="off"></label>
+          <label data-tpf="count" class="settings-check"><input id="tagProfileCountForLimit" type="checkbox">计入字数限制</label>
+          <label data-tpf="qa" class="settings-check"><input id="tagProfileQaExempt" type="checkbox">无明确信息时跳过 QA</label>
+          <label data-tpf="maxChars">占位最多字数<input id="tagProfileMaxChars" type="number" min="0" step="1"></label>
+          <label data-tpf="maxLines">占位最多行数<input id="tagProfileMaxLines" type="number" min="0" step="1"></label>
+        </div>
+        <div class="tag-profile-scope" id="tagProfileScopeRow" hidden>
+          <span>保存到</span>
+          <label class="settings-check"><input type="radio" name="tagProfileScope" id="tagProfileScopeProject" checked>本项目</label>
+          <label class="settings-check"><input type="radio" name="tagProfileScope" id="tagProfileScopeGlobal">全局（所有项目）</label>
+        </div>
+        <span class="tag-profile-layer" id="tagProfileLayerBadge" hidden></span>
+        <div class="tag-profile-editor-actions">
+          <button class="primary-btn" id="tagProfileSave">保存规则</button>
+          <button class="text-btn" id="tagProfileCancel">取消</button>
+        </div>
       </div>
     </div>
-    <div class="tag-profile-qa">
+    <div class="tag-profile-qa" id="tagProfilePanelQa" hidden>
       <div class="eyebrow">项目 QA 字数限制</div>
       <div class="tag-profile-form-grid">
         <label>每行最多<input id="profileLineLimit" type="number" min="0" step="1"></label>
@@ -432,7 +444,7 @@
         <button class="ghost-btn" id="tagProfileQaSave">保存项目限制</button>
       </div>
     </div>
-    <div class="overlay-foot">默认规则只读；项目规则覆盖默认，并只保存在本机。也可以直接点击原文中的 Tag 快速分类。</div>
+    <div class="overlay-foot">规则可保存到全局或本项目；项目规则优先生效。点击原文中的 Tag 可快速按它的具体身份新增规则。</div>
   </div>
 </div>
 <div class="overlay" id="helpOverlay" hidden>

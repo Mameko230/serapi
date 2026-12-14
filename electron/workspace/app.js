@@ -222,11 +222,32 @@ const TAG_PROFILE_CATEGORY_LABELS = {
   bold: "加粗", italic: "斜体", underline: "下划线",
 };
 let tagProfileEditingId = "";
-let tagProfileEditingBuiltin = false;
 
 function currentProjectProfile() {
   const key = tagProfileProjectKey || "";
   return window.SerapiTagProfile.loadProjectProfile(localStorage, key);
+}
+
+function currentGlobalProfile() {
+  return window.SerapiTagProfile.loadGlobalProfile(localStorage);
+}
+
+const GLOBAL_LEGACY_MIGRATED_KEY = "serapi:tagProfile:global:legacyMigrated";
+
+// One-time migration of the legacy global tag rules (serapi:tagRules) into the
+// global custom layer. The legacy key is left untouched for rollback; the
+// flag makes the merge idempotent across restarts.
+function migrateLegacyGlobalTagRules() {
+  if (!window.SerapiTagProfile) return 0;
+  try {
+    if (localStorage.getItem(GLOBAL_LEGACY_MIGRATED_KEY)) return 0;
+    const legacy = loadLegacyTagRules();
+    const count = window.SerapiTagProfile.legacyCustomCount(legacy);
+    localStorage.setItem(GLOBAL_LEGACY_MIGRATED_KEY, "1");
+    if (!count) return 0;
+    const merged = window.SerapiTagProfile.mergeLegacyRules(currentGlobalProfile(), legacy);
+    return window.SerapiTagProfile.saveGlobalProfile(localStorage, merged) ? count : 0;
+  } catch (_) { return 0; }
 }
 
 function setTagProfileStatus(text) {
@@ -234,33 +255,29 @@ function setTagProfileStatus(text) {
   if (el) el.textContent = text || "";
 }
 
-function tagProfileRuleSource(profile, ruleId) {
-  if ((profile.rules || []).some((rule) => String(rule.id) === String(ruleId))) {
-    return String(ruleId).indexOf("builtin:") === 0 ? "项目覆盖" : "项目新增";
-  }
-  return "默认";
-}
 
 function renderTagProfileList() {
   const list = document.querySelector("#tagProfileList");
   if (!list) return;
   const profile = currentProjectProfile();
-  const resolved = window.SerapiTagProfile.resolveProfile(profile);
+  const globalProfile = currentGlobalProfile();
+  const resolved = window.SerapiTagProfile.resolveProfile(profile, globalProfile);
   list.innerHTML = resolved.map((rule) => {
-    const source = tagProfileRuleSource(profile, rule.id);
-    const inherited = source === "默认";
+    const source = rule.source === "global" ? "全局" : "项目";
     const limits = rule.limits || {};
     const bits = [];
+    if (rule.display) bits.push("内容 " + rule.display);
     if (limits.maxChars) bits.push("≤" + limits.maxChars + "字");
     if (limits.maxLines) bits.push("≤" + limits.maxLines + "行");
     if (rule.countForLimit) bits.push("计字数");
     if (!rule.qaExempt) bits.push("参与QA");
-    return `<div class="tag-profile-row ${inherited ? "inherited" : "overridden"}" data-rule-id="${esc(rule.id)}">
+    const resetLabel = rule.source === "global" ? "删除" : "恢复默认";
+    return `<div class="tag-profile-row" data-rule-id="${esc(rule.id)}">
       <span class="tag-profile-cat">${esc(TAG_PROFILE_CATEGORY_LABELS[rule.category] || rule.category)}</span>
       <span class="tag-profile-pattern">${esc(rule.pattern)}${rule.label ? " · " + esc(rule.label) : ""}<br><span class="tag-profile-meta">${esc(source)}${bits.length ? " · " + esc(bits.join(" · ")) : ""}</span></span>
       <span class="tag-profile-actions">
-        <button class="text-btn" data-profile-action="edit">${rule.category === "unknown" ? "编辑" : "编辑"}</button>
-        ${inherited ? "" : '<button class="text-btn" data-profile-action="reset">恢复默认</button>'}
+        <button class="text-btn" data-profile-action="edit">编辑</button>
+        <button class="text-btn" data-profile-action="reset">${resetLabel}</button>
       </span>
     </div>`;
   }).join("");
@@ -273,13 +290,18 @@ function renderTagProfileList() {
         const rule = resolved.find((item) => String(item.id) === String(id));
         if (rule) openTagProfileEditor(rule);
       } else if (btn.dataset.profileAction === "reset") {
-        const profileNow = currentProjectProfile();
-        profileNow.rules = (profileNow.rules || []).filter((item) => String(item.id) !== String(id));
-        if (String(id).indexOf("builtin:") === 0 && !profileNow.deleted.includes(String(id))) {
-          profileNow.deleted.push(String(id));
+        const rule = resolved.find((item) => String(item.id) === String(id));
+        const layer = rule && rule.source === "global" ? "global" : "project";
+        const target = layer === "global" ? currentGlobalProfile() : currentProjectProfile();
+        target.rules = (target.rules || []).filter((item) => String(item.id) !== String(id));
+        // 出厂种子被删除后写入 deleted，防止任何重播种路径复活它。
+        if (layer === "global" && String(id).indexOf("builtin:") === 0
+            && !(target.deleted || []).includes(String(id))) {
+          target.deleted = (target.deleted || []).concat(String(id));
         }
-        window.SerapiTagProfile.saveProjectProfile(localStorage, profileNow);
-        setTagProfileStatus("已恢复默认");
+        if (layer === "global") window.SerapiTagProfile.saveGlobalProfile(localStorage, target);
+        else window.SerapiTagProfile.saveProjectProfile(localStorage, target);
+        setTagProfileStatus(layer === "global" ? "全局规则已删除" : "已恢复默认");
         await refreshTagProfile(true);
         renderTagProfileList();
       }
@@ -287,17 +309,43 @@ function renderTagProfileList() {
   });
 }
 
+let tagProfileEditingLayer = "project";
+
+// Which editor fields matter per category: newline needs no color/icon/limits,
+// sprite needs no color/limits, variable/placeholder owns the limit fields.
+const TAG_PROFILE_CATEGORY_FIELDS = {
+  newline: ["pattern", "display", "label", "qa"],
+  color: ["pattern", "display", "label", "color", "close", "qa"],
+  sprite: ["pattern", "display", "label", "icon", "qa"],
+  item: ["pattern", "display", "label", "icon", "qa"],
+  variable: ["pattern", "display", "label", "count", "maxChars", "maxLines", "qa"],
+  placeholder: ["pattern", "display", "label", "count", "maxChars", "maxLines", "qa"],
+  style: ["pattern", "display", "label", "close", "qa"],
+  bold: ["pattern", "display", "label", "close", "qa"],
+  italic: ["pattern", "display", "label", "close", "qa"],
+  underline: ["pattern", "display", "label", "close", "qa"],
+  hidden: ["pattern", "display", "label", "qa"],
+  unknown: ["pattern", "display", "label", "qa"],
+};
+
+function updateTagProfileFormVisibility(category) {
+  const fields = TAG_PROFILE_CATEGORY_FIELDS[category] || TAG_PROFILE_CATEGORY_FIELDS.unknown;
+  document.querySelectorAll("#tagProfileEditor [data-tpf]").forEach((el) => {
+    el.hidden = !fields.includes(el.dataset.tpf);
+  });
+}
+
 function openTagProfileEditor(rule) {
   const editor = document.querySelector("#tagProfileEditor");
   if (!editor) return;
   tagProfileEditingId = String(rule && rule.id || "");
-  tagProfileEditingBuiltin = tagProfileEditingId.indexOf("builtin:") === 0;
-  const profile = currentProjectProfile();
-  const inherited = tagProfileRuleSource(profile, tagProfileEditingId) === "默认";
+  tagProfileEditingLayer = rule && rule.source === "global" ? "global" : "project";
+  const isNew = !tagProfileEditingId;
   const set = (sel, value) => { const el = document.querySelector(sel); if (el) el.value = value; };
   const check = (sel, value) => { const el = document.querySelector(sel); if (el) el.checked = !!value; };
   set("#tagProfileCategory", rule.category || "variable");
   set("#tagProfilePattern", rule.pattern || "");
+  set("#tagProfileDisplayPattern", rule.display || "");
   set("#tagProfileLabel", rule.label || "");
   set("#tagProfileIcon", rule.icon || "");
   set("#tagProfileColor", rule.color || "#e11d48");
@@ -306,7 +354,19 @@ function openTagProfileEditor(rule) {
   set("#tagProfileMaxLines", rule.limits && rule.limits.maxLines || "");
   check("#tagProfileCountForLimit", rule.countForLimit);
   check("#tagProfileQaExempt", rule.qaExempt !== false);
-  setTagProfileStatus(inherited ? "默认规则只读；保存后成为项目覆盖" : "编辑项目规则");
+  check("#tagProfileScopeProject", true);
+  // 新规则由用户选作用域；编辑已有规则时保存回原层，只显示层标识。
+  const scopeRow = document.querySelector("#tagProfileScopeRow");
+  if (scopeRow) scopeRow.hidden = !isNew;
+  const badge = document.querySelector("#tagProfileLayerBadge");
+  if (badge) {
+    badge.hidden = isNew;
+    badge.textContent = tagProfileEditingLayer === "global" ? "全局规则" : "项目规则";
+  }
+  updateTagProfileFormVisibility(rule.category || "variable");
+  setTagProfileStatus(isNew
+    ? (tagProfileProjectKey ? "新的项目 Tag 规则：选择分类与保存位置" : "未识别项目：只能保存为全局规则")
+    : (tagProfileEditingLayer === "global" ? "编辑全局规则" : "编辑项目规则"));
   editor.hidden = false;
   editor.scrollIntoView({ block: "nearest" });
 }
@@ -322,6 +382,7 @@ function readTagProfileForm(existingId) {
     id: existingId || ("project:" + Date.now()),
     category: val("#tagProfileCategory") || "variable",
     pattern: val("#tagProfilePattern"),
+    display: val("#tagProfileDisplayPattern"),
     label: val("#tagProfileLabel"),
     icon: val("#tagProfileIcon"),
     color: val("#tagProfileColor"),
@@ -340,15 +401,24 @@ function readTagProfileForm(existingId) {
 async function saveTagProfileRule() {
   const rule = readTagProfileForm(tagProfileEditingId);
   if (!rule.pattern) { setTagProfileStatus("请填写 Tag 模式"); return; }
-  const profile = currentProjectProfile();
+  const isNew = !tagProfileEditingId;
+  let layer = isNew
+    ? ((document.querySelector("#tagProfileScopeGlobal") || {}).checked ? "global" : "project")
+    : tagProfileEditingLayer;
+  if (!tagProfileProjectKey) layer = "global"; // 未识别项目时只能保存为全局规则
+  rule.source = layer;
+  const profile = layer === "global" ? currentGlobalProfile() : currentProjectProfile();
   profile.rules = (profile.rules || []).filter((item) => String(item.id) !== String(rule.id));
   profile.rules.push(rule);
   profile.deleted = (profile.deleted || []).filter((id) => String(id) !== String(rule.id));
-  window.SerapiTagProfile.saveProjectProfile(localStorage, profile);
+  const ok = layer === "global"
+    ? window.SerapiTagProfile.saveGlobalProfile(localStorage, profile)
+    : window.SerapiTagProfile.saveProjectProfile(localStorage, profile);
+  if (!ok) { setTagProfileStatus("保存失败"); return; }
   await refreshTagProfile(true);
   renderTagProfileList();
   document.querySelector("#tagProfileEditor").hidden = true;
-  setTagProfileStatus("规则已保存");
+  setTagProfileStatus(layer === "global" ? "全局规则已保存" : "项目规则已保存");
 }
 
 function readProjectQaForm() {
@@ -384,39 +454,31 @@ async function saveProjectQaSettings() {
   setTagProfileStatus("项目字数限制已保存");
 }
 
-async function importLegacyTagRulesToProject() {
-  if (!tagProfileProjectKey) { setTagProfileStatus("未识别项目，不能导入"); return; }
-  const legacy = loadLegacyTagRules();
-  const count = window.SerapiTagProfile.legacyCustomCount(legacy);
-  if (!count) { setTagProfileStatus("没有可导入的旧自定义规则"); return; }
-  const profile = window.SerapiTagProfile.mergeLegacyRules(currentProjectProfile(), legacy);
-  if (!window.SerapiTagProfile.saveProjectProfile(localStorage, profile)) {
-    setTagProfileStatus("导入失败，项目方案未改变"); return;
-  }
-  await refreshTagProfile(true);
-  renderTagProfileList();
-  setTagProfileStatus(`已导入 ${count} 条规则到本项目`);
-}
-
 async function openTagProfile() {
   const overlay = document.querySelector("#tagProfileOverlay");
   if (!overlay) return;
   const project = document.querySelector("#tagProfileProject");
   if (project) {
-    project.textContent = tagProfileProjectKey || "未识别项目：当前只使用默认规则";
+    project.textContent = tagProfileProjectKey || "未识别项目：规则将保存到全局层";
     project.title = tagProfileProjectKey || "";
-  }
-  const importButton = document.querySelector("#tagProfileImportLegacy");
-  if (importButton) {
-    importButton.disabled = !tagProfileProjectKey
-      || !window.SerapiTagProfile.legacyCustomCount(loadLegacyTagRules());
   }
   const profile = currentProjectProfile();
   fillProjectQaForm(profile.settings || {});
   document.querySelector("#tagProfileEditor").hidden = true;
   renderTagProfileList();
+  switchTagProfileTab("rules");
   setTagProfileStatus("");
   overlay.hidden = false;
+}
+
+function switchTagProfileTab(name) {
+  const rules = name !== "qa";
+  const rulesPanel = document.querySelector("#tagProfilePanelRules");
+  const qaPanel = document.querySelector("#tagProfilePanelQa");
+  if (rulesPanel) rulesPanel.hidden = !rules;
+  if (qaPanel) qaPanel.hidden = rules;
+  document.querySelector("#tagProfileTabRules")?.classList.toggle("tab-active", rules);
+  document.querySelector("#tagProfileTabQa")?.classList.toggle("tab-active", !rules);
 }
 
 function closeTagProfile() {
@@ -433,10 +495,14 @@ function initTagProfileUi() {
   });
   document.querySelector("#tagProfileEdit")?.addEventListener("click", openTagProfile);
   document.querySelector("#tagProfileNew")?.addEventListener("click", () => {
-    openTagProfileEditor({ id: "", category: "variable", pattern: "", label: "", qaExempt: true, countForLimit: false, limits: {} });
+    openTagProfileEditor({ id: "", category: "variable", pattern: "", display: "", label: "", qaExempt: true, countForLimit: false, limits: {} });
     tagProfileEditingId = "";
   });
-  document.querySelector("#tagProfileImportLegacy")?.addEventListener("click", importLegacyTagRulesToProject);
+  document.querySelector("#tagProfileTabRules")?.addEventListener("click", () => switchTagProfileTab("rules"));
+  document.querySelector("#tagProfileTabQa")?.addEventListener("click", () => switchTagProfileTab("qa"));
+  document.querySelector("#tagProfileCategory")?.addEventListener("change", (event) => {
+    updateTagProfileFormVisibility(String((event.target || {}).value || "unknown"));
+  });
   document.querySelector("#tagProfileSave")?.addEventListener("click", saveTagProfileRule);
   document.querySelector("#tagProfileCancel")?.addEventListener("click", () => { document.querySelector("#tagProfileEditor").hidden = true; });
   document.querySelector("#tagProfileQaSave")?.addEventListener("click", saveProjectQaSettings);
@@ -492,9 +558,11 @@ async function refreshTagProfile(force) {
     const projectChanged = key !== tagProfileProjectKey;
     const previousStructure = window.SerapiTagProfile.structureSignature(tagProfileResolved || []);
     tagProfileProjectKey = key;
+    migrateLegacyGlobalTagRules();
+    const globalProfile = window.SerapiTagProfile.loadGlobalProfile(localStorage);
     const profile = window.SerapiTagProfile.loadProjectProfile(localStorage, key);
     tagProfileSettings = profile.settings || null;
-    tagProfileResolved = window.SerapiTagProfile.resolveProfile(profile);
+    tagProfileResolved = window.SerapiTagProfile.resolveProfile(profile, globalProfile);
     tagRules = window.SerapiTagProfile.tagRulesFromProfile(tagProfileResolved);
     if (segments.length) {
       const structureChanged = previousStructure
@@ -2512,27 +2580,23 @@ function openTagProfileFromPill(pill) {
   const name = String(token.name || (token.attrs && token.attrs.name) || "");
   const display = String(token.display && (token.display.text || token.display) || "");
   if (!name && !display) return;
-  const hit = tagProfileResolved
-    ? window.SerapiTagProfile.classifyToken(token, tagProfileResolved)
-    : null;
-  let rule = hit && hit.rule ? { ...hit.rule } : null;
-  if (!rule) {
-    rule = {
-      id: "",
-      category: "variable",
-      pattern: name || display,
-      label: TagCore.suggestRuleLabel(token, tagValueOf(token)),
-      icon: "",
-      color: "",
-      close: "",
-      qaExempt: true,
-      countForLimit: false,
-      limits: { maxChars: null, maxLines: null },
-    };
-  }
+  const action = tagProfileResolved
+    ? window.SerapiTagProfile.pillRuleAction(token, tagProfileResolved)
+    : { mode: "new", pattern: name, display, label: "" };
   openTagProfile();
-  openTagProfileEditor(rule);
-  setTagProfileStatus(rule.id ? "从原文 Tag 编辑对应规则" : "新的项目 Tag 规则：选择分类后保存");
+  if (action.mode === "edit" && action.rule) {
+    openTagProfileEditor(action.rule);
+    setTagProfileStatus(action.rule.source === "global" ? "命中全局规则，编辑后保存回全局" : "命中项目规则，编辑后保存回本项目");
+  } else {
+    openTagProfileEditor({
+      id: "", category: "variable", pattern: action.pattern || name,
+      display: action.display || display,
+      label: TagCore.suggestRuleLabel(token, tagValueOf(token)),
+      icon: "", color: "", close: "", qaExempt: true, countForLimit: false,
+      limits: { maxChars: null, maxLines: null },
+    });
+    setTagProfileStatus("未命中规则：按这个 Tag 的具体身份新增，选择分类与保存位置");
+  }
 }
 
 document.addEventListener("click", (event) => {

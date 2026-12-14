@@ -20,6 +20,7 @@
 | 待真机 | fix | E276 遗留边界闭环：弱编号（同名同号）重复 Tag、陈旧 ref、种类不符一律不阻塞写回；编号只标记"相同内容"。绑定分三层：显式 ref 解析 → 种类级绑定（copyOfSource，不占用 occurrence）→ 外来 Tag 按自身身份写回；唯一硬拒绝只剩形不成服务端结构的 Token。桥接 `sourceTagFor` 去重拒绝移除，新增 `foreignSymbolFor`；`verifySymbols` 取消重复消费检查、接受外来 Tag 自身身份 readback | 待补 | agent | E277 dev 真机通过（重复弱编号 Tag 写回+readback 通过） |
 | 待真机 | fix | 外来 Tag（原文不存在的种类）改为警告制：写回不阻塞、编辑器内无编号显示，QA 新增「译文包含原文不存在的 tag」明确文案（复用现有 tags 规则管道） | 待补 | agent | E277 lint 单测 + dev lintEngine 端到端通过 |
 | 待真机 | fix | 实时 QA lint 在真实页面永远 missing-lint：`bridge-inject.js` 自 7b5c319 起回收模块 window 全局，而 `invokeEngineLint` 只查 `window.__mdLint`；改为优先注册表 `__serapiBridge.require('lint.js')` 回退 | 待补 | agent | E277 dev lintEngine 端到端恢复 |
+| 待真机 | fix+feat | E278 Tag 规则体系重构：砍掉 `mq:rxt` 家族兜底规则（未配置 Tag 按 memoQ 原样渲染）；存储改两层「全局自定义（出厂只播种 `mq:ch` 换行）+ 项目」，旧 `serapi:tagRules` 一次性自动迁移并入全局层；规则新增可选「显示内容条件」，点原文 Tag 未命中时按具体身份（内部名+显示内容）新增，命中则编辑原层规则；新规则可选保存到全局/项目；编辑器字段按分类显隐；Tag 规则与字数限制分双 Tab | 待补 | agent | E278 dev 待真机 |
 
 ## 详细记录
 
@@ -36,6 +37,13 @@
 ### 待规划（本次不实现）
 
 - 默认自带几种换行 Tag，检测项目实际出现的种类，用户选定后项目内默认应用（用户预想，明确推迟，先稳定编辑功能）。
+
+### Tag 规则两层模型与具体身份绑定（E278）
+
+- 背景：用户点原文 `<br>` Tag 改分类保存后，整个 `mq:rxt` 家族（含 19 行末尾内容不同的 Tag）被误识别为换行——规则匹配粒度是家族名，且编辑的是内置兜底规则本身。
+- 方案（分类 B，grilling 闭合）：① 砍掉 `mq:rxt` 占位变量兜底规则，`placeholder` 分类无结构行为，未配置 Tag 走 `kind:"normal"` 按 memoQ 原样渲染（投影公式 `#编号 + 键值` 不变，F9 走 tag-core 源身份绑定、与规则无关，均已核实）；② 存储改两层——全局自定义层（`serapi:tagProfile:global`，首次运行播种唯一出厂规则 `mq:ch` 换行，之后用户可改可删）+ 项目层，优先级 项目 > 全局，均持久化；③ 旧 `serapi:tagRules` 一次性自动迁移并入全局层（幂等标记，原 key 保留可回滚，「导入旧全局规则」按钮随之移除）；④ 规则模型新增可选 `display` 条件：带条件时内部名与显示内容同时命中才算，点原文 Tag 新建默认绑定具体身份；换行分类的 name 绑定不变（ADR-0010），display 只起收窄作用；⑤ 点 pill 流程：命中规则（具体或用户自建家族规则）→ 编辑并保存回原层（UI 标注全局/项目）；未命中 → 新增表单预填具体身份，保存时用户选项目/全局；⑥ 编辑器字段按分类显隐（换行只留名称/QA 等），Tag 规则与字数限制分双 Tab。
+- 守卫：`tests/test_tag_profile.js`、`electron/tests/workspace-contract.js`；冒烟 E278。
+- 数据流：规则只存本机 localStorage，无新网络目的地；旧项目 profile 中引用 `builtin:variable:rxt` 的覆盖/删除项成为无害残留。
 
 ### F9 弱编号放行（P0 写回预检）
 
