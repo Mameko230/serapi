@@ -6,7 +6,7 @@ Serapi 是 Windows 上的桌面程序，配合 memoQ WebTrans 使用。它是独
 
 [下载 Windows 版](https://github.com/Mameko230/serapi/releases/latest) · [三步开始](#三步开始) · [它解决什么问题](#它解决什么问题)
 
-免费 · 开源（MIT） · v2.3.2 · Windows 10/11
+免费 · 开源（MIT） · v2.3.3 · Windows 10/11
 
 ![Serapi 工作区（演示数据）](assets/serapi-demo.png)
 
@@ -169,7 +169,7 @@ python tests/run_all.py --full
 cd electron && npm test
 ```
 
-当前基线：`131/131` 离线测试、`11/11` Electron contracts、`check_arch PASS`。PR-only：所有改动开 PR，不直接 push `main`；新功能/修复必须在同一个 PR 更新 `docs/UNRELEASED.md`。
+当前基线：`135/135` 离线测试、`11/11` Electron contracts、`check_arch PASS`。PR-only：所有改动开 PR，不直接 push `main`；新功能/修复必须在同一个 PR 更新 `docs/UNRELEASED.md`。
 
 ## 打包隐私
 
