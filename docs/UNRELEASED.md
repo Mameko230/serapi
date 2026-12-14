@@ -35,7 +35,7 @@
 | 待发版 | fix | 术语修改只失效当前行，不重建工作区或清其他行缓存 | #128 | lead | E271 待真机 |
 | 待发版 | fix | Tag 原生 occurrence、单一写回计划与局部规则投影 | #131 | lead | E272/E273 部分 dev 真机通过 |
 | 待发版 | fix | TM 整句/片段与换行拆分保留同形 Tag 原生身份 | #132 | lead | E272 view 真机通过，direct 待覆盖 |
-| 待发版 | fix | F9 部分同形组、项目换行及明确副本统一原生写回计划 | 本轮 PR | lead | E274 dev view 通过，direct 待覆盖 |
+| 待发版 | fix | F9 部分同形组、项目换行及明确副本统一原生写回计划 | #134 | lead | E274 dev view 通过，direct 待覆盖 |
 
 ## 详细记录
 
@@ -118,7 +118,7 @@
 - `bindSourceTags()` 只在完整 native symbol 一致时消费显式 occurrence，无效或歧义引用仍在写回前拒绝，不放宽 preflight。
 - 守卫：`tests/test_tag_core.js`、`tests/test_hit_insert.js`、`tests/test_editor_insert.js`、`electron/tests/workspace-contract.js`；E272 第 5 段 F9、TM 整句和含换行片段的 view 写回/恢复真机通过，不同 output/NumID 组合与 direct 待覆盖。
 
-### fix: 部分同形组、项目换行与明确副本（本轮 PR，dev view 已验证）
+### fix: 部分同形组、项目换行与明确副本（#134，dev view 已验证）
 
 - F9 从统一原始 occurrence 序列选择第一个未使用 Tag，携带完整 nativeRef；4/7 部分同形组不再被 hydration 当成未知重复。bridge 只消费 workspace 绑定结果，不再按 name/display/raw 自行猜配。
 - 原始 runs 保留换行 token，workspace 按视觉顺序恢复 `<br>`/`mq:ch` 等原生身份；额外 Enter 使用当前项目最后定义的换行模板，无模板则零 PUT 并保留草稿。显式复制允许额外副本且不消耗 occurrence，无来源 Tag 继续拒绝。
