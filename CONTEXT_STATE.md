@@ -3,10 +3,10 @@
 > 换 agent / 压缩上下文时先读这里，再看 `ARCHITECTURE.md`、`AGENTS.md` 和 `docs/README.md`。
 > 这是事实快照，不是路线图；最近变更见 `docs/UNRELEASED.md`。
 
-- 更新时间：2026-12-14
-- 分支：`main`（以 `git log -1` 为准；发布准备复用 `fix/segment-detail-native-identity`，不新增分支）
-- 最近主线：`2e259d0`；#136 合入弱快照原生身份保护
-- 当前目标：准备 v2.3.3 prerelease；direct:true、长文档持久化、真实权限/失败路径及完整 P0 矩阵仍待真机
+- 更新时间：2026-12-15
+- 分支：`main`（以 `git log -1` 为准；发布准备分支 `release/2.3.4`）
+- 最近主线：`fda876f`；#143 合入更新弹窗进度不倒退（supersedes #111）
+- 当前目标：准备 v2.3.4 prerelease（Tag 规则两层模型、写回不阻塞、E279 编辑器修复）；direct:true、长文档持久化、真实权限/失败路径及完整 P0 矩阵仍待真机
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
 
 ## 验证状态
@@ -44,6 +44,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 - #126：合入 target-editor 的 G6 输入触发矩阵。
 - #128：合入术语修改的当前行局部失效。
 - #131/#132/#134/#136：合入 Tag 原生 occurrence、单一写回计划、TM/F9/项目换行与弱快照身份保护。
+- 2.3.4（prerelease，待发）：Tag 规则两层模型、写回不阻塞语义（E275–E278）、emoji 写回与 Ctrl+A 全选删除（E279）、更新弹窗进度不倒退（#110）；P0 真机矩阵仍待复测。
 - 2.3.3（prerelease）：编辑会话、TM/TB 行关联与 Tag 原生身份修复；P0 真机矩阵仍待复测。
 - 2.3.2（prerelease）：右栏可读性、跨节点术语高亮、TM/TB loading 稳定性；P0 真机矩阵仍待复测。
 - 2.3.1：TDZ 修复、工作区自动打开提速。

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.3.3",
+  "version": "2.3.4",
   "channel": "prerelease",
   "p0_touched": true,
   "p0_latest_ready": false,
@@ -10,10 +10,10 @@
     {"id": "P0-03", "status": "pending", "smoke": "E55/E65"},
     {"id": "P0-04", "status": "pending", "smoke": "E68/E87"},
     {"id": "P0-05", "status": "pending", "smoke": "E57/E253"},
-    {"id": "P0-06", "status": "pending", "smoke": "E56/E72/E272/E274；direct 待真机"},
+    {"id": "P0-06", "status": "pending", "smoke": "E56/E72/E272/E274/E275/E277/E279；direct 待真机"},
     {"id": "P0-07", "status": "pending", "smoke": "E80 待真机"},
     {"id": "P0-08", "status": "pass", "smoke": "E274 提交前人工脱敏与 fixture 检查通过"},
     {"id": "P0-09", "status": "pending", "smoke": "E168"}
   ],
-  "notes": "2.3.3 prerelease. 本轮触及 canonical Tag 与 P0 写回保护，p0_touched=true。E264–E274 已完成记录中的 dev 真机验证，其中 E274 验证弱快照身份保持、F9 写回与恢复，P0-08 脱敏检查通过；direct:true、长文档持久化、真实权限/失败路径及完整 P0 矩阵仍未覆盖，因此 channel 只能 prerelease，p0_latest_ready=false。"
+  "notes": "2.3.4 prerelease. 本轮继续触及 P0 写回保护（E277 写回不阻塞语义、E279 emoji symbol 编码与整段清空），p0_touched=true。E275–E279 均完成 dev 真机验证（F9 弱编号放行、Enter 拦截、写回不阻塞+readback、Tag 规则两层模型、emoji 写回与 Ctrl+A 全选删除），其中 E277/E279 覆盖写回保存与恢复链路；但 P0 证据清单中的 E55–E87/E168/E253 矩阵未在本轮重跑，direct:true、长文档持久化、真实权限/失败路径仍未覆盖，因此 channel 只能 prerelease，p0_latest_ready=false。"
 }

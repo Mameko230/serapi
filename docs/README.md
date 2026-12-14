@@ -53,7 +53,7 @@ docs/archive/
 
 ## 当前事实（2026-12-14）
 
-- 版本：`2.3.3`（prerelease）
+- 版本：`2.3.4`（prerelease）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
 - `main`：以 `git log -1` 为准；发版基线包含 #136 弱快照原生身份保护
 - 门禁：`check_arch PASS`、`full 133/133`、Electron contracts `11/11`
