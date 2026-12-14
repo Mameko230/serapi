@@ -37,7 +37,7 @@
 | 待发版 | fix | Tag 原生 occurrence、单一写回计划与局部规则投影 | #131 | lead | E272/E273 部分 dev 真机通过 |
 | 待发版 | fix | TM 整句/片段与换行拆分保留同形 Tag 原生身份 | #132 | lead | E272 view 真机通过，direct 待覆盖 |
 | 待发版 | fix | F9 部分同形组、项目换行及明确副本统一原生写回计划 | #134 | lead | E274 dev view 通过，direct 待覆盖 |
-| 待发版 | fix | 弱段快照不得降级强 Tag 原生身份，弱证据 F9 零插入 | 本 PR | lead | E274 dev 身份保持通过，direct 待覆盖 |
+| 待发版 | fix | 弱段快照不得降级强 Tag 原生身份，弱证据 F9 零插入 | #136 | lead | E274 dev 身份保持通过，direct 待覆盖 |
 
 ## 详细记录
 
@@ -127,7 +127,7 @@
 - 全局只内置 `mq:ch`，其他换行由“服务器＋项目”方案定义；旧全局规则仅显式导入。纯样式保存只刷新局部 pill，换行结构或项目切换才完整重投影。
 - 守卫：`tests/test_tag_write_plan.js`、`tests/test_f9_occurrence.js`、`tests/test_tag_core.js`、`tests/test_tag_identity.js`、`tests/test_tag_profile.js`、`tests/test_tag_projection.js`、`tests/test_newline_write_attrs.js`、`tests/test_newline_tags.py`、`tests/test_workspace_lines.py`、workspace-contract；E274 的 4/7 F9 保存/确认、明确副本、15 个有序换行及额外 `<br>`、外来 Tag 零 PUT、样式 0 次整树渲染均 dev view 真机通过，direct 待覆盖。
 
-### fix: 弱快照保护 Tag 原生身份（本 PR）
+### fix: 弱快照保护 Tag 原生身份（#136）
 
 - `segment-detail` 提供唯一同语义源快照合并器，详情、虚拟行列表和后台远端刷新复用；仅当完整文本／行结构／语义 token 序列一致且新快照更弱时保留既有强身份，真实源变化不继承旧 output/NumID。
 - F9 选择后增加统一 `hasWritableNativeRef` 防线，弱证据零 DOM 插入、零 PUT；`missingTagAttrs()` 和服务器验真未放宽。
