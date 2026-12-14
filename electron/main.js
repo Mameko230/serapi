@@ -1712,10 +1712,16 @@ async function invokeEngineLint(payload) {
   if (JSON.stringify(safe).length > 1_500_000) return { ok: false, error: 'payload-too-large' };
   const expr = `(function () {
     try {
-      if (!window.__mdLint || typeof window.__mdLint.analyze !== 'function') {
+      // The production bundle captures module globals at inject time
+      // (bridge-inject.js deletes them), so fall back to the registry.
+      var lint = window.__mdLint;
+      if (!lint && window.__serapiBridge && typeof window.__serapiBridge.require === 'function') {
+        try { lint = window.__serapiBridge.require('lint.js'); } catch (e) {}
+      }
+      if (!lint || typeof lint.analyze !== 'function') {
         return { ok: false, error: 'missing-lint' };
       }
-      return window.__mdLint.analyze(${JSON.stringify(safe)});
+      return lint.analyze(${JSON.stringify(safe)});
     } catch (e) {
       return { ok: false, error: String(e && e.message || e) };
     }

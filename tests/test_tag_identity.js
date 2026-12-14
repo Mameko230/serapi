@@ -39,8 +39,8 @@ const bound = {
 const boundUsed = {};
 const boundResult = api.sourceTagFor(bound, [source, repeated], boundUsed);
 assert.strictEqual(String(boundResult.output), '8', 'nativeRef selects the exact repeated occurrence');
-assert.strictEqual(api.sourceTagFor(bound, [source, repeated], boundUsed), null,
-  'the same source occurrence cannot be consumed twice');
+assert.strictEqual(String(api.sourceTagFor(bound, [source, repeated], boundUsed).output), '8',
+  '2026-12-14 consensus: the same occurrence may be written repeatedly (numbers only mark same content)');
 const cacheWithoutOutput = { ...repeated };
 delete cacheWithoutOutput.output;
 const completed = api.sourceTagFor(bound, [source, cacheWithoutOutput], {});
@@ -75,8 +75,8 @@ const copyFirstUsed = {};
 assert.strictEqual(String(api.sourceTagFor(copied, [source], copyFirstUsed).output), '7');
 assert.strictEqual(String(api.sourceTagFor(originalBound, [source], copyFirstUsed).output), '7',
   'a copy does not consume the original occurrence');
-assert.strictEqual(api.sourceTagFor(originalBound, [source], copyFirstUsed), null,
-  'ordinary duplicate occurrence remains rejected');
+assert.strictEqual(String(api.sourceTagFor(originalBound, [source], copyFirstUsed).output), '7',
+  '2026-12-14 consensus: ordinary duplicate occurrence is legal, never blocked');
 const customNewline = {
   type: 2, name: 'mq:rxt', output: '11', inlineTagType: 2,
   display: { text: '<br>' }, attributes: [{ type: 1, name: 'val', value: '<br>' }],
@@ -88,3 +88,20 @@ const boundCustomNewline = {
 assert.strictEqual(String(api.sourceTagFor(boundCustomNewline, [customNewline], {}).output), '11',
   'project newline Tags consume the same bound identity path as ordinary Tags');
 console.log('TAG_IDENTITY_TEST: PASS');
+
+// 2026-12-14 consensus (memoQ semantics): a target Tag whose kind the source
+// does not contain is written as its own identity. It never consumes a source
+// Tag and never blocks writeback; QA flags it instead.
+const foreign = api.foreignSymbolFor({
+  t: 'tag', name: 'custom:b',
+  attrs: { name: 'custom:b', displayText: '${y}',
+    attributes: [{ type: 1, name: 'val', value: '${y}' }] },
+});
+assert.strictEqual(foreign && foreign.type, 2, 'foreign Tag is written as a native inline Tag');
+assert.strictEqual(foreign && foreign.name, 'custom:b');
+assert.strictEqual(foreign && String(foreign.display && foreign.display.text), '${y}');
+assert.strictEqual(foreign && foreign.attributes.length, 1);
+assert.strictEqual(api.foreignSymbolFor({ t: 'tag' }), null,
+  'a Tag without its own name/attrs cannot be written as foreign');
+assert.strictEqual(api.foreignSymbolFor({ t: 'tag', nativeRef: { sourceIndex: 0 } }), null,
+  'bridge never reinterprets a bound Tag as foreign');

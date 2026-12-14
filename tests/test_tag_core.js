@@ -107,9 +107,13 @@ const legacyAmbiguous = T.bindSourceTags([{
   t: 'tag', name: 'mq:rxt', display: '${x}',
   attrs: { name: 'mq:rxt', displayText: '${x}', attributes: source.attrs.attributes },
 }], repeatedSource);
-assert.ok(legacyAmbiguous[0].nativeError, 'partial legacy duplicate group is explicitly ambiguous');
-assert.strictEqual(T.verifySymbols(legacyAmbiguous, [repeatedSource[0].raw]).ok, false,
-  'ambiguous legacy Tag cannot pass writeback verification');
+// 2026-12-14 consensus: a no-ref Tag is foreign, not ambiguous. memoQ writes it
+// as its own kind; QA flags it instead of blocking writeback.
+assert.ok(!legacyAmbiguous[0].nativeError, 'a no-ref Tag matching duplicated source kinds binds at kind level, not ambiguous');
+assert.strictEqual(legacyAmbiguous[0].nativeRef.copyOfSource, true,
+  'kind-level binding claims no occurrence (numbers only mark same content)');
+assert.strictEqual(String(legacyAmbiguous[0].nativeRef.output), '7',
+  'kind-level binding carries the canonical kind identity');
 const identicalSource = T.sourceOccurrences([repeatedSource[0], repeatedSource[0], repeatedSource[0]]);
 const explicitHitSubset = [identicalSource[1], identicalSource[0]];
 const boundHitSubset = T.bindSourceTags(explicitHitSubset, identicalSource);
@@ -121,8 +125,9 @@ const invalidHitOccurrence = {
   ...identicalSource[0],
   nativeRef: { ...identicalSource[0].nativeRef, occurrence: 99 },
 };
-assert.ok(T.bindSourceTags([invalidHitOccurrence], identicalSource)[0].nativeError,
-  'stale occurrence evidence cannot select an unrelated source Tag');
+const staleHitCore = T.bindSourceTags([invalidHitOccurrence], identicalSource);
+assert.ok(!staleHitCore[0].nativeError && staleHitCore[0].nativeRef.copyOfSource,
+  'stale occurrence evidence degrades to kind-level binding and never blocks writeback');
 const noOutputReadback = repeatedSource.map((token) => ({ ...token.raw, output: undefined }));
 assert.strictEqual(T.verifySymbols(boundRepeated, noOutputReadback).ok, false,
   'view readback must prove native output');
@@ -174,8 +179,11 @@ assert.strictEqual(recovered.canonicalKey, T.canonicalToken(pmSource).canonicalK
 assert.strictEqual(T.verifySymbols([recovered], [recovered.nativeRef.symbol]).ok, true,
   'recovered PM native identity survives strict readback');
 const duplicateOutput = [pmSource, { ...pmSource, attrs: { ...pmSource.attrs } }];
-assert.ok(T.bindSourceTags([degradedTarget], duplicateOutput)[0].nativeError,
-  'a repeated native output is ambiguous and cannot be guessed');
+const dupBound = T.bindSourceTags([degradedTarget], duplicateOutput)[0];
+assert.ok(!dupBound.nativeError,
+  '2026-12-14 consensus: repeated native evidence never blocks — kind-level or foreign fallback');
+assert.ok(dupBound.nativeRef ? dupBound.nativeRef.copyOfSource === true : !dupBound.nativeRef,
+  'fallback claims no occurrence and never guesses one');
 
 // E276: the rule dialog suggests a human-readable label. The locating key is
 // the rule pattern (internal name); the label only needs to read well, so
@@ -188,3 +196,46 @@ assert.strictEqual(T.suggestRuleLabel({ t: 'tag', name: 'x', display: 'abc' }, '
   'plain display passes through');
 assert.strictEqual(T.suggestRuleLabel({ t: 'tag', name: 'x', display: '<br>' }, 'v1'), 'v1',
   'an explicit value wins over display');
+
+// 2026-12-14 consensus (E276 遗留边界，memoQ 语义)：编号只标记“与前面相同
+// 内容”，不代表 occurrence。重复用同一 occurrence、弱编号同名同号、外来
+// Tag 一律不阻塞写回；唯一硬拒绝仍是带 nativeRef 却无法解析的身份。
+const repeatedOccurrenceTargets = [
+  { ...identicalSource[0] },
+  { ...identicalSource[0] },
+];
+const boundRepeatOk = T.bindSourceTags(repeatedOccurrenceTargets, identicalSource);
+assert.ok(boundRepeatOk.every((token) => !token.nativeError),
+  'repeating one source occurrence twice is legal and binds cleanly');
+assert.strictEqual(T.verifySymbols(boundRepeatOk,
+  [identicalSource[0].raw, identicalSource[0].raw]).ok, true,
+  'readback no longer rejects repeated use of the same occurrence');
+
+const foreignOnly = T.bindSourceTags([{
+  t: 'tag', name: 'custom:z', display: '${z}',
+  attrs: { name: 'custom:z', type: 'inline-self-closed', displayText: '${z}',
+    attributes: [{ name: 'val', type: 1, value: '${z}' }] },
+}], [source]);
+assert.ok(!foreignOnly[0].nativeError && !foreignOnly[0].nativeRef,
+  'a Tag kind absent from source is foreign: writable, no nativeRef');
+assert.strictEqual(T.verifySymbols(foreignOnly, [{
+  type: 2, name: 'custom:z', inlineTagType: 2,
+  display: { text: '${z}' }, attributes: [{ name: 'val', type: 1, value: '${z}' }],
+}]).ok, true, 'foreign Tag readback is verified against its own identity');
+
+const degradedRef = {
+  ...identicalSource[0],
+  nativeRef: { ...identicalSource[0].nativeRef, occurrence: 99 },
+};
+const staleRefBound = T.bindSourceTags([degradedRef], identicalSource);
+assert.ok(!staleRefBound[0].nativeError && staleRefBound[0].nativeRef.copyOfSource,
+  'a stale ref degrades to kind-level binding instead of blocking writeback');
+
+// Kind-level fallback: no-ref Tags of a source kind with mismatched counts
+// (e.g. 4 user Tags vs 7 source occurrences) bind to the canonical kind.
+const kindFallback = T.bindSourceTags([
+  { t: 'tag', name: 'mq:rxt', display: '${x}' },
+  { t: 'tag', name: 'mq:rxt', display: '${x}' },
+], [repeatedSource[0], { ...repeatedSource[0] }, { ...repeatedSource[0] }]);
+assert.ok(kindFallback.every((token) => !token.nativeError && token.nativeRef.copyOfSource),
+  'count-mismatched same-kind Tags bind at kind level without blocking');

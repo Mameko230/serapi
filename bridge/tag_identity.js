@@ -34,7 +34,9 @@ export function sourceTagFor(token, sourceTags, sourceUsed) {
     const ref = token && token.nativeRef;
     const isCopy = !!(ref && ref.copyOfSource === true);
     const sources = Array.isArray(sourceTags) ? sourceTags : [];
-    const available = (index) => (isCopy || !used[index]) && String((sources[index] || {}).type) === '2';
+    // 2026-12-14 consensus (memoQ semantics): numbers only mark "same content";
+    // repeating one occurrence is legal, so consumption never blocks resolution.
+    const available = (index) => String((sources[index] || {}).type) === '2';
     const finish = (index) => {
       if (index < 0 || !available(index)) return null;
       const source = sources[index];
@@ -76,4 +78,38 @@ export function sourceTagFor(token, sourceTags, sourceUsed) {
     return null;
   }
 
-window.__mdTagIdentity = { sourceTagFor, displayOf, sameNativeSymbol };
+  // 2026-12-14 consensus: a target Tag whose kind the source does not contain
+  // is written as its own identity (memoQ accepts it; QA flags it). It never
+  // consumes a source Tag. Returns null when the token cannot form a native
+  // structure (no name/attrs) or carries provenance (nativeRef), which the
+  // workspace must have resolved already.
+  export function foreignSymbolFor(token) {
+    if (!token || token.t !== 'tag' || token.nativeRef || token.nativeError) return null;
+    const attrs = token.attrs && typeof token.attrs === 'object' ? token.attrs : {};
+    const name = String(token.name || attrs.name || '');
+    if (!name) return null;
+    const attributes = Array.isArray(attrs.attributes) ? attrs.attributes
+      : (Array.isArray(token.attributes) ? token.attributes
+        : (token.raw && Array.isArray(token.raw.attributes) ? token.raw.attributes : []));
+    const rawDisplay = attrs.displayText !== undefined ? attrs.displayText
+      : (token.display !== undefined ? token.display
+        : (token.raw && token.raw.display !== undefined ? token.raw.display : ''));
+    const displayText = typeof rawDisplay === 'object' ? String(rawDisplay.text == null ? '' : rawDisplay.text) : String(rawDisplay == null ? '' : rawDisplay);
+    if (!attributes.length && !displayText.trim()) return null;
+    const inline = Number(attrs.inlineTagType !== undefined ? attrs.inlineTagType
+      : (token.raw && token.raw.inlineTagType !== undefined ? token.raw.inlineTagType : 2));
+    const symbol = {
+      type: 2,
+      tagType: inline,
+      inlineTagType: inline,
+      name,
+      display: { isSpecial: true, text: displayText },
+      attributes: JSON.parse(JSON.stringify(attributes)),
+    };
+    const output = attrs.output !== undefined ? attrs.output
+      : (token.raw && token.raw.output !== undefined ? token.raw.output : undefined);
+    if (output !== undefined && output !== null && String(output) !== '') symbol.output = output;
+    return symbol;
+  }
+
+window.__mdTagIdentity = { sourceTagFor, displayOf, sameNativeSymbol, foreignSymbolFor };

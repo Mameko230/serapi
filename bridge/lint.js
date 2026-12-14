@@ -293,11 +293,15 @@ export function analyze(input) {
           var info2 = tagDisplayInfo(t2);
           var isNewline2 = t2.t === 'newline' || String(info2.name || t2.name || '') === 'mq:ch';
           if (isNewline2 && srcLines.length === tgtLines.length) return;
+          // 2026-12-14 consensus: a kind the source does not contain at all is
+          // foreign — memoQ writes it and warns, so name it explicitly.
+          var foreignOnly = a === 0;
           var extraLine = isNewline2
             ? Math.max(0, Math.min(srcLines.length, tgtLines.length - 1))
             : firstTagMismatch(srcTagMaps, tgtTagMaps, k, false);
           add('tags', extraLine, isNewline2 ? '行数不相等'
-                : '多出 tag ' + tagHuman(info2, t2) + '（' + (b - a) + ' 个）',
+                : (foreignOnly ? '译文包含原文不存在的 tag ' : '多出 tag ')
+                  + tagHuman(info2, t2) + '（' + (b - a) + ' 个）',
               { tag: t2.name || '', tagId: t2.id, tagNo: info2.no, tagValue: info2.value,
                 tagLabel: tagHuman(info2, t2), tagMissing: false, tagCount: b - a,
                 tagNewline: isNewline2, side: 'target' });
