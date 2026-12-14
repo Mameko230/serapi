@@ -76,3 +76,5 @@
 | 网页端实时刷新 | Engine input/状态变化触发 row-content refresh | `tests/test_bridge_bundle.js`、`tests/test_bridge_contract.js` | E262 |
 | 长文档术语检测 | TM/TB 请求显式使用 rowId，不按 DOM rowNo 回退 | `tests/test_hits_prefetch.js` | E263 |
 | Tag 规则两层模型（全局播种 `mq:ch` + 项目覆盖/禁用）、display 条件具体身份绑定、点 pill 命中编辑原层/未命中按具体身份新增、旧全局规则一次性自动迁移 | `tests/test_tag_profile.js`；workspace-contract | E278 |
+| emoji/非 BMP 字符写回（UTF-16 码元拆分 symbol，服务端 UInt16 约束） | `tests/test_newline_write_attrs.js`；bridge bundle | E279 |
+| Ctrl+A 全选删除折叠为单一空行（覆盖全部行才触发，部分选择保行；根端点 range 解析 + Ctrl+A 门锚点回退） | `tests/test_target_edit.js`、`tests/test_editor_actions.js` | E279 |

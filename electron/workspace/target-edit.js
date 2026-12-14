@@ -66,35 +66,65 @@ function restoreTargetUndo() {
   return true;
 }
 
+// E279: Ctrl+A 全选删除覆盖每一行时视为「清空整个段」，折叠为单一空行；
+// 部分选择永远保留行结构。纯谓词导出供离线测试。
+function isWholeEditorDelete(startIndex, endIndex, lineCount) {
+  return lineCount > 1 && startIndex === 0 && endIndex === lineCount - 1;
+}
+
 function deleteTargetRangePreservingLines(range) {
   captureTargetUndo();
   const target = deps.targetElementOf(range.startContainer);
-  const editor = target && target.closest(".b-target-editor");
+  // E279: the browser-default Ctrl+A range has the contenteditable ROOT as
+  // both endpoints, not line nodes. Resolve to first/last line only when the
+  // endpoint is the editor itself at full coverage; partial root ranges keep
+  // the old bail-out.
+  const root = range.startContainer && range.startContainer.nodeType === 1
+    && range.startContainer.closest ? range.startContainer.closest(".b-target-editor") : null;
+  const editor = root || (target && target.closest(".b-target-editor"));
   if (!editor) return false;
   const lineFor = (node) => {
     const el = node && (node.nodeType === 3 ? node.parentElement : node);
     return el && el.closest ? el.closest(".b-target-line") : null;
   };
-  const startLine = lineFor(range.startContainer);
-  const endLine = lineFor(range.endContainer);
+  let startLine = lineFor(range.startContainer);
+  let endLine = lineFor(range.endContainer);
+  if (!startLine && range.startContainer === editor && range.startOffset === 0) {
+    startLine = deps.targetEditorLines()[0];
+  }
+  if (!endLine && range.endContainer === editor && range.endOffset === editor.childNodes.length) {
+    const allLines = deps.targetEditorLines();
+    endLine = allLines[allLines.length - 1];
+  }
   if (!startLine || !endLine) return false;
   if (startLine === endLine) {
     range.deleteContents();
   } else {
-    const first = document.createRange();
-    first.setStart(range.startContainer, range.startOffset);
-    first.setEnd(startLine, startLine.childNodes.length);
-    first.deleteContents();
     const lines = deps.targetEditorLines();
     const startIndex = lines.indexOf(startLine);
     const endIndex = lines.indexOf(endLine);
-    for (let i = startIndex + 1; i < endIndex; i += 1) {
-      while (lines[i].firstChild) lines[i].removeChild(lines[i].firstChild);
+    if (isWholeEditorDelete(startIndex, endIndex, lines.length)) {
+      // E279: Ctrl+A 全选删除 = 清空整个段。换行 Tag 与普通 pill 一并删除，
+      // 折叠为单一空行；Undo 一步恢复。部分选择仍走保行结构路径。
+      for (let i = lines.length - 1; i > 0; i -= 1) {
+        const line = lines[i];
+        if (line.remove) line.remove();
+        else if (line.parentNode) line.parentNode.removeChild(line);
+      }
+      while (startLine.firstChild) startLine.removeChild(startLine.firstChild);
+    } else {
+      const first = document.createRange();
+      first.setStart(range.startContainer, range.startOffset);
+      first.setEnd(startLine, startLine.childNodes.length);
+      first.deleteContents();
+      for (let i = startIndex + 1; i < endIndex; i += 1) {
+        while (lines[i].firstChild) lines[i].removeChild(lines[i].firstChild);
+      }
+      const last = document.createRange();
+      last.setStart(endLine, 0);
+      last.setEnd(range.endContainer, range.endOffset);
+      last.deleteContents();
     }
-    const last = document.createRange();
-    last.setStart(endLine, 0);
-    last.setEnd(range.endContainer, range.endOffset);
-    last.deleteContents();
   }
   // Keep a collapsed caret at the original selection start. Collapsing to
   // (startLine, 0) made every same-line Backspace/Delete jump back to the line
@@ -127,6 +157,7 @@ function deleteTargetRangePreservingLines(range) {
       captureUndo: captureTargetUndo,
       restoreUndo: restoreTargetUndo,
       deleteRange: deleteTargetRangePreservingLines,
+      isWholeEditorDelete,
       hasUndo: () => !!targetUndoState && Date.now() - targetUndoState.at <= 15000,
     };
   }

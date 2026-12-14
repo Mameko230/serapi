@@ -127,6 +127,19 @@ api.handleKeydown(e);
 assert.ok(e.prevented);
 assert.deepStrictEqual(calls, ['selectAll']);
 
+// E279: a real Ctrl+A keydown targets the contenteditable root (not a
+// .target-text line), so the gate must fall back to the selection anchor the
+// way the sibling Backspace/Enter handlers already do.
+reset();
+const anchorLine = { tagName: 'DIV', isTarget: true, closest() { return this; } };
+deps.window.getSelection = () => ({ anchorNode: anchorLine });
+const ceRoot = { tagName: 'DIV', isTarget: false, closest: () => null };
+e = event({ key: 'a', ctrlKey: true, target: ceRoot });
+api.handleKeydown(e);
+assert.ok(e.prevented);
+assert.deepStrictEqual(calls, ['selectAll']);
+deps.window.getSelection = undefined;
+
 reset();
 e = event({ key: '1', ctrlKey: true });
 api.handleKeydown(e);
