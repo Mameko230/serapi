@@ -9,6 +9,7 @@
 - 修复 v2.3.3 发布后报告的两个 Tag Bug：F9 弱编号硬挡（P0 写回预检）与 `<br>` 显示文本规则误分类换行导致编辑器 Tag 全不可见。
 - 修复 E276 三个编辑器 Bug：Enter 在真实输入路径从未被拦截（浏览器默认分段残留 `<br>`、光标漂移、显示错乱，并连带写回 nodeType 失败）、点原文 Tag pill 新建规则时显示名称未人读化（`<br>`→`br`）。
 - 修复 E279 两个编辑器 Bug：emoji 等非 BMP 字符写回导致 memoQ 整体 400（symbol 改按 UTF-16 码元拆分）；Ctrl+A 全选 + Backspace 内容清空但换行行残留（全选删除折叠为单一空行，Undo 可恢复）。
+- 更新弹窗启动安装后，迟到的下载进度不再覆盖安装状态。
 
 ## 条目
 
@@ -23,6 +24,10 @@
 | 待真机 | fix | 实时 QA lint 在真实页面永远 missing-lint：`bridge-inject.js` 自 7b5c319 起回收模块 window 全局，而 `invokeEngineLint` 只查 `window.__mdLint`；改为优先注册表 `__serapiBridge.require('lint.js')` 回退 | 待补 | agent | E277 dev lintEngine 端到端恢复 |
 | 待真机 | fix | E279：译文非 BMP 字符（emoji 等）写回整体 400——symbol 按码点切分产生超 UInt16 值，改为按 UTF-16 码元切分（代理对拆两个 symbol）；Ctrl+A 全选删除覆盖全部行时折叠为单一空行（换行 Tag 与 pill 一并删、Undo 可恢复），部分选择仍保行；顺带修复 Ctrl+A 拦截门对 contenteditable 根恒为 null 从未生效的问题 | 待补 | agent | E279 dev 真机通过 |
 | 待真机 | fix+feat | E278 Tag 规则体系重构：砍掉 `mq:rxt` 家族兜底规则（未配置 Tag 按 memoQ 原样渲染）；存储改两层「全局自定义（出厂只播种 `mq:ch` 换行）+ 项目」，旧 `serapi:tagRules` 一次性自动迁移并入全局层；规则新增可选「显示内容条件」，点原文 Tag 未命中时按具体身份（内部名+显示内容）新增，命中则编辑原层规则；新规则可选保存到全局/项目；编辑器字段按分类显隐；Tag 规则与字数限制分双 Tab | 待补 | agent | E278 dev 待真机 |
+| 待发版 | fix | R2 行文本差异允许写回，修复 Ctrl+S/确认静默跳过 | 待提交 | lead | E261 |
+| 待发版 | fix | Engine 网页端 input/状态变化触发实时行刷新 | 待提交 | lead | E262 |
+| 待发版 | fix | TM/TB 请求显式使用 rowId，修复长文档术语漏检 | 待提交 | lead | E263 |
+| 待发版 | fix | 更新弹窗忽略成功回执前迟到的旧进度 | 待提交（关联 #110） | Cindy | `tests/test_update_overlay.js` / E246；Setup 更新链路待验 |
 
 ## 详细记录
 
