@@ -176,3 +176,15 @@ assert.strictEqual(T.verifySymbols([recovered], [recovered.nativeRef.symbol]).ok
 const duplicateOutput = [pmSource, { ...pmSource, attrs: { ...pmSource.attrs } }];
 assert.ok(T.bindSourceTags([degradedTarget], duplicateOutput)[0].nativeError,
   'a repeated native output is ambiguous and cannot be guessed');
+
+// E276: the rule dialog suggests a human-readable label. The locating key is
+// the rule pattern (internal name); the label only needs to read well, so
+// memoQ displayText decorations are stripped ("<br>" -> "br", "#1 <br>" -> "br").
+assert.strictEqual(T.suggestRuleLabel({ t: 'tag', name: 'mq:rxt', display: '<br>' }, ''), 'br');
+assert.strictEqual(T.suggestRuleLabel({ t: 'tag', name: 'b', display: '</b>' }, ''), 'b');
+assert.strictEqual(T.suggestRuleLabel({ t: 'tag', name: 'mq:rxt', display: '#3 <br>' }, ''), 'br',
+  'NumID prefix is stripped before the brackets');
+assert.strictEqual(T.suggestRuleLabel({ t: 'tag', name: 'x', display: 'abc' }, ''), 'abc',
+  'plain display passes through');
+assert.strictEqual(T.suggestRuleLabel({ t: 'tag', name: 'x', display: '<br>' }, 'v1'), 'v1',
+  'an explicit value wins over display');

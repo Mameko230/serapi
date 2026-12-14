@@ -71,6 +71,12 @@
 - 弱编号放行：已绑定源 occurrence 但 output/NumID 未载入的 Tag，F9/写回预检不再硬挡；view readback 接受服务端补发的权威编号，期望有编号而服务端缺编号仍拒。输出编号全空的文档当前不可用，该写回路径与 direct:true 待真机；状态 🧪。
 - Tag 规则换行分类只按内部名匹配，display 文本不再触发换行语义（`<br>` 事故修复，E275 dev 复测通过）；写回/换行语义未放宽，状态 🧪。
 
+## 2026-12-14 v2.3.3 后 Tag 修复（E276）
+
+- Enter 真实路径拦截（keydown 目标是编辑器根时从 selection 回退解析行 + isComposing 守卫），浏览器默认 insertParagraph 不再进入 DOM；连带消除写回 `nodeType` 空指针（畸形 DOM 下游），写回推进到 token 绑定层。E276 dev Enter/Backspace/写回链路复测通过，状态 🧪。
+- 点源 pill 规则显示名称人读化（`<br>`→`br`，剥 `#NumID` 与尖括号），定位仍只由 pattern（内部名）决定，分类语义未变；E276 单测覆盖，状态 🧪。
+- 未闭环：源换行 Tag 弱编号（同名同号）时多换行位置写回被桥接拒绝「Tag 无法唯一对应原文 occurrence」，待独立修复（跳过重名模板或回退 `t:newline` 由桥接有序扩展）。
+
 > 本索引不代替 `docs/SMOKE.md`。SMOKE 才是真实 memoQ 行为的验收记录。
 
 ## 2026-11-30 2.0.4 真机补充

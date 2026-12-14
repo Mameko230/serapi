@@ -99,13 +99,25 @@
         deps.perfAdd("keydownComposing", 0, { enter: event.key === "Enter" });
       }
       if (event.key === "Enter" && !event.shiftKey && !event.ctrlKey && !event.metaKey
-          && event.target && event.target.closest && event.target.closest("#codePane .target-text")) {
+          && !event.isComposing) {
+        // contenteditable lives on .b-target-editor, so a real keydown targets
+        // the root rather than a .target-text line; resolve the line from the
+        // selection like the Backspace handler does. Without this, Enter fell
+        // through to the browser default and split lines with raw <br>s.
+        let line = event.target && event.target.closest
+          ? event.target.closest("#codePane .target-text") : null;
+        if (!line && event.target && event.target.closest
+            && event.target.closest("#codePane .b-target-editor")) {
+          const sel = win.getSelection && win.getSelection();
+          line = deps.targetElementOf(sel && sel.anchorNode);
+        }
+        if (!line) return;
         event.preventDefault();
         if (deps.selectionCoversAllTargets()) {
           deps.clearAllTargetText();
           return;
         }
-        deps.insertTargetLineBreak(event.target.closest("#codePane .target-text"));
+        deps.insertTargetLineBreak(line);
         return;
       }
       if (event.key === "Backspace" && !event.ctrlKey && !event.metaKey

@@ -2521,7 +2521,7 @@ function openTagProfileFromPill(pill) {
       id: "",
       category: "variable",
       pattern: name || display,
-      label: tagValueOf(token) || display,
+      label: TagCore.suggestRuleLabel(token, tagValueOf(token)),
       icon: "",
       color: "",
       close: "",
