@@ -767,11 +767,9 @@ assert.ok(app.includes('#codePane .source-text .tag-pill'), 'tag quick-classify 
 assert.ok(app.includes('function semanticRuleFor'), 'workspace applies project tag semantics before legacy rules');
 assert.ok(app.includes('refreshTagProfile'), 'workspace loads the project tag profile');
 assert.ok(css.includes('.tag-pill.tag-sprite') && css.includes('.tag-pill.tag-item'), 'sprite/item tag classes exist');
-assert.ok(tagProfile.includes('builtin:variable:rxt'), 'tag profile ships conservative built-in rules');
-assert.ok(tagProfile.includes('mergeLegacyRules') && tagProfile.includes('legacyCustomCount'),
-  'legacy global rules migrate only by explicit project import');
-assert.ok(html.includes('tagProfileImportLegacy') && html.includes('tag-write-plan.js'),
-  'project migration and the single write plan are wired');
+assert.ok(tagProfile.includes('builtin:newline:mq-ch') && !tagProfile.includes("id: 'builtin:variable:rxt'") && tagProfile.includes('loadGlobalProfile') && tagProfile.includes('pillRuleAction'), 'global layer ships only the mq:ch seed plus the pill decision API');
+assert.ok(tagProfile.includes('mergeLegacyRules') && app.includes('migrateLegacyGlobalTagRules'), 'legacy global rules merge into the global layer automatically once');
+assert.ok(html.includes('tagProfileScopeProject') && html.includes('tagProfileScopeGlobal') && html.includes('tagProfileTabRules') && html.includes('tagProfileTabQa') && html.includes('tagProfileDisplayPattern') && app.includes('tagProfileDisplayPattern'), 'rule editor wires scope choice, tabs and display condition');
 assert.ok(app.includes('function exportAssets'), 'personal assets can be exported');
 assert.ok(app.includes('function importAssetsFromFile'), 'personal assets can be imported');
 assert.ok(html.includes('assetsExport') && html.includes('assetsImportFile'), 'asset import/export controls present');

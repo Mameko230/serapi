@@ -57,3 +57,10 @@
 - 归档索引：[`archive/bugs/README.md`](archive/bugs/README.md)
 - 过去与状态分类/全文过滤相关的守卫仍保留在归档记录中：`tests/test_status_filter.js`、`tests/test_filter_runtime.js`、状态分类 / 全文过滤。
 - 新 bug 仍按同一格式追加到本文件；超过保留窗口后再移入 archive。
+
+## 最近修复（2.3.3 之后）
+
+| 现象 | 根因 | 守卫 / 状态 |
+|---|---|---|
+| 点原文 `<br>` Tag 改为换行后，同段其他 rxt 家族 Tag（内容不同）全部被误识别为换行 | 规则按家族名匹配且编辑的是内置 `mq:rxt` 兜底规则本身，一个保存覆盖整个家族 | `tests/test_tag_profile.js`、workspace-contract；E278 dev 待真机 |
+| tag-projection 刷新路径 `data-label`/`title` 写入未转义的原始标签文本（初始渲染路径已转义）；属性经 DOM 写入无注入风险，仅 dataset 取值不一致 | `tag-projection.js` 刷新时直接 setAttribute 原始 label | 未闭环；下轮随 pill 渲染统一收敛 |

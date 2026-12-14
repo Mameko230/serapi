@@ -602,3 +602,12 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 3. 写回：Ctrl+Enter 不再出现 nodeType 空指针，推进到 token 绑定层；本段源换行 Tag 弱编号（同名同号）触发「Tag 无法唯一对应原文 occurrence」，属独立未闭环问题（见 BUGS）。
 4. 点源文 br pill 新建规则：显示名称由 `<br>` 改为 `br`（剥 `#NumID` 前缀与尖括号）；pattern 仍自动填内部名，定位语义不变。
 5. 恢复测试段规则与状态。守卫：`node tests/test_editor_actions.js`、`node tests/test_tag_core.js`；仅记录脱敏计数、toast 文案与布尔结果。
+
+## E278 Tag 规则两层模型与具体身份绑定（2026-12-15，dev 通过）
+
+1. 打开含 `mq:rxt` 家族多种显示内容的脱敏段（段内既有 `<br>` 又有其他内容的 rxt Tag）。点 `<br>` pill → 未命中（出厂无 `mq:rxt` 规则）→ 新增表单预填内部名与显示内容条件；保存为本项目换行规则后，只有 `<br>` 内容的 Tag 变成视觉换行，其他显示内容的 rxt Tag 仍显示为 pill（修复前：全家族被改分类，19 行末尾 Tag 被误识别）。只记段号、pill 计数、布尔结果。
+2. 规则列表显示「全局 / 项目」来源标识；点 mq:ch 换行 pill 命中出厂规则 → 编辑保存回全局层；项目层可用同 id 规则覆盖、deleted 禁用全局规则。
+3. 旧 `serapi:tagRules` 首次启动自动并入全局层（幂等），原 key 保留；「导入旧全局规则」按钮已移除。
+4. 新增规则可选保存到全局或本项目；未识别项目时强制全局。表单按分类显隐：换行无颜色/图标/字数字段；颜色类才有颜色/关闭模式；变量类才有字数/行数/计入限制。
+5. 弹层双 Tab：「Tag 规则」「字数限制」，点 pill 进来落在「Tag 规则」；字数限制保存行为不变。无命中规则的 Tag 投影仍为 `#编号 + 键值`，F9 插入与写回不受影响。
+6. 恢复：删除测试规则，段内显示与基线一致。守卫：`node tests/test_tag_profile.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、计数和布尔结果。
