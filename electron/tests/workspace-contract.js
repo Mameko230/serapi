@@ -197,9 +197,12 @@ assert.ok(jumpDialog.includes('setDocumentRowTotal(Math.max(Number(getDocumentRo
   assert.strictEqual(scope.missingTagAttrs([{ t: 'tag', attrs: { name: 'mq:rxt' },
     nativeRef: { sourceIndex: 0, symbol: { type: 2, name: 'mq:rxt', output: '1' } } }]), null,
     'a tag with complete nativeRef passes preflight');
+  assert.strictEqual(scope.missingTagAttrs([{ t: 'tag', attrs: { name: 'mq:rxt' },
+    nativeRef: { sourceIndex: 0, symbol: { type: 2, name: 'mq:rxt' } } }]), null,
+    'a Tag bound to a source occurrence passes preflight even before output/NumID load');
   assert.ok(scope.missingTagAttrs([{ t: 'tag', attrs: { name: 'mq:rxt' },
-    nativeRef: { sourceIndex: 0, symbol: { type: 2, name: 'mq:rxt' } } }]),
-    'a nativeRef without output/NumID is incomplete and cannot be written');
+    nativeRef: { sourceIndex: 0 } }]),
+    'a nativeRef without symbol cannot form a server Tag structure');
   assert.ok(scope.missingTagAttrs([{ t: 'tag', attrs: { name: 'mq:rxt' },
     nativeError: 'ambiguous occurrence' }]), 'ambiguous native occurrence is rejected before write');
   assert.match(scope.writeFailureText({ err: 'tag 缺少 attrs，无法重建' }),

@@ -36,6 +36,8 @@
 | 重复同形 Tag 在网页端/Engine 编号和键值可能错配；仅插入部分同形组时拒绝写回 | F9 未携带 occurrence，部分同形组 hydration 歧义；workspace/bridge 双重猜配；视觉换行丢失原生身份 | `tests/test_tag_write_plan.js`、`tests/test_f9_occurrence.js`、`tests/test_tag_core.js`、`tests/test_tag_identity.js`、workspace-contract；E272 普通 F9/TM view 真机通过；E274 4/7 部分组、混合换行、额外副本及外来 Tag 零 PUT dev view 真机通过，direct 待覆盖 |
 | 新增显示规则触发完整编辑器重建与重复 canonicalize | 项目规则刷新无条件整树重绘；旧全局规则与项目方案重复入口 | `tests/test_tag_profile.js`、`tests/test_tag_projection.js`、workspace-contract；纯样式保存局部投影 E274 dev 真机通过（0 次整树渲染、1 次局部投影），其他规则操作待覆盖 |
 | 完整源详情被弱行列表／后台快照降级，F9 生成无法写回的 Tag | 同语义快照合并缺少原生身份强度保护；弱证据也能进入 F9 | `tests/test_segment_detail.js`、`tests/test_f9_occurrence.js`、`tests/test_tag_core.js`；E274 dev 刷新前后 7/7 原生身份保持、弱证据 F9 零插入，direct 场景未覆盖 |
+| F9 提示「原生编号尚未载入」无法插入；写回被「缺少可写回的原生引用」拒绝 | 弱快照 Tag 已绑定源 occurrence 但 output/NumID 未载入；`hasWritableNativeRef`/`missingTagAttrs` 把缺编号当不可写 | `tests/test_f9_occurrence.js`、`tests/test_tag_core.js`、`electron/tests/workspace-contract.js`；E275 修复前 dev 复现（toast 硬挡+零 PUT）、修复后部分弱场景 dev 通过；output/NumID 均空文档与 direct 路径待真机 |
+| 项目规则 pattern=`<br>` 分类换行保存后编辑器其他 Tag 全不可见 | 换行分类允许按显示文本匹配，单行段内 display=`<br>` 的行内 Tag 被误判换行，pill 全灭、源行碎化 | `tests/test_tag_profile.js`；E275 dev 复现通过；换行分类改为只按内部名匹配，视觉分类保留显示文本匹配 |
 
 ## 2.3.1 相关修复
 

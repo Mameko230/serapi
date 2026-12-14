@@ -29,7 +29,14 @@
       if (!missing) missing = token;
       remaining += 1;
     }
-    return { missing, remaining, writable: !missing || deps.hasWritableNativeRef(missing) };
+    // A Tag already bound to a source occurrence is insertable even before the
+    // server assigns output/NumID (weak snapshot); the write response is
+    // authoritative for the IDs. Only unbound or erroneous Tags stay blocked.
+    return {
+      missing,
+      remaining,
+      writable: !missing || !!(missing.nativeRef && missing.nativeRef.symbol && !missing.nativeError),
+    };
   }
 
   function create(deps) {

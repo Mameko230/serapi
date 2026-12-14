@@ -189,7 +189,13 @@
     const display = String((token && (token.display && token.display.text || token.display
       || (token.attrs && token.attrs.displayText))) || '');
     for (const rule of rules) {
-      if (!ruleMatches(rule, name, display)) continue;
+      // Newline semantics bind to the native Tag identity (name) only. Display
+      // text is presentational (ADR-0010); a display-keyed newline rule would
+      // reclassify inline Tags as line breaks and remove them from the editor.
+      const matched = rule.category === 'newline'
+        ? ruleMatches(rule, name, '')
+        : ruleMatches(rule, name, display);
+      if (!matched) continue;
       return {
         category: rule.category,
         rule,

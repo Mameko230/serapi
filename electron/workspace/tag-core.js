@@ -364,6 +364,19 @@
         for (const index of [1, 2]) if (gotKey[index] === "") wantKey[index] = "";
         nativeEqual = JSON.stringify(wantKey) === JSON.stringify(gotKey);
       }
+      if (!nativeEqual && !(options && options.allowMissingNativeIds)) {
+        // Weak snapshot writeback: the Tag is bound to its unique source
+        // occurrence but output/NumID have not loaded yet. The server response
+        // is authoritative when it returns the same semantic identity with
+        // IDs filled in; a response that omits expected IDs is still rejected.
+        const wantKey = JSON.parse(nativeKey(want.nativeRef.symbol));
+        const gotKey = JSON.parse(nativeKey(got.nativeRef.symbol));
+        if (wantKey[1] === "" && wantKey[2] === ""
+            && (gotKey[1] !== "" || gotKey[2] !== "")) {
+          for (const index of [1, 2]) wantKey[index] = gotKey[index];
+          nativeEqual = JSON.stringify(wantKey) === JSON.stringify(gotKey);
+        }
+      }
       if (want.canonicalKey !== got.canonicalKey || !nativeEqual) {
         return { ok: false, err: "Tag 编号、属性或 occurrence 与服务端不一致" };
       }

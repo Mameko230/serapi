@@ -5198,10 +5198,11 @@ function missingTagAttrs(tokens) {
   for (const token of Array.isArray(tokens) ? tokens : []) {
     if (!token || token.t !== "tag") continue;
     const symbol = token.nativeRef && token.nativeRef.symbol;
-    const hasNativeId = symbol && [symbol.output, symbol.NumID].some((value) => (
-      value !== undefined && value !== null && String(value) !== ""
-    ));
-    if (token.nativeError || !token.attrs || !token.nativeRef || !hasNativeId) return token;
+    // A Tag bound to a unique source occurrence is writable even before
+    // output/NumID have loaded (weak snapshot); the write response is
+    // authoritative for the IDs. nativeError, a missing nativeRef/symbol, or
+    // missing attrs still block the write.
+    if (token.nativeError || !token.attrs || !token.nativeRef || !symbol) return token;
   }
   return null;
 }
