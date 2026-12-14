@@ -15,7 +15,7 @@
 - document-switch fallback 成功后复用同一次明确 rows，避免额外 `listRows` 与空 preloaded 竞态；E269 待真机验证。
 - target 输入不再默认失效并重新请求 TM/TB hits，本地高亮、草稿、live QA 与编辑代际保持独立；E270 待真机验证。
 - 术语新增、编辑、快速新增和删除统一只失效当前行，保留其他行 cache/timer，不再重建工作区；Engine raw hits 在当前行请求前失效，E271 待真机验证。
-- Tag canonical token 新增原生 occurrence 引用、PM/行 API 边界转换与逐序写回验真，规则样式改为局部 pill 投影；E272 普通 Tag 与 E273 颜色规则已做 dev 真机验证，其余组合待覆盖。
+- Tag canonical token 新增原生 occurrence 引用、PM/行 API 边界转换与逐序写回验真，规则样式改为局部 pill 投影；TM 整句/片段和换行拆分统一单次 token→run 投影。E272 普通 Tag、重复同形 F9/TM 整句/片段 view 与 E273 颜色规则已做 dev 真机验证，不同原生编号组合、direct 和其他规则操作待覆盖。
 
 ## 条目
 
@@ -33,6 +33,7 @@
 | 待发版 | fix | target 输入不默认刷新 TM/TB，保留本地高亮、草稿与 QA | #126 | lead | E270 待真机 |
 | 待发版 | fix | 术语修改只失效当前行，不重建工作区或清其他行缓存 | #128 | lead | E271 待真机 |
 | 待发版 | fix | Tag 原生 occurrence、单一写回计划与局部规则投影 | #131 | lead | E272/E273 部分 dev 真机通过 |
+| 待发版 | fix | TM 整句/片段与换行拆分保留同形 Tag 原生身份 | #132 | lead | E272 view 真机通过，direct 待覆盖 |
 
 ## 详细记录
 
@@ -105,5 +106,12 @@
 
 - canonical token 同时持有语义身份与原生 source occurrence；workspace 唯一绑定，bridge 只消费并验真，旧数据仅在唯一原生或语义证据下恢复，歧义保留草稿并拒绝写回。
 - 明确区分行 API 属性数组和 PM name-keyed attributes，避免数字下标成为属性名；view 在服务器响应后合并 PM 编号，direct 仅允许行 API 缺失编号，仍严格核对顺序与完整属性。
-- 纯样式规则只刷新现有 pill，保留 DOM host、registry id/nativeRef 和光标；修复颜色输入与高级文本框重复 id。重复同形 Tag、F9/命中插入、direct 真机和其他规则操作仍待覆盖。
+- 纯样式规则只刷新现有 pill，保留 DOM host、registry id/nativeRef 和光标；修复颜色输入与高级文本框重复 id。不同 output/NumID 的同形组合、direct 真机和其他规则操作仍待覆盖。
 - 守卫：`tests/test_tag_core.js`、`tests/test_tag_identity.js`、`tests/test_newline_write_attrs.js`、`tests/test_tag_projection.js`、`tests/test_tag_rules_editor.js`；E272/E273 部分 dev 真机通过。
+
+### fix: TM 同形 Tag 整句/片段身份保留（#132）
+
+- TM 映射直接返回带 source occurrence 的 canonical token，不再把 editor run 二次包装成 token；整句、片段、相似句和 concordance 继续共用 `tokensToRuns()` 唯一投影。
+- TM 译文详情补齐既有 `data-hit-side="tgt"` 选区契约；换行拆分先把扁平 token 投影为 run，避免相邻同形 Tag 在 DOM 回读时丢失 nativeRef。
+- `bindSourceTags()` 只在完整 native symbol 一致时消费显式 occurrence，无效或歧义引用仍在写回前拒绝，不放宽 preflight。
+- 守卫：`tests/test_tag_core.js`、`tests/test_hit_insert.js`、`tests/test_editor_insert.js`、`electron/tests/workspace-contract.js`；E272 第 5 段 F9、TM 整句和含换行片段的 view 写回/恢复真机通过，不同 output/NumID 组合与 direct 待覆盖。

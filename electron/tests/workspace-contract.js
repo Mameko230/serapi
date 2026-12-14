@@ -109,6 +109,10 @@ assert.ok(app.includes('function selectedTokensFromRoot')
   && app.includes('function mapFragmentTokensToSource')
   && app.includes('function insertTokenFragmentAtTarget')
   && hitInsert.includes('insertTokenFragmentAtTarget(mappedFragment.tokens)')
+  && hitsView.includes('data-hit-side="tgt" data-token-root="hit-tgt"')
+  && editorInsert.includes('const beforeRuns = tokensToRuns(beforeTokens);')
+  && editorInsert.includes('const afterRuns = tokensToRuns(afterTokens);')
+  && editorInsert.includes('lineRuns.splice(lineIndex, 1, beforeRuns[0] || [], afterRuns[0] || []);')
   && concordanceView.includes('insertTokenFragmentAtTarget(mapped.tokens)')
   && concordanceView.includes('data-conc-side="tgt"')
   && concordanceView.includes('data-token-index='),
@@ -135,6 +139,11 @@ assert.ok(app.includes('function hydrateTargetTagTokens')
   && app.includes('SerapiTagCore.verifySymbols(tokens, returnedSymbols, {')
   && app.includes('allowMissingNativeIds: write.value.direct === true'),
   'workspace binds native source occurrences once and strictly verifies readback');
+assert.ok(app.includes('function mapHitTokensToSource')
+  && app.includes('window.SerapiTagCore.sourceOccurrences(sourceTokensFromRuns(seg))')
+  && app.includes('out.push(sourceTag);')
+  && !app.includes('out.push({ t: "tag", label: hitTokenLabel(token), name, token: sourceTag });'),
+  'TM whole and fragment insertion preserve one flat canonical token stream');
 assert.ok(app.includes('function missingTagAttrs')
   && app.includes('function writeFailureText')
   && app.includes('Tag 缺少可写回的元数据')

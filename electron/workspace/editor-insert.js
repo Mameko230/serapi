@@ -196,11 +196,15 @@ function insertLineBreak(target) {
     const afterText = String(holder.textContent || "").replace(/\u200b/g, "");
     const beforeTokens = targetLineTokens(target);
     const afterTokens = targetLineTokens(holder);
+    // targetLineTokens returns flat canonical tokens; tgtRuns stores editor
+    // runs. Reuse the single projection so a split cannot hide nativeRef.
+    const beforeRuns = tokensToRuns(beforeTokens);
+    const afterRuns = tokensToRuns(afterTokens);
     let lineRuns = runsFor(seg, "tgt");
     if (!Array.isArray(lineRuns) || !lineRuns.length) lineRuns = [[]];
     lineRuns = lineRuns.slice();
     while (lineRuns.length <= lineIndex) lineRuns.push([]);
-    lineRuns.splice(lineIndex, 1, beforeTokens, afterTokens);
+    lineRuns.splice(lineIndex, 1, beforeRuns[0] || [], afterRuns[0] || []);
     let textLines = projectLines(seg, "tgt").map((line) => line.text);
     while (textLines.length <= lineIndex) textLines.push("");
     textLines.splice(lineIndex, 1, beforeText, afterText);

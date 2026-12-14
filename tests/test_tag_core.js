@@ -110,6 +110,19 @@ const legacyAmbiguous = T.bindSourceTags([{
 assert.ok(legacyAmbiguous[0].nativeError, 'partial legacy duplicate group is explicitly ambiguous');
 assert.strictEqual(T.verifySymbols(legacyAmbiguous, [repeatedSource[0].raw]).ok, false,
   'ambiguous legacy Tag cannot pass writeback verification');
+const identicalSource = T.sourceOccurrences([repeatedSource[0], repeatedSource[0], repeatedSource[0]]);
+const explicitHitSubset = [identicalSource[1], identicalSource[0]];
+const boundHitSubset = T.bindSourceTags(explicitHitSubset, identicalSource);
+assert.deepStrictEqual(boundHitSubset.map((token) => token.nativeRef && token.nativeRef.sourceIndex), [1, 0],
+  'TM subset binds the explicit source occurrence instead of rejecting a partial duplicate group');
+assert.ok(boundHitSubset.every((token) => !token.nativeError),
+  'explicit hit occurrences survive hydration without ambiguity');
+const invalidHitOccurrence = {
+  ...identicalSource[0],
+  nativeRef: { ...identicalSource[0].nativeRef, occurrence: 99 },
+};
+assert.ok(T.bindSourceTags([invalidHitOccurrence], identicalSource)[0].nativeError,
+  'stale occurrence evidence cannot select an unrelated source Tag');
 const noOutputReadback = repeatedSource.map((token) => ({ ...token.raw, output: undefined }));
 assert.strictEqual(T.verifySymbols(boundRepeated, noOutputReadback).ok, false,
   'view readback must prove native output');

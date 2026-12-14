@@ -33,7 +33,7 @@
 | G5 文档 fallback 成功后仍传空 preloaded，导致额外读取与竞态窗口 | fallback 只返回 boolean，已读取 rows 未传给工作区 refresh | `tests/test_document_switch.js`；E269；已实现，待真机验证 |
 | G6 每次 target 输入都失效并重新请求 TM/TB hits | 输入规范化路径混入默认服务端刷新，与本地高亮/QA/草稿反馈耦合 | `tests/test_editor_input.js`、workspace-contract；E270；已实现，待真机验证 |
 | G7 术语修改清空所有行缓存且新增/编辑/快速新增重建工作区 | 全局 epoch/cache/timer 与 Engine dirty 绑定术语局部行为，成功路径刷新边界不一致 | `tests/test_hits_manager.js`、`tests/test_term_editor.js`、`tests/test_filter_runtime.js`；E271；已实现，待真机验证 |
-| 重复同形 Tag 在网页端/Engine 编号和键值可能错配 | 语义 key 不含原生 occurrence；PM/行 API 属性形状混用；readback 只比较排序语义 key | `tests/test_tag_core.js`、`tests/test_tag_identity.js`、`tests/test_newline_write_attrs.js`；E272 普通 Tag 真机通过，重复同形/F9/命中/direct 待覆盖 |
+| 重复同形 Tag 在网页端/Engine 编号和键值可能错配 | 语义 key 不含原生 occurrence；PM/行 API 属性形状混用；TM 映射和换行拆分重复包装 token/run，隐藏 nativeRef；readback 只比较排序语义 key | `tests/test_tag_core.js`、`tests/test_tag_identity.js`、`tests/test_newline_write_attrs.js`、`tests/test_editor_insert.js`、workspace-contract；E272 普通 Tag、重复同形 F9/TM 整句/片段 view 真机通过，不同原生编号组合与 direct 待覆盖 |
 | 新增显示规则触发完整编辑器重建与重复 canonicalize | 显示规则与 canonical/DOM registry 耦合；颜色输入与高级文本框复用 id | `tests/test_tag_rules_editor.js`、`tests/test_tag_projection.js`；E273 颜色新增/保存真机通过，其他规则操作待覆盖 |
 
 ## 2.3.1 相关修复
