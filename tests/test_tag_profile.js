@@ -109,4 +109,27 @@ assert.equal(T.structureSignature(styled), T.structureSignature(recolored));
 const noCustomNewline = styled.filter((rule) => rule.category !== 'newline' || rule.pattern === 'mq:ch');
 assert.notEqual(T.structureSignature(styled), T.structureSignature(noCustomNewline));
 
+// 9) Newline semantics bind to the native Tag name, never to display text
+// (ADR-0010: display is presentational). Regression: a project newline rule
+// keyed on display text '<br>' reclassified inline single-line Tags as
+// newlines and removed every pill from the editor.
+const displayNewline = T.resolveProfile(T.normalizeProfile({
+  projectKey: 'https://host|abc',
+  rules: [{ id: 'project:br-nl', category: 'newline', pattern: '<br>' }],
+}, 'https://host|abc'));
+assert.equal(T.classifyToken({ name: 'mq:rxt', display: '<br>' }, displayNewline).category,
+  'variable', 'a newline rule never matches display text');
+const nameNewline = T.resolveProfile(T.normalizeProfile({
+  projectKey: 'https://host|abc',
+  rules: [{ id: 'project:rxt-nl', category: 'newline', pattern: 'mq:rxt' }],
+}, 'https://host|abc'));
+assert.equal(T.classifyToken({ name: 'mq:rxt', display: '<br>' }, nameNewline).category,
+  'newline', 'a project newline rule still binds by Tag name');
+const displayHidden = T.resolveProfile(T.normalizeProfile({
+  projectKey: 'https://host|abc',
+  rules: [{ id: 'project:br-hidden', category: 'hidden', pattern: '<br>' }],
+}, 'https://host|abc'));
+assert.equal(T.classifyToken({ name: 'mq:rxt', display: '<br>' }, displayHidden).category,
+  'hidden', 'visual categories keep display-text matching');
+
 console.log('TAG_PROFILE_TEST: PASS');

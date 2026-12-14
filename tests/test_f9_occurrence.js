@@ -55,5 +55,30 @@ const weakSelection = context.SerapiF9Insert.selectNext(weak, [], {
   isNewline: () => false,
 });
 assert(weakSelection.missing, 'weak source remains visible to F9 selection');
-assert.strictEqual(weakSelection.writable, false, 'weak native identity blocks F9 insertion');
+assert.strictEqual(weakSelection.writable, true,
+  'weak native identity (no output/NumID) no longer blocks F9 insertion');
+
+const noRefSelection = context.SerapiF9Insert.selectNext(
+  [{ t: 'tag', name: 'mq:rxt', display: '${x}' }], [], {
+    canonicalize: T.canonicalize,
+    signature: T.signature,
+    visualKey: T.visualKey,
+    hasWritableNativeRef: T.hasWritableNativeRef,
+    isNewline: () => false,
+  });
+assert.strictEqual(noRefSelection.writable, false,
+  'a Tag without nativeRef still cannot receive identity through F9');
+
+const erroredSelection = context.SerapiF9Insert.selectNext(
+  [{ t: 'tag', name: 'mq:rxt', display: '${x}',
+     nativeRef: { sourceIndex: 0, symbol: { type: 2, name: 'mq:rxt' } },
+     nativeError: 'ambiguous occurrence' }], [], {
+    canonicalize: T.canonicalize,
+    signature: T.signature,
+    visualKey: T.visualKey,
+    hasWritableNativeRef: T.hasWritableNativeRef,
+    isNewline: () => false,
+  });
+assert.strictEqual(erroredSelection.writable, false,
+  'a Tag with nativeError is still refused by F9');
 console.log('F9_OCCURRENCE_TEST: PASS');

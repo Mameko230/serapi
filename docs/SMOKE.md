@@ -580,3 +580,10 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 4. 旧 `serapi:tagRules` 不得自动生效；只有点击“导入旧全局规则”后才复制到当前项目。纯样式保存的完整 `renderEditor()` 次数为 0，修改换行结构才允许完整重投影。
 5. 恢复测试段正文与状态。守卫：`node tests/test_tag_write_plan.js`、`node tests/test_f9_occurrence.js`、`node tests/test_tag_identity.js`、`node tests/test_tag_profile.js`、`node tests/test_tag_projection.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、编号次序、PUT 次数、渲染计数和布尔结果。
 6. 先载入带完整 output/NumID 的源详情，再触发行列表与后台弱快照；源文本、行结构和语义 token 不变时，可写回身份数量不得下降，F9 仍按原 occurrence 插入。真实源变化不得复用旧身份；仅弱证据时 F9 必须零 DOM 插入、零 PUT 并保留现场。direct 证据必须来自 Engine `writeSegment` 返回的 `direct:true`，仅激活相邻段但目标 view 仍挂载时不得记为 direct。守卫增加 `node tests/test_segment_detail.js`。
+
+## E275 F9 弱编号放行、写回不阻塞与换行规则内部名匹配（2026-12-14，dev 部分通过）
+
+1. 在含弱快照 Tag（已绑定源 occurrence、output/NumID 未载入）的脱敏段，修复前记录 F9 toast「Tag 原生编号尚未载入，请等段详情加载后重试」与零插入、写回发送前拒绝与零 PUT；修复后 F9 插入成功且 token 保留完整 nativeRef，写回预检不再以缺编号单独阻塞。段号、toast 文案、pill 计数、有无 PUT 只记脱敏值。
+2. view 写回 readback：期望编号为空而服务端补发同一语义身份编号时必须接受；期望有编号而服务端缺编号必须拒绝；direct 的 `allowMissingNativeIds` 例外不变，顺序、canonical identity、完整原生属性始终严格。
+3. 项目规则 pattern=`<br>`、分类换行保存后，编辑器 pill 不得消失、单行段源行不得碎化；换行规则只按 Tag 内部名匹配，颜色/隐藏等视觉分类保留显示文本匹配。测试规则清空后段恢复原显示。
+4. 恢复测试段内容、草稿与项目规则（rules/deleted 归零）。守卫：`node tests/test_f9_occurrence.js`、`node tests/test_tag_core.js`、`node tests/test_tag_profile.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、toast 文案、计数和布尔结果，不记录正文、真实 URL 或项目数据。

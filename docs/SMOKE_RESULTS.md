@@ -35,6 +35,15 @@
 
 E272 已覆盖相同视觉且相同 output 的重复 occurrence、F9、TM 整句和含换行的片段原子选区；不同 output/NumID 的同形组合与 direct 写回仍未覆盖。第 5 段 view 保持挂载，两次 direct 尝试均返回 `direct:false`，未强拆 view 或伪造 direct 结果。行 API 真机响应省略 output，view 已在服务器响应后结合 PM 编号验真；direct 仅对响应缺失编号使用受限比较，顺序和完整属性不放宽。E273 仅覆盖颜色规则新增/保存，编辑、快速新增、删除及其他规则类型未做真机组合验证。以上不代表 Setup 安装包复测完成。
 
+### 2026-12-14 · dev 真实 memoQ 文档（E275，v2.3.3 发布后 Tag 修复）
+
+| 项 | 结果 | 脱敏证据与未覆盖项 |
+|---|---|---|
+| E275-Bug1 | 修复前复现通过，修复后 dev 部分通过 | 弱快照（已绑定源 occurrence、output/NumID 未载入）：修复前 F9 toast「Tag 原生编号尚未载入」、pill 2→2 零插入，Ctrl+S 发送前拒绝、零 PUT；修复后 F9 插入成功、token 保留完整 nativeRef（文档二第 5 段 output 在、NumID 空的部分弱场景），写回预检推进至 occurrence 绑定阶段（该段原有目标 Tag 为重复同 ID 的合法歧义拒绝，决策 3 语义不变）。修复前后对照实验确认源 Tag 显示变化系服务端段内容变化，与修复无关。 |
+| E275-Bug2 | dev 复现通过 | 文档二第 5 段（单行、7 个 display=`<br>` 的 mq:rxt 行内 Tag）：修复前保存 pattern=`<br>` 换行规则后 pill 12→0、源行碎化；修复后换行分类只按内部名匹配，同一操作不再误判，pill 保持。测试规则 rules/deleted 已归零，插入的 Tag 已删除，草稿恢复。 |
+
+未覆盖：output/NumID 均空的文档当前不可用（段内容已变化），全空编号的写回与 view 服务端补编号真机路径待复测；direct:true 路径未覆盖。以上不代表 Setup 安装包复测完成。
+
 ### 2026-12-14 · dev 真实 memoQ 文档（E274 弱快照修复复测）
 
 - 修复前：弱快照下 7 个普通源 Tag 虽有 `nativeRef`，但 output/NumID 均为空；F9 生成的 4 个 Tag 在 PUT 前被既有预检拒绝，草稿保留。

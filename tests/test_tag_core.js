@@ -133,6 +133,25 @@ assert.strictEqual(T.verifySymbols(boundRepeated, wrongAttrs, { allowMissingNati
 assert.strictEqual(T.verifySymbols(boundRepeated, repeatedSource.map((token) => token.raw).reverse(), { allowMissingNativeIds: true }).ok, false,
   'direct readback still rejects swapped occurrences');
 
+// Weak snapshot writeback: the Tag is already bound to its unique source
+// occurrence, but output/NumID have not loaded yet. The write response is
+// authoritative when it returns the same semantic identity with IDs filled
+// in; the view path never tolerates a response that omits expected IDs.
+const weakBound = boundRepeated.map((token) => ({
+  ...token,
+  attrs: { ...token.attrs, output: undefined },
+  raw: { ...token.raw, output: undefined },
+  nativeRef: {
+    ...token.nativeRef,
+    output: undefined,
+    symbol: { ...token.nativeRef.symbol, output: undefined, NumID: undefined },
+  },
+}));
+assert.strictEqual(T.verifySymbols(weakBound, repeatedSource.map((token) => token.raw)).ok, true,
+  'view readback accepts server-authoritative IDs for a weak bound Tag');
+assert.strictEqual(T.verifySymbols(boundRepeated, noOutputReadback).ok, false,
+  'view readback still rejects missing IDs when the expectation carries them');
+
 // Real memoQ ProseMirror detail has native output in attrs, not raw.type=2.
 // A legacy target may have lost display/attribute names; unique native output
 // recovers the source occurrence without guessing from its degraded semantics.
