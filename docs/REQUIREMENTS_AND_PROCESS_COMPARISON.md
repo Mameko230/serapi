@@ -2,7 +2,7 @@
 
 > 日期：2026-12-04  
 > 范围：本项目开发过程中用户明确提出的产品/交互/审美/发布要求，与仓库现有 MD 流程文档的对照。  
-> 依据：[AGENTS.md](../AGENTS.md)、[AGENT_CHECKLIST.md](AGENT_CHECKLIST.md)、[MUST_DO.md](MUST_DO.md)、[P0_GUARD_INDEX.md](P0_GUARD_INDEX.md)、[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[TESTING.md](../TESTING.md)、[桌面端UI规范.md](../桌面端UI规范.md)、[HANDOFF.md](../HANDOFF.md)、[DEV_PITFALLS_AND_TASTE.md](DEV_PITFALLS_AND_TASTE.md)、[UI_TAG_SPEC.md](UI_TAG_SPEC.md)、[UPDATE_POLICY.md](UPDATE_POLICY.md)。
+> 依据：[AGENTS.md](../AGENTS.md)、[AGENT_CHECKLIST.md](AGENT_CHECKLIST.md)、[MUST_DO.md](MUST_DO.md)、[P0_GUARD_INDEX.md](P0_GUARD_INDEX.md)、[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[TESTING.md](../TESTING.md)、[桌面端UI规范.md](../桌面端UI规范.md)、[DEV_PITFALLS_AND_TASTE.md](DEV_PITFALLS_AND_TASTE.md)、[UI_TAG_SPEC.md](UI_TAG_SPEC.md)、[UPDATE_POLICY.md](UPDATE_POLICY.md)。
 >
 > **2026-12-04 文档补齐状态**：`UI_TAG_SPEC.md`、`UPDATE_POLICY.md` 已新增；`AGENT_CHECKLIST.md`、`MUST_DO.md`、`P0_GUARD_INDEX.md`、`RELEASE_CHECKLIST.md` 和 UI 规范指针已同步。下表的“文档缺口”已收敛，剩余主要是**实现与真机验证**。
 
@@ -165,7 +165,7 @@
 | 15 | 先评估再改代码 | AGENT_CHECKLIST §12.1 | ✅ | 已成文 |
 | 16 | 先看设计预览再实现 | AGENT_CHECKLIST §12.1 | ✅ | 已成文 |
 | 17 | 不明确指令不 commit/push/发版 | MUST_DO、AGENTS | ✅ | 已遵守 |
-| 18 | 提交前全量测试 + contracts | AGENTS、TESTING、AGENT_CHECKLIST | ✅ | 文档已统一为当前 10 个；2.2.1 已跑 62/62、10/10 |
+| 18 | 提交前全量测试 + contracts | AGENTS、TESTING、AGENT_CHECKLIST | ✅ | 文档已统一为当前 11 个；2.2.1 已跑 62/62、10/10 |
 | 19 | 真机/干净安装 | RELEASE_CHECKLIST、SMOKE | ✅/⚠️ | 2.2.1 仍列 E164、E166–E168 待真机；符合 patch 明列缺口，但不是“全绿” |
 | 20 | Release notes 不乱码、不丢 checksum | RELEASE_CHECKLIST §5、UPDATE_POLICY §2 | ✅ | 已补 UTF-8 / force tag hash 同步规则 |
 | 21 | 隐私脱敏 | P0-08、AGENTS | ✅ | 明确红线 |
@@ -200,7 +200,7 @@
 - 玻璃只做小表面、编辑框不做每 Tag 实时 blur；
 - 设计前先看可交互预览。
 
-这些原先主要存在于对话、HANDOFF 或 [DEV_PITFALLS_AND_TASTE.md](DEV_PITFALLS_AND_TASTE.md)；**2026-12-04 已补成正式规范**：
+这些原先主要存在于对话或 [DEV_PITFALLS_AND_TASTE.md](DEV_PITFALLS_AND_TASTE.md)；**2026-12-04 已补成正式规范**：
 
 1. [UI_TAG_SPEC.md](UI_TAG_SPEC.md)：原子 Tag、选区、片段/整句、原文校验、F3-B、编辑框 compact；
 2. [UPDATE_POLICY.md](UPDATE_POLICY.md)：Atom/API 边界、缓存/ETag、镜像、断点续传暂不做；
@@ -221,9 +221,9 @@
 
 ### 4.4 文档内部不一致（已修复）
 
-- `AGENT_CHECKLIST.md` HANDOFF 版本已改为 2.2.1；
+- `AGENT_CHECKLIST.md` 已明确当前 Electron 主线与文档入口；
 - `AGENT_CHECKLIST.md` Windows Prerelease 已改为 Setup-only 正式 Release；
-- `MUST_DO.md` / `AGENT_CHECKLIST.md` contracts 已统一为当前 10 个；
+- `MUST_DO.md` / `AGENT_CHECKLIST.md` contracts 已统一为当前 11 个；
 - `RELEASE_CHECKLIST.md` N1–N15 已统一为 N1–N24；
 - `桌面端UI规范.md` 顶部已加适用范围指针：PyQt6 基线，Electron Tag 以 `UI_TAG_SPEC.md` 为准。
 
@@ -257,7 +257,7 @@
    - 编辑框 compact 模式；
    - 玻璃/性能边界。
 2. 更新 [AGENT_CHECKLIST.md](AGENT_CHECKLIST.md)：
-   - HANDOFF 版本 2.2.1；
+   - 明确当前 Electron 主线与文档入口；
    - 10 个 contracts；
    - Windows Setup-only 正式 Release；
    - 评估/预览流程；

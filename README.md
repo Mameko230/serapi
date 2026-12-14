@@ -6,7 +6,7 @@ Serapi 是 Windows 上的桌面程序，配合 memoQ WebTrans 使用。它是独
 
 [下载 Windows 版](https://github.com/Mameko230/serapi/releases/latest) · [三步开始](#三步开始) · [它解决什么问题](#它解决什么问题)
 
-免费 · 开源（MIT） · v2.3.2 · Windows 10/11
+免费 · 开源（MIT） · v2.3.3 · Windows 10/11
 
 ![Serapi 工作区（演示数据）](assets/serapi-demo.png)
 
@@ -119,7 +119,7 @@ Serapi is an unofficial third-party tool, not affiliated with, authorized by, or
 
 ## 开发与源码
 
-**Electron 是唯一主线**：Electron 宿主 + `bridge/` 页面桥接 + Python sidecar + workspace 本地 UI。PyQt6 / 1.x 已归档到 `archive/1.x-pyqt` 分支和 `archive-1.x-pyqt-2026-12-01` tag，不再维护。
+**Electron 是唯一主线**：Electron 宿主 + `bridge/` 页面桥接 + Python sidecar + workspace 本地 UI。PyQt6 / 1.x 已退役，不再维护；历史文档仅用于追溯。
 
 - 普通用户：直接下载安装包，不需要安装 Python。
 - 开发者与贡献者：先看 [docs/README.md](docs/README.md)（文档入口），再按需读 [AGENTS.md](AGENTS.md)、[docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md)、[docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md)、[docs/MODULE_GOVERNANCE.md](docs/MODULE_GOVERNANCE.md)。
@@ -169,7 +169,7 @@ python tests/run_all.py --full
 cd electron && npm test
 ```
 
-当前基线：`124/124` 离线测试、`11/11` Electron contracts、`check_arch PASS`。PR-only：所有改动开 PR，不直接 push `main`；新功能/修复必须在同一个 PR 更新 `docs/UNRELEASED.md`。
+当前基线：`135/135` 离线测试、`11/11` Electron contracts、`check_arch PASS`。PR-only：所有改动开 PR，不直接 push `main`；新功能/修复必须在同一个 PR 更新 `docs/UNRELEASED.md`。
 
 ## 打包隐私
 
@@ -228,12 +228,12 @@ npm test
 - 打包与 i18n：`electron/`、`i18n/`、`scripts/check_i18n.py`。
 - PyQt6 / 1.x 源码已归档，不在当前主线；见 `docs/PYQT6_RETIREMENT.md`。
 - 术语模型与服务：`bridge/terms_model.js`、`bridge/terms_api.js`。
-- 完整架构、拆分原则与模块职责见 [docs/BRIDGE_CONTRACT.md](docs/BRIDGE_CONTRACT.md) 和 [HANDOFF.md](HANDOFF.md)。
+- 完整架构、拆分原则与模块职责见 [ARCHITECTURE.md](ARCHITECTURE.md)、[docs/BRIDGE_CONTRACT.md](docs/BRIDGE_CONTRACT.md) 和 [docs/MODULE_GOVERNANCE.md](docs/MODULE_GOVERNANCE.md)。
 
 ## 结构与拆分原则
 
 - Electron 主进程只做窗口、IPC 和浏览器视图管理；页面逻辑放 `electron/workspace/`。
-- `mainwindow.py` 只做 UI 装配与端口；新逻辑放独立模块/coordinator。
+- workspace 新逻辑按 owner module 归属；切行会话与请求代际由 `row-switch-orchestrator.js` 负责，TM/TB 行关联、请求生命周期及术语当前行局部失效由 `hits-manager.js` 负责，术语成功结果不重建工作区，文档切换及 fallback rows 由 `document-switch.js` 负责，target 输入规范化与本地编辑反馈由 `editor-input.js` 负责，`electron/workspace/app.js` 只做组合根与 wiring，不承载新业务规则。
 - `bridge.js` 只做页面门面；新 REST/状态/领域逻辑放 `bridge/*_api.js` / `bridge/*_model.js`。
 - 新功能必须补独立测试；全量 `tests/run_all.py --full` 通过。
 - 不允许提高 `tests/test_architecture_limits.py` 的行数上限；只能在拆分后下调。

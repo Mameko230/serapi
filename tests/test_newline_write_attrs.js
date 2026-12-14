@@ -17,19 +17,20 @@ assert(viewApi && typeof viewApi.newWriteSegment === 'function');
 const createdTags = [];
 const schema = {
   marks: {},
-  text: (text) => ({ isText: true, text }),
+  text: (text) => ({ isText: true, text, marks: [] }),
   nodes: { tag: { create: (attrs) => { createdTags.push(attrs); return { type: { name: 'tag' }, attrs }; } } },
 };
+let viewNodes = [];
 const doc = {
   attrs: { rowId: 0, segmentType: 'target', locked: false },
-  forEach() {},
+  forEach(fn) { viewNodes.forEach(fn); },
   content: { size: 0 },
   textBetween: () => '',
 };
 const view = {
   dom: null,
-  state: { schema, doc, tr: { replaceWith: () => ({}) } },
-  dispatch() {},
+  state: { schema, doc, tr: { replaceWith: (from, to, nodes) => ({ nodes }) } },
+  dispatch(tr) { viewNodes = tr && Array.isArray(tr.nodes) ? tr.nodes : []; },
 };
 
 const sourceAttrs = {
@@ -56,9 +57,11 @@ const api = context.window.__mdSegmentApi.create({
   refreshRow: () => {},
   putRow: (rid, body) => {
     putBody = body;
-    return { id: 0, meta: { status: 'edited' }, source: { symbols: [] }, target: { symbols: body.symbols } };
+    return { id: 0, meta: { status: 'edited' }, source: { symbols: [] },
+      target: { symbols: body.symbols.map((symbol) => ({ ...symbol, output: undefined })) } };
   },
   tokenSymbols: viewApi.newTokenSymbols,
+  readbackSymbols: viewApi.newReadbackSymbols,
   rowStatus: () => 'edited',
   symbolsText: () => 'AB',
   symbolsPlain: () => 'AB',
@@ -74,11 +77,16 @@ assert.ok(createdTags.length >= 1, 'view tag node created');
 const nlNode = createdTags.find((attrs) => attrs && attrs.name === 'mq:ch');
 assert.ok(nlNode, createdTags);
 assert.strictEqual(String(nlNode.output), '1', nlNode);
-assert.deepStrictEqual(JSON.parse(JSON.stringify(nlNode.attributes)), sourceAttrs.attributes);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(nlNode.attributes)), {
+  val: { type: 1, name: 'val', value: '\r\n' },
+}, 'ProseMirror receives name-keyed attrs while the wire format stays an array');
 assert.ok(putBody && Array.isArray(putBody.symbols), putBody);
 const nlSymbol = putBody.symbols.find((sym) => sym && sym.name === 'mq:ch');
 assert.ok(nlSymbol, putBody.symbols);
 assert.strictEqual(String(nlSymbol.output), '1', nlSymbol);
+const readbackNl = wrote.targetSymbols.find((sym) => sym && sym.name === 'mq:ch');
+assert.strictEqual(String(readbackNl.output), '1',
+  'post-write readback combines server symbols with the editor native output');
 
 const rawRxt = {
   type: 2, tagType: 1, inlineTagType: 2, name: 'mq:rxt', output: '7',
@@ -86,7 +94,8 @@ const rawRxt = {
   attributes: [{ type: 1, name: 'val', value: '${x}' }],
 };
 const flatRxtSymbols = viewApi.newTokenSymbols(
-  [{ t: 'tag', name: 'mq:rxt', displayText: '${x}', attributes: rawRxt.attributes }],
+  [{ t: 'tag', name: 'mq:rxt', displayText: '${x}', attributes: rawRxt.attributes,
+    nativeRef: { sourceIndex: 0, occurrence: 0, symbol: rawRxt } }],
   null,
   [rawRxt],
 );
@@ -104,8 +113,23 @@ const hydratedF9Token = {
   },
   raw: { ...rawRxt, output: '99', extraCacheField: 'diff' },
 };
-const f9Symbols = viewApi.newTokenSymbols([hydratedF9Token], null, [rawRxt]);
+assert.throws(() => viewApi.newTokenSymbols([hydratedF9Token], null, [rawRxt]),
+  /occurrence/, 'bridge does not recover identity from name/display');
+const boundF9Token = { ...hydratedF9Token,
+  nativeRef: { sourceIndex: 0, occurrence: 0, symbol: rawRxt } };
+const f9Symbols = viewApi.newTokenSymbols([boundF9Token], null, [rawRxt]);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(f9Symbols)), [rawRxt],
-  'F9 hydrated tag falls back to canonical source symbol by name/display');
+  'a workspace-bound F9 Tag consumes its canonical source symbol');
+
+const repeatedRxt = { ...rawRxt, output: '8' };
+const boundRepeated = {
+  ...hydratedF9Token,
+  nativeRef: { sourceIndex: 1, occurrence: 1, symbol: repeatedRxt },
+};
+const repeatedSymbols = viewApi.newTokenSymbols([boundRepeated], null, [rawRxt, repeatedRxt]);
+assert.strictEqual(String(repeatedSymbols[0].output), '8',
+  'PUT consumes the exact workspace-bound occurrence');
+assert.throws(() => viewApi.newTokenSymbols([hydratedF9Token], null, [rawRxt, repeatedRxt]),
+  /occurrence/, 'ambiguous raw fallback is rejected instead of writing the wrong NumID');
 
 console.log('NEWLINE_WRITE_ATTRS_TEST: PASS');

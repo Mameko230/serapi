@@ -96,7 +96,7 @@ if (event.type === "row-action-result") {
         noteFilterStatusChange(seg.no, mapped, true);
         // 只保护很短一段时间，让随后到达的只读状态刷新收敛；不再永久钉住，
         // 否则服务端真的回退时左栏会一直显示“已确认”。
-        deps.pendingRowStatus.set(String(seg.key), { status: mapped, until: Date.now() + 5000 });
+        deps.statusAuthority.begin(seg.key, mapped, 5000, "row-action-ack");
         deps.clearDraft(seg);
         deps.renderSegmentList();
         if (deps.getSegments()[deps.getState().current] === seg) deps.renderEditor(seg);
@@ -108,12 +108,12 @@ if (event.type === "row-action-result") {
         // partiallyEdited. Keep the optimistic row and suppress the failure
         // toast/status downgrade; the watchdog/status refresh will settle it.
         const key = String(seg.key);
-        deps.pendingRowStatus.set(key, { status: "confirmed", until: Date.now() + 30000 });
+        deps.statusAuthority.begin(key, "confirmed", 30000, "confirm");
         deps.$("#statusNote").textContent = `第 ${seg.no} 段 · 确认处理中`;
         deps.toast("确认请求已受理，服务端仍在处理");
         setTimeout(() => { deps.refreshVisibleStatuses().catch(() => {}); }, 3000);
       } else {
-        deps.pendingRowStatus.delete(String(seg.key));
+        deps.statusAuthority.clear(seg.key);
         deps.renderSegmentList();
         if (deps.getSegments()[deps.getState().current] === seg) deps.renderEditor(seg);
         deps.$("#statusNote").textContent = `第 ${seg.no} 段 · 确认未生效`;

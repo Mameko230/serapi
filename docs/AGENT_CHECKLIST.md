@@ -14,7 +14,7 @@
 - [ ] 只读固定简报：交接文档 + `docs/UNRELEASED.md` + `docs/LIMITATIONS.md` + `docs/SMOKE.md` + `docs/BUGS.md`，按需展开，不全仓重读
 - [ ] 任务分类：A / B / C（C 类先写 ADR，等批准）
 - [ ] 先确定 owner module / Source-of-truth module；功能不默认写进 `app.js`
-- [ ] 当前主线是 Electron 2.3.2；先读 `docs/README.md` 入口，不整篇加载 `HANDOFF.md`；1.x/PyQt 历史在 `docs/archive/1.x-pyqt/`，代码在 `archive/1.x-pyqt` 分支/tag，不要从旧代码继续开发
+- [ ] 当前主线是 Electron 2.3.3；先读 `docs/README.md` 入口，不读取已归档的 HANDOFF；1.x/PyQt 历史仅保留在 `docs/archive/1.x-pyqt/`，不要从旧代码继续开发
 - [ ] 接收任务时只要三样：最小复现步骤、期望行为、实际行为（+相关日志片段，不要整份日志）
 - [ ] 读 [docs/PR_COLLABORATION.md](PR_COLLABORATION.md) 和 [docs/MODULE_GOVERNANCE.md](MODULE_GOVERNANCE.md)：PR-only、模块 owner、Scope lock、最小验证
 
@@ -142,7 +142,7 @@
 - [ ] 涉及状态：无编辑操作不得改状态；自动跳转/普通点选不得激活并改写已确认行。
 - [ ] 涉及换行 Tag：源-only 对齐行不得进入目标 tokens；写前后对比行数/tag 数。
 - [ ] 涉及隐私：不得提交或打印真实 URL/GUID/项目名/正文；fixture 必须 `synthetic: true`。
-- [ ] 完成前跑全量 L0 和全部 Electron contracts（当前 10 个）；涉及真实行为必须做 L2 冒烟。
+- [ ] 完成前跑全量 L0 和全部 Electron contracts（当前 11 个）；涉及真实行为必须做 L2 冒烟。
 - [ ] 在 `docs/P0_GUARD_INDEX.md` 更新状态，不能把“待真机”写成“已通过”。
 
 ## 12. 评估、预览与 Tag 交互纪律（2026-12-04 起）

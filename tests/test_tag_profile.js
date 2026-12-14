@@ -15,9 +15,11 @@ assert(T && typeof T.resolveProfile === 'function', 'tag profile module loads');
 // 1) Built-in defaults are usable without a project profile.
 const empty = T.emptyProfile('proj');
 let resolved = T.resolveProfile(empty);
-assert(resolved.length >= 3, 'built-in rules are present');
+assert(resolved.length >= 2, 'built-in rules are present');
 assert.equal(T.classifyToken({ name: 'mq:ch', display: 'br' }, resolved).category, 'newline');
 assert.equal(T.classifyToken({ t: 'newline' }, resolved).category, 'newline');
+assert.equal(T.classifyToken({ name: 'mq:rxt', display: '<br>' }, resolved).category, 'variable',
+  'display=br is not a global newline rule');
 let rxt = T.classifyToken({ name: 'mq:rxt', display: '${item}' }, resolved);
 assert.equal(rxt.category, 'variable');
 assert.equal(rxt.countForLimit, false);
@@ -75,5 +77,59 @@ assert.equal(T.saveProjectProfile(memory, saved), true);
 assert.equal(T.loadProjectProfile(memory, 'https://host|abc').rules.length, 1);
 assert.equal(T.loadProjectProfile(memory, 'https://host|other').rules.length, 0);
 assert.equal(T.removeProjectProfile(memory, 'https://host|abc'), true);
+
+// 7) Project newline classification and explicit legacy migration.
+const newlineProfile = T.emptyProfile('https://host|abc');
+assert.equal(T.legacyCustomCount({ newlineTags: ['mq:ch', '\\n'] }), 0,
+  'built-in empty-key newline needs no migration');
+const legacy = {
+  newlineTags: ['mq:ch', 'mq:rxt'],
+  colorTags: [{ pattern: 'mq:color', color: '#123456' }],
+  boldTags: [{ pattern: 'mq:bold', close: 'mq:/bold' }],
+};
+assert.equal(T.legacyCustomCount(legacy), 3);
+const migrated = T.mergeLegacyRules(newlineProfile, legacy);
+const migratedRules = T.resolveProfile(migrated);
+assert.equal(T.classifyToken({ name: 'mq:rxt', display: '<br>' }, migratedRules).category, 'newline');
+assert.equal(T.classifyToken({ name: 'mq:bold' }, migratedRules).category, 'bold');
+assert.equal(T.classifyToken({ name: 'mq:bold' }, migratedRules).rule.close, 'mq:/bold');
+assert.equal(T.loadProjectProfile(memory, 'https://host|other').rules.length, 0,
+  'migration never leaks into another project');
+const projected = T.tagRulesFromProfile(migratedRules);
+assert(projected.newlineTags.some((rule) => rule.pattern === 'mq:rxt'));
+assert(!projected.newlineTags.some((rule) => rule.pattern === 'br'),
+  'display text is not silently installed as a project pattern');
+assert.equal(projected.boldTags[0].close, 'mq:/bold');
+
+// 8) Style-only changes keep the editor projection; newline changes rebuild lines.
+const styled = T.resolveProfile(T.mergeLegacyRules(newlineProfile, legacy));
+const recolored = styled.map((rule) => rule.category === 'color'
+  ? { ...rule, color: '#654321' } : rule);
+assert.equal(T.structureSignature(styled), T.structureSignature(recolored));
+const noCustomNewline = styled.filter((rule) => rule.category !== 'newline' || rule.pattern === 'mq:ch');
+assert.notEqual(T.structureSignature(styled), T.structureSignature(noCustomNewline));
+
+// 9) Newline semantics bind to the native Tag name, never to display text
+// (ADR-0010: display is presentational). Regression: a project newline rule
+// keyed on display text '<br>' reclassified inline single-line Tags as
+// newlines and removed every pill from the editor.
+const displayNewline = T.resolveProfile(T.normalizeProfile({
+  projectKey: 'https://host|abc',
+  rules: [{ id: 'project:br-nl', category: 'newline', pattern: '<br>' }],
+}, 'https://host|abc'));
+assert.equal(T.classifyToken({ name: 'mq:rxt', display: '<br>' }, displayNewline).category,
+  'variable', 'a newline rule never matches display text');
+const nameNewline = T.resolveProfile(T.normalizeProfile({
+  projectKey: 'https://host|abc',
+  rules: [{ id: 'project:rxt-nl', category: 'newline', pattern: 'mq:rxt' }],
+}, 'https://host|abc'));
+assert.equal(T.classifyToken({ name: 'mq:rxt', display: '<br>' }, nameNewline).category,
+  'newline', 'a project newline rule still binds by Tag name');
+const displayHidden = T.resolveProfile(T.normalizeProfile({
+  projectKey: 'https://host|abc',
+  rules: [{ id: 'project:br-hidden', category: 'hidden', pattern: '<br>' }],
+}, 'https://host|abc'));
+assert.equal(T.classifyToken({ name: 'mq:rxt', display: '<br>' }, displayHidden).category,
+  'hidden', 'visual categories keep display-text matching');
 
 console.log('TAG_PROFILE_TEST: PASS');

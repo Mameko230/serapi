@@ -11,12 +11,12 @@
 
 | 编号 | P0 不变量 | 离线守卫 | 运行时/真机 | 状态 |
 |---|---|---|---|---|
-| P0-01 | 不写错行：写回只能落到当前选中段的 rowId | `tests/test_direct_write.js`；`electron/tests/workspace-contract.js` 的 direct row PUT 断言 | SMOKE E65、E68；写后服务器回读 rowId | 🧪 |
+| P0-01 | 不写错行：写回只能落到当前选中段的 rowId；TM/TB 命中不得跨行串用 | `tests/test_direct_write.js`；`tests/test_hits_manager.js`；`tests/test_filter_runtime.js`；`tests/test_editor_input.js`；`tests/test_term_editor.js`；`electron/tests/workspace-contract.js` 的 direct row PUT、hits 生命周期、target 输入与术语局部失效断言 | SMOKE E65、E68、E268、E270、E271；写后服务器回读 rowId，乱序命中按行隔离，术语只失效当前行且双 cache 按序失效 | 🧪 |
 | P0-02 | 不假保存：服务器未确认就不能显示成功 | `tests/test_direct_write.js`；`tests/test_row_statuses_api.js`；workspace contract 状态只读刷新断言 + 慢网确认 pending | 写后重新读取目标行内容；失败保留草稿 | 🧪 |
-| P0-03 | 不丢译文：切段/滚动/刷新/重启后已保存内容仍在 | `tests/test_save_flow.py`；`tests/test_segment_sync.py`；SMOKE E55/E65 | 真实长文档保存后刷新/切文档回读 | 🧪 |
+| P0-03 | 不丢译文：切段/滚动/刷新/重启后已保存内容仍在 | `tests/test_save_flow.py`；`tests/test_segment_sync.py`；`tests/test_row_switch_orchestrator.js`；`tests/test_document_switch.js`；SMOKE E55/E65 | 真实长文档保存后刷新/切文档回读；E267 切行竞态；E269 文档 fallback | 🧪 |
 | P0-04 | 确认不错行：写回和确认使用同一 rowId | `tests/test_row_actions.py`；`electron/tests/workspace-contract.js`；row_ops 接受并校验显式 rowId | SMOKE E68/E87；确认后服务器状态回读 | 🧪 |
-| P0-05 | 不无意改状态：无编辑时已确认行保持已确认 | `tests/test_row_status.py`；`tests/test_row_statuses_api.js`；workspace contract 无修改不写回 + 不永久 pin + rowIds/双源校验断言；`tests/test_similar.js`（相似句只进本地草稿，不自动保存） | SMOKE 历史归档 E57/E71/E80/E88；自动跳转/Engine 直接编辑后检查状态 | 🧪 |
-| P0-06 | 换行 Tag 不丢/不多：对齐行不产生尾部 Tag；编号与源 tag 一致 | `tests/test_newline_runs.js`；`tests/test_newline_tags.py`；`tests/test_newline_write_attrs.js`（view 节点 + PUT symbol 都带源 output；F9 hydrated token 回退 canonical symbol）；`tests/test_sidecar_hit_tokens.py`（TM Tag 保留） | SMOKE E56/E72/E82；真实多换行 Tag/TM 插入对比 | 🧪 |
+| P0-05 | 不无意改状态：无编辑时已确认行保持已确认 | `tests/test_row_status.py`；`tests/test_row_statuses_api.js`；`tests/test_status_authority.js`；`tests/test_filter_runtime.js`；workspace contract 无修改不写回 + 不永久 pin + rowIds/双源校验断言；`tests/test_similar.js`（相似句只进本地草稿，不自动保存） | SMOKE 历史归档 E57/E71/E80/E88、E266；自动跳转/Engine 直接编辑后检查状态 | 🧪 |
+| P0-06 | 换行 Tag 不丢/不多：对齐行不产生尾部 Tag；编号与源 tag 一致 | `tests/test_newline_runs.js`；`tests/test_newline_tags.py`；`tests/test_newline_write_attrs.js`；`tests/test_tag_core.js`（重复 occurrence 绑定、逐序 output/属性验真、弱编号服务端补发权威）；`tests/test_tag_identity.js`（bridge 仅消费 nativeRef，明确副本不重复消费）；`tests/test_tag_write_plan.js`（部分同形组、有序项目换行与额外副本）；`tests/test_f9_occurrence.js`；`tests/test_segment_detail.js`（弱快照不降级、真实源变化不复用旧身份）；`tests/test_sidecar_hit_tokens.py` | SMOKE E56/E72/E82/E272/E274/E275；真实多换行、重复同形 Tag/TM 插入对比 | 🧪 |
 | P0-07 | 不绕过权限：只读/锁定/跟踪修改/WritePolicy 必须拒绝 | `tests/test_write_policy.py`；`tests/test_save_flow.py` | 真实只读/锁定/跟踪修改文档冒烟 | 🧪 |
 | P0-08 | 不泄露隐私：真实 URL/GUID/项目名/正文不进提交、日志、截图、fixture | `tests/test_api_fixtures.py` 的 synthetic/URL/GUID 检查；`tests/test_process_guards.py` 账本守卫 | 提交前人工脱敏检查；截图/日志抽查 | 🧪 |
 | P0-09 | 失败不破坏内容：写回/确认失败不清空本地编辑 | `tests/test_save_flow.py`；`tests/test_incremental_sync.py`；workspace-contract（Tag attrs 预检/分阶段失败文案） | 真实写回失败后切段再回来，内容仍在；E168 | 🧪 |
@@ -65,6 +65,11 @@
 - P0-05：确认后自动跳转，下一段已确认时状态不变；
 - P0-03/P0-09：真实失败后内容保留；
 - P0-08：提交前人工脱敏。
+
+## 2026-12-14 v2.3.3 后 Tag 修复（E275）
+
+- 弱编号放行：已绑定源 occurrence 但 output/NumID 未载入的 Tag，F9/写回预检不再硬挡；view readback 接受服务端补发的权威编号，期望有编号而服务端缺编号仍拒。输出编号全空的文档当前不可用，该写回路径与 direct:true 待真机；状态 🧪。
+- Tag 规则换行分类只按内部名匹配，display 文本不再触发换行语义（`<br>` 事故修复，E275 dev 复测通过）；写回/换行语义未放宽，状态 🧪。
 
 > 本索引不代替 `docs/SMOKE.md`。SMOKE 才是真实 memoQ 行为的验收记录。
 

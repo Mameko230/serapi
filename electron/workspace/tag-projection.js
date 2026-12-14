@@ -1,0 +1,44 @@
+/* Local visual projection for existing canonical Tag pills. No identity or
+   writeback mutation: data-tag-id/nativeRef stay owned by the DOM registry. */
+(function () {
+  if (window.SerapiTagProjection) return;
+
+  function create(deps) {
+    function refresh() {
+      const pills = deps.document.querySelectorAll("#codePane .tag-pill[data-tag-id]");
+      let updated = 0;
+      pills.forEach((pill) => {
+        const id = pill.getAttribute("data-tag-id");
+        const token = deps.resolveToken(id);
+        if (!token) return;
+        const rule = deps.ruleFor(token) || { kind: "normal" };
+        const run = { t: "tag", token, name: token.name || "", label: token.display || "" };
+        const close = pill.classList.contains("f3-close");
+        const label = close && run.label ? String(run.label) : deps.displayLabel(run, rule);
+        const classes = ["tag-pill", "f3-tag", deps.pillClass(run, rule)];
+        if (close) classes.push("f3-close");
+        if (["color", "bold", "italic", "underline"].includes(rule.kind)) classes.push("f3-mapped");
+        if (pill.classList.contains("is-pair-active")) classes.push("is-pair-active");
+        pill.className = classes.join(" ");
+        pill.setAttribute("title", String(label || ""));
+        pill.setAttribute("data-label", String(label || ""));
+        if (rule.kind === "color" && rule.color) pill.style.setProperty("--tag-accent", rule.color);
+        else pill.style.removeProperty("--tag-accent");
+        const depth = pill.querySelector(".f3-depth");
+        const icon = deps.iconSrc(rule);
+        const content = icon
+          ? `<img class="tag-icon" src="${deps.esc(icon)}" alt="" draggable="false"><span>${deps.esc(label)}</span>`
+          : deps.esc(label);
+        // Mutate only the pill's children. The contenteditable host, its tag id,
+        // adjacent text nodes and the current selection anchor stay in place.
+        pill.innerHTML = '<span class="f3-dot" aria-hidden="true"></span>'
+          + (depth ? depth.outerHTML : "") + content;
+        updated += 1;
+      });
+      return updated;
+    }
+    return { refresh };
+  }
+
+  window.SerapiTagProjection = { create };
+})();

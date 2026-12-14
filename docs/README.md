@@ -16,12 +16,12 @@
 | 任务 | 文档 |
 |---|---|
 | 新建/修改 workspace 模块 | [MODULE_GOVERNANCE.md](MODULE_GOVERNANCE.md)、[MODULE_OWNERSHIP.md](MODULE_OWNERSHIP.md)、[module-owners.json](module-owners.json) |
-| 接触 P0 写回/确认/状态 | [MUST_DO.md](MUST_DO.md)、[P0_GUARD_INDEX.md](P0_GUARD_INDEX.md)、[SMOKE.md](SMOKE.md) |
+| 接触 P0 写回/确认/状态/TM/TB 行关联 | [MUST_DO.md](MUST_DO.md)、[P0_GUARD_INDEX.md](P0_GUARD_INDEX.md)、[SMOKE.md](SMOKE.md) |
 | 接 memoQ API | [BRIDGE_CONTRACT.md](BRIDGE_CONTRACT.md)、`tests/fixtures/api/`、[SMOKE.md](SMOKE.md) |
 | 查当前 bug / 已知限制 | [BUGS.md](BUGS.md)、[LIMITATIONS.md](LIMITATIONS.md)、[SMOKE_RESULTS.md](SMOKE_RESULTS.md) |
 | 查历史 bug / 老的冒烟结果 | [archive/bugs/README.md](archive/bugs/README.md)、[archive/smoke/README.md](archive/smoke/README.md) |
 | 查某功能守卫 | [FEATURE_GUARD_INDEX.md](FEATURE_GUARD_INDEX.md) |
-| 发 Windows 版 | [RELEASE_2.3.2.md](RELEASE_2.3.2.md)、[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[RELEASE_WINDOWS_PRERELEASE.md](RELEASE_WINDOWS_PRERELEASE.md)、[RELEASE_EVIDENCE.example.json](RELEASE_EVIDENCE.example.json)、[历史 Release](archive/releases/README.md) |
+| 发 Windows 版 | [RELEASE_2.3.3.md](RELEASE_2.3.3.md)、[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[RELEASE_WINDOWS_PRERELEASE.md](RELEASE_WINDOWS_PRERELEASE.md)、[RELEASE_EVIDENCE.example.json](RELEASE_EVIDENCE.example.json)、[历史 Release](archive/releases/README.md) |
 | 待发版变更 | [UNRELEASED.md](UNRELEASED.md) |
 | 更新策略/隐私 | [UPDATE_POLICY.md](UPDATE_POLICY.md)、[UPDATES.md](UPDATES.md) |
 | 跨平台路径/打包 | [ELECTRON_PARITY.md](ELECTRON_PARITY.md)、[SIGNING_SIGNPATH.md](SIGNING_SIGNPATH.md) |
@@ -46,14 +46,15 @@ docs/archive/
   feature-guard/# 历史功能守卫索引
   changelog/    # 历史 CHANGELOG
   1.x-pyqt/     # 1.x PyQt 历史交接（main 不再开发）
+  legacy-entry/ # 已退役的 HANDOFF、模块化交接与迁移审查
 ```
 
-2026-12-08 第一批归档已完成（2.3.1 窗口）；后续每发一版滚动迁移上一版说明/结果。迁移前先保证入口文档和当前账本已指向新的 Source-of-truth。
+2026-12-08 第一批归档已完成（2.3.1 窗口）；后续每发一版滚动迁移上一版说明/结果。2026-12-13 旧 HANDOFF、模块化交接与迁移审查已归入 `legacy-entry/`，不再作为入口。迁移前先保证入口文档和当前账本已指向新的 Source-of-truth。
 
-## 当前事实（2026-12-08）
+## 当前事实（2026-12-14）
 
-- 版本：`2.3.2`（prerelease）
+- 版本：`2.3.3`（prerelease）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
-- `main`：以 `git log -1` 为准；此前最近为 `2a338cb`（#84 TM/TB 详情与相似句）
-- 门禁：`check_arch PASS`、`full 126/126`、Electron contracts `11/11`
-- 文档治理：ADR 7 份；数据流向、验证矩阵、文档入口、账本归档已落地
+- `main`：以 `git log -1` 为准；发版基线包含 #136 弱快照原生身份保护
+- 门禁：`check_arch PASS`、`full 133/133`、Electron contracts `11/11`
+- 文档治理：ADR 9 份；数据流向、验证矩阵、文档入口、账本归档已落地

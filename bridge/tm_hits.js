@@ -1,30 +1,50 @@
 /* TM/TB hit request: new-editor document API only. */
 export function create(deps) {
+    function rowKey(rowId) {
+      return rowId === null || rowId === undefined ? '' : String(rowId);
+    }
+    function slots() {
+      return window.__md._tmByRow || (window.__md._tmByRow = {});
+    }
+    function write(rowId, value) {
+      value.rowId = rowId;
+      slots()[rowId] = value;
+      // Compatibility view for older callers; row-scoped polls never use it.
+      window.__md._tm = value;
+      return value;
+    }
     function tmHitsReq(rowNo, rowId) {
+      var id = rowKey(rowId);
+      if (!id) {
+        var err = 'TM/TB 请求缺少显式 rowId';
+        try { deps.push('tm-err', { row: rowNo, err: err }); } catch (e) {}
+        return { ok: false, err: err };
+      }
       var fail = function (err) {
-        window.__md._tm = { status: 'done', ok: false, err: String(err) };
-        try { deps.push('tm-err', { row: rowNo, err: String(err).slice(0, 200) }); } catch (e) {}
+        write(id, { status: 'done', ok: false, err: String(err) });
+        try { deps.push('tm-err', { row: rowNo, rowId: id, err: String(err).slice(0, 200) }); } catch (e) {}
       };
       try {
         if (window.__md_fakeRes) {
-          window.__md._tm = { status: 'done', ok: true, tm: [], tb: [], at: [] };
-          try { deps.push('tm-hits', { row: rowNo, tm: [], tb: [], at: [] }); } catch (e) {}
+          write(id, { status: 'done', ok: true, tm: [], tb: [], at: [] });
+          try { deps.push('tm-hits', { row: rowNo, rowId: id, tm: [], tb: [], at: [] }); } catch (e) {}
           return { ok: true };
         }
       } catch (e) {}
-      window.__md._tm = { status: 'pending', t: Date.now() };
+      write(id, { status: 'pending', t: Date.now() });
       try {
-        deps.fetchHits(rowNo, fail, rowId);
-        return { ok: true };
+        deps.fetchHits(rowNo, fail, id);
+        return { ok: true, rowId: id };
       } catch (e) {
         fail(e.message);
         return { ok: false, err: String(e.message || e) };
       }
     }
 
-    function tmHitsPoll() {
-      var t = window.__md._tm;
-      return JSON.stringify(t || { status: 'none' });
+    function tmHitsPoll(rowNo, rowId) {
+      var id = rowKey(rowId);
+      var t = id ? slots()[id] : window.__md._tm;
+      return JSON.stringify(t || (id ? { status: 'none', rowId: id } : { status: 'none' }));
     }
 
     return { tmHitsReq: tmHitsReq, tmHitsPoll: tmHitsPoll };

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.3.2",
+  "version": "2.3.3",
   "channel": "prerelease",
   "p0_touched": true,
   "p0_latest_ready": false,
@@ -10,10 +10,10 @@
     {"id": "P0-03", "status": "pending", "smoke": "E55/E65"},
     {"id": "P0-04", "status": "pending", "smoke": "E68/E87"},
     {"id": "P0-05", "status": "pending", "smoke": "E57/E253"},
-    {"id": "P0-06", "status": "pending", "smoke": "E56/E72"},
+    {"id": "P0-06", "status": "pending", "smoke": "E56/E72/E272/E274；direct 待真机"},
     {"id": "P0-07", "status": "pending", "smoke": "E80 待真机"},
-    {"id": "P0-08", "status": "pending", "smoke": "提交前人工脱敏"},
+    {"id": "P0-08", "status": "pass", "smoke": "E274 提交前人工脱敏与 fixture 检查通过"},
     {"id": "P0-09", "status": "pending", "smoke": "E168"}
   ],
-  "notes": "2.3.2 prerelease. electron/main.js 与 electron/sidecar.py 有启动超时/配置字段变更，命中 P0 敏感路径检测，因此 p0_touched=true；本轮未完成 P0 真机矩阵，channel 只能 prerelease，p0_latest_ready=false。"
+  "notes": "2.3.3 prerelease. 本轮触及 canonical Tag 与 P0 写回保护，p0_touched=true。E264–E274 已完成记录中的 dev 真机验证，其中 E274 验证弱快照身份保持、F9 写回与恢复，P0-08 脱敏检查通过；direct:true、长文档持久化、真实权限/失败路径及完整 P0 矩阵仍未覆盖，因此 channel 只能 prerelease，p0_latest_ready=false。"
 }

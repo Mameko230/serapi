@@ -2,6 +2,43 @@
 (function () {
   if (window.SerapiF9Insert) return;
 
+  function selectNext(sourceTags, targetTags, deps) {
+    const have = {};
+    const haveVisual = {};
+    for (const token of deps.canonicalize(targetTags).filter((item) => item.t === "tag")) {
+      const sig = deps.signature(token);
+      have[sig] = (have[sig] || 0) + 1;
+      const visual = deps.visualKey(token);
+      haveVisual[visual] = (haveVisual[visual] || 0) + 1;
+    }
+    let missing = null;
+    let remaining = 0;
+    for (const token of sourceTags) {
+      const sig = deps.signature(token);
+      const name = String(token.name || (token.attrs && token.attrs.name) || "");
+      const rawDisplay = token.display || (token.attrs && token.attrs.displayText) || "";
+      const display = String(typeof rawDisplay === "object" ? rawDisplay.text || "" : rawDisplay);
+      if (sig === "newline:mq:ch" || deps.isNewline(name, display, token)) continue;
+      const visual = deps.visualKey(token);
+      if (have[sig] > 0) {
+        have[sig] -= 1;
+        if (haveVisual[visual] > 0) haveVisual[visual] -= 1;
+        continue;
+      }
+      if (haveVisual[visual] > 0) { haveVisual[visual] -= 1; continue; }
+      if (!missing) missing = token;
+      remaining += 1;
+    }
+    // A Tag already bound to a source occurrence is insertable even before the
+    // server assigns output/NumID (weak snapshot); the write response is
+    // authoritative for the IDs. Only unbound or erroneous Tags stay blocked.
+    return {
+      missing,
+      remaining,
+      writable: !missing || !!(missing.nativeRef && missing.nativeRef.symbol && !missing.nativeError),
+    };
+  }
+
   function create(deps) {
     const document = deps.document;
     const state = deps.state;
@@ -20,8 +57,9 @@
     const toast = deps.toast;
     const $ = deps.$;
     const autosaveNote = deps.autosaveNote;
-    const runsFor = deps.runsFor;
-    const canonicalTagToken = deps.canonicalTagToken;
+    const sourceTokensFromRuns = deps.sourceTokensFromRuns;
+    const sourceOccurrences = deps.sourceOccurrences;
+    const isProjectNewlineToken = deps.isProjectNewlineToken;
     const canonicalizeTagTokens = deps.canonicalizeTagTokens;
     const tagSignature = deps.tagSignature;
     const tagVisualKey = deps.tagVisualKey;
@@ -34,39 +72,20 @@ function insertNextTag() {
   if (seg.locked) { toast("该段已被 memoQ 锁定，不能编辑"); return; }
   if (getWorkspaceSource() !== "engine-listRows") { toast("当前没有连接到 memoQ"); return; }
   normalizeTargetEditorDom();
-  const sourceTags = [];
-  for (const line of runsFor(seg, "src")) for (const run of line) if (run.t === "tag" && run.token) sourceTags.push(canonicalTagToken(run.token));
-  const targetTags = canonicalizeTagTokens(buildTargetTokensFromDom()).filter((token) => token.t === "tag");
-  const have = {};
-  const haveVisual = {};
-  for (const token of targetTags) {
-    const sig = tagSignature(token);
-    have[sig] = (have[sig] || 0) + 1;
-    const visual = tagVisualKey(token);
-    haveVisual[visual] = (haveVisual[visual] || 0) + 1;
-  }
-  let missing = null;
-  let remaining = 0;
-  for (const token of sourceTags) {
-    const sig = tagSignature(token);
-    const tokenName = String(token.name || (token.attrs && token.attrs.name) || "");
-    const tokenDisplay = String(token.display && token.display.text || token.display
-      || (token.attrs && token.attrs.displayText) || "");
-    if (sig === "newline:mq:ch" || isNewlineTag(tokenName, tokenDisplay)) continue;
-    const visual = tagVisualKey(token);
-    if (have[sig] > 0) {
-      have[sig] -= 1;
-      if (haveVisual[visual] > 0) haveVisual[visual] -= 1;
-      continue;
-    }
-    // A TM/old write can strip attrs while keeping the same visible Tag. Do not
-    // insert a duplicate #1 just because its exact signature lost attributes;
-    // F9 is visual/identity matching first, writeback hydration handles attrs.
-    if (haveVisual[visual] > 0) { haveVisual[visual] -= 1; continue; }
-    if (!missing) missing = token;
-    remaining += 1;
-  }
+  const sourceTags = sourceOccurrences(sourceTokensFromRuns(seg), isProjectNewlineToken)
+    .filter((token) => token && token.t === "tag" && token.nativeRef);
+  const targetTags = buildTargetTokensFromDom();
+  const selected = selectNext(sourceTags, targetTags, {
+    canonicalize: canonicalizeTagTokens,
+    signature: tagSignature,
+    visualKey: tagVisualKey,
+    hasWritableNativeRef: deps.hasWritableNativeRef,
+    isNewline: isNewlineTag,
+  });
+  const missing = selected.missing;
+  const remaining = selected.remaining;
   if (!missing) { toast("没有缺少的 Tag"); return; }
+  if (!selected.writable) { toast("Tag 原生编号尚未载入，请等段详情加载后重试"); return; }
   const rawDisplay = missing.display || (missing.attrs && missing.attrs.displayText) || missing.name || "tag";
   const display = String(typeof rawDisplay === "object" ? (rawDisplay.text || "") : rawDisplay);
   const run = { t: "tag", label: display, name: String(missing.name || ""), token: missing };
@@ -127,5 +146,5 @@ function insertNextTag() {
     return { insertNextTag };
   }
 
-  window.SerapiF9Insert = { create };
+  window.SerapiF9Insert = { create, selectNext };
 })();

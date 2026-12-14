@@ -1,0 +1,66 @@
+/* Draft snapshot capture and debounced local-save timer lifecycle. */
+(function () {
+  if (window.SerapiAutosaveManager) return;
+
+  function create(deps) {
+    const timers = new Map();
+    const delay = Number.isFinite(deps.delay) ? deps.delay : 280;
+    const schedule = deps.setTimeout || setTimeout;
+    const unschedule = deps.clearTimeout || clearTimeout;
+
+    function rowKey(seg) {
+      return String(seg.key || seg.no);
+    }
+
+    function capture(seg, lines, tokens) {
+      return {
+        seg,
+        lines: (Array.isArray(lines) ? lines : deps.readLines()).slice(),
+        tokens: tokens === null ? null
+          : (Array.isArray(tokens) ? tokens : deps.readTokens()),
+      };
+    }
+
+    function note(text) {
+      const el = deps.getNote && deps.getNote();
+      if (el) el.textContent = text;
+    }
+
+    function cancel(seg) {
+      if (!seg) return;
+      unschedule(timers.get(rowKey(seg)));
+      timers.delete(rowKey(seg));
+    }
+
+    function persist(snapshot) {
+      deps.saveDraft(snapshot.seg, snapshot.lines, snapshot.tokens);
+    }
+
+    function saveNow(seg, lines, tokens) {
+      if (!seg) return;
+      cancel(seg);
+      persist(capture(seg, lines, tokens));
+    }
+
+    function saveSoon(seg) {
+      if (!seg) return;
+      // Capture before yielding: the timer may run after another row/document
+      // has replaced the editor DOM. Later snapshots for the same row win.
+      const snapshot = capture(seg);
+      const key = rowKey(seg);
+      note("草稿保存中…");
+      cancel(seg);
+      const timer = schedule(() => {
+        if (timers.get(key) !== timer) return;
+        timers.delete(key);
+        persist(snapshot);
+        note("草稿已保存");
+      }, delay);
+      timers.set(key, timer);
+    }
+
+    return { saveSoon, saveNow, cancel };
+  }
+
+  window.SerapiAutosaveManager = { create };
+})();

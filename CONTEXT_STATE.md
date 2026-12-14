@@ -3,32 +3,48 @@
 > 换 agent / 压缩上下文时先读这里，再看 `ARCHITECTURE.md`、`AGENTS.md` 和 `docs/README.md`。
 > 这是事实快照，不是路线图；最近变更见 `docs/UNRELEASED.md`。
 
-- 更新时间：2026-12-08
-- 分支：`main`（以 `git log -1` 为准；发布准备分支 `release/2.3.2`）
-- 最近主线：2.3.2 prerelease 准备，合入 TDZ/自动跳转/稳定高亮等修复；当前正在补仓库文档入口与治理字段
-- 当前目标：按模块推进功能；先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
-- 文档入口：`docs/README.md`
+- 更新时间：2026-12-14
+- 分支：`main`（以 `git log -1` 为准；发布准备复用 `fix/segment-detail-native-identity`，不新增分支）
+- 最近主线：`2e259d0`；#136 合入弱快照原生身份保护
+- 当前目标：准备 v2.3.3 prerelease；direct:true、长文档持久化、真实权限/失败路径及完整 P0 矩阵仍待真机
+- 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
 
 ## 验证状态
 
 ```text
-python tests/run_all.py --full    128/128 passed
+python tests/run_all.py --full    135/135 passed
 Electron contracts                11/11 passed
 python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 ```
 
 ## 当前架构事实
 
-- workspace 模块图：`electron/workspace/module-graph.json`（64 scripts）；`app.js` 7,957 行组合根预算；bridge 38/38 ESM 源 + 预构建 bundle。
-- 已抽 workspace 模块：hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input/editor-actions/onboarding-tour/update-center/assets/settings/font/window-background/jump-dialog/home-view/concordance/punctuation/task-picker/target-caret/target-edit/document-switch/workspace-splitter/engine-events/ui-config/preferences/filter-native/hit-menu/filter-run/segment-detail/status-sync/page-meta/virtual-block 等；完整列表见 `docs/MODULARIZATION_HANDOFF.md`。
-- 模块治理：`docs/MODULE_GOVERNANCE.md` 定义 owner/公开面/状态所有权；`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记首批 8 个高风险模块；`tests/test_module_contract.py` 守卫 owner/测试/冒烟/依赖，`tests/test_architecture_limits.py` 锁定 app.js 7,996 行。
-- 状态：`state`、`segments`、`hits`、hits loading/error/epoch、`qaIssues`、filter 状态由 store 接管；异步 QA/hits/detail/context 均有 generation gate。
+- workspace 模块图：`electron/workspace/module-graph.json`（70 scripts）；`app.js` 7,764 行组合根；bridge 38/38 ESM 源 + 预构建 bundle。
+- 已抽 workspace 模块：autosave-manager/confirm-coordinator/status-authority/row-switch-orchestrator/hits-manager/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input/editor-actions/onboarding-tour/update-center/assets/settings/font/window-background/jump-dialog/home-view/concordance/punctuation/task-picker/target-caret/target-edit/document-switch/workspace-splitter/engine-events/ui-config/preferences/filter-native/hit-menu/filter-run/segment-detail/status-sync/page-meta/virtual-block 等；完整脚本与依赖顺序见 `electron/workspace/module-graph.json`，模块职责见 `docs/MODULE_GOVERNANCE.md`。
+- 模块治理：`docs/MODULE_GOVERNANCE.md` 定义 owner/公开面/状态所有权；`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记 15 个高风险模块；`tests/test_module_contract.py` 守卫 owner/测试/冒烟/依赖，`tests/test_architecture_limits.py` 锁定 app.js 7,996 行。
+- 状态：`state`、`segments`、`hits`、hits loading/error/epoch、`qaIssues`、filter 状态由 store 接管；异步 QA/detail/context 使用 generation gate，hits 使用 rowId 关联的请求 token。
 - 持久化：草稿 v2、Tag rules v2、sidecar config v2；用户数据目录为 `~/.serapi/`。
 - Bridge：旧编辑器适配已退役；生产包只带 `bridge/bundle.js`，由 `bridge-inject.js` 注入。
 - P0：离线守卫齐全；真实写回/确认以 `docs/SMOKE_RESULTS.md` 为准，未真机结果只能写“待真机”。
 
 ## 最近合入
 
+- #112：退役旧入口文档并清理现行引用。
+- #113：新增 ADR-0009 行会话模块化共识。
+- #114：修复 i18n loader 测试的多行 node eval 兼容性。
+- #115：接受 ADR-0009 并更新 ADR-0006/0008 关系。
+- #116：同步当前代码、测试与真机账本。
+- #117：完成 Phase A 只读审计并登记 G1–G8 缺口。
+- #118：合入 autosave-manager 薄接口与 G1 草稿快照守卫。
+- #119：合入 confirm-coordinator 薄接口与 G8 只读 watchdog。
+- #120：合入 status-authority 薄接口与 G4 pending 投影闸门。
+- #121：合入 row-switch-orchestrator 薄接口与 G3 切行详情会话。
+- #122：合入 hits-manager 薄接口与 G2 命中行关联。
+- #124：合入 document-switch 的 G5 fallback rows 复用。
+- #126：合入 target-editor 的 G6 输入触发矩阵。
+- #128：合入术语修改的当前行局部失效。
+- #131/#132/#134/#136：合入 Tag 原生 occurrence、单一写回计划、TM/F9/项目换行与弱快照身份保护。
+- 2.3.3（prerelease）：编辑会话、TM/TB 行关联与 Tag 原生身份修复；P0 真机矩阵仍待复测。
 - 2.3.2（prerelease）：右栏可读性、跨节点术语高亮、TM/TB loading 稳定性；P0 真机矩阵仍待复测。
 - 2.3.1：TDZ 修复、工作区自动打开提速。
 - #69：TM 同文件跳转先加载虚拟 block。
@@ -40,11 +56,11 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 
 ## 已知未完成
 
+- Phase A 只读审计已完成；G1–G8 已按各自模块 PR 合入并有离线守卫。E264–E274 的已覆盖 dev 真机结果见 `docs/SMOKE_RESULTS.md`；真实 R2、实际 AR 插入、术语删除、不同 output/NumID、direct:true、确认收敛与 Setup 复核仍未闭环。ADR-0009 其余目标行为仍待各自模块 PR，不得写成当前实现。
 - #65/#66/#68：修复已合入并 dev 验证，待安装包正式复测。
 - #74：自动跳转 dev 真机通过，待安装包复测 E253。
 - #67：术语添加 HTTP 500 未能复现；诊断已合入，等待具体术语库/日志。
 - Release channel 已改为 `docs/release-evidence.json` 驱动；P0 未真机复测只能 prerelease（ADR-0007）。
-- 文档入口、数据流向字段、验证矩阵、P0 latest 门槛正在补；release workflow 与依赖 pin 另开 PR。
 - 文档账本第一批归档已完成：BUGS/SMOKE_RESULTS/FEATURE_GUARD_INDEX/CHANGELOG/release notes 已迁移，后续按版本滚动。
 - `app.js` 只降不升；新业务逻辑必须进 owner module。
 
@@ -55,7 +71,7 @@ ARCHITECTURE.md
 CONTEXT_STATE.md
 AGENTS.md
 docs/README.md
-docs/adr/0001-0007
+docs/adr/0001-0010
 docs/MODULE_GOVERNANCE.md
 docs/PR_COLLABORATION.md
 scripts/check_arch.py

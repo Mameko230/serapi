@@ -153,13 +153,13 @@
 4. 相似句抽屉关闭后不改变右栏其它区域；扫描全文失败显示明确状态；
 5. 守卫：`electron/tests/workspace-contract.js`；真机记录到 `docs/SMOKE_RESULTS.md`。
 
-## E93 确认后原生 autosave 不把状态改回（2026-11-30）
+## E93 确认后原生 autosave 只读验证（2026-11-30，待真机）
 
 1. 在长文档选中已编辑段，确认后保持应用不操作；
-2. 约 5 秒时 memoQ Engine 会发一次同内容原生 PUT；等待 10 秒后左栏、Engine、网页版都应保持确认态/R2，不得变回 edited；
-3. 等待期间左栏不得出现“确认态 → edited”的回退；watchdog 只在内容未变时补确认，用户真实编辑后必须停止；
-4. 确认真实编辑过该段后，watchdog 必须以 `skip-user-edit` 退出，不能拿旧内容覆盖新译文；
-5. 守卫：`electron/tests/workspace-contract.js`；真机结果记录到 `docs/SMOKE_RESULTS.md`。
+2. 约 5 秒时 memoQ Engine 可能发一次同内容原生 PUT；watchdog 只读核对状态和内容，不得后台自动二次 confirm 或伪造本地 confirmed；
+3. 若 late autosave 使状态未收敛，界面必须提示并保留当前内容，由用户手动处理；用户真实编辑后旧验证必须停止；
+4. 确认真实编辑过该段后，watchdog 不得拿旧内容覆盖新译文，读取中的旧事务必须失效；
+5. 守卫：`electron/tests/workspace-contract.js`、`node tests/test_confirm_coordinator.js`；真机结果记录到 `docs/SMOKE_RESULTS.md`。
 
 ## E94 长文档段信息多文件预览（2026-11-30）
 
@@ -403,11 +403,39 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 
 ## E250 R2 确认行编辑写回（2026-12-08，待真机）
 
-1. 打开一个已 R2 确认的段，在译文加入“了”并保存/确认。
+1. 打开一个已 R2 确认的段，在脱敏测试译文中做一处可识别修改并保存/确认。
 2. 等待超过 3s watchdog 窗口，再触发状态刷新/切段回来。
-3. 译文必须保留“了”，memoQ 网页与工作区一致；不得被重新确认旧内容。
-4. 普通 confirmed 行仍允许 watchdog 收敛 late autosave；R2 行不得自动补 confirm。
-5. 守卫：`node tests/test_status_watchdog.js`；记录保存/确认方式与结果。
+3. 译文必须保留新内容，memoQ 网页与工作区一致；不得被重新确认旧内容。
+4. watchdog 对普通 confirmed 行和 R2 行都只读验证，均不得后台自动二次 confirm；新编辑必须使读取中的旧验证失效。
+5. 守卫：`node tests/test_status_watchdog.js`、`node tests/test_confirm_coordinator.js`；仅记录脱敏段号、保存/确认方式、状态和结果，不记录正文。
+
+## E265 确认 watchdog 只读验证（2026-12-13，待真机）
+
+1. 确认一个普通 confirmed 脱敏测试段，模拟或等待 late autosave 使读回状态晚到 edited；watchdog 应提示“确认状态未收敛”，保留当前内容并请求手动处理，不得自动二次 confirm 或伪造 confirmed。
+2. 确认后在状态读取尚未返回时继续编辑或触发 clear；旧事务必须失效，不得弹出来自旧读取的冲突提示，也不得写入新内容。
+3. 模拟状态读取失败，界面应提示读取失败并保留当前内容；pending 确认窗口内不得提前发出验证读取。
+4. 守卫：`node tests/test_confirm_coordinator.js`、`node tests/test_status_watchdog.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、状态和结果。
+
+## E266 多源状态投影的 pending 权威（2026-12-13，待真机）
+
+1. 在脱敏测试文档中分别执行保存和确认，并让 `rowStatuses` / `listRows` / 单行缓存刷新延迟返回；读取开始后再建立 save/confirm pending。
+2. pending 期间，非权威响应无论返回较低 rank 的 edited 或较高 rank 的 reviewer2，都不得覆盖当前操作状态；明确 ack/readback/用户操作仍可投影。
+3. pending 过期后恢复服务端观察语义；保存成功本身不得被当作确认。筛选状态与整文档快照也遵守同一闸门。
+4. 守卫：`node tests/test_status_authority.js`、`node tests/test_filter_runtime.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、来源、状态和结果，真实正文不得进入日志。
+
+## E267 A→B→A 切行详情会话（2026-12-13，待真机）
+
+1. 在脱敏测试文档中选择段 A，在详情读取尚未完成时切到段 B，再立即切回段 A；返回 A 必须发起新的详情读取，不得把未完成的 A 当作已加载。
+2. 让新 A 响应先返回、旧 A 与 B 的响应后返回；当前编辑器和段详情缓存必须保留新 A，旧响应不得覆盖当前行或污染缓存。
+3. 在同一行强制刷新以及切文档/清空工作区后重复检查；旧选择会话和请求必须失效，不得投影到新文档。
+4. 守卫：`node tests/test_row_switch_orchestrator.js`、`node tests/test_segment_detail.js`、`node tests/test_filter_runtime.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、请求次序和结果，不记录正文。
+
+## E268 TM/TB 行关联与请求生命周期（2026-12-13，待真机）
+
+1. 在脱敏测试文档中让段 A、段 B 的 TM/TB 请求并发，B 先完成、A 后完成；A 的轮询在 A 完成前必须保持 pending，不得读取 B 的结果，A 完成后也不得覆盖 B 的分槽。
+2. 在同一行强制刷新期间让旧请求迟到失败；旧 error/finally 不得写入新请求的错误状态或清除新请求 loading，新请求应独立完成。
+3. 在长文档虚拟行上检查请求、结果和 `tm-hits` 事件均带显式 rowId；缺少 rowId 时必须拒绝，不得使用 rowNo-1 兜底。
+4. 守卫：`node tests/test_hits_manager.js`、`node tests/test_filter_runtime.js`、`node tests/test_new_editor_hits.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、rowId、请求次序和结果，不记录正文或真实项目数据。
 
 ## E251 筛选与草稿数据源提示（2026-12-08）
 
@@ -500,3 +528,64 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 
 1. 长文档选段后 TB 命中/术语高亮应稳定；不能偶发空白或取错行。
 2. 记录脱敏段号、命中数量、是否切换段后恢复。
+
+## E264 切行草稿快照（2026-12-13，待真机）
+
+1. 在脱敏测试段 A 输入文本或修改 Tag 后立即切到段 B，不等待 280 ms 防抖结束。
+2. 返回段 A，恢复内容必须是 A 的输入时快照，不得混入 B 的正文或 Tag；状态不得因本地草稿保存而自动确认。
+3. 同一段连续输入时只保留最新快照；切文档选择“保存草稿并退出”时同样不得串入新文档 DOM。
+4. 守卫：`node tests/test_autosave_manager.js`、`node tests/test_document_switch.js`；仅记录脱敏段号、状态和结果，不记录正文。
+
+## E269 文档切换 fallback rows 复用（2026-12-13，待真机）
+
+1. 在脱敏测试文档中模拟或捕获前 8 次 `listRows` 尚未 materialize、随后 fallback 成功的打开过程；记录脱敏请求次数与结果，不记录真实 URL、GUID 或正文。
+2. fallback 成功后，工作区必须直接使用该次明确 rows/total/docUrl 投影；`refreshWorkspaceFromEngine` 不得收到 `null` preloaded，也不得紧接着发出额外 `listRows`。
+3. 确认打开的是目标文档、段数与行身份正确；不可用或切换序列过期时仍走原失败/取消路径，不得把空数组当成有效文档。
+4. 有本地草稿时先分别覆盖“保存草稿并退出”和“强制退出”；fallback 只复用读取结果，不得新增服务端写回、确认或状态修改。
+5. 守卫：`node tests/test_document_switch.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段数、请求次序和结果。
+
+## E270 target 输入触发矩阵（2026-12-13，待真机）
+
+1. 在脱敏测试段已有 TM/TB hits 时连续编辑 target，并在 Engine 页面观察请求；输入本身不得触发 `tmHitsReq`，不得清除前端 hits cache 或 Engine raw hits cache。
+2. 输入停顿后，target-only 术语高亮、草稿快照、live QA、字数/行数限制和标点视图仍按原路径更新；dirty 与 localEditSeq 正常推进，locked/IME 组合输入不改模型。
+3. 不新增服务端请求时，AR 继续根据当前 source 和已有 hits 本地生成；切行与显式强制刷新仍会重新校验 hits，不得被本项一并禁用。
+4. 守卫：`node tests/test_editor_input.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、请求次数和结果，不记录正文、真实 URL 或项目数据。
+
+## E271 术语修改的当前行局部失效（2026-12-14，待真机）
+
+1. 在脱敏测试文档中段 A 有可见 hits、相邻段 B 已有缓存时，分别执行术语新增、编辑、快速新增和删除；四条成功路径都不得调用整文档工作区重建，当前行正文、选行和草稿保持不变。
+2. 每次成功修改后，段 A 的旧 hits 立即可见地失效且不能插入；只重新请求段 A。段 B 的前端 hits cache 与刷新 timer 不得因 A 的术语修改被清空。
+3. 在 Engine 页面核对当前行 `invalidateHits(rowNo,rowId)` 先于对应 `tmHitsReq`；不得为局部术语修改调用无 rowId 的全量 raw-hit 清除。旧请求的迟到响应仍不得污染新结果。
+4. 守卫：`node tests/test_hits_manager.js`、`node tests/test_term_editor.js`、`node tests/test_filter_runtime.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏 rowId、请求次序和结果，不记录术语正文、真实项目或 URL。
+
+## E272 重复同形 Tag 原生 occurrence 与严格写回验真（2026-12-14，view 部分通过）
+
+1. 在脱敏测试文档选择含重复同形但不同 output/NumID 的 Tag 段，记录段号、源 occurrence 次序和编号序列，不记录正文或真实属性值。
+2. 通过 F9、整句命中和片段原子选区分别插入，网页端 pill 编号应与对应源 occurrence 一致；原文没有的 Tag 不得写入。
+3. 保存后核对 PUT 与服务器 readback 的 Tag 数量、顺序、output/NumID 和完整属性；交换编号或篡改属性的合成 readback 必须失败，不得被排序语义比较掩盖。行 API 属性数组与 PM name-keyed object 必须仅在边界转换；view 在服务器响应后合并 PM 编号，direct 只能忽略响应缺失的编号字段，不得放宽顺序或属性验证。
+4. 对无法唯一恢复的旧 token，确认写回在发送前拒绝、原因明确且草稿保留；不得回退 raw symbol 或猜测第一个同形 Tag。
+5. 恢复测试段正文与状态。守卫：`node tests/test_tag_core.js`、`node tests/test_tag_identity.js`、`node tests/test_newline_write_attrs.js`、`node tests/test_editor_insert.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、编号序列、布尔结果和恢复状态。
+
+## E273 Tag 规则局部视觉投影与性能（2026-12-14，待真机）
+
+1. 在含多个 Tag 的脱敏测试段放置光标，分别新增、编辑、快速新增和删除颜色、占位、隐藏、粗体、斜体、下划线规则。
+2. 规则保存后 pill 应立即正确显示；`data-tag-id`、canonical token、nativeRef、相邻文本节点和光标保持，不产生服务器写回或状态变化。
+3. 纯样式规则保存的完整 `renderEditor()` 次数必须为 0，局部投影次数为 1；相同 token 重复投影复用 registry id，不重复 canonicalize。相对旧路径的整树渲染与 registry canonicalize 次数下降 100%，source 匹配只保留 workspace 决策与 bridge 原生引用验真。
+4. 修改换行规则时允许走既有行结构投影，行数、Tag 原子性和写回语义不得改变；刷新后及切行返回仍显示正确。
+5. 守卫：`node tests/test_tag_profile.js`、`node tests/test_tag_projection.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏规则类型、调用计数和布尔结果。
+
+## E274 F9 部分同形组、项目换行与明确副本（2026-12-14，dev view 通过，direct 待覆盖）
+
+1. 在脱敏测试文档选择含 7 个同形 Tag 的段，只通过 F9 插入前 4 个。网页端与 Engine 编号必须依次对应原文前 4 个 occurrence；保存和确认都成功，readback 的数量、顺序、编号和完整属性一致，随后恢复原文和状态。
+2. 将实际 `<br>` 规则只在当前项目设为换行。原文为 `<br> → mq:ch` 时连续两次 Enter，写回必须保持该顺序；第三次 Enter 必须追加明确 `<br>` 副本，不得重排前两项或伪造无模板换行。
+3. 从有效原文 Tag 复制额外副本到译文，副本与首份共享完整原生键值但不消耗 occurrence；F9 仍只选择第一个未使用 occurrence。未知外部粘贴或无来源重复必须无编号、在 PUT 前拒绝并保留草稿。
+4. 旧 `serapi:tagRules` 不得自动生效；只有点击“导入旧全局规则”后才复制到当前项目。纯样式保存的完整 `renderEditor()` 次数为 0，修改换行结构才允许完整重投影。
+5. 恢复测试段正文与状态。守卫：`node tests/test_tag_write_plan.js`、`node tests/test_f9_occurrence.js`、`node tests/test_tag_identity.js`、`node tests/test_tag_profile.js`、`node tests/test_tag_projection.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、编号次序、PUT 次数、渲染计数和布尔结果。
+6. 先载入带完整 output/NumID 的源详情，再触发行列表与后台弱快照；源文本、行结构和语义 token 不变时，可写回身份数量不得下降，F9 仍按原 occurrence 插入。真实源变化不得复用旧身份；仅弱证据时 F9 必须零 DOM 插入、零 PUT 并保留现场。direct 证据必须来自 Engine `writeSegment` 返回的 `direct:true`，仅激活相邻段但目标 view 仍挂载时不得记为 direct。守卫增加 `node tests/test_segment_detail.js`。
+
+## E275 F9 弱编号放行、写回不阻塞与换行规则内部名匹配（2026-12-14，dev 部分通过）
+
+1. 在含弱快照 Tag（已绑定源 occurrence、output/NumID 未载入）的脱敏段，修复前记录 F9 toast「Tag 原生编号尚未载入，请等段详情加载后重试」与零插入、写回发送前拒绝与零 PUT；修复后 F9 插入成功且 token 保留完整 nativeRef，写回预检不再以缺编号单独阻塞。段号、toast 文案、pill 计数、有无 PUT 只记脱敏值。
+2. view 写回 readback：期望编号为空而服务端补发同一语义身份编号时必须接受；期望有编号而服务端缺编号必须拒绝；direct 的 `allowMissingNativeIds` 例外不变，顺序、canonical identity、完整原生属性始终严格。
+3. 项目规则 pattern=`<br>`、分类换行保存后，编辑器 pill 不得消失、单行段源行不得碎化；换行规则只按 Tag 内部名匹配，颜色/隐藏等视觉分类保留显示文本匹配。测试规则清空后段恢复原显示。
+4. 恢复测试段内容、草稿与项目规则（rules/deleted 归零）。守卫：`node tests/test_f9_occurrence.js`、`node tests/test_tag_core.js`、`node tests/test_tag_profile.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、toast 文案、计数和布尔结果，不记录正文、真实 URL 或项目数据。

@@ -30,7 +30,7 @@
 - [ ] GitHub topics：`memoq`、`cat-tool`、`translation`、`localization`。
 - [ ] Discussions；英文摘要；Issue 模板。
 - [ ] 文档与截图使用假数据。
-- [ ] HANDOFF/开发日记持续瘦身，旧文档只进 archive。
+- [ ] 现行入口由 `docs/README.md` 统一维护，归档文档不作为当前架构依据。
 
 ## 明确不做
 
@@ -38,4 +38,4 @@
 - 不绕过认证或伪造服务端请求。
 - 不自动上传项目内容 / 遥测。
 - 不在未冒烟的情况下把结构操作 UI 推到 stable。
-- PyQt6 / 1.x 代码已归档到 `archive/1.x-pyqt`，当前主线只维护 Electron。
+- PyQt6 / 1.x 已退役，当前主线只维护 Electron。

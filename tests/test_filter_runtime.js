@@ -250,6 +250,15 @@ const TEST_CODE = `
   clearTimeout(engineDataPollTimer);
   scheduleStatusSync = () => {};
   scheduleEngineRefresh = () => {};
+  // G4: a whole snapshot that was already in flight cannot overwrite a newer save/confirm.
+  const snapshotBeforePending = segments.map((seg) => ({ ...seg }));
+  const pendingSnapshotKey = segments[0].key;
+  statusAuthority.begin(pendingSnapshotKey, "confirmed", 20000, "confirm");
+  applySnapshot({ source: "engine-listRows", current: 0, segments: snapshotBeforePending.map((seg, index) =>
+    index === 0 ? { ...seg, status: "reviewer2" } : { ...seg }) });
+  if (segments[0].status !== "confirmed") fail("in-flight snapshot overwrote an active confirm");
+  statusAuthority.clear(pendingSnapshotKey);
+  applySnapshot({ source: "engine-listRows", current: 0, segments: snapshotBeforePending });
   if (documentRowTotal !== 250) fail("document total mismatch: " + documentRowTotal);
   if (!virtualRowsEnabled) fail("long document should use the row skeleton");
   if (segments.length !== 250) fail("full scaffold expected, got " + segments.length);
@@ -500,6 +509,45 @@ const TEST_CODE = `
   if (filterIsActive) fail("cleared filter must not be resurrected by a late native filter result");
   if (listNumbers().length !== 250) fail("clear after late request must restore the skeleton");
 
+  // 9) G2：同 row 新请求进行中，旧请求的迟到 error/finally 不得写 error 或清 loading。
+  const hitSeg = segments[0];
+  state.current = 0;
+  hitsCache.clear();
+  hits = [];
+  hitsError = "";
+  hitsLoading = false;
+  hitsLoadingKey = "";
+  stats().hitsManual = true;
+  stats().deferNormalizeHits = true;
+  stats().hitsRequests = [];
+  stats().normalizeHits = [];
+  stats().hitEvents = [];
+  const oldHits = loadHitsForSegment(hitSeg, 0, { force: true });
+  await waitFor("old hits request", () => stats().hitsRequests.length === 1);
+  stats().hitsSlots[hitSeg.key] = { status: "done", ok: true, rowId: hitSeg.key, tm: [], tb: [], at: [] };
+  await waitFor("old hits normalize", () => stats().normalizeHits.length === 1);
+  const eventCountBeforeMutation = stats().hitEvents.length;
+  afterTermMutation();
+  await waitFor("replacement hits request", () => stats().hitsRequests.length === 2);
+  const mutationEvents = stats().hitEvents.slice(eventCountBeforeMutation, eventCountBeforeMutation + 2);
+  if (mutationEvents.length !== 2 || mutationEvents[0].type !== "invalidate"
+    || mutationEvents[0].rowId !== hitSeg.key || mutationEvents[1].type !== "request"
+    || mutationEvents[1].rowId !== hitSeg.key) {
+    fail("term mutation must invalidate only the current Engine row before its request: " + JSON.stringify(mutationEvents));
+  }
+  const replacementHitKey = hitsCacheKeyFor(hitSeg);
+  if (hitsLoadingKey !== replacementHitKey) fail("replacement hits request must own the loading key");
+  stats().normalizeHits.shift().reject(new Error("synthetic stale hits failure"));
+  await oldHits;
+  if (hitsError) fail("stale hits error overwrote the replacement state: " + hitsError);
+  if (hitsLoadingKey !== replacementHitKey) fail("stale hits finally cleared the replacement loading key");
+  stats().deferNormalizeHits = false;
+  stats().hitsSlots[hitSeg.key] = { status: "done", ok: true, rowId: hitSeg.key, tm: [], tb: [], at: [] };
+  await waitFor("replacement hits completion", () => hitsLoadingKey === "");
+  stats().hitsManual = false;
+  clearTimeout(afterTermMutation.timer);
+  if (hitsError) fail("replacement hits failed: " + hitsError);
+
   console.log("FILTER_RUNTIME_TEST: PASS (offline only)");
   process.exit(0);
 })().catch((err) => {
@@ -563,6 +611,17 @@ function buildHost(hostStats) {
         if (name === 'workspace.normalize_segment') {
           const seg = (params && params.segment) || {};
           return { ok: true, result: { ok: true, segment: { ...seg, srcTokens: [], tokens: [] } } };
+        }
+        if (name === 'workspace.normalize_hits') {
+          const raw = params && params.raw;
+          const value = typeof raw === 'string' ? JSON.parse(raw) : (raw || {});
+          const result = { ok: true, result: { ok: true, hits: value.hits || [] } };
+          if (hostStats.deferNormalizeHits) {
+            return new Promise((resolve, reject) => hostStats.normalizeHits.push({
+              resolve: () => resolve(result), reject,
+            }));
+          }
+          return result;
         }
         if (name === 'write.decide') return { ok: true, result: { ok: true, allowed: true } };
         if (name === 'config.get') return { ok: true, result: {} };
@@ -666,9 +725,23 @@ function buildHost(hostStats) {
       if (name === 'segmentInfo') {
         return { ok: true, value: { ok: true, contextId: '', originalId: '', comments: [], speaker: '' } };
       }
-      if (name === 'tmHitsReq' || name === 'tmHitsPoll' || name === 'prefetchHits') {
-        return { ok: true, value: { ok: true, rows: [], hits: [] } };
+      if (name === 'invalidateHits') {
+        hostStats.hitEvents.push({ type: 'invalidate', rowNo: argv[0], rowId: argv[1] });
+        return { ok: true, value: { ok: true, rowId: argv[1] } };
       }
+      if (name === 'tmHitsReq') {
+        const rowId = String(argv[1]);
+        hostStats.hitEvents.push({ type: 'request', rowNo: argv[0], rowId });
+        hostStats.hitsRequests.push({ rowNo: argv[0], rowId });
+        hostStats.hitsSlots[rowId] = { status: hostStats.hitsManual ? 'pending' : 'done',
+          ok: true, rowId, tm: [], tb: [], at: [] };
+        return { ok: true, value: { ok: true, rowId } };
+      }
+      if (name === 'tmHitsPoll') {
+        const rowId = String(argv[1]);
+        return { ok: true, value: hostStats.hitsSlots[rowId] || { status: 'none', rowId } };
+      }
+      if (name === 'prefetchHits') return { ok: true, value: { ok: true, rowId: String(argv[1]) } };
       return { ok: true, value: { ok: true } };
     },
   };
@@ -681,6 +754,8 @@ function main() {
     rowStatuses: 0, scanRows: 0, statusDelay: 0, corpusDelay: 0,
     filterReq: 0, filterState: 0, clearFilterReq: 0, listRows: 0,
     filterDelay: 0, nativeFail: false, filterCapability: true,
+    hitsRequests: [], hitsSlots: {}, hitsManual: false, hitEvents: [],
+    deferNormalizeHits: false, normalizeHits: [],
   };
   const context = {
     console,
@@ -726,7 +801,7 @@ function main() {
   context.__makeHost = () => buildHost(hostStats);
   context.__layout = layout;
 
-  const scripts = ['async-core.js', 'store-core.js', 'tag-core.js', 'row-core.js', 'editor-dom-core.js', 'persistence-core.js', 'cache-core.js', 'error-core.js', 'clipboard-core.js', 'hits-core.js', 'hits-view.js', 'filter-view.js', 'qa-view.js', 'qa-focus.js', 'term-editor.js', 'term-highlight.js', 'similar-view.js', 'settings-view.js', 'settings-word-limits.js', 'font-settings.js', 'window-background.js', 'jump-dialog.js', 'settings-actions.js', 'tag-rules-editor.js', 'similar-overlay.js', 'overlay-bindings.js', 'home-view.js', 'concordance-view.js', 'punctuation-core.js', 'punctuation-view.js', 'task-picker.js', 'target-caret.js', 'target-edit.js', 'document-switch.js', 'workspace-splitter.js', 'engine-events.js', 'ui-config.js', 'workspace-preferences.js', 'filter-native.js', 'hit-menu.js', 'filter-run.js', 'segment-detail.js', 'status-sync.js', 'page-meta.js', 'virtual-block.js', 'confirm-dialog.js', 'editor-insert.js', 'f9-insert.js', 'hit-insert.js', 'editor-input.js', 'editor-actions.js', 'onboarding-tour.js', 'update-center.js', 'assets-core.js', 'asset-capture.js', 'assets-panel.js', 'autoreplace.js', 'filter-query.js', 'full-filter.js', 'run-lines.js',
+  const scripts = ['async-core.js', 'store-core.js', 'tag-core.js', 'tag-write-plan.js', 'row-core.js', 'editor-dom-core.js', 'persistence-core.js', 'cache-core.js', 'error-core.js', 'clipboard-core.js', 'hits-core.js', 'hits-view.js', 'filter-view.js', 'qa-view.js', 'qa-focus.js', 'term-editor.js', 'term-highlight.js', 'similar-view.js', 'settings-view.js', 'settings-word-limits.js', 'font-settings.js', 'window-background.js', 'jump-dialog.js', 'settings-actions.js', 'tag-projection.js', 'similar-overlay.js', 'overlay-bindings.js', 'home-view.js', 'concordance-view.js', 'punctuation-core.js', 'punctuation-view.js', 'task-picker.js', 'target-caret.js', 'target-edit.js', 'autosave-manager.js', 'document-switch.js', 'workspace-splitter.js', 'status-authority.js', 'engine-events.js', 'ui-config.js', 'workspace-preferences.js', 'filter-native.js', 'hit-menu.js', 'filter-run.js', 'hits-manager.js', 'row-switch-orchestrator.js', 'segment-detail.js', 'confirm-coordinator.js', 'status-sync.js', 'page-meta.js', 'virtual-block.js', 'confirm-dialog.js', 'editor-insert.js', 'f9-insert.js', 'hit-insert.js', 'editor-input.js', 'editor-actions.js', 'onboarding-tour.js', 'update-center.js', 'assets-core.js', 'asset-capture.js', 'assets-panel.js', 'autoreplace.js', 'filter-query.js', 'full-filter.js', 'run-lines.js',
     'tag-profile.js', 'similar-patterns.js', 'similar.js', 'app.js']
     .map((name) => fs.readFileSync(path.join(WORKSPACE, name), 'utf8')).join('\n;\n');
   // 在 app.js 的同一作用域里注入 host stub 与运行时用例。

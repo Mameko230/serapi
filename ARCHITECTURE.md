@@ -73,7 +73,7 @@ ADR 状态：`proposed` / `accepted` / `deprecated` / `superseded`，必须有 o
 
 ```text
 bridge/bridge.js                 650
-electron/workspace/app.js        14500
+electron/workspace/app.js        7996
 electron/tests/workspace-contract.js 1200
 ```
 

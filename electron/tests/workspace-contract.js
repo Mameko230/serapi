@@ -26,7 +26,8 @@ const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
 const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
-const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const tagRulesEditor = fs.readFileSync(path.join(root, 'workspace', 'tag-rules-editor.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const targetCaret = fs.readFileSync(path.join(root, 'workspace', 'target-caret.js'), 'utf8'); const targetEdit = fs.readFileSync(path.join(root, 'workspace', 'target-edit.js'), 'utf8'); const documentSwitch = fs.readFileSync(path.join(root, 'workspace', 'document-switch.js'), 'utf8'); const workspaceSplitter = fs.readFileSync(path.join(root, 'workspace', 'workspace-splitter.js'), 'utf8'); const engineEvents = fs.readFileSync(path.join(root, 'workspace', 'engine-events.js'), 'utf8'); const uiConfigJs = fs.readFileSync(path.join(root, 'workspace', 'ui-config.js'), 'utf8'); const workspacePrefs = fs.readFileSync(path.join(root, 'workspace', 'workspace-preferences.js'), 'utf8'); const filterNative = fs.readFileSync(path.join(root, 'workspace', 'filter-native.js'), 'utf8'); const hitMenu = fs.readFileSync(path.join(root, 'workspace', 'hit-menu.js'), 'utf8'); const filterRun = fs.readFileSync(path.join(root, 'workspace', 'filter-run.js'), 'utf8'); const segmentDetail = fs.readFileSync(path.join(root, 'workspace', 'segment-detail.js'), 'utf8'); const statusSync = fs.readFileSync(path.join(root, 'workspace', 'status-sync.js'), 'utf8'); const pageMeta = fs.readFileSync(path.join(root, 'workspace', 'page-meta.js'), 'utf8'); const virtualBlock = fs.readFileSync(path.join(root, 'workspace', 'virtual-block.js'), 'utf8');
+const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const targetCaret = fs.readFileSync(path.join(root, 'workspace', 'target-caret.js'), 'utf8'); const targetEdit = fs.readFileSync(path.join(root, 'workspace', 'target-edit.js'), 'utf8'); const autosaveManager = fs.readFileSync(path.join(root, 'workspace', 'autosave-manager.js'), 'utf8'); const documentSwitch = fs.readFileSync(path.join(root, 'workspace', 'document-switch.js'), 'utf8'); const workspaceSplitter = fs.readFileSync(path.join(root, 'workspace', 'workspace-splitter.js'), 'utf8'); const engineEvents = fs.readFileSync(path.join(root, 'workspace', 'engine-events.js'), 'utf8'); const uiConfigJs = fs.readFileSync(path.join(root, 'workspace', 'ui-config.js'), 'utf8'); const workspacePrefs = fs.readFileSync(path.join(root, 'workspace', 'workspace-preferences.js'), 'utf8'); const filterNative = fs.readFileSync(path.join(root, 'workspace', 'filter-native.js'), 'utf8'); const hitMenu = fs.readFileSync(path.join(root, 'workspace', 'hit-menu.js'), 'utf8'); const filterRun = fs.readFileSync(path.join(root, 'workspace', 'filter-run.js'), 'utf8'); const rowSwitchOrchestrator = fs.readFileSync(path.join(root, 'workspace', 'row-switch-orchestrator.js'), 'utf8'); const segmentDetail = fs.readFileSync(path.join(root, 'workspace', 'segment-detail.js'), 'utf8'); const statusAuthority = fs.readFileSync(path.join(root, 'workspace', 'status-authority.js'), 'utf8'); const confirmCoordinator = fs.readFileSync(path.join(root, 'workspace', 'confirm-coordinator.js'), 'utf8'); const statusSync = fs.readFileSync(path.join(root, 'workspace', 'status-sync.js'), 'utf8'); const pageMeta = fs.readFileSync(path.join(root, 'workspace', 'page-meta.js'), 'utf8'); const virtualBlock = fs.readFileSync(path.join(root, 'workspace', 'virtual-block.js'), 'utf8');
+const hitsManager = fs.readFileSync(path.join(root, 'workspace', 'hits-manager.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -63,8 +64,8 @@ assert.ok(app.includes('document.querySelectorAll("#codePane .tag-pill")'),
   'source pill selection gets the same covered style');
 assert.ok(editorInput.includes('if (event && event.isComposing) return;'),
   'target input normalization is deferred until IME composition ends');
-assert.ok(f9Insert.includes('const sourceTags = []')
-  && f9Insert.includes('if (!missing)') && f9Insert.includes('isNewlineTag(tokenName, tokenDisplay)')
+assert.ok(f9Insert.includes('sourceOccurrences(sourceTokensFromRuns(seg)')
+  && f9Insert.includes('selectNext(sourceTags, targetTags') && f9Insert.includes('deps.isNewline(name, display, token)')
   && f9Insert.includes('range.insertNode(wrapper)'),
   'F9 restores one missing tag, skips real newlines, and inserts inside the target line');
 assert.ok(app.includes('lines[Math.min(Math.max(0, state.currentLine), lines.length - 1)]')
@@ -108,6 +109,10 @@ assert.ok(app.includes('function selectedTokensFromRoot')
   && app.includes('function mapFragmentTokensToSource')
   && app.includes('function insertTokenFragmentAtTarget')
   && hitInsert.includes('insertTokenFragmentAtTarget(mappedFragment.tokens)')
+  && hitsView.includes('data-hit-side="tgt" data-token-root="hit-tgt"')
+  && editorInsert.includes('const beforeRuns = tokensToRuns(beforeTokens);')
+  && editorInsert.includes('const afterRuns = tokensToRuns(afterTokens);')
+  && editorInsert.includes('lineRuns.splice(lineIndex, 1, beforeRuns[0] || [], afterRuns[0] || []);')
   && concordanceView.includes('insertTokenFragmentAtTarget(mapped.tokens)')
   && concordanceView.includes('data-conc-side="tgt"')
   && concordanceView.includes('data-token-index='),
@@ -130,8 +135,15 @@ assert.ok(app.includes('f3-mapped') && css.includes('.tag-pill.f3-tag.f3-mapped'
   'mapped style tags collapse and literal newline tags are recognized');
 assert.ok(app.includes('function hydrateTargetTagTokens')
   && app.includes('hydrateTargetTagTokens(buildTargetTokensFromDom(), seg)')
-  && app.includes('Older broken writes can leave a bare .rxt'),
-  'writeback hydrates flat/bare DOM tag tokens from the current source tags');
+  && app.includes('return tagWritePlan.write(tokens, sourceTokensFromRuns(seg));')
+  && app.includes('SerapiTagCore.verifySymbols(tokens, returnedSymbols, {')
+  && app.includes('allowMissingNativeIds: write.value.direct === true'),
+  'workspace binds native source occurrences once and strictly verifies readback');
+assert.ok(app.includes('function mapHitTokensToSource')
+  && app.includes('window.SerapiTagCore.sourceOccurrences(sourceTokensFromRuns(seg), isProjectNewlineToken)')
+  && app.includes('out.push(sourceTag);')
+  && !app.includes('out.push({ t: "tag", label: hitTokenLabel(token), name, token: sourceTag });'),
+  'TM whole and fragment insertion preserve one flat canonical token stream');
 assert.ok(app.includes('function missingTagAttrs')
   && app.includes('function writeFailureText')
   && app.includes('Tag 缺少可写回的元数据')
@@ -156,6 +168,8 @@ assert.ok(jumpDialog.includes('setDocumentRowTotal(Math.max(Number(getDocumentRo
   const scope = {
     state: { currentLine: 0 },
     runsFor: (seg, side) => side === 'src' ? seg.srcRuns : seg.tgtRuns,
+    sourceTokensFromRuns: () => [],
+    tagWritePlan: { locateSourceRuns: (lines) => lines },
     f3PairInfoFromRuns: () => ({ get: () => null }),
     renderRuns: () => '',
   };
@@ -180,8 +194,17 @@ assert.ok(jumpDialog.includes('setDocumentRowTotal(Math.max(Number(getDocumentRo
   vm.runInNewContext(app.slice(start, end), scope);
   assert.ok(scope.missingTagAttrs([{ t: 'text', v: 'ok' }, { t: 'tag', name: 'mq:rxt' }]),
     'missing tag attrs are detected before write');
-  assert.strictEqual(scope.missingTagAttrs([{ t: 'tag', attrs: { name: 'mq:rxt' } }]), null,
-    'writable tag attrs pass preflight');
+  assert.strictEqual(scope.missingTagAttrs([{ t: 'tag', attrs: { name: 'mq:rxt' },
+    nativeRef: { sourceIndex: 0, symbol: { type: 2, name: 'mq:rxt', output: '1' } } }]), null,
+    'a tag with complete nativeRef passes preflight');
+  assert.strictEqual(scope.missingTagAttrs([{ t: 'tag', attrs: { name: 'mq:rxt' },
+    nativeRef: { sourceIndex: 0, symbol: { type: 2, name: 'mq:rxt' } } }]), null,
+    'a Tag bound to a source occurrence passes preflight even before output/NumID load');
+  assert.ok(scope.missingTagAttrs([{ t: 'tag', attrs: { name: 'mq:rxt' },
+    nativeRef: { sourceIndex: 0 } }]),
+    'a nativeRef without symbol cannot form a server Tag structure');
+  assert.ok(scope.missingTagAttrs([{ t: 'tag', attrs: { name: 'mq:rxt' },
+    nativeError: 'ambiguous occurrence' }]), 'ambiguous native occurrence is rejected before write');
   assert.match(scope.writeFailureText({ err: 'tag 缺少 attrs，无法重建' }),
     /缺少可写回的元数据/);
   assert.match(scope.writeFailureText({ err: 'HTTP 500' }), /HTTP 500/);
@@ -201,7 +224,7 @@ assert.ok(app.includes('function segTagsHtml('), 'segment list tag values wired'
 assert.ok(app.includes('class="seg-draft"') && app.includes('筛选使用 memoQ 已保存内容') && css.includes('.seg-draft'),
   'dirty rows show a draft badge and explain the server-side filter source');
 assert.ok(app.includes('function buildTargetTokensFromDom('), 'tag-preserving write path wired');
-assert.ok(app.includes('pendingRowStatus'), 'confirm status guard present');
+assert.ok(app.includes('statusAuthority') && statusAuthority.includes('canProject'), 'confirm status guard present');
 assert.ok(app.includes('function armConfirmWatchdog'), 'native autosave confirm watchdog armed');
 assert.ok(similarView.includes('window.SerapiPatterns'), 'high precision sentence patterns wired');
 assert.ok(allow.methods.includes('scanRows'), 'full-document scan API is allowlisted');
@@ -256,9 +279,11 @@ assert.ok(css.includes('backdrop-filter: none !important')
   'persistent glass surfaces avoid live backdrop filters at low opacity');
 assert.ok(html.indexOf('class="rail-section hits-section"') < html.indexOf('class="rail-section context-rail"'),
   'memory hits stay above the rail context card');
-assert.ok(app.includes('function runConfirmWatchdog'), 'native autosave confirm watchdog re-confirms');
-assert.ok(app.includes('normalizeConfirmText'), 'watchdog compares plain target before re-confirm');
-assert.ok(app.includes('confirmWatchdogs'), 'confirm watchdog state exists');
+assert.ok(confirmCoordinator.includes('async function run(state)')
+  && !confirmCoordinator.includes('invokeEngineApi("confirmSegment"'),
+  'confirm watchdog verifies read-only and never issues a second confirm');
+assert.ok(confirmCoordinator.includes('normalizeConfirmText'), 'watchdog compares plain target before reporting a conflict');
+assert.ok(confirmCoordinator.includes('const watchdogs = new Map()'), 'confirm coordinator owns watchdog state');
 assert.ok(app.includes('row-action-result'), 'native row status events handled');
 assert.ok(app.includes('function lookupCurrentWord('), 'Ctrl+D lookup wired');
 assert.ok(html.includes('id="concordanceOverlay"'), 'concordance overlay markup present');
@@ -288,7 +313,10 @@ assert.ok(termHighlight.includes('termsForSide')
 assert.ok(app.includes('tmDiffHtml'), 'TM detail shows source diff');
 assert.ok(hitMenu.includes('termDeleteReq'), 'term delete API is wired');
 assert.ok(app.includes('appConfirm'), 'destructive actions use in-app confirmation');
-assert.ok(app.includes('hitsGate') && app.includes('hitsGate.isCurrent'), 'stale hit responses are ignored');
+assert.ok(app.includes('hitsManager') && app.includes('hitsManager.isCurrent(request)')
+  && app.includes('hitsManager.matches(request, polled.value)')
+  && hitsManager.includes('function matches') && html.includes('hits-manager.js'),
+  'row-correlated hit responses and stale request cleanup are guarded');
 assert.ok(app.includes('moveTargetCaret'), 'arrow keys only navigate editor lines');
 assert.ok(app.includes('data-setting') || fs.readFileSync(path.join(root, 'workspace', 'index.html'), 'utf8').includes('data-setting'), 'more menu items point at settings rows');
 assert.ok(allow.methods.includes('activateRow'), 'hits activate the memoQ row first');
@@ -403,6 +431,12 @@ assert.ok(html.includes('filter-query.js') && html.includes('filterConditionList
 assert.ok(html.includes('jumpPopover') && html.includes('jumpInput') && html.includes('jumpBtn'), 'Ctrl+G uses an in-app jump popover and visible entry');
 assert.ok(jumpDialog.includes('jumpToRows') && allowJson.includes('jumpToRows'), 'long-document jump uses the atomic jumpToRows API');
 assert.ok(segmentDetail.includes('Number(candidate.no) !== Number(seg.no)'), 'detail reads cannot overwrite the selected row identity');
+assert.ok(rowSwitchOrchestrator.includes('function beginRequest') && rowSwitchOrchestrator.includes('function invalidate')
+  && html.includes('row-switch-orchestrator.js') && app.includes('rowSwitch.begin(segments[idx])'),
+'row selection and request lifecycle has a dedicated owner');
+assert.ok(segmentDetail.includes('deps.rowSwitch.isCurrent(selection, detailRequest)')
+  && segmentDetail.includes('cacheCandidate') && !segmentDetail.includes('deps.detailGate'),
+'stale detail responses cannot complete rows or poison the detail cache');
 assert.ok(app.includes('documentRowTotal = Number(listed.value.total)'), 'workspace tracks the real document row total');
 assert.ok(!app.includes('if (info && info.engineVisible) await refreshWorkspaceFromEngine()'), 'hidden Engine still polls for real rows');
 assert.ok(html.includes('data-settings-section') && html.includes('settingsLineLimit') && html.includes('settingsCompareMode'), 'settings uses grouped sections and word-limit controls');
@@ -430,14 +464,17 @@ assert.ok(termEditor.includes('首次使用 Ctrl+Q') && termEditor.includes('if 
 assert.ok(app.includes('function adjacentVisibleSegment') && app.includes('moveTargetCaret(delta, caretX)'),
   'single-visual-line target arrows fall through to the adjacent segment');
 assert.ok(termEditor.includes('term-quick-result') && termEditor.includes('afterTermMutation();')
-  && app.includes('refreshWorkspaceFromEngine();'),
-  'Ctrl+Q add invalidates and refreshes the current TM/TB column');
+  && !termEditor.includes('refreshWorkspaceFromEngine')
+  && hitsManager.includes('function afterTermMutation'),
+  'term add/edit/quick-add/delete invalidate locally without rebuilding the workspace');
 assert.ok(app.includes('afterTermMutation.timer') && termEditor.includes('termBaseDisplayName(fallback)')
   && !termEditor.includes('(fallback && fallback.meta)') && css.includes('font: 8px/1.35 var(--font-ui)'),
-  'term edit shows the TB name and mutation refresh survives workspace snapshot replacement');
-assert.ok(allow.methods.includes('invalidateHits') && app.includes('hitsBridgeDirty')
-  && app.includes('promiseWithTimeout(host.invokeEngineApi("invalidateHits", [])'),
-  'term mutations clear the bridge raw-hit cache before any row can be reused');
+  'term edit shows the TB name and keeps a single local mutation timer');
+assert.ok(allow.methods.includes('invalidateHits')
+  && app.includes('if (invalidate || force || !background)')
+  && app.includes('{ background: false, force: true, invalidate: true }')
+  && hitsManager.includes('deps.cache.delete') && hitsManager.includes('deps.refreshTimers.delete'),
+  'term mutations invalidate only the current frontend row and its Engine raw hits before reload');
 assert.ok(app.includes('function jumpSelectTarget') && app.includes('jumpSelectTarget(target)'),
   'jump uses one selection path and does not rely on stale virtual-row state');
 assert.ok(filterRun.includes('revealSegmentInList(current.no, "center")'),
@@ -706,7 +743,7 @@ assert.ok(app.includes('function refreshHitsAfterAction') && app.includes('funct
   && app.includes('hitsEpoch') && app.includes('force: true'),
   'writing, term mutations and switching invalidate/reload TM/TB with stale-while-revalidate');
 assert.ok(app.includes('options.background') || app.includes('{ background: true }'), 'background revalidation does not blank the visible TM/TB pane');
-assert.ok(app.includes('draftTimers.delete(seg.key)'), 'draft timers are cleaned up after saving');
+assert.ok(autosaveManager.includes('timers.delete(key)') && app.includes('saveDraftNow(previous)'), 'draft timers are cleaned up by the autosave owner before row switching');
 assert.ok(segmentDetail.includes('TM/TB and the preview') && segmentDetail.includes('loadContextForSegment(seg, index)'),
   'refocusing a cached segment still refreshes TM/TB and the preview table');
 assert.ok(hitsView.includes('function diffPlainText') && hitsView.includes('hitRateValue(hit) >= 100'), '>=100% TM hits suppress the source diff and ignore tag placeholders');
@@ -729,8 +766,10 @@ assert.ok(app.includes('function semanticRuleFor'), 'workspace applies project t
 assert.ok(app.includes('refreshTagProfile'), 'workspace loads the project tag profile');
 assert.ok(css.includes('.tag-pill.tag-sprite') && css.includes('.tag-pill.tag-item'), 'sprite/item tag classes exist');
 assert.ok(tagProfile.includes('builtin:variable:rxt'), 'tag profile ships conservative built-in rules');
-assert.ok(tagRulesEditor.includes('function suggestTagRuleClose'), 'tag rule editor suggests matching close tags');
-assert.ok(tagRulesEditor.includes('function tagRuleLooksClose'), 'tag close detection understands token kinds');
+assert.ok(tagProfile.includes('mergeLegacyRules') && tagProfile.includes('legacyCustomCount'),
+  'legacy global rules migrate only by explicit project import');
+assert.ok(html.includes('tagProfileImportLegacy') && html.includes('tag-write-plan.js'),
+  'project migration and the single write plan are wired');
 assert.ok(app.includes('function exportAssets'), 'personal assets can be exported');
 assert.ok(app.includes('function importAssetsFromFile'), 'personal assets can be imported');
 assert.ok(html.includes('assetsExport') && html.includes('assetsImportFile'), 'asset import/export controls present');
@@ -898,8 +937,9 @@ assert.ok(sidecar.includes('"modifiedBy"') && sidecar.includes('"modifiedTime"')
   && sidecar.includes('"creator"') && sidecar.includes('"created"')
   && app.includes('detailHistoryHtml') && app.includes('detail-created')
   && app.includes('invalidate || force || !background')
-  && editorInput.includes('scheduleHitsRefresh(seg, "edit", 700)'),
-  'TB/TM detail history is normalized and hit cache is revalidated on edit/selection');
+  && !editorInput.includes('scheduleHitsRefresh')
+  && app.includes('scheduleHitsRefresh(seg, "switch", 150)'),
+  'TB/TM detail history is normalized; target edits stay local while selection revalidates hits');
 assert.ok(html.includes('id="switchDocBtn"') && html.includes('id="switchDocOverlay"')
   && app.includes('function performSwitchDocument') && documentSwitch.includes('SWITCH_DOC_CHOICE_KEY')
   && homeView.includes('homeConfig = config || {}')
@@ -959,20 +999,21 @@ assert.ok(taskPicker.includes('hideEngine')
 assert.ok(app.includes('!docChanged && activeEditing')
   && app.includes('!docChanged && liveActive'),
   'a document change is allowed to refresh even when the previous row was dirty');
-assert.ok(app.includes('Persist the') && app.includes('draftTimers.get(activeEditing.key)'),
-  'document switch flushes the old draft before replacing the workspace');
+assert.ok(app.includes('Persist the') && app.includes('saveDraftNow(activeEditing)')
+  && documentSwitch.includes('deps.saveDraftNow(seg)'),
+  'document switch flushes snapshots through the autosave owner before replacing the workspace');
 
 assert.ok(app.includes('bare root <div>') && app.includes('Number(row.dataset.line) <= 0')
   && css.includes('font-size: var(--editor-fs, 16px)'),
   'empty-line Backspace preserves target line typography and F9 writes reuse canonical source symbols');
 assert.ok(app.includes('function repairTargetTagIdentities')
   && app.includes('repairTargetTagIdentities(seg)')
-  && app.includes('toLines(seg.tgtRuns)'),
-  'target tags written as bare .rxt are repaired from source identity on render');
+  && app.includes('SerapiTagCore.bindSourceTags('),
+  'target tag display repair uses the same unique source occurrence binding');
 assert.ok(app.includes('data-tag-id=') && app.includes('domTagToken(')
   && !app.includes('data-token="${esc(token)}"'),
   'editor Tag pills expose a registry id instead of serialized raw JSON');
-assert.ok(app.includes('symbolTagKeys') && app.includes('写回后的 Tag 与服务端返回不一致')
+assert.ok(app.includes('SerapiTagCore.verifySymbols(tokens, returnedSymbols, {') && app.includes('写回后的 Tag 校验失败')
   && editorInput.includes('normalizeTargetEditorDom')
   && editorInput.includes('seg.tgtRuns = canonicalizeTagTokens(buildTargetTokensFromDom())'),
   'write verifies returned Tag symbols; browser input goes through one structural boundary');

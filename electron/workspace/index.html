@@ -361,52 +361,6 @@
     </div>
   </div>
 </div>
-<div class="overlay" id="tagRulesOverlay" hidden>
-  <div class="overlay-card tag-rules-card" role="dialog" aria-modal="true" aria-label="Tag 规则">
-    <div class="overlay-head">
-      <div><div class="eyebrow">Tag 规则</div><h2>显示、占位与样式</h2></div>
-      <button class="text-btn" id="tagRulesClose">关闭</button>
-    </div>
-    <div class="tag-rules-body">
-      <div class="tag-rules-note">选择规则类型后添加；支持 <code>*</code> 通配。下方高级编辑可批量维护。</div>
-      <div class="tag-rule-builder" id="tagRuleBuilder">
-        <select id="ruleSuggest" title="从当前段选择 Tag"><option value="">当前段 Tag…</option></select>
-        <select id="ruleKind" aria-label="规则类型">
-          <option value="newlineTags">换行</option>
-          <option value="placeholderTags">占位符</option>
-          <option value="hiddenTags">隐藏</option>
-          <option value="colorTags">标色</option>
-          <option value="boldTags">加粗</option>
-          <option value="italicTags">斜体</option>
-          <option value="underlineTags">下划线</option>
-        </select>
-        <input id="rulePattern" type="text" placeholder="Tag 模式，如 mq:rxt 或 ${*}" autocomplete="off">
-        <input id="ruleClose" type="text" placeholder="关闭模式（可选）" autocomplete="off">
-        <input id="ruleColor" type="color" value="#e11d48" title="标色">
-        <label class="rule-wild"><input id="ruleWildcard" type="checkbox">自动加 *</label>
-        <button class="primary-btn" id="ruleAdd">添加规则</button>
-      </div>
-      <div class="tag-rule-list" id="tagRuleList"></div>
-      <details class="tag-rules-advanced">
-        <summary>高级：批量编辑</summary>
-      <div class="tag-rules-grid">
-        <label>换行<textarea id="ruleNewline" rows="2"></textarea></label>
-        <label>占位符<textarea id="rulePlaceholder" rows="2"></textarea></label>
-        <label>隐藏<textarea id="ruleHidden" rows="2"></textarea></label>
-        <label>标色<textarea id="ruleColor" rows="4"></textarea></label>
-        <label>加粗<textarea id="ruleBold" rows="3"></textarea></label>
-        <label>斜体<textarea id="ruleItalic" rows="3"></textarea></label>
-        <label>下划线<textarea id="ruleUnderline" rows="3"></textarea></label>
-      </div>
-      </details>
-    </div>
-    <div class="tag-rules-foot">
-      <button class="ghost-btn" id="tagRulesReset">恢复默认</button>
-      <span class="spacer"></span>
-      <button class="primary-btn" id="tagRulesSave">保存规则</button>
-    </div>
-  </div>
-</div>
 <div class="overlay" id="updateOverlay" hidden>
   <div class="overlay-card update-card" role="dialog" aria-modal="true" aria-labelledby="updateTitle">
     <div class="overlay-head">
@@ -435,9 +389,10 @@
     <div class="tag-profile-project" id="tagProfileProject"></div>
     <div class="tag-profile-toolbar">
       <button class="primary-btn" id="tagProfileNew">新增规则</button>
+      <button class="ghost-btn" id="tagProfileImportLegacy">导入旧全局规则</button>
       <button class="ghost-btn" id="tagProfileReset">恢复默认</button>
       <span class="spacer"></span>
-      <span class="tag-profile-status" id="tagProfileStatus"></span>
+      <span class="tag-profile-status" id="tagProfileStatus" role="status" aria-live="polite"></span>
     </div>
     <div class="tag-profile-list" id="tagProfileList"></div>
     <div class="tag-profile-editor" id="tagProfileEditor" hidden>
@@ -446,12 +401,14 @@
           <option value="newline">换行</option><option value="color">颜色</option>
           <option value="sprite">Sprite</option><option value="item">道具</option>
           <option value="variable">变量</option><option value="placeholder">占位符</option>
-          <option value="style">样式</option><option value="hidden">隐藏</option>
+          <option value="style">样式</option><option value="bold">加粗</option>
+          <option value="italic">斜体</option><option value="underline">下划线</option><option value="hidden">隐藏</option>
         </select></label>
         <label>Tag 模式<input id="tagProfilePattern" type="text" placeholder="mq:rxt 或 item_*" autocomplete="off"></label>
         <label>显示名称<input id="tagProfileLabel" type="text" placeholder="道具 / 占位变量" autocomplete="off"></label>
         <label>图标<input id="tagProfileIcon" type="text" placeholder="图标路径（可选）" autocomplete="off"></label>
         <label>颜色<input id="tagProfileColor" type="color" value="#e11d48"></label>
+        <label>关闭模式<input id="tagProfileClosePattern" type="text" placeholder="成对样式的关闭 Tag（可选）" autocomplete="off"></label>
         <label class="settings-check"><input id="tagProfileCountForLimit" type="checkbox">计入字数限制</label>
         <label class="settings-check"><input id="tagProfileQaExempt" type="checkbox">无明确信息时跳过 QA</label>
         <label>占位最多字数<input id="tagProfileMaxChars" type="number" min="0" step="1"></label>
@@ -845,6 +802,7 @@
 <script src="async-core.js"></script>
 <script src="store-core.js"></script>
 <script src="tag-core.js"></script>
+<script src="tag-write-plan.js"></script>
 <script src="row-core.js"></script>
 <script src="editor-dom-core.js"></script>
 <script src="persistence-core.js"></script>
@@ -865,7 +823,7 @@
 <script src="window-background.js"></script>
 <script src="jump-dialog.js"></script>
 <script src="settings-actions.js"></script>
-<script src="tag-rules-editor.js"></script>
+<script src="tag-projection.js"></script>
 <script src="similar-overlay.js"></script>
 <script src="overlay-bindings.js"></script>
 <script src="home-view.js"></script>
@@ -875,15 +833,20 @@
 <script src="task-picker.js"></script>
 <script src="target-caret.js"></script>
 <script src="target-edit.js"></script>
+<script src="autosave-manager.js"></script>
 <script src="document-switch.js"></script>
 <script src="workspace-splitter.js"></script>
+<script src="status-authority.js"></script>
 <script src="engine-events.js"></script>
 <script src="ui-config.js"></script>
 <script src="workspace-preferences.js"></script>
 <script src="filter-native.js"></script>
 <script src="hit-menu.js"></script>
 <script src="filter-run.js"></script>
+<script src="hits-manager.js"></script>
+<script src="row-switch-orchestrator.js"></script>
 <script src="segment-detail.js"></script>
+<script src="confirm-coordinator.js"></script>
 <script src="status-sync.js"></script>
 <script src="page-meta.js"></script>
 <script src="virtual-block.js"></script>

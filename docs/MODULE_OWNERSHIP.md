@@ -2,7 +2,7 @@
 
 > 模块契约和变更协议见 `docs/MODULE_GOVERNANCE.md`。  
 > 机器可读版本：`docs/module-owners.json`；CODEOWNERS 只做 GitHub review 路由，不替代本表。  
-> 先登记高风险模块；新模块或公开面/状态所有权变化时同步更新，不做 64 个模块的一次性回填。
+> 先登记高风险模块；新模块或公开面/状态所有权变化时同步更新，不做 69 个模块的一次性回填。
 
 ## 1. Owner 角色
 
@@ -13,8 +13,15 @@ workspace-filter   过滤条件、原生过滤、全文过滤运行
 workspace-hits     TM/TB 命中身份、顺序、渲染、预取
 workspace-detail   段详情/上下文读取与缓存
 workspace-status   行状态投影、刷新、页面元数据
+workspace-status-authority 状态来源分类、pending 生命周期与投影闸门
+workspace-row-switch 切行选择会话、请求代际与失效
+workspace-hits-manager TM/TB 行关联、请求 token、当前行术语局部失效与刷新
+workspace-term-editor 术语编辑请求与新增/编辑/快速新增/删除结果处理
+workspace-document 文档打开/切换、fallback rows 与草稿选择
 workspace-tag      canonical Tag 身份与 token 转换
-workspace-editor   target 光标、行编辑、插入
+workspace-editor   target 输入、本地编辑反馈、光标、行编辑、插入
+workspace-autosave 草稿快照、逐行防抖计时器、立即保存与取消
+workspace-confirm  确认 watchdog 生命周期与只读验证
 workspace-update   更新检查、弹层、下载进度
 bridge             bridge registry 与页面读/写契约
 ```
@@ -27,10 +34,17 @@ bridge             bridge registry 与页面读/写契约
 |---|---|---|---|---|---|---|---|
 | filter | workspace-filter | `filter-run.js`, `filter-native.js`, `filter-query.js` | 过滤条件、原生状态过滤、全文过滤运行/缓存 | `create(deps)` | `test_filter_run.js`, `test_filter_native.js`, `test_filter_query.js` | E104/E105 | 否 |
 | hits | workspace-hits | `hits-core.js`, `hits-view.js` | 命中身份/排序、渲染、预取时序 | `create(deps)` | `test_hits_core.js`, `test_hits_view.js`, `test_hits.js` | E101 | 否 |
-| segment-detail | workspace-detail | `segment-detail.js` | 段详情/上下文缓存、请求代际 | `create(deps)` | `test_segment_detail.js` | E92/E94 | 否 |
+| segment-detail | workspace-detail | `segment-detail.js` | 段详情/上下文缓存、当前响应投影与同语义源身份保护 | `create(deps)`, `mergeSourceSnapshot(...)` | `test_segment_detail.js`, `test_row_switch_orchestrator.js` | E92/E94/E274 | 是 |
 | status | workspace-status | `status-sync.js`, `page-meta.js` | 行状态投影/刷新、页面元数据 | `create(deps)` | `test_status_filter.js`, `test_row_status.js` | E104 | 是 |
-| tag | workspace-tag | `tag-core.js` | canonical Tag 身份、token 转换 | canonical helpers | `test_tag_core.js`, `test_tag_identity.js` | E218/E223 | 是 |
-| target-editor | workspace-editor | `target-edit.js`, `target-caret.js`, `editor-insert.js` | target 光标/行编辑/token 插入 | `create(deps)` | `test_target_edit.js`, `test_target_caret.js`, `test_editor_insert.js` | E224/E225 | 是 |
+| status-authority | workspace-status-authority | `status-authority.js` | 状态来源分类、pending 生命周期、投影闸门 | `create(deps): begin/get/clear/clearAll/canProject/classify/pendingDelay` | `test_status_authority.js`, `test_filter_runtime.js` | E266 | 是 |
+| row-switch-orchestrator | workspace-row-switch | `row-switch-orchestrator.js` | 切行选择会话、请求代际与文档失效 | `create(): begin/capture/beginRequest/isCurrent/invalidate` | `test_row_switch_orchestrator.js`, `test_segment_detail.js` | E267 | 是 |
+| hits-manager | workspace-hits-manager | `hits-manager.js` | TM/TB 行关联、请求 token、当前行术语局部失效与刷新 | `create(): begin/isCurrent/matches/invalidate/afterTermMutation(deps)` | `test_hits_manager.js`, `test_filter_runtime.js` | E268/E271 | 是 |
+| term-editor | workspace-term-editor | `term-editor.js` | 术语编辑请求及 add/edit/quick-add/delete 结果处理 | `create(deps)` | `test_term_editor.js` | E271 | 是 |
+| document-switch | workspace-document | `document-switch.js` | 文档打开/切换、fallback rows 与未保存草稿选择 | `create(deps)` | `test_document_switch.js` | E269 | 是 |
+| tag | workspace-tag | `tag-core.js`, `tag-write-plan.js`, `tag-profile.js`, `tag-projection.js` | canonical Tag 身份、项目规则、有序原生写回计划与局部视觉投影 | canonical helpers / write plan / project profile / projection | `test_tag_core.js`, `test_tag_write_plan.js`, `test_tag_identity.js`, `test_tag_profile.js`, `test_tag_projection.js` | E218/E223/E274 | 是 |
+| target-editor | workspace-editor | `target-edit.js`, `target-caret.js`, `editor-insert.js`, `editor-input.js` | target 输入规范化、本地编辑反馈、光标/行编辑/token 插入 | `create(deps)` | `test_target_edit.js`, `test_target_caret.js`, `test_editor_insert.js`, `test_editor_input.js` | E224/E225/E270 | 是 |
+| autosave-manager | workspace-autosave | `autosave-manager.js` | 输入时草稿快照、逐行防抖计时器、立即保存与取消 | `create(deps): saveSoon/saveNow/cancel` | `test_autosave_manager.js` | E264 | 是 |
+| confirm-coordinator | workspace-confirm | `confirm-coordinator.js` | 确认 watchdog timer 生命周期、只读状态/文本验证 | `create(deps): arm/clear/watchdogDecision` | `test_confirm_coordinator.js`, `test_status_watchdog.js` | E250/E265 | 是 |
 | update | workspace-update | `update-center.js` | 更新检查/弹层/下载进度 | `create(deps)` | `test_update_center.js`, `test_update_overlay.js` | E246 | 否 |
 | bridge-read | bridge | `bridge/segment_api.js`, `bridge/row_ops.js` | 挂载 view 读写、rowId 身份守卫 | `readSegment` / `writeSegment` | `electron/tests/bridge-contract.js`, `test_direct_write.js` | E84 | 是 |
 
@@ -46,6 +60,6 @@ bridge             bridge registry 与页面读/写契约
 
 ## 4. 后续扩展
 
-- 下一批优先：`editor-actions`、`filter-view`、`qa-view`、`term-editor`、`assets-core`、`document-switch`。
+- 下一批优先：`editor-actions`、`filter-view`、`qa-view`、`assets-core`。
 - `docs/module-owners.json` 已接入 `tests/test_module_contract.py`，检查 owner/文件/测试/冒烟/依赖和 app.js 组合根预算。
 - 不要求一次性覆盖全部模块；先保证高风险功能不会再回到 `app.js`。

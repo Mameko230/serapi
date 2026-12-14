@@ -6,11 +6,9 @@ const vm = require('vm');
 const context = { window: {}, console, Date, JSON, Array, String, Object, Number, Promise, setTimeout, clearTimeout };
 context.window = context;
 vm.createContext(context);
-vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'status-sync.js'), 'utf8'), context);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'confirm-coordinator.js'), 'utf8'), context);
 const RANK = { untranslated: 0, draft: 0, edited: 1, rejected: 1, confirmed: 2, reviewer1: 3, reviewer2: 4 };
-const api = context.window.SerapiStatusSync.create({
-  window: context,
-  ctx: {},
+const api = context.window.SerapiConfirmCoordinator.create({
   statusRank: (s) => RANK[String(s)] ?? 0,
 });
 assert.strictEqual(api.watchdogDecision({ userEdited: true, status: 'confirmed' }), 'edited');

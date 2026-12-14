@@ -32,12 +32,9 @@ function dirtySegmentsForSwitch() {
 function saveDraftsForSwitch() {
   const current = getSegments()[getState().current];
   for (const seg of dirtySegmentsForSwitch()) {
-    // Cancel the autosave timer first: it could fire after the next document is
-    // rendered and write that document's DOM into this segment's draft slot.
-    clearTimeout(deps.draftTimers.get(seg.key));
-    deps.draftTimers.delete(seg.key);
-    if (seg === current) deps.saveDraft(seg, deps.draftLinesFromDom(), deps.buildTargetTokensFromDom());
-    else deps.saveDraft(seg, Array.isArray(seg.tgtLines) ? seg.tgtLines : [String(seg.tgt || "")], null);
+    // saveNow cancels the old timer before persisting an explicit snapshot.
+    if (seg === current) deps.saveDraftNow(seg);
+    else deps.saveDraftNow(seg, Array.isArray(seg.tgtLines) ? seg.tgtLines : [String(seg.tgt || "")], null);
   }
 }
 
@@ -81,7 +78,16 @@ async function waitForTaskDocument(documentUrl, seq) {
     try { info = await host.info(); } catch (_) {}
     if (sameEnginePath(info && info.engineUrl, documentUrl)) {
       const listed = await host.invokeEngineApi("listRows", []).catch(() => null);
-      if (listed && listed.ok && listed.value && listed.value.ok) return true;
+      if (listed && listed.ok && listed.value && listed.value.ok
+          && Array.isArray(listed.value.rows) && listed.value.rows.length) {
+        rememberWorkspaceRows(documentUrl, listed.value.rows,
+          Number(listed.value.total) || listed.value.rows.length);
+        return {
+          rows: listed.value.rows,
+          total: Number(listed.value.total) || listed.value.rows.length,
+          docUrl: documentUrl,
+        };
+      }
     }
     await new Promise((resolve) => setTimeout(resolve, 350));
   }
@@ -143,16 +149,17 @@ async function openTaskDocument(index) {
       return;
     }
     const cachedRows = deps.cachedWorkspaceRows(documentUrl);
-    const preloaded = cachedRows
+    let preloaded = cachedRows
       ? { rows: cachedRows.rows, total: cachedRows.total, docUrl: documentUrl }
       : await readEngineRowsForSwitch(documentUrl, seq);
     if (seq !== deps.taskPicker.seq) return;
     if (!preloaded) {
       // Legacy fallback for a bridge that reports ready before listRows is
-      // materialized. This path is slower but preserves the original safety.
-      const fallback = await waitForTaskDocument(documentUrl, seq);
+      // materialized. Reuse its rows instead of issuing another read that can
+      // observe a different document state.
+      preloaded = await waitForTaskDocument(documentUrl, seq);
       if (seq !== deps.taskPicker.seq) return;
-      if (!fallback) {
+      if (!preloaded) {
         deps.clearWorkspaceForUnavailableDocument("memoQ 返回无权查看该文档，或文档已被移除。请重新选择在线任务。");
         if (status) {
           status.textContent = "无法打开：memoQ 返回无权查看或文档已不可用。请选择其他任务。";

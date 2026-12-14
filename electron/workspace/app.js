@@ -38,7 +38,7 @@ let hitDetailSignature = "";
 let hitDetailExpanded = (() => {
   try { return localStorage.getItem(HIT_DETAIL_EXPANDED_KEY) !== "0"; } catch (_) { return true; }
 })();
-const hitsGate = window.SerapiAsyncCore.createGate();
+const hitsManager = window.SerapiHitsManager.create();
 const hitsCache = new Map();
 const hitsRefreshTimers = new Map();
 const HITS_CACHE_LIMIT = 24;
@@ -174,25 +174,14 @@ function defaultTagRules() {
   return JSON.parse(JSON.stringify(TAG_RULE_DEFAULTS));
 }
 
-function loadTagRules() {
+function loadLegacyTagRules() {
   try {
-    const saved = window.SerapiPersistenceCore.normalizeTagRules(
+    return window.SerapiPersistenceCore.normalizeTagRules(
       JSON.parse(localStorage.getItem(TAG_RULES_KEY) || "{}"));
-    const out = defaultTagRules();
-    for (const key of Object.keys(out)) {
-      if (saved && Array.isArray(saved[key])) out[key] = saved[key];
-    }
-    // Old saved rule sets predate the literal-newline tag. Keep the built-in
-    // recognition even when localStorage already has a newlineTags array.
-    if (!out.newlineTags.some((entry) => {
-      const value = typeof entry === "string" ? entry : entry && entry.pattern;
-      return normalizeRuleText(value) === "\\n";
-    })) out.newlineTags.push("\\n");
-    return out;
   } catch (_) { return defaultTagRules(); }
 }
 
-let tagRules = loadTagRules();
+let tagRules = defaultTagRules();
 
 function normalizeRuleText(value) {
   return String(value || "").trim().toLowerCase().replace(/\s+/g, "");
@@ -221,15 +210,16 @@ function findRuleEntry(key, name, display) {
   return null;
 }
 
-function isNewlineTag(name, display) {
-  if (name === "mq:ch" || name === "\\n" || name === "\n"
-      || display === "br" || display === "\\n" || display === "\n") return true;
-  return !!findRuleEntry("newlineTags", name, display);
+function isNewlineTag(name, display, token) {
+  if (token && semanticRuleFor(token)?.kind === "newline") return true;
+  return name === "mq:ch" || name === "\\n" || name === "\n"
+    || (!name && (display === "\\n" || display === "\n"));
 }
 
 const TAG_PROFILE_CATEGORY_LABELS = {
   newline: "换行", color: "颜色", sprite: "Sprite", item: "道具",
   variable: "变量", placeholder: "占位符", style: "样式", hidden: "隐藏",
+  bold: "加粗", italic: "斜体", underline: "下划线",
 };
 let tagProfileEditingId = "";
 let tagProfileEditingBuiltin = false;
@@ -311,6 +301,7 @@ function openTagProfileEditor(rule) {
   set("#tagProfileLabel", rule.label || "");
   set("#tagProfileIcon", rule.icon || "");
   set("#tagProfileColor", rule.color || "#e11d48");
+  set("#tagProfileClosePattern", rule.close || "");
   set("#tagProfileMaxChars", rule.limits && rule.limits.maxChars || "");
   set("#tagProfileMaxLines", rule.limits && rule.limits.maxLines || "");
   check("#tagProfileCountForLimit", rule.countForLimit);
@@ -334,7 +325,7 @@ function readTagProfileForm(existingId) {
     label: val("#tagProfileLabel"),
     icon: val("#tagProfileIcon"),
     color: val("#tagProfileColor"),
-    close: "",
+    close: val("#tagProfileClosePattern"),
     priority: 0,
     enabled: true,
     countForLimit: checked("#tagProfileCountForLimit"),
@@ -393,6 +384,20 @@ async function saveProjectQaSettings() {
   setTagProfileStatus("项目字数限制已保存");
 }
 
+async function importLegacyTagRulesToProject() {
+  if (!tagProfileProjectKey) { setTagProfileStatus("未识别项目，不能导入"); return; }
+  const legacy = loadLegacyTagRules();
+  const count = window.SerapiTagProfile.legacyCustomCount(legacy);
+  if (!count) { setTagProfileStatus("没有可导入的旧自定义规则"); return; }
+  const profile = window.SerapiTagProfile.mergeLegacyRules(currentProjectProfile(), legacy);
+  if (!window.SerapiTagProfile.saveProjectProfile(localStorage, profile)) {
+    setTagProfileStatus("导入失败，项目方案未改变"); return;
+  }
+  await refreshTagProfile(true);
+  renderTagProfileList();
+  setTagProfileStatus(`已导入 ${count} 条规则到本项目`);
+}
+
 async function openTagProfile() {
   const overlay = document.querySelector("#tagProfileOverlay");
   if (!overlay) return;
@@ -400,6 +405,11 @@ async function openTagProfile() {
   if (project) {
     project.textContent = tagProfileProjectKey || "未识别项目：当前只使用默认规则";
     project.title = tagProfileProjectKey || "";
+  }
+  const importButton = document.querySelector("#tagProfileImportLegacy");
+  if (importButton) {
+    importButton.disabled = !tagProfileProjectKey
+      || !window.SerapiTagProfile.legacyCustomCount(loadLegacyTagRules());
   }
   const profile = currentProjectProfile();
   fillProjectQaForm(profile.settings || {});
@@ -426,6 +436,7 @@ function initTagProfileUi() {
     openTagProfileEditor({ id: "", category: "variable", pattern: "", label: "", qaExempt: true, countForLimit: false, limits: {} });
     tagProfileEditingId = "";
   });
+  document.querySelector("#tagProfileImportLegacy")?.addEventListener("click", importLegacyTagRulesToProject);
   document.querySelector("#tagProfileSave")?.addEventListener("click", saveTagProfileRule);
   document.querySelector("#tagProfileCancel")?.addEventListener("click", () => { document.querySelector("#tagProfileEditor").hidden = true; });
   document.querySelector("#tagProfileQaSave")?.addEventListener("click", saveProjectQaSettings);
@@ -456,7 +467,19 @@ function semanticRuleFor(token) {
   if (hit.category === 'color') return { kind: 'color', color: rule.color || '#e11d48', close: rule.close || '' };
   if (hit.category === 'placeholder' || hit.category === 'variable') return { kind: 'placeholder', rule };
   if (hit.category === 'sprite' || hit.category === 'item') return { kind: hit.category, icon: rule.icon || '', label: rule.label || '' };
+  if (['bold', 'italic', 'underline'].includes(hit.category)) return { kind: hit.category, close: rule.close || '' };
   return null;
+}
+
+function isProjectNewlineToken(token) {
+  const semantic = semanticRuleFor(token);
+  return semantic && semantic.kind === 'newline';
+}
+
+function isProjectCustomNewlineToken(token) {
+  if (!window.SerapiTagProfile || !tagProfileResolved) return false;
+  const hit = window.SerapiTagProfile.classifyToken(token || {}, tagProfileResolved);
+  return !!(hit && hit.category === 'newline' && hit.rule && hit.rule.source === 'project');
 }
 
 async function refreshTagProfile(force) {
@@ -466,15 +489,23 @@ async function refreshTagProfile(force) {
     const info = await host.info();
     const key = window.SerapiTagProfile.projectKeyFromUrl((info && info.engineUrl) || '');
     if (!force && key === tagProfileProjectKey && tagProfileResolved) return;
+    const projectChanged = key !== tagProfileProjectKey;
+    const previousStructure = window.SerapiTagProfile.structureSignature(tagProfileResolved || []);
     tagProfileProjectKey = key;
     const profile = window.SerapiTagProfile.loadProjectProfile(localStorage, key);
-    tagProfileProjectKey = key;
     tagProfileSettings = profile.settings || null;
     tagProfileResolved = window.SerapiTagProfile.resolveProfile(profile);
+    tagRules = window.SerapiTagProfile.tagRulesFromProfile(tagProfileResolved);
     if (segments.length) {
-      renderSegmentList();
-      renderContext();
-      renderEditor(segments[state.current]);
+      const structureChanged = previousStructure
+        !== window.SerapiTagProfile.structureSignature(tagProfileResolved);
+      if (projectChanged || structureChanged) {
+        renderSegmentList();
+        renderContext();
+        renderEditor(segments[state.current]);
+      } else {
+        refreshTagRuleProjection();
+      }
       renderHits();
     }
   } catch (_) {}
@@ -689,6 +720,11 @@ function applySnapshot(snapshot) {
   for (const seg of segments) {
     const prev = previousStatus.get(String(seg.key));
     if (!prev) continue;
+    if (seg.status && !statusAuthority.canProject({ key: seg.key, status: seg.status, source: "listRows" })) {
+      const pending = statusAuthority.get(seg.key);
+      if (pending) seg.status = pending.status;
+      continue;
+    }
     if (!statusDowngradeAllowed.has(String(seg.key))
         && freshStatusAvailable !== false
         && statusRank(prev) >= statusRank("confirmed") && statusRank(seg.status) < statusRank(prev)) {
@@ -823,8 +859,8 @@ function mergeVirtualRows(rows) {
     if (!Number.isFinite(no) || no < 1 || no > segments.length) continue;
     const existing = segments[no - 1];
     if (existing && (existing._dirty || existing._userEdited)) continue;
-    const placeholder = makeVirtualPlaceholder(no);
-    segments[no - 1] = Object.assign(placeholder, row, { _virtual: false, _loading: false });
+    const placeholder = makeVirtualPlaceholder(no), merged = window.SerapiSegmentDetail.mergeSourceSnapshot(existing, row, window.SerapiRowCore, window.SerapiTagCore);
+    segments[no - 1] = Object.assign(placeholder, merged, { _virtual: false, _loading: false });
     changed = true;
   }
   return changed;
@@ -876,7 +912,7 @@ function patchSegmentListRow(seg) {
 }
 function scheduleRemoteHitsInvalidation() {
   hitsEpoch += 1;
-  hitsGate.cancel("hits");
+  hitsManager.invalidate();
   hitsCache.clear();
   hitsBridgeDirty = true;
   clearTimeout(remoteHitsInvalidateTimer);
@@ -893,7 +929,7 @@ function scheduleRemoteHitsInvalidation() {
 
 function applyRemoteSegment(remote) {
   if (!remote || workspaceSource !== "engine-listRows") return;
-  const no = Number(remote.no);
+  remote = window.SerapiSegmentDetail.mergeSourceSnapshot(segments[Number(remote.no) - 1], remote, window.SerapiRowCore, window.SerapiTagCore); const no = Number(remote.no);
   if (!Number.isFinite(no) || no < 1) return;
   const target = segments[no - 1];
   if (!target) return;
@@ -1235,7 +1271,6 @@ if (PERF_ON) {
 }
 
 const DRAFT_PREFIX = "serapi:draft:";
-const draftTimers = new Map();
 
 function draftKey(seg) {
   return DRAFT_PREFIX + String(seg.key || seg.no) + ":" + String(seg.src || "").length;
@@ -1254,16 +1289,22 @@ function saveDraft(seg, lines, tokens) {
   if (PERF_ON) perfAdd("draft", performance.now() - __perfT0, { chars: lines.join(" ").length });
 }
 
+const autosaveManager = window.SerapiAutosaveManager.create({
+  delay: 280,
+  setTimeout,
+  clearTimeout,
+  readLines: draftLinesFromDom,
+  readTokens: buildTargetTokensFromDom,
+  saveDraft,
+  getNote: () => document.querySelector("#autosaveNote"),
+});
+
 function saveDraftSoon(seg) {
-  if (!seg) return;
-  const note = document.querySelector("#autosaveNote");
-  if (note) note.textContent = "草稿保存中…";
-  clearTimeout(draftTimers.get(seg.key));
-  draftTimers.set(seg.key, setTimeout(() => {
-    saveDraft(seg, draftLinesFromDom(), buildTargetTokensFromDom());
-    draftTimers.delete(seg.key);
-    if (note) note.textContent = "草稿已保存";
-  }, 280));
+  autosaveManager.saveSoon(seg);
+}
+
+function saveDraftNow(seg, lines, tokens) {
+  autosaveManager.saveNow(seg, lines, tokens);
 }
 
 function restoreDraft(seg) {
@@ -1292,8 +1333,7 @@ function restoreDraft(seg) {
 
 function clearDraft(seg) {
   if (!seg) return;
-  clearTimeout(draftTimers.get(seg.key));
-  draftTimers.delete(seg.key);
+  autosaveManager.cancel(seg);
   try { localStorage.removeItem(draftKey(seg)); } catch (_) {}
 }
 
@@ -1917,7 +1957,7 @@ function tagPillClass(run, rule) {
 }
 
 function tagOutputOf(token) {
-  if (!token || typeof token !== "object") return "";
+  if (!token || typeof token !== "object" || token.nativeError) return "";
   for (const box of [token.attrs, token]) {
     if (!box || typeof box !== "object") continue;
     for (const key of ["output", "id"]) {
@@ -2055,12 +2095,18 @@ function f3PairInfoFromRuns(lines, side) {
 }
 
 const domTagRegistry = new Map();
+const domTagIds = new WeakMap();
 let domTagSeq = 0;
 
 function registerDomTagToken(token) {
+  if (token && typeof token === "object") {
+    const cachedId = domTagIds.get(token);
+    if (cachedId && domTagRegistry.has(cachedId)) return cachedId;
+  }
   const canonical = canonicalTagToken(token || { t: "tag", name: "", display: "" });
   const id = `tg-${++domTagSeq}`;
   domTagRegistry.set(id, canonical);
+  if (token && typeof token === "object") domTagIds.set(token, id);
   // Keep hit-detail renders from growing the registry forever while leaving
   // plenty of headroom for the current editor/hit DOM.
   if (domTagRegistry.size > 20000) {
@@ -2263,17 +2309,7 @@ function buildTargetTokensFromDom() {
 }
 
 function sourceTokensFromRuns(seg) {
-  const tokens = [];
-  const lines = runsFor(seg, "src");
-  lines.forEach((line, i) => {
-    if (i) tokens.push({ t: "newline" });
-    for (const run of line || []) {
-      if (!run) continue;
-      if (run.t === "text") tokens.push({ t: "text", v: String(run.v || "") });
-      else if (run.t === "tag" && run.token) tokens.push(run.token);
-    }
-  });
-  return tokens;
+  return window.SerapiRowCore.rawTokens(seg && seg.srcRuns);
 }
 
 const TagCore = window.SerapiTagCore;
@@ -2286,6 +2322,26 @@ const {
   visualKey: tagVisualKey,
   displayValue: tagDisplayValue,
 } = TagCore;
+
+const tagWritePlan = window.SerapiTagWritePlan.create({
+  TagCore,
+  isProjectNewline: isProjectNewlineToken,
+  isProjectCustomNewline: isProjectCustomNewlineToken,
+});
+
+const tagProjection = window.SerapiTagProjection.create({
+  document,
+  resolveToken: domTagToken,
+  ruleFor: tagRuleFor,
+  displayLabel: tagDisplayLabel,
+  pillClass: tagPillClass,
+  iconSrc: tagIconSrc,
+  esc,
+});
+
+function refreshTagRuleProjection() {
+  return tagProjection.refresh();
+}
 
 const f9Insert = window.SerapiF9Insert.create({
   document: window.document,
@@ -2305,8 +2361,10 @@ const f9Insert = window.SerapiF9Insert.create({
   toast,
   $,
   autosaveNote,
-  runsFor,
-  canonicalTagToken,
+  sourceTokensFromRuns,
+  sourceOccurrences: TagCore.sourceOccurrences,
+  hasWritableNativeRef: TagCore.hasWritableNativeRef,
+  isProjectNewlineToken,
   canonicalizeTagTokens,
   tagSignature,
   tagVisualKey,
@@ -2316,7 +2374,7 @@ const f9Insert = window.SerapiF9Insert.create({
 function insertNextTag() { return f9Insert.insertNextTag(); }
 
 function codeRows(seg, qaLine = -1) {
-  const srcLineRuns = runsFor(seg, "src");
+  const srcLineRuns = tagWritePlan.locateSourceRuns(runsFor(seg, "src"), sourceTokensFromRuns(seg));
   const tgtLineRuns = runsFor(seg, "tgt");
   const srcPairInfo = f3PairInfoFromRuns(srcLineRuns, `src-${seg.key || seg.no}`);
   const tgtPairInfo = f3PairInfoFromRuns(tgtLineRuns, `tgt-${seg.key || seg.no}`);
@@ -2756,58 +2814,28 @@ function renderVirtualEditor(seg) {
 
 function repairTargetTagIdentities(seg) {
   if (!seg || !Array.isArray(seg.tgtRuns)) return;
-  const toLines = (runs) => {
-    if (window.SerapiRuns && typeof window.SerapiRuns.toLines === "function") {
-      try { return window.SerapiRuns.toLines(runs || []); } catch (_) {}
-    }
-    return Array.isArray(runs) && Array.isArray(runs[0]) ? runs : [runs || []];
-  };
-  const srcTags = [];
-  for (const line of toLines(seg.srcRuns)) {
-    for (const run of (Array.isArray(line) ? line : [])) {
-      if (run && run.t === "tag" && run.token) srcTags.push(canonicalTagToken(run.token));
+  const targetRuns = [];
+  for (const line of runsFor(seg, "tgt")) {
+    for (const run of line || []) {
+      if (run && run.t === "tag" && run.token) targetRuns.push(run);
     }
   }
-  if (!srcTags.length) return;
-  const displayOf = (token) => tagDisplayValue(token) || tagValueOf(token);
-  const used = new Set();
-  for (const line of toLines(seg.tgtRuns)) {
-    for (const run of (Array.isArray(line) ? line : [])) {
-      if (!run || run.t !== "tag" || !run.token) continue;
-      const token = run.token;
-      const attrs = token.attrs && typeof token.attrs === "object" ? token.attrs : {};
-      const name = String(token.name || attrs.name || "");
-      const display = displayOf(token);
-      const hasAttrs = Array.isArray(attrs.attributes) && attrs.attributes.length > 0;
-      if (hasAttrs && display && display !== name) continue;
-      const genericDisplay = !display || display === name || display === "rxt";
-      let match = -1;
-      for (let i = 0; i < srcTags.length; i += 1) {
-        if (used.has(i)) continue;
-        const candidate = srcTags[i];
-        if (String(candidate.name || (candidate.attrs && candidate.attrs.name) || "") !== name) continue;
-        const candidateDisplay = displayOf(candidate);
-        if (!genericDisplay && candidateDisplay && candidateDisplay !== display) continue;
-        match = i;
-        break;
-      }
-      if (match < 0) continue;
-      const source = srcTags[match];
-      used.add(match);
-      const sourceDisplay = displayOf(source) || display || name;
-      const canonical = canonicalTagToken({
-        t: "tag",
-        name: String(source.name || (source.attrs && source.attrs.name) || name),
-        display: sourceDisplay,
-        tagType: source.tagType,
-        attrs: source.attrs,
-        raw: source.raw || source,
-      });
-      Object.assign(token, canonical);
-      run.token = token;
-      run.label = canonical.display;
-      run.name = canonical.name;
-    }
+  if (!targetRuns.length) return;
+  const bound = window.SerapiTagCore.bindSourceTags(
+    targetRuns.map((run) => run.token), sourceTokensFromRuns(seg), isProjectNewlineToken);
+  let cursor = 0;
+  for (const run of targetRuns) {
+    const token = bound[cursor++];
+    if (!token || token.t !== "tag") continue;
+    const previousRef = run.token.nativeRef;
+    const nextRef = token.nativeRef;
+    if (previousRef && nextRef
+        && previousRef.sourceIndex === nextRef.sourceIndex
+        && window.SerapiTagCore.nativeKey(previousRef.symbol) === window.SerapiTagCore.nativeKey(nextRef.symbol)
+        && run.token.canonicalKey === token.canonicalKey) continue;
+    run.token = token;
+    run.label = token.display;
+    run.name = token.name;
   }
 }
 
@@ -3358,7 +3386,7 @@ function setCurrentTargetFromTokens(tokens) {
   seg._dirty = true;
   seg._userEdited = true;
   seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-  pendingRowStatus.delete(String(seg.key));
+  statusAuthority.clear(seg.key);
   saveDraftSoon(seg);
   renderEditor(seg);
   const first = targetTextElements()[0];
@@ -3651,7 +3679,7 @@ function clearAllTargetText() {
   seg._dirty = true;
   seg._userEdited = true;
   seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-  pendingRowStatus.delete(String(seg.key));
+  statusAuthority.clear(seg.key);
   saveDraftSoon(seg);
   renderEditor(seg);
   const first = targetTextElements()[0];
@@ -3824,9 +3852,8 @@ const editorInput = window.SerapiEditorInput.create({
   scheduleTermHighlights,
   saveDraftSoon,
   scheduleLiveQaLint,
-  scheduleHitsRefresh,
   clearQaFocus: () => { qaFocus = null; clearQaFocusHighlight(); },
-  deletePendingRowStatus: (key) => pendingRowStatus.delete(String(key)),
+  deletePendingRowStatus: (key) => statusAuthority.clear(key),
   clearConfirmWatchdog,
   perfAdd,
   perfOn: PERF_ON,
@@ -3920,12 +3947,11 @@ function hitTargetPreview(hit) {
 }
 
 function mapHitTokensToSource(seg, tokens) {
-  const pool = [];
-  for (const line of runsFor(seg, "src")) {
-    for (const run of line) {
-      if (run && run.t === "tag" && run.token) pool.push(run.token);
-    }
-  }
+  // Whole and fragment hits share the same canonical source occurrences as F9
+  // and writeback. Raw run tokens omit nativeRef and make partial repeated
+  // groups impossible to hydrate without guessing.
+  const pool = window.SerapiTagCore.sourceOccurrences(sourceTokensFromRuns(seg), isProjectNewlineToken)
+    .filter((token) => token && token.t === "tag");
   const bySig = new Map();
   for (const tag of pool) {
     const sig = tagSignature(tag);
@@ -3968,7 +3994,10 @@ function mapHitTokensToSource(seg, tokens) {
       if (sourceTag) usedSource.add(sourceTag);
     }
     if (!sourceTag) { dropped += 1; continue; }
-    out.push({ t: "tag", label: hitTokenLabel(token), name, token: sourceTag });
+    // This function returns canonical tokens, not editor runs. tokensToRuns()
+    // owns the single token→run projection; wrapping here hides nativeRef one
+    // level deeper and makes repeated source occurrences unbindable.
+    out.push(sourceTag);
   }
   return { tokens: out, dropped };
 }
@@ -4053,7 +4082,7 @@ function insertTokensAtTarget(tokens) {
   seg._dirty = true;
   seg._userEdited = true;
   seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-  pendingRowStatus.delete(String(seg.key));
+  statusAuthority.clear(seg.key);
   saveDraftSoon(seg);
   renderEditor(seg);
   $("#statusNote").textContent = "草稿 · 已插入含换行 Tag 的 TM（覆盖整段）";
@@ -4091,7 +4120,11 @@ const clipboardCore = window.SerapiClipboardCore.create({
   escape: esc,
 });
 
-function clipboardTokensFromRange(range) { return clipboardCore.tokensFromRange(range); }
+function clipboardTokensFromRange(range) {
+  return clipboardCore.tokensFromRange(range).map((token) => (
+    token && token.t === "tag" ? TagCore.copyToken(token) : token
+  ));
+}
 function clipboardTokensFromHtml(html) { return clipboardCore.tokensFromHtml(html); }
 function sanitizeTargetClipboardHtml(html) { return clipboardCore.sanitizeHtml(html); }
 
@@ -4116,7 +4149,7 @@ function selectedTargetContainsTag(event) {
     html = pill.outerHTML;
     text = String(pill.textContent || "").trim();
     const token = domTagToken(pill.getAttribute("data-tag-id"));
-    tokens = token ? [token] : [];
+    tokens = token ? [TagCore.copyToken(token)] : [];
   }
   if (!event.clipboardData) return false;
   event.preventDefault();
@@ -4132,8 +4165,9 @@ function selectedTargetContainsTag(event) {
 
 async function copyTagPill(pill) {
   if (!pill) return;
-  const token = domTagToken(pill.getAttribute("data-tag-id"));
-  if (!token) return;
+  const sourceToken = domTagToken(pill.getAttribute("data-tag-id"));
+  if (!sourceToken) return;
+  const token = TagCore.copyToken(sourceToken);
   const html = renderTagPill({ t: "tag", label: hitTokenLabel(token), name: String(token.name || ""), token });
   const text = String(pill.textContent || "").trim();
   try {
@@ -4385,7 +4419,6 @@ const termEditor = window.SerapiTermEditor.create({
   scheduleTermHighlights,
   clearPaneSelections,
   afterTermMutation,
-  refreshWorkspaceFromEngine,
 });
 
 function openTermEditor() { return termEditor.openEditor(); }
@@ -4755,9 +4788,7 @@ function scheduleHitsRefresh(seg, reason, delay) {
   }, Math.max(0, Number(delay) || 0)));
 }
 
-// Explicit local actions invalidate only the current row. Term mutations bump
-// the epoch and invalidate every cached hit row, but still refresh only the
-// focused row; other rows revalidate when the translator switches back.
+// Explicit local actions invalidate only the current row.
 function refreshHitsAfterAction(seg, reason, delay) {
   if (!seg) return;
   const key = hitsCacheKeyFor(seg);
@@ -4768,37 +4799,22 @@ function refreshHitsAfterAction(seg, reason, delay) {
 }
 
 function afterTermMutation() {
-  hitsEpoch += 1;
-  hitsGate.cancel("hits");
-  hitsLoadingKey = "";
-  hitsCache.clear();
-  hitsBridgeDirty = true;
-  // Remove old rows immediately: while the fresh request is in flight the user
-  // must not be able to insert a pre-mutation hit.
-  hits = [];
-  hitsLoading = true;
-  state.selectedHit = 0;
-  renderHits();
-  for (const timer of hitsRefreshTimers.values()) clearTimeout(timer);
-  hitsRefreshTimers.clear();
-  // Do not capture the segment object here: term handlers call
-  // refreshWorkspaceFromEngine() immediately afterwards, replacing segments
-  // with fresh objects. Refresh whatever row is current when the timer fires.
-  clearTimeout(afterTermMutation.timer);
-  // The bridge also caches raw row hits for 60s. A term mutation must clear
-  // that cache before the next request, otherwise the UI stays stale for up to
-  // a minute even though the workspace cache was invalidated.
-  try {
-    const clear = window.serapiHost && window.serapiHost.invokeEngineApi
-      ? window.serapiHost.invokeEngineApi("invalidateHits", [])
-      : null;
-    if (clear && clear.catch) clear.catch(() => {});
-  } catch (_) {}
-  afterTermMutation.timer = setTimeout(() => {
-    const live = segments[state.current];
-    if (!live) return;
-    loadHitsForSegment(live, state.current, { background: false, force: true }).catch(() => {});
-  }, 120);
+  afterTermMutation.timer = hitsManager.afterTermMutation({
+    getCurrentSegment: () => segments[state.current],
+    cacheKeyFor: hitsCacheKeyFor,
+    cache: hitsCache,
+    refreshTimers: hitsRefreshTimers,
+    setLoadingKey: (value) => { hitsLoadingKey = value; },
+    clearVisible: () => {
+      hits = [];
+      hitsLoading = true;
+      state.selectedHit = 0;
+      renderHits();
+    },
+    // force/invalidate clears this row's Engine raw hits before tmHitsReq.
+    loadHits: (seg) => loadHitsForSegment(seg, segments.indexOf(seg),
+      { background: false, force: true, invalidate: true }).catch(() => {}),
+  });
 }
 
 function scheduleHitsAutoRefresh(seg, index, cacheKey) {
@@ -4838,7 +4854,7 @@ async function loadHitsForSegment(seg, index, options) {
   const cached = hitsCache.get(cacheKey);
   const preserveSelectedKey = state.selectedHitKey;
   if (cached && !force && Date.now() - cached.at < HITS_CACHE_TTL_MS && !background) {
-    hits = cached.hits;
+    hitsManager.begin(seg); hits = cached.hits;
     hitsLoading = false;
     hitsError = "";
     if (hitsLoadingKey === cacheKey) hitsLoadingKey = "";
@@ -4854,7 +4870,7 @@ async function loadHitsForSegment(seg, index, options) {
     return;
   }
   if (hitsLoadingKey === cacheKey) return;
-  const generation = hitsGate.begin("hits");
+  const request = hitsManager.begin(seg);
   hitsLoadingKey = cacheKey;
   if (!background) {
     hitsError = "";
@@ -4897,8 +4913,9 @@ async function loadHitsForSegment(seg, index, options) {
       }
       for (let attempt = 0; attempt < 24; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, attempt < 3 ? 80 : 180));
-        const polled = await promiseWithTimeout(host.invokeEngineApi("tmHitsPoll", []), 1500, "tmHitsPoll-timeout");
-        if (!polled || !polled.ok || !polled.value) continue;
+        if (!hitsManager.isCurrent(request)) return;
+        const polled = await promiseWithTimeout(host.invokeEngineApi("tmHitsPoll", [seg.no, seg.key]), 1500, "tmHitsPoll-timeout");
+        if (!polled || !polled.ok || !polled.value || !hitsManager.matches(request, polled.value)) continue;
         const candidate = polled.value;
         const status = typeof candidate === "string" ? (() => { try { return JSON.parse(candidate).status; } catch (_) { return ""; } })() : candidate.status;
         if (status === "done") { raw = candidate; break; }
@@ -4913,8 +4930,7 @@ async function loadHitsForSegment(seg, index, options) {
     if (!normalized || !normalized.ok || !normalized.result || !normalized.result.ok) {
       throw new Error("记忆与术语格式无效");
     }
-    if (!hitsGate.isCurrent("hits", generation)
-        || segments[index] !== seg || state.current !== index) return;
+    if (!hitsManager.isCurrent(request) || segments[index] !== seg || state.current !== index) return;
     const nextHits = normalized.result.hits || [];
     const arHit = buildAutoreplaceHit(seg, nextHits);
     if (arHit) nextHits.unshift(arHit);
@@ -4938,16 +4954,15 @@ async function loadHitsForSegment(seg, index, options) {
       scheduleLiveQaLint(seg, 0);
     }
   } catch (err) {
-    const entry = hitsCache.get(cacheKey);
-    if (entry) entry.refreshing = false;
+    if (!hitsManager.isCurrent(request)) return;
+    const entry = hitsCache.get(cacheKey); if (entry) entry.refreshing = false;
     hitsError = String(err && err.message || err || "记忆与术语读取失败").slice(0, 160);
     hitsLoading = false;
     if (!background && segments[index] === seg && state.current === index) renderHits();
   } finally {
     if (PERF_ON) perfAdd("hitsTotal", performance.now() - __hitsT0, { background: background ? 1 : 0 });
-    if (hitsLoadingKey === cacheKey) hitsLoadingKey = "";
-    if (hitsGate.isCurrent("hits", generation)) {
-      hitsLoading = false;
+    if (hitsManager.isCurrent(request)) {
+      if (hitsLoadingKey === cacheKey) hitsLoadingKey = ""; hitsLoading = false;
       if (!background && segments[index] === seg && state.current === index) renderHits();
     }
   }
@@ -5122,7 +5137,7 @@ async function rejectCurrentSegment() {
       toast("拒绝失败：" + ((rejected && (rejected.value && rejected.value.err || rejected.error)) || "unknown"));
       return;
     }
-    pendingRowStatus.set(String(seg.key), { status: "rejected", until: Date.now() + 8000 });
+    statusAuthority.begin(seg.key, "rejected", 8000, "reject");
     seg.status = "rejected";
     noteFilterStatusChange(seg.no, "rejected", true);
     refreshHitsAfterAction(seg, "reject", 120);
@@ -5164,7 +5179,7 @@ function copySourceToTarget() {
   seg._dirty = true;
   seg._userEdited = true;
   seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-  pendingRowStatus.delete(String(seg.key));
+  statusAuthority.clear(seg.key);
   renderEditor(seg);
   const target = document.querySelector("#codePane .target-text");
   if (target) target.focus();
@@ -5173,52 +5188,21 @@ function copySourceToTarget() {
 }
 
 function hydrateTargetTagTokens(tokens, seg) {
-  const sourceTags = [];
-  for (const line of runsFor(seg, "src")) {
-    for (const run of line) {
-      if (run && run.t === "tag" && run.token) sourceTags.push(run.token);
-    }
-  }
-  const displayOf = (token) => tagDisplayValue(token);
-  const used = new Set();
-  for (const token of Array.isArray(tokens) ? tokens : []) {
-    if (!token || token.t !== "tag") continue;
-    const attrs = token.attrs;
-    const attrsComplete = !!(attrs && attrs.name
-      && Array.isArray(attrs.attributes) && attrs.attributes.length);
-    if (attrsComplete) continue;
-    const display = displayOf(token);
-    let src = sourceTags.find((candidate) => (
-      !used.has(candidate)
-      && String(candidate.name || "") === String(token.name || "")
-      && display && displayOf(candidate) === display
-    ));
-    // Older broken writes can leave a bare .rxt with no display at all.
-    // Recover by pairing the remaining target tags with unused source tags in
-    // order; the caller still sees exactly the source symbols memoQ needs.
-    if (!src && !display) {
-      src = sourceTags.find((candidate) => (
-        !used.has(candidate) && String(candidate.name || "") === String(token.name || "")
-      ));
-    }
-    if (!src) continue;
-    used.add(src);
-    // The DOM may only carry the flat source tag fields. Give the write path
-    // the canonical attrs/raw symbol so memoQ does not receive a bare .rxt.
-    token.raw = src;
-    token.attrs = {
-      name: src.name,
-      type: window.SerapiTagCore.sourceType(src) || "inline-self-closed",
-      displayText: displayOf(src),
-      attributes: window.SerapiTagCore.sourceAttributes(src),
-    };
-  }
-  return canonicalizeTagTokens(tokens);
+  // The workspace is the only layer that binds target Tokens to source
+  // occurrences. The bridge verifies and consumes nativeRef; it never makes a
+  // second name/display decision or falls back to an unverified raw symbol.
+  return tagWritePlan.write(tokens, sourceTokensFromRuns(seg));
 }
 
 function missingTagAttrs(tokens) {
   for (const token of Array.isArray(tokens) ? tokens : []) {
-    if (token && token.t === "tag" && !token.attrs) return token;
+    if (!token || token.t !== "tag") continue;
+    const symbol = token.nativeRef && token.nativeRef.symbol;
+    // A Tag bound to a unique source occurrence is writable even before
+    // output/NumID have loaded (weak snapshot); the write response is
+    // authoritative for the IDs. nativeError, a missing nativeRef/symbol, or
+    // missing attrs still block the write.
+    if (token.nativeError || !token.attrs || !token.nativeRef || !symbol) return token;
   }
   return null;
 }
@@ -5261,12 +5245,14 @@ async function saveCurrentSegment(confirm) {
   // 即使快照/状态刷新丢了 _userEdited，已确认行也必须允许写回（#97）。
   const shouldWrite = userEdited || changed;
   if (!confirm && !shouldWrite) {
-    pendingRowStatus.delete(String(seg.key));
+    statusAuthority.clear(seg.key);
     $("#statusNote").textContent = `第 ${seg.no} 段 · 无修改，未写回`;
     toast("无修改，未写回");
     refreshVisibleStatuses().catch(() => {});
     return;
   }
+  let statusOperation = null;
+  let keepStatusPending = false;
   try {
     const stateReply = await host.invokeEngineApi("editorState", []);
     const flags = (stateReply && stateReply.ok && stateReply.value) || {};
@@ -5286,13 +5272,18 @@ async function saveCurrentSegment(confirm) {
         || i18nText("workspace.toast.write_blocked", null, "写入被策略阻止"));
       return;
     }
+    statusOperation = statusAuthority.begin(seg.key,
+      confirm ? "confirmed" : String(seg.status || "edited"), confirm ? 20000 : 12000,
+      confirm ? "confirm" : "save");
     if (shouldWrite) {
       // A row snapshot can still lose tag attrs when segment detail is absent.
       // Engine cannot reconstruct such a tag; stop before the write and keep
       // the draft instead of showing an opaque "unknown" failure.
-      if (missingTagAttrs(tokens)) {
-        toast("写回译文失败：Tag 缺少可写回的元数据，请等段详情加载后重试（草稿已保留）");
-        $("#statusNote").textContent = "写回未发送 · Tag 元数据不完整 · 草稿已保留";
+      const invalidTag = missingTagAttrs(tokens);
+      if (invalidTag) {
+        const reason = invalidTag.nativeError || "Tag 缺少可写回的原生引用，请等段详情加载后重试";
+        toast(`写回译文失败：${reason}（草稿已保留）`);
+        $("#statusNote").textContent = `写回未发送 · ${reason} · 草稿已保留`;
         return;
       }
       // P0-01: write by the selected rowId. If the Engine view is stale or
@@ -5308,11 +5299,13 @@ async function saveCurrentSegment(confirm) {
       }
       const returnedSymbols = write.value && write.value.targetSymbols;
       if (Array.isArray(returnedSymbols) && (returnedSymbols.length || write.value.direct === true)) {
-        const expectedKeys = canonicalTagKeys(tokens);
-        const actualKeys = symbolTagKeys(returnedSymbols);
-        if (JSON.stringify(expectedKeys) !== JSON.stringify(actualKeys)) {
-          toast("写回后的 Tag 与服务端返回不一致（草稿已保留，请重试）");
-          $("#statusNote").textContent = "写回后 Tag 校验失败 · 草稿已保留";
+        const verification = window.SerapiTagCore.verifySymbols(tokens, returnedSymbols, {
+          allowMissingNativeIds: write.value.direct === true,
+          isProjectNewline: isProjectNewlineToken,
+        });
+        if (!verification.ok) {
+          toast(`写回后的 Tag 校验失败：${verification.err}（草稿已保留，请重试）`);
+          $("#statusNote").textContent = `写回后 Tag 校验失败 · ${verification.err} · 草稿已保留`;
           return;
         }
       }
@@ -5345,7 +5338,8 @@ async function saveCurrentSegment(confirm) {
       // confirmSegment returns "pending"; the real status arrives through a
       // bridge row-action-result event. Keep the optimistic state briefly and
       // suppress list refreshes that would race the native action.
-      pendingRowStatus.set(String(seg.key), { status: "confirmed", until: Date.now() + 20000 });
+      statusAuthority.begin(seg.key, "confirmed", 20000, "confirm");
+      keepStatusPending = true;
       engineRefreshQuietUntil = Date.now() + 2500;
     }
     seg.tgtLines = tgtLines;
@@ -5367,9 +5361,8 @@ async function saveCurrentSegment(confirm) {
     seg._detailLoaded = false;
     if (confirm) statusDowngradeAllowed.delete(String(seg.key));
     else if (shouldWrite) statusDowngradeAllowed.add(String(seg.key));
-    // memoQ 的新版 Engine 会在写 View 后约 5 秒自动 PUT 一次同内容。确认后
-    // 这次原生 autosave 会把行改回 edited；watchdog 在 autosave 窗口后核对内容，
-    // 内容未变才允许补一次 confirm，绝不覆盖用户后续编辑。
+    // memoQ 的原生 autosave 可能在确认后晚到。watchdog 只读核对内容与状态；
+    // 未收敛时保留现场并请求明确用户操作，绝不自动二次确认或覆盖后续编辑。
     if (confirm) armConfirmWatchdog(seg, joined, seg._localEditSeq);
     clearDraft(seg);
     if (autosaveNote()) autosaveNote().textContent = "草稿已保存";
@@ -5385,7 +5378,8 @@ async function saveCurrentSegment(confirm) {
     toast(confirm ? "已确认当前段" : "已保存当前段");
     refreshNativeProgress(true).catch(() => {});
     if (!confirm) {
-      pendingRowStatus.delete(String(seg.key));
+      statusAuthority.clear(seg.key, statusOperation);
+      statusOperation = null;
       // 旧版编辑器没有 rowStatuses：保留原来的“保存即 edited”语义；
       // 新版由只读状态刷新回填，不能用本地乐观值。
       if (!(await canUseFreshStatuses(host))) seg.status = "edited";
@@ -5415,6 +5409,8 @@ async function saveCurrentSegment(confirm) {
     }
   } catch (err) {
     toast(i18nText("workspace.toast.write_error", { reason: toastError(err) }, toastError(err)));
+  } finally {
+    if (statusOperation && !keepStatusPending) statusAuthority.clear(seg.key, statusOperation);
   }
 }
 
@@ -5494,49 +5490,6 @@ function concordanceTokenHtml(tokens, query) {
   return controller ? controller.tokenHtml(tokens, query) : "";
 }
 
-let tagRulesEditorController = null;
-
-function getTagRulesEditorController() {
-  if (tagRulesEditorController) return tagRulesEditorController;
-  const factory = window.SerapiTagRulesEditor;
-  if (!factory || typeof factory.create !== "function") return null;
-  tagRulesEditorController = factory.create({
-    document,
-    storage: localStorage,
-    esc,
-    getTagRules: () => tagRules,
-    setTagRules: (value) => { tagRules = value; },
-    defaultTagRules,
-    tagRulesKey: TAG_RULES_KEY,
-    getSegments: () => segments,
-    getState: () => state,
-    renderEditor,
-    persistenceCore: window.SerapiPersistenceCore,
-    toast,
-  });
-  return tagRulesEditorController;
-}
-
-function renderTagRulesEditor() {
-  const controller = getTagRulesEditorController();
-  if (controller) controller.render();
-}
-
-function renderTagRuleList() {
-  const controller = getTagRulesEditorController();
-  if (controller) controller.renderList();
-}
-
-function addTagRuleFromBuilder() {
-  const controller = getTagRulesEditorController();
-  if (controller) controller.add();
-}
-
-function deleteTagRule(key, index) {
-  const controller = getTagRulesEditorController();
-  if (controller) controller.remove(key, index);
-}
-
 let assetsPanelController = null;
 
 function getAssetsPanelController() {
@@ -5596,25 +5549,7 @@ function closeAssetsPanel() {
   const panel = getAssetsPanelController();
   if (panel) panel.close();
 }
-function openTagRules() {
-  const controller = getTagRulesEditorController();
-  if (controller) controller.open();
-}
-
-function closeTagRules() {
-  const controller = getTagRulesEditorController();
-  if (controller) controller.close();
-}
-
-function saveTagRulesEditor() {
-  const controller = getTagRulesEditorController();
-  if (controller) controller.save();
-}
-
-function resetTagRulesEditor() {
-  const controller = getTagRulesEditorController();
-  if (controller) controller.reset();
-}
+function openTagRules() { return openTagProfile(); }
 
 let overlayBindingsController = null;
 
@@ -5640,13 +5575,8 @@ function getOverlayBindingsController() {
     renderAssetsPanel,
     exportAssets,
     importAssetsFromFile,
-    closeTagRules,
-    saveTagRulesEditor,
-    resetTagRulesEditor,
     closeTermEditor,
     submitTermAdd,
-    addTagRuleFromBuilder,
-    deleteTagRule,
     saveAssetCapture,
     finishConfirm,
     requestSwitchDocument,
@@ -5704,145 +5634,41 @@ let engineRefreshInFlight = false;
 let engineRefreshQuietUntil = 0;
 let lastRowsSignature = "";
 let currentDocumentUrl = "";
-const pendingRowStatus = new Map();
 // 已确认/已审校行默认不允许被旧快照或 metaOnly 缓存降级；只有本机真的发出
 // 一次写回后才放行，避免「确认后等一会又变编辑」和「Ctrl+S 无修改变编辑」。
 const statusDowngradeAllowed = new Set();
 const statusVerifyTimers = new Map();
 const statusVerifyInFlight = new Set();
-const confirmWatchdogs = new Map();
 const STATUS_RANK = { untranslated: 0, draft: 0, edited: 1, rejected: 1, confirmed: 2, reviewer1: 3, reviewer2: 4 };
 function statusRank(status) { return STATUS_RANK[normalizeStatus(status)] ?? 0; }
-function pendingStatusProtects(pending, incoming) {
-  if (!pending || !pending.status || Date.now() >= pending.until) return false;
-  const inRank = statusRank(incoming);
-  const pendingRank = statusRank(pending.status);
-  // Same-rank terminals are distinct (edited vs rejected). Keep the local
-  // action until its pending window closes instead of letting a stale read
-  // flip rejected -> edited or confirmed -> rejected.
-  return inRank < pendingRank
-    || (inRank === pendingRank && normalizeStatus(incoming) !== normalizeStatus(pending.status));
-}
+const statusAuthority = window.SerapiStatusAuthority.create({ now: () => Date.now() });
 
-function normalizeConfirmText(value) {
-  return String(value == null ? "" : value)
-    .replace(/\r\n?/g, "\n")
-    .replace(/\u00a0/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+const confirmCoordinator = window.SerapiConfirmCoordinator.create({
+  window,
+  getSegments: () => segments,
+  getState: () => state,
+  getWorkspaceSource: () => workspaceSource,
+  statusAuthority,
+  statusRank,
+  readLines: draftLinesFromDom,
+  setTimeout,
+  clearTimeout,
+  onFailure: ({ seg, reason }) => {
+    const message = reason === "text-changed"
+      ? "确认后文本发生变化"
+      : reason === "verification-failed" ? "确认结果读取失败" : "确认状态未收敛";
+    $("#statusNote").textContent = `第 ${seg.no} 段 · ${message} · 当前内容已保留`;
+    toast(`${message}，请检查该段后手动重试`);
+  },
+});
 
 function clearConfirmWatchdog(key) {
-  const state = confirmWatchdogs.get(String(key || ""));
-  if (!state) return;
-  if (state.timer) clearTimeout(state.timer);
-  confirmWatchdogs.delete(String(key || ""));
-}
-
-async function runConfirmWatchdog(state) {
-  const host = window.serapiHost;
-  const key = String(state.key || "");
-  if (!host || !host.invokeEngineApi || !key) return;
-  const seg = segments.find((item) => String(item.key) === key);
-  if (!seg) { clearConfirmWatchdog(key); return; }
-  // 用户已经继续编辑/重写后，不再用旧确认内容干预。不要用 seg 对象的
-  // _localEditSeq 做身份判据：状态刷新会替换 segments 对象，旧对象上的 seq
-  // 会丢失，导致 watchdog 误以为用户编辑过而跳过（2026-11-30 真机复现）。
-  if (seg._userEdited) {
-        clearConfirmWatchdog(key);
-    return;
-  }
-  // A confirm accepted by memoQ can sit in partiallyEdited for many seconds.
-  // Do not issue a second confirm while the optimistic/pending window is
-  // active: duplicate confirms are what made the status jump between
-  // confirmed and edited (and produced the "确认未生效" toast).
-  const pending = pendingRowStatus.get(key);
-  if (pending && Date.now() < pending.until) {
-    state.timer = setTimeout(() => runConfirmWatchdog(state),
-      Math.min(2000, Math.max(250, pending.until - Date.now())));
-    return;
-  }
-  try {
-    let status = "";
-    const meta = await host.invokeEngineApi("rowStatuses", [[seg.key]]).catch(() => null);
-    if (meta && meta.ok && meta.value && Array.isArray(meta.value.rows)) {
-      const found = meta.value.rows.find((row) => String(row.rowId) === key);
-      if (found) status = String(found.status || "");
-    }
-    if (!status) {
-      const listed = await host.invokeEngineApi("listRows", []).catch(() => null);
-      const rows = listed && listed.ok && listed.value && Array.isArray(listed.value.rows)
-        ? listed.value.rows : [];
-      const row = rows.find((item) => Number(item.rowNo) === Number(seg.no));
-      if (row) status = String(row.status || "");
-    }
-    const liveText = segments[state.current] === seg
-      ? draftLinesFromDom().join(" ")
-      : String(seg.tgt || "");
-    const statusController = getStatusSyncController();
-    const decision = statusController
-      ? statusController.watchdogDecision({
-        status,
-        userEdited: !!seg._userEdited,
-        expectedText: state.expectedText,
-        currentText: liveText,
-      })
-      : "continue";
-    if (decision !== "continue") { clearConfirmWatchdog(key); return; }
-    if (statusRank(status) >= statusRank("confirmed")) {
-      // Native autosave can arrive after the confirm response. Observe a few
-      // short windows; if a later read regresses, confirm again.
-      if ((state.stableChecks || 0) < 4) {
-        state.stableChecks = (state.stableChecks || 0) + 1;
-        state.timer = setTimeout(() => runConfirmWatchdog(state), 1000);
-        return;
-      }
-      clearConfirmWatchdog(key);
-      return;
-    }
-    // An edited row after an accepted confirm is usually the Engine's late
-    // autosave, not a content change (the target is often unavailable from a
-    // readSegment in a virtual row). Re-confirm the same row a bounded number
-    // of times; never touch the editor or local draft.
-    if (state.attempt >= 2) {
-      clearConfirmWatchdog(key);
-      return;
-    }
-    state.attempt += 1;
-    const reply = await host.invokeEngineApi("confirmSegment", [seg.no, seg.key]);
-    const ok = !!(reply && reply.ok && reply.value && reply.value.ok);
-    if (!ok) { clearConfirmWatchdog(key); return; }
-    pendingRowStatus.set(key, { status: "confirmed", until: Date.now() + 12000 });
-    statusDowngradeAllowed.delete(key);
-    seg.status = "confirmed";
-    noteFilterStatusChange(seg.no, "confirmed", true);
-    patchSegmentListRow(seg);
-    if (segments[state.current] === seg) renderEditor(seg);
-    $("#statusNote").textContent = `第 ${seg.no} 段 · 已重新确认`;
-    state.stableChecks = 0;
-    state.timer = setTimeout(() => runConfirmWatchdog(state), 500);
-  } catch (_) {
-    clearConfirmWatchdog(key);
-  }
+  confirmCoordinator.clear(key);
 }
 
 function armConfirmWatchdog(seg, expectedText, localSeq) {
-  if (!seg || !seg.key || workspaceSource !== "engine-listRows") return;
-  const key = String(seg.key);
-  clearConfirmWatchdog(key);
-  const state = {
-    key, expectedText: String(expectedText == null ? "" : expectedText),
-    localSeq: Number(localSeq) || 0, attempt: 0, timer: null,
-  };
-  confirmWatchdogs.set(key, state);
-  // Start checking as soon as the confirm response settles instead of waiting
-  // through the whole autosave window; a transient edited must be re-confirmed
-  // before the user checks the web editor. A second pass still covers the
-  // late Engine autosave.
-  // Let the bridge's own accepted-confirm poll settle first; the pending guard
-  // above then prevents a duplicate confirm while the native job is running.
-  state.timer = setTimeout(() => runConfirmWatchdog(state), 3000);
-  }
+  confirmCoordinator.arm(seg, expectedText, localSeq);
+}
 
 function rowsSignature(rows) {
   return (rows || []).map((row) => [
@@ -5890,14 +5716,12 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
       // the debounced timer so it cannot write new-document text into the old
       // draft slot.
       if (activeEditing && (activeEditing._dirty || activeEditing._userEdited)) {
-        clearTimeout(draftTimers.get(activeEditing.key));
-        draftTimers.delete(activeEditing.key);
-        saveDraft(activeEditing, draftLinesFromDom(), buildTargetTokensFromDom());
+        saveDraftNow(activeEditing);
       }
       jumpLockTarget = 0;
       jumpLockUntil = 0;
       statusDowngradeAllowed.clear();
-      pendingRowStatus.clear();
+      statusAuthority.clearAll(); rowSwitch.invalidate();
       similarSeen.clear();
       similarFullCorpus = null;
       similarCandidates = [];
@@ -5961,7 +5785,9 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
           const seg = no >= 1 && no <= segments.length ? segments[no - 1] : null;
           if (!seg || seg._virtual) continue;
           const before = [seg.status, seg.tgt, seg.src, seg.locked, seg.maxLen].join("\u0001");
-          if (row.status) seg.status = row.status;
+          if (row.status && statusAuthority.canProject({
+            key: seg.key, status: row.status, source: "listRows",
+          })) seg.status = row.status;
           if (row.tgt !== undefined) seg.tgt = String(row.tgt || "");
           if (row.src !== undefined) seg.src = String(row.src || "");
           if (row.locked !== undefined) seg.locked = !!row.locked;
@@ -6011,19 +5837,6 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
           loadVirtualBlock(currentNo).catch(() => {});
         }
         updateDataSource();
-        // Do not let an older list snapshot overwrite a just-confirmed row
-        // before the native row-action result arrives.
-        for (const seg of segments) {
-          const pending = pendingRowStatus.get(String(seg.key));
-          if (!pending) continue;
-          if (pendingStatusProtects(pending, seg.status)) {
-            // A list snapshot older than the last native action must not pull the
-            // row status backwards or flip rejected <-> edited.
-            seg.status = pending.status;
-          } else {
-            pendingRowStatus.delete(String(seg.key));
-          }
-        }
         if (preservedKey && !docChanged) {
           const idx = segments.findIndex((seg) => seg.key === preservedKey);
           if (idx >= 0) state.current = idx;
@@ -6196,8 +6009,7 @@ async function legacySyncRowStatuses(host) {
         scheduleStatusVerification(seg);
         continue;
       }
-      const pending = pendingRowStatus.get(key);
-      if (pendingStatusProtects(pending, status)) continue;
+      if (!statusAuthority.canProject({ key, status, source: "listRows" })) continue;
       seg.status = status;
       noteFilterStatusChange(seg.no, status);
       changed = true;
@@ -6224,7 +6036,6 @@ const statusSyncContext = {
   get statusVerifyTimers() { return statusVerifyTimers; },
   get statusVerifyInFlight() { return statusVerifyInFlight; },
   get statusDowngradeAllowed() { return statusDowngradeAllowed; },
-  get pendingRowStatus() { return pendingRowStatus; },
   get freshStatusAvailable() { return freshStatusAvailable; }, set freshStatusAvailable(v) { freshStatusAvailable = v; },
   get statusRefreshSeq() { return statusRefreshSeq; }, set statusRefreshSeq(v) { statusRefreshSeq = v; },
   get statusSyncTimer() { return statusSyncTimer; }, set statusSyncTimer(v) { statusSyncTimer = v; },
@@ -6242,6 +6053,7 @@ function getStatusSyncController() {
   statusSyncController = factory.create({
     window,
     ctx: statusSyncContext,
+    statusAuthority,
     PERF_ON,
     perfAdd,
     segmentRowId,
@@ -6300,7 +6112,7 @@ function getEngineEventsController() {
     settleEngineReadyWaiters,
     getSegments: () => segments,
     getState: () => state,
-    pendingRowStatus,
+    statusAuthority,
     clearDraft,
     renderSegmentList,
     renderEditor,
@@ -6338,7 +6150,7 @@ function initEngineEvents() {
   if (controller) controller.init();
 }
 
-const detailGate = window.SerapiAsyncCore.createGate();
+const rowSwitch = window.SerapiRowSwitchOrchestrator.create();
 
 const segmentDetailContext = {
   get workspaceSource() { return workspaceSource; },
@@ -6356,10 +6168,9 @@ function getSegmentDetailController() {
   const factory = window.SerapiSegmentDetail;
   if (!factory || typeof factory.create !== "function") return null;
   segmentDetailController = factory.create({
-    document,
-    window,
+    document, window, RowCore: window.SerapiRowCore, TagCore,
     ctx: segmentDetailContext,
-    detailGate,
+    rowSwitch,
     segmentDetailCache,
     segmentDetailInFlight,
     SEGMENT_DETAIL_CACHE_TTL_MS,
@@ -6396,8 +6207,8 @@ function selectSegment(no, source) {
     if (jumpLockTarget && Number(no) !== jumpLockTarget) { jumpLockTarget = 0; jumpLockUntil = 0; }
   clearPaneSelections();
   const previous = segments[state.current];
-  if (previous && previous._dirty) saveDraft(previous, draftLinesFromDom(), buildTargetTokensFromDom());
-  state.current = idx;
+  if (previous && previous._dirty) saveDraftNow(previous);
+  state.current = idx; rowSwitch.begin(segments[idx]);
   qaFocus = null;
   clearQaFocusHighlight();
   clearTimeout(hitsAutoRefreshTimer);
@@ -6571,7 +6382,7 @@ function getFilterRunController() {
   const factory = window.SerapiFilterRun;
   if (!factory || typeof factory.create !== "function") return null;
   filterRunController = factory.create({
-    document, window, ctx: filterRunContext, filterRunState,
+    document, window, ctx: filterRunContext, filterRunState, statusAuthority,
     renderFilterSummary, renderFilterChips, renderFilterConditionEditor, renderFilterButtons,
     renderSegmentList, renderEditor, selectSegment, revealSegmentInList, toast, i18nText,
     clearNativeStatusFilter, canUseNativeStatusFilter, loadStatusFilterHits,
@@ -7002,7 +6813,7 @@ function taskStatusLabel(status) {
 function clearWorkspaceForUnavailableDocument(message) {
   clearTmCompare();
   setSegments([]);
-  state.current = 0;
+  state.current = 0; rowSwitch.invalidate();
   state.currentLine = 0;
   documentRowTotal = 0;
   virtualRowsEnabled = false;
@@ -7066,10 +6877,7 @@ function getDocumentSwitchController() {
     document,
     window,
     storage: localStorage,
-    draftTimers,
-    draftLinesFromDom,
-    buildTargetTokensFromDom,
-    saveDraft,
+    saveDraftNow,
     clearDraft,
     getSegments: () => segments,
     getState: () => state,

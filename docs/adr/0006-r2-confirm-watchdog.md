@@ -1,9 +1,10 @@
 # ADR-0006: R2/确认行 watchdog 不得覆盖用户新编辑
 
-- Status: accepted
+- Status: superseded
 - Owner: maintainer
 - Date: 2026-12-08
 - Supersedes: none
+- Superseded-by: ADR-0009（2026-12-13）
 
 ## Context
 

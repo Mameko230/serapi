@@ -15,6 +15,19 @@
 | 换行 Tag 不丢/不多 | `tests/test_newline_runs.js`；`tests/test_newline_tags.py`；`tests/test_newline_write_attrs.js` | E56/E72/E82 |
 | 权限/只读/WritePolicy | `tests/test_write_policy.py`；`tests/test_save_flow.py` | 待真机 |
 | 隐私脱敏 | `tests/test_api_fixtures.py`；`tests/test_process_guards.py` | 提交前人工 |
+| 切行草稿按输入时快照保存，旧 timer 不读取新行 DOM | `tests/test_autosave_manager.js`；`tests/test_document_switch.js`；workspace-contract | E264 |
+| 确认 watchdog 只读验证，未收敛可见且不自动二次确认；新编辑使旧验证失效 | `tests/test_confirm_coordinator.js`；`tests/test_status_watchdog.js`；workspace-contract | E250/E265 |
+| save/confirm pending 不被读取期间到达的非权威高低 rank 状态覆盖，过期恢复观察 | `tests/test_status_authority.js`；`tests/test_filter_runtime.js`；workspace-contract | E266 |
+| A→B→A 必须重新读取；旧选择/请求不得完成行详情或污染缓存，切文档全部失效 | `tests/test_row_switch_orchestrator.js`；`tests/test_segment_detail.js`；`tests/test_filter_runtime.js`；workspace-contract | E267 |
+| TM/TB 响应按显式 rowId 分槽；跨行响应不得互相满足，旧 error/finally 不得污染新请求 | `tests/test_hits_manager.js`；`tests/test_filter_runtime.js`；workspace-contract | E268 |
+| 文档 fallback 成功必须复用明确 rows，refresh 不得再读一次或收到空 preloaded | `tests/test_document_switch.js`；workspace-contract | E269 |
+| target 输入保留 dirty/localEditSeq、target-only 高亮、草稿与 live QA，但不默认刷新服务端 TM/TB | `tests/test_editor_input.js`；workspace-contract | E270 |
+| 术语新增/编辑/快速新增/删除只失效当前行，双 cache 按序失效且不重建工作区 | `tests/test_hits_manager.js`；`tests/test_term_editor.js`；`tests/test_filter_runtime.js`；workspace-contract | E271 |
+| 重复同形 Tag 绑定唯一 source occurrence；TM 整句/片段与换行拆分只经过一次 token→run 投影；写回逐序核对 output/NumID 与完整属性，歧义失败保留草稿 | `tests/test_tag_core.js`；`tests/test_tag_identity.js`；`tests/test_newline_write_attrs.js`；`tests/test_editor_insert.js`；workspace-contract | E272 |
+| 样式规则只更新局部 pill 且保持 registry/nativeRef；换行结构变化才完整重投影 | `tests/test_tag_profile.js`；`tests/test_tag_projection.js`；workspace-contract | E273/E274 |
+| F9 可选择部分同形 occurrence；异构换行按视觉顺序写回；额外 Enter/明确副本不消耗 occurrence，无来源 Tag 零 PUT；同语义弱快照不得降级强原生身份，弱证据 F9 零插入 | `tests/test_tag_write_plan.js`；`tests/test_f9_occurrence.js`；`tests/test_segment_detail.js`；`tests/test_tag_identity.js`；`tests/test_newline_tags.py`；`tests/test_workspace_lines.py`；workspace-contract | E274 |
+| 已绑定源 occurrence 的弱编号 Tag（output/NumID 未载入）允许 F9 插入与写回，服务端 readback 补发编号为权威；写回预检不再以缺编号单独阻塞，nativeError／无 symbol／无 attrs 仍拒 | `tests/test_f9_occurrence.js`；`tests/test_tag_core.js`；workspace-contract | E275 |
+| Tag 规则换行分类只按内部名匹配（display 永不触发换行语义）；颜色/隐藏等视觉分类保留显示文本匹配 | `tests/test_tag_profile.js` | E275 |
 
 ## P1（核心工作区）
 
@@ -29,7 +42,7 @@
 | 自动跳转/焦点 | `tests/test_auto_advance_focus.js` | E253 |
 | 稳定高亮/无空闲重绘 | `tests/test_stable_redraw.js` | E254/E255 |
 | TM 同文件跳转 | `tests/test_tm_jump_virtual.js` | E249 |
-| R2/watchdog | `tests/test_status_watchdog.js` | E250 |
+| R2/新编辑使旧确认验证失效 | `tests/test_status_watchdog.js`；`tests/test_confirm_coordinator.js` | E250/E265 |
 
 ## P2（发布/维护/UI）
 

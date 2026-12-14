@@ -26,6 +26,23 @@
     return lines.length ? lines : [[]];
   }
 
+  function rawTokens(runs) {
+    const tokens = [];
+    const append = (run) => {
+      if (!run) return;
+      if (run.t === "text") tokens.push({ t: "text", v: String(run.v || "") });
+      else if (run.t === "tag" && run.token) tokens.push(run.token);
+      else if (run.t === "newline") tokens.push(run.token || { t: "newline" });
+    };
+    if (Array.isArray(runs) && Array.isArray(runs[0])) {
+      runs.forEach((line, index) => {
+        if (index) tokens.push({ t: "newline" });
+        (line || []).forEach(append);
+      });
+    } else (runs || []).forEach(append);
+    return tokens;
+  }
+
   // Engine rowStatuses takes rowIds, not row numbers. Virtual placeholders have
   // no key and must not be turned into ids for every row of a 2,150-row
   // scaffold (that made refreshVisibleStatuses query all rows).
@@ -48,5 +65,5 @@
     }).join(""));
   }
 
-  window.SerapiRowCore = { tokensToRuns, lineTexts, rowId };
+  window.SerapiRowCore = { tokensToRuns, rawTokens, lineTexts, rowId };
 })();

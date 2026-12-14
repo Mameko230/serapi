@@ -2,19 +2,56 @@
 (function () {
   if (window.SerapiSegmentDetail) return;
 
+  const SOURCE_FIELDS = ["src", "srcLines", "srcRuns", "srcTags"];
+
+  function sourceTokens(seg, RowCore, TagCore) {
+    return TagCore.canonicalize(RowCore.rawTokens(seg && seg.srcRuns));
+  }
+
+  function sourceSignature(seg, RowCore, TagCore) {
+    return JSON.stringify(sourceTokens(seg, RowCore, TagCore).map((token) => {
+      if (!token) return null;
+      if (token.t === "tag") return ["tag", token.canonicalKey];
+      if (token.t === "text") return ["text", String(token.v || "")];
+      return [String(token.t || "")];
+    }));
+  }
+
+  function writableIdentityCount(seg, RowCore, TagCore) {
+    return sourceTokens(seg, RowCore, TagCore).filter((token) => TagCore.hasWritableNativeRef(token)).length;
+  }
+
+  // A list-row/PM snapshot may omit native IDs that an earlier detail already
+  // proved. Keep the stronger source only when its complete semantic token
+  // sequence is identical; real source edits must never inherit old IDs.
+  function mergeSourceSnapshot(current, candidate, RowCore, TagCore) {
+    if (!current || !candidate || !current.srcRuns || !candidate.srcRuns) return candidate;
+    if (sourceSignature(current, RowCore, TagCore) !== sourceSignature(candidate, RowCore, TagCore)) return candidate;
+    if (writableIdentityCount(candidate, RowCore, TagCore) >= writableIdentityCount(current, RowCore, TagCore)) return candidate;
+    const merged = Object.assign({}, candidate);
+    for (const field of SOURCE_FIELDS) {
+      if (current[field] !== undefined) merged[field] = current[field];
+    }
+    return merged;
+  }
+
   function create(deps) {
     const document = deps.document;
     const window = deps.window;
     const ctx = deps.ctx;
+    const RowCore = deps.RowCore;
+    const TagCore = deps.TagCore;
 async function loadSegmentDetail(index) {
   if (ctx.workspaceSource !== "engine-listRows") return;
   const __detailT0 = deps.PERF_ON ? performance.now() : 0;
   const host = window.serapiHost;
   const seg = ctx.segments[index];
   if (!host || !host.invokeEngineApi || !host.sidecar || !seg) return;
+  const selection = deps.rowSwitch.capture(seg);
   if (seg._virtual || !seg.key) {
     ctx.virtualPriorityUntil = Date.now() + 1200;
     deps.loadVirtualBlock(seg.no).then(() => {
+      if (!deps.rowSwitch.isCurrent(selection)) return;
       const live = ctx.segments[index];
       if (ctx.segments[ctx.state.current] !== live || !live || live._virtual || live._detailLoaded) return;
       loadSegmentDetail(index);
@@ -32,8 +69,8 @@ async function loadSegmentDetail(index) {
     deps.loadContextForSegment(seg, index);
     return;
   }
-  const detailGeneration = deps.detailGate.begin("detail");
-  seg._detailLoaded = true;
+  const detailRequest = deps.rowSwitch.beginRequest(selection);
+  if (!detailRequest) return;
   seg._detailLoading = true;
   seg._detailUnavailable = false;
   // selectSegment/refresh already painted this row before requesting detail.
@@ -53,6 +90,7 @@ async function loadSegmentDetail(index) {
   try {
     let raw = null;
     let detail = null;
+    let cacheCandidate = null;
     const detailKey = String(seg.key);
     const cachedEntry = deps.segmentDetailCache.get(detailKey);
     const readDetail = async () => {
@@ -70,7 +108,7 @@ async function loadSegmentDetail(index) {
       if (Number(candidate.no) !== Number(seg.no)) return null;
       if (candidate.key !== undefined && String(candidate.key) !== String(seg.key)) return null;
       raw = reply;
-      deps.segmentDetailCache.set(detailKey, { at: Date.now(), raw: reply, detail: candidate });
+      cacheCandidate = { at: Date.now(), raw: reply, detail: candidate };
       return candidate;
     };
     // Plain selection/auto-advance must never focus the Engine row: activating
@@ -78,8 +116,9 @@ async function loadSegmentDetail(index) {
     // If the virtual grid has not rendered this row, keep the loading
     // placeholder instead of activating or showing old detail.
     detail = await readDetail();
-    if (!deps.detailGate.isCurrent("detail", detailGeneration)
+    if (!deps.rowSwitch.isCurrent(selection, detailRequest)
         || ctx.segments[ctx.state.current] !== seg) return;
+    if (cacheCandidate) deps.segmentDetailCache.set(detailKey, cacheCandidate);
     if (!detail) {
       seg._detailLoaded = false;
       seg._detailLoading = false;
@@ -101,8 +140,9 @@ async function loadSegmentDetail(index) {
       }
       return;
     }
+    seg._detailLoaded = true;
     seg._detailUnavailable = false;
-    const safeDetail = Object.assign({}, detail);
+    const safeDetail = mergeSourceSnapshot(seg, Object.assign({}, detail), RowCore, TagCore);
     delete safeDetail.no; delete safeDetail.key; delete safeDetail.rowId;
     const localEditing = !!seg._userEdited
       || (Number(seg._localEditSeq) || 0) !== editSeqAtRead;
@@ -145,7 +185,8 @@ async function loadSegmentDetail(index) {
     // Metadata/QA are background work now. Defer the full list repaint so it
     // cannot sit in the same task as the first editable frame on long docs.
     setTimeout(() => {
-      if (ctx.segments[ctx.state.current] !== seg) return;
+      if (!deps.rowSwitch.isCurrent(selection, detailRequest)
+          || ctx.segments[ctx.state.current] !== seg) return;
       deps.renderSegmentList();
       deps.scheduleAmbientWork(seg, index, 0);
     }, 60);
@@ -162,7 +203,8 @@ async function loadSegmentDetail(index) {
       ? `第 ${seg.no} 段 · 本地编辑已保留`
       : `第 ${seg.no} 段 · 已载入译文`;
   } catch (_) {
-    if (!deps.detailGate.isCurrent("detail", detailGeneration)) return;
+    if (!deps.rowSwitch.isCurrent(selection, detailRequest)
+        || ctx.segments[ctx.state.current] !== seg) return;
     seg._detailLoaded = false;
     seg._detailLoading = false;
     seg._detailUnavailable = true;
@@ -202,5 +244,5 @@ function prefetchNextSegmentDetail(index) {
     return { load: loadSegmentDetail, prefetch: prefetchSegmentDetail, prefetchNext: prefetchNextSegmentDetail };
   }
 
-  window.SerapiSegmentDetail = { create };
+  window.SerapiSegmentDetail = { create, mergeSourceSnapshot };
 })();

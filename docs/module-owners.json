@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-08",
+  "updated": "2026-12-14",
   "note": "High-risk module ownership map. The readable version is docs/MODULE_OWNERSHIP.md. Add modules here before changing their public surface or state ownership.",
   "modules": [
     {
@@ -36,12 +36,12 @@
       "module": "segment-detail",
       "owner": "workspace-detail",
       "files": ["electron/workspace/segment-detail.js"],
-      "public": ["create(deps)"],
-      "state": "segment detail/context cache and request generation",
-      "deps": ["cache-core.js", "async-core.js"],
-      "tests": ["tests/test_segment_detail.js"],
-      "smoke": ["E92", "E94"],
-      "p0": false
+      "public": ["create(deps)", "mergeSourceSnapshot(current,candidate,RowCore,TagCore)"],
+      "state": "segment detail/context cache and current-response projection",
+      "deps": ["row-switch-orchestrator.js", "row-core.js", "tag-core.js"],
+      "tests": ["tests/test_segment_detail.js", "tests/test_row_switch_orchestrator.js"],
+      "smoke": ["E92", "E94", "E274"],
+      "p0": true
     },
     {
       "module": "status",
@@ -58,14 +58,69 @@
       "p0": true
     },
     {
+      "module": "status-authority",
+      "owner": "workspace-status-authority",
+      "files": ["electron/workspace/status-authority.js"],
+      "public": ["create(deps): begin/get/clear/clearAll/canProject/classify/pendingDelay"],
+      "state": "row status source classification and pending-operation projection lifecycle",
+      "deps": [],
+      "tests": ["tests/test_status_authority.js", "tests/test_filter_runtime.js"],
+      "smoke": ["E266"],
+      "p0": true
+    },
+    {
+      "module": "row-switch-orchestrator",
+      "owner": "workspace-row-switch",
+      "files": ["electron/workspace/row-switch-orchestrator.js"],
+      "public": ["create(): begin/capture/beginRequest/isCurrent/invalidate"],
+      "state": "row selection sessions, request tokens and document invalidation",
+      "deps": [],
+      "tests": ["tests/test_row_switch_orchestrator.js", "tests/test_segment_detail.js"],
+      "smoke": ["E267"],
+      "p0": true
+    },
+    {
+      "module": "hits-manager",
+      "owner": "workspace-hits-manager",
+      "files": ["electron/workspace/hits-manager.js"],
+      "public": ["create(): begin/isCurrent/matches/invalidate/afterTermMutation(deps)"],
+      "state": "row-correlated TM/TB request tokens, lifecycle invalidation and current-row term mutation cache/timer lifecycle",
+      "deps": [],
+      "tests": ["tests/test_hits_manager.js", "tests/test_filter_runtime.js"],
+      "smoke": ["E268", "E271"],
+      "p0": true
+    },
+    {
+      "module": "term-editor",
+      "owner": "workspace-term-editor",
+      "files": ["electron/workspace/term-editor.js"],
+      "public": ["create(deps)"],
+      "state": "term editor requests and add/edit/quick-add/delete result handling",
+      "deps": ["store-core.js"],
+      "tests": ["tests/test_term_editor.js"],
+      "smoke": ["E271"],
+      "p0": true
+    },
+    {
+      "module": "document-switch",
+      "owner": "workspace-document",
+      "files": ["electron/workspace/document-switch.js"],
+      "public": ["create(deps)"],
+      "state": "task document opening, readiness fallback rows and unsaved-draft choice",
+      "deps": [],
+      "tests": ["tests/test_document_switch.js"],
+      "smoke": ["E269"],
+      "p0": true
+    },
+    {
       "module": "tag",
       "owner": "workspace-tag",
-      "files": ["electron/workspace/tag-core.js"],
-      "public": ["canonical token helpers"],
-      "state": "canonical Tag identity and token conversion",
-      "deps": [],
-      "tests": ["tests/test_tag_core.js", "tests/test_tag_identity.js"],
-      "smoke": ["E218", "E223"],
+      "files": ["electron/workspace/tag-core.js", "electron/workspace/tag-write-plan.js", "electron/workspace/tag-projection.js", "electron/workspace/tag-profile.js"],
+      "public": ["canonical token helpers", "ordered native write plan", "project profile and explicit legacy migration", "local visual projection"],
+      "state": "canonical Tag identity, native occurrence, ordered write plan and project rules; stateless visual projection",
+      "deps": ["tag-core.js"],
+      "tests": ["tests/test_tag_core.js", "tests/test_tag_write_plan.js", "tests/test_tag_identity.js", "tests/test_tag_profile.js", "tests/test_tag_projection.js"],
+      "smoke": ["E218", "E223", "E274"],
       "p0": true
     },
     {
@@ -74,13 +129,36 @@
       "files": [
         "electron/workspace/target-edit.js",
         "electron/workspace/target-caret.js",
-        "electron/workspace/editor-insert.js"
+        "electron/workspace/editor-insert.js",
+        "electron/workspace/editor-input.js"
       ],
       "public": ["create(deps)"],
-      "state": "target caret/line editing and token insertion",
+      "state": "target input normalization, local edit feedback, caret/line editing and token insertion",
       "deps": ["tag-core.js", "store-core.js"],
-      "tests": ["tests/test_target_edit.js", "tests/test_target_caret.js", "tests/test_editor_insert.js"],
-      "smoke": ["E224", "E225"],
+      "tests": ["tests/test_target_edit.js", "tests/test_target_caret.js", "tests/test_editor_insert.js", "tests/test_editor_input.js"],
+      "smoke": ["E224", "E225", "E270"],
+      "p0": true
+    },
+    {
+      "module": "autosave-manager",
+      "owner": "workspace-autosave",
+      "files": ["electron/workspace/autosave-manager.js"],
+      "public": ["create(deps): saveSoon/saveNow/cancel"],
+      "state": "input-time draft snapshots and per-row debounce timer lifecycle",
+      "deps": [],
+      "tests": ["tests/test_autosave_manager.js"],
+      "smoke": ["E264"],
+      "p0": true
+    },
+    {
+      "module": "confirm-coordinator",
+      "owner": "workspace-confirm",
+      "files": ["electron/workspace/confirm-coordinator.js"],
+      "public": ["create(deps): arm/clear/watchdogDecision"],
+      "state": "confirm watchdog timer lifecycle and read-only verification",
+      "deps": [],
+      "tests": ["tests/test_confirm_coordinator.js", "tests/test_status_watchdog.js"],
+      "smoke": ["E250", "E265"],
       "p0": true
     },
     {
