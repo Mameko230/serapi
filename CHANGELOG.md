@@ -3,6 +3,15 @@
 > 这个文件只保留正式 Release 摘要；历史版本见 [`docs/archive/changelog/CHANGELOG_2026-12-08.md`](docs/archive/changelog/CHANGELOG_2026-12-08.md)。
 > 未发版变更写 [`docs/UNRELEASED.md`](docs/UNRELEASED.md)。
 
+## 2.3.4（2026-12-15，prerelease）
+
+- Tag 规则体系重构：规则分全局/项目两层并按具体身份匹配，未配置 Tag 按 memoQ 原样显示；点原文 Tag 配规则更省心，换行等分类只显示相关字段。
+- 写回对齐 memoQ 语义：译文 Tag 数量与原文不符只警告不阻塞；F9 不再误报「原生编号尚未载入」。
+- 修复 Enter 换行在真实输入路径残留 `<br>`、光标漂移与写回 nodeType 失败。
+- 修复 emoji 等非 BMP 字符导致整段写回 400；Ctrl+A 全选删除现在真正清空整段，Ctrl+Z 可恢复。
+- 更新弹窗启动安装后不再被迟到的下载进度覆盖。
+- 本版为 prerelease；direct:true、Setup 复核及完整 P0 真机矩阵仍有未覆盖项。
+
 ## 2.3.3（2026-12-14，prerelease）
 
 - 修复 R2 行写回、Engine 网页端实时刷新与长文档 TM/TB 行关联。
