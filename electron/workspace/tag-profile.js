@@ -13,7 +13,7 @@
   const VERSION = 1;
   const CATEGORIES = [
     'newline', 'color', 'sprite', 'item', 'variable', 'placeholder',
-    'style', 'hidden', 'unknown',
+    'style', 'bold', 'italic', 'underline', 'hidden', 'unknown',
   ];
 
   const CATEGORY_DEFAULTS = {
@@ -24,6 +24,9 @@
     variable:    { countForLimit: false, qaExempt: true },
     placeholder: { countForLimit: false, qaExempt: true },
     style:       { countForLimit: false, qaExempt: true },
+    bold:        { countForLimit: false, qaExempt: true },
+    italic:      { countForLimit: false, qaExempt: true },
+    underline:   { countForLimit: false, qaExempt: true },
     hidden:      { countForLimit: false, qaExempt: true },
     unknown:     { countForLimit: false, qaExempt: true },
   };
@@ -35,16 +38,6 @@
       id: 'builtin:newline:mq-ch',
       category: 'newline',
       pattern: 'mq:ch',
-      label: '换行',
-      priority: 100,
-      countForLimit: false,
-      qaExempt: true,
-      limits: { maxChars: null, maxLines: null },
-    },
-    {
-      id: 'builtin:newline:br',
-      category: 'newline',
-      pattern: 'br',
       label: '换行',
       priority: 100,
       countForLimit: false,
@@ -214,6 +207,62 @@
     };
   }
 
+  const LEGACY_CATEGORIES = {
+    newlineTags: 'newline', placeholderTags: 'placeholder', hiddenTags: 'hidden',
+    colorTags: 'color', boldTags: 'bold', italicTags: 'italic', underlineTags: 'underline',
+  };
+
+  function tagRulesFromProfile(resolvedOrProfile) {
+    const rules = Array.isArray(resolvedOrProfile) ? resolvedOrProfile : resolveProfile(resolvedOrProfile);
+    const out = {
+      newlineTags: ['mq:ch', '\\n'], placeholderTags: [], hiddenTags: [], colorTags: [],
+      boldTags: [], italicTags: [], underlineTags: [],
+    };
+    for (const rule of rules) {
+      const key = Object.keys(LEGACY_CATEGORIES).find((name) => LEGACY_CATEGORIES[name] === rule.category);
+      if (!key || (rule.category === 'newline' && (rule.pattern === 'mq:ch' || rule.pattern === '\\n'))) continue;
+      out[key].push({ pattern: rule.pattern, close: rule.close || '', color: rule.color || '' });
+    }
+    return out;
+  }
+
+  function structureSignature(resolvedOrProfile) {
+    const rules = Array.isArray(resolvedOrProfile) ? resolvedOrProfile : resolveProfile(resolvedOrProfile);
+    return JSON.stringify(rules.filter((rule) => rule.category === 'newline')
+      .map((rule) => [rule.id, rule.pattern, rule.priority]));
+  }
+
+  function legacyEntries(legacy, key) {
+    return (Array.isArray(legacy && legacy[key]) ? legacy[key] : []).map((raw) => {
+      const entry = typeof raw === 'string' ? { pattern: raw } : raw || {};
+      return {
+        pattern: String(entry.pattern || '').trim(), close: String(entry.close || ''),
+        color: String(entry.color || ''),
+      };
+    }).filter((entry) => entry.pattern);
+  }
+
+  function legacyCustomCount(legacy) {
+    return Object.keys(LEGACY_CATEGORIES).reduce((count, key) => count + legacyEntries(legacy, key)
+      .filter((entry) => key !== 'newlineTags' || !['mq:ch', '\\n', '\n'].includes(entry.pattern)).length, 0);
+  }
+
+  function mergeLegacyRules(projectProfile, legacy) {
+    const profile = normalizeProfile(projectProfile, projectProfile && projectProfile.projectKey);
+    for (const key of Object.keys(LEGACY_CATEGORIES)) {
+      legacyEntries(legacy, key).forEach((entry, index) => {
+        if (key === 'newlineTags' && ['mq:ch', '\\n', '\n'].includes(entry.pattern)) return;
+        const id = 'project:legacy:' + key + ':' + index;
+        profile.rules = profile.rules.filter((rule) => rule.id !== id);
+        profile.rules.push(normalizeRule({
+          id, category: LEGACY_CATEGORIES[key], pattern: entry.pattern,
+          close: entry.close, color: entry.color, source: 'project',
+        }, { source: 'project' }));
+      });
+    }
+    return profile;
+  }
+
   function projectKeyFromUrl(url) {
     const text = String(url || '');
     if (!text) return '';
@@ -264,6 +313,10 @@
     resolveProfile,
     classifyToken,
     ruleMatches,
+    tagRulesFromProfile,
+    structureSignature,
+    legacyCustomCount,
+    mergeLegacyRules,
     projectKeyFromUrl,
     loadProjectProfile,
     saveProjectProfile,

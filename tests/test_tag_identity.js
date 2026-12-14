@@ -1,4 +1,4 @@
-// Bridge consumes a workspace-bound nativeRef and only uniquely recovers legacy tokens.
+// Bridge consumes only a workspace-bound nativeRef; it never guesses identity.
 const assert = require('assert');
 const vm = require('vm');
 const { readBridgeSource } = require('./_bridge_source');
@@ -13,9 +13,9 @@ const source = {
   attributes: [{ type: 1, name: 'val', value: '${x}' }],
 };
 const used = {};
-const exact = api.sourceTagFor({ t: 'tag', name: 'mq:rxt', display: '${x}', raw: source }, [source], used);
-assert.deepStrictEqual(JSON.parse(JSON.stringify(exact)), source, 'exact raw symbol is reused');
-assert.strictEqual(used[0], true);
+assert.strictEqual(api.sourceTagFor({ t: 'tag', name: 'mq:rxt', display: '${x}', raw: source }, [source], used), null,
+  'even an exact raw symbol without workspace provenance is rejected');
+assert.strictEqual(used[0], undefined);
 
 const used2 = {};
 const hydrated = {
@@ -23,10 +23,9 @@ const hydrated = {
   raw: { ...source, output: '99', cacheField: true },
   attrs: { name: 'mq:rxt', displayText: '${x}', attributes: source.attributes },
 };
-const fallback = api.sourceTagFor(hydrated, [source], used2);
-assert.deepStrictEqual(JSON.parse(JSON.stringify(fallback)), source,
-  'a single semantic source candidate recovers a legacy hydrated token');
-assert.strictEqual(used2[0], true);
+assert.strictEqual(api.sourceTagFor(hydrated, [source], used2), null,
+  'bridge never recovers identity by unique name/display');
+assert.strictEqual(used2[0], undefined);
 assert.strictEqual(api.sourceTagFor({ t: 'tag', name: 'mq:rxt', display: 'other' }, [source], {}), null,
   'different visible value is not silently paired');
 
@@ -55,5 +54,37 @@ assert.strictEqual(String(cacheOrderResult.output), '8',
 const newline = { type: 2, name: 'mq:ch', inlineTagType: 2, display: { text: 'br' }, attributes: [] };
 const withNewline = api.sourceTagFor(bound, [source, newline, repeated], {});
 assert.strictEqual(String(withNewline.output), '8',
-  'sourceIndex counts ordinary occurrences, not newline symbols');
+  'legacy ordinary-only indexes remain compatible only with full native evidence');
+
+const rawIndexed = { ...bound, nativeRef: { ...bound.nativeRef, sourceIndex: 2 } };
+assert.strictEqual(String(api.sourceTagFor(rawIndexed, [source, newline, repeated], {}).output), '8',
+  'new sourceIndex addresses the raw Tag sequence including newlines');
+const copied = {
+  ...bound,
+  nativeRef: { sourceIndex: 0, occurrence: 0, symbol: source, copyOfSource: true },
+};
+const originalBound = {
+  ...bound,
+  nativeRef: { sourceIndex: 0, occurrence: 0, symbol: source },
+};
+const copyUsed = {};
+assert.strictEqual(String(api.sourceTagFor(originalBound, [source], copyUsed).output), '7');
+assert.strictEqual(String(api.sourceTagFor(copied, [source], copyUsed).output), '7',
+  'an explicit copy can reuse an already consumed source template');
+const copyFirstUsed = {};
+assert.strictEqual(String(api.sourceTagFor(copied, [source], copyFirstUsed).output), '7');
+assert.strictEqual(String(api.sourceTagFor(originalBound, [source], copyFirstUsed).output), '7',
+  'a copy does not consume the original occurrence');
+assert.strictEqual(api.sourceTagFor(originalBound, [source], copyFirstUsed), null,
+  'ordinary duplicate occurrence remains rejected');
+const customNewline = {
+  type: 2, name: 'mq:rxt', output: '11', inlineTagType: 2,
+  display: { text: '<br>' }, attributes: [{ type: 1, name: 'val', value: '<br>' }],
+};
+const boundCustomNewline = {
+  t: 'tag', name: 'mq:rxt', display: '<br>', attrs: customNewline,
+  nativeRef: { sourceIndex: 0, symbol: customNewline },
+};
+assert.strictEqual(String(api.sourceTagFor(boundCustomNewline, [customNewline], {}).output), '11',
+  'project newline Tags consume the same bound identity path as ordinary Tags');
 console.log('TAG_IDENTITY_TEST: PASS');

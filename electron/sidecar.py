@@ -284,7 +284,11 @@ def _workspace_normalize(params):
                 if not isinstance(run, dict):
                     continue
                 if run.get("t") == "newline":
-                    runs_out.append({"t": "newline"})
+                    projected_newline = {"t": "newline"}
+                    newline_token = run.get("token")
+                    if isinstance(newline_token, dict) and newline_token.get("t") == "tag":
+                        projected_newline["token"] = newline_token
+                    runs_out.append(projected_newline)
                 elif run.get("t") == "text":
                     value = str(run.get("v") or "")
                     if value:
@@ -292,11 +296,8 @@ def _workspace_normalize(params):
                 elif run.get("t") == "tag":
                     name = str(run.get("name") or "")
                     label = str(run.get("label") or name)
-                    if name in ("mq:ch", "br") or label.lower() == "br":
-                        # A newline tag is a visual line boundary for the
-                        # projection; it is not a visible Tag capsule.
-                        runs_out.append({"t": "newline"})
-                        continue
+                    # Native newlines stay tags in the raw stream. Only the
+                    # workspace's built-in/project rules may project a line break.
                     projected = {"t": "tag", "name": name, "label": label}
                     token = run.get("token")
                     if isinstance(token, dict) and token.get("t") == "tag":
@@ -312,7 +313,7 @@ def _workspace_normalize(params):
                 elif isinstance(display, str):
                     label = display
                 name = str(tag.get("name") or "")
-                if name in ("mq:ch", "br") or (label or "").lower() == "br":
+                if name == "mq:ch":
                     continue
                 tags_out.append({"name": name, "label": label or name})
             return runs_out, tags_out
@@ -438,11 +439,9 @@ def _tokens_to_runs(tokens):
             elif isinstance(display, str):
                 label = display
             name = str(token.get("name") or (token.get("attrs") or {}).get("name") or "")
-            if name == "mq:ch" or label == "br":
-                # memoQ represents a newline as a tag. In the Web editor it must
-                # become a real paragraph boundary, not a visible capsule.
-                lines.append([])
-                continue
+            # Keep every native Tag in the raw run stream. The workspace applies
+            # built-in/project newline rules later; collapsing mq:ch or display=br
+            # here irreversibly discards output/NumID and the original ordering.
             label = label or name or "tag"
             lines[-1].append({
                 "t": "tag",

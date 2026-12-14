@@ -31,38 +31,39 @@ function sameNativeSymbol(left, right) {
 
 export function sourceTagFor(token, sourceTags, sourceUsed) {
     const used = sourceUsed || {};
-    const attrs = token && token.attrs ? token.attrs : {};
-    const name = String(attrs.name || token.name || '');
-    const display = displayOf(token);
-    const raw = token && token.raw;
     const ref = token && token.nativeRef;
+    const isCopy = !!(ref && ref.copyOfSource === true);
     const sources = Array.isArray(sourceTags) ? sourceTags : [];
-    const available = (index) => !used[index] && String((sources[index] || {}).type) === '2';
+    const available = (index) => (isCopy || !used[index]) && String((sources[index] || {}).type) === '2';
     const finish = (index) => {
       if (index < 0 || !available(index)) return null;
       const source = sources[index];
       const refSymbol = ref && ref.symbol;
       const out = JSON.parse(JSON.stringify(source));
-      // Some row-cache symbols omit output although the source PM node carries
-      // it. The bound nativeRef is authoritative and is verified on readback.
       if (refSymbol && (out.output === undefined || out.output === null || String(out.output) === '')
           && refSymbol.output !== undefined) out.output = refSymbol.output;
-      used[index] = true;
+      if (!isCopy) used[index] = true;
       return out;
     };
     if (ref && ref.symbol) {
+      // New write plans use one zero-based coordinate across every native Tag,
+      // including project newlines. Never reinterpret that index by display.
       const hinted = Number(ref.sourceIndex);
-      const ordinaryIndexes = [];
-      for (let i = 0; i < sources.length; i += 1) {
-        const source = sources[i] || {};
-        const display = source.display && typeof source.display === 'object' ? source.display.text : source.display;
-        if (String(source.type) === '2' && String(source.name || '') !== 'mq:ch' && String(display || '') !== 'br') {
-          ordinaryIndexes.push(i);
+      if (Number.isInteger(hinted) && hinted >= 0 && hinted < sources.length
+          && available(hinted) && sameNativeSymbol(ref.symbol, sources[hinted])) return finish(hinted);
+      if (!isCopy) {
+        // Compatibility for pre-ADR runtime refs whose sourceIndex counted only
+        // ordinary Tags. Full native identity must still match at that index.
+        const ordinaryIndexes = [];
+        for (let i = 0; i < sources.length; i += 1) {
+          if (String((sources[i] || {}).type) === '2' && String((sources[i] || {}).name || '') !== 'mq:ch') {
+            ordinaryIndexes.push(i);
+          }
         }
+        const legacyIndex = ordinaryIndexes[hinted];
+        if (legacyIndex !== undefined && available(legacyIndex)
+            && sameNativeSymbol(ref.symbol, sources[legacyIndex])) return finish(legacyIndex);
       }
-      const hintedIndex = ordinaryIndexes[hinted];
-      if (Number.isInteger(hinted) && hinted >= 0 && hintedIndex !== undefined
-          && available(hintedIndex) && sameNativeSymbol(ref.symbol, sources[hintedIndex])) return finish(hintedIndex);
       const matches = [];
       for (let i = 0; i < sources.length; i += 1) {
         if (available(i) && sameNativeSymbol(ref.symbol, sources[i])) matches.push(i);
@@ -70,25 +71,9 @@ export function sourceTagFor(token, sourceTags, sourceUsed) {
       if (matches.length === 1) return finish(matches[0]);
       return null;
     }
-    if (raw && typeof raw === 'object') {
-      const exact = [];
-      for (let i = 0; i < sources.length; i += 1) {
-        if (available(i) && JSON.stringify(sources[i]) === JSON.stringify(raw)) exact.push(i);
-      }
-      if (exact.length === 1) return finish(exact[0]);
-    }
-    // Legacy data without nativeRef is recoverable only when the semantic
-    // candidate is unique. Repeated lookalikes must not be guessed again here.
-    const candidates = [];
-    for (let i = 0; i < sources.length; i += 1) {
-      if (!available(i)) continue;
-      const source = sources[i] || {};
-      if (String(source.name || '') !== name) continue;
-      const sourceDisplay = source.display && typeof source.display === 'object'
-        ? source.display.text : source.display;
-      if (String(sourceDisplay || '') === display) candidates.push(i);
-    }
-    return candidates.length === 1 ? finish(candidates[0]) : null;
+    // The workspace write plan is the only identity authority. Raw/name/display
+    // are presentation evidence, never permission to allocate a source Tag here.
+    return null;
   }
 
 window.__mdTagIdentity = { sourceTagFor, displayOf, sameNativeSymbol };

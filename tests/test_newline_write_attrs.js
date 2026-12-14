@@ -94,7 +94,8 @@ const rawRxt = {
   attributes: [{ type: 1, name: 'val', value: '${x}' }],
 };
 const flatRxtSymbols = viewApi.newTokenSymbols(
-  [{ t: 'tag', name: 'mq:rxt', displayText: '${x}', attributes: rawRxt.attributes }],
+  [{ t: 'tag', name: 'mq:rxt', displayText: '${x}', attributes: rawRxt.attributes,
+    nativeRef: { sourceIndex: 0, occurrence: 0, symbol: rawRxt } }],
   null,
   [rawRxt],
 );
@@ -112,9 +113,13 @@ const hydratedF9Token = {
   },
   raw: { ...rawRxt, output: '99', extraCacheField: 'diff' },
 };
-const f9Symbols = viewApi.newTokenSymbols([hydratedF9Token], null, [rawRxt]);
+assert.throws(() => viewApi.newTokenSymbols([hydratedF9Token], null, [rawRxt]),
+  /occurrence/, 'bridge does not recover identity from name/display');
+const boundF9Token = { ...hydratedF9Token,
+  nativeRef: { sourceIndex: 0, occurrence: 0, symbol: rawRxt } };
+const f9Symbols = viewApi.newTokenSymbols([boundF9Token], null, [rawRxt]);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(f9Symbols)), [rawRxt],
-  'a unique legacy F9 Tag recovers its canonical source symbol');
+  'a workspace-bound F9 Tag consumes its canonical source symbol');
 
 const repeatedRxt = { ...rawRxt, output: '8' };
 const boundRepeated = {

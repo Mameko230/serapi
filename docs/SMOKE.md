@@ -570,4 +570,12 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 2. 规则保存后 pill 应立即正确显示；`data-tag-id`、canonical token、nativeRef、相邻文本节点和光标保持，不产生服务器写回或状态变化。
 3. 纯样式规则保存的完整 `renderEditor()` 次数必须为 0，局部投影次数为 1；相同 token 重复投影复用 registry id，不重复 canonicalize。相对旧路径的整树渲染与 registry canonicalize 次数下降 100%，source 匹配只保留 workspace 决策与 bridge 原生引用验真。
 4. 修改换行规则时允许走既有行结构投影，行数、Tag 原子性和写回语义不得改变；刷新后及切行返回仍显示正确。
-5. 守卫：`node tests/test_tag_rules_editor.js`、`node tests/test_tag_projection.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏规则类型、调用计数和布尔结果。
+5. 守卫：`node tests/test_tag_profile.js`、`node tests/test_tag_projection.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏规则类型、调用计数和布尔结果。
+
+## E274 F9 部分同形组、项目换行与明确副本（2026-12-14，dev view 通过，direct 待覆盖）
+
+1. 在脱敏测试文档选择含 7 个同形 Tag 的段，只通过 F9 插入前 4 个。网页端与 Engine 编号必须依次对应原文前 4 个 occurrence；保存和确认都成功，readback 的数量、顺序、编号和完整属性一致，随后恢复原文和状态。
+2. 将实际 `<br>` 规则只在当前项目设为换行。原文为 `<br> → mq:ch` 时连续两次 Enter，写回必须保持该顺序；第三次 Enter 必须追加明确 `<br>` 副本，不得重排前两项或伪造无模板换行。
+3. 从有效原文 Tag 复制额外副本到译文，副本与首份共享完整原生键值但不消耗 occurrence；F9 仍只选择第一个未使用 occurrence。未知外部粘贴或无来源重复必须无编号、在 PUT 前拒绝并保留草稿。
+4. 旧 `serapi:tagRules` 不得自动生效；只有点击“导入旧全局规则”后才复制到当前项目。纯样式保存的完整 `renderEditor()` 次数为 0，修改换行结构才允许完整重投影。
+5. 恢复测试段正文与状态。守卫：`node tests/test_tag_write_plan.js`、`node tests/test_f9_occurrence.js`、`node tests/test_tag_identity.js`、`node tests/test_tag_profile.js`、`node tests/test_tag_projection.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、编号次序、PUT 次数、渲染计数和布尔结果。

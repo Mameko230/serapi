@@ -59,21 +59,19 @@ export function sourceRuns(seg) {
         var label = typeof display === 'object'
           ? String(display.text == null ? '' : display.text)
           : String(display == null ? '' : display);
-        if (name === 'mq:ch' || label.toLowerCase() === 'br') {
-          // Keep newline tags in the run stream so the editor can show source
-          // and target line structure instead of silently dropping them.
-          out.push({ t: 'newline' });
+        var tagType = String(sym.inlineTagType) === '2' ? 'inline-self-closed' : 'inline-closed';
+        var token = {
+          t: 'tag', name: name, display: label, tagType: tagType, raw: sym,
+          attrs: { name: name, type: tagType, output: sym.output, NumID: sym.NumID,
+                   displayText: label, isSpecial: !!display.isSpecial, attributes: sym.attributes },
+        };
+        if (name === 'mq:ch') {
+          // Only the built-in empty-key newline is normalized here. A custom
+          // display=br remains a Tag until the current project classifies it.
+          out.push({ t: 'newline', token: token });
           continue;
         }
-        var tagType = String(sym.inlineTagType) === '2' ? 'inline-self-closed' : 'inline-closed';
-        out.push({
-          t: 'tag', name: name, label: label || name,
-          token: {
-            t: 'tag', name: name, display: label, tagType: tagType, raw: sym,
-            attrs: { name: name, type: tagType, output: sym.output,
-                     displayText: label, isSpecial: !!display.isSpecial, attributes: sym.attributes },
-          },
-        });
+        out.push({ t: 'tag', name: name, label: label || name, token: token });
       } else {
         buf += symbolText(sym.value);
       }
