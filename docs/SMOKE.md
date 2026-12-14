@@ -611,3 +611,9 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 4. 新增规则可选保存到全局或本项目；未识别项目时强制全局。表单按分类显隐：换行无颜色/图标/字数字段；颜色类才有颜色/关闭模式；变量类才有字数/行数/计入限制。
 5. 弹层双 Tab：「Tag 规则」「字数限制」，点 pill 进来落在「Tag 规则」；字数限制保存行为不变。无命中规则的 Tag 投影仍为 `#编号 + 键值`，F9 插入与写回不受影响。
 6. 恢复：删除测试规则，段内显示与基线一致。守卫：`node tests/test_tag_profile.js`、`node electron/tests/workspace-contract.js`；仅记录脱敏段号、计数和布尔结果。
+
+## E279 emoji 写回与 Ctrl+A 全选删除（2026-12-15，dev 通过）
+
+1. emoji 写回：真实文档 533 段尾部插入非 BMP 字符（😱 U+1F631），Ctrl+S。修复前：memoQ 服务端整个 PUT 400（`symbols[122]` 无法转 `System.UInt16`）；修复后：toast「已保存当前段」，代理对按 UTF-16 码元拆两个 symbol，写回与 readback 校验通过。随后删除该字符再保存恢复原状。只记段号、字符码点、布尔结果。
+2. 全选删除：编辑器内 Ctrl+A（真实 keydown 目标是 contenteditable 根）+ Backspace。修复前：内容删光但 37 个换行行残留；修复后：折叠为单一空行（换行 Tag 与普通 pill 一并删除），Ctrl+Z 一步恢复到基线（行数/文本长度/尾部码点完全一致）。
+3. 附带修复：Ctrl+A 门 `targetElementOf(event.target)` 对编辑器根恒为 null（真机拦截从未生效，走浏览器默认选择），改为回退 selection 锚点解析，与 Enter/Backspace 分支同策略。守卫：`node tests/test_target_edit.js`、`node tests/test_editor_actions.js`、`node tests/test_newline_write_attrs.js`；仅记录脱敏计数与布尔结果。

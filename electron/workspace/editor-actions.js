@@ -127,7 +127,11 @@
         return;
       }
       const ctrlSelectAll = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a"
-        && deps.targetElementOf(event.target);
+        && (deps.targetElementOf(event.target)
+          // E279: a real Ctrl+A keydown targets the contenteditable root, not
+          // a .target-text line — resolve from the selection anchor like the
+          // sibling Enter/Backspace handlers do.
+          || deps.targetElementOf(win.getSelection && win.getSelection().anchorNode));
       if (ctrlSelectAll) {
         event.preventDefault();
         deps.selectAllTargetText();

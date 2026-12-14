@@ -115,9 +115,12 @@ export function create(deps) {
       for (var i = 0; i < (tokens || []).length; i++) {
         var tk = tokens[i] || {};
         if (tk.t === 'text') {
-          var chars = Array.from(String(tk.v == null ? '' : tk.v));
-          for (var c = 0; c < chars.length; c++) {
-            out.push({ type: 1, value: chars[c].codePointAt(0) });
+          // 线格式是 UTF-16 code unit（服务端 symbols[].value 为 System.UInt16）。
+          // 按码元切分：非 BMP 字符（emoji 等码点 > 0xFFFF）自然成为代理对两个
+          // symbol；整码点直传会让 memoQ 整个 PUT 400（E279）。
+          var text = String(tk.v == null ? '' : tk.v);
+          for (var c = 0; c < text.length; c++) {
+            out.push({ type: 1, value: text.charCodeAt(c) });
           }
         } else if (tk.t === 'newline') {
           // 按顺序复用原文的换行 symbol，而不是把第一个 symbol 重复用于

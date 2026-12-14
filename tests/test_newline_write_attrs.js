@@ -138,4 +138,17 @@ const foreignAgainstTwo = viewApi.newTokenSymbols([hydratedF9Token], null, [rawR
 assert.strictEqual(String(foreignAgainstTwo[0].output), '99',
   'ambiguity among source Tags is irrelevant for a foreign Tag: its own identity wins');
 
+// E279: the wire format is UTF-16 code units (server type is System.UInt16).
+// A non-BMP character (code point > 0xFFFF, e.g. an emoji) must split into a
+// surrogate pair; one oversized code-point value makes memoQ reject the whole
+// PUT with HTTP 400 "Error converting value … to type 'System.UInt16'".
+const emojiText = viewApi.newTokenSymbols([{ t: 'text', v: 'A\uD83D\uDE31B' }], null, []);
+const emojiValues = JSON.parse(JSON.stringify(emojiText.map((s) => s.value)));
+assert.deepStrictEqual(emojiValues, [65, 0xD83D, 0xDE31, 66],
+  'non-BMP text splits into UTF-16 surrogate-pair symbols');
+const bmpText = viewApi.newTokenSymbols([{ t: 'text', v: '中文\u00A0' }], null, []);
+const bmpValues = JSON.parse(JSON.stringify(bmpText.map((s) => s.value)));
+assert.deepStrictEqual(bmpValues, [0x4E2D, 0x6587, 0xA0],
+  'BMP text keeps one symbol per character');
+
 console.log('NEWLINE_WRITE_ATTRS_TEST: PASS');
