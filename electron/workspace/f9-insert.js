@@ -29,7 +29,7 @@
       if (!missing) missing = token;
       remaining += 1;
     }
-    return { missing, remaining };
+    return { missing, remaining, writable: !missing || deps.hasWritableNativeRef(missing) };
   }
 
   function create(deps) {
@@ -72,11 +72,13 @@ function insertNextTag() {
     canonicalize: canonicalizeTagTokens,
     signature: tagSignature,
     visualKey: tagVisualKey,
+    hasWritableNativeRef: deps.hasWritableNativeRef,
     isNewline: isNewlineTag,
   });
   const missing = selected.missing;
   const remaining = selected.remaining;
   if (!missing) { toast("没有缺少的 Tag"); return; }
+  if (!selected.writable) { toast("Tag 原生编号尚未载入，请等段详情加载后重试"); return; }
   const rawDisplay = missing.display || (missing.attrs && missing.attrs.displayText) || missing.name || "tag";
   const display = String(typeof rawDisplay === "object" ? (rawDisplay.text || "") : rawDisplay);
   const run = { t: "tag", label: display, name: String(missing.name || ""), token: missing };

@@ -25,7 +25,7 @@
 | 术语新增/编辑/快速新增/删除只失效当前行，双 cache 按序失效且不重建工作区 | `tests/test_hits_manager.js`；`tests/test_term_editor.js`；`tests/test_filter_runtime.js`；workspace-contract | E271 |
 | 重复同形 Tag 绑定唯一 source occurrence；TM 整句/片段与换行拆分只经过一次 token→run 投影；写回逐序核对 output/NumID 与完整属性，歧义失败保留草稿 | `tests/test_tag_core.js`；`tests/test_tag_identity.js`；`tests/test_newline_write_attrs.js`；`tests/test_editor_insert.js`；workspace-contract | E272 |
 | 样式规则只更新局部 pill 且保持 registry/nativeRef；换行结构变化才完整重投影 | `tests/test_tag_profile.js`；`tests/test_tag_projection.js`；workspace-contract | E273/E274 |
-| F9 可选择部分同形 occurrence；异构换行按视觉顺序写回；额外 Enter/明确副本不消耗 occurrence，无来源 Tag 零 PUT | `tests/test_tag_write_plan.js`；`tests/test_f9_occurrence.js`；`tests/test_tag_identity.js`；`tests/test_newline_tags.py`；`tests/test_workspace_lines.py`；workspace-contract | E274 |
+| F9 可选择部分同形 occurrence；异构换行按视觉顺序写回；额外 Enter/明确副本不消耗 occurrence，无来源 Tag 零 PUT；同语义弱快照不得降级强原生身份，弱证据 F9 零插入 | `tests/test_tag_write_plan.js`；`tests/test_f9_occurrence.js`；`tests/test_segment_detail.js`；`tests/test_tag_identity.js`；`tests/test_newline_tags.py`；`tests/test_workspace_lines.py`；workspace-contract | E274 |
 
 ## P1（核心工作区）
 

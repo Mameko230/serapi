@@ -35,6 +35,7 @@
 | G7 术语修改清空所有行缓存且新增/编辑/快速新增重建工作区 | 全局 epoch/cache/timer 与 Engine dirty 绑定术语局部行为，成功路径刷新边界不一致 | `tests/test_hits_manager.js`、`tests/test_term_editor.js`、`tests/test_filter_runtime.js`；E271；已实现，待真机验证 |
 | 重复同形 Tag 在网页端/Engine 编号和键值可能错配；仅插入部分同形组时拒绝写回 | F9 未携带 occurrence，部分同形组 hydration 歧义；workspace/bridge 双重猜配；视觉换行丢失原生身份 | `tests/test_tag_write_plan.js`、`tests/test_f9_occurrence.js`、`tests/test_tag_core.js`、`tests/test_tag_identity.js`、workspace-contract；E272 普通 F9/TM view 真机通过；E274 4/7 部分组、混合换行、额外副本及外来 Tag 零 PUT dev view 真机通过，direct 待覆盖 |
 | 新增显示规则触发完整编辑器重建与重复 canonicalize | 项目规则刷新无条件整树重绘；旧全局规则与项目方案重复入口 | `tests/test_tag_profile.js`、`tests/test_tag_projection.js`、workspace-contract；纯样式保存局部投影 E274 dev 真机通过（0 次整树渲染、1 次局部投影），其他规则操作待覆盖 |
+| 完整源详情被弱行列表／后台快照降级，F9 生成无法写回的 Tag | 同语义快照合并缺少原生身份强度保护；弱证据也能进入 F9 | `tests/test_segment_detail.js`、`tests/test_f9_occurrence.js`、`tests/test_tag_core.js`；E274 dev 刷新前后 7/7 原生身份保持、弱证据 F9 零插入，direct 场景未覆盖 |
 
 ## 2.3.1 相关修复
 

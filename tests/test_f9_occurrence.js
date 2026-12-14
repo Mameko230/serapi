@@ -24,6 +24,7 @@ for (let index = 0; index < 7; index += 1) {
     canonicalize: T.canonicalize,
     signature: T.signature,
     visualKey: T.visualKey,
+    hasWritableNativeRef: T.hasWritableNativeRef,
     isNewline: () => false,
   });
   assert(selected && selected.missing, 'F9 finds occurrence ' + (index + 1));
@@ -34,7 +35,25 @@ const exhausted = context.SerapiF9Insert.selectNext(occurrences, target, {
   canonicalize: T.canonicalize,
   signature: T.signature,
   visualKey: T.visualKey,
+  hasWritableNativeRef: T.hasWritableNativeRef,
   isNewline: () => false,
 });
 assert.strictEqual(exhausted.missing, null);
+
+const weak = T.sourceOccurrences([T.canonicalToken({
+  t: 'tag', name: 'mq:rxt', display: '${x}',
+  raw: {
+    type: 2, name: 'mq:rxt', inlineTagType: 2,
+    display: { text: '${x}' }, attributes: [{ name: 'val', type: 1, value: '${x}' }],
+  },
+})]);
+const weakSelection = context.SerapiF9Insert.selectNext(weak, [], {
+  canonicalize: T.canonicalize,
+  signature: T.signature,
+  visualKey: T.visualKey,
+  hasWritableNativeRef: T.hasWritableNativeRef,
+  isNewline: () => false,
+});
+assert(weakSelection.missing, 'weak source remains visible to F9 selection');
+assert.strictEqual(weakSelection.writable, false, 'weak native identity blocks F9 insertion');
 console.log('F9_OCCURRENCE_TEST: PASS');
