@@ -21,6 +21,7 @@ const calls = {
   stabilize: [],
 };
 const listeners = {};
+let focusoutSeg = null;
 const V = context.window.SerapiEditorInput.create({
   document: {
     body: { classList: { remove() { touched.push('class'); } } },
@@ -49,6 +50,8 @@ const V = context.window.SerapiEditorInput.create({
   deletePendingRowStatus(key) { calls.pendingDeletes.push(key); },
   perfAdd() {},
   perfOn: false,
+  // E290: focusout reconcile needs the current segment from the app side.
+  getCurrentSegment: () => focusoutSeg,
 });
 V.handle({ target: {}, isComposing: false }, null, { locked: true, key: 'k' });
 V.handle({ target: {}, isComposing: true }, null, { locked: false, key: 'k' });
@@ -112,4 +115,16 @@ assert.strictEqual(segR._localEditSeq, 1);
 // 锁定段不收编。
 targetRows[0].textContent = 'locked preedit';
 assert.strictEqual(V.reconcile({ locked: true, tgt: 'x' }), false, '锁定段不收编');
+
+// E290：focusout 捕获阶段立即收编——浏览器在 focusout 之后、click 之前丢弃
+// 组合，selectSegment 的 reconcile 来不及，失焦瞬间是最后的收编时机。
+targetRows[0].textContent = 'abcceshi';
+focusoutSeg = { locked: false, key: 'row-f', tgt: 'abc', _localEditSeq: 0 };
+listeners.focusout({ target: { isEditor: true } });
+assert.strictEqual(focusoutSeg.tgt, 'abcceshi', 'focusout 时必须收编 preedit');
+assert.strictEqual(focusoutSeg._dirty, true);
+// 编辑器外的 focusout 不触发收编。
+focusoutSeg = { locked: false, key: 'row-g', tgt: 'abc', _localEditSeq: 0 };
+listeners.focusout({ target: { isEditor: false } });
+assert.strictEqual(focusoutSeg.tgt, 'abc', '编辑器外 focusout 不收编');
 console.log('EDITOR_INPUT_TEST: PASS');

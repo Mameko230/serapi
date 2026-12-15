@@ -8,6 +8,11 @@ _dirty 闸/草稿冲刷/E288 恢复全部不可见；renderEditor 切走即销�
 
 修复：selectSegment 冲刷点之前先 editorInput.reconcile(previous)——DOM 与
 model 不一致就说明有未同步文本，按 handle 同款规则收编进 model 并置脏。
+
+第一版只挂在 selectSegment，dev 实测仍丢字：时间线显示浏览器在 focusout
+之后、click 之前就丢弃组合文本，selectSegment 触发时 DOM 已被还原。
+第二版（本测试覆盖）：editor-input 在 focusout 捕获阶段立刻收编——
+失焦瞬间是组合被丢弃前的最后时机。
 """
 from pathlib import Path
 
@@ -30,5 +35,14 @@ assert "seg._dirty = true;" in module and "seg._userEdited = true;" in module, \
     "reconcile 收编后未置保护标记"
 assert "return { handle, reconcile, isComposing: () => composing };" in module, \
     "reconcile 未导出"
+
+# 3. focusout 捕获收编（第二版）：失焦瞬间是组合被浏览器丢弃前的最后时机
+_fo = module.index('document.addEventListener("focusout"')
+_assert_captures = module.index("}, true);", _fo)
+assert _fo < _assert_captures, "focusout 监听必须是捕获阶段"
+assert "deps.getCurrentSegment" in module, "focusout 收编缺少 getCurrentSegment dep"
+_seg_create = app.index("SerapiEditorInput.create({")
+_dep = app.index("getCurrentSegment: () => segments[state.current],", _seg_create)
+assert _dep > _seg_create, "app.js 未给 editorInput 注入 getCurrentSegment dep"
 
 print("E290_RECONCILE_TEST: PASS")

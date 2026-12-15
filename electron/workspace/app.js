@@ -4035,6 +4035,7 @@ const editorInput = window.SerapiEditorInput.create({
   clearQaFocus: () => { qaFocus = null; clearQaFocusHighlight(); },
   deletePendingRowStatus: (key) => statusAuthority.clear(key),
   clearConfirmWatchdog,
+  getCurrentSegment: () => segments[state.current],
   perfAdd,
   perfOn: PERF_ON,
 });
@@ -6435,8 +6436,7 @@ async function loadSegmentDetail(index) {
 
 function selectSegment(no, source) {
   const idx = segments.findIndex((s) => Number(s.no) === Number(no)); if (idx < 0) return;
-    if (jumpLockTarget && Number(no) !== jumpLockTarget) { jumpLockTarget = 0; jumpLockUntil = 0; }
-  clearPaneSelections();
+    if (jumpLockTarget && Number(no) !== jumpLockTarget) { jumpLockTarget = 0; jumpLockUntil = 0; } clearPaneSelections();
   const previous = segments[state.current];
   editorInput.reconcile(previous); // E290：切走前收编 DOM 未同步文本（IME preedit 等）——preedit 只在 DOM 时所有保护门不可见，切走即丢
   if (previous && previous._dirty) saveDraftNow(previous);
