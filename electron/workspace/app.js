@@ -803,7 +803,10 @@ function applySnapshot(snapshot) {
   }
   contextLines = Array.isArray(snapshot.contextLines) ? snapshot.contextLines : [];
   qaIssues = Array.isArray(snapshot.qa) ? snapshot.qa : [];
-  hits = Array.isArray(snapshot.hits) ? snapshot.hits : [];
+  // E282: 快照只在显式携带 hits 时覆盖命中面板。同文档的周期刷新与窗口
+  // 滑动不带 hits 字段，无权清空——清空后下一次 renderHits 会把真实命中画
+  // 成假的「没有记忆或术语命中」。跨文档清空由 docChanged 路径负责。
+  if (Array.isArray(snapshot.hits)) hits = snapshot.hits;
   projectInfo = Object.assign({}, projectInfo, snapshot.project || {});
   workspaceSource = snapshot.source || (snapshot.synthetic ? "synthetic" : "engine-listRows");
   state.current = Math.max(0, Math.min(segments.length - 1, Number(snapshot.current) || 0));
@@ -1514,6 +1517,12 @@ async function applySegmentWindow(startNo, motionAnchorNo) {
   applySnapshot(normalized.result);
   const anchorIndex = segments.findIndex((seg) => Number(seg.no) === Number(anchorNo));
   state.current = anchorIndex >= 0 ? anchorIndex : 0;
+  // E282: 窗口滑动后当前段身份可能变化，旧命中不属于新段：清空并按新当前段
+  // 重载（命中缓存命中则即刻还原，否则先渲染诚实的读取骨架）。
+  hits = [];
+  hitsLoading = true;
+  hitsLoadingKey = "";
+  loadHitsForSegment(segments[state.current], state.current).catch(() => {});
   renderSegmentList();
   renderContext();
   renderEditor(segments[state.current]);
@@ -1557,6 +1566,11 @@ async function loadMoreSegments(direction = "down") {
     applySnapshot(normalized.result);
     const anchorIndex = segments.findIndex((seg) => Number(seg.no) === Number(motionAnchorNo));
     state.current = anchorIndex >= 0 ? anchorIndex : 0;
+    // E282: 同 applySegmentWindow——滑动后旧命中不属于新当前段，清空并重载。
+    hits = [];
+    hitsLoading = true;
+    hitsLoadingKey = "";
+    loadHitsForSegment(segments[state.current], state.current).catch(() => {});
     renderSegmentList();
     renderContext();
     renderEditor(segments[state.current]);
@@ -5093,9 +5107,14 @@ async function loadHitsForSegment(seg, index, options) {
   } catch (err) {
     if (!hitsManager.isCurrent(request)) return;
     const entry = hitsCache.get(cacheKey); if (entry) entry.refreshing = false;
-    hitsError = String(err && err.message || err || "记忆与术语读取失败").slice(0, 160);
-    hitsLoading = false;
-    if (!background && segments[index] === seg && state.current === index) renderHits();
+    // E282: 后台（同段自动刷新/写回后重校验）失败不打断面板：旧命中原位保留，
+    // 不写全局错误条、不整面板重建，由后续 auto-refresh 自然重试。只有前台
+    // （用户切段后的首次加载）失败才展示错误面板。
+    if (!background) {
+      hitsError = String(err && err.message || err || "记忆与术语读取失败").slice(0, 160);
+      hitsLoading = false;
+      if (segments[index] === seg && state.current === index) renderHits();
+    }
   } finally {
     if (PERF_ON) perfAdd("hitsTotal", performance.now() - __hitsT0, { background: background ? 1 : 0 });
     if (hitsManager.isCurrent(request)) {
@@ -5980,6 +5999,18 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
         if (!force && activeKey && !docChanged
             && !normalized.result.segments.some((row) => row.key === activeKey)) {
           return false;
+        }
+        if (docChanged) {
+          // E282: 真实换文档：命中面板与缓存全部作废。applySnapshot 本身不再
+          // 无条件清空 hits（同文档刷新无权清空），docChanged 由这里负责。
+          // 置 loading 让换文档后的首帧渲染诚实的读取骨架而不是假空态；
+          // loadSegmentDetail 随即会为当前段启动命中加载并解除 loading。
+          hits = [];
+          hitsLoading = true;
+          hitsError = "";
+          hitsCache.clear();
+          hitsManager.invalidate();
+          hitsLoadingKey = "";
         }
         applySnapshot(normalized.result);
         if (docUrl) currentDocumentUrl = docUrl;

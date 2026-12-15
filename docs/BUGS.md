@@ -13,6 +13,7 @@
 | #67 添加术语 HTTP 500 | 待定位：权限/表单/服务端 | `tests/test_term_add_diagnostics.js`；E252 待日志 |
 | #68 筛选显示草稿但按服务端内容命中，缺少区分 | 数据源语义 | `tests/test_filter_view.js`；E251 待真机 |
 | #74 确认后自动跳转高亮抖动/光标丢失 | 自动跳转过渡竞态 | `tests/test_auto_advance_focus.js`；E253 dev 通过 |
+| TM/TB 确认切段后假「没有记忆或术语命中」并稍后自动恢复、反复横跳 | detail 重载与周期快照无资格清空命中面板（hitsLoading=false 下渲染空态） | `tests/test_e282_hits_pane.py`；E282 dev 通过 |
 | #76 加载完成后段列表/TM 重复重绘；hover 触发重绘 | 全量重绘/status 刷新 | `tests/test_stable_redraw.js`；E254/E255 dev 通过 |
 | TM/TB 详情与相似句可读性 | 详情渲染在 app、字号固定、相似句窄列 | `tests/test_hits_detail.js`、`tests/test_similar_view.js`；E256 人工观察 |
 | 符号+英文术语（如 `@inuwarai_123zxc`）原文=译文时不自动高亮，插入后才出现 | Term highlight 按单个 text node 搜索，`@` 与 `.font-latin` 分属两个节点，跨节点 term 匹配失败 | `tests/test_term_highlight_cross_node.js`、`tests/test_term_highlight.js`；E258 dev 已验证 |
