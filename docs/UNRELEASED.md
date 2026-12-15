@@ -6,13 +6,14 @@
 
 ## 待发版摘要
 
-- 重构：app.js 拆分第一批——hits 详情渲染块（约 330 行）纯移动至新模块 `workspace/hits-detail.js`，零行为变化。
+- 重构：app.js 拆分——hits 详情渲染块（#167）、选择/剪贴板/插入路径块（本 PR）纯移动至新模块，零行为变化。
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
-| 待评审 | 重构 | app.js 拆分第一批：hits 详情渲染 → hits-detail.js（纯移动，B 类） | TBD | Kimi | 离线门禁全过（check_arch / 144/144 / electron 11 套） |
+| 已合并 | 重构 | app.js 拆分第一批：hits 详情渲染 → hits-detail.js（纯移动，B 类） | #167 | Kimi | 离线门禁全过（check_arch / 144/144 / electron 11 套） |
+| 待评审 | 重构 | app.js 拆分第二批：选择/剪贴板/插入路径 → target-selection.js（纯移动，B 类） | TBD | Kimi | 离线门禁全过（check_arch / 144/144 / electron 11 套） |
 | — | — | （2.3.5 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.3.5.md，含 #157–#166 / E287–E292） | — | — | — |
 
 ## 详细记录

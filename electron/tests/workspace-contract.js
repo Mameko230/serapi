@@ -11,6 +11,7 @@ const tagProfile = fs.readFileSync(path.join(root, 'workspace', 'tag-profile.js'
 const editorDom = fs.readFileSync(path.join(root, 'workspace', 'editor-dom-core.js'), 'utf8');
 const hitsView = fs.readFileSync(path.join(root, 'workspace', 'hits-view.js'), 'utf8');
 const hitsDetail = fs.readFileSync(path.join(root, 'workspace', 'hits-detail.js'), 'utf8');
+const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection.js'), 'utf8');
 const hitsCore = fs.readFileSync(path.join(root, 'workspace', 'hits-core.js'), 'utf8');
 const filterView = fs.readFileSync(path.join(root, 'workspace', 'filter-view.js'), 'utf8');
 const qaView = fs.readFileSync(path.join(root, 'workspace', 'qa-view.js'), 'utf8');
@@ -54,14 +55,14 @@ assert.ok(app.includes('contenteditable="${locked ? "false" : "true"}"')
   && app.includes('function targetStateText('),
   'locked segments render read-only while keeping their status visible');
 assert.ok(app.includes('function sanitizeTargetClipboardHtml')
-  && app.includes('selectedTargetContainsTag') && app.includes('function copyTagPill(')
-  && app.includes('document.addEventListener("copy"')
-  && app.includes('internalTagClipboard') && app.includes('clipboardTokensFromHtml'),
+  && targetSel.includes('selectedTargetContainsTag') && app.includes('function copyTagPill(')
+  && targetSel.includes('document.addEventListener("copy"')
+  && targetSel.includes('internalTagClipboard') && app.includes('clipboardTokensFromHtml'),
   'Tag copy/paste keeps canonical tokens and a document-wide fallback');
 assert.ok(css.includes('#targetEditor .tag-pill,')
   && css.includes('#codePane .source-text .tag-pill { user-select: text;'),
   'target and source Tag pills are selectable for copy');
-assert.ok(app.includes('document.querySelectorAll("#codePane .tag-pill")'),
+assert.ok(targetSel.includes('document.querySelectorAll("#codePane .tag-pill")'),
   'source pill selection gets the same covered style');
 assert.ok(editorInput.includes('if (event && event.isComposing) return;'),
   'target input normalization is deferred until IME composition ends');
@@ -69,8 +70,8 @@ assert.ok(f9Insert.includes('sourceOccurrences(sourceTokensFromRuns(seg)')
   && f9Insert.includes('selectNext(sourceTags, targetTags') && f9Insert.includes('deps.isNewline(name, display, token)')
   && f9Insert.includes('range.insertNode(wrapper)'),
   'F9 restores one missing tag, skips real newlines, and inserts inside the target line');
-assert.ok(app.includes('lines[Math.min(Math.max(0, state.currentLine), lines.length - 1)]')
-  && app.includes('A prior native delete can remove the line blocks themselves'),
+assert.ok(targetSel.includes('lines[Math.min(Math.max(0, state.currentLine), lines.length - 1)]')
+  && targetSel.includes('A prior native delete can remove the line blocks themselves'),
   'F9 recovers the nearest target line (or recreates one) when focus is on a source-only row');
 assert.ok(app.includes('window.SerapiEditorDom.normalizeRoot')
   && editorDom.includes('child.tagName === "BR"')
@@ -574,8 +575,8 @@ assert.ok(html.includes('hitInsertMode') && app.includes('hit_insert_mode')
   'TB keeps caret/selection insertion while TM owns whole-sentence mode');
 {
   const vm = require('node:vm');
-  const start = app.indexOf('function wholeInsertMode(');
-  const end = app.indexOf('function insertTokenFragmentAtTarget(', start);
+  const start = targetSel.indexOf('function wholeInsertMode(');
+  const end = targetSel.indexOf('function insertTokensAtTarget(', start);
   assert.ok(start >= 0 && end > start, 'whole insert helpers are present');
   let cleared = 0;
   const scope = {
@@ -586,7 +587,7 @@ assert.ok(html.includes('hitInsertMode') && app.includes('hit_insert_mode')
     tokensToRuns: () => [[{ t: 'text', v: 'x' }]],
     insertTokensAtTarget: () => true,
   };
-  vm.runInNewContext(app.slice(start, end), scope);
+  vm.runInNewContext(targetSel.slice(start, end), scope);
   assert.strictEqual(scope.wholeInsertMode(), 'replace');
   assert.strictEqual(scope.insertWholeTextAtTarget('x'), true);
   assert.strictEqual(cleared, 1);
@@ -651,7 +652,7 @@ assert.ok(hitsDetail.includes('TM target symbols may omit')
   'TM insert maps tag-stripped target symbols back to source tags');
 assert.ok(editorInsert.includes('Programmatic/clipboard insertion must not depend')
   && editorInsert.includes('without any visual layer until the next render')
-  && app.includes('schedulePunctuationView();'),
+  && targetSel.includes('schedulePunctuationView();'),
   'programmatic paste/insert explicitly repaints punctuation');
 assert.ok(punctuationView.includes('updateCssHighlight("quote-pair", [])')
   && css.includes('::highlight(quote-pair)') && css.includes('background-color: transparent;'),
@@ -826,7 +827,7 @@ assert.ok(app.includes('function projectLines') && app.includes('computeLimitSna
 assert.ok(app.includes('function selectAllTargetText') && app.includes('selectionCoversAllTargets')
   && app.includes('clearAllTargetText'),
   'Ctrl+A selects all target rows and Enter/Backspace can clear the selected segment');
-assert.ok(app.includes('getData("text/plain")'),
+assert.ok(targetSel.includes('getData("text/plain")'),
   'external paste is forced to plain text');
 assert.ok(fs.existsSync(path.join(root, 'workspace', 'similar.js'))
   && html.includes('similar.js') && similarView.includes('buildCandidates')
@@ -977,7 +978,7 @@ assert.ok(!app.includes('#segList .seg-src') && !app.includes('#segList .seg-tgt
 assert.ok((app + targetCaret).includes('el.focus({ preventScroll: true })')
   && app.includes('target.focus({ preventScroll: true })')
   && (app + targetCaret).includes('const nodes = caretTextNodes(target)')
-  && app.includes('only touch the DOM when the active row actually changes'),
+  && targetSel.includes('only touch the DOM when the active row actually changes'),
   'arrow navigation keeps focus and avoids same-row class repaints');
 assert.ok(app.includes('const preserveCaret =')
   && app.includes('if (preserveCaret)')
@@ -1025,7 +1026,7 @@ assert.ok(html.includes('tag-core.js') && app.includes('window.SerapiTagCore')
 assert.ok(app.includes('source: canonicalizeTagTokens(sourceTokensFromRuns(live))')
   && app.includes('target: canonicalizeTagTokens(buildTargetTokensFromDom())'),
   'QA compares one canonical Tag identity instead of raw source/target shapes');
-assert.ok(app.includes('markSelectionTags') && app.includes('selection-covered')
+assert.ok(targetSel.includes('markSelectionTags') && targetSel.includes('selection-covered')
   && css.includes('.tag-pill.selection-covered'),
   'cross-line selections visibly mark covered Tag pills');
 assert.ok(app.includes('nextAfterReject') && app.includes('selectSegment(nextAfterReject.no, "auto-advance")'),
