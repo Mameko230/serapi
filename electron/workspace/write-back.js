@@ -36,6 +36,7 @@ window.SerapiWriteBack = (() => {
     getSegmentDetailCache,
     getStatusDowngradeAllowed,
     getSegments,
+    cleanTargetLines,
     } = deps;
 function hydrateTargetTagTokens(tokens, seg) {
   // The workspace is the only layer that binds target Tokens to source
@@ -80,8 +81,10 @@ async function saveCurrentSegment(confirm) {
   const seg = getSegments()[state.current];
   if (!host || !seg || !seg.key) return;
   getSegmentDetailCache().delete(String(seg.key));
-  const targetEls = Array.from(document.querySelectorAll("#codePane .target-text"));
-  const tgtLines = targetEls.map((el) => String(el.textContent || ""));
+  // E293: pill badges are decoration — compare/store clean text runs only,
+  // otherwise every tag row reads as "changed" and the written baseline can
+  // never converge with a clean server readback.
+  const tgtLines = cleanTargetLines();
   const tokens = hydrateTargetTagTokens(buildTargetTokensFromDom(), seg);
   if (!tokens.length) tokens.push({ t: "text", v: "" });
   const joined = tgtLines.join(" ");

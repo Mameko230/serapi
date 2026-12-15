@@ -11,6 +11,7 @@
     const normalizeTargetEditorDom = deps.normalizeTargetEditorDom;
     const buildTargetTokensFromDom = deps.buildTargetTokensFromDom;
     const canonicalizeTagTokens = deps.canonicalizeTagTokens;
+    const cleanTargetLines = deps.cleanTargetLines;
     const syncTargetEditorLayout = deps.syncTargetEditorLayout;
     const stabilizeCaretViewport = deps.stabilizeCaretViewport;
     const applyLimitSnapshot = deps.applyLimitSnapshot;
@@ -69,7 +70,9 @@
       seg._localEditSeq = (seg._localEditSeq || 0) + 1;
       const targetRows = targetEditorLines();
       seg.tgtRuns = canonicalizeTagTokens(buildTargetTokensFromDom());
-      seg.tgtLines = targetRows.map((line) => String(line.textContent || ""));
+      // E293: pill badges are decoration, not content — model text must be the
+      // clean text runs only (same basis as the server baseline / drafts).
+      seg.tgtLines = cleanTargetLines();
       seg.tgt = seg.tgtLines.join(" ");
       syncTargetEditorLayout();
       // E281: keep the caret row stable across the layout sync and minimally
@@ -95,8 +98,10 @@
     // 所有编辑保护门正常接管。返回是否有收编。
     function reconcile(seg) {
       if (!seg || seg.locked) return false;
-      const rows = targetEditorLines();
-      const lines = rows.map((line) => String(line.textContent || ""));
+      // E293: compare on a pill-aware basis. Raw textContent includes badge
+      // text, so every untouched row with tags falsely read as modified and
+      // was adopted as a dirty draft on focusout/switch-away.
+      const lines = cleanTargetLines();
       if (lines.join(" ") === String(seg.tgt || "")) return false;
       seg.tgtRuns = canonicalizeTagTokens(buildTargetTokensFromDom());
       seg.tgtLines = lines;

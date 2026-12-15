@@ -102,5 +102,25 @@
     return tokens;
   }
 
-  window.SerapiEditorDom = { lines, isTextEntry, normalize, normalizeRoot, normalizeLines, lineTokens, buildTokens };
+  // Pill-aware plain text per line: tag pills contribute NOTHING to the text
+  // (their badge/label is decoration, not content). Model tgt/tgtLines store
+  // text runs only, so clean text is the only comparable serialization.
+  // E293: raw textContent includes badge text and falsely dirties clean rows.
+  function cleanLines(root) {
+    return lines(root).map((lineEl) => {
+      let out = "";
+      const walk = (node) => {
+        if (node.nodeType === 3) { out += String(node.nodeValue || "").replace(/\u200b/g, ""); return; }
+        if (node.nodeType !== 1) return;
+        if (node.tagName === "BR") return;
+        if (node.classList && node.classList.contains("tag-pill")) return;
+        for (const child of node.childNodes) walk(child);
+      };
+      if (!lineEl) return out;
+      for (const child of lineEl.childNodes) walk(child);
+      return out;
+    });
+  }
+
+  window.SerapiEditorDom = { lines, isTextEntry, normalize, normalizeRoot, normalizeLines, lineTokens, buildTokens, cleanLines };
 })();
