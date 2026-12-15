@@ -20,9 +20,10 @@ app = (ROOT / "electron" / "workspace" / "app.js").read_text(encoding="utf-8")
 detail = (ROOT / "electron" / "workspace" / "segment-detail.js").read_text(encoding="utf-8")
 actions = (ROOT / "electron" / "workspace" / "editor-actions.js").read_text(encoding="utf-8")
 sync = (ROOT / "electron" / "workspace" / "engine-sync.js").read_text(encoding="utf-8")
+write_back = (ROOT / "electron" / "workspace" / "write-back.js").read_text(encoding="utf-8")
 
 # 1. 写回成功后建立本地权威标记
-assert "seg._localWrittenTgt = joined;" in app, "写回成功未置 _localWrittenTgt 权威标记"
+assert "seg._localWrittenTgt = joined;" in write_back, "写回成功未置 _localWrittenTgt 权威标记"
 
 # 2. 远端推送路径的写回权威闸（分歧保留本地 + 收敛解除 + 一次性告警集合）
 assert "if (target._localWrittenTgt !== undefined) {" in sync, "applyRemoteSegment 缺少写回权威闸"
