@@ -33,13 +33,18 @@
     }
 
     function persist(snapshot) {
-      deps.saveDraft(snapshot.seg, snapshot.lines, snapshot.tokens);
+      return deps.saveDraft(snapshot.seg, snapshot.lines, snapshot.tokens);
+    }
+
+    function noteStored(stored) {
+      // E289：指示必须诚实——基线未知导致拒存（E280）时不得显示「已保存」。
+      note(stored === false ? "草稿未落盘（等待段详情）" : "草稿已保存");
     }
 
     function saveNow(seg, lines, tokens) {
       if (!seg) return;
       cancel(seg);
-      persist(capture(seg, lines, tokens));
+      noteStored(persist(capture(seg, lines, tokens)));
     }
 
     function saveSoon(seg) {
@@ -53,8 +58,7 @@
       const timer = schedule(() => {
         if (timers.get(key) !== timer) return;
         timers.delete(key);
-        persist(snapshot);
-        note("草稿已保存");
+        noteStored(persist(snapshot));
       }, delay);
       timers.set(key, timer);
     }

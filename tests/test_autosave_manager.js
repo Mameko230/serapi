@@ -14,6 +14,7 @@ const timers = new Map();
 const saves = [];
 const notes = [];
 const dom = { lines: [], tokens: [] };
+let saveResult = true;
 const api = context.window.SerapiAutosaveManager.create({
   delay: 280,
   setTimeout(fn, ms) {
@@ -24,7 +25,7 @@ const api = context.window.SerapiAutosaveManager.create({
   clearTimeout(id) { timers.delete(id); },
   readLines: () => dom.lines.slice(),
   readTokens: () => dom.tokens.slice(),
-  saveDraft: (seg, lines, tokens) => saves.push({ key: seg.key, lines, tokens }),
+  saveDraft: (seg, lines, tokens) => { saves.push({ key: seg.key, lines, tokens }); return saveResult; },
   getNote: () => ({ set textContent(value) { notes.push(value); } }),
 });
 function runAllTimers() {
@@ -72,4 +73,28 @@ api.cancel(rowA);
 runAllTimers();
 assert.deepStrictEqual(saves, [{ key: 'row-b', lines: ['B pending'], tokens: [] }]);
 assert.ok(notes.includes('草稿保存中…') && notes.includes('草稿已保存'));
-console.log('AUTOSAVE_MANAGER_TEST: PASS (G1 draft snapshot)');
+
+// E289：立即冲刷（切行 saveNow）也必须更新指示——此前只有防抖路径更新，
+// 打字后 280ms 内切走的用户永远看不到指示变化。
+notes.length = 0;
+dom.lines = ['A flush']; dom.tokens = [];
+api.saveNow(rowA, ['A flush'], []);
+assert.ok(notes.includes('草稿已保存'), 'saveNow 成功后指示应翻转为已保存');
+
+// E289：拒存（E280 基线未知）时指示必须诚实，不得声称已保存。
+saveResult = false;
+notes.length = 0;
+api.saveNow(rowA, ['A refused'], []);
+assert.ok(notes.includes('草稿未落盘（等待段详情）'), '拒存时指示不得显示已保存');
+saveResult = true;
+
+// E289：防抖路径同样诚实。
+saveResult = false;
+notes.length = 0;
+dom.lines = ['A pending']; dom.tokens = [];
+api.saveSoon(rowA);
+runAllTimers();
+assert.ok(notes.includes('草稿未落盘（等待段详情）'), '防抖拒存时指示同样不得显示已保存');
+saveResult = true;
+
+console.log('AUTOSAVE_MANAGER_TEST: PASS (G1 draft snapshot + E289 note honesty)');
