@@ -33,6 +33,7 @@
         "segment-select.js",
         "tag-profile-ui.js",
         "editor-render.js",
+        "write-back.js",
         "filter-view.js",
         "qa-view.js",
         "qa-focus.js",
@@ -127,6 +128,8 @@
         "engine-sync.js",
         "segment-select.js",
         "tag-profile-ui.js",
+        "editor-render.js",
+        "write-back.js",
       "filter-view.js",
       "qa-view.js",
       "qa-focus.js",
@@ -197,6 +200,7 @@
     "segment-select.js": [],
     "tag-profile-ui.js": [],
     "editor-render.js": [],
+    "write-back.js": [],
     "filter-view.js": [
       "store-core.js"
     ],

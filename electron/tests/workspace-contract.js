@@ -11,7 +11,7 @@ const tagProfile = fs.readFileSync(path.join(root, 'workspace', 'tag-profile.js'
 const editorDom = fs.readFileSync(path.join(root, 'workspace', 'editor-dom-core.js'), 'utf8');
 const hitsView = fs.readFileSync(path.join(root, 'workspace', 'hits-view.js'), 'utf8');
 const hitsDetail = fs.readFileSync(path.join(root, 'workspace', 'hits-detail.js'), 'utf8');
-const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection.js'), 'utf8'); const tagRender = fs.readFileSync(path.join(root, 'workspace', 'tag-render.js'), 'utf8'); const segListMod = fs.readFileSync(path.join(root, 'workspace', 'segment-list.js'), 'utf8'); const engineSyncMod = fs.readFileSync(path.join(root, 'workspace', 'engine-sync.js'), 'utf8'); const segSelectMod = fs.readFileSync(path.join(root, 'workspace', 'segment-select.js'), 'utf8'); const tagProfileUiMod = fs.readFileSync(path.join(root, 'workspace', 'tag-profile-ui.js'), 'utf8'); const editorRenderMod = fs.readFileSync(path.join(root, 'workspace', 'editor-render.js'), 'utf8');
+const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection.js'), 'utf8'); const tagRender = fs.readFileSync(path.join(root, 'workspace', 'tag-render.js'), 'utf8'); const segListMod = fs.readFileSync(path.join(root, 'workspace', 'segment-list.js'), 'utf8'); const engineSyncMod = fs.readFileSync(path.join(root, 'workspace', 'engine-sync.js'), 'utf8'); const segSelectMod = fs.readFileSync(path.join(root, 'workspace', 'segment-select.js'), 'utf8'); const tagProfileUiMod = fs.readFileSync(path.join(root, 'workspace', 'tag-profile-ui.js'), 'utf8'); const editorRenderMod = fs.readFileSync(path.join(root, 'workspace', 'editor-render.js'), 'utf8'); const writeBackMod = fs.readFileSync(path.join(root, 'workspace', 'write-back.js'), 'utf8');
 const hitsCore = fs.readFileSync(path.join(root, 'workspace', 'hits-core.js'), 'utf8');
 const filterView = fs.readFileSync(path.join(root, 'workspace', 'filter-view.js'), 'utf8');
 const qaView = fs.readFileSync(path.join(root, 'workspace', 'qa-view.js'), 'utf8');
@@ -135,21 +135,21 @@ assert.ok(tagRender.includes('f3-mapped') && css.includes('.tag-pill.f3-tag.f3-m
   && tagProfileUiMod.includes('display === "\\\\n"')
   && tagProfileUiMod.includes('newlineTags: ["mq:ch", "\\\\n"]'),
   'mapped style tags collapse and literal newline tags are recognized');
-assert.ok(app.includes('function hydrateTargetTagTokens')
-  && app.includes('hydrateTargetTagTokens(buildTargetTokensFromDom(), seg)')
-  && app.includes('return tagWritePlan.write(tokens, sourceTokensFromRuns(seg));')
-  && app.includes('SerapiTagCore.verifySymbols(tokens, returnedSymbols, {')
-  && app.includes('allowMissingNativeIds: write.value.direct === true'),
+assert.ok(writeBackMod.includes('function hydrateTargetTagTokens')
+  && writeBackMod.includes('hydrateTargetTagTokens(buildTargetTokensFromDom(), seg)')
+  && writeBackMod.includes('return tagWritePlan.write(tokens, sourceTokensFromRuns(seg));')
+  && writeBackMod.includes('SerapiTagCore.verifySymbols(tokens, returnedSymbols, {')
+  && writeBackMod.includes('allowMissingNativeIds: write.value.direct === true'),
   'workspace binds native source occurrences once and strictly verifies readback');
 assert.ok(app.includes('function mapHitTokensToSource')
   && hitsDetail.includes('window.SerapiTagCore.sourceOccurrences(sourceTokensFromRuns(seg), isProjectNewlineToken)')
   && hitsDetail.includes('out.push(sourceTag);')
   && !hitsDetail.includes('out.push({ t: "tag", label: hitTokenLabel(token), name, token: sourceTag });'),
   'TM whole and fragment insertion preserve one flat canonical token stream');
-assert.ok(app.includes('function missingTagAttrs')
-  && app.includes('function writeFailureText')
-  && app.includes('Tag 缺少可写回的元数据')
-  && app.includes('译文已保存，但确认句段失败'),
+assert.ok(writeBackMod.includes('function missingTagAttrs')
+  && writeBackMod.includes('function writeFailureText')
+  && writeBackMod.includes('Tag 缺少可写回的元数据')
+  && writeBackMod.includes('译文已保存，但确认句段失败'),
   'tag write failures are preflighted and identify the failed stage');
 assert.ok(main.includes('lastEngineDocumentUrl')
   && main.includes('function restoreEngineDocument')
@@ -189,11 +189,11 @@ assert.ok(jumpDialog.includes('setDocumentRowTotal(Math.max(Number(getDocumentRo
 }
 {
   const vm = require('node:vm');
-  const start = app.indexOf('function missingTagAttrs(');
-  const end = app.indexOf('async function saveCurrentSegment(');
+  const start = writeBackMod.indexOf('function missingTagAttrs(');
+  const end = writeBackMod.indexOf('async function saveCurrentSegment(');
   assert.ok(start >= 0 && end > start, 'write preflight helpers are present');
   const scope = {};
-  vm.runInNewContext(app.slice(start, end), scope);
+  vm.runInNewContext(writeBackMod.slice(start, end), scope);
   assert.ok(scope.missingTagAttrs([{ t: 'text', v: 'ok' }, { t: 'tag', name: 'mq:rxt' }]),
     'missing tag attrs are detected before write');
   assert.strictEqual(scope.missingTagAttrs([{ t: 'tag', attrs: { name: 'mq:rxt' },
@@ -288,7 +288,7 @@ assert.ok(confirmCoordinator.includes('async function run(state)')
   'confirm watchdog verifies read-only and never issues a second confirm');
 assert.ok(confirmCoordinator.includes('normalizeConfirmText'), 'watchdog compares plain target before reporting a conflict');
 assert.ok(confirmCoordinator.includes('const watchdogs = new Map()'), 'confirm coordinator owns watchdog state');
-assert.ok(app.includes('row-action-result'), 'native row status events handled');
+assert.ok(writeBackMod.includes('row-action-result'), 'native row status events handled');
 assert.ok(app.includes('function lookupCurrentWord('), 'Ctrl+D lookup wired');
 assert.ok(html.includes('id="concordanceOverlay"'), 'concordance overlay markup present');
 assert.ok(html.includes('id="helpOverlay"'), 'shortcut help overlay markup present');
@@ -325,7 +325,7 @@ assert.ok(app.includes('moveTargetCaret'), 'arrow keys only navigate editor line
 assert.ok(app.includes('data-setting') || fs.readFileSync(path.join(root, 'workspace', 'index.html'), 'utf8').includes('data-setting'), 'more menu items point at settings rows');
 assert.ok(allow.methods.includes('activateRow'), 'hits activate the memoQ row first');
 assert.ok(allow.methods.includes('refreshRowCacheByRow'), 'status refresh can bypass row cache');
-assert.ok(app.includes('已提交第') && app.includes('auto-advance')
+assert.ok(writeBackMod.includes('已提交第') && app.includes('auto-advance')
   && !app.includes('}, 1100);'),
   'Ctrl+Enter confirm advances immediately without the old 1100ms delay');
 assert.ok(hitsView.includes('hit-filter-count'), 'TM/TB/AR filter counts rendered');
@@ -743,7 +743,7 @@ assert.ok(app.includes('HITS_CACHE_LIMIT'), 'TM/TB cache memory is bounded');
 assert.ok(app.includes('HITS_REVALIDATE_AFTER_MS'), 'cached TM/TB results are revalidated in the background');
 assert.ok(app.includes('HITS_AUTO_REFRESH_MS'), 'TM/TB refreshes in the background while a segment stays focused');
 assert.ok(app.includes('function refreshHitsAfterAction') && app.includes('function afterTermMutation')
-  && app.includes('refreshHitsAfterAction(seg, "write"') && termEditor.includes('afterTermMutation();')
+  && writeBackMod.includes('refreshHitsAfterAction(seg, "write"') && termEditor.includes('afterTermMutation();')
   && app.includes('hitsEpoch') && app.includes('force: true'),
   'writing, term mutations and switching invalidate/reload TM/TB with stale-while-revalidate');
 assert.ok(app.includes('options.background') || app.includes('{ background: true }'), 'background revalidation does not blank the visible TM/TB pane');
@@ -801,16 +801,16 @@ assert.ok(allow.methods.includes('rowStatuses'), 'fresh row-status API is allowl
 assert.ok(allow.methods.includes('rowMeta'), 'native progress API is allowlisted');
 assert.ok(app.includes('refreshVisibleStatuses') && app.includes('rowStatuses'),
   'left list status is refreshed from the server, not only listRows cache');
-assert.ok(app.includes('statusDowngradeAllowed') && app.includes('const shouldWrite = userEdited || changed'),
+assert.ok(app.includes('statusDowngradeAllowed') && writeBackMod.includes('const shouldWrite = userEdited || changed'),
   'confirmed rows write real text changes even if an async snapshot lost _userEdited');
 assert.ok(segmentDetail.includes('const editSeqAtRead') && segmentDetail.includes('if (localEditing)')
   && engineSyncMod.includes('liveActive._userEdited'),
   'async detail/snapshot cannot overwrite a segment being typed in');
-assert.ok(app.includes('if (current._userEdited) return;'),
+assert.ok(writeBackMod.includes('if (current._userEdited) return;'),
   'auto-advance is cancelled if the translator starts typing');
-assert.ok(app.includes('seg._serverTgt === ""'),
+assert.ok(writeBackMod.includes('seg._serverTgt === ""'),
   'an empty private baseline cannot turn Ctrl+Enter into a spurious write');
-assert.ok(app.includes('confirmSegment", [seg.no, seg.key]')
+assert.ok(writeBackMod.includes('confirmSegment", [seg.no, seg.key]')
   && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'row_ops.js'), 'utf8')
     .includes('rowIdOverride'),
   'confirm uses the same rowId as write instead of re-resolving a long-document row number');
@@ -1015,7 +1015,7 @@ assert.ok(app.includes('function repairTargetTagIdentities')
 assert.ok(tagRender.includes('data-tag-id=') && app.includes('domTagToken(')
   && !app.includes('data-token="${esc(token)}"'),
   'editor Tag pills expose a registry id instead of serialized raw JSON');
-assert.ok(app.includes('SerapiTagCore.verifySymbols(tokens, returnedSymbols, {') && app.includes('写回后的 Tag 校验失败')
+assert.ok(writeBackMod.includes('SerapiTagCore.verifySymbols(tokens, returnedSymbols, {') && writeBackMod.includes('写回后的 Tag 校验失败')
   && editorInput.includes('normalizeTargetEditorDom')
   && editorInput.includes('seg.tgtRuns = canonicalizeTagTokens(buildTargetTokensFromDom())'),
   'write verifies returned Tag symbols; browser input goes through one structural boundary');
@@ -1154,7 +1154,7 @@ assert.ok(!app.includes('activateForWrite') && !app.includes('Date.now() + 2600'
   'stale/missing Engine view writes the selected rowId directly instead of polling activation');
 assert.ok(!sidecar.includes('"progress": project.get("progress") or'),
   'sidecar does not synthesize progress from the loaded row window');
-assert.ok(app.includes('无修改，未写回'), 'Ctrl+S without edits must not PUT');
+assert.ok(writeBackMod.includes('无修改，未写回'), 'Ctrl+S without edits must not PUT');
 assert.ok(!app.includes('Number.MAX_SAFE_INTEGER'), 'confirmed status is not pinned forever');
 assert.ok(app.includes('dictSelectionBound') && app.includes('dictLookupSeq'),
   'dictionary binding is idempotent and races are sequenced');
