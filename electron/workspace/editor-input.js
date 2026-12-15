@@ -71,7 +71,26 @@
         { lines: targetRows.length, composing: false });
     }
 
-    return { handle, isComposing: () => composing };
+    // E290（P0-03 不丢译文）：切走前收编 DOM 未同步文本。IME 转换中的
+    // preedit 只存在于 DOM（handle 对 isComposing 早退，model/草稿全程无
+    // 感知，_dirty 闸也看不见它），切走即被 renderEditor 销毁。比较 DOM 与
+    // model，不一致就按 handle 的同款规则同步并置脏，让随后的草稿冲刷和
+    // 所有编辑保护门正常接管。返回是否有收编。
+    function reconcile(seg) {
+      if (!seg || seg.locked) return false;
+      const rows = targetEditorLines();
+      const lines = rows.map((line) => String(line.textContent || ""));
+      if (lines.join(" ") === String(seg.tgt || "")) return false;
+      seg.tgtRuns = canonicalizeTagTokens(buildTargetTokensFromDom());
+      seg.tgtLines = lines;
+      seg.tgt = lines.join(" ");
+      seg._dirty = true;
+      seg._userEdited = true;
+      seg._localEditSeq = (seg._localEditSeq || 0) + 1;
+      return true;
+    }
+
+    return { handle, reconcile, isComposing: () => composing };
   }
 
   window.SerapiEditorInput = { create };

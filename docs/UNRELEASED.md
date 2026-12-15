@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| TBD | 修复 | IME 转换中切走丢字（E290，P0-03）：IME preedit 只存在于 DOM（`isComposing` input 早退，model/草稿/保护门全程无感知），切走即被销毁。修复：`selectSegment` 冲刷前先 `editorInput.reconcile(previous)`——DOM 与 model 不一致即收编进 model 并置脏，走正常草稿冲刷 | TBD | Kimi | CDP 模拟：修复前切走即丢/修复后收编保留；dev 待用户复测 |
 | TBD | 修复 | 「草稿已保存」指示不诚实/不更新（E289，P0-02）：打字后 280ms 内切走时，切行冲刷（saveNow）从不更新右下角指示，用户永远看不到保存发生；且落盘被 E280 基线规则拒存时旧代码同样不吱声，指示可能与真实状态相反。修复：saveDraft 报告真实落盘结果，saveNow 与防抖路径统一诚实指示（拒存显示「草稿未落盘（等待段详情）」） | TBD | Kimi | 离线守卫通过；dev 待用户复测 |
 | TBD | 修复 | 打字后立刻切段，切回发现刚打的字消失（E288）：签名变化的引擎刷新走 `applySnapshot` 整快照替换只保留 status，非活动行的未保存编辑随段对象被抹掉（刷新守卫只保护活动行），草稿在基线未知时又静默拒存。修复：刷新路径替换前按 key 捕获本地编辑态并尽力落盘草稿，替换后恢复到新对象（local-edit-state 模块） | TBD | Kimi | 页面内机制复现：修复前丢字/修复后保留；dev 真机待用户复测 |
 | TBD | 修复 | 弱编号同名同号多匹配拒绝写回（E287）：原文多个内容一致的弱编号 br 时，Enter 产生的 `copyOfSource` 副本/坐标错位/陈旧 ref 在桥接全扫描命中多匹配被「无法唯一对应原文 occurrence」拒绝。改为 ref.symbol 已证内容一致时任一匹配等价：优先未消费匹配，耗尽后重复末位（与写计划 extraTemplate 取末位约定一致），对齐 E277「重复 occurrence/弱编号一律不阻塞」共识 | TBD | Kimi | 干跑真实段 705 通过（未写回）；dev Ctrl+S 待用户复测 |
