@@ -42,3 +42,4 @@ design/promo/raw/
 
 # 会话工件（CDP 探针/草稿/截图），不入库
 working files/
+serapi token.txt
