@@ -91,11 +91,21 @@ if (event.type === "row-action-result") {
           || (/reviewer2|proofread|r2/.test(raw) ? "reviewer2"
             : /reviewer1|r1/.test(raw) ? "reviewer1"
             : /confirm/.test(raw) ? "confirmed" : "edited");
-        seg.status = mapped;
         seg._hasUnsaved = false;
+        // E285：ack 只能收敛不能倒退——匹配未决 pin 的状态、或不低于当前等级
+        // 才应用。迟到的 ack（服务端处理中的瞬时 edited 等）曾直接改写
+        // seg.status 并截断确认保护窗，把已确认/已审校行打回已编辑（状态抖动）。
+        const pin = deps.statusAuthority.get ? deps.statusAuthority.get(seg.key) : null;
+        const rank = deps.statusRank || (() => 0);
+        if (pin && mapped !== pin.status && rank(mapped) < rank(seg.status)) {
+          deps.clearDraft(seg);
+          setTimeout(() => { deps.refreshVisibleStatuses().catch(() => {}); }, 500);
+          return;
+        }
+        seg.status = mapped;
         noteFilterStatusChange(seg.no, mapped, true);
         // 只保护很短一段时间，让随后到达的只读状态刷新收敛；不再永久钉住，
-        // 否则服务端真的回退时左栏会一直显示“已确认”。
+        // 否则服务端真的回退时左栏会一直显示“已确认”。begin 不缩短既有保护窗。
         deps.statusAuthority.begin(seg.key, mapped, 5000, "row-action-ack");
         deps.clearDraft(seg);
         deps.renderSegmentList();
