@@ -18,6 +18,7 @@ const calls = {
   punctuation: 0,
   confirmClears: [],
   pendingDeletes: [],
+  stabilize: [],
 };
 const V = context.window.SerapiEditorInput.create({
   document: { body: { classList: { remove() { touched.push('class'); } } } },
@@ -29,6 +30,9 @@ const V = context.window.SerapiEditorInput.create({
   buildTargetTokensFromDom: () => [{ type: 'text', value: 'synthetic draft text' }],
   canonicalizeTagTokens: (t) => t,
   syncTargetEditorLayout() { calls.layouts += 1; },
+  // E281: after the layout sync the input handler must stabilize the caret
+  // viewport (restore scrollTop / minimal reveal) exactly once per real edit.
+  stabilizeCaretViewport(lineEl) { calls.stabilize.push(lineEl); },
   applyLimitSnapshot(seg, snapshot) { calls.limits.push([seg, snapshot]); },
   computeLimitSnapshot: () => ({ remaining: 3 }),
   schedulePunctuationView() { calls.punctuation += 1; },
@@ -45,6 +49,7 @@ const V = context.window.SerapiEditorInput.create({
 V.handle({ target: {}, isComposing: false }, null, { locked: true, key: 'k' });
 V.handle({ target: {}, isComposing: true }, null, { locked: false, key: 'k' });
 assert.deepStrictEqual(touched, []);
+assert.deepStrictEqual(calls.stabilize, [], 'locked/IME input must not stabilize the viewport');
 
 // A real target edit keeps all local feedback but does not re-query server hits.
 const el = { syntheticTargetLine: true };
@@ -69,4 +74,6 @@ assert.strictEqual(calls.highlights[0].side, 'tgt');
 assert.deepStrictEqual(calls.drafts, [seg]);
 assert.deepStrictEqual(calls.qa, [[seg, 320]]);
 assert.strictEqual(calls.hits, 0, 'target input must not schedule a server TM/TB refresh');
+// E281: exactly one stabilize call per real edit, on the edited line element.
+assert.deepStrictEqual(calls.stabilize, [el]);
 console.log('EDITOR_INPUT_TEST: PASS');

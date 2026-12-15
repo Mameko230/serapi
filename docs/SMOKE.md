@@ -631,3 +631,17 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 3. 脏行守卫修复后：段 7 打字 → 切段 6 → 远程改段 7 服务器文本 → 等轮询（对照：同窗口干净段 6 的远程修改正常被补丁到列表，证明轮询在跑）→ 段 7 列表行与编辑器仍显示用户文本、草稿完好；修复前对照中同操作会把段模型刷成服务器文本。
 4. 守卫：`node tests/test_persistence_core.js`、`node tests/test_segment_detail.js`、`python tests/test_draft_restore_guards.py`；全量 `python tests/run_all.py --full` 136/136。
 5. 待真机补充：恢复成功后的行在整快照替换路径（非虚拟短文档）上的行为与「未收敛 + 本地草稿」提示文案，用户日常环境复核。
+
+## E281 编辑器确定性滚动：reveal 兜底、scrollTop 保留、视口稳定（2026-12-15，dev 通过）
+
+前置：dev 实例（`SERAPI_REMOTE_DEBUG=9224`）+ 专用测试文档。只记段号、布尔结果与脱敏计数。
+
+1. 修复前证据（代码级 + 同环境录制）：
+   - 目标行祖先链为 `.target-text → .b-target-editor`（无 `.code-row`），`focusTargetLine`/`placeCaretInTarget`/F9 的 `closest('.code-row')` 恒 null → `revealCodeRow` 死代码；录制证实 Enter/退格路径无 JS 滚动调用。
+   - `renderEditor` 的 `$("#codePane").innerHTML = ...` 整体替换使 scrollTop 归零且从不恢复，同段重渲染后 reveal 把编辑行钉在视口顶（用户报「退格逐按上爬、顶在头上」）。
+2. 修复后（dev 真机，42 行段）：
+   - Enter 跟滚：光标在第 20 行（视口外下缘，scrollTop=0）按 Enter×2 → scrollTop=123，与 reveal 公式 `rowBottom − clientHeight + 8` 精确吻合，新行进入视口。
+   - 纯删字稳定：末行退格删字（行数不变）逐按记录，scrollTop 完全不动。
+   - 行合并：空行连续退格合并（行数 69→62），scrollTop 随内容缩短底部跟随，光标行视口下缘恒等于 reveal margin（−8px），不再钉在头顶。
+3. 守卫：`python tests/test_e281_caret_scroll.py`（源码守卫）、`node tests/test_editor_input.js`、`node tests/test_target_caret.js`；全量 `python tests/run_all.py --full` 137/137。
+4. 待真机补充：用户日常文档（行内 tag 药丸、真实换行段）上复核手感；`overflow-anchor: none` 对轮询整段替换时阅读位置的影响。
