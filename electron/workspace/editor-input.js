@@ -25,6 +25,15 @@
     const perfAdd = deps.perfAdd;
     const perfOn = deps.perfOn;
 
+    // E284：跟踪目标编辑器的 IME 组合状态。组合期间 input 事件 isComposing=true
+    // 被 handle 早退，_dirty 保持 false，远端更新闸（_dirty/_userEdited）拦不住——
+    // 需要独立的组合中标记让 applyRemoteSegment/detail 合并推迟重放。
+    let composing = false;
+    document.addEventListener("compositionstart", (event) => {
+      if (targetElementOf(event.target)) composing = true;
+    }, true);
+    document.addEventListener("compositionend", () => { composing = false; }, true);
+
     function handle(event, fallbackLine, seg) {
       if (!seg || seg.locked) return;
       if (event && event.isComposing) return;
@@ -62,7 +71,7 @@
         { lines: targetRows.length, composing: false });
     }
 
-    return { handle };
+    return { handle, isComposing: () => composing };
   }
 
   window.SerapiEditorInput = { create };
