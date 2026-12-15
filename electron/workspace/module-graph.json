@@ -28,6 +28,7 @@
         "hits-detail.js",
         "target-selection.js",
         "tag-render.js",
+        "segment-list.js",
         "filter-view.js",
         "qa-view.js",
         "qa-focus.js",
@@ -118,6 +119,7 @@
       "hits-detail.js",
       "target-selection.js",
       "tag-render.js",
+        "segment-list.js",
       "filter-view.js",
       "qa-view.js",
       "qa-focus.js",
@@ -183,6 +185,7 @@
     ],
     "target-selection.js": [],
     "tag-render.js": [],
+    "segment-list.js": [],
     "filter-view.js": [
       "store-core.js"
     ],
