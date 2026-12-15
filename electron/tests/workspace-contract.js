@@ -11,7 +11,7 @@ const tagProfile = fs.readFileSync(path.join(root, 'workspace', 'tag-profile.js'
 const editorDom = fs.readFileSync(path.join(root, 'workspace', 'editor-dom-core.js'), 'utf8');
 const hitsView = fs.readFileSync(path.join(root, 'workspace', 'hits-view.js'), 'utf8');
 const hitsDetail = fs.readFileSync(path.join(root, 'workspace', 'hits-detail.js'), 'utf8');
-const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection.js'), 'utf8');
+const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection.js'), 'utf8'); const tagRender = fs.readFileSync(path.join(root, 'workspace', 'tag-render.js'), 'utf8');
 const hitsCore = fs.readFileSync(path.join(root, 'workspace', 'hits-core.js'), 'utf8');
 const filterView = fs.readFileSync(path.join(root, 'workspace', 'filter-view.js'), 'utf8');
 const qaView = fs.readFileSync(path.join(root, 'workspace', 'qa-view.js'), 'utf8');
@@ -81,21 +81,21 @@ assert.ok(css.includes('.b-target-editor .b-target-line .tag-pill { vertical-ali
   'target tag pills center vertically inside the target line');
 assert.ok(app.includes('function renderTagPill('), 'tag capsule rendering wired');
 assert.ok(app.includes('function f3PairInfo(') && app.includes('function f3PairInfoFromRuns(')
-  && hitsDetail.includes('function hitSourcePreview(') && app.includes('data-pair-id=')
-  && app.includes('is-pair-active') && css.includes('.tag-pill.f3-tag')
+  && hitsDetail.includes('function hitSourcePreview(') && tagRender.includes('data-pair-id=')
+  && tagRender.includes('is-pair-active') && css.includes('.tag-pill.f3-tag')
   && css.includes('.tag-pill.f3-tag.is-pair-active')
   && hitsDetail.includes('hitSourcePreview(h)'),
   'F3-B tag rendering and on-demand pair highlight wired');
 {
   const vm = require('node:vm');
-  const start = app.indexOf('function f3TagLabel(');
-  const end = app.indexOf('function renderTagPill(');
+  const start = tagRender.indexOf('function f3TagLabel(');
+  const end = tagRender.indexOf('function renderTagPill(');
   assert.ok(start >= 0 && end > start, 'F3-B pairing helpers are present');
   const scope = {};
   const open = { t: 'tag', name: 'size', display: { text: '[size 14]' }, tagKind: 'open' };
   const close = { t: 'tag', name: 'size', display: { text: '[/size]' }, tagKind: 'close' };
   const solo = { t: 'tag', name: 'hours', display: { text: '{hours}' } };
-  vm.runInNewContext(app.slice(start, end), scope);
+  vm.runInNewContext(tagRender.slice(start, end), scope);
   const info = scope.f3PairInfo([open, solo, close], 'x');
   assert.strictEqual(info.get(open).id, info.get(close).id,
     'F3-B open/close tags share one pair id');
@@ -131,7 +131,7 @@ assert.ok(css.includes('--ui-font-caption') && css.includes('.qa-scope')
   && css.includes('font-family: var(--font-ui)')
   && !css.includes('font: 8px/1.4 var(--font-mono)'),
   'QA scope caption uses UI typography tokens, not hardcoded mono font');
-assert.ok(app.includes('f3-mapped') && css.includes('.tag-pill.f3-tag.f3-mapped')
+assert.ok(tagRender.includes('f3-mapped') && css.includes('.tag-pill.f3-tag.f3-mapped')
   && app.includes('display === "\\\\n"')
   && app.includes('newlineTags: ["mq:ch", "\\\\n"]'),
   'mapped style tags collapse and literal newline tags are recognized');
@@ -690,7 +690,7 @@ assert.ok(app.includes('function ensureVirtualScaffold') && app.includes('ensure
 assert.ok(app.includes('function renderVirtualEditor') && app.includes('段加载中'), 'unloaded rows render a skeleton editor');
 assert.ok(app.includes('Scrolling only loads data around the viewport') && !app.includes('virtualSelectionLockNo'), 'scrolling never changes the focus row');
 assert.ok(virtualBlock.includes('focusWasVirtual') && virtualBlock.includes('Do not re-render a normal editor'), 'background block loads do not steal the editor caret');
-assert.ok(app.includes('virtualBlockPromises') && app.includes('pointerover'), 'in-flight block sharing and pointer prefetch are wired');
+assert.ok(app.includes('virtualBlockPromises') && tagRender.includes('pointerover'), 'in-flight block sharing and pointer prefetch are wired');
 assert.ok(app.includes('makeVirtualPlaceholder') && app.includes('seg-skeleton'), 'unloaded rows keep row numbers and show skeleton content');
 assert.ok(virtualBlock.includes('virtualLoadedBlocks') && virtualBlock.includes('VIRTUAL_BLOCK_SIZE'), 'row block cache is bounded/evictable');
 assert.ok(app.includes('const VIRTUAL_BLOCK_SIZE = 100'), 'row block size is the measured 100-segment value');
@@ -716,7 +716,7 @@ assert.ok(detailBody && !detailBody.includes('invokeEngineApi("activateRow"'), '
 assert.ok(jumpDialog.includes('jumpToRow'), 'explicit jump keeps Engine activation available');
 assert.ok(app.includes('function applyFilterConditions') && app.includes('function renderFilterChips'), 'filter conditions render and apply');
 assert.ok(html.includes('run-lines.js'), 'flat row runs are normalized in the workspace');
-assert.ok(app.includes('SerapiRuns.toLines'), 'the editor converts list-row flat runs to lines');
+assert.ok(tagRender.includes('SerapiRuns.toLines'), 'the editor converts list-row flat runs to lines');
 assert.ok(tagProfile.includes('resolveProfile') && tagProfile.includes('projectKeyFromUrl'), 'tag profile exposes layered resolution and project keys');
 assert.ok(app.includes('function insertTargetLineBreak'), 'Enter inserts a visual/token line break in the target editor');
 assert.ok(app.includes('hitsCache'), 'TM/TB hits are reused briefly instead of refetched on every focus');
@@ -1012,7 +1012,7 @@ assert.ok(app.includes('function repairTargetTagIdentities')
   && app.includes('repairTargetTagIdentities(seg)')
   && app.includes('SerapiTagCore.bindSourceTags('),
   'target tag display repair uses the same unique source occurrence binding');
-assert.ok(app.includes('data-tag-id=') && app.includes('domTagToken(')
+assert.ok(tagRender.includes('data-tag-id=') && app.includes('domTagToken(')
   && !app.includes('data-token="${esc(token)}"'),
   'editor Tag pills expose a registry id instead of serialized raw JSON');
 assert.ok(app.includes('SerapiTagCore.verifySymbols(tokens, returnedSymbols, {') && app.includes('写回后的 Tag 校验失败')
