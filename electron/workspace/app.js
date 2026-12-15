@@ -2464,10 +2464,8 @@ function focusTargetLine(lineIndex, atStart = true) {
   const sel = window.getSelection();
   sel.removeAllRanges();
   sel.addRange(range);
-  // E281: target lines live in the .b-target-editor overlay, not inside a
-  // .code-row, so closest('.code-row') is always null here and the reveal was
-  // dead code — Enter/merge never scrolled the new line into view. Fall back
-  // to the line element itself; revealCodeRow only needs its rect.
+  // E281: 行在 .b-target-editor overlay 里，closest('.code-row') 恒 null，
+  // 改用行元素自身（revealCodeRow 只需要 rect）。
   const row = target.closest(".code-row") || target;
   requestAnimationFrame(() => revealCodeRow(row));
   return true;
@@ -3010,6 +3008,10 @@ function repairTargetTagIdentities(seg) {
   }
 }
 
+// E291/E292：renderEditor 重建 DOM 移除聚焦行会同步触发 focusout；此刻 E290 的
+// reconcile 会用半拆除的旧 DOM 覆盖刚合并/删除完成的模型（CDP 插桩实测）。置位跳过。
+let editorRendering = false;
+
 function renderEditor(seg) {
   if (!seg) return;
   if (seg._virtual || seg._loading) { renderVirtualEditor(seg); return; }
@@ -3029,14 +3031,17 @@ function renderEditor(seg) {
   $("#editorKey").textContent = seg.key;
   const limitSnapshot = computeLimitSnapshot(seg);
   const qaLine = qaFocus && Number(qaFocus.no) === Number(seg.no) ? Number(qaFocus.line) : -1;
-  // E281: replacing the scroll container's content resets scrollTop to 0.
-  // For a same-segment re-render (line merge/split, polling refresh) the view
-  // must stay where the translator left it — otherwise Backspace-driven merges
-  // made the pane creep upward until the caret row pinned against the top.
+  // E281: 替换滚动容器内容会把 scrollTop 归零；同段重渲染（合并/切段、轮询
+  // 刷新）必须保持视口，否则退格合并会让窗格不断上爬直到光标行钉在顶部。
   const pane = $("#codePane");
   const keepScrollTop = previousEditorKey === String(seg.key);
   const scrollBefore = pane.scrollTop;
-  pane.innerHTML = codeRows(seg, qaLine);
+  editorRendering = true;
+  try {
+    pane.innerHTML = codeRows(seg, qaLine);
+  } finally {
+    editorRendering = false;
+  }
   if (keepScrollTop) pane.scrollTop = scrollBefore;
   syncTargetEditorLayout();
   requestAnimationFrame(syncTargetEditorLayout);
@@ -4036,6 +4041,7 @@ const editorInput = window.SerapiEditorInput.create({
   deletePendingRowStatus: (key) => statusAuthority.clear(key),
   clearConfirmWatchdog,
   getCurrentSegment: () => segments[state.current],
+  isEditorRendering: () => editorRendering,
   perfAdd,
   perfOn: PERF_ON,
 });
@@ -7286,11 +7292,6 @@ function mergeTargetLineIntoPrevious(target) {
   return controller ? controller.mergeLine(target) : false;
 }
 
-function captureTargetUndo() {
-  const controller = getTargetEditController();
-  if (controller) controller.captureUndo();
-}
-
 function restoreTargetUndo() {
   const controller = getTargetEditController();
   return controller ? controller.restoreUndo() : false;
@@ -7347,10 +7348,8 @@ document.addEventListener("keydown", (event) => {
   if (event.key !== "Backspace" || !sel.isCollapsed) return;
   if (caretTextOffset(target) !== 0) return;
   const row = target.closest("#codePane .code-row") || target.closest(".b-target-line");
-  // At the start of the first target row there is nothing to merge. Letting the
-  // browser perform its default Backspace can delete/split the .b-target-line
-  // block and leave the caret in a bare root <div>, which then inherits the
-  // small UI font. Keep the editable line structure intact.
+  // 首行行首无合并对象；浏览器默认 Backspace 会拆坏 .b-target-line 块、把光标
+  // 留在 bare root <div> 继承小字号 UI 字体。保持行结构完整，直接阻止。
   if (!row || Number(row.dataset.line) <= 0) {
     event.preventDefault();
     return;

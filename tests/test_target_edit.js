@@ -40,7 +40,7 @@ const mergeApi = context.window.SerapiTargetEdit.create({
   getSegments: () => mergeSegments, getState: () => mergeState,
   runsFor: () => mergeSegments[0].tgtRuns, renderEditor: () => mergeCalls.push('render'),
   renderSegmentList: () => mergeCalls.push('list'), saveDraftSoon: () => mergeCalls.push('draft'),
-  $: () => ({ textContent: '' }), focusTargetLine: () => mergeCalls.push('focus'),
+  $: () => ({ textContent: '' }), focusTargetLine: (idx, atStart) => mergeCalls.push('focus:' + idx + ':' + atStart),
   targetElementOf: () => null, targetEditorLines: () => [], markTargetLine: noop,
   setSavedTargetRange: noop,
 });
@@ -51,13 +51,38 @@ assert.strictEqual(mergeSegments[0].tgt, 'ab');
 assert.strictEqual(mergeSegments[0]._dirty, true);
 assert.strictEqual(mergeState.currentLine, 0);
 assert.ok(mergeCalls.includes('draft') && mergeCalls.includes('render'));
+// E291：行首退格合并后光标落在合并行行首（atStart），连续退格可直接删
+// 前一个换行 Tag——落行尾则下一次退格删的是字符，用户还得手动移回行首。
+assert.ok(mergeCalls.includes('focus:0:true'), 'merge caret lands at line head');
 
 // Structured delete: caret stays at the original selection start, not line head.
+// FakeRange 模拟真实 DOM 的 deleteContents（文本截断 / 行内子节点移除），
+// 让合并语义的结构断言可验证。
 class FakeRange {
-  constructor() { this.startContainer = null; this.startOffset = 0; this.collapsed = false; }
-  deleteContents() { this.deleted = true; }
+  constructor() { this.startContainer = null; this.startOffset = 0; this.endContainer = null; this.endOffset = 0; this.collapsed = false; }
+  deleteContents() {
+    this.deleted = true;
+    const sc = this.startContainer, so = this.startOffset;
+    const ec = this.endContainer, eo = this.endOffset;
+    if (sc.nodeType === 3 && sc === ec) {
+      sc.nodeValue = String(sc.nodeValue).slice(0, so) + String(sc.nodeValue).slice(eo);
+    } else if (sc.nodeType === 3 && ec.childNodes) {
+      const idx = ec.childNodes.indexOf(sc);
+      sc.nodeValue = String(sc.nodeValue).slice(0, so);
+      ec.childNodes.splice(idx + 1, ec.childNodes.length - idx - 1);
+      if (so === 0) ec.childNodes.splice(idx, 1);
+    } else if (ec.nodeType === 3 && sc.childNodes) {
+      const idx = sc.childNodes.indexOf(ec);
+      sc.childNodes.splice(0, idx + (eo >= String(ec.nodeValue).length ? 1 : 0));
+      if (eo < String(ec.nodeValue).length) ec.nodeValue = String(ec.nodeValue).slice(eo);
+    } else if (sc.childNodes && ec.childNodes && ec.childNodes.indexOf(sc) >= 0) {
+      sc.childNodes.splice(so, sc.childNodes.length - so);
+    } else if (sc.childNodes && ec.childNodes) {
+      ec.childNodes.splice(0, ec.childNodes.length);
+    }
+  }
   setStart(node, offset) { this.startContainer = node; this.startOffset = offset; }
-  setEnd() {}
+  setEnd(node, offset) { this.endContainer = node; this.endOffset = offset; }
   collapse() { this.collapsed = true; }
   cloneRange() { const r = new FakeRange(); Object.assign(r, this); return r; }
 }
@@ -94,21 +119,29 @@ assert.strictEqual(savedRanges[0].startContainer, startNode);
 assert.strictEqual(savedRanges[0].startOffset, 2);
 assert.ok(deleteCalls.includes('mark'));
 
-// E279: whole-editor delete (Ctrl+A + Backspace) collapses to a single empty
-// line — newline Tags and regular pills are cleared together; partial
-// selections keep preserving the line structure.
-assert.strictEqual(deleteApi.isWholeEditorDelete(0, 2, 3), true, 'covers every line');
-assert.strictEqual(deleteApi.isWholeEditorDelete(0, 1, 3), false, 'partial range keeps lines');
-assert.strictEqual(deleteApi.isWholeEditorDelete(0, 0, 1), false, 'single-line editor uses the same-line path');
+// E292：跨行删除 = 删除即合并。首行留选区起点之前的内容，末行留选区终点
+// 之后的内容，中间行（含换行 Tag pill）整体消失；行边界即换行 Tag，保行壳
+// 会让边界 pill 从行结构里再生（用户实测：删完 4~8 行的内容和 tag，行壳
+// 还在、换行 pill 重新出现）。全选删除不再特判——全选 = 删全部内容 + 所有
+// 边界合并，自然坍缩成一行空行，与 E279 的结果一致。
+const makeLine = (nodes, tag) => {
+  const line = {
+    childNodes: nodes, removed: false, tag,
+    remove() { this.removed = true; },
+    appendChild(n) { this.childNodes.push(n); },
+    contains: (n) => nodes.includes(n),
+    closest: () => line,
+    dispatchEvent() {},
+  };
+  return line;
+};
 const t0 = { nodeType: 3, nodeValue: 'a', parentElement: null };
 const t2 = { nodeType: 3, nodeValue: 'c', parentElement: null };
-const L0 = { childNodes: [t0], contains: (n) => n === t0, closest: () => L0, dispatchEvent() {} };
-const L1 = { removed: false, remove() { this.removed = true; } };
-const L2 = { removed: false, remove() { this.removed = true; } };
+const L0 = makeLine([t0], 'L0');
+const L1 = makeLine([], 'L1');
+const L2 = makeLine([t2], 'L2');
 t0.parentElement = { closest: (sel) => (sel === '.b-target-line' ? L0 : null) };
 t2.parentElement = { closest: (sel) => (sel === '.b-target-line' ? L2 : null) };
-Object.defineProperty(L0, 'firstChild', { get() { return this.childNodes[0] || null; } });
-L0.removeChild = function (n) { this.childNodes = this.childNodes.filter((x) => x !== n); };
 const clearCalls = [];
 const clearApi = context.window.SerapiTargetEdit.create({
   document: fakeDocument, window: { getSelection: () => selection },
@@ -125,24 +158,54 @@ fullRange.startOffset = 0;
 fullRange.endContainer = t2;
 fullRange.endOffset = 1;
 assert.strictEqual(clearApi.deleteRange(fullRange), true);
-assert.strictEqual(L1.removed, true, 'middle line removed');
-assert.strictEqual(L2.removed, true, 'last line removed');
-assert.deepStrictEqual(L0.childNodes, [], 'first line emptied');
-assert.strictEqual(fullRange.deleted, undefined, 'full clear does not use the partial path');
+assert.strictEqual(L1.removed, true, 'middle line removed entirely');
+assert.strictEqual(L2.removed, true, 'last line merged away');
+assert.deepStrictEqual(L0.childNodes, [], 'selection covering everything collapses to a single empty line');
+assert.strictEqual(fullRange.deleted, undefined);
 assert.ok(clearCalls.includes('mark') && clearCalls.includes('saved'));
 
-// E279: the browser-default Ctrl+A range has the contenteditable ROOT as both
-// endpoints ((editor,0)-(editor,childNodes.length)) — not line nodes. Only a
-// full-coverage root range resolves to first/last line; partial root ranges
-// keep the old bail-out.
+// E292 局部跨行：首行只留选区起点之前的内容，末行尾段并入首行。
+const p_t0 = { nodeType: 3, nodeValue: 'abcdef', parentElement: null };
+const p_t2 = { nodeType: 3, nodeValue: 'uvwxyz', parentElement: null };
+const p_L0 = makeLine([p_t0], 'pL0');
+const p_L1 = makeLine([], 'pL1');
+const p_L2 = makeLine([p_t2], 'pL2');
+p_t0.parentElement = { closest: (sel) => (sel === '.b-target-line' ? p_L0 : null) };
+p_t2.parentElement = { closest: (sel) => (sel === '.b-target-line' ? p_L2 : null) };
+const partialCalls = [];
+const partialApi = context.window.SerapiTargetEdit.create({
+  document: fakeDocument, window: { getSelection: () => selection },
+  getSegments: () => deleteSegments, getState: () => deleteState,
+  runsFor: () => deleteSegments[0].tgtRuns, renderEditor: noop, renderSegmentList: noop,
+  saveDraftSoon: noop, $: () => ({ textContent: '' }), focusTargetLine: noop,
+  targetElementOf: () => targetEl, targetEditorLines: () => [p_L0, p_L1, p_L2],
+  markTargetLine: () => partialCalls.push('mark'),
+  setSavedTargetRange: (r) => partialCalls.push('saved:' + (r.startContainer.nodeValue || '') + ':' + r.startOffset),
+});
+const partialRange = new FakeRange();
+partialRange.startContainer = p_t0;
+partialRange.startOffset = 3;
+partialRange.endContainer = p_t2;
+partialRange.endOffset = 3;
+assert.strictEqual(partialApi.deleteRange(partialRange), true);
+assert.strictEqual(p_L1.removed, true, 'partial: middle line removed');
+assert.strictEqual(p_L2.removed, true, 'partial: last line merged away');
+assert.strictEqual(p_t0.nodeValue, 'abc', 'partial: first line keeps content before the selection start');
+assert.strictEqual(p_t2.nodeValue, 'xyz', 'partial: last line keeps content after the selection end');
+assert.deepStrictEqual(p_L0.childNodes, [p_t0, p_t2], 'partial: tail appended into the first line');
+assert.ok(partialCalls.some((c) => c === 'saved:xyz:0'), 'partial: caret lands at the junction (tail text start)');
+
+// E279/E292: the browser-default Ctrl+A range has the contenteditable ROOT as
+// both endpoints ((editor,0)-(editor,childNodes.length)) — not line nodes. Only
+// a full-coverage root range resolves to first/last line; partial root ranges
+// keep the old bail-out. Full coverage now goes through the same merge path
+// and collapses to a single empty line (E279 outcome, one code path).
 const rootCalls = [];
 const t0b = { nodeType: 3, nodeValue: 'a', parentElement: null };
-const L0b = { childNodes: [t0b], contains: (n) => n === t0b, closest: () => L0b, dispatchEvent() {} };
+const L0b = makeLine([t0b], 'L0b');
+const L1b = makeLine([], 'L1b');
+const L2b = makeLine([], 'L2b');
 t0b.parentElement = { closest: (sel) => (sel === '.b-target-line' ? L0b : null) };
-Object.defineProperty(L0b, 'firstChild', { get() { return this.childNodes[0] || null; } });
-L0b.removeChild = function (n) { this.childNodes = this.childNodes.filter((x) => x !== n); };
-const L1b = { removed: false, remove() { this.removed = true; } };
-const L2b = { removed: false, remove() { this.removed = true; } };
 const rootEditor = {
   childNodes: [L0b, L1b, L2b],
   closest: (sel) => (sel === '.b-target-editor' ? rootEditor : null),
@@ -165,8 +228,8 @@ rootRange.endContainer = rootEditor;
 rootRange.endOffset = 3;
 assert.strictEqual(rootApi.deleteRange(rootRange), true, 'full-coverage root range clears');
 assert.strictEqual(L1b.removed, true, 'root range: middle line removed');
-assert.strictEqual(L2b.removed, true, 'root range: last line removed');
-assert.deepStrictEqual(L0b.childNodes, [], 'root range: first line emptied');
+assert.strictEqual(L2b.removed, true, 'root range: last line merged away');
+assert.deepStrictEqual(L0b.childNodes, [], 'root range: collapses to a single empty line');
 const partialRootRange = new FakeRange();
 partialRootRange.startContainer = rootEditor;
 partialRootRange.startOffset = 0;

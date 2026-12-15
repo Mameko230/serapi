@@ -33,7 +33,9 @@ function mergeTargetLineIntoPrevious(target) {
   deps.renderSegmentList();
   deps.saveDraftSoon(seg);
   deps.$("#statusNote").textContent = `第 ${seg.no} 段 · 已删除第 ${rowIndex + 1} 行换行`;
-  requestAnimationFrame(() => deps.focusTargetLine(rowIndex - 1, false));
+  // E291：光标落合并行行首（atStart）——行首退格删换行 Tag 后，落在行尾的下
+  // 一次退格删的是字符，用户要连续删换行就得每次手动移回行首。
+  requestAnimationFrame(() => deps.focusTargetLine(rowIndex - 1, true));
   return true;
 }
 
@@ -66,12 +68,11 @@ function restoreTargetUndo() {
   return true;
 }
 
-// E279: Ctrl+A 全选删除覆盖每一行时视为「清空整个段」，折叠为单一空行；
-// 部分选择永远保留行结构。纯谓词导出供离线测试。
-function isWholeEditorDelete(startIndex, endIndex, lineCount) {
-  return lineCount > 1 && startIndex === 0 && endIndex === lineCount - 1;
-}
-
+// E292：跨行删除 = 删除即合并。行边界即换行 Tag——保行壳（只清内容留行）
+// 会让边界 pill 从行结构里再生（用户实测：删完选区内容和 tag，行壳还在、
+// 换行 pill 重新出现）。首行留选区起点之前的内容，末行留选区终点之后的
+// 内容，中间行整体移除；末行残余并入首行。全选删除不再特判：全选 = 删全部
+// 内容 + 所有边界合并，自然坍缩成一行空行（与 E279 结果一致，少一条路径）。
 function deleteTargetRangePreservingLines(range) {
   captureTargetUndo();
   const target = deps.targetElementOf(range.startContainer);
@@ -97,48 +98,56 @@ function deleteTargetRangePreservingLines(range) {
     endLine = allLines[allLines.length - 1];
   }
   if (!startLine || !endLine) return false;
+  let caretNode = null;
+  let caretOffset = 0;
   if (startLine === endLine) {
     range.deleteContents();
   } else {
     const lines = deps.targetEditorLines();
     const startIndex = lines.indexOf(startLine);
     const endIndex = lines.indexOf(endLine);
-    if (isWholeEditorDelete(startIndex, endIndex, lines.length)) {
-      // E279: Ctrl+A 全选删除 = 清空整个段。换行 Tag 与普通 pill 一并删除，
-      // 折叠为单一空行；Undo 一步恢复。部分选择仍走保行结构路径。
-      for (let i = lines.length - 1; i > 0; i -= 1) {
-        const line = lines[i];
-        if (line.remove) line.remove();
-        else if (line.parentNode) line.parentNode.removeChild(line);
-      }
-      while (startLine.firstChild) startLine.removeChild(startLine.firstChild);
+    const first = document.createRange();
+    first.setStart(range.startContainer, range.startOffset);
+    first.setEnd(startLine, startLine.childNodes.length);
+    first.deleteContents();
+    for (let i = startIndex + 1; i < endIndex; i += 1) {
+      const line = lines[i];
+      if (line.remove) line.remove();
+      else if (line.parentNode) line.parentNode.removeChild(line);
+    }
+    const last = document.createRange();
+    last.setStart(endLine, 0);
+    last.setEnd(range.endContainer, range.endOffset);
+    last.deleteContents();
+    // 末行残余并入首行，末行行壳移除（其行首换行 pill 已被 last 删掉）。
+    const tail = Array.prototype.slice.call(endLine.childNodes || []);
+    for (let i = 0; i < tail.length; i += 1) startLine.appendChild(tail[i]);
+    if (endLine.remove) endLine.remove();
+    else if (endLine.parentNode) endLine.parentNode.removeChild(endLine);
+    // 光标落在合并点：尾段第一个文本节点起点；尾段以 pill 开头或无尾段时
+    // 退化为首行末尾的元素级位置。
+    if (tail.length && tail[0].nodeType === 3) {
+      caretNode = tail[0];
+      caretOffset = 0;
     } else {
-      const first = document.createRange();
-      first.setStart(range.startContainer, range.startOffset);
-      first.setEnd(startLine, startLine.childNodes.length);
-      first.deleteContents();
-      for (let i = startIndex + 1; i < endIndex; i += 1) {
-        while (lines[i].firstChild) lines[i].removeChild(lines[i].firstChild);
-      }
-      const last = document.createRange();
-      last.setStart(endLine, 0);
-      last.setEnd(range.endContainer, range.endOffset);
-      last.deleteContents();
+      caretNode = startLine;
+      caretOffset = startLine.childNodes.length - tail.length;
     }
   }
   // Keep a collapsed caret at the original selection start. Collapsing to
   // (startLine, 0) made every same-line Backspace/Delete jump back to the line
-  // head after deleting a few selected characters.
+  // head after deleting a few selected characters. Cross-line merges land at
+  // the junction instead (E292).
   const sel = window.getSelection();
   const caret = document.createRange();
-  const startNode = range.startContainer;
-  if (startNode && startLine.contains(startNode)) {
+  const startNode = caretNode || range.startContainer;
+  if (startNode && (startNode === startLine || startLine.contains(startNode))) {
     if (startNode.nodeType === 3) {
-      caret.setStart(startNode, Math.min(Number(range.startOffset) || 0,
+      caret.setStart(startNode, Math.min(Number(caretNode ? caretOffset : range.startOffset) || 0,
         String(startNode.nodeValue || "").length));
     } else {
       const children = startNode.childNodes || [];
-      caret.setStart(startNode, Math.min(Number(range.startOffset) || 0, children.length));
+      caret.setStart(startNode, Math.min(Number(caretNode ? caretOffset : range.startOffset) || 0, children.length));
     }
   } else {
     caret.setStart(startLine, 0);
@@ -157,7 +166,6 @@ function deleteTargetRangePreservingLines(range) {
       captureUndo: captureTargetUndo,
       restoreUndo: restoreTargetUndo,
       deleteRange: deleteTargetRangePreservingLines,
-      isWholeEditorDelete,
       hasUndo: () => !!targetUndoState && Date.now() - targetUndoState.at <= 15000,
     };
   }

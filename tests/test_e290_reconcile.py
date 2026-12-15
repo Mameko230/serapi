@@ -54,4 +54,16 @@ assert '.closest(".b-target-editor")' in _fo_body, \
 assert "if (!targetElementOf(event.target)) return;" not in _fo_body, \
     "focusout 门不能只看 .target-text"
 
+# 5. E291/E292：renderEditor 重建 DOM 移除聚焦行会同步触发 focusout；此刻
+# reconcile 读半拆除的旧 DOM 会把 merge/deleteRange 刚写完的模型顶回旧行数
+# （dev CDP setter 陷阱实测）。渲染期间必须置位跳过，且 finally 复位。
+assert "deps.isEditorRendering" in _fo_body, \
+    "focusout 门缺 isEditorRendering 渲染中跳过（防 teardown 收编顶回模型）"
+assert "isEditorRendering: () => editorRendering," in app, \
+    "app.js 未给 editorInput 注入 isEditorRendering dep"
+_pane = app.index('pane.innerHTML = codeRows(seg, qaLine);')
+assert "editorRendering = true;" in app[:_pane] and \
+    "editorRendering = false;" in app[_pane:_pane + 400], \
+    "renderEditor 必须在 innerHTML 前后置位/复位 editorRendering（含 finally 复位）"
+
 print("E290_RECONCILE_TEST: PASS")
