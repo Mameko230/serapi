@@ -26,6 +26,7 @@
         "hits-core.js",
         "hits-view.js",
         "hits-detail.js",
+        "target-selection.js",
         "filter-view.js",
         "qa-view.js",
         "qa-focus.js",
@@ -114,6 +115,7 @@
       "hits-core.js",
       "hits-view.js",
       "hits-detail.js",
+      "target-selection.js",
       "filter-view.js",
       "qa-view.js",
       "qa-focus.js",
@@ -177,6 +179,7 @@
     "hits-detail.js": [
       "tag-core.js"
     ],
+    "target-selection.js": [],
     "filter-view.js": [
       "store-core.js"
     ],
