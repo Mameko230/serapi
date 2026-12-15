@@ -43,6 +43,24 @@
     const TagCore = deps.TagCore;
     // E283：写回分歧一次性告警集合（模块级，跨 detail 加载共享）。
     const writeDivergedNotified = new Set();
+  // E293：从 runs 推导干净纯文本（徽章污染只存在于旧文本镜像里，runs 是权威）。
+  function cleanTextsFromRuns(runs) {
+    const lines = [""];
+    const push = (run) => {
+      if (!run) return;
+      if (run.t === "newline") lines.push("");
+      else if (run.t === "text") lines[lines.length - 1] += String(run.v == null ? "" : run.v);
+      else if (run.t === "tag" && run.token) push(run.token);
+    };
+    if (Array.isArray(runs) && Array.isArray(runs[0])) {
+      runs.forEach((line, index) => {
+        if (index) lines.push("");
+        (line || []).forEach(push);
+      });
+    } else (runs || []).forEach(push);
+    return { lines, joined: lines.join(" ") };
+  }
+
 async function loadSegmentDetail(index) {
   if (ctx.workspaceSource !== "engine-listRows") return;
   const __detailT0 = deps.PERF_ON ? performance.now() : 0;
@@ -178,13 +196,24 @@ async function loadSegmentDetail(index) {
       // 一致则视为服务端已收敛，解除写回权威标记，恢复正常远端更新语义。
       if (seg._localWrittenTgt !== undefined && safeDetail.tgt !== undefined) {
         if (String(safeDetail.tgt) !== String(seg.tgt || "")) {
-          delete safeDetail.tgt; delete safeDetail.tgtLines;
-          delete safeDetail.tgtRuns; delete safeDetail.tgtTags;
-          seg._writeDiverged = true;
-          const dk = String(seg.key || seg.no);
-          if (!writeDivergedNotified.has(dk)) {
-            writeDivergedNotified.add(dk);
-            deps.toast(`第 ${seg.no} 段：服务端副本与本地写回不一致，已保留本地`);
+          // E293 自愈：旧版把 Tag 徽章文本写进了本地 tgt，而 runs 始终干净。
+          // 服务端副本与「runs 推导的干净文本」一致时这是假分歧——收敛并解除
+          // 写回权威，否则该段会被 E283 守卫永久锁死在本地旧副本上。
+          const clean = cleanTextsFromRuns(seg.tgtRuns);
+          if (String(safeDetail.tgt) === clean.joined) {
+            seg.tgtLines = clean.lines;
+            seg.tgt = clean.joined;
+            delete seg._localWrittenTgt;
+            delete seg._writeDiverged;
+          } else {
+            delete safeDetail.tgt; delete safeDetail.tgtLines;
+            delete safeDetail.tgtRuns; delete safeDetail.tgtTags;
+            seg._writeDiverged = true;
+            const dk = String(seg.key || seg.no);
+            if (!writeDivergedNotified.has(dk)) {
+              writeDivergedNotified.add(dk);
+              deps.toast(`第 ${seg.no} 段：服务端副本与本地写回不一致，已保留本地`);
+            }
           }
         } else {
           delete seg._localWrittenTgt;

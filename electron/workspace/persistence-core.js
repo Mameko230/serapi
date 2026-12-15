@@ -39,10 +39,25 @@
   function planDraftRestore(seg, data) {
     if (!seg || !data || !Array.isArray(data.lines)) return { action: "noop" };
     if (String(data.srcLen) !== String(String(seg.src || "").length)) return { action: "noop" };
-    const joined = data.lines.join(" ");
+    // E293 迁移：旧草稿的 lines 取自 textContent，含 Tag 徽章文本。令牌流从来
+    // 是干净的——有令牌时以令牌重建文本行，丢弃被污染的 lines。
+    let lines = data.lines;
+    const tokens = Array.isArray(data.tokens) ? data.tokens : null;
+    if (tokens && tokens.length) {
+      const rebuilt = [];
+      let current = "";
+      for (const token of tokens) {
+        if (!token) continue;
+        if (token.t === "newline") { rebuilt.push(current); current = ""; }
+        else if (token.t === "text") current += String(token.v == null ? "" : token.v);
+      }
+      rebuilt.push(current);
+      lines = rebuilt;
+    }
+    const joined = lines.join(" ");
     if (joined === String(seg.tgt || "")) return { action: "noop" };
     if (String(seg.tgt || "") !== String(data.baseTgt || "")) return { action: "conflict" };
-    return { action: "restore", lines: data.lines.slice(), joined, tokens: Array.isArray(data.tokens) ? data.tokens : null };
+    return { action: "restore", lines: lines.slice(), joined, tokens };
   }
 
   function normalizeTagRules(data) {

@@ -32,6 +32,9 @@ const V = context.window.SerapiEditorInput.create({
   $: () => ({ textContent: '' }),
   targetElementOf: (t) => (t && t.isEditor ? t : null),
   targetEditorLines: () => targetRows,
+  // E293: pill-aware clean text — in the app this skips tag badge text; the
+  // synthetic rows have no pills, so it mirrors textContent.
+  cleanTargetLines: () => targetRows.map((el) => String(el.textContent || "")),
   normalizeTargetEditorDom() { touched.push('normalize'); },
   buildTargetTokensFromDom: () => [{ type: 'text', value: 'synthetic draft text' }],
   canonicalizeTagTokens: (t) => t,

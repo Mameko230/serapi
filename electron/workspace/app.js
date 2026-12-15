@@ -762,7 +762,7 @@ function draftKey(seg) {
   return DRAFT_PREFIX + String(seg.key || seg.no) + ":" + String(seg.src || "").length;
 }
 
-function draftLinesFromDom() { return targetEditorLines().map((el) => String(el.textContent || "")); }
+function draftLinesFromDom() { return window.SerapiEditorDom.cleanLines(); }
 
 // Returns whether the draft was actually persisted. serializeDraft returns null
 // when the server baseline is unknown yet (E280): a draft without a trustworthy
@@ -2050,6 +2050,7 @@ const editorInput = window.SerapiEditorInput.create({
   normalizeTargetEditorDom,
   buildTargetTokensFromDom,
   canonicalizeTagTokens,
+  cleanTargetLines: () => window.SerapiEditorDom.cleanLines(),
   syncTargetEditorLayout,
   stabilizeCaretViewport,
   applyLimitSnapshot,
@@ -4055,6 +4056,7 @@ const writeBack = window.SerapiWriteBack.create({
   clearDraft,
   autosaveNote,
   buildTargetTokensFromDom,
+  cleanTargetLines: () => window.SerapiEditorDom.cleanLines(),
   tokensToRuns,
   patchSegmentListRow,
   refreshHitsAfterAction,

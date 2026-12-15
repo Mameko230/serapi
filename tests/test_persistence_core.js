@@ -27,11 +27,17 @@ assert.strictEqual(action(P.planDraftRestore(seg, null)), 'noop');
 assert.strictEqual(action(P.planDraftRestore(seg, { srcLen: '4', lines: ['x'], baseTgt: 'server' })), 'noop');
 assert.strictEqual(action(P.planDraftRestore(seg, { srcLen: '3', lines: ['server'], baseTgt: 'server' })), 'noop');
 assert.strictEqual(action(P.planDraftRestore(seg, { srcLen: '3', lines: ['local'], baseTgt: 'older' })), 'conflict');
-const plan = P.planDraftRestore(seg, { srcLen: '3', lines: ['lo', 'cal'], tokens: [{ t: 'text', v: 'lo' }], baseTgt: 'server' });
+// E293：lines 可能含旧版徽章污染，tokens 从来干净——有 tokens 时以 tokens 重建文本行。
+const plan = P.planDraftRestore(seg, { srcLen: '3', lines: ['lo·badge', 'cal·badge'], tokens: [{ t: 'text', v: 'lo' }, { t: 'newline' }, { t: 'text', v: 'cal' }], baseTgt: 'server' });
 assert.strictEqual(action(plan), 'restore');
 assert.deepStrictEqual(JSON.parse(JSON.stringify(plan.lines)), ['lo', 'cal']);
 assert.strictEqual(plan.joined, 'lo cal');
-assert.deepStrictEqual(JSON.parse(JSON.stringify(plan.tokens)), [{ t: 'text', v: 'lo' }]);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(plan.tokens)), [{ t: 'text', v: 'lo' }, { t: 'newline' }, { t: 'text', v: 'cal' }]);
+// 无 tokens 的旧草稿保留 lines 原样（无法重建，维持旧语义）。
+const legacyPlan = P.planDraftRestore(seg, { srcLen: '3', lines: ['local'], tokens: null, baseTgt: 'server' });
+assert.strictEqual(action(legacyPlan), 'restore');
+assert.deepStrictEqual(JSON.parse(JSON.stringify(legacyPlan.lines)), ['local']);
+assert.strictEqual(legacyPlan.joined, 'local');
 // Legacy v1 payloads normalized without baseTgt keep the old semantics: an
 // unknown base against a non-empty server text is a conflict, never a silent
 // overwrite of newer server content.

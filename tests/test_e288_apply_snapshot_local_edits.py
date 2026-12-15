@@ -38,9 +38,8 @@ assert '"local-edit-state.js"' in graph, "module-graph.json 未登记 local-edit
 assert "if (!seg._dirty && !seg._userEdited && seg._localWrittenTgt === undefined) continue;" in module, \
     "捕获未过滤非编辑行"
 assert "if (!seg || seg._virtual) continue;" in module, "捕获未跳过虚拟占位行"
-assert "saveDraft(seg, seg.tgtLines, null);" in module, "捕获时未尽力落盘草稿（崩溃安全）"
-assert "tgtLines: Array.isArray(seg.tgtLines) ? seg.tgtLines.slice() : undefined" in module, \
-    "捕获未防御性拷贝 tgtLines"
+assert "saveDraft(seg, tgtLines, tokens && tokens.length ? tokens : null);" in module, "捕获时未尽力落盘草稿（崩溃安全，E293 带 tokens 自愈）"
+assert "seg.tgtLines.slice()" in module, "捕获未防御性拷贝 tgtLines"
 
 # 4. 恢复语义：按 key 恢复到替换后的新对象，缺失行静默跳过
 assert "Object.assign(seg, st);" in module, "恢复未写回本地编辑态"
