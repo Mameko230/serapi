@@ -19,11 +19,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 app = (ROOT / "electron" / "workspace" / "app.js").read_text(encoding="utf-8")
 module = (ROOT / "electron" / "workspace" / "editor-input.js").read_text(encoding="utf-8")
+sel = (ROOT / "electron" / "workspace" / "segment-select.js").read_text(encoding="utf-8")
 
 # 1. 接线：selectSegment 在脏行冲刷前先收编（reconcile 必须早于 saveDraftNow）
-_seg_start = app.index("function selectSegment(no, source) {")
-_reconcile = app.index("editorInput.reconcile(previous);", _seg_start)
-_flush = app.index("if (previous && previous._dirty) saveDraftNow(previous);", _reconcile)
+_seg_start = sel.index("function selectSegment(no, source) {")
+_reconcile = sel.index("editorInput.reconcile(previous);", _seg_start)
+_flush = sel.index("if (previous && previous._dirty) saveDraftNow(previous);", _reconcile)
 assert _reconcile < _flush, "reconcile 必须在 saveDraftNow 之前"
 
 # 2. reconcile 语义：不一致才收编；收编即置脏；锁定段拒绝

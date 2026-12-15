@@ -11,7 +11,7 @@ const tagProfile = fs.readFileSync(path.join(root, 'workspace', 'tag-profile.js'
 const editorDom = fs.readFileSync(path.join(root, 'workspace', 'editor-dom-core.js'), 'utf8');
 const hitsView = fs.readFileSync(path.join(root, 'workspace', 'hits-view.js'), 'utf8');
 const hitsDetail = fs.readFileSync(path.join(root, 'workspace', 'hits-detail.js'), 'utf8');
-const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection.js'), 'utf8'); const tagRender = fs.readFileSync(path.join(root, 'workspace', 'tag-render.js'), 'utf8'); const segListMod = fs.readFileSync(path.join(root, 'workspace', 'segment-list.js'), 'utf8'); const engineSyncMod = fs.readFileSync(path.join(root, 'workspace', 'engine-sync.js'), 'utf8');
+const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection.js'), 'utf8'); const tagRender = fs.readFileSync(path.join(root, 'workspace', 'tag-render.js'), 'utf8'); const segListMod = fs.readFileSync(path.join(root, 'workspace', 'segment-list.js'), 'utf8'); const engineSyncMod = fs.readFileSync(path.join(root, 'workspace', 'engine-sync.js'), 'utf8'); const segSelectMod = fs.readFileSync(path.join(root, 'workspace', 'segment-select.js'), 'utf8');
 const hitsCore = fs.readFileSync(path.join(root, 'workspace', 'hits-core.js'), 'utf8');
 const filterView = fs.readFileSync(path.join(root, 'workspace', 'filter-view.js'), 'utf8');
 const qaView = fs.readFileSync(path.join(root, 'workspace', 'qa-view.js'), 'utf8');
@@ -436,7 +436,7 @@ assert.ok(html.includes('jumpPopover') && html.includes('jumpInput') && html.inc
 assert.ok(jumpDialog.includes('jumpToRows') && allowJson.includes('jumpToRows'), 'long-document jump uses the atomic jumpToRows API');
 assert.ok(segmentDetail.includes('Number(candidate.no) !== Number(seg.no)'), 'detail reads cannot overwrite the selected row identity');
 assert.ok(rowSwitchOrchestrator.includes('function beginRequest') && rowSwitchOrchestrator.includes('function invalidate')
-  && html.includes('row-switch-orchestrator.js') && app.includes('rowSwitch.begin(segments[idx])'),
+  && html.includes('row-switch-orchestrator.js') && segSelectMod.includes('rowSwitch.begin(getSegments()[idx])'),
 'row selection and request lifecycle has a dedicated owner');
 assert.ok(segmentDetail.includes('deps.rowSwitch.isCurrent(selection, detailRequest)')
   && segmentDetail.includes('cacheCandidate') && !segmentDetail.includes('deps.detailGate'),
@@ -517,7 +517,7 @@ assert.ok(html.includes('id="showContextCard"') && html.includes('id="showDictCa
 assert.ok(targetCaret.includes('const offset = delta < 0 ? String(target.textContent || "").length : 0')
   && app.includes('seg._focusAtLastLine'),
   'ArrowUp across rows lands on the previous row last visual line');
-assert.ok(app.includes('scheduleLiveQaLint(chosen, 320)')
+assert.ok(segSelectMod.includes('scheduleLiveQaLint(chosen, 320)')
   && app.includes('terms: qaTermsFromHits()')
   && app.includes('scheduleLiveQaLint(seg, 0)'),
   'QA reruns on segment switch and receives the latest TB hits');
@@ -747,7 +747,7 @@ assert.ok(app.includes('function refreshHitsAfterAction') && app.includes('funct
   && app.includes('hitsEpoch') && app.includes('force: true'),
   'writing, term mutations and switching invalidate/reload TM/TB with stale-while-revalidate');
 assert.ok(app.includes('options.background') || app.includes('{ background: true }'), 'background revalidation does not blank the visible TM/TB pane');
-assert.ok(autosaveManager.includes('timers.delete(key)') && app.includes('saveDraftNow(previous)'), 'draft timers are cleaned up by the autosave owner before row switching');
+assert.ok(autosaveManager.includes('timers.delete(key)') && segSelectMod.includes('saveDraftNow(previous)'), 'draft timers are cleaned up by the autosave owner before row switching');
 assert.ok(segmentDetail.includes('TM/TB and the preview') && segmentDetail.includes('loadContextForSegment(seg, index)'),
   'refocusing a cached segment still refreshes TM/TB and the preview table');
 assert.ok(hitsView.includes('function diffPlainText') && hitsView.includes('hitRateValue(hit) >= 100'), '>=100% TM hits suppress the source diff and ignore tag placeholders');
@@ -984,7 +984,7 @@ assert.ok(app.includes('const preserveCaret =')
   && app.includes('if (preserveCaret)')
   && app.includes('focused && !seg._detailLoading'),
   'cross-segment arrow keeps a pending caret and restores it across detail re-renders');
-assert.ok(app.includes('if (filterIsActive || source === "auto-advance") renderSegmentList();')
+assert.ok(segSelectMod.includes('if (getFilterIsActive() || source === "auto-advance") renderSegmentList();')
   && segListMod.includes('Keep the scroll local to #segList'),
   'filtered-row selection repaints immediately and scrolls only the list');
 assert.ok(app.includes('clearWorkspaceForUnavailableDocument')
