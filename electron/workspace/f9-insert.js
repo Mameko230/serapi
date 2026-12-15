@@ -130,7 +130,9 @@ function insertNextTag() {
     sel.addRange(caret);
     setSavedRange(caret.cloneRange());
     markTargetLine(target.closest(".b-target-line") || target);
-    requestAnimationFrame(() => revealCodeRow(target.closest(".code-row")));
+    // E281: target lines are not inside .code-row (overlay layout); fall back
+    // to the line element so the reveal actually runs after F9 insertion.
+    requestAnimationFrame(() => revealCodeRow(target.closest(".code-row") || target));
   }
   seg.tgtLines = draftLinesFromDom();
   seg.tgt = seg.tgtLines.join(" ");

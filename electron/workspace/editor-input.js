@@ -12,6 +12,7 @@
     const buildTargetTokensFromDom = deps.buildTargetTokensFromDom;
     const canonicalizeTagTokens = deps.canonicalizeTagTokens;
     const syncTargetEditorLayout = deps.syncTargetEditorLayout;
+    const stabilizeCaretViewport = deps.stabilizeCaretViewport;
     const applyLimitSnapshot = deps.applyLimitSnapshot;
     const computeLimitSnapshot = deps.computeLimitSnapshot;
     const schedulePunctuationView = deps.schedulePunctuationView;
@@ -45,6 +46,13 @@
       seg.tgtLines = targetRows.map((line) => String(line.textContent || ""));
       seg.tgt = seg.tgtLines.join(" ");
       syncTargetEditorLayout();
+      // E281: keep the caret row stable across the layout sync and minimally
+      // reveal it when it left the viewport (typing at the fold must follow).
+      if (stabilizeCaretViewport) {
+        const lineEl = el && typeof el.closest === "function"
+          ? (el.closest(".b-target-line") || el) : el;
+        stabilizeCaretViewport(lineEl);
+      }
       applyLimitSnapshot(seg, computeLimitSnapshot(seg));
       schedulePunctuationView();
       scheduleTermHighlights({ targetOnly: true, root: el, side: "tgt" });

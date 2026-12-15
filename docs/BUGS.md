@@ -62,6 +62,7 @@
 
 | 现象 | 根因 | 守卫 / 状态 |
 |---|---|---|
+| 编辑多行段时滚动条不跟随当前编辑行（Enter 建行后新行在视口外也不滚）；单纯删字视图上蹿；长段靠后行退格合并时滚动条逐按上爬、编辑行被钉在视口顶 | 复合根因：① 目标行在 `.b-target-editor` 覆盖层（不在 `.code-row` 内），`focusTargetLine`/`placeCaretInTarget`/F9 的 `closest('.code-row')` 恒为 null，revealCodeRow 是死代码；② `renderEditor` 整体 `innerHTML` 替换把 `#codePane` scrollTop 重置为 0，同段重渲染（合并/分行/轮询）从不恢复滚动位置；③ `editor-insert` 三处 `focus()` 无 `preventScroll`，Chromium 原生聚焦滚动乱切视口；④ `#codePane` 未禁用原生 scroll anchoring，击键布局扰动引发漂移 | `tests/test_e281_caret_scroll.py`（源码守卫）+ `tests/test_editor_input.js`、`tests/test_target_caret.js`；E281 dev 真机通过 |
 | 草稿「卡死」：A 行写到一半切走再回来只剩第一次保存的内容；后续编辑再切回仍被刷回；该行 Ctrl+Enter 后提示「确认状态未收敛」 | 复合根因：① 段详情未载入就打字时 `persistence-core.serializeDraft` 把用户首击文本存成 baseTgt，恢复时与服务器版本必判冲突而拒绝；② `restoreDraft` 成功恢复后不设 `_dirty/_userEdited`，恢复的行对所有编辑保护门不可见；③ 虚拟文档补丁路径（`refreshWorkspaceFromEngineInner` 快路径）无条件用服务器投影覆盖非活动脏行的 `seg.tgt`，模型与编辑器 DOM 脱节，下一次切行冲刷把服务器文本写回草稿槽；④ 「确认状态未收敛」提示与草稿状态解耦，用户不知道该恢复草稿 | `tests/test_persistence_core.js`、`tests/test_segment_detail.js`、`tests/test_draft_restore_guards.py`；E280 dev 真机通过 |
 | v2.3.4 tag 触发 release workflow 时 `test_filter_runtime.js` 偶发失败（本地与 PR CI 多次通过）：「local status changes must not rescan the whole document」 | 该用例含多个 sleep/waitFor 时序断言，CI runner 负载高时 debounce/重扫窗口被拉长，断言窗口过紧 | 已重跑通过（同 commit）；未闭环——下轮把该用例的时序等待改为条件轮询再收紧断言 |
 | #110 更新下载回执前，迟到进度把安装 100% 覆盖成下载 90% | 弹窗只检查下载尝试是否活跃，未过滤已过期的阶段 | `tests/test_update_overlay.js`；E246，Setup 更新链路待验 |

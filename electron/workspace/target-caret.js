@@ -54,7 +54,10 @@ function placeCaretInTarget(el, offset) {
   selection.addRange(range);
   markTargetLine(el.closest(".b-target-line") || el);
   savedTargetRange = range.cloneRange();
-  const row = el.closest(".code-row");
+  // E281: target lines live in the .b-target-editor overlay, so
+  // closest('.code-row') is null and the reveal never ran. Fall back to the
+  // line element itself; revealCodeRow only needs its rect.
+  const row = el.closest(".code-row") || el.closest(".b-target-line") || el;
   requestAnimationFrame(() => deps.revealCodeRow(row));
 }
 
@@ -181,8 +184,8 @@ function caretOffsetAtViewportPoint(target, x, y) {
 function focusTargetLineAtX(lineIndex, x, atLastLine) {
   const target = document.querySelector(`#codePane .b-target-line[data-line="${lineIndex}"]`);
   if (!target) return deps.focusTargetLine(lineIndex, !atLastLine);
-  const row = target.closest(".code-row");
-  if (row) deps.revealCodeRow(row);
+  const row = target.closest(".code-row") || target;
+  deps.revealCodeRow(row);
   const lineRect = targetVisualLineRect(target, atLastLine);
   const offset = lineRect && Number.isFinite(x)
     ? caretOffsetAtViewportPoint(target, x, lineRect.top + Math.min(lineRect.height / 2, 9))

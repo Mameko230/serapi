@@ -43,7 +43,10 @@
         range = getSavedRange().cloneRange();
       }
       const focusHost = el.closest ? el.closest(".b-target-editor") : null;
-      (focusHost || el).focus();
+      // E281: a bare focus() lets Chromium scroll the element into view
+      // (the "scrollbar jumps around" report); the caret reveal paths own all
+      // scrolling, so programmatic focus must not scroll.
+      (focusHost || el).focus({ preventScroll: true });
       const sel = window.getSelection();
       if (range && el.contains(range.commonAncestorContainer)) {
         sel.removeAllRanges();
@@ -90,7 +93,7 @@ function insertHtmlAtTarget(html) {
   }
   const focusHost = el.closest ? el.closest(".b-target-editor") : null;
   const editor = focusHost || document.querySelector("#codePane #targetEditor");
-  (editor || el).focus();
+  (editor || el).focus({ preventScroll: true });
   const sel = window.getSelection();
   if (!range || !el.contains(range.commonAncestorContainer)) {
     if (sel && sel.rangeCount && el.contains(sel.anchorNode)) {
@@ -170,7 +173,9 @@ function insertTokenFragmentAtTarget(tokens) {
 function insertLineBreak(target) {
   if ((getSegments()[state.current] || {}).locked) return false;
   if (!target) return;
-  target.focus();
+  // E281: keep Chromium's focus-scroll out; focusTargetLine reveals the new
+  // line minimally after renderEditor instead.
+  target.focus({ preventScroll: true });
   const seg = getSegments()[state.current];
   const row = target.closest("#codePane .code-row") || target.closest(".b-target-line");
   if (!seg || !row) return;

@@ -2348,6 +2348,30 @@ function revealCodeRow(row) {
   }
 }
 
+// E281: the per-keystroke layout sync re-measures every row; with tag pills or
+// wrapped lines that can shift row geometry, and the browser (scroll anchoring,
+// native caret reveal) then drags the pane — pressing Backspace made the pane
+// creep until the caret row pinned against the viewport top. Keep the caret
+// row's viewport position stable: while it stays visible we restore the
+// pre-edit scrollTop, and only when it actually leaves the viewport do we
+// reveal it (same minimal-scroll rule as caret navigation).
+function stabilizeCaretViewport(lineEl) {
+  const scroller = document.querySelector("#codePane");
+  if (!scroller || !lineEl || !lineEl.isConnected
+      || typeof lineEl.getBoundingClientRect !== "function") return;
+  const boxRect = scroller.getBoundingClientRect();
+  const rowRect = lineEl.getBoundingClientRect();
+  const wasVisible = rowRect.bottom > boxRect.top + 1 && rowRect.top < boxRect.bottom - 1;
+  const scrollBefore = scroller.scrollTop;
+  requestAnimationFrame(() => {
+    if (!lineEl.isConnected) return;
+    if (wasVisible && scroller.scrollTop !== scrollBefore) {
+      scroller.scrollTop = scrollBefore;
+    }
+    revealCodeRow(lineEl);
+  });
+}
+
 function focusTargetLine(lineIndex, atStart = true) {
   const target = document.querySelector(`#codePane .b-target-line[data-line="${lineIndex}"]`);
   if (!target) return false;
@@ -2370,7 +2394,11 @@ function focusTargetLine(lineIndex, atStart = true) {
   const sel = window.getSelection();
   sel.removeAllRanges();
   sel.addRange(range);
-  const row = target.closest(".code-row");
+  // E281: target lines live in the .b-target-editor overlay, not inside a
+  // .code-row, so closest('.code-row') is always null here and the reveal was
+  // dead code — Enter/merge never scrolled the new line into view. Fall back
+  // to the line element itself; revealCodeRow only needs its rect.
+  const row = target.closest(".code-row") || target;
   requestAnimationFrame(() => revealCodeRow(row));
   return true;
 }
@@ -2931,7 +2959,15 @@ function renderEditor(seg) {
   $("#editorKey").textContent = seg.key;
   const limitSnapshot = computeLimitSnapshot(seg);
   const qaLine = qaFocus && Number(qaFocus.no) === Number(seg.no) ? Number(qaFocus.line) : -1;
-  $("#codePane").innerHTML = codeRows(seg, qaLine);
+  // E281: replacing the scroll container's content resets scrollTop to 0.
+  // For a same-segment re-render (line merge/split, polling refresh) the view
+  // must stay where the translator left it — otherwise Backspace-driven merges
+  // made the pane creep upward until the caret row pinned against the top.
+  const pane = $("#codePane");
+  const keepScrollTop = previousEditorKey === String(seg.key);
+  const scrollBefore = pane.scrollTop;
+  pane.innerHTML = codeRows(seg, qaLine);
+  if (keepScrollTop) pane.scrollTop = scrollBefore;
   syncTargetEditorLayout();
   requestAnimationFrame(syncTargetEditorLayout);
   applyLimitSnapshot(seg, limitSnapshot);
@@ -3919,6 +3955,7 @@ const editorInput = window.SerapiEditorInput.create({
   buildTargetTokensFromDom,
   canonicalizeTagTokens,
   syncTargetEditorLayout,
+  stabilizeCaretViewport,
   applyLimitSnapshot,
   computeLimitSnapshot,
   schedulePunctuationView,

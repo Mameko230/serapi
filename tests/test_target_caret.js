@@ -78,6 +78,38 @@ probeText = 'a';
 rangeMode = 'probe';
 assert.strictEqual(geometryApi.offsetAtPoint(geometryTarget, 10, 10), 1);
 
+// E281: place() must reveal the line even without a .code-row ancestor —
+// target lines live in the .b-target-editor overlay, so the old
+// closest('.code-row') was always null and the reveal never ran.
+{
+  let revealedWith = null;
+  const lineEl = {
+    closest(sel) { return sel === '.b-target-line' ? lineEl : null; },
+    focus() {},
+    contains: () => false,
+  };
+  const walkDoc = {
+    createTreeWalker: () => ({ nextNode: () => false, currentNode: null }),
+    createRange: () => ({
+      selectNodeContents() {}, setStart() {}, collapse() {},
+      cloneRange() { return this; },
+    }),
+  };
+  context.window.getSelection = () => ({ removeAllRanges() {}, addRange() {} });
+  context.markTargetLine = () => {};
+  context.requestAnimationFrame = (fn) => fn();
+  const placeApi = context.window.SerapiTargetCaret.create({
+    document: walkDoc,
+    window: context.window,
+    targetElementOf: () => null,
+    revealCodeRow: (row) => { revealedWith = row; },
+    focusTargetLine: () => {},
+  });
+  placeApi.place(lineEl, 0);
+  assert.strictEqual(revealedWith, lineEl,
+    'place() reveals the .b-target-line fallback when no .code-row exists');
+}
+
 console.log('TARGET_CARET_TEST: PASS');
 // Wrapper regression: app.js must declare the lazily-created controller before
 // getTargetCaretController() reads it.

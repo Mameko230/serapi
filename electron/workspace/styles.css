@@ -485,6 +485,11 @@ body.dark .line-limit.row-over { background: rgba(74, 48, 32, .72); color: #f0b2
 .col-label.target { padding-left: 40px; }
 .col-hint { color: var(--faint); font-weight: 400; letter-spacing: 0; text-transform: none; font-size: 9px; }
 .code-scroll {
+  /* E281: no native scroll anchoring. The layout sync re-measures rows on every
+   * keystroke; anchoring then dragged the pane (Backspace made the view creep
+   * until the caret row pinned at the viewport top). Caret stability is handled
+   * explicitly by stabilizeCaretViewport/revealCodeRow instead. */
+  overflow-anchor: none;
   flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--line) 75%, transparent) transparent;
   outline: none; border-radius: 12px; background-clip: padding-box;
