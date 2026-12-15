@@ -645,3 +645,17 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
    - 行合并：空行连续退格合并（行数 69→62），scrollTop 随内容缩短底部跟随，光标行视口下缘恒等于 reveal margin（−8px），不再钉在头顶。
 3. 守卫：`python tests/test_e281_caret_scroll.py`（源码守卫）、`node tests/test_editor_input.js`、`node tests/test_target_caret.js`；全量 `python tests/run_all.py --full` 137/137。
 4. 待真机补充：用户日常文档（行内 tag 药丸、真实换行段）上复核手感；`overflow-anchor: none` 对轮询整段替换时阅读位置的影响。
+
+
+## E282 TM/TB 命中面板虚假空态与反复横跳（2026-12-15，dev 通过）
+
+前置：dev 实例（`SERAPI_REMOTE_DEBUG=9224`）+ 专用测试文档（2500 段虚拟文档）。只记段号、布尔结果与脱敏片段。
+
+1. 修复前证据（MutationObserver + renderHits 包装 + `window.hits` 赋值陷阱三重记录，同环境复现）：
+   - 段 5 → Ctrl+Enter 自动前进段 6：命中 780ms 返回并渲染 7 条后，约 900ms 时面板被画成「当前段没有记忆或术语命中」且持续（段 6 明明有 7 条命中）；再点段列表或稍候自动刷出。`hits` 赋值陷阱捕获调用栈：`segment-detail.js:86 ctx.hits = []`（detail 重载起点清空）+ `app.js:92` ambient `renderHits()` 把空态画上屏。
+   - `applySnapshot`（周期 listRows 刷新 5984 行）第 806 行无条件 `hits = []`：快照不带 hits 字段的同文档刷新同样制造空态，是「时不时消失、出现」的第二来源。
+   - 滚动段列表期间 `hits` 零赋值（纯渲染层问题由签名守卫挡住，非横跳来源）。
+2. 修复后（dev 真机）：段 6 输入 → Ctrl+Enter 自动前进段 7，9 秒观察窗内 MutationObserver 零「没有记忆或术语命中」记录，面板稳定显示段 7 真实命中（TB×2 + TM）。
+3. 同一 PR 附带：后台刷新失败不再写全局错误条/整面板重建（旧命中原位保留，auto-refresh 自然重试）；AR 行 hitDomKey 去 tgt（编辑时不再整行重建闪烁）；docChanged 与窗口滑动路径显式负责命中作废与重载。
+4. 守卫：`python tests/test_e282_hits_pane.py`（源码契约）、既有 `tests/test_hits_manager.js` 等；全量 `python tests/run_all.py --full` 139/139。
+5. 待真机补充：用户日常长文档（真实 TB/TM 混合负载）上复核滚动段列表时面板是否还有视觉闪烁；慢网络下骨架展示时长观感。

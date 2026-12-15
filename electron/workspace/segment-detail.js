@@ -83,7 +83,9 @@ async function loadSegmentDetail(index) {
   const editSeqAtRead = Number(seg._localEditSeq) || 0;
   if (ctx.workspaceSource === "engine-listRows") {
     ctx.qaIssues = [];
-    ctx.hits = [];
+    // E282: 不得清空 ctx.hits。命中面板的唯一所有者是 loadHitsForSegment
+    // （rowId 身份，与 detail 加载相互独立）；这里清空后 scheduleAmbientWork
+    // 的 renderHits 会把“正在读取”或真实命中画成假的「没有记忆或术语命中」。
     deps.applyTermHighlights();
     deps.scheduleAmbientWork(seg, index, 0);
   }
