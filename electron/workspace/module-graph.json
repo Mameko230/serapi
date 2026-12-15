@@ -35,6 +35,7 @@
         "editor-render.js",
         "write-back.js",
         "filter-glue.js",
+        "workspace-panels.js",
         "filter-view.js",
         "qa-view.js",
         "qa-focus.js",
@@ -132,6 +133,7 @@
         "editor-render.js",
         "write-back.js",
         "filter-glue.js",
+        "workspace-panels.js",
       "filter-view.js",
       "qa-view.js",
       "qa-focus.js",
@@ -204,6 +206,7 @@
     "editor-render.js": [],
     "write-back.js": [],
     "filter-glue.js": [],
+    "workspace-panels.js": [],
     "filter-view.js": [
       "store-core.js"
     ],
