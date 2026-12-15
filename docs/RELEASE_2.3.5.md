@@ -31,6 +31,15 @@ Windows x64 **稳定版**。channel=`latest`，会向稳定版用户自动推送
 - row-action-ack 只收敛不倒退：匹配未决 pin 或不低于当前等级才应用；保护窗不再被截断。
 - detail 加载与快照应用不再无资格清空 TM/TB 命中；后台刷新失败保留旧命中原位。
 
+### 写回与编辑稳定（E287–E292，#157–#166）
+
+- 弱编号同名换行 Tag 多匹配不再拒绝写回：内容一致时任一 occurrence 等价（#157）。
+- 整快照刷新保留非活动行未保存编辑（local-edit-state 模块，#158）。
+- 草稿指示诚实化：保存发生/被拒都如实提示（#159）。
+- IME 转换中切走不丢字：focusout 捕获阶段收编 preedit，失焦门按编辑器根判断（#160/#161/#163）。
+- 行首退格删换行合并后光标落合并行行首，连续删换行一键到底；修掉 E290 引入的「renderEditor 重建 DOM 时 focusout 收编顶回模型」回归（#166）。
+- 跨行选中删除 = 删除即合并：中间行（含换行 Tag）整体移除，不再留行壳再生 pill；全选删除不再走单独特判（#166）。
+
 ## 已知限制
 
 - direct:true 写回路径（Engine 视图未挂载时的直写）仅由离线守卫覆盖，未做真机样本；如遇该路径写回异常请按 `docs/BUGS.md` 流程反馈。
@@ -41,9 +50,9 @@ Windows x64 **稳定版**。channel=`latest`，会向稳定版用户自动推送
 ## 验证
 
 ```text
-python tests/run_all.py --full  -> 140/140 passed
+python tests/run_all.py --full  -> 144/144 passed
 Electron contracts              -> 11/11 passed
 python scripts/check_arch.py    -> PASS
-真机冒烟（2500 段测试文档）      -> 17/17 pass（P0-01~P0-09 覆盖）
+真机冒烟（2500 段测试文档）      -> 17/17 pass（P0-01~P0-09 覆盖）+ 本轮 9/9 pass（E290–E292 后重跑，含写回/还原）
 release_channel.py              -> latest / make_latest=true
 ```
