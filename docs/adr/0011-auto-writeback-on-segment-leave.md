@@ -1,6 +1,7 @@
 # ADR-0011: 切段离开时自动写回 memoQ（对齐 memoQ 默认保存行为）
 
-- Status: proposed
+- Status: accepted
+- Approved: 2026-12-15（用户批准；依赖 E288/E289 均已合并）
 - Owner: maintainer
 - Date: 2026-12-15
 - Supersedes: none
