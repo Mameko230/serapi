@@ -11,7 +11,7 @@ const tagProfile = fs.readFileSync(path.join(root, 'workspace', 'tag-profile.js'
 const editorDom = fs.readFileSync(path.join(root, 'workspace', 'editor-dom-core.js'), 'utf8');
 const hitsView = fs.readFileSync(path.join(root, 'workspace', 'hits-view.js'), 'utf8');
 const hitsDetail = fs.readFileSync(path.join(root, 'workspace', 'hits-detail.js'), 'utf8');
-const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection.js'), 'utf8'); const tagRender = fs.readFileSync(path.join(root, 'workspace', 'tag-render.js'), 'utf8'); const segListMod = fs.readFileSync(path.join(root, 'workspace', 'segment-list.js'), 'utf8'); const engineSyncMod = fs.readFileSync(path.join(root, 'workspace', 'engine-sync.js'), 'utf8'); const segSelectMod = fs.readFileSync(path.join(root, 'workspace', 'segment-select.js'), 'utf8');
+const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection.js'), 'utf8'); const tagRender = fs.readFileSync(path.join(root, 'workspace', 'tag-render.js'), 'utf8'); const segListMod = fs.readFileSync(path.join(root, 'workspace', 'segment-list.js'), 'utf8'); const engineSyncMod = fs.readFileSync(path.join(root, 'workspace', 'engine-sync.js'), 'utf8'); const segSelectMod = fs.readFileSync(path.join(root, 'workspace', 'segment-select.js'), 'utf8'); const tagProfileUiMod = fs.readFileSync(path.join(root, 'workspace', 'tag-profile-ui.js'), 'utf8');
 const hitsCore = fs.readFileSync(path.join(root, 'workspace', 'hits-core.js'), 'utf8');
 const filterView = fs.readFileSync(path.join(root, 'workspace', 'filter-view.js'), 'utf8');
 const qaView = fs.readFileSync(path.join(root, 'workspace', 'qa-view.js'), 'utf8');
@@ -132,8 +132,8 @@ assert.ok(css.includes('--ui-font-caption') && css.includes('.qa-scope')
   && !css.includes('font: 8px/1.4 var(--font-mono)'),
   'QA scope caption uses UI typography tokens, not hardcoded mono font');
 assert.ok(tagRender.includes('f3-mapped') && css.includes('.tag-pill.f3-tag.f3-mapped')
-  && app.includes('display === "\\\\n"')
-  && app.includes('newlineTags: ["mq:ch", "\\\\n"]'),
+  && tagProfileUiMod.includes('display === "\\\\n"')
+  && tagProfileUiMod.includes('newlineTags: ["mq:ch", "\\\\n"]'),
   'mapped style tags collapse and literal newline tags are recognized');
 assert.ok(app.includes('function hydrateTargetTagTokens')
   && app.includes('hydrateTargetTagTokens(buildTargetTokensFromDom(), seg)')
@@ -771,7 +771,7 @@ assert.ok(app.includes('refreshTagProfile'), 'workspace loads the project tag pr
 assert.ok(css.includes('.tag-pill.tag-sprite') && css.includes('.tag-pill.tag-item'), 'sprite/item tag classes exist');
 assert.ok(tagProfile.includes('builtin:newline:mq-ch') && !tagProfile.includes("id: 'builtin:variable:rxt'") && tagProfile.includes('loadGlobalProfile') && tagProfile.includes('pillRuleAction'), 'global layer ships only the mq:ch seed plus the pill decision API');
 assert.ok(tagProfile.includes('mergeLegacyRules') && app.includes('migrateLegacyGlobalTagRules'), 'legacy global rules merge into the global layer automatically once');
-assert.ok(html.includes('tagProfileScopeProject') && html.includes('tagProfileScopeGlobal') && html.includes('tagProfileTabRules') && html.includes('tagProfileTabQa') && html.includes('tagProfileDisplayPattern') && app.includes('tagProfileDisplayPattern'), 'rule editor wires scope choice, tabs and display condition');
+assert.ok(html.includes('tagProfileScopeProject') && html.includes('tagProfileScopeGlobal') && html.includes('tagProfileTabRules') && html.includes('tagProfileTabQa') && html.includes('tagProfileDisplayPattern') && tagProfileUiMod.includes('tagProfileDisplayPattern'), 'rule editor wires scope choice, tabs and display condition');
 assert.ok(app.includes('function exportAssets'), 'personal assets can be exported');
 assert.ok(app.includes('function importAssetsFromFile'), 'personal assets can be imported');
 assert.ok(html.includes('assetsExport') && html.includes('assetsImportFile'), 'asset import/export controls present');
