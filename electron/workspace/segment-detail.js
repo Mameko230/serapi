@@ -41,6 +41,8 @@
     const ctx = deps.ctx;
     const RowCore = deps.RowCore;
     const TagCore = deps.TagCore;
+    // E283：写回分歧一次性告警集合（模块级，跨 detail 加载共享）。
+    const writeDivergedNotified = new Set();
 async function loadSegmentDetail(index) {
   if (ctx.workspaceSource !== "engine-listRows") return;
   const __detailT0 = deps.PERF_ON ? performance.now() : 0;
@@ -167,6 +169,24 @@ async function loadSegmentDetail(index) {
         && seg.tgtRuns.some((line) => Array.isArray(line)
           && line.some((run) => run && run.t === "tag"));
     } else {
+      // E283（P0-03 不丢译文）回看同闸：写回成功后本地即权威。回读 detail 与
+      // 本地不一致只可能是服务端滞后副本（memoQ 原生 autosave 晚到），不得
+      // 用旧文本顶掉用户刚确认的内容——剥离 tgt 四件套后照合并其余元数据；
+      // 一致则视为服务端已收敛，解除写回权威标记，恢复正常远端更新语义。
+      if (seg._localWrittenTgt !== undefined && safeDetail.tgt !== undefined) {
+        if (String(safeDetail.tgt) !== String(seg.tgt || "")) {
+          delete safeDetail.tgt; delete safeDetail.tgtLines;
+          delete safeDetail.tgtRuns; delete safeDetail.tgtTags;
+          seg._writeDiverged = true;
+          const dk = String(seg.key || seg.no);
+          if (!writeDivergedNotified.has(dk)) {
+            writeDivergedNotified.add(dk);
+            deps.toast(`第 ${seg.no} 段：服务端副本与本地写回不一致，已保留本地`);
+          }
+        } else {
+          delete seg._localWrittenTgt;
+        }
+      }
       Object.assign(seg, safeDetail);
       seg._serverTgt = String(seg.tgt || "");
       restoredDraft = deps.restoreDraft(seg);

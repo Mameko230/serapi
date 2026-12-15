@@ -25,8 +25,13 @@ let allSelected = false;
 let visible = [{ id: 1 }, { id: 2 }];
 let selected = visible;
 
+// E283: capture document listeners so the IME deferral flow is testable.
+const docListeners = {};
 const deps = {
-  document: {}, window: {}, esc: (s) => String(s),
+  document: {
+    addEventListener(type, fn) { docListeners[type] = fn; },
+  },
+  window: {}, esc: (s) => String(s),
   perfOn: false,
   perfAdd: () => calls.push('perf'),
   selectionCoversAllTargets: () => allSelected,
@@ -247,4 +252,38 @@ e = event({ key: 'Backspace', target: textEntry });
 api.handleKeydown(e);
 assert.strictEqual(e.prevented, false, 'Backspace in a form input is left to the input');
 assert.deepStrictEqual(calls, [], 'no editor action fires from a form input');
-console.log('EDITOR_ACTIONS_TEST: PASS');
+
+// --- E283: Ctrl+Enter/Ctrl+S during IME composition must not write back ---
+// immediately; the intent is deferred and flushed on compositionend. Escape
+// (composition abort) must drop the pending intent.
+const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+(async () => {
+  reset();
+  e = event({ key: 'Enter', ctrlKey: true, isComposing: true });
+  api.handleKeydown(e);
+  assert.ok(e.prevented, 'composing Ctrl+Enter is still preventDefaulted (no browser side effect)');
+  assert.deepStrictEqual(calls, [], 'composing Ctrl+Enter does not write back immediately');
+  assert.strictEqual(typeof docListeners.compositionend, 'function', 'compositionend listener registered');
+  docListeners.compositionend({ type: 'compositionend' });
+  await tick();
+  assert.deepStrictEqual(calls, ['saveConfirm'], 'compositionend flushes the deferred confirm');
+
+  reset();
+  e = event({ key: 's', ctrlKey: true, isComposing: true });
+  api.handleKeydown(e);
+  assert.deepStrictEqual(calls, [], 'composing Ctrl+S does not save immediately');
+  docListeners.compositionend({ type: 'compositionend' });
+  await tick();
+  assert.deepStrictEqual(calls, ['save'], 'compositionend flushes the deferred save');
+
+  reset();
+  e = event({ key: 'Enter', ctrlKey: true, isComposing: true });
+  api.handleKeydown(e);
+  docListeners.keydown({ key: 'Escape' });
+  docListeners.compositionend({ type: 'compositionend' });
+  await tick();
+  assert.deepStrictEqual(calls, [], 'Escape aborts the composition and drops the pending write');
+
+  console.log('EDITOR_ACTIONS_TEST: PASS');
+})().catch((err) => { console.error(err); process.exit(1); });

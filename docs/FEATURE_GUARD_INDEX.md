@@ -17,6 +17,7 @@
 | 隐私脱敏 | `tests/test_api_fixtures.py`；`tests/test_process_guards.py` | 提交前人工 |
 | 切行草稿按输入时快照保存，旧 timer 不读取新行 DOM | `tests/test_autosave_manager.js`；`tests/test_document_switch.js`；workspace-contract | E264 |
 | 命中面板唯一所有者 loadHitsForSegment：detail 重载/同文档快照不得清空命中；跨文档/窗口滑动显式作废重载；后台失败保留旧命中原位；AR 行身份键不含 tgt | `tests/test_e282_hits_pane.py`；`tests/test_hits_manager.js`；workspace-contract | E282 |
+| 写回成功即本地权威（P0-03）：远端推送/周期补丁/回读 detail 与本地不一致时保留本地并一次性告警，收敛（远端副本与本地一致）后恢复；IME 组合期间不写回，compositionend 补执行、Escape 清意图 | `tests/test_e283_write_guards.py`；`tests/test_editor_actions.js`；workspace-contract | E283 |
 | 确认 watchdog 只读验证，未收敛可见且不自动二次确认；新编辑使旧验证失效 | `tests/test_confirm_coordinator.js`；`tests/test_status_watchdog.js`；workspace-contract | E250/E265 |
 | save/confirm pending 不被读取期间到达的非权威高低 rank 状态覆盖，过期恢复观察 | `tests/test_status_authority.js`；`tests/test_filter_runtime.js`；workspace-contract | E266 |
 | A→B→A 必须重新读取；旧选择/请求不得完成行详情或污染缓存，切文档全部失效 | `tests/test_row_switch_orchestrator.js`；`tests/test_segment_detail.js`；`tests/test_filter_runtime.js`；workspace-contract | E267 |

@@ -659,3 +659,22 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 3. 同一 PR 附带：后台刷新失败不再写全局错误条/整面板重建（旧命中原位保留，auto-refresh 自然重试）；AR 行 hitDomKey 去 tgt（编辑时不再整行重建闪烁）；docChanged 与窗口滑动路径显式负责命中作废与重载。
 4. 守卫：`python tests/test_e282_hits_pane.py`（源码契约）、既有 `tests/test_hits_manager.js` 等；全量 `python tests/run_all.py --full` 139/139。
 5. 待真机补充：用户日常长文档（真实 TB/TM 混合负载）上复核滚动段列表时面板是否还有视觉闪烁；慢网络下骨架展示时长观感。
+
+
+## E283 写回后内容保护：写回权威三路与 IME 守卫（2026-12-15，dev 通过）
+
+前置：dev 实例（`SERAPI_REMOTE_DEBUG=9224`）+ 专用测试文档。只记段号、布尔结果与脱敏片段。P0-03 不丢译文。
+
+1. 用户反馈（自然发生路径，未在 dev 复现）：编辑并确认后回看之前的行，总有些行漏掉最后输入的一个标点/字/词——最终版本疑似被旧副本顶掉。
+2. 机制与修复（不变式：写回成功且用户未再编辑时本地即权威；不一致的远端 tgt 一律拒绝覆盖，收敛后恢复）：
+   - `saveCurrentSegment` 写回成功后置 `_localWrittenTgt` 权威标记；
+   - 远端行内容推送 `applyRemoteSegment`：分歧保留本地 + 一次性告警 + 收敛（含 early return 前的一致推送）解除权威；
+   - 周期 listRows 虚拟补丁同一道闸；
+   - 回看 detail 合并同闸：分歧时剥离 tgt 四件套保留本地，一致则收敛解除；
+   - `editor-actions`：Ctrl+Enter/Ctrl+S 在 IME 组合期间不写回，记意图于 `compositionend` 后补执行，Escape 取消合成时清除意图。
+3. dev 复验（合成探针 + 真实函数）：
+   - 段 6 真实写回后 `_localWrittenTgt` 置位；真实 `applyRemoteSegment` 分歧推送 → 本地保留、权威保持、告警标记；一致推送 → 权威解除（修复 early return 顺序后复测通过）。
+   - IME 守卫离线确定性验证：组合期 Ctrl+Enter/Ctrl+S 不写回，`compositionend` 补发对应动作，Escape 丢弃意图（`tests/test_editor_actions.js`）。
+   - 对照实验（修复前代码路径同环境）：合成按键非 IME 输入确认后 24s + 回看文本稳定——非 IME 路径无回退，用户场景嫌疑集中在 IME 竞态与 memoQ 原生 autosave 晚到副本。
+4. 守卫：`python tests/test_e283_write_guards.py`；`node tests/test_editor_actions.js`；全量 `python tests/run_all.py --full` 140/140。
+5. 待真机补充：**用户日常项目自然复核**——确认后回看文本是否仍丢字；toast「远端副本与本地写回不一致」出现的频率与场景（若频繁出现需追查 memoQ 副本滞后时长）。

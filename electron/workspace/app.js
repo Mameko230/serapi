@@ -942,6 +942,8 @@ let remoteContentTimer = 0;
 let remoteNormalizeSeq = 0;
 let remoteHitsInvalidateTimer = 0;
 const remoteConflictNotified = new Set();
+// E283：写回权威分歧一次性告警集合（key = seg.key/no）。
+const writeDivergedNotified = new Set();
 const REMOTE_CONTENT_FIELDS = [
   "src", "tgt", "srcLines", "tgtLines", "srcRuns", "tgtRuns",
   "srcTags", "tgtTags", "status", "rate", "locked",
@@ -1015,6 +1017,11 @@ function applyRemoteSegment(remote) {
   const textChanged = sourceChanged || targetChanged;
   const statusChanged = oldStatus !== nextStatus;
   const becameConfirmed = isConfirmedStatusValue(nextStatus) && !isConfirmedStatusValue(oldStatus);
+  // E283：与本地一致的推送在 early return 之前先解除写回权威标记（收敛）。
+  if (target._localWrittenTgt !== undefined && remote.tgt !== undefined
+      && String(remote.tgt) === String(target.tgt || "")) {
+    delete target._localWrittenTgt;
+  }
   if (!textChanged && !statusChanged) return;
   if (target._dirty || target._userEdited) {
     target._remoteUpdated = true;
@@ -1024,6 +1031,22 @@ function applyRemoteSegment(remote) {
       toast(i18nText("workspace.toast.remote_conflict", { no: target.no }, "远端已更新，本地草稿已保留"));
     }
     return;
+  }
+  // E283（P0-03 不丢译文）：写回权威窗口。写回成功且用户未再编辑时，远端
+  // tgt 与本地不一致只可能是滞后副本（memoQ 原生 autosave 晚到、旧窗口
+  // 推送），不得覆盖本地；与本地一致视为服务端已收敛，解除权威标记并恢复
+  // 正常远端更新语义。分歧期间状态字段同样跳过——滞后副本的状态不可信。
+  if (target._localWrittenTgt !== undefined) {
+    if (remote.tgt !== undefined && String(remote.tgt) !== String(target.tgt || "")) {
+      target._remoteUpdated = true;
+      const divergedKey = String(target.key || target.no);
+      if (!writeDivergedNotified.has(divergedKey)) {
+        writeDivergedNotified.add(divergedKey);
+        toast(i18nText("workspace.toast.write_diverged", { no: target.no }, `第 ${target.no} 段：远端副本与本地写回不一致，已保留本地`));
+      }
+      return;
+    }
+    if (remote.tgt !== undefined) delete target._localWrittenTgt;
   }
   for (const field of REMOTE_CONTENT_FIELDS) {
     if (remote[field] !== undefined) target[field] = remote[field];
@@ -5504,6 +5527,10 @@ async function saveCurrentSegment(confirm) {
     seg.tgt = joined;
     seg.tgtRuns = tokensToRuns(tokens);
     seg._serverTgt = joined;
+    // E283（P0-03 不丢译文）：写回成功后本地即权威。在服务端收敛确认之前
+    // （detail 回读/远端推送与本地一致），任何与本地不一致的远端 tgt 副本
+    // 一律拒绝覆盖——memoQ 原生 autosave 晚到的旧副本不得顶掉用户刚确认的内容。
+    seg._localWrittenTgt = joined;
     seg._hasTags = tokens.some((token) => token && token.t === "tag");
     // 保存不等于“已编辑”：状态以服务端 meta.status 为准。
     // 确认先乐观 confirmed（pending 12s），等 row-action-result/只读刷新回填。
@@ -5957,6 +5984,19 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
           // the local draft. The active row is gated above; this covers the
           // rows the translator already left with unsaved changes.
           if (!seg || seg._virtual || seg._dirty || seg._userEdited) continue;
+          // E283（P0-03）：写回权威窗口（同 applyRemoteSegment）——周期补丁
+          // 同样不得用滞后副本顶掉用户刚写回的内容；一致则视为收敛解除权威。
+          if (seg._localWrittenTgt !== undefined) {
+            if (row.tgt !== undefined && String(row.tgt) !== String(seg.tgt || "")) {
+              const dk = String(seg.key || seg.no);
+              if (!writeDivergedNotified.has(dk)) {
+                writeDivergedNotified.add(dk);
+                toast(i18nText("workspace.toast.write_diverged", { no: seg.no }, `第 ${seg.no} 段：远端副本与本地写回不一致，已保留本地`));
+              }
+              continue;
+            }
+            if (row.tgt !== undefined) delete seg._localWrittenTgt;
+          }
           const before = [seg.status, seg.tgt, seg.src, seg.locked, seg.maxLen].join("\u0001");
           if (row.status && statusAuthority.canProject({
             key: seg.key, status: row.status, source: "listRows",

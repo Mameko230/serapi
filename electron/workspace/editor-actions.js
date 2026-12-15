@@ -13,6 +13,26 @@
     let tip = null;
     let tipTimer = 0;
     let tipButton = null;
+    // E283（P0-03）：IME 组合输入期间的保存/确认意图。合成未提交时写回会
+    // 读到未定型的预编辑文本，导致用户最后输入的字/标点丢失；先记下意图，
+    // compositionend 后下一拍补执行。Escape 取消合成时清掉意图，避免残留。
+    let pendingAfterComposition = null; // "confirm" | "save"
+
+    function flushAfterComposition() {
+      const action = pendingAfterComposition;
+      pendingAfterComposition = null;
+      if (action === "confirm") deps.saveCurrentSegment(true);
+      else if (action === "save") deps.saveCurrentSegment(false);
+    }
+
+    if (doc && typeof doc.addEventListener === "function") {
+      doc.addEventListener("compositionend", () => {
+        setTimeout(flushAfterComposition, 0);
+      });
+      doc.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") pendingAfterComposition = null;
+      }, true);
+    }
 
     function hideTip() {
       clearTimeout(tipTimer);
@@ -199,10 +219,12 @@
       } else if (key === "s") {
         event.preventDefault();
         if (event.shiftKey) deps.copySourceToTarget();
+        else if (event.isComposing) pendingAfterComposition = "save";
         else deps.saveCurrentSegment(false);
       } else if (event.key === "Enter") {
         event.preventDefault();
-        deps.saveCurrentSegment(true);
+        if (event.isComposing) pendingAfterComposition = "confirm";
+        else deps.saveCurrentSegment(true);
       }
     }
 
