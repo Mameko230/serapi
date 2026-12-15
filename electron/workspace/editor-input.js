@@ -41,6 +41,10 @@
       // focusout 的 event.target 就是根——只认 .target-text 会把正常失焦全挡掉，
       // 点击切走路径的 preedit 依旧被浏览器丢弃（CDP 探针实测）。门按"是否在
       // 编辑器内"判断，行内可聚焦子元素失焦（若未来有 tabindex 控件）同样命中。
+      // E291/E292：renderEditor 重建 DOM 移除聚焦行时会同步触发 focusout——
+      // 此刻 DOM 半拆除，收编会用旧行结构覆盖刚合并/删除完成的模型
+      // （dev CDP 插桩实测 merge 后 model 被顶回旧行数）。渲染中跳过。
+      if (typeof deps.isEditorRendering === "function" && deps.isEditorRendering()) return;
       const t = event.target;
       if (!(t && t.closest && t.closest(".b-target-editor"))) return;
       const seg = typeof deps.getCurrentSegment === "function" ? deps.getCurrentSegment() : null;

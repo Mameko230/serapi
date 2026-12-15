@@ -22,6 +22,7 @@ const calls = {
 };
 const listeners = {};
 let focusoutSeg = null;
+const renderingFlag = { value: false };
 const V = context.window.SerapiEditorInput.create({
   document: {
     body: { classList: { remove() { touched.push('class'); } } },
@@ -52,6 +53,9 @@ const V = context.window.SerapiEditorInput.create({
   perfOn: false,
   // E290: focusout reconcile needs the current segment from the app side.
   getCurrentSegment: () => focusoutSeg,
+  // E291/E292: renderEditor rebuilds the pane under focus; the teardown focusout
+  // must not reconcile a half-removed DOM back over the fresh model.
+  isEditorRendering: () => renderingFlag.value,
 });
 V.handle({ target: {}, isComposing: false }, null, { locked: true, key: 'k' });
 V.handle({ target: {}, isComposing: true }, null, { locked: false, key: 'k' });
@@ -137,4 +141,18 @@ targetRows[0].textContent = 'abcxyz';
 const lineChild = { closest: (sel) => (sel === '.b-target-editor' || sel === '.target-text' ? {} : null) };
 listeners.focusout({ target: lineChild });
 assert.strictEqual(focusoutSeg.tgt, 'abcxyz', '编辑器内任意元素失焦都收编');
+
+// E291/E292：renderEditor 重建 DOM 移除聚焦行会同步触发 focusout；此刻
+// DOM 半拆除，收编会把 merge/deleteRange 刚写完的模型覆盖回旧行结构
+// （dev CDP 插桩实测 model 被顶回旧行数）。渲染中必须跳过这次合成失焦。
+targetRows[0].textContent = 'stale-dom-text';
+focusoutSeg = { locked: false, key: 'row-i', tgt: 'fresh-model', _localEditSeq: 0 };
+renderingFlag.value = true;
+listeners.focusout({ target: editorRoot });
+assert.strictEqual(focusoutSeg.tgt, 'fresh-model', '渲染期间的合成 focusout 不得收编（防模型被旧 DOM 顶回）');
+assert.strictEqual(focusoutSeg._dirty, undefined, '渲染期间 focusout 不得置脏');
+renderingFlag.value = false;
+// 渲染结束后正常失焦仍收编（E290 行为不变）。
+listeners.focusout({ target: editorRoot });
+assert.strictEqual(focusoutSeg.tgt, 'stale-dom-text', '渲染结束后失焦恢复收编');
 console.log('EDITOR_INPUT_TEST: PASS');
