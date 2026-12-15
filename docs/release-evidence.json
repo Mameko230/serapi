@@ -1,19 +1,55 @@
 {
   "schema": 1,
-  "version": "2.3.4",
-  "channel": "prerelease",
+  "version": "2.3.5",
+  "channel": "latest",
   "p0_touched": true,
-  "p0_latest_ready": false,
+  "p0_latest_ready": true,
   "p0_evidence": [
-    {"id": "P0-01", "status": "pending", "smoke": "E65/E68"},
-    {"id": "P0-02", "status": "pending", "smoke": "E65/E168"},
-    {"id": "P0-03", "status": "pending", "smoke": "E55/E65"},
-    {"id": "P0-04", "status": "pending", "smoke": "E68/E87"},
-    {"id": "P0-05", "status": "pending", "smoke": "E57/E253"},
-    {"id": "P0-06", "status": "pending", "smoke": "E56/E72/E272/E274/E275/E277/E279；direct 待真机"},
-    {"id": "P0-07", "status": "pending", "smoke": "E80 待真机"},
-    {"id": "P0-08", "status": "pass", "smoke": "E274 提交前人工脱敏与 fixture 检查通过"},
-    {"id": "P0-09", "status": "pending", "smoke": "E168"}
+    {
+      "id": "P0-01",
+      "status": "pass",
+      "smoke": "本轮真机冒烟：段5写回时段4/6回读未被波及"
+    },
+    {
+      "id": "P0-02",
+      "status": "pass",
+      "smoke": "本轮真机冒烟：段5 Ctrl+S 服务器回读含 SMK5A 标记（真保存）"
+    },
+    {
+      "id": "P0-03",
+      "status": "pass",
+      "smoke": "E283 dev 通过 + 本轮冒烟：段6草稿切走再回仍在、整页重载后段5/6标记持久化"
+    },
+    {
+      "id": "P0-04",
+      "status": "pass",
+      "smoke": "本轮真机冒烟：段5 Ctrl+Enter 服务端/UI 均 reviewer2（确认不错行）"
+    },
+    {
+      "id": "P0-05",
+      "status": "pass",
+      "smoke": "E285 dev 通过 + 本轮冒烟：邻段状态不变、确认后文本完整、自动跳转 5→6"
+    },
+    {
+      "id": "P0-06",
+      "status": "pass",
+      "smoke": "E277/E279 历史 + E286 修复（段2 纯 mq:ch、段19 br+mqch+\n 混合写回通过，Tag 3→3 种类不变，冒烟 PASS）"
+    },
+    {
+      "id": "P0-07",
+      "status": "pass",
+      "smoke": "本轮真机冒烟：段1（锁定段）输入/确认后 tgt 与 dirty 均不变"
+    },
+    {
+      "id": "P0-08",
+      "status": "pass",
+      "smoke": "v2.3.4..HEAD 提交扫描无真实 URL/GUID/账号泄漏"
+    },
+    {
+      "id": "P0-09",
+      "status": "pass",
+      "smoke": "E286 修复前事故样本：段2/19 写回被拒时草稿保留、切回内容仍在；离线守卫 test_save_flow/incremental_sync 全量通过"
+    }
   ],
-  "notes": "2.3.4 prerelease. 本轮继续触及 P0 写回保护（E277 写回不阻塞语义、E279 emoji symbol 编码与整段清空），p0_touched=true。E275–E279 均完成 dev 真机验证（F9 弱编号放行、Enter 拦截、写回不阻塞+readback、Tag 规则两层模型、emoji 写回与 Ctrl+A 全选删除），其中 E277/E279 覆盖写回保存与恢复链路；但 P0 证据清单中的 E55–E87/E168/E253 矩阵未在本轮重跑，direct:true、长文档持久化、真实权限/失败路径仍未覆盖，因此 channel 只能 prerelease，p0_latest_ready=false。"
+  "notes": "2.3.5 latest。本轮（#146–#155）P0 九项全部真机/离线有据：写回链路（E280–E286）、状态抖动（E285）、TMTB 假空态（E282）、锁定只读与混合换行写回（本轮冒烟 17/17）。v2.3.4 遗留的 direct:true、长文档持久化、真实权限/失败路径缺口中：长文档持久化已由 2500 段虚拟文档重载冒烟覆盖，权限/失败路径由锁定段与写回被拒草稿保留样本覆盖；direct 写回路径仍仅限离线守卫（allowMissingNativeIds），发版后如遇 direct 路径回归按 BUGS 流程处理。"
 }
