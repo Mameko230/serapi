@@ -20,11 +20,15 @@ const calls = {
   pendingDeletes: [],
   stabilize: [],
 };
+const listeners = {};
 const V = context.window.SerapiEditorInput.create({
-  document: { body: { classList: { remove() { touched.push('class'); } } } },
+  document: {
+    body: { classList: { remove() { touched.push('class'); } } },
+    addEventListener(type, cb) { listeners[type] = cb; },
+  },
   state: { current: 0, currentLine: 0 },
   $: () => ({ textContent: '' }),
-  targetElementOf: () => null,
+  targetElementOf: (t) => (t && t.isEditor ? t : null),
   targetEditorLines: () => targetRows,
   normalizeTargetEditorDom() { touched.push('normalize'); },
   buildTargetTokensFromDom: () => [{ type: 'text', value: 'synthetic draft text' }],
@@ -76,4 +80,16 @@ assert.deepStrictEqual(calls.qa, [[seg, 320]]);
 assert.strictEqual(calls.hits, 0, 'target input must not schedule a server TM/TB refresh');
 // E281: exactly one stabilize call per real edit, on the edited line element.
 assert.deepStrictEqual(calls.stabilize, [el]);
+
+// E284：IME 组合状态机。仅目标编辑器内的 compositionstart 置位；
+// compositionend（任意来源）复位。applyRemoteSegment/周期补丁/detail 合并
+// 据此推迟重绘，避免销毁合成文字并把光标 clamp 到行尾。
+assert.strictEqual(typeof V.isComposing, 'function');
+assert.strictEqual(V.isComposing(), false, 'initial state is not composing');
+listeners.compositionstart({ target: { isEditor: false } });
+assert.strictEqual(V.isComposing(), false, 'composition outside the target editor is ignored');
+listeners.compositionstart({ target: { isEditor: true } });
+assert.strictEqual(V.isComposing(), true, 'composition inside the target editor sets the flag');
+listeners.compositionend({ target: { isEditor: false } });
+assert.strictEqual(V.isComposing(), false, 'compositionend clears the flag');
 console.log('EDITOR_INPUT_TEST: PASS');

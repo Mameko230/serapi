@@ -17,7 +17,8 @@
 | #147 | 修复 | 编辑器确定性滚动：reveal 覆盖层兜底 + 同段重渲染保留 scrollTop + 输入路径视口稳定 + 程序聚焦 preventScroll + 禁用原生 scroll anchoring | #147 | Kimi | E281 dev 通过 |
 | #148 | 修复 | 「回到当前段」箭头方向跟随当前段相对视口位置（↑/↓），虚拟列表兜底改用实际挂载行首末段号，不再恒显 ↑ | #148 | Kimi | dev 通过（上/下/可见三态） |
 | #149 | 修复 | TM/TB 命中面板虚假空态与反复横跳：detail 加载与 applySnapshot 不再无资格清空命中；docChanged/窗口滑动显式作废重载；后台刷新失败保留旧命中原位；AR 行 hitDomKey 去 tgt | #149 | Kimi | E282 dev 通过 |
-| TBD | 修复 | 写回后内容保护（P0-03）：写回成功即本地权威，远端推送/周期补丁/回读 detail 与本地不一致时保留本地并一次性告警，收敛后恢复；Ctrl+Enter/Ctrl+S 在 IME 组合期间不直接写回，compositionend 补执行、Escape 清除意图 | TBD | Kimi | E283 dev 通过 |
+| #150 | 修复 | 写回后内容保护（P0-03）：写回成功即本地权威，远端推送/周期补丁/回读 detail 与本地不一致时保留本地并一次性告警，收敛后恢复；Ctrl+Enter/Ctrl+S 在 IME 组合期间不直接写回，compositionend 补执行、Escape 清除意图 | #150 | Kimi | E283 dev 通过 |
+| TBD | 修复 | 打字时光标偶发跳到行尾：IME 组合期间 input 事件被早退、`_dirty` 保持 false，远端滞后推送触发编辑器重绘，销毁未提交合成文字并把光标 clamp 到行尾。新增组合状态跟踪；当前段组合期间远端更新推迟到 compositionend 重放（冒泡阶段，避免与 capture 清标竞争）；周期虚拟补丁跳过当前组合段；detail 合并把组合中视为 localEditing（不动 tgt 不重绘） | TBD | Kimi | E284 dev 通过 |
 
 ## 详细记录
 

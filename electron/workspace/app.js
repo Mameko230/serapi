@@ -1010,6 +1010,8 @@ function applyRemoteSegment(remote) {
     markVirtualBlockStaleForRowNo(no);
     return;
   }
+  // E284：IME 组合期间 DOM 有未提交的合成文字而 model 没有，此刻重绘会销毁合成并跳光标；推迟到 compositionend 重放。
+  if (state.current === no - 1 && editorInput.isComposing()) { target._deferredRemote = remote; return; }
   const oldStatus = normalizeStatus(target.status);
   const nextStatus = normalizeStatus(remote.status);
   const sourceChanged = String(target.src || "") !== String(remote.src || "");
@@ -1032,10 +1034,7 @@ function applyRemoteSegment(remote) {
     }
     return;
   }
-  // E283（P0-03 不丢译文）：写回权威窗口。写回成功且用户未再编辑时，远端
-  // tgt 与本地不一致只可能是滞后副本（memoQ 原生 autosave 晚到、旧窗口
-  // 推送），不得覆盖本地；与本地一致视为服务端已收敛，解除权威标记并恢复
-  // 正常远端更新语义。分歧期间状态字段同样跳过——滞后副本的状态不可信。
+  // E283（P0-03 不丢译文）：写回权威窗口。写回成功且用户未再编辑时本地即权威：远端不一致副本不得覆盖；一致则收敛，解除权威。
   if (target._localWrittenTgt !== undefined) {
     if (remote.tgt !== undefined && String(remote.tgt) !== String(target.tgt || "")) {
       target._remoteUpdated = true;
@@ -1072,6 +1071,12 @@ function applyRemoteSegment(remote) {
   }
   if (statusChanged) refreshNativeProgress();
 }
+
+document.addEventListener("compositionend", () => { // E284：组合结束重放推迟的远端更新（须冒泡：editor-input capture 先清 composing，capture 重放会再中 defer 闸）
+  const seg = segments[state.current]; if (!seg || !seg._deferredRemote) return;
+  const d = seg._deferredRemote; delete seg._deferredRemote; applyRemoteSegment(d);
+});
+
 
 function queueRemoteContentRows(rows) {
   if (!Array.isArray(rows) || !rows.length || workspaceSource !== "engine-listRows") return;
@@ -5546,8 +5551,7 @@ async function saveCurrentSegment(confirm) {
     seg._detailLoaded = false;
     if (confirm) statusDowngradeAllowed.delete(String(seg.key));
     else if (shouldWrite) statusDowngradeAllowed.add(String(seg.key));
-    // memoQ 的原生 autosave 可能在确认后晚到。watchdog 只读核对内容与状态；
-    // 未收敛时保留现场并请求明确用户操作，绝不自动二次确认或覆盖后续编辑。
+    // memoQ 原生 autosave 可能晚到：watchdog 只读核对，未收敛时保留现场，绝不自动二次确认或覆盖后续编辑。
     if (confirm) armConfirmWatchdog(seg, joined, seg._localEditSeq);
     clearDraft(seg);
     if (autosaveNote()) autosaveNote().textContent = "草稿已保存";
@@ -5984,8 +5988,8 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
           // the local draft. The active row is gated above; this covers the
           // rows the translator already left with unsaved changes.
           if (!seg || seg._virtual || seg._dirty || seg._userEdited) continue;
-          // E283（P0-03）：写回权威窗口（同 applyRemoteSegment）——周期补丁
-          // 同样不得用滞后副本顶掉用户刚写回的内容；一致则视为收敛解除权威。
+          if (no - 1 === state.current && editorInput.isComposing()) continue; // E284：组合中不动当前段 model
+          // E283（P0-03）：写回权威窗口（同 applyRemoteSegment）——周期补丁同样不得用滞后副本顶掉本地写回；一致则收敛解除权威。
           if (seg._localWrittenTgt !== undefined) {
             if (row.tgt !== undefined && String(row.tgt) !== String(seg.tgt || "")) {
               const dk = String(seg.key || seg.no);
@@ -6417,6 +6421,7 @@ function getSegmentDetailController() {
     computeLimitSnapshot,
     toast,
     $,
+    isComposing: () => editorInput.isComposing(),
   });
   return segmentDetailController;
 }
