@@ -11,7 +11,7 @@ const tagProfile = fs.readFileSync(path.join(root, 'workspace', 'tag-profile.js'
 const editorDom = fs.readFileSync(path.join(root, 'workspace', 'editor-dom-core.js'), 'utf8');
 const hitsView = fs.readFileSync(path.join(root, 'workspace', 'hits-view.js'), 'utf8');
 const hitsDetail = fs.readFileSync(path.join(root, 'workspace', 'hits-detail.js'), 'utf8');
-const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection.js'), 'utf8'); const tagRender = fs.readFileSync(path.join(root, 'workspace', 'tag-render.js'), 'utf8'); const segListMod = fs.readFileSync(path.join(root, 'workspace', 'segment-list.js'), 'utf8'); const engineSyncMod = fs.readFileSync(path.join(root, 'workspace', 'engine-sync.js'), 'utf8'); const segSelectMod = fs.readFileSync(path.join(root, 'workspace', 'segment-select.js'), 'utf8'); const tagProfileUiMod = fs.readFileSync(path.join(root, 'workspace', 'tag-profile-ui.js'), 'utf8'); const editorRenderMod = fs.readFileSync(path.join(root, 'workspace', 'editor-render.js'), 'utf8'); const writeBackMod = fs.readFileSync(path.join(root, 'workspace', 'write-back.js'), 'utf8'); const filterGlueMod = fs.readFileSync(path.join(root, 'workspace', 'filter-glue.js'), 'utf8');
+const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection.js'), 'utf8'); const tagRender = fs.readFileSync(path.join(root, 'workspace', 'tag-render.js'), 'utf8'); const segListMod = fs.readFileSync(path.join(root, 'workspace', 'segment-list.js'), 'utf8'); const engineSyncMod = fs.readFileSync(path.join(root, 'workspace', 'engine-sync.js'), 'utf8'); const segSelectMod = fs.readFileSync(path.join(root, 'workspace', 'segment-select.js'), 'utf8'); const tagProfileUiMod = fs.readFileSync(path.join(root, 'workspace', 'tag-profile-ui.js'), 'utf8'); const editorRenderMod = fs.readFileSync(path.join(root, 'workspace', 'editor-render.js'), 'utf8'); const writeBackMod = fs.readFileSync(path.join(root, 'workspace', 'write-back.js'), 'utf8'); const filterGlueMod = fs.readFileSync(path.join(root, 'workspace', 'filter-glue.js'), 'utf8'); const panelsMod = fs.readFileSync(path.join(root, 'workspace', 'workspace-panels.js'), 'utf8');
 const hitsCore = fs.readFileSync(path.join(root, 'workspace', 'hits-core.js'), 'utf8');
 const filterView = fs.readFileSync(path.join(root, 'workspace', 'filter-view.js'), 'utf8');
 const qaView = fs.readFileSync(path.join(root, 'workspace', 'qa-view.js'), 'utf8');
@@ -455,7 +455,7 @@ assert.ok(fontSettings.includes('FONT_SETTINGS_KEY') && fontSettings.includes('b
   'fonts are stored by language and reused in either pane via custom-friendly selects');
 assert.ok(html.includes('punctTipToggle') && punctuationView.includes('punctTipEnabled'),
   'punctuation conversion popup has a visibility switch');
-assert.ok(app.includes('visual.line < visual.total - 1'),
+assert.ok(panelsMod.includes('visual.line < visual.total - 1'),
   'ArrowUp/Down measures the target text itself, not a grid-stretched cell height');
 assert.ok(app.includes('function ensureSegmentVisible') && app.includes('segListUserScrollAt')
   && app.includes('revealSegmentInList') && punctuationView.includes('rect.height * 0.52'),
@@ -465,7 +465,7 @@ assert.ok(hitsView.includes('hit-tb') && hitsDetail.includes('detail-tb'),
 assert.ok(termEditor.includes('首次使用 Ctrl+Q') && termEditor.includes('if (!memory || !memory.guid)')
   && termEditor.includes('term-pick-tb'),
   'first Ctrl+Q asks for a termbase instead of silently using the primary TB');
-assert.ok(app.includes('function adjacentVisibleSegment') && app.includes('moveTargetCaret(delta, caretX)'),
+assert.ok(app.includes('function adjacentVisibleSegment') && panelsMod.includes('moveTargetCaret(delta, caretX)'),
   'single-visual-line target arrows fall through to the adjacent segment');
 assert.ok(termEditor.includes('term-quick-result') && termEditor.includes('afterTermMutation();')
   && !termEditor.includes('refreshWorkspaceFromEngine')
@@ -604,7 +604,7 @@ assert.ok(!html.includes('paneSelectionBar') && !app.includes('updatePaneSelecti
   && app.includes('target.closest(".source-text, .target-text, #editorActions")'),
   'the selection bar is removed; toolbar and pane clicks preserve both pane selections');
 assert.ok(app.includes('function insertTargetLineBreak') && editorInsert.includes('lineRuns.splice') && app.includes('focusTargetLine'), 'Enter splits a target line into a new editor row');
-assert.ok(app.includes('event.key !== "Backspace"'), 'Backspace at a line start merges into the previous line');
+assert.ok(panelsMod.includes('event.key !== "Backspace"'), 'Backspace at a line start merges into the previous line');
 assert.ok(app.includes('source-only')
   && (app.includes('code-row:not(.source-only)') || app.includes('b-target-line')),
   'source-only alignment rows never create trailing target newline tags');
@@ -624,7 +624,7 @@ assert.ok(targetCaret.includes('candidate.classList.contains("source-only")')
   && editorRenderMod.includes('const lastLine = targetRows.length'),
   'arrow navigation skips source-only scaffold rows and focuses editable target bounds');
 assert.ok(targetCaret.includes('function focusTargetLineAtX') && targetCaret.includes('caretViewportX')
-  && app.includes('_focusX') && targetCaret.includes('caretOffsetAtViewportPoint'),
+  && panelsMod.includes('_focusX') && targetCaret.includes('caretOffsetAtViewportPoint'),
   'cross-row/segment arrow navigation preserves the caret viewport x');
 
 assert.ok(punctuationView.includes('function sameHighlightRanges') && punctuationView.includes('function updateCssHighlight')
@@ -659,7 +659,7 @@ assert.ok(punctuationView.includes('updateCssHighlight("quote-pair", [])')
   'paired quotes are quiet by default; only unpaired/error quotes are marked');
 assert.ok(punctuationView.includes('activeSeg._detailLoading'),
   'provisional segment render does not paint a second highlight pass');
-assert.ok(app.includes('beforeinput'),
+assert.ok(panelsMod.includes('beforeinput'),
   'route B preserves line blocks and supports one-step delete undo');
 assert.ok(hitsDetail.includes('h.detail && typeof h.detail === "object"')
   && hitsDetail.includes('sourceLang: getProjectInfo().sourceLang')
@@ -949,7 +949,7 @@ assert.ok(html.includes('id="switchDocBtn"') && html.includes('id="switchDocOver
   && !app.includes('origin + "/memoqweb/editor/"')
   && documentSwitch.includes('“保存草稿并退出”只保存到本机'),
   'document switch uses the configured memoQ root and guards unsaved drafts');
-assert.ok(app.includes('const taskPickerCache') && taskPicker.includes('Stale-while-revalidate')
+assert.ok(panelsMod.includes('const taskPickerCache') && taskPicker.includes('Stale-while-revalidate')
   && app.includes('waitForEngineReady') && documentSwitch.includes('readEngineRowsForSwitch')
   && documentSwitch.includes('refreshWorkspaceFromEngine(true, preloaded)')
   && engineSyncMod.includes('refreshWorkspaceFromEngineInner(force = false, preloaded = null)')
@@ -1005,7 +1005,7 @@ assert.ok(engineSyncMod.includes('Persist the') && engineSyncMod.includes('saveD
   && documentSwitch.includes('deps.saveDraftNow(seg)'),
   'document switch flushes snapshots through the autosave owner before replacing the workspace');
 
-assert.ok(app.includes('bare root <div>') && app.includes('Number(row.dataset.line) <= 0')
+assert.ok(panelsMod.includes('bare root <div>') && panelsMod.includes('Number(row.dataset.line) <= 0')
   && css.includes('font-size: var(--editor-fs, 16px)'),
   'empty-line Backspace preserves target line typography and F9 writes reuse canonical source symbols');
 assert.ok(app.includes('function repairTargetTagIdentities')

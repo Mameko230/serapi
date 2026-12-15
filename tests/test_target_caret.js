@@ -111,9 +111,11 @@ assert.strictEqual(geometryApi.offsetAtPoint(geometryTarget, 10, 10), 1);
 }
 
 console.log('TARGET_CARET_TEST: PASS');
-// Wrapper regression: app.js must declare the lazily-created controller before
-// getTargetCaretController() reads it.
-const appSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
-assert.ok(appSource.includes('let targetCaretController = null;'),
-  'app.js declares targetCaretController before lazy creation');
+// Wrapper regression: the owning module must declare the lazily-created controller
+// before getTargetCaretController() reads it（批次6e-1 迁至 workspace-panels.js）。
+const panelsSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'workspace-panels.js'), 'utf8');
+const declAt = panelsSource.indexOf('let targetCaretController = null;');
+const lazyAt = panelsSource.indexOf('function getTargetCaretController()');
+assert.ok(declAt >= 0 && lazyAt > declAt,
+  'workspace-panels.js declares targetCaretController before lazy creation');
 
