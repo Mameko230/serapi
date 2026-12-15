@@ -1375,21 +1375,22 @@ function draftKey(seg) {
   return DRAFT_PREFIX + String(seg.key || seg.no) + ":" + String(seg.src || "").length;
 }
 
-function draftLinesFromDom() {
-  return targetEditorLines().map((el) => String(el.textContent || ""));
-}
+function draftLinesFromDom() { return targetEditorLines().map((el) => String(el.textContent || "")); }
 
+// Returns whether the draft was actually persisted. serializeDraft returns null
+// when the server baseline is unknown yet (E280): a draft without a trustworthy
+// baseTgt would be falsely rejected on restore, so we refuse and report it —
+// the autosave note must not claim a save that never landed.
 function saveDraft(seg, lines, tokens) {
-  if (!seg || !Array.isArray(lines)) return;
+  if (!seg || !Array.isArray(lines)) return false;
   const __perfT0 = PERF_ON ? performance.now() : 0;
+  let stored = false;
   try {
-    // serializeDraft returns null when the server baseline is unknown yet; a
-    // draft without a trustworthy baseTgt would be falsely rejected on restore.
     const payload = window.SerapiPersistenceCore.serializeDraft(seg, lines, tokens);
-    if (!payload) return;
-    localStorage.setItem(draftKey(seg), payload);
+    if (payload) { localStorage.setItem(draftKey(seg), payload); stored = true; }
   } catch (_) {}
   if (PERF_ON) perfAdd("draft", performance.now() - __perfT0, { chars: lines.join(" ").length });
+  return stored;
 }
 
 const autosaveManager = window.SerapiAutosaveManager.create({
