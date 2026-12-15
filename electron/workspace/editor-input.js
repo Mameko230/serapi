@@ -33,6 +33,14 @@
       if (targetElementOf(event.target)) composing = true;
     }, true);
     document.addEventListener("compositionend", () => { composing = false; }, true);
+    // E290：失焦瞬间（点击切走的路径）DOM 仍持有 preedit，但浏览器在 focusout
+    // 之后、click 之前就会丢弃组合文本——selectSegment 里的 reconcile 来不及。
+    // 必须在 focusout 捕获阶段立刻收编进 model。
+    document.addEventListener("focusout", (event) => {
+      if (!targetElementOf(event.target)) return;
+      const seg = typeof deps.getCurrentSegment === "function" ? deps.getCurrentSegment() : null;
+      if (seg) reconcile(seg);
+    }, true);
 
     function handle(event, fallbackLine, seg) {
       if (!seg || seg.locked) return;

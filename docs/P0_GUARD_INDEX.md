@@ -118,6 +118,6 @@
 
 - 现象：在已确认基线上新打五六个字（IME 转换中）立刻切走，一个字都没留下——切回只剩基线，`dirty=false`、草稿拒存。
 - 机制（CDP 模拟复现）：IME preedit 只存在于 DOM（`editor-input` 对 `isComposing` 的 input 早退，model/草稿全程无感知，`_dirty` 闸与 E288 恢复全部不可见），切走即被 `renderEditor` 销毁。
-- 修复：`selectSegment` 脏行冲刷前先 `editorInput.reconcile(previous)`——比较 DOM 与 model，不一致即按 handle 同款规则收编进 model 并置 `_dirty/_userEdited/_localEditSeq`；锁定段拒绝；一致时零开销短路。
+- 修复（两版）：① `selectSegment` 脏行冲刷前先 `editorInput.reconcile(previous)`——比较 DOM 与 model，不一致即按 handle 同款规则收编进 model 并置 `_dirty/_userEdited/_localEditSeq`；锁定段拒绝；一致时零开销短路。② dev 实测①不够：事件时间线显示浏览器在 focusout 之后、click 之前就丢弃组合文本，selectSegment 触发时 DOM 已被还原——故在 `editor-input` 增加 focusout **捕获阶段**监听，失焦瞬间（组合被丢弃前的最后时机）立即收编当前段。
 - 不变式：DOM 是编辑器真值（P0-01）；切走前任何「DOM 有、model 无」的文本都必须先收编再冲刷。
 - 离线守卫：`tests/test_editor_input.js`（reconcile 行为）、`tests/test_e290_reconcile.py`（接线）；dev 真机复测待用户执行。
