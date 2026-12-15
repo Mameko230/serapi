@@ -14,7 +14,8 @@
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
 | #146 | 修复 | 草稿恢复保护标志 + baseTgt 基线修复 + 虚拟补丁路径脏行守卫 + 未收敛草稿联动提示 | #146 | Kimi | E280 dev 通过 |
-| TBD | 修复 | 编辑器确定性滚动：reveal 覆盖层兜底 + 同段重渲染保留 scrollTop + 输入路径视口稳定 + 程序聚焦 preventScroll + 禁用原生 scroll anchoring | TBD | Kimi | E281 dev 通过 |
+| #147 | 修复 | 编辑器确定性滚动：reveal 覆盖层兜底 + 同段重渲染保留 scrollTop + 输入路径视口稳定 + 程序聚焦 preventScroll + 禁用原生 scroll anchoring | #147 | Kimi | E281 dev 通过 |
+| TBD | 修复 | 「回到当前段」箭头方向跟随当前段相对视口位置（↑/↓），虚拟列表兜底改用实际挂载行首末段号，不再恒显 ↑ | TBD | Kimi | dev 通过（上/下/可见三态） |
 
 ## 详细记录
 
