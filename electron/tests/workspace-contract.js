@@ -11,7 +11,7 @@ const tagProfile = fs.readFileSync(path.join(root, 'workspace', 'tag-profile.js'
 const editorDom = fs.readFileSync(path.join(root, 'workspace', 'editor-dom-core.js'), 'utf8');
 const hitsView = fs.readFileSync(path.join(root, 'workspace', 'hits-view.js'), 'utf8');
 const hitsDetail = fs.readFileSync(path.join(root, 'workspace', 'hits-detail.js'), 'utf8');
-const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection.js'), 'utf8'); const tagRender = fs.readFileSync(path.join(root, 'workspace', 'tag-render.js'), 'utf8'); const segListMod = fs.readFileSync(path.join(root, 'workspace', 'segment-list.js'), 'utf8'); const engineSyncMod = fs.readFileSync(path.join(root, 'workspace', 'engine-sync.js'), 'utf8'); const segSelectMod = fs.readFileSync(path.join(root, 'workspace', 'segment-select.js'), 'utf8'); const tagProfileUiMod = fs.readFileSync(path.join(root, 'workspace', 'tag-profile-ui.js'), 'utf8'); const editorRenderMod = fs.readFileSync(path.join(root, 'workspace', 'editor-render.js'), 'utf8'); const writeBackMod = fs.readFileSync(path.join(root, 'workspace', 'write-back.js'), 'utf8'); const filterGlueMod = fs.readFileSync(path.join(root, 'workspace', 'filter-glue.js'), 'utf8'); const panelsMod = fs.readFileSync(path.join(root, 'workspace', 'workspace-panels.js'), 'utf8');
+const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection.js'), 'utf8'); const tagRender = fs.readFileSync(path.join(root, 'workspace', 'tag-render.js'), 'utf8'); const segListMod = fs.readFileSync(path.join(root, 'workspace', 'segment-list.js'), 'utf8'); const engineSyncMod = fs.readFileSync(path.join(root, 'workspace', 'engine-sync.js'), 'utf8'); const segSelectMod = fs.readFileSync(path.join(root, 'workspace', 'segment-select.js'), 'utf8'); const tagProfileUiMod = fs.readFileSync(path.join(root, 'workspace', 'tag-profile-ui.js'), 'utf8'); const editorRenderMod = fs.readFileSync(path.join(root, 'workspace', 'editor-render.js'), 'utf8'); const writeBackMod = fs.readFileSync(path.join(root, 'workspace', 'write-back.js'), 'utf8'); const filterGlueMod = fs.readFileSync(path.join(root, 'workspace', 'filter-glue.js'), 'utf8'); const panelsMod = fs.readFileSync(path.join(root, 'workspace', 'workspace-panels.js'), 'utf8'); const bootGlueMod = fs.readFileSync(path.join(root, 'workspace', 'boot-glue.js'), 'utf8');
 const hitsCore = fs.readFileSync(path.join(root, 'workspace', 'hits-core.js'), 'utf8');
 const filterView = fs.readFileSync(path.join(root, 'workspace', 'filter-view.js'), 'utf8');
 const qaView = fs.readFileSync(path.join(root, 'workspace', 'qa-view.js'), 'utf8');
@@ -494,7 +494,7 @@ assert.ok(app.includes('segProgrammaticScrollUntil') && app.includes('function u
 assert.ok(html.includes('tourLayer') && onboardingTour.includes('const TOUR_KEY') && html.includes('replayTour')
   && main.includes('engine-document-opened') && engineEvents.includes('engine-document-opened'),
   'first-run tour has a settings replay entry and document opens auto-load the workspace');
-assert.ok(app.includes('getOnboardingTourController')
+assert.ok(bootGlueMod.includes('getOnboardingTourController')
   && onboardingTour.includes('function create(deps)') && onboardingTour.includes('steps: tourSteps'),
   'onboarding tour is extracted into onboarding-tour.js with a thin app wrapper');
 assert.ok(onboardingTour.includes('settings.hidden = true') && onboardingTour.includes('positionTour();')
@@ -699,7 +699,7 @@ assert.ok(app.includes('virtualPriorityUntil') && app.includes('pointerdown'), '
 assert.ok(app.includes('virtualBlockPromises'), 'concurrent block requests are shared');
 assert.ok(app.includes('Seed the document identity on first load') && app.includes('currentDocumentUrl = engineUrl'), 'first load seeds document URL before periodic refresh');
 assert.ok(engineSyncMod.includes('Re-activate the existing scaffold') && engineSyncMod.includes('getSegments().some((seg) => seg._virtual)'), 'reload re-activates the full virtual scaffold');
-assert.ok(app.includes('boot binds listeners before empty state') || (app.indexOf('initSegmentScrollLoader();') < app.indexOf('await loadWorkspaceSnapshot();') && app.indexOf('initSplitter();') < app.indexOf('await loadWorkspaceSnapshot();')), 'boot binds listeners before empty state');
+assert.ok(app.includes('boot binds listeners before empty state') || (bootGlueMod.indexOf('initSegmentScrollLoader();') < bootGlueMod.indexOf('await loadWorkspaceSnapshot();') && bootGlueMod.indexOf('initSplitter();') < bootGlueMod.indexOf('await loadWorkspaceSnapshot();')), 'boot binds listeners before empty state');
 assert.ok(app.includes('paneSelectionRanges') && app.includes('CSS.highlights') && css.includes('::highlight(serapi-source-memory)'), 'source/target selections are retained visually');
 assert.ok(html.includes('id="bgEditorOpacity"') && windowBackground.includes('editorOpacity') && windowBackground.includes('--editor-alpha'), 'background controls expose panel/editor transparency');
 assert.ok(filterRun.includes('function applyDocumentFilterResult') && filterRun.includes('prefetchFilteredBlocks'),
@@ -784,7 +784,7 @@ assert.ok(app.includes('function applyWindowBackground('), 'custom window backgr
 assert.ok(app.includes('function rememberAssetQuery('), 'asset query history wired');
 assert.ok(app.includes('function setStatusCategory(') && app.includes('function scheduleDocumentFilterRun'),
   'workspace drives the full-document status filter');
-assert.ok(app.includes('function runUpdateCheck(') && app.includes('getUpdateController')
+assert.ok(bootGlueMod.includes('function runUpdateCheck(') && bootGlueMod.includes('getUpdateController')
   && updateCenter.includes('async function runUpdateCheck('), 'workspace update check wired');
 assert.ok(app.includes('function engineAutoCloseEnabled('), 'engine auto-close setting wired');
 
@@ -1140,7 +1140,7 @@ assert.ok(html.includes('id="perfLiteToggle"') && css.includes('body.perf-lite')
   'low-spec users can disable blur/background without changing text');
 assert.ok(punctuationView.includes('const sameTarget =') && punctuationView.includes('scheduleHidePunctTip'),
   'punctuation popover stays still so its convert button is clickable');
-assert.ok(app.includes('host.applyWindowChrome'),
+assert.ok(bootGlueMod.includes('host.applyWindowChrome'),
   'theme changes repaint the native caption instead of keeping the old symbol color');
 assert.ok(html.includes('id="serverName"') && html.includes('id="serverRemember"'),
   'account page exposes a custom server name/ID and an explicit save toggle');
@@ -1158,9 +1158,9 @@ assert.ok(writeBackMod.includes('无修改，未写回'), 'Ctrl+S without edits 
 assert.ok(!app.includes('Number.MAX_SAFE_INTEGER'), 'confirmed status is not pinned forever');
 assert.ok(app.includes('dictSelectionBound') && app.includes('dictLookupSeq'),
   'dictionary binding is idempotent and races are sequenced');
-const bootStart = app.indexOf('async function bootWorkspace()');
-const dictInitAt = app.indexOf('initDictionarySelection();', bootStart);
-const emptyBranchAt = app.indexOf('if (!segments.length) {', bootStart);
+const bootStart = bootGlueMod.indexOf('async function bootWorkspace()');
+const dictInitAt = bootGlueMod.indexOf('initDictionarySelection();', bootStart);
+const emptyBranchAt = bootGlueMod.indexOf('if (!segments.length) {', bootStart);
 assert.ok(bootStart >= 0 && dictInitAt > bootStart && emptyBranchAt > dictInitAt,
   'dictionary selection binds before the empty-workspace early return');
 assert.ok(!app.includes('document.querySelector("#dictSection").hidden = !dictionary'),
@@ -1182,7 +1182,7 @@ assert.ok(windowBackground.includes('function dataUrlToBlob') && windowBackgroun
 assert.ok(html.includes('id="homeScreen"') && html.includes('id="homeConnect"')
   && html.includes('id="homeSettings"') && html.includes('id="homeOpenLast"')
   && app.includes('function initHome') && app.includes('function maybeRestoreSession')
-  && app.includes('function enterWorkspaceView') && !app.includes('initWelcome(true)'),
+  && bootGlueMod.includes('function enterWorkspaceView') && !app.includes('initWelcome(true)'),
   'boot lands on a settings-capable home surface instead of auto-opening the connection sheet');
 assert.ok(html.includes('id="rememberDocument"') && /id="rememberDocument"[^>]*checked/.test(html)
   && homeView.includes('REMEMBER_DOC_KEY') && homeView.includes('LAST_DOC_KEY')
