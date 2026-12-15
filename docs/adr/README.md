@@ -29,5 +29,6 @@ superseded   被更新的 ADR 取代
 | 0009 | 行会话、自动保存、确认与状态权威共识 | accepted |
 | 0010 | Tag 原生实例身份、单一写回计划与显示投影 | accepted |
 | 0011 | 切段离开时自动写回 memoQ（对齐 memoQ 默认保存行为） | proposed |
+| 0012 | app.js 拆分第五批——虚拟行/远端补丁/刷新/状态同步/选段 | accepted |
 
 > 这 4 个是追溯记录（retro-ADR），用于固定已经落地但此前只存在于 commit/roadmap 的决定。

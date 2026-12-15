@@ -16,7 +16,7 @@ assert "function setSegReturnDirection(" in app, "方向切换辅助函数缺失
 assert '"↑ 回到当前段"' in seg and '"↓ 回到当前段"' in seg, "双向箭头文案缺失"
 # 行内存在两种方向判定：渲染行用矩形位置，虚拟窗口用首末段号。
 assert "rect.bottom <= box.top + 4" in seg, "渲染行的方向判定缺失"
-assert "list.querySelectorAll(\".seg\")" in app, "兜底必须用实际挂载的 DOM 行"
+assert "list.querySelectorAll(\".seg\")" in seg, "兜底必须用实际挂载的 DOM 行"
 assert "if (no < firstNo) setSegReturnDirection(true);" in seg, "上方方向判定缺失"
 assert "else if (no > lastNo) setSegReturnDirection(false);" in seg, "下方方向判定缺失"
 # 点击行为不变：仍然只是 revealSegmentInList 居中当前段。

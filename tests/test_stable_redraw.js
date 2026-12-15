@@ -44,6 +44,7 @@ assert.ok(badge.className.includes('confirmed'));
 const hitsView = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'hits-view.js'), 'utf8');
 const virtualBlock = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'virtual-block.js'), 'utf8');
 const appSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
+const syncMod = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'engine-sync.js'), 'utf8');
 assert.ok(hitsView.includes('btn.dataset.count === value'),
   'hit filter chips only rewrite when their count changes');
 assert.ok(hitsView.includes('signature === lastSignature'),
@@ -52,7 +53,7 @@ assert.ok(virtualBlock.includes('deps.patchSegmentListRow(seg)') && !virtualBloc
   'hover block loads patch visible virtual rows instead of repainting the list');
 assert.ok(appSource.includes('row.className = next.className;') && !appSource.includes('row.replaceWith(next);'),
   'single-row patches keep the outer active node');
-assert.ok(appSource.includes('for (const seg of changed) patchSegmentListRow(seg);'),
+assert.ok(syncMod.includes('for (const seg of changed) patchSegmentListRow(seg);'), 
   'periodic virtual refresh patches only changed rows');
 assert.ok(!appSource.includes('virtualHoverTimer')
   && !appSource.includes('list.addEventListener("pointerover"'),

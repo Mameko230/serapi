@@ -11,7 +11,7 @@ const tagProfile = fs.readFileSync(path.join(root, 'workspace', 'tag-profile.js'
 const editorDom = fs.readFileSync(path.join(root, 'workspace', 'editor-dom-core.js'), 'utf8');
 const hitsView = fs.readFileSync(path.join(root, 'workspace', 'hits-view.js'), 'utf8');
 const hitsDetail = fs.readFileSync(path.join(root, 'workspace', 'hits-detail.js'), 'utf8');
-const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection.js'), 'utf8'); const tagRender = fs.readFileSync(path.join(root, 'workspace', 'tag-render.js'), 'utf8'); const segListMod = fs.readFileSync(path.join(root, 'workspace', 'segment-list.js'), 'utf8');
+const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection.js'), 'utf8'); const tagRender = fs.readFileSync(path.join(root, 'workspace', 'tag-render.js'), 'utf8'); const segListMod = fs.readFileSync(path.join(root, 'workspace', 'segment-list.js'), 'utf8'); const engineSyncMod = fs.readFileSync(path.join(root, 'workspace', 'engine-sync.js'), 'utf8');
 const hitsCore = fs.readFileSync(path.join(root, 'workspace', 'hits-core.js'), 'utf8');
 const filterView = fs.readFileSync(path.join(root, 'workspace', 'filter-view.js'), 'utf8');
 const qaView = fs.readFileSync(path.join(root, 'workspace', 'qa-view.js'), 'utf8');
@@ -234,7 +234,7 @@ assert.ok(similarView.includes('window.SerapiPatterns'), 'high precision sentenc
 assert.ok(allow.methods.includes('scanRows'), 'full-document scan API is allowlisted');
 assert.ok(allow.methods.includes('prefetchHits'), 'adjacent TM/TB prefetch API is allowlisted');
 assert.ok(css.includes('#segList::-webkit-scrollbar'), 'segment list scrollbar matches project styling');
-assert.ok(app.includes('Scrolling only loads data around the viewport'), 'scroll loading never changes the focus row');
+assert.ok(engineSyncMod.includes('Scrolling only loads data around the viewport'), 'scroll loading never changes the focus row');
 assert.ok(app.includes('function scheduleVirtualScroll') && !app.slice(app.indexOf('function scheduleVirtualScroll'), app.indexOf('function makeVirtualPlaceholder') > 0 ? app.indexOf('function makeVirtualPlaceholder') : undefined).includes('state.current ='), 'virtual scroll path has no focus assignment');
 assert.ok(app.includes('function scheduleHitsPrefetch'), 'TM/TB prefetch is scheduled after detail loads');
 assert.ok(app.includes('scanFullDocumentForSimilar'), 'similar page can run a full-document scan');
@@ -382,8 +382,8 @@ assert.ok(app.includes('clearNativeStatusFilter') && app.includes('filterNativeS
   'workspace tracks and clears the engine native filter state');
 assert.ok(filterView.includes('statusFallback') && filterView.includes('回退全文扫描'),
   'a failed native status filter must label the scan fallback, not masquerade as native');
-assert.ok(app.includes('filterNativeStatusActive || filterNativeStatusBusy')
-  && app.includes('listed.value.filtered'),
+assert.ok(engineSyncMod.includes('getFilterNativeStatusActive() || getFilterNativeStatusBusy()')
+  && engineSyncMod.includes('listed.value.filtered'),
   'filtered listRows totals never overwrite the document skeleton total');
 // 扫描兜底只在原生不可用/失败时使用；正常状态分类不再整篇 rowStatuses 扫描。
 assert.ok(app.includes('function loadFullStatusIndex') && app.includes('rowStatuses')
@@ -484,7 +484,7 @@ assert.ok(app.includes('function jumpSelectTarget') && app.includes('jumpSelectT
 assert.ok(filterRun.includes('revealSegmentInList(current.no, "center")'),
   'clearing a filter recenters the list on the still-focused row');
 assert.ok(app.includes('const total = Math.max(Number(virtualTotal) || 0, Number(documentRowTotal) || 0)')
-  && app.includes('if (documentRowTotal > segments.length) ensureVirtualScaffold()'),
+  && engineSyncMod.includes('if (getDocumentRowTotal() > getSegments().length) ensureVirtualScaffold()'),
   'a first 100-row window expands to the real document total before scrolling/jumping');
 assert.ok(app.includes('singleLine') && segListMod.includes('sourceInlineHtml(s, "seg-tag", true)')
   && segListMod.includes('targetInlineHtml(s, "seg-tag", true)') && css.includes('height: 64px'),
@@ -534,7 +534,7 @@ assert.ok(main.includes('const stamp =') && main.includes('Serapi-Setup-${versio
   && updateCenter.includes('workspace.toast.update_download_failed') && updateCenter.includes('workspace.toast.update_download_blocked'),
   'update downloads use a unique .part target and fall back to userData/Downloads; permission failure opens the release page');
 assert.ok(app.includes('queueRemoteContentRows') && app.includes('applyRemoteSegment')
-  && app.includes('scheduleRemoteHitsInvalidation') && app.includes('workspace.toast.remote_conflict'),
+  && app.includes('scheduleRemoteHitsInvalidation') && engineSyncMod.includes('workspace.toast.remote_conflict'),
   'remote rows patch locally and invalidate TM hits without a full refresh');
 assert.ok(app.includes('VIRTUAL_BLOCK_TTL_MS') && app.includes('virtualBlockStale')
   && app.includes('existing && (existing._dirty || existing._userEdited)'),
@@ -682,13 +682,13 @@ assert.ok(segmentDetail.includes('detailFirstEditable') && segmentDetail.include
   'segment metadata and QA no longer block the first editable render');
 assert.ok(allowJson.includes('"windowRows"') && app.includes('function loadVirtualBlock'), 'viewport scroll loads row blocks through windowRows');
 assert.ok(app.includes('function enableVirtualRows') && app.includes('function loadVirtualBlock'), 'server-side row model with block cache exists');
-assert.ok(app.includes('A later listRows may report the document total')
-  && app.indexOf('A later listRows may report the document total') < app.indexOf('const signature = rowsSignature(rows);'),
+assert.ok(engineSyncMod.includes('A later listRows may report the document total')
+  && engineSyncMod.indexOf('A later listRows may report the document total') < engineSyncMod.indexOf('const signature = rowsSignature(rows);'),
   'late document totals install the full virtual scaffold before signature short-circuit');
 assert.ok(app.includes('function ensureVirtualScaffold') && app.includes('ensureVirtualScaffold();'),
   'a smaller snapshot cannot replace an existing full virtual scaffold');
 assert.ok(app.includes('function renderVirtualEditor') && app.includes('段加载中'), 'unloaded rows render a skeleton editor');
-assert.ok(app.includes('Scrolling only loads data around the viewport') && !app.includes('virtualSelectionLockNo'), 'scrolling never changes the focus row');
+assert.ok(engineSyncMod.includes('Scrolling only loads data around the viewport') && !engineSyncMod.includes('virtualSelectionLockNo'), 'scrolling never changes the focus row');
 assert.ok(virtualBlock.includes('focusWasVirtual') && virtualBlock.includes('Do not re-render a normal editor'), 'background block loads do not steal the editor caret');
 assert.ok(app.includes('virtualBlockPromises') && tagRender.includes('pointerover'), 'in-flight block sharing and pointer prefetch are wired');
 assert.ok(app.includes('makeVirtualPlaceholder') && segListMod.includes('seg-skeleton'), 'unloaded rows keep row numbers and show skeleton content');
@@ -698,7 +698,7 @@ assert.ok(virtualBlock.includes('virtualLoadedBlocks.size > 8'), 'row cache keep
 assert.ok(app.includes('virtualPriorityUntil') && app.includes('pointerdown'), 'selection/prefetch priority is wired');
 assert.ok(app.includes('virtualBlockPromises'), 'concurrent block requests are shared');
 assert.ok(app.includes('Seed the document identity on first load') && app.includes('currentDocumentUrl = engineUrl'), 'first load seeds document URL before periodic refresh');
-assert.ok(app.includes('Re-activate the existing scaffold') && app.includes('segments.some((seg) => seg._virtual)'), 'reload re-activates the full virtual scaffold');
+assert.ok(engineSyncMod.includes('Re-activate the existing scaffold') && engineSyncMod.includes('getSegments().some((seg) => seg._virtual)'), 'reload re-activates the full virtual scaffold');
 assert.ok(app.includes('boot binds listeners before empty state') || (app.indexOf('initSegmentScrollLoader();') < app.indexOf('await loadWorkspaceSnapshot();') && app.indexOf('initSplitter();') < app.indexOf('await loadWorkspaceSnapshot();')), 'boot binds listeners before empty state');
 assert.ok(app.includes('paneSelectionRanges') && app.includes('CSS.highlights') && css.includes('::highlight(serapi-source-memory)'), 'source/target selections are retained visually');
 assert.ok(html.includes('id="bgEditorOpacity"') && windowBackground.includes('editorOpacity') && windowBackground.includes('--editor-alpha'), 'background controls expose panel/editor transparency');
@@ -729,7 +729,7 @@ assert.ok(segListMod.includes('const previousTop = listEl ? listEl.scrollTop')
 assert.ok(app.includes('SEG_WINDOW_THRESHOLD') && app.includes('function renderSegmentWindow')
   && app.includes('segRowHeights') && segListMod.includes('seg-spacer')
   && app.includes('function scrollSegmentListTo') && app.includes('segRowHeight')
-  && app.includes('followScroll: true'),
+  && engineSyncMod.includes('followScroll: true'),
   'long segment lists render a measured window instead of the whole DOM');
 assert.ok(segListMod.includes('"nearest" must not move a row that is already fully visible')
   && segListMod.includes('mode === "center"') && segListMod.includes('const rowTop = layout.offsets[index]'),
@@ -804,7 +804,7 @@ assert.ok(app.includes('refreshVisibleStatuses') && app.includes('rowStatuses'),
 assert.ok(app.includes('statusDowngradeAllowed') && app.includes('const shouldWrite = userEdited || changed'),
   'confirmed rows write real text changes even if an async snapshot lost _userEdited');
 assert.ok(segmentDetail.includes('const editSeqAtRead') && segmentDetail.includes('if (localEditing)')
-  && app.includes('liveActive._userEdited'),
+  && engineSyncMod.includes('liveActive._userEdited'),
   'async detail/snapshot cannot overwrite a segment being typed in');
 assert.ok(app.includes('if (current._userEdited) return;'),
   'auto-advance is cancelled if the translator starts typing');
@@ -952,9 +952,9 @@ assert.ok(html.includes('id="switchDocBtn"') && html.includes('id="switchDocOver
 assert.ok(app.includes('const taskPickerCache') && taskPicker.includes('Stale-while-revalidate')
   && app.includes('waitForEngineReady') && documentSwitch.includes('readEngineRowsForSwitch')
   && documentSwitch.includes('refreshWorkspaceFromEngine(true, preloaded)')
-  && app.includes('refreshWorkspaceFromEngineInner(force = false, preloaded = null)')
+  && engineSyncMod.includes('refreshWorkspaceFromEngineInner(force = false, preloaded = null)')
   && documentSwitch.includes('cachedWorkspaceRows(documentUrl)')
-  && app.includes('scheduleAmbientWork(segments[state.current], state.current, 0)'),
+  && engineSyncMod.includes('scheduleAmbientWork(getSegments()[state.current], state.current, 0)'),
   'document switch opens from cached tasks/rows, reuses readiness rows, and paints editor first');
 assert.ok(html.includes('TM 插入方式') && html.includes('TB 始终在光标处插入')
   && !html.includes('TM / TB 插入方式'),
@@ -998,10 +998,10 @@ assert.ok(documentSwitch.includes('function discardDraftForSwitch')
 assert.ok(taskPicker.includes('hideEngine')
   && taskPicker.includes('must always put the workspace picker in front'),
   'opening the task picker hides a previously visible native Engine page');
-assert.ok(app.includes('!docChanged && activeEditing')
-  && app.includes('!docChanged && liveActive'),
+assert.ok(engineSyncMod.includes('!docChanged && activeEditing')
+  && engineSyncMod.includes('!docChanged && liveActive'),
   'a document change is allowed to refresh even when the previous row was dirty');
-assert.ok(app.includes('Persist the') && app.includes('saveDraftNow(activeEditing)')
+assert.ok(engineSyncMod.includes('Persist the') && engineSyncMod.includes('saveDraftNow(activeEditing)')
   && documentSwitch.includes('deps.saveDraftNow(seg)'),
   'document switch flushes snapshots through the autosave owner before replacing the workspace');
 

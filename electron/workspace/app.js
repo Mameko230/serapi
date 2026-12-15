@@ -1000,77 +1000,7 @@ function scheduleRemoteHitsInvalidation() {
   }, 180);
 }
 
-function applyRemoteSegment(remote) {
-  if (!remote || workspaceSource !== "engine-listRows") return;
-  remote = window.SerapiSegmentDetail.mergeSourceSnapshot(segments[Number(remote.no) - 1], remote, window.SerapiRowCore, window.SerapiTagCore); const no = Number(remote.no);
-  if (!Number.isFinite(no) || no < 1) return;
-  const target = segments[no - 1];
-  if (!target) return;
-  if (target._virtual || target._loading) {
-    markVirtualBlockStaleForRowNo(no);
-    return;
-  }
-  // E284：IME 组合期间 DOM 有未提交的合成文字而 model 没有，此刻重绘会销毁合成并跳光标；推迟到 compositionend 重放。
-  if (state.current === no - 1 && editorInput.isComposing()) { target._deferredRemote = remote; return; }
-  const oldStatus = normalizeStatus(target.status);
-  const nextStatus = normalizeStatus(remote.status);
-  const sourceChanged = String(target.src || "") !== String(remote.src || "");
-  const targetChanged = String(target.tgt || "") !== String(remote.tgt || "");
-  const textChanged = sourceChanged || targetChanged;
-  const statusChanged = oldStatus !== nextStatus;
-  const becameConfirmed = isConfirmedStatusValue(nextStatus) && !isConfirmedStatusValue(oldStatus);
-  // E283：与本地一致的推送在 early return 之前先解除写回权威标记（收敛）。
-  if (target._localWrittenTgt !== undefined && remote.tgt !== undefined
-      && String(remote.tgt) === String(target.tgt || "")) {
-    delete target._localWrittenTgt;
-  }
-  if (!textChanged && !statusChanged) return;
-  if (target._dirty || target._userEdited) {
-    target._remoteUpdated = true;
-    const conflictKey = String(target.key || target.no);
-    if (!remoteConflictNotified.has(conflictKey)) {
-      remoteConflictNotified.add(conflictKey);
-      toast(i18nText("workspace.toast.remote_conflict", { no: target.no }, "远端已更新，本地草稿已保留"));
-    }
-    return;
-  }
-  // E283（P0-03 不丢译文）：写回权威窗口。写回成功且用户未再编辑时本地即权威：远端不一致副本不得覆盖；一致则收敛，解除权威。
-  if (target._localWrittenTgt !== undefined) {
-    if (remote.tgt !== undefined && String(remote.tgt) !== String(target.tgt || "")) {
-      target._remoteUpdated = true;
-      const divergedKey = String(target.key || target.no);
-      if (!writeDivergedNotified.has(divergedKey)) {
-        writeDivergedNotified.add(divergedKey);
-        toast(i18nText("workspace.toast.write_diverged", { no: target.no }, `第 ${target.no} 段：远端副本与本地写回不一致，已保留本地`));
-      }
-      return;
-    }
-    if (remote.tgt !== undefined) delete target._localWrittenTgt;
-  }
-  for (const field of REMOTE_CONTENT_FIELDS) {
-    if (remote[field] !== undefined) target[field] = remote[field];
-  }
-  if (remote.key) target.key = remote.key;
-  target._remoteUpdatedAt = Date.now();
-  if (statusChanged) noteFilterStatusChange(target.no, nextStatus, false);
-  if (statusChanged && filterIsActive) scheduleSegmentListRender(60);
-  patchSegmentListRow(target);
-  if (state.current === no - 1) {
-    if (textChanged || statusChanged) {
-      target._detailLoaded = false;
-      scheduleDetailSync(320);
-    }
-    if (textChanged) {
-      renderEditor(target);
-      scheduleLiveQaLint(target, 320);
-    }
-    $("#targetState").textContent = targetStateText(target);
-    $("#statusNote").textContent = `第 ${target.no} 段 · ${statusLabel(target.status)}`;
-    if (becameConfirmed) refreshHitsAfterAction(target, "remote-confirm", 150);
-    if (sourceChanged) refreshHitsAfterAction(target, "remote-source", 150);
-  }
-  if (statusChanged) refreshNativeProgress();
-}
+function applyRemoteSegment(remote) { return engineSync.applyRemoteSegment(remote); }
 
 document.addEventListener("compositionend", () => { // E284：组合结束重放推迟的远端更新（须冒泡：editor-input capture 先清 composing，capture 重放会再中 defer 闸）
   const seg = segments[state.current]; if (!seg || !seg._deferredRemote) return;
@@ -1078,147 +1008,10 @@ document.addEventListener("compositionend", () => { // E284：组合结束重放
 });
 
 
-function queueRemoteContentRows(rows) {
-  if (!Array.isArray(rows) || !rows.length || workspaceSource !== "engine-listRows") return;
-  let anyConfirmed = false;
-  for (const row of rows) {
-    const no = Number(row && row.rowNo);
-    if (!Number.isFinite(no) || no < 1) continue;
-    remoteContentRows.set(no, row);
-    const seg = segments[no - 1];
-    if (!seg || seg._virtual || seg._loading) markVirtualBlockStaleForRowNo(no);
-    if (isConfirmedStatusValue(row.status)) anyConfirmed = true;
-  }
-  if (anyConfirmed) scheduleRemoteHitsInvalidation();
-  if (!remoteContentRows.size) return;
-  clearTimeout(remoteContentTimer);
-  remoteContentTimer = setTimeout(flushRemoteContentRows, 90);
-}
-
-async function flushRemoteContentRows() {
-  const rows = Array.from(remoteContentRows.values());
-  remoteContentRows.clear();
-  if (!rows.length || workspaceSource !== "engine-listRows") return;
-  const loaded = [];
-  for (const row of rows) {
-    const no = Number(row && row.rowNo);
-    const seg = no >= 1 ? segments[no - 1] : null;
-    if (!seg || seg._virtual || seg._loading) {
-      markVirtualBlockStaleForRowNo(no);
-      continue;
-    }
-    loaded.push(row);
-  }
-  if (!loaded.length) return;
-  const host = window.serapiHost;
-  if (!host || !host.sidecar) return;
-  const seq = ++remoteNormalizeSeq;
-  let reply = null;
-  try {
-    reply = await host.sidecar.call("workspace.normalize", {
-      rows: loaded,
-      project: { name: "memoQ", file: "", languages: "", progress: null },
-    });
-  } catch (_) { return; }
-  if (seq !== remoteNormalizeSeq) return;
-  if (!reply || !reply.ok || !reply.result) return;
-  for (const remote of reply.result.segments || []) applyRemoteSegment(remote);
-}
-
-function loadVirtualBlock(rowNo, background) {
-  if (!virtualRowsEnabled) return Promise.resolve(false);
-  const blockStart = Math.max(0, Math.floor((Number(rowNo) - 1) / VIRTUAL_BLOCK_SIZE) * VIRTUAL_BLOCK_SIZE);
-  const blockKey = blockStart + 1;
-  const loaded = virtualLoadedBlocks.has(blockKey);
-  const stale = virtualBlockStale.has(blockKey);
-  const expired = loaded && Date.now() - (virtualBlockLoadedAt.get(blockKey) || 0) > VIRTUAL_BLOCK_TTL_MS;
-  if (loaded && !stale && !expired) return Promise.resolve(true);
-  if (loaded) {
-    virtualLoadedBlocks.delete(blockKey);
-    virtualBlockStale.delete(blockKey);
-  }
-  if (virtualBlockPromises.has(blockKey)) return virtualBlockPromises.get(blockKey);
-  const promise = loadVirtualBlockNow(rowNo, background).finally(() => {
-    virtualBlockPromises.delete(blockKey);
-  });
-  virtualBlockPromises.set(blockKey, promise);
-  return promise;
-}
-
-const virtualBlockContext = {
-  get virtualRowsEnabled() { return virtualRowsEnabled; },
-  get virtualLoadedBlocks() { return virtualLoadedBlocks; },
-  get virtualLoadingBlocks() { return virtualLoadingBlocks; },
-  get virtualBlockLoadedAt() { return virtualBlockLoadedAt; },
-  get virtualBlockStale() { return virtualBlockStale; },
-  get segments() { return segments; },
-  get state() { return state; },
-};
-
-let virtualBlockController = null;
-function getVirtualBlockController() {
-  if (virtualBlockController) return virtualBlockController;
-  const factory = window.SerapiVirtualBlock;
-  if (!factory || typeof factory.create !== "function") return null;
-  virtualBlockController = factory.create({
-    document, window, ctx: virtualBlockContext, VIRTUAL_BLOCK_SIZE,
-    mergeVirtualRows, makeVirtualPlaceholder, renderSegmentList, patchSegmentListRow, renderEditor, loadSegmentDetail,
-  });
-  return virtualBlockController;
-}
-
-async function loadVirtualBlockNow(rowNo, background) {
-  const controller = getVirtualBlockController();
-  return controller ? controller.loadNow(rowNo, background) : false;
-}
-
-function scheduleVirtualScroll() {
-  if (!virtualRowsEnabled) return;
-  clearTimeout(virtualScrollTimer);
-  virtualScrollTimer = setTimeout(() => {
-    const list = document.querySelector("#segList");
-    if (!list) return;
-    let anchor = 0;
-    if (segWindowState && segWindowState.rows && segWindowState.offsets) {
-      const top = list.scrollTop;
-      let lo = 0, hi = segWindowState.rows.length;
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (segWindowState.offsets[mid] + segRowHeight(segWindowState.rows[mid].no) <= top) lo = mid + 1;
-        else hi = mid;
-      }
-      anchor = Number(segWindowState.rows[Math.min(lo, segWindowState.rows.length - 1)]?.no) || 1;
-    } else {
-      const box = list.getBoundingClientRect();
-      const nodes = list.querySelectorAll(".seg");
-      for (let i = 0; i < nodes.length; i += 1) {
-        if (nodes[i].getBoundingClientRect().bottom > box.top + 8) {
-          anchor = Number(nodes[i].dataset.no) || 1;
-          break;
-        }
-      }
-    }
-    if (!anchor) anchor = 1;
-    // Windowed DOM only covers the last rendered viewport; move the window
-    // with the scroll position even when the target block is already cached.
-    if (segWindowState) renderSegmentList({ followScroll: true });
-    // Scrolling only loads data around the viewport. It must never change the
-    // current/focus row: memoQ keeps the selected row until the user selects
-    // another one, and TM/TB belong to that focus row.
-    loadVirtualBlock(anchor);
-    if (Date.now() >= virtualPriorityUntil) {
-      loadVirtualBlock(anchor + VIRTUAL_BLOCK_SIZE);
-      loadVirtualBlock(Math.max(1, anchor - VIRTUAL_BLOCK_SIZE));
-    } else {
-      setTimeout(() => {
-        if (Date.now() >= virtualPriorityUntil) {
-          loadVirtualBlock(anchor + VIRTUAL_BLOCK_SIZE);
-          loadVirtualBlock(Math.max(1, anchor - VIRTUAL_BLOCK_SIZE));
-        }
-      }, 300);
-    }
-  }, 90);
-}
+function queueRemoteContentRows(rows) { return engineSync.queueRemoteContentRows(rows); }
+function loadVirtualBlock(rowNo, background) { return engineSync.loadVirtualBlock(rowNo, background); }
+function loadVirtualBlockNow(rowNo, background) { return engineSync.loadVirtualBlockNow(rowNo, background); }
+function scheduleVirtualScroll() { return engineSync.scheduleVirtualScroll(); }
 
 async function loadWorkspaceSnapshot() {
   return loadEngineSnapshot();
@@ -4421,243 +4214,9 @@ function rowsSignature(rows) {
   ].join(":" )).join("|");
 }
 
-function scheduleEngineRefresh(delay = 700) {
-  clearTimeout(engineRefreshTimer);
-  engineRefreshTimer = setTimeout(refreshWorkspaceFromEngine, delay);
-}
-
-async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) {
-  const host = window.serapiHost;
-  if (!host || !host.invokeEngineApi || !host.sidecar || engineRefreshInFlight || jumpBusy) { if (host && host.sidecar) scheduleEngineRefresh(120); return false; }
-  if (Date.now() < engineRefreshQuietUntil) return false;
-  const activeEditing = segments[state.current];
-  const epoch = workspaceEpoch;
-  const activeKey = segments[state.current] ? segments[state.current].key : "";
-  engineRefreshInFlight = true;
-  try {
-    let info = null;
-    if (preloaded && preloaded.docUrl) info = { engineUrl: preloaded.docUrl };
-    else {
-      try { info = await host.info(); } catch (_) {}
-    }
-    const docUrl = String((info && info.engineUrl) || "");
-    const docChanged = !!docUrl && docUrl !== currentDocumentUrl;
-    // A dirty row belongs to the previous document. Once the Engine has
-    // navigated, the periodic/auto refresh must be allowed to install the new
-    // document; otherwise the workspace keeps the old rows until a manual click.
-    if (!force && !docChanged && activeEditing
-        && (activeEditing._userEdited || activeEditing._dirty)) return false;
-    if (docChanged) {
-      // Native/task-page navigation bypasses the switch dialog. Persist the
-      // previous document's dirty row before its DOM is replaced, and cancel
-      // the debounced timer so it cannot write new-document text into the old
-      // draft slot.
-      if (activeEditing && (activeEditing._dirty || activeEditing._userEdited)) {
-        saveDraftNow(activeEditing);
-      }
-      jumpLockTarget = 0;
-      jumpLockUntil = 0;
-      statusDowngradeAllowed.clear();
-      statusAuthority.clearAll(); rowSwitch.invalidate();
-      similarSeen.clear();
-      similarFullCorpus = null;
-      similarCandidates = [];
-      virtualRowsEnabled = false;
-      virtualTotal = 0;
-      virtualDocumentUrl = "";
-      virtualLoadedBlocks.clear();
-      virtualLoadingBlocks.clear();
-      virtualBlockLoadedAt.clear();
-      virtualBlockStale.clear();
-      segmentDetailCache.clear();
-      segmentDetailInFlight.clear();
-      previewRows = {};
-      previewContextDoc = "";
-      similarDetailOpen = false;
-      scheduleSimilarRefresh(180);
-      resetDocumentFilterForDocumentChange();
-      for (const timer of statusVerifyTimers.values()) clearTimeout(timer);
-      statusVerifyTimers.clear();
-    }
-    // 原生状态过滤只改 memoQ 的视图：过滤期间 listRows 的 total 是命中数而不是
-    // 文档总段数。工作区列表由 filterHits 驱动，暂停整文档刷新，绝不拿命中数
-    // 覆盖文档总段数/骨架。
-    if (filterNativeStatusActive || filterNativeStatusBusy) return false;
-    const listed = (preloaded && Array.isArray(preloaded.rows))
-      ? { ok: true, value: { ok: true, rows: preloaded.rows, total: preloaded.total } }
-      : await host.invokeEngineApi("listRows", []);
-    if (listed && listed.ok && listed.value && listed.value.ok && listed.value.filtered) {
-      // 残留的原生过滤（工作区重载/清除超时，可能 0 命中）：先清掉再刷新，不能
-      // 把命中数当成文档总段数。清除失败时节流重试。
-      if (!filterNativeStatusActive && !filterNativeStatusBusy
-          && Date.now() >= filterNativeClearRetryAt) {
-        filterNativeClearRetryAt = Date.now() + 5000;
-        clearNativeStatusFilter().catch(() => {});
-      }
-      return false;
-    }
-    if (listed && listed.ok && listed.value && listed.value.ok
-        && Array.isArray(listed.value.rows) && listed.value.rows.length) {
-      const rows = listed.value.rows;
-      documentRowTotal = Number(listed.value.total) || rows.length;
-      rememberWorkspaceRows(docUrl, rows, documentRowTotal);
-      if (documentRowTotal > segments.length) ensureVirtualScaffold();
-      // A page reload can race the first periodic refresh: the full scaffold is
-      // already in memory, but the document URL has not been seeded yet and the
-      // reset above flipped the virtual flag. Re-activate the existing scaffold
-      // instead of replacing it with the bridge's current row window.
-      if (!virtualRowsEnabled && documentRowTotal
-          && segments.length === documentRowTotal && segments.some((seg) => seg._virtual)) {
-        virtualRowsEnabled = true;
-        virtualTotal = documentRowTotal;
-        virtualDocumentUrl = docUrl || currentDocumentUrl;
-        if (docUrl) currentDocumentUrl = docUrl;
-        renderSegmentList();
-        return true;
-      }
-      if (virtualRowsEnabled && !docChanged && virtualTotal === documentRowTotal) {
-        const changed = [];
-        for (const row of rows) {
-          const no = Number(row && row.rowNo);
-          const seg = no >= 1 && no <= segments.length ? segments[no - 1] : null;
-          // E280: never patch a row with local unsaved edits from a server
-          // projection. Overwriting seg.tgt would desync the model from the
-          // editor DOM, and the next row switch flushes the server text over
-          // the local draft. The active row is gated above; this covers the
-          // rows the translator already left with unsaved changes.
-          if (!seg || seg._virtual || seg._dirty || seg._userEdited) continue;
-          if (no - 1 === state.current && editorInput.isComposing()) continue; // E284：组合中不动当前段 model
-          // E283（P0-03）：写回权威窗口（同 applyRemoteSegment）——周期补丁同样不得用滞后副本顶掉本地写回；一致则收敛解除权威。
-          if (seg._localWrittenTgt !== undefined) {
-            if (row.tgt !== undefined && String(row.tgt) !== String(seg.tgt || "")) {
-              const dk = String(seg.key || seg.no);
-              if (!writeDivergedNotified.has(dk)) {
-                writeDivergedNotified.add(dk);
-                toast(i18nText("workspace.toast.write_diverged", { no: seg.no }, `第 ${seg.no} 段：远端副本与本地写回不一致，已保留本地`));
-              }
-              continue;
-            }
-            if (row.tgt !== undefined) delete seg._localWrittenTgt;
-          }
-          const before = [seg.status, seg.tgt, seg.src, seg.locked, seg.maxLen].join("\u0001");
-          if (row.status && statusAuthority.canProject({
-            key: seg.key, status: row.status, source: "listRows",
-          })) seg.status = row.status;
-          if (row.tgt !== undefined) seg.tgt = String(row.tgt || "");
-          if (row.src !== undefined) seg.src = String(row.src || "");
-          if (row.locked !== undefined) seg.locked = !!row.locked;
-          if (row.maxLen !== undefined) seg.maxLen = Number(row.maxLen) || 0;
-          if (before !== [seg.status, seg.tgt, seg.src, seg.locked, seg.maxLen].join("\u0001")) changed.push(seg);
-        }
-        for (const seg of changed) patchSegmentListRow(seg);
-        return true;
-      }
-      // A later listRows may report the document total before the first
-      // snapshot did. The signature can match while only 100 bridge rows are
-      // materialized, so install the full virtual scaffold before returning.
-      if (!virtualRowsEnabled && documentRowTotal > segments.length) {
-        enableVirtualRows(documentRowTotal, segments);
-        renderSegmentList();
-        const currentNo = segments[state.current] ? segments[state.current].no : 1;
-        loadVirtualBlock(currentNo).catch(() => {});
-      }
-      const signature = rowsSignature(rows);
-      if (!force && workspaceSource === "engine-listRows" && segments.length && signature === lastRowsSignature) {
-        return true;
-      }
-      const preservedKey = segments[state.current] ? segments[state.current].key : "";
-      const normalized = await host.sidecar.call("workspace.normalize", {
-        rows: listed.value.rows,
-        project: { name: "memoQ", file: "", languages: "", progress: null },
-      });
-      if (normalized && normalized.ok && normalized.result) {
-        if (epoch !== workspaceEpoch) return false;
-        const liveActive = segments[state.current];
-        if (!force && !docChanged && liveActive && (liveActive._userEdited || liveActive._dirty)) return false;
-        // A periodic/status refresh must not replace the currently selected row
-        // with a different window from the same document. That was the race that
-        // pulled a successfully jumped row back to the previous active row.
-        if (!force && activeKey && !docChanged &&
-            !normalized.result.segments.some((row) => row.key === activeKey)) return false;
-        if (docChanged) {
-          // E282: 真实换文档：命中面板与缓存全部作废。applySnapshot 本身不再
-          // 无条件清空 hits（同文档刷新无权清空），docChanged 由这里负责。
-          // 置 loading 让换文档后的首帧渲染诚实的读取骨架而不是假空态；
-          // loadSegmentDetail 随即会为当前段启动命中加载并解除 loading。
-          hits = [];
-          hitsLoading = true;
-          hitsError = "";
-          hitsCache.clear();
-          hitsManager.invalidate();
-          hitsLoadingKey = "";
-        }
-        // E288（P0-03 不丢译文）：整快照替换只保留 status，非活动行的未保存编辑会随之被抹掉；先按 key 捕获本地编辑态（并尽力落盘草稿），替换后恢复。
-        const localEditStates = window.SerapiLocalEditState.capture(segments, saveDraft);
-        applySnapshot(normalized.result);
-        if (docUrl) currentDocumentUrl = docUrl;
-        ensureVirtualScaffold();
-        if (!virtualRowsEnabled && documentRowTotal > segments.length) {
-          enableVirtualRows(documentRowTotal, segments);
-          renderSegmentList();
-          const currentNo = segments[state.current] ? segments[state.current].no : 1;
-          loadVirtualBlock(currentNo).catch(() => {});
-        }
-        window.SerapiLocalEditState.restore(segments, localEditStates);
-        updateDataSource();
-        if (preservedKey && !docChanged) {
-          const idx = segments.findIndex((seg) => seg.key === preservedKey);
-          if (idx >= 0) state.current = idx;
-        }
-        // Two-phase swap: the segment list and editable body are the first
-        // pixels the translator needs. Hits/context/QA/info can settle in the
-        // next idle slice instead of delaying the new document's first frame.
-        renderSegmentList();
-        renderEditor(segments[state.current]);
-        updateDataSource();
-        lastRowsSignature = signature;
-        scheduleAmbientWork(segments[state.current], state.current, 0);
-        setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 320);
-        loadSegmentDetail(state.current);
-        engineRefreshTries = 0;
-        toast(`memoQ 文档已就绪：${segments.length} 段`);
-        return true;
-      }
-    }
-  } catch (_) {}
-  finally {
-    engineRefreshInFlight = false;
-  }
-  engineRefreshTries += 1;
-  if (engineRefreshTries < 40) {
-    clearTimeout(engineRefreshTimer);
-    engineRefreshTimer = setTimeout(refreshWorkspaceFromEngine, 3000);
-  }
-  return false;
-}
-
-async function refreshWorkspaceFromEngine(force = false, preloaded = null) {
-  const __perfT0 = PERF_ON ? performance.now() : 0;
-  try {
-    return await refreshWorkspaceFromEngineInner(force, preloaded);
-  } finally {
-    if (PERF_ON) perfAdd("workspaceRefresh", performance.now() - __perfT0, { force: !!force });
-  }
-}
-
-let engineDataPollTimer = null;
-
-async function pollEngineForRealRows() {
-  const host = window.serapiHost;
-  if (!host || !host.info) return;
-  try {
-    // Do not gate this poll on Engine visibility: after login the user may open
-    // a document while Engine is still hidden behind the workspace, and the
-    // warm-attached BrowserView can serve listRows. Signature checks inside
-    // refreshWorkspaceFromEngine keep this from re-rendering an unchanged list.
-    await refreshWorkspaceFromEngine();
-  } catch (_) {}
-  engineDataPollTimer = setTimeout(pollEngineForRealRows, document.body.classList.contains("home-mode") ? 750 : 3000);
-}
+function scheduleEngineRefresh(delay = 700) { return engineSync.scheduleEngineRefresh(delay); }
+async function refreshWorkspaceFromEngine(force = false, preloaded = null) { return engineSync.refreshWorkspaceFromEngine(force, preloaded); }
+async function pollEngineForRealRows() { return engineSync.pollEngineForRealRows(); }
 
 function resetHeaderPlaceholder() {
   const projectEl = document.querySelector(".crumb-project");
@@ -5474,6 +5033,127 @@ const segList = window.SerapiSegmentList.create({
   getVirtualPriorityUntil: () => virtualPriorityUntil, setVirtualPriorityUntil: (v) => { virtualPriorityUntil = v; },
   getDocumentRowTotal: () => documentRowTotal, setDocumentRowTotal: (v) => { documentRowTotal = v; },
 });
+const engineSync = window.SerapiEngineSync.create({
+  document: window.document,
+  window,
+  $,
+  state,
+  PERF_ON,
+  perfAdd,
+  editorInput,
+  statusAuthority,
+  rowSwitch,
+  similarSeen,
+  statusDowngradeAllowed,
+  statusVerifyTimers,
+  hitsCache,
+  hitsManager,
+  writeDivergedNotified,
+  remoteContentRows,
+  remoteConflictNotified,
+  REMOTE_CONTENT_FIELDS,
+  virtualLoadedBlocks,
+  virtualLoadingBlocks,
+  virtualBlockPromises,
+  virtualBlockLoadedAt,
+  virtualBlockStale,
+  VIRTUAL_BLOCK_SIZE,
+  VIRTUAL_BLOCK_TTL_MS,
+  isConfirmedStatusValue,
+  scheduleRemoteHitsInvalidation,
+  markVirtualBlockStaleForRowNo,
+  segRowHeight,
+  renderSegmentList,
+  mergeVirtualRows,
+  makeVirtualPlaceholder,
+  patchSegmentListRow,
+  renderEditor,
+  loadSegmentDetail,
+  saveDraftNow,
+  saveDraft,
+  applySnapshot,
+  updateDataSource,
+  scheduleAmbientWork,
+  refreshVisibleStatuses,
+  rememberWorkspaceRows,
+  ensureVirtualScaffold,
+  enableVirtualRows,
+  rowsSignature,
+  resetDocumentFilterForDocumentChange,
+  scheduleSimilarRefresh,
+  clearNativeStatusFilter,
+  i18nText,
+  toast,
+  normalizeStatus,
+  noteFilterStatusChange,
+  scheduleSegmentListRender,
+  scheduleDetailSync,
+  scheduleLiveQaLint,
+  targetStateText,
+  refreshHitsAfterAction,
+  refreshNativeProgress,
+  statusLabel,
+  getSegments: () => segments,
+  getCurrentDocumentUrl: () => currentDocumentUrl,
+  setCurrentDocumentUrl: (v) => { currentDocumentUrl = v; },
+  getDocumentRowTotal: () => documentRowTotal,
+  setDocumentRowTotal: (v) => { documentRowTotal = v; },
+  getEngineDataPollTimer: () => engineDataPollTimer,
+  setEngineDataPollTimer: (v) => { engineDataPollTimer = v; },
+  getEngineRefreshInFlight: () => engineRefreshInFlight,
+  setEngineRefreshInFlight: (v) => { engineRefreshInFlight = v; },
+  getEngineRefreshQuietUntil: () => engineRefreshQuietUntil,
+  setEngineRefreshQuietUntil: (v) => { engineRefreshQuietUntil = v; },
+  getEngineRefreshTimer: () => engineRefreshTimer,
+  setEngineRefreshTimer: (v) => { engineRefreshTimer = v; },
+  getEngineRefreshTries: () => engineRefreshTries,
+  setEngineRefreshTries: (v) => { engineRefreshTries = v; },
+  getFilterIsActive: () => filterIsActive,
+  getFilterNativeClearRetryAt: () => filterNativeClearRetryAt,
+  setFilterNativeClearRetryAt: (v) => { filterNativeClearRetryAt = v; },
+  getFilterNativeStatusActive: () => filterNativeStatusActive,
+  getFilterNativeStatusBusy: () => filterNativeStatusBusy,
+  getHits: () => hits,
+  setHits: (v) => { hits = v; },
+  getHitsError: () => hitsError,
+  setHitsError: (v) => { hitsError = v; },
+  getHitsLoading: () => hitsLoading,
+  setHitsLoading: (v) => { hitsLoading = v; },
+  getHitsLoadingKey: () => hitsLoadingKey,
+  setHitsLoadingKey: (v) => { hitsLoadingKey = v; },
+  getJumpBusy: () => jumpBusy,
+  getJumpLockTarget: () => jumpLockTarget,
+  setJumpLockTarget: (v) => { jumpLockTarget = v; },
+  getJumpLockUntil: () => jumpLockUntil,
+  setJumpLockUntil: (v) => { jumpLockUntil = v; },
+  getLastRowsSignature: () => lastRowsSignature,
+  setLastRowsSignature: (v) => { lastRowsSignature = v; },
+  getPreviewContextDoc: () => previewContextDoc,
+  setPreviewContextDoc: (v) => { previewContextDoc = v; },
+  getPreviewRows: () => previewRows,
+  setPreviewRows: (v) => { previewRows = v; },
+  getRemoteContentTimer: () => remoteContentTimer,
+  setRemoteContentTimer: (v) => { remoteContentTimer = v; },
+  getSegWindowState: () => segWindowState,
+  getSimilarCandidates: () => similarCandidates,
+  setSimilarCandidates: (v) => { similarCandidates = v; },
+  getSimilarDetailOpen: () => similarDetailOpen,
+  setSimilarDetailOpen: (v) => { similarDetailOpen = v; },
+  getSimilarFullCorpus: () => similarFullCorpus,
+  setSimilarFullCorpus: (v) => { similarFullCorpus = v; },
+  getVirtualDocumentUrl: () => virtualDocumentUrl,
+  setVirtualDocumentUrl: (v) => { virtualDocumentUrl = v; },
+  getVirtualPriorityUntil: () => virtualPriorityUntil,
+  getVirtualRowsEnabled: () => virtualRowsEnabled,
+  setVirtualRowsEnabled: (v) => { virtualRowsEnabled = v; },
+  getVirtualScrollTimer: () => virtualScrollTimer,
+  setVirtualScrollTimer: (v) => { virtualScrollTimer = v; },
+  getVirtualTotal: () => virtualTotal,
+  setVirtualTotal: (v) => { virtualTotal = v; },
+  getWorkspaceEpoch: () => workspaceEpoch,
+  getWorkspaceSource: () => workspaceSource,
+});
+
 
 $("#segList").addEventListener("keydown", (e) => {
   if (!["ArrowDown", "ArrowUp"].includes(e.key)) return;

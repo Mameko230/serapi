@@ -6,10 +6,11 @@ const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..');
 const app = fs.readFileSync(path.join(root, 'electron', 'workspace', 'app.js'), 'utf8');
+const sync = fs.readFileSync(path.join(root, 'electron', 'workspace', 'engine-sync.js'), 'utf8');
 const home = fs.readFileSync(path.join(root, 'electron', 'workspace', 'home-view.js'), 'utf8');
-assert.ok(app.includes('engineRefreshInFlight || jumpBusy) { if (host && host.sidecar) scheduleEngineRefresh(120);'),
+assert.ok(sync.includes('getEngineRefreshInFlight() || getJumpBusy()) { if (host && host.sidecar) scheduleEngineRefresh(120);'),
   'in-flight/jump refresh is retried instead of silently dropped');
-assert.ok(app.includes('document.body.classList.contains("home-mode") ? 750 : 3000'),
+assert.ok(sync.includes('document.body.classList.contains("home-mode") ? 750 : 3000'),
   'home mode polls for real rows faster than the steady-state interval');
 assert.ok(home.includes('deps.scheduleEngineRefresh(60)'),
   'document-opened refresh starts within 60ms');

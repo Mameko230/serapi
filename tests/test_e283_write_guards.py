@@ -19,21 +19,22 @@ ROOT = Path(__file__).resolve().parent.parent
 app = (ROOT / "electron" / "workspace" / "app.js").read_text(encoding="utf-8")
 detail = (ROOT / "electron" / "workspace" / "segment-detail.js").read_text(encoding="utf-8")
 actions = (ROOT / "electron" / "workspace" / "editor-actions.js").read_text(encoding="utf-8")
+sync = (ROOT / "electron" / "workspace" / "engine-sync.js").read_text(encoding="utf-8")
 
 # 1. 写回成功后建立本地权威标记
 assert "seg._localWrittenTgt = joined;" in app, "写回成功未置 _localWrittenTgt 权威标记"
 
 # 2. 远端推送路径的写回权威闸（分歧保留本地 + 收敛解除 + 一次性告警集合）
-assert "if (target._localWrittenTgt !== undefined) {" in app, "applyRemoteSegment 缺少写回权威闸"
+assert "if (target._localWrittenTgt !== undefined) {" in sync, "applyRemoteSegment 缺少写回权威闸"
 assert "const writeDivergedNotified = new Set();" in app, "缺一次性告警集合"
-assert app.count("workspace.toast.write_diverged") >= 2, "远端推送/周期补丁至少两处分歧告警"
-assert "delete target._localWrittenTgt;" in app, "收敛后未解除权威标记（远端推送路径）"
-assert "与本地一致的推送在 early return 之前先解除写回权威标记（收敛）" in app, \
+assert app.count("workspace.toast.write_diverged") + sync.count("workspace.toast.write_diverged") >= 2, "远端推送/周期补丁至少两处分歧告警"
+assert "delete target._localWrittenTgt;" in sync, "收敛后未解除权威标记（远端推送路径）"
+assert "与本地一致的推送在 early return 之前先解除写回权威标记（收敛）" in sync, \
     "收敛解除必须位于 applyRemoteSegment early return 之前"
 
 # 3. 周期 listRows 虚拟补丁同闸
-assert "E283（P0-03）：写回权威窗口（同 applyRemoteSegment）" in app, "周期补丁缺少写回权威闸"
-assert "delete seg._localWrittenTgt;" in app, "收敛后未解除权威标记（周期补丁路径）"
+assert "E283（P0-03）：写回权威窗口（同 applyRemoteSegment）" in sync, "周期补丁缺少写回权威闸"
+assert "delete seg._localWrittenTgt;" in sync, "收敛后未解除权威标记（周期补丁路径）"
 
 # 4. 回看 detail 合并同闸
 assert detail.count("_localWrittenTgt") >= 2, "segment-detail 缺少回看同闸"
