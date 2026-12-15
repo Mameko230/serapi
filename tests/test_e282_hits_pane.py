@@ -18,6 +18,7 @@ app = (ROOT / "electron" / "workspace" / "app.js").read_text(encoding="utf-8")
 detail = (ROOT / "electron" / "workspace" / "segment-detail.js").read_text(encoding="utf-8")
 core = (ROOT / "electron" / "workspace" / "hits-core.js").read_text(encoding="utf-8")
 seg = (ROOT / "electron" / "workspace" / "segment-list.js").read_text(encoding="utf-8")
+sync = (ROOT / "electron" / "workspace" / "engine-sync.js").read_text(encoding="utf-8")
 
 # 1. detail 加载不得清空命中面板（命中生命周期唯一所有者是 loadHitsForSegment）
 assert "ctx.hits = [];" not in detail, "segment-detail 仍在清空 hits"
@@ -30,7 +31,7 @@ assert "hits = Array.isArray(snapshot.hits) ? snapshot.hits : [];" not in app, \
     "applySnapshot 仍在无条件清空 hits"
 
 # 3. docChanged 路径负责跨文档清空（含缓存与请求令牌）
-assert "if (docChanged) {" in app and "hitsCache.clear();" in app, \
+assert "if (docChanged) {" in sync and "hitsCache.clear();" in sync, \
     "docChanged 未负责跨文档命中作废"
 
 # 4. 窗口滑动后清空并按新当前段重载命中（两个调用点）
