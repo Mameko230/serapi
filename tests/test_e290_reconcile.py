@@ -60,11 +60,12 @@ assert "if (!targetElementOf(event.target)) return;" not in _fo_body, \
 # （dev CDP setter 陷阱实测）。渲染期间必须置位跳过，且 finally 复位。
 assert "deps.isEditorRendering" in _fo_body, \
     "focusout 门缺 isEditorRendering 渲染中跳过（防 teardown 收编顶回模型）"
-assert "isEditorRendering: () => editorRendering," in app, \
+assert "isEditorRendering: () => editorRender.isEditorRendering()," in app, \
     "app.js 未给 editorInput 注入 isEditorRendering dep"
-_pane = app.index('pane.innerHTML = codeRows(seg, qaLine);')
-assert "editorRendering = true;" in app[:_pane] and \
-    "editorRendering = false;" in app[_pane:_pane + 400], \
+editor_render = (ROOT / "electron" / "workspace" / "editor-render.js").read_text(encoding="utf-8")
+_pane = editor_render.index('pane.innerHTML = codeRows(seg, qaLine);')
+assert "editorRendering = true;" in editor_render[:_pane] and \
+    "editorRendering = false;" in editor_render[_pane:_pane + 400], \
     "renderEditor 必须在 innerHTML 前后置位/复位 editorRendering（含 finally 复位）"
 
 print("E290_RECONCILE_TEST: PASS")

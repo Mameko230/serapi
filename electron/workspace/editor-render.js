@@ -1,0 +1,321 @@
+// editor-render.js —— app.js 拆分第六批b：编辑器渲染（纯移动，零行为变化）
+window.SerapiEditorRender = (() => {
+  'use strict';
+  function create(deps) {
+    const {
+    document,
+    $,
+    $$,
+    state,
+    PERF_ON,
+    perfAdd,
+    editorInput,
+    esc,
+    tagWritePlan,
+    f3PairInfoFromRuns,
+    runsFor,
+    sourceTokensFromRuns,
+    renderRuns,
+    applyLimitSnapshot,
+    applyQaFocus,
+    caretTextOffset,
+    computeLimitSnapshot,
+    focusTargetLine,
+    focusTargetLineAtX,
+    isProjectNewlineToken,
+    markTargetLine,
+    placeCaretInTarget,
+    renderSegmentInfoExtras,
+    scheduleTermHighlights,
+    targetElementOf,
+    targetStateText,
+    updateSplitHandle,
+    statusLabel,
+    getSegments,
+    getQaFocus,
+    getDocumentRowTotal,
+    } = deps;
+function codeRows(seg, qaLine = -1) {
+  const srcLineRuns = tagWritePlan.locateSourceRuns(runsFor(seg, "src"), sourceTokensFromRuns(seg));
+  const tgtLineRuns = runsFor(seg, "tgt");
+  const srcPairInfo = f3PairInfoFromRuns(srcLineRuns, `src-${seg.key || seg.no}`);
+  const tgtPairInfo = f3PairInfoFromRuns(tgtLineRuns, `tgt-${seg.key || seg.no}`);
+  // Render rows from the normalized run projection. `srcLines`/`tgtLines` can
+  // still contain a stale extra line after token/newline normalization; using
+  // their raw max created phantom rows that ArrowUp/Down could enter.
+  const srcLineCount = Math.max(1, srcLineRuns.length);
+  const tgtLineCount = Math.max(1, tgtLineRuns.length);
+  const rows = [];
+  const targets = [];
+  const targetNumbers = [];
+  // Source rows are owned only by the source. Target newline tags may create
+  // more target rows, but they must not manufacture blank source rows.
+  for (let i = 0; i < srcLineCount; i++) {
+    const classes = ["code-row"];
+    if (i === state.currentLine) classes.push("current");
+    if (i === qaLine) classes.push("qa-row");
+    const srcRuns = srcLineRuns[i] || [];
+    rows.push(`<div class="${classes.join(" ")}" data-line="${i}">
+      <div class="line-no">${String(i + 1).padStart(2, "0")}</div>
+      <div class="line-text source-text">${renderRuns(srcRuns, srcPairInfo, "source")}</div>
+      <div class="row-divider"></div>
+      <div class="line-no target-line-no">${String(i + 1).padStart(2, "0")}</div>
+      <div class="line-text target-gap" data-target-gap aria-hidden="true"></div>
+      <span class="line-limit" data-line="${i}" aria-hidden="true"></span>
+    </div>`);
+  }
+  for (let i = 0; i < tgtLineCount; i++) {
+    const tgtRuns = tgtLineRuns[i] || [];
+    targets.push(`<div class="line-text target-text target-line b-target-line${i === state.currentLine ? " current" : ""}${i === qaLine ? " qa-row" : ""}" data-line="${i}" spellcheck="false">${renderRuns(tgtRuns, tgtPairInfo, "target")}</div>`);
+    targetNumbers.push(`<div class="b-target-line-number" data-line="${i}">${String(i + 1).padStart(2, "0")}</div>`);
+  }
+  // Route B: one target contenteditable for the whole segment. Source rows and
+  // target line numbers stay in the read-only grid; the editor overlay supplies
+  // the target text column and lets a native selection cross line blocks.
+  const locked = !!seg.locked;
+  const targetEditor = `<div class="target-editor b-target-editor${locked ? " locked" : ""}" id="targetEditor" contenteditable="${locked ? "false" : "true"}" spellcheck="false" aria-label="译文编辑区"${locked ? ' aria-readonly="true" data-locked="1"' : ""}>${targets.join("")}</div>`;
+  const targetNumberStack = `<div class="b-target-line-numbers" aria-hidden="true">${targetNumbers.join("")}</div>`;
+  return `<div class="b-source-stack">${rows.join("")}</div>${targetNumberStack}${targetEditor}`;
+}
+
+function targetEditorLines() {
+  return window.SerapiEditorDom.lines();
+}
+
+function normalizeTargetEditorLines() {
+  window.SerapiEditorDom.normalizeLines();
+}
+
+function normalizeTargetEditorDom() {
+  window.SerapiEditorDom.normalize();
+}
+
+function normalizeTargetEditorRoot() {
+  window.SerapiEditorDom.normalizeRoot();
+}
+
+function syncTargetEditorGeometry() {
+  const pane = document.querySelector("#codePane");
+  const editor = document.querySelector("#codePane .b-target-editor");
+  if (!pane || !editor) return null;
+  normalizeTargetEditorRoot();
+  const gaps = Array.from(pane.querySelectorAll(".target-gap[data-target-gap]"));
+  const rows = Array.from(pane.querySelectorAll(".code-row"));
+  const lines = targetEditorLines();
+  if (!gaps.length || !lines.length) {
+    const numberStack = pane.querySelector(".b-target-line-numbers");
+    if (numberStack) numberStack.replaceChildren();
+    return null;
+  }
+  const paneRect = pane.getBoundingClientRect();
+  const first = gaps[0].getBoundingClientRect();
+  const numberCol = pane.querySelector(".target-line-no");
+  const numberStack = pane.querySelector(".b-target-line-numbers");
+  editor.style.left = `${Math.round(first.left - paneRect.left + pane.scrollLeft)}px`;
+  editor.style.top = `${Math.round(first.top - paneRect.top + pane.scrollTop)}px`;
+  editor.style.width = `${Math.round(first.width)}px`;
+  if (numberCol && numberStack) {
+    const numberRect = numberCol.getBoundingClientRect();
+    numberStack.style.left = `${Math.round(numberRect.left - paneRect.left + pane.scrollLeft)}px`;
+    numberStack.style.top = `${Math.round(first.top - paneRect.top + pane.scrollTop)}px`;
+    numberStack.style.width = `${Math.round(numberRect.width)}px`;
+  }
+  return { pane, editor, gaps, rows, lines, numberStack, first };
+}
+
+function syncTargetEditorLayout() {
+  const layout = syncTargetEditorGeometry();
+  if (!layout) return;
+  const { pane, editor, lines, rows, numberStack, first } = layout;
+  if (numberStack) {
+    // Rebuild from the live line blocks. Native edits can add/remove target
+    // rows without a full renderEditor, and stale numbers are worse than none.
+    numberStack.innerHTML = lines.map((line, index) => (
+      `<div class="b-target-line-number" data-line="${line.dataset.line ?? index}">${String(index + 1).padStart(2, "0")}</div>`
+    )).join("");
+  }
+  // Measure natural heights before assigning shared heights; otherwise a
+  // previously forced height feeds back into the next measurement.
+  rows.forEach((row) => { row.style.height = "auto"; });
+  lines.forEach((line) => { line.style.height = "auto"; });
+  rows.forEach((row, index) => {
+    const line = lines[index];
+    if (!line) return;
+    const h = Math.max(36, Math.round(Math.max(row.getBoundingClientRect().height,
+      line.getBoundingClientRect().height)));
+    row.style.height = h + "px";
+    line.style.height = h + "px";
+  });
+  const editorHeight = lines.reduce((sum, line) => sum + line.getBoundingClientRect().height, 0);
+  editor.style.height = `${editorHeight}px`;
+  if (numberStack) {
+    const numbers = Array.from(numberStack.children);
+    numbers.forEach((number, index) => {
+      const line = lines[index];
+      if (line) number.style.height = `${Math.round(line.getBoundingClientRect().height)}px`;
+    });
+  }
+  // Absolute target rows do not contribute scroll height; the source stack must
+  // reserve the taller of source/target so added newline-tag rows stay visible.
+  const stack = pane.querySelector(".b-source-stack");
+  if (stack) stack.style.minHeight = `${editorHeight}px`;
+}
+function renderVirtualEditor(seg) {
+  $("#editorRow").textContent = "第 " + seg.no + " 段";
+  $("#editorKey").textContent = "加载中";
+  $("#codePane").innerHTML = '<div class="editor-loading">第 ' + esc(String(seg.no)) + ' 段加载中…</div>';
+  $("#statusCurrent").textContent = `${seg.no} / ${Number(getDocumentRowTotal()) || virtualTotal || seg.no}`;
+  $("#railId").textContent = "#" + seg.no;
+  $("#targetState").textContent = "加载中";
+  $("#statusNote").textContent = `第 ${seg.no} 段 · 加载中…`;
+  const extras = document.querySelector("#infoExtras");
+  if (extras) extras.innerHTML = '<div class="info-loading">段信息加载中…</div>';
+  const preview = document.querySelector("#infoPreviewLines");
+  if (preview) { preview.hidden = true; preview.innerHTML = ""; }
+}
+
+function repairTargetTagIdentities(seg) {
+  if (!seg || !Array.isArray(seg.tgtRuns)) return;
+  const targetRuns = [];
+  for (const line of runsFor(seg, "tgt")) {
+    for (const run of line || []) {
+      if (run && run.t === "tag" && run.token) targetRuns.push(run);
+    }
+  }
+  if (!targetRuns.length) return;
+  const bound = window.SerapiTagCore.bindSourceTags(
+    targetRuns.map((run) => run.token), sourceTokensFromRuns(seg), isProjectNewlineToken);
+  let cursor = 0;
+  for (const run of targetRuns) {
+    const token = bound[cursor++];
+    if (!token || token.t !== "tag") continue;
+    const previousRef = run.token.nativeRef;
+    const nextRef = token.nativeRef;
+    if (previousRef && nextRef
+        && previousRef.sourceIndex === nextRef.sourceIndex
+        && window.SerapiTagCore.nativeKey(previousRef.symbol) === window.SerapiTagCore.nativeKey(nextRef.symbol)
+        && run.token.canonicalKey === token.canonicalKey) continue;
+    run.token = token;
+    run.label = token.display;
+    run.name = token.name;
+  }
+}
+
+// E291/E292：renderEditor 重建 DOM 移除聚焦行会同步触发 focusout；此刻 E290 的
+// reconcile 会用半拆除的旧 DOM 覆盖刚合并/删除完成的模型（CDP 插桩实测）。置位跳过。
+let editorRendering = false;
+
+function renderEditor(seg) {
+  if (!seg) return;
+  if (seg._virtual || seg._loading) { renderVirtualEditor(seg); return; }
+  repairTargetTagIdentities(seg);
+  const __perfT0 = PERF_ON ? performance.now() : 0, renderSeq = state.editorRenderSeq = (Number(state.editorRenderSeq) || 0) + 1;
+  // it after the DOM replacement, otherwise the next ArrowDown has no target.
+  const activeBefore = targetElementOf(document.activeElement);
+  const selectionBefore = window.getSelection && window.getSelection();
+  const previousEditorKey = document.querySelector("#editorKey")?.textContent || "";
+  const preserveCaret = !!(activeBefore && activeBefore.closest("#codePane")
+    && getSegments()[state.current] === seg && previousEditorKey === String(seg.key)
+    && selectionBefore && selectionBefore.isCollapsed);
+  const preserveLine = preserveCaret
+    ? Math.max(0, Number(activeBefore.dataset.line) || 0) : 0;
+  const preserveOffset = preserveCaret ? caretTextOffset(activeBefore) : 0;
+  $("#editorRow").textContent = "第 " + seg.no + " 段";
+  $("#editorKey").textContent = seg.key;
+  const limitSnapshot = computeLimitSnapshot(seg);
+  const qaLine = getQaFocus() && Number(getQaFocus().no) === Number(seg.no) ? Number(getQaFocus().line) : -1;
+  // E281: 替换滚动容器内容会把 scrollTop 归零；同段重渲染（合并/切段、轮询
+  // 刷新）必须保持视口，否则退格合并会让窗格不断上爬直到光标行钉在顶部。
+  const pane = $("#codePane");
+  const keepScrollTop = previousEditorKey === String(seg.key);
+  const scrollBefore = pane.scrollTop;
+  editorRendering = true;
+  try {
+    pane.innerHTML = codeRows(seg, qaLine);
+  } finally {
+    editorRendering = false;
+  }
+  if (keepScrollTop) pane.scrollTop = scrollBefore;
+  syncTargetEditorLayout();
+  requestAnimationFrame(syncTargetEditorLayout);
+  applyLimitSnapshot(seg, limitSnapshot);
+  applyQaFocus();
+  const onTargetInput = (event, fallbackLine) => editorInput.handle(event, fallbackLine, seg);
+  $$("#codePane .target-text").forEach((el) => el.addEventListener("input", (event) => onTargetInput(event, el)));
+  const targetInputHost = document.querySelector("#codePane .b-target-editor");
+  if (targetInputHost) {
+    targetInputHost.addEventListener("input", (event) => {
+      if (!targetElementOf(event.target)) onTargetInput(event);
+    });
+  }
+  $$("#codePane .code-row").forEach((row) => {
+    row.addEventListener("click", () => markTargetLine(row));
+  });
+  $$("#codePane .b-target-line").forEach((line) => {
+    line.addEventListener("click", () => markTargetLine(line));
+  });
+  $("#targetState").textContent = targetStateText(seg);
+  $("#statusNote").textContent = seg.locked
+    ? `第 ${seg.no} 段 · memoQ 已锁定（只读）` : `第 ${seg.no} 段 · ${statusLabel(seg.status)}`;
+  renderSegmentInfoExtras();
+  const totalRows = Number(getDocumentRowTotal()) || (getSegments().length ? getSegments()[getSegments().length - 1].no : seg.no);
+  document.querySelector("#statusCurrent").textContent = `${seg.no} / ${totalRows}`;
+  document.querySelector("#railId").textContent = "#" + seg.no;
+  requestAnimationFrame(updateSplitHandle);
+  if (PERF_ON) perfAdd("renderEditor", performance.now() - __perfT0,
+    { lines: (seg.tgtLines || []).length, tags: Array.isArray(seg.tgtTags) ? seg.tgtTags.length : 0 });
+  if (preserveCaret) {
+    requestAnimationFrame(() => {
+      if (renderSeq !== state.editorRenderSeq || getSegments()[state.current] !== seg) return;
+      const target = document.querySelector(`#codePane .b-target-line[data-line="${preserveLine}"]`);
+      if (target) placeCaretInTarget(target, preserveOffset);
+    });
+  }
+  if (seg._focusOnRender && getSegments()[state.current] === seg) {
+    const atLastLine = !!seg._focusAtLastLine;
+    requestAnimationFrame(() => {
+      if (renderSeq !== state.editorRenderSeq) return;
+      const activeInside = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest("#codePane"));
+      if (activeInside && !seg._detailLoading) { seg._focusOnRender = false; seg._focusAtLastLine = false; seg._focusX = null; return; }
+      const live = getSegments()[state.current];
+      if (!live || String(live.key) !== String(seg.key)) return;
+      const targetRows = targetEditorLines();
+      const firstLine = targetRows.length ? Number(targetRows[0].dataset.line) || 0 : 0;
+      const lastLine = targetRows.length
+        ? Number(targetRows[targetRows.length - 1].dataset.line) || 0 : 0;
+      const line = atLastLine ? lastLine : firstLine;
+      const focusX = Number(seg._focusX);
+      const focused = Number.isFinite(focusX)
+        ? focusTargetLineAtX(line, focusX, atLastLine)
+        : focusTargetLine(line, !atLastLine);
+      // Keep the pending focus across the detail-loading repaint: a second
+      // renderEditor replaces the editable DOM and would otherwise drop a
+      // caret that was just placed on the provisional row. Once detail is
+      // settled, consume the pending focus.
+      if (focused && !seg._detailLoading) {
+        seg._focusOnRender = false;
+        seg._focusAtLastLine = false;
+        seg._focusX = null;
+      }
+    });
+  }
+  // Hits can arrive before or after renderEditor. Re-apply after each render so
+  // source ranges are not left pointing at replaced DOM nodes.
+  scheduleTermHighlights({ force: true });
+}
+    return {
+      codeRows,
+      targetEditorLines,
+      normalizeTargetEditorLines,
+      normalizeTargetEditorDom,
+      normalizeTargetEditorRoot,
+      syncTargetEditorGeometry,
+      syncTargetEditorLayout,
+      renderVirtualEditor,
+      repairTargetTagIdentities,
+      renderEditor,
+      isEditorRendering: () => editorRendering
+    };
+  }
+  return { create };
+})();
