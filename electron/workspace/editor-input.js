@@ -37,7 +37,12 @@
     // 之后、click 之前就会丢弃组合文本——selectSegment 里的 reconcile 来不及。
     // 必须在 focusout 捕获阶段立刻收编进 model。
     document.addEventListener("focusout", (event) => {
-      if (!targetElementOf(event.target)) return;
+      // 真实打字焦点在 contenteditable 根（.b-target-editor）上，行 div 不可聚焦，
+      // focusout 的 event.target 就是根——只认 .target-text 会把正常失焦全挡掉，
+      // 点击切走路径的 preedit 依旧被浏览器丢弃（CDP 探针实测）。门按"是否在
+      // 编辑器内"判断，行内可聚焦子元素失焦（若未来有 tabindex 控件）同样命中。
+      const t = event.target;
+      if (!(t && t.closest && t.closest(".b-target-editor"))) return;
       const seg = typeof deps.getCurrentSegment === "function" ? deps.getCurrentSegment() : null;
       if (seg) reconcile(seg);
     }, true);

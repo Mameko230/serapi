@@ -118,13 +118,23 @@ assert.strictEqual(V.reconcile({ locked: true, tgt: 'x' }), false, '锁定段不
 
 // E290：focusout 捕获阶段立即收编——浏览器在 focusout 之后、click 之前丢弃
 // 组合，selectSegment 的 reconcile 来不及，失焦瞬间是最后的收编时机。
+// 真实 DOM 里行 div 不可聚焦，打字焦点在 contenteditable 根（.b-target-editor）
+// 上，focusout 的 event.target 就是根——门必须按"是否在编辑器内"判断，
+// 只看 .target-text 会把正常失焦全挡掉（CDP 探针实测 preedit 仍丢）。
 targetRows[0].textContent = 'abcceshi';
 focusoutSeg = { locked: false, key: 'row-f', tgt: 'abc', _localEditSeq: 0 };
-listeners.focusout({ target: { isEditor: true } });
-assert.strictEqual(focusoutSeg.tgt, 'abcceshi', 'focusout 时必须收编 preedit');
+const editorRoot = { closest: (sel) => (sel === '.b-target-editor' ? {} : null) };
+listeners.focusout({ target: editorRoot });
+assert.strictEqual(focusoutSeg.tgt, 'abcceshi', 'focusout 时必须收编 preedit（根失焦路径）');
 assert.strictEqual(focusoutSeg._dirty, true);
 // 编辑器外的 focusout 不触发收编。
 focusoutSeg = { locked: false, key: 'row-g', tgt: 'abc', _localEditSeq: 0 };
-listeners.focusout({ target: { isEditor: false } });
+listeners.focusout({ target: { closest: () => null } });
 assert.strictEqual(focusoutSeg.tgt, 'abc', '编辑器外 focusout 不收编');
+// 行内可聚焦子元素失焦（未来出现 tabindex 控件时）同样命中。
+focusoutSeg = { locked: false, key: 'row-h', tgt: 'abc', _localEditSeq: 0 };
+targetRows[0].textContent = 'abcxyz';
+const lineChild = { closest: (sel) => (sel === '.b-target-editor' || sel === '.target-text' ? {} : null) };
+listeners.focusout({ target: lineChild });
+assert.strictEqual(focusoutSeg.tgt, 'abcxyz', '编辑器内任意元素失焦都收编');
 console.log('EDITOR_INPUT_TEST: PASS');

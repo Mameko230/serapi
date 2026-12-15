@@ -45,4 +45,13 @@ _seg_create = app.index("SerapiEditorInput.create({")
 _dep = app.index("getCurrentSegment: () => segments[state.current],", _seg_create)
 assert _dep > _seg_create, "app.js 未给 editorInput 注入 getCurrentSegment dep"
 
+# 4. focusout 门必须放行根失焦：行 div 不可聚焦（无 tabindex），真实打字焦点在
+# contenteditable 根（.b-target-editor）上，event.target 即根；只认 .target-text
+# 会把正常失焦全挡掉，点击切走路径的 preedit 依旧被丢弃（CDP 探针实测）。
+_fo_body = module[_fo:_assert_captures]
+assert '.closest(".b-target-editor")' in _fo_body, \
+    "focusout 门必须按编辑器根判断，放行根失焦（行不可聚焦，真实焦点在根）"
+assert "if (!targetElementOf(event.target)) return;" not in _fo_body, \
+    "focusout 门不能只看 .target-text"
+
 print("E290_RECONCILE_TEST: PASS")
