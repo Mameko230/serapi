@@ -228,7 +228,10 @@ let sidecarReady = false;
 let tray = null;
 let isQuitting = false;
 let cookieFlushDone = false;
-const SINGLE_INSTANCE_DISABLED = process.env.SERAPI_DISABLE_SINGLE_INSTANCE === '1';
+// 开发（未打包）默认双实例：译者常需安装版同时干活，dev 不再抢单实例锁。
+// 安装版行为不变；仍可用 SERAPI_DISABLE_SINGLE_INSTANCE=0 强制 dev 单实例。
+const SINGLE_INSTANCE_DISABLED = process.env.SERAPI_DISABLE_SINGLE_INSTANCE === '1'
+  || (process.env.SERAPI_DISABLE_SINGLE_INSTANCE !== '0' && !app.isPackaged);
 const FALLBACK_LOCK = getFallbackLockPath(USER_DATA_PATH);
 let fallbackLocked = false;
 

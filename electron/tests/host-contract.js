@@ -127,6 +127,8 @@ assert.match(workspaceJs, /write\.decide/, 'workspace asks the sidecar WritePoli
 assert.match(workspaceJs, /writeSegment/, 'workspace calls Engine writeSegment');
 assert.match(main, /SERAPI_CAPTURE_WRITE/, 'write path has a fixture smoke hook');
 assert.match(main, /requestSingleInstanceLock/, 'host owns a single-instance lock');
+assert.match(main, /!app\.isPackaged/, 'dev (unpacked) runs default to dual-instance so the installed copy stays usable');
+assert.match(main, /SERAPI_DISABLE_SINGLE_INSTANCE !== '0'/, 'single-instance default can be forced back on in dev via env');
 assert.match(main, /new Tray/, 'host creates a system tray');
 assert.match(main, /globalShortcut/, 'host owns a global workspace shortcut');
 assert.ok(fs.existsSync(path.join(root, 'assets', 'icon-32.png')), 'tray icon exists');
