@@ -10,6 +10,7 @@ const css = fs.readFileSync(path.join(root, 'workspace', 'styles.css'), 'utf8');
 const tagProfile = fs.readFileSync(path.join(root, 'workspace', 'tag-profile.js'), 'utf8');
 const editorDom = fs.readFileSync(path.join(root, 'workspace', 'editor-dom-core.js'), 'utf8');
 const hitsView = fs.readFileSync(path.join(root, 'workspace', 'hits-view.js'), 'utf8');
+const hitsDetail = fs.readFileSync(path.join(root, 'workspace', 'hits-detail.js'), 'utf8');
 const hitsCore = fs.readFileSync(path.join(root, 'workspace', 'hits-core.js'), 'utf8');
 const filterView = fs.readFileSync(path.join(root, 'workspace', 'filter-view.js'), 'utf8');
 const qaView = fs.readFileSync(path.join(root, 'workspace', 'qa-view.js'), 'utf8');
@@ -79,10 +80,10 @@ assert.ok(css.includes('.b-target-editor .b-target-line .tag-pill { vertical-ali
   'target tag pills center vertically inside the target line');
 assert.ok(app.includes('function renderTagPill('), 'tag capsule rendering wired');
 assert.ok(app.includes('function f3PairInfo(') && app.includes('function f3PairInfoFromRuns(')
-  && app.includes('function hitSourcePreview(') && app.includes('data-pair-id=')
+  && hitsDetail.includes('function hitSourcePreview(') && app.includes('data-pair-id=')
   && app.includes('is-pair-active') && css.includes('.tag-pill.f3-tag')
   && css.includes('.tag-pill.f3-tag.is-pair-active')
-  && app.includes('hitSourcePreview(h)'),
+  && hitsDetail.includes('hitSourcePreview(h)'),
   'F3-B tag rendering and on-demand pair highlight wired');
 {
   const vm = require('node:vm');
@@ -140,9 +141,9 @@ assert.ok(app.includes('function hydrateTargetTagTokens')
   && app.includes('allowMissingNativeIds: write.value.direct === true'),
   'workspace binds native source occurrences once and strictly verifies readback');
 assert.ok(app.includes('function mapHitTokensToSource')
-  && app.includes('window.SerapiTagCore.sourceOccurrences(sourceTokensFromRuns(seg), isProjectNewlineToken)')
-  && app.includes('out.push(sourceTag);')
-  && !app.includes('out.push({ t: "tag", label: hitTokenLabel(token), name, token: sourceTag });'),
+  && hitsDetail.includes('window.SerapiTagCore.sourceOccurrences(sourceTokensFromRuns(seg), isProjectNewlineToken)')
+  && hitsDetail.includes('out.push(sourceTag);')
+  && !hitsDetail.includes('out.push({ t: "tag", label: hitTokenLabel(token), name, token: sourceTag });'),
   'TM whole and fragment insertion preserve one flat canonical token stream');
 assert.ok(app.includes('function missingTagAttrs')
   && app.includes('function writeFailureText')
@@ -299,7 +300,7 @@ assert.ok(allow.methods.includes('filterState'), 'read-only native filter state 
 assert.ok(allow.methods.includes('clearFilterReq'), 'native filter clear API allowed');
 assert.ok(allow.methods.includes('termEntryReq'), 'term entry edit API allowed');
 assert.ok(allow.methods.includes('termDetailReq'), 'TB detail API allowed');
-assert.ok(app.includes('termDetailReq'), 'TB detail uses termDetailReq');
+assert.ok(app.includes('termDetailReq') || hitsDetail.includes('termDetailReq'), 'TB detail uses termDetailReq');
 assert.ok(app.includes('id="hitMenu"') || fs.readFileSync(path.join(root, 'workspace', 'index.html'), 'utf8').includes('id="hitMenu"'), 'TB right-click menu present');
 assert.ok(app.includes('moveTargetCaret'), 'arrow keys navigate target lines');
 assert.ok(settingsActions.includes('tbShowLanguages'), 'TB detail display settings present');
@@ -312,7 +313,7 @@ assert.ok(termHighlight.includes('termsForSide')
   && editorInput.includes('scheduleTermHighlights({ targetOnly: true, root: el, side: "tgt" })')
   && punctuationView.includes('compositionend'),
   'TB terms are side-specific and target typing updates only the edited root');
-assert.ok(app.includes('tmDiffHtml'), 'TM detail shows source diff');
+assert.ok(hitsDetail.includes('tmDiffHtml'), 'TM detail shows source diff');
 assert.ok(hitMenu.includes('termDeleteReq'), 'term delete API is wired');
 assert.ok(app.includes('appConfirm'), 'destructive actions use in-app confirmation');
 assert.ok(app.includes('hitsManager') && app.includes('hitsManager.isCurrent(request)')
@@ -458,7 +459,7 @@ assert.ok(app.includes('visual.line < visual.total - 1'),
 assert.ok(app.includes('function ensureSegmentVisible') && app.includes('segListUserScrollAt')
   && app.includes('revealSegmentInList') && punctuationView.includes('rect.height * 0.52'),
   'selection/jump keeps the active row visible and space markers center in the text line');
-assert.ok(hitsView.includes('hit-tb') && app.includes('detail-tb'),
+assert.ok(hitsView.includes('hit-tb') && hitsDetail.includes('detail-tb'),
   'TB hits show their termbase name in the list and detail');
 assert.ok(termEditor.includes('首次使用 Ctrl+Q') && termEditor.includes('if (!memory || !memory.guid)')
   && termEditor.includes('term-pick-tb'),
@@ -631,9 +632,9 @@ assert.ok(punctuationView.includes('function sameHighlightRanges') && punctuatio
 assert.ok(f9Insert.includes('data-f9-insert') && f9Insert.includes('range.insertNode(wrapper)')
   && f9Insert.includes('caret.setStartAfter(inserted)'),
   'F9 inserts inside the target line and places the caret after the pill');
-assert.ok(app.includes('function hitDetailTokensMatch')
-  && app.includes('hitDetailFallback(hit, "src")')
-  && app.includes('filter((token) => token && token.t === "text")'),
+assert.ok(hitsDetail.includes('function hitDetailTokensMatch')
+  && hitsDetail.includes('hitDetailFallback(hit, "src")')
+  && hitsDetail.includes('filter((token) => token && token.t === "text")'),
   'TM detail validates text tokens and keeps tag/newline rendering');
 assert.ok(punctuationCore.includes('function isSpaceChar') && punctuationCore.includes('function punctReplacement')
   && punctuationCore.includes('function punctKind') && punctuationCore.includes('cp >= 0xff01 && cp <= 0xff5e')
@@ -645,8 +646,8 @@ assert.ok(punctuationView.includes('requestAnimationFrame(deps.syncTargetEditorL
 assert.ok(hitsCore.includes('function hitIdentity') && app.includes('restoreSelectedHit(preserveSelectedKey)')
   && hitsView.includes('function updateRows') && hitsView.includes('lastSignature'),
   'TM hits preserve selection and reconcile rows without full repaint');
-assert.ok(app.includes('TM target symbols may omit')
-  && app.includes('!usedSource.has(candidate)'),
+assert.ok(hitsDetail.includes('TM target symbols may omit')
+  && hitsDetail.includes('!usedSource.has(candidate)'),
   'TM insert maps tag-stripped target symbols back to source tags');
 assert.ok(editorInsert.includes('Programmatic/clipboard insertion must not depend')
   && editorInsert.includes('without any visual layer until the next render')
@@ -659,9 +660,9 @@ assert.ok(punctuationView.includes('activeSeg._detailLoading'),
   'provisional segment render does not paint a second highlight pass');
 assert.ok(app.includes('beforeinput'),
   'route B preserves line blocks and supports one-step delete undo');
-assert.ok(app.includes('h.detail && typeof h.detail === "object"')
-  && app.includes('sourceLang: projectInfo.sourceLang')
-  && app.includes('h.detail'),
+assert.ok(hitsDetail.includes('h.detail && typeof h.detail === "object"')
+  && hitsDetail.includes('sourceLang: getProjectInfo().sourceLang')
+  && hitsDetail.includes('h.detail'),
   'TB detail reuses hit metadata before requesting the old endpoint');
 assert.ok(concordanceView.includes('concordanceHighlightHtml') && concordanceView.includes('ci-hit') && concordanceView.includes('cd-meta-grid')
   && concordanceView.includes('cd-file') && !concordanceView.includes('匹配 <b>'), 'concordance prioritizes editor/time/project/TM file over match rate');
@@ -847,8 +848,8 @@ assert.ok(html.includes('id="uiFontSize"') && app.includes('ui_font_size')
 assert.ok(segmentDetail.includes('preview-context table is a separate document API')
   && virtualBlock.includes('first boot can finish the virtual-block load'),
   'the first segment loads preview context even when readSegment is unavailable');
-assert.ok(app.includes('HIT_DETAIL_EXPANDED_KEY') && app.includes('localStorage.getItem(HIT_DETAIL_EXPANDED_KEY)')
-  && app.includes('localStorage.setItem(HIT_DETAIL_EXPANDED_KEY'),
+assert.ok(hitsDetail.includes('HIT_DETAIL_EXPANDED_KEY') && hitsDetail.includes('localStorage.getItem(HIT_DETAIL_EXPANDED_KEY)')
+  && hitsDetail.includes('localStorage.setItem(HIT_DETAIL_EXPANDED_KEY'),
   'TM/TB detail expanded state is remembered across sessions');
 assert.ok(app.includes('target.closest(".source-text, .target-text, #editorActions")')
   && !app.includes('if (!selection || selection.isCollapsed) clearPaneSelections();'),
@@ -857,9 +858,9 @@ assert.ok(hitsView.includes('hit-tb-inline') && hitsView.includes('hit-tag-inlin
   && hitsView.includes('hit-line') && !app.includes('${tbLine}${hitTagBadge(h)}')
   && css.includes('.hit {') && css.includes('padding: 5px 6px;'),
   'hit list uses compact two-line rows and omits newline badges');
-assert.ok(app.includes('function detailBodyHtml') && app.includes('function hitSourcePreview')
-  && app.includes('hitSourcePreview(h)') && app.includes('function hitTokenPreview')
-  && app.includes('detailBodyHtml(fallback')
+assert.ok(hitsDetail.includes('function detailBodyHtml') && hitsDetail.includes('function hitSourcePreview')
+  && hitsDetail.includes('hitSourcePreview(h)') && hitsDetail.includes('function hitTokenPreview')
+  && hitsDetail.includes('detailBodyHtml(fallback')
   && css.includes('white-space: normal;') && css.includes('overflow-wrap: anywhere;'),
   'TM detail wraps all content instead of clipping or horizontal-only scrolling');
 assert.ok(!html.includes('editorLimitSummary') && !css.includes('.editor-limit-summary'),
@@ -890,7 +891,7 @@ assert.ok(!html.includes('id="filterBtn"') && !html.includes('id="filterBar" hid
   && html.includes('id="jumpBtn"') && !html.includes('M5 12h13M13 6l6 6-6 6')
   && css.includes('background: transparent; padding: 0;'),
   'filter bar stays open without a toggle button; jump trigger has no arrow and the action group has no white frame');
-assert.ok(app.includes('hitDetailExpanded') && app.includes('hitDetailToggle')
+assert.ok(hitsDetail.includes('hitDetailExpanded') && hitsDetail.includes('hitDetailToggle')
   && css.includes('.hit-detail.expanded') && css.includes('flex: 0 0 44%; min-height: 260px; max-height: none')
   && css.includes('font-size: 13px') && css.includes('padding: 7px 5px 14px'),
   'TM/TB detail expands to a fixed readable share without touching the glass edge');
@@ -935,7 +936,7 @@ assert.ok(!html.includes('infoSpeaker') && !html.includes('infoContext')
   'segment info no longer renders role/context/comments/lock rows');
 assert.ok(sidecar.includes('"modifiedBy"') && sidecar.includes('"modifiedTime"')
   && sidecar.includes('"creator"') && sidecar.includes('"created"')
-  && app.includes('detailHistoryHtml') && app.includes('detail-created')
+  && hitsDetail.includes('detailHistoryHtml') && hitsDetail.includes('detail-created')
   && app.includes('invalidate || force || !background')
   && !editorInput.includes('scheduleHitsRefresh')
   && app.includes('scheduleHitsRefresh(seg, "switch", 150)'),
@@ -1101,7 +1102,7 @@ assert.ok(html.includes('id="settingsVersion"') && pageMeta.includes('#settingsV
   'settings check-update row shows the current version');
 assert.ok(sidecar.includes('"tgtTokens"') && sidecar.includes('"tagDefs"'),
   'TM token/tag definitions survive sidecar normalization');
-assert.ok(app.includes('hitTagBadge') && app.includes('mapHitTokensToSource')
+assert.ok(hitsDetail.includes('hitTagBadge') && app.includes('mapHitTokensToSource')
   && app.includes('insertTokensAtTarget'),
   'TM tags are visible and mapped to the current source before insertion');
 assert.ok(css.includes('.hit-tag-badge') && css.includes('.tm-tag-preview'),
