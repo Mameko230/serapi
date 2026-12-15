@@ -43,10 +43,14 @@
         newlineCursor += 1;
         const template = source || extraTemplate;
         if (!template) {
-          return {
-            t: "tag", name: "mq:ch", display: "br",
-            nativeError: "原文没有可复用的换行 Tag，已拒绝写回",
-          };
+          // E286（写回被拒事故）：引擎 listRows 把原文 mq:ch 折叠成裸
+          // {t:"newline"} run，这里在源 token 里看不到任何换行模板，与
+          // “原文真的没有换行 Tag”无法区分。一律拒绝会让所有含 mq:ch
+          // 的段永远写不回。按既有共识放行：裸换行保持传输级形态，桥接
+          // 按原文 symbol 有序恢复（兜底合成）；规则换行 Tag 无源 occurrence
+          // 时保留自身身份由桥接按外来 Tag 写回。Enter 产生真实换行 Tag
+          // 见 MUST_DO（用户操作即生成，不为对齐行生成）。
+          return token;
         }
         const nativeRef = Object.assign({}, template.nativeRef,
           source ? {} : { copyOfSource: true });

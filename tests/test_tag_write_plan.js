@@ -42,9 +42,38 @@ assert.strictEqual(plannedTags[2].nativeRef.copyOfSource, true);
 assert.strictEqual(T.verifySymbols(planned, [br, ch, br]).ok, true,
   'ordered mixed newlines and the explicit excess copy survive strict readback');
 
-// Without a native template, Enter cannot manufacture a memoQ Tag.
+// E286（写回被拒事故）回归：引擎 listRows 把原文 mq:ch 折叠成裸
+// {t:'newline'} run，源 token 里不存在任何换行模板——这与“原文真的没有
+// 换行 Tag”在写计划里不可区分。换行不得因此被拒绝：裸换行保持传输级
+// 形态，由桥接按原文 symbol 有序恢复；校验对新行符号放行（expected 无
+// 换行 Tag 时 actual 的 mq:ch 被滤除）。
 const noTemplate = planner.write([{ t: 'newline' }], [{ t: 'text', v: '源' }]);
-assert(noTemplate[0].nativeError && !noTemplate[0].nativeRef);
+assert.strictEqual(noTemplate[0].t, 'newline');
+assert(!noTemplate[0].nativeError && !noTemplate[0].nativeRef);
+
+// 真实事故形状：折叠源（text + 裸 newline + text）+ 多写了一个换行的
+// 目标。每个换行都透传，桥接可逐序恢复/兜底合成，readback 通过。
+const collapsedSource = [{ t: 'text', v: '第一行' }, { t: 'newline' }, { t: 'text', v: '第二行' }];
+const collapsedPlan = planner.write(
+  [{ t: 'text', v: '1行目' }, { t: 'newline' }, { t: 'text', v: '2行目' },
+    { t: 'newline' }, { t: 'text', v: '3行目' }],
+  collapsedSource,
+);
+assert(collapsedPlan.every((item) => !item.nativeError));
+assert.strictEqual(collapsedPlan.filter((item) => item.t === 'newline').length, 2);
+assert.strictEqual(T.verifySymbols(collapsedPlan, [ch, ch]).ok, true,
+  'transport-level newlines verify against the bridge-recovered mq:ch symbols');
+
+// 规则换行 Tag（如项目规则把 <br> 归为换行）在原文无对应 occurrence 时
+// 保留自身身份写回（外来 Tag 共识），不阻塞整段写回。
+const foreignBr = planner.write(
+  [{ t: 'text', v: 'A' }, token(br)],
+  [{ t: 'text', v: '源' }],
+);
+assert(!foreignBr[1].nativeError);
+assert.strictEqual(foreignBr[1].name, 'mq:rxt');
+assert(foreignBr[1].nativeRef && foreignBr[1].nativeRef.symbol.name === 'mq:rxt',
+  'identity preserved: own symbol survives without a source occurrence');
 
 // Explicit copies never consume the original occurrence, regardless of order.
 const source = [token(rxt)];
