@@ -102,6 +102,22 @@ function setup(options = {}) {
   env.authority.clear('row-a', newOperation);
   assert.strictEqual(env.authority.get('row-a'), null);
 
+  // E285：begin 不缩短既有保护窗（ack 的 5s 曾截断确认的 20s，窗满瞬间
+  // memoQ listRows 里的旧 edited 投影打回已确认行）。
+  env = setup();
+  const longPin = env.authority.begin('row-a', 'confirmed', 20000, 'confirm');
+  const shortPin = env.authority.begin('row-a', 'reviewer2', 5000, 'row-action-ack');
+  assert.strictEqual(env.authority.get('row-a'), longPin,
+    'a shorter ack pin must not replace a longer pending window');
+  env.advance(6000);
+  assert.strictEqual(env.authority.get('row-a'), longPin,
+    'the original confirm window must survive past the ack window');
+  env.advance(15000);
+  assert.strictEqual(env.authority.get('row-a'), null);
+  // 更长的窗正常替换。
+  const longerPin = env.authority.begin('row-a', 'reviewer2', 30000, 'row-action-ack');
+  assert.strictEqual(env.authority.get('row-a'), longerPin);
+
   console.log('STATUS_AUTHORITY_TEST: PASS (G4 pending projection gate)');
 })().catch((error) => {
   console.error(error);

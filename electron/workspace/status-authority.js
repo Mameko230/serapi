@@ -26,11 +26,16 @@
     function begin(key, status, ttlMs, operation) {
       const normalized = String(key || "");
       if (!normalized || !status) return null;
+      const until = now() + Math.max(0, Number(ttlMs) || 0);
+      // E285：不缩短既有保护窗。ack 的 5s 窗曾把确认的 20s 窗截断，窗满瞬间
+      // memoQ listRows 缓存里的旧 edited 投影直接打回已确认行（状态抖动）。
+      const existing = get(normalized);
+      if (existing && existing.until >= until) return existing;
       const state = {
         key: normalized,
         status: String(status),
         operation: String(operation || "unknown"),
-        until: now() + Math.max(0, Number(ttlMs) || 0),
+        until,
       };
       pending.set(normalized, state);
       return state;

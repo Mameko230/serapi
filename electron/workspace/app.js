@@ -6341,7 +6341,7 @@ function getEngineEventsController() {
     settleEngineReadyWaiters,
     getSegments: () => segments,
     getState: () => state,
-    statusAuthority,
+    statusAuthority, statusRank,
     clearDraft,
     renderSegmentList,
     renderEditor,
