@@ -43,7 +43,8 @@ assert "overflow-anchor: none" in css, "#codePane(.code-scroll) 未禁用 scroll
 
 # 同段重渲染（合并/分行/轮询刷新）必须保留滚动位置：innerHTML 整体替换会把
 # scrollTop 重置为 0，不恢复则视图被打回顶部、reveal 又把编辑行钉在视口头上。
-assert "keepScrollTop" in app and "pane.scrollTop = scrollBefore" in app, \
+editor_render = (WS / "editor-render.js").read_text(encoding="utf-8")
+assert "keepScrollTop" in editor_render and "pane.scrollTop = scrollBefore" in editor_render, \
     "renderEditor 未在同段重渲染时恢复 scrollTop"
 
 print("E281_CARET_SCROLL_TEST: PASS")

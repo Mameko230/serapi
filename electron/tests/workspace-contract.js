@@ -11,7 +11,7 @@ const tagProfile = fs.readFileSync(path.join(root, 'workspace', 'tag-profile.js'
 const editorDom = fs.readFileSync(path.join(root, 'workspace', 'editor-dom-core.js'), 'utf8');
 const hitsView = fs.readFileSync(path.join(root, 'workspace', 'hits-view.js'), 'utf8');
 const hitsDetail = fs.readFileSync(path.join(root, 'workspace', 'hits-detail.js'), 'utf8');
-const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection.js'), 'utf8'); const tagRender = fs.readFileSync(path.join(root, 'workspace', 'tag-render.js'), 'utf8'); const segListMod = fs.readFileSync(path.join(root, 'workspace', 'segment-list.js'), 'utf8'); const engineSyncMod = fs.readFileSync(path.join(root, 'workspace', 'engine-sync.js'), 'utf8'); const segSelectMod = fs.readFileSync(path.join(root, 'workspace', 'segment-select.js'), 'utf8'); const tagProfileUiMod = fs.readFileSync(path.join(root, 'workspace', 'tag-profile-ui.js'), 'utf8');
+const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection.js'), 'utf8'); const tagRender = fs.readFileSync(path.join(root, 'workspace', 'tag-render.js'), 'utf8'); const segListMod = fs.readFileSync(path.join(root, 'workspace', 'segment-list.js'), 'utf8'); const engineSyncMod = fs.readFileSync(path.join(root, 'workspace', 'engine-sync.js'), 'utf8'); const segSelectMod = fs.readFileSync(path.join(root, 'workspace', 'segment-select.js'), 'utf8'); const tagProfileUiMod = fs.readFileSync(path.join(root, 'workspace', 'tag-profile-ui.js'), 'utf8'); const editorRenderMod = fs.readFileSync(path.join(root, 'workspace', 'editor-render.js'), 'utf8');
 const hitsCore = fs.readFileSync(path.join(root, 'workspace', 'hits-core.js'), 'utf8');
 const filterView = fs.readFileSync(path.join(root, 'workspace', 'filter-view.js'), 'utf8');
 const qaView = fs.readFileSync(path.join(root, 'workspace', 'qa-view.js'), 'utf8');
@@ -51,7 +51,7 @@ assert.ok(css.includes('.overlay:not([hidden]) > .overlay-card')
 assert.ok(app.includes('function openConcordance('), 'concordance overlay wired');
 assert.ok(app.includes('function restoreDraft('), 'local draft restore wired');
 assert.ok(app.includes('function insertNextTag('), 'F9 tag insert wired');
-assert.ok(app.includes('contenteditable="${locked ? "false" : "true"}"')
+assert.ok(editorRenderMod.includes('contenteditable="${locked ? "false" : "true"}"')
   && app.includes('function targetStateText('),
   'locked segments render read-only while keeping their status visible');
 assert.ok(app.includes('function sanitizeTargetClipboardHtml')
@@ -73,9 +73,9 @@ assert.ok(f9Insert.includes('sourceOccurrences(sourceTokensFromRuns(seg)')
 assert.ok(targetSel.includes('lines[Math.min(Math.max(0, state.currentLine), lines.length - 1)]')
   && targetSel.includes('A prior native delete can remove the line blocks themselves'),
   'F9 recovers the nearest target line (or recreates one) when focus is on a source-only row');
-assert.ok(app.includes('window.SerapiEditorDom.normalizeRoot')
+assert.ok(editorRenderMod.includes('window.SerapiEditorDom.normalizeRoot')
   && editorDom.includes('child.tagName === "BR"')
-  && app.includes('numberStack.innerHTML = lines.map'),
+  && editorRenderMod.includes('numberStack.innerHTML = lines.map'),
   'clearing a target line removes the root <br> and refreshes target numbers');
 assert.ok(css.includes('.b-target-editor .b-target-line .tag-pill { vertical-align: middle; }'),
   'target tag pills center vertically inside the target line');
@@ -156,16 +156,16 @@ assert.ok(main.includes('lastEngineDocumentUrl')
   && main.includes("name === 'concordanceReq' && !engineVisible")
   && main.includes('restoreEngineDocument();'),
   'hiding a QA/Engine route restores the document page before concordance');
-assert.ok(app.includes('const tgtLineCount = Math.max(1, tgtLineRuns.length)')
-  && app.includes('const srcLineCount = Math.max(1, srcLineRuns.length)'),
+assert.ok(editorRenderMod.includes('const tgtLineCount = Math.max(1, tgtLineRuns.length)')
+  && editorRenderMod.includes('const srcLineCount = Math.max(1, srcLineRuns.length)'),
   'editor source/target row counts follow their normalized run projections');
 assert.ok(jumpDialog.includes('setDocumentRowTotal(Math.max(Number(getDocumentRowTotal()) || 0, target))')
   && jumpDialog.includes('deps.enableVirtualRows(target, getSegments().filter'),
   'document switch does not block jump against a stale 100-row total');
 {
   const vm = require('node:vm');
-  const start = app.indexOf('function codeRows(');
-  const end = app.indexOf('document.addEventListener("click"', start);
+  const start = editorRenderMod.indexOf('function codeRows(');
+  const end = editorRenderMod.indexOf('function renderVirtualEditor(', start);
   assert.ok(start >= 0 && end > start, 'codeRows is available for row-count test');
   const scope = {
     state: { currentLine: 0 },
@@ -175,7 +175,7 @@ assert.ok(jumpDialog.includes('setDocumentRowTotal(Math.max(Number(getDocumentRo
     f3PairInfoFromRuns: () => ({ get: () => null }),
     renderRuns: () => '',
   };
-  const codeRows = vm.runInNewContext(app.slice(start, end) + '\ncodeRows', scope);
+  const codeRows = vm.runInNewContext(editorRenderMod.slice(start, end) + '\ncodeRows', scope);
   const out = codeRows({
     key: 'synthetic',
     no: 1,
@@ -243,7 +243,7 @@ assert.ok(app.includes('function initSimilarOverlay'), 'similar drawer wired');
 assert.ok(html.includes('infoPreviewLines')
   && !html.includes('infoSpeaker') && !html.includes('infoContext'),
   'preview metadata remains compact and non-role fields stay removed');
-assert.ok(app.includes('_detailLoading'), 'segment info shows loading instead of stale data');
+assert.ok(editorRenderMod.includes('_detailLoading'), 'segment info shows loading instead of stale data');
 assert.ok(!app.includes('activate-row-fallback'), 'auto selection does not activate Engine row for detail');
 assert.ok(html.includes('id="similarToggle"') && html.includes('id="similarOverlay"'), 'similar drawer markup present');
 assert.ok(html.includes('id="similarDrag"') && html.includes('id="similarResize"')
@@ -515,7 +515,7 @@ assert.ok(html.includes('id="showContextCard"') && html.includes('id="showDictCa
   && app.includes('applyWorkspaceCardVisibility'),
   'context and dictionary cards have persisted visibility toggles (dictionary defaults off)');
 assert.ok(targetCaret.includes('const offset = delta < 0 ? String(target.textContent || "").length : 0')
-  && app.includes('seg._focusAtLastLine'),
+  && editorRenderMod.includes('seg._focusAtLastLine'),
   'ArrowUp across rows lands on the previous row last visual line');
 assert.ok(segSelectMod.includes('scheduleLiveQaLint(chosen, 320)')
   && app.includes('terms: qaTermsFromHits()')
@@ -608,7 +608,7 @@ assert.ok(app.includes('event.key !== "Backspace"'), 'Backspace at a line start 
 assert.ok(app.includes('source-only')
   && (app.includes('code-row:not(.source-only)') || app.includes('b-target-line')),
   'source-only alignment rows never create trailing target newline tags');
-assert.ok(app.includes('requestAnimationFrame(updateSplitHandle)'),
+assert.ok(editorRenderMod.includes('requestAnimationFrame(updateSplitHandle)'),
   'editor splitter follows content/layout changes');
 assert.ok(app.includes('syncTargetEditorLayout();'),
   'splitter drag re-measures the absolute target overlay in the same frame');
@@ -621,7 +621,7 @@ assert.ok(html.includes('id="tmCompare"') && html.includes('id="tmCompareRestore
   'same-document TM hits expose a jump action and a restorable compare pane');
 assert.ok(targetCaret.includes('candidate.classList.contains("source-only")')
   && targetCaret.includes('for (let i = index + delta; i >= 0 && i < rows.length; i += delta)')
-  && app.includes('const lastLine = targetRows.length'),
+  && editorRenderMod.includes('const lastLine = targetRows.length'),
   'arrow navigation skips source-only scaffold rows and focuses editable target bounds');
 assert.ok(targetCaret.includes('function focusTargetLineAtX') && targetCaret.includes('caretViewportX')
   && app.includes('_focusX') && targetCaret.includes('caretOffsetAtViewportPoint'),
@@ -687,7 +687,7 @@ assert.ok(engineSyncMod.includes('A later listRows may report the document total
   'late document totals install the full virtual scaffold before signature short-circuit');
 assert.ok(app.includes('function ensureVirtualScaffold') && app.includes('ensureVirtualScaffold();'),
   'a smaller snapshot cannot replace an existing full virtual scaffold');
-assert.ok(app.includes('function renderVirtualEditor') && app.includes('段加载中'), 'unloaded rows render a skeleton editor');
+assert.ok(app.includes('function renderVirtualEditor') && editorRenderMod.includes('段加载中'), 'unloaded rows render a skeleton editor');
 assert.ok(engineSyncMod.includes('Scrolling only loads data around the viewport') && !engineSyncMod.includes('virtualSelectionLockNo'), 'scrolling never changes the focus row');
 assert.ok(virtualBlock.includes('focusWasVirtual') && virtualBlock.includes('Do not re-render a normal editor'), 'background block loads do not steal the editor caret');
 assert.ok(app.includes('virtualBlockPromises') && tagRender.includes('pointerover'), 'in-flight block sharing and pointer prefetch are wired');
@@ -755,7 +755,7 @@ assert.ok(app.includes('function applyWindowBackgroundConfig'), 'background tuni
 assert.ok(uiConfigJs.includes('LEGACY_OUTER_THEMES') && uiConfigJs.includes('TAG_PALETTES'), 'old theme values migrate to paired themes');
 assert.ok(css.includes('body.theme-graphite') && css.includes('.editor-theme-graphite'), 'paired dark outer/editor tokens exist');
 assert.ok(css.includes('::highlight(serapi-term-src)') && !css.includes('text-decoration: underline 1px'), 'TB highlights use background only');
-assert.ok(app.includes('source ranges are not left pointing at replaced DOM nodes')
+assert.ok(editorRenderMod.includes('source ranges are not left pointing at replaced DOM nodes')
   && css.includes('rgba(31, 111, 92, .23)') && css.includes('rgba(31, 111, 92, .27)')
   && css.includes('::selection') && css.includes('rgba(37, 99, 235, .28)'),
   'source/target term washes are reapplied after render and stay stronger than the selection layer');
@@ -874,9 +874,9 @@ assert.ok((app + overlayBindings).includes('viewBox="0 0 24 24" aria-hidden="tru
 assert.ok(!html.includes('PyQt6') && !html.includes('Workspace prototype')
   && !html.includes('Web workspace · Electron') && !html.includes('设置写入本地 app.json'),
   'user-facing workspace copy has no developer/PyQt/runtime strings');
-assert.ok(app.includes('b-target-line') && app.includes('target-gap')
-  && app.includes('const srcLineCount = Math.max(1, srcLineRuns.length)')
-  && app.includes('for (let i = 0; i < srcLineCount; i++)')
+assert.ok(app.includes('b-target-line') && editorRenderMod.includes('target-gap')
+  && editorRenderMod.includes('const srcLineCount = Math.max(1, srcLineRuns.length)')
+  && editorRenderMod.includes('for (let i = 0; i < srcLineCount; i++)')
   && css.includes('b-target-line-numbers')
   && css.includes('.b-source-stack .target-line-no { visibility: hidden; }'),
   'source rows stay source-owned while target rows own independent numbers');
@@ -980,9 +980,9 @@ assert.ok((app + targetCaret).includes('el.focus({ preventScroll: true })')
   && (app + targetCaret).includes('const nodes = caretTextNodes(target)')
   && targetSel.includes('only touch the DOM when the active row actually changes'),
   'arrow navigation keeps focus and avoids same-row class repaints');
-assert.ok(app.includes('const preserveCaret =')
-  && app.includes('if (preserveCaret)')
-  && app.includes('focused && !seg._detailLoading'),
+assert.ok(editorRenderMod.includes('const preserveCaret =')
+  && editorRenderMod.includes('if (preserveCaret)')
+  && editorRenderMod.includes('focused && !seg._detailLoading'),
   'cross-segment arrow keeps a pending caret and restores it across detail re-renders');
 assert.ok(segSelectMod.includes('if (getFilterIsActive() || source === "auto-advance") renderSegmentList();')
   && segListMod.includes('Keep the scroll local to #segList'),
@@ -1010,7 +1010,7 @@ assert.ok(app.includes('bare root <div>') && app.includes('Number(row.dataset.li
   'empty-line Backspace preserves target line typography and F9 writes reuse canonical source symbols');
 assert.ok(app.includes('function repairTargetTagIdentities')
   && app.includes('repairTargetTagIdentities(seg)')
-  && app.includes('SerapiTagCore.bindSourceTags('),
+  && editorRenderMod.includes('SerapiTagCore.bindSourceTags('),
   'target tag display repair uses the same unique source occurrence binding');
 assert.ok(tagRender.includes('data-tag-id=') && app.includes('domTagToken(')
   && !app.includes('data-token="${esc(token)}"'),
