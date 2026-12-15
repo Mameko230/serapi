@@ -24,7 +24,7 @@
 | 已合并 | 重构 | app.js 拆分第六批d：筛选胶水（filterRun 控制器壳/filterView 包装/筛选事件监听）→ filter-glue.js（纯移动，B 类） | #176 | Kimi | 离线门禁全过（check_arch / 144/144 / electron 11 套） |
 | 已合并 | 重构 | app.js 拆分第六批e-1：面板/对话框/caret/target-edit 胶水 → workspace-panels.js（纯移动，B 类） | #177 | Kimi | 离线门禁全过（check_arch / 144/144 / electron 11 套） |
 | 已合并 | 重构 | app.js 拆分第六批e-2：启动胶水（bootWorkspace/boot/initHome/maybeRestoreSession 等）→ boot-glue.js（纯移动，B 类） | #178 | Kimi | 离线门禁全过（check_arch / 144/144 / electron 11 套）；CI ✅；待真机冒烟 |
-| 待评审 | 修复 | E293：Tag pill 徽章文本污染编辑器文本提取（切走误报草稿 / 写回基线永不收敛 / 状态抖动回已编辑）——reconcile、写回 changed 检测、草稿落盘、E283 分歧比较统一改用 pill-aware 干净文本；旧污染按 runs 推导文本自愈 | TBD | Kimi | 离线门禁全过（check_arch / 144/144 / electron 11 套）；dev CDP 实测污染行自愈、干净行切走无误报；待真机复测状态流 |
+| 已合并 | 修复 | E293：Tag pill 徽章文本污染编辑器文本提取（切走误报草稿 / 写回基线永不收敛 / 状态抖动回已编辑）——reconcile、写回 changed 检测、草稿落盘、E283 分歧比较统一改用 pill-aware 干净文本；旧污染按 runs 推导文本自愈 | #179 | Kimi | 离线门禁全过（check_arch / 144/144 / electron 11 套）；CI ✅；dev CDP 实测污染行自愈、干净行切走无误报；待真机复测状态流 |
 | — | — | （2.3.5 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.3.5.md，含 #157–#166 / E287–E292） | — | — | — |
 
 ## 详细记录
