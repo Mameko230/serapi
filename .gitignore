@@ -39,3 +39,6 @@ design/promo/raw/
 .agents/
 .preview-layouts/
 /bridge/bundle.js
+
+# 会话工件（CDP 探针/草稿/截图），不入库
+working files/
