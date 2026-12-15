@@ -87,6 +87,40 @@ const boundCustomNewline = {
 };
 assert.strictEqual(String(api.sourceTagFor(boundCustomNewline, [customNewline], {}).output), '11',
   'project newline Tags consume the same bound identity path as ordinary Tags');
+
+// E287（业务文档 705 段事故）回归：弱编号同名同号的 br 与 mq:ch 在原文
+// 序列中交替占位。Enter 产生的 copyOfSource 副本提示坐标错位（指向
+// mq:ch）且全扫描命中多个相同源时，不得再以「无法唯一对应」拒绝——
+// 任一内容一致的匹配写回等价（2026-12-14 共识：重复 occurrence 合法）。
+const weakBr = {
+  type: 2, name: 'mq:rxt', inlineTagType: 2,
+  display: { isSpecial: true, text: '<br>' },
+  attributes: [{ type: 1, name: 'displaytext', value: '<br>' }, { type: 1, name: 'val', value: '<br>' }],
+};
+const alternating = [];
+for (let i = 0; i < 6; i += 1) {
+  alternating.push(JSON.parse(JSON.stringify(weakBr)));
+  alternating.push({ type: 2, name: 'mq:ch', inlineTagType: 2,
+    display: { text: 'br' }, attributes: [{ type: 1, name: 'val', value: '\r\n' }] });
+}
+const weakUsed = {};
+for (let i = 0; i < 6; i += 1) {
+  const token = { t: 'tag', name: 'mq:rxt', display: '<br>',
+    nativeRef: { sourceIndex: i, symbol: weakBr } };
+  const got = api.sourceTagFor(token, alternating, weakUsed);
+  assert(got && String(got.name) === 'mq:rxt', 'weak-numbered br #' + i + ' resolves');
+}
+for (let i = 0; i < 3; i += 1) {
+  const copy = { t: 'tag', name: 'mq:rxt', display: '<br>',
+    nativeRef: { sourceIndex: 5, symbol: weakBr, copyOfSource: true } };
+  const got = api.sourceTagFor(copy, alternating, weakUsed);
+  assert(got && String(got.name) === 'mq:rxt',
+    'explicit copy #' + i + ' never blocks on identical weak sources (all consumed)');
+}
+const staleRef = { t: 'tag', name: 'mq:rxt', display: '<br>',
+  nativeRef: { sourceIndex: 99, symbol: weakBr } };
+assert(api.sourceTagFor(staleRef, alternating, {}) !== null,
+  'stale ref with only identical weak matches falls back to kind-equivalent resolution');
 console.log('TAG_IDENTITY_TEST: PASS');
 
 // 2026-12-14 consensus (memoQ semantics): a target Tag whose kind the source
