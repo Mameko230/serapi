@@ -4230,18 +4230,8 @@ function resetHeaderPlaceholder() {
   refreshPageMeta();
 }
 
-let statusSyncTimer = null;
-let statusSyncInFlight = false;
-let statusRefreshSeq = 0;
-
-function scheduleStatusSync(delay) {
-  clearTimeout(statusSyncTimer);
-  statusSyncTimer = setTimeout(syncRowStatuses, delay || 1800);
-}
-
-function segmentRowId(seg) {
-  return window.SerapiRowCore.rowId(seg);
-}
+function scheduleStatusSync(delay) { return segSelect.scheduleStatusSync(delay); }
+function segmentRowId(seg) { return segSelect.segmentRowId(seg); }
 
 // Read-only source probe for the confirm/status cache mismatch. It never
 // writes to memoQ; the optional forced row-cache refresh is a read that can
@@ -4354,73 +4344,15 @@ async function legacySyncRowStatuses(host) {
   }
 }
 
-const statusSyncContext = {
-  get filterIsActive() { return filterIsActive; },
-  get workspaceSource() { return workspaceSource; },
-  get segments() { return segments; },
-  get state() { return state; },
-  get statusVerifyTimers() { return statusVerifyTimers; },
-  get statusVerifyInFlight() { return statusVerifyInFlight; },
-  get statusDowngradeAllowed() { return statusDowngradeAllowed; },
-  get freshStatusAvailable() { return freshStatusAvailable; }, set freshStatusAvailable(v) { freshStatusAvailable = v; },
-  get statusRefreshSeq() { return statusRefreshSeq; }, set statusRefreshSeq(v) { statusRefreshSeq = v; },
-  get statusSyncTimer() { return statusSyncTimer; }, set statusSyncTimer(v) { statusSyncTimer = v; },
-  get statusSyncInFlight() { return statusSyncInFlight; }, set statusSyncInFlight(v) { statusSyncInFlight = v; },
-  get segLoadMoreInFlight() { return segList.getLoadMoreInFlight(); },
-  get jumpBusy() { return jumpBusy; },
-};
-
-let statusSyncController = null;
-
-function getStatusSyncController() {
-  if (statusSyncController) return statusSyncController;
-  const factory = window.SerapiStatusSync;
-  if (!factory || typeof factory.create !== "function") return null;
-  statusSyncController = factory.create({
-    window,
-    ctx: statusSyncContext,
-    statusAuthority,
-    PERF_ON,
-    perfAdd,
-    segmentRowId,
-    statusRank,
-    noteFilterStatusChange,
-    renderSegmentList,
-    targetStateText,
-    statusLabel,
-    canUseFreshStatuses,
-    legacySyncRowStatuses,
-    scheduleStatusSync,
-    $,
-  });
-  return statusSyncController;
-}
-
-function scheduleStatusVerification(seg) { const c = getStatusSyncController(); if (c) c.scheduleStatusVerification(seg); }
-function scheduleStatusForRowIds(rowIds) { const c = getStatusSyncController(); if (c) c.scheduleStatusForRowIds(rowIds); }
-function refreshVisibleStatuses() { const c = getStatusSyncController(); return c ? c.refreshVisibleStatuses() : Promise.resolve(false); }
-function syncRowStatuses() { const c = getStatusSyncController(); return c ? c.syncRowStatuses() : Promise.resolve(false); }
-function scheduleLoadedStatusRefresh(delay) { const c = getStatusSyncController(); if (c) c.scheduleLoadedStatusRefresh(delay); }
+function scheduleStatusVerification(seg) { return segSelect.scheduleStatusVerification(seg); }
+function scheduleStatusForRowIds(rowIds) { return segSelect.scheduleStatusForRowIds(rowIds); }
+function refreshVisibleStatuses() { return segSelect.refreshVisibleStatuses(); }
+function syncRowStatuses() { return segSelect.syncRowStatuses(); }
+function scheduleLoadedStatusRefresh(delay) { return segSelect.scheduleLoadedStatusRefresh(delay); }
 
 function host() { return window.serapiHost; }
 
-let detailSyncTimer = null;
-let detailSyncInFlight = false;
-
-function scheduleDetailSync(delay) {
-  clearTimeout(detailSyncTimer);
-  detailSyncTimer = setTimeout(async () => {
-    if (detailSyncInFlight || workspaceSource !== "engine-listRows") return;
-    const seg = segments[state.current];
-    if (!seg) return;
-    detailSyncInFlight = true;
-    try {
-      seg._detailLoaded = false;
-      await loadSegmentDetail(state.current);
-    } catch (_) {}
-    detailSyncInFlight = false;
-  }, delay || 700);
-}
+function scheduleDetailSync(delay) { return segSelect.scheduleDetailSync(delay); }
 
 let engineEventsController = null;
 
@@ -4529,63 +4461,7 @@ async function loadSegmentDetail(index) {
   return undefined;
 }
 
-function selectSegment(no, source) {
-  const idx = segments.findIndex((s) => Number(s.no) === Number(no)); if (idx < 0) return;
-    if (jumpLockTarget && Number(no) !== jumpLockTarget) { jumpLockTarget = 0; jumpLockUntil = 0; } clearPaneSelections();
-  const previous = segments[state.current];
-  editorInput.reconcile(previous); // E290：切走前收编 DOM 未同步文本（IME preedit 等）——preedit 只在 DOM 时所有保护门不可见，切走即丢
-  if (previous && previous._dirty) saveDraftNow(previous);
-  state.current = idx; rowSwitch.begin(segments[idx]);
-  qaFocus = null;
-  clearQaFocusHighlight();
-  clearTimeout(hitsAutoRefreshTimer);
-  hits = [];
-  hitsLoading = true;
-  // A previously invalidated/abandoned request can leave its key behind. If
-  // the next selection has the same cache key, loadHitsForSegment would return
-  // early and the pane would stay on the loading skeleton forever.
-  hitsLoadingKey = "";
-  state.selectedHit = 0;
-  state.selectedHitKey = "";
-  resetHitsRenderSignature();
-  const chosen = segments[idx];
-  if (chosen) {
-    if (source === "auto-advance") chosen._focusOnRender = true;
-    if (source === "auto-advance") { const recover = () => requestAnimationFrame(() => { const live = segments[state.current]; if (live && Number(live.no) === Number(no) && !live._userEdited && document.activeElement === document.body) focusTargetLine(0, true); }); document.addEventListener("focusout", recover); setTimeout(() => document.removeEventListener("focusout", recover), 5000); }
-    if (!chosen._detailLoaded) {
-      chosen._detailLoading = true;
-      chosen._detailUnavailable = false;
-    }
-  }
-  // Start rowId-scoped TM/TB immediately; do not wait for readSegment/normalize
-  // detail. The hit endpoint is independent of the active editor row.
-  if (chosen) {
-    chosen._hitsStartedOnSelect = true;
-    loadHitsForSegment(chosen, idx).catch(() => {});
-  }
-  // segment info and ambient highlights are idle work so they cannot delay the
-  renderEditor(chosen);
-  qaIssues = [];
-  renderQA();
-  if (chosen) scheduleLiveQaLint(chosen, 320);
-  scheduleAmbientWork(chosen, idx, 0);
-  // staying highlighted for 60ms and then visibly swapping/jittering.
-  if (filterIsActive || source === "auto-advance") renderSegmentList();
-  else scheduleSegmentListRender(60);
-  $("#statusNote").textContent = `第 ${segments[idx].no} 段 · ${statusLabel(segments[idx].status)}`;
-  scrollSegmentListTo(no, "nearest");
-  updateSegReturn();
-  // Delayed window/height measurements can move the active row outside the
-  // viewport after the initial scroll. Re-assert only for an explicit
-  // selection, never while the user is freely scrolling.
-  if (source !== "auto-advance") { setTimeout(() => ensureSegmentVisible(no), 120); setTimeout(() => ensureSegmentVisible(no), 320); }
-  loadSegmentDetail(idx);
-  // Detail may already be cached; the preview table still needs its own
-  // document-scoped request on every explicit selection.
-  loadContextForSegment(chosen, idx);
-  similarDetailOpen = false;
-  scheduleSimilarRefresh(100);
-}
+function selectSegment(no, source) { return segSelect.selectSegment(no, source); }
 
 /* ---- 全文过滤：状态分类 + 原文/译文条件 ----
  *
@@ -5153,6 +5029,81 @@ const engineSync = window.SerapiEngineSync.create({
   getWorkspaceEpoch: () => workspaceEpoch,
   getWorkspaceSource: () => workspaceSource,
 });
+const segSelect = window.SerapiSegmentSelect.create({
+  window,
+  document,
+  $,
+  state,
+  PERF_ON,
+  perfAdd,
+  statusAuthority,
+  statusVerifyTimers,
+  statusVerifyInFlight,
+  statusDowngradeAllowed,
+  statusRank,
+  noteFilterStatusChange,
+  renderSegmentList,
+  targetStateText,
+  statusLabel,
+  canUseFreshStatuses,
+  legacySyncRowStatuses,
+  editorInput,
+  saveDraftNow,
+  rowSwitch,
+  clearQaFocusHighlight,
+  resetHitsRenderSignature,
+  focusTargetLine,
+  loadHitsForSegment,
+  renderEditor,
+  renderQA,
+  scheduleLiveQaLint,
+  scheduleAmbientWork,
+  scheduleSegmentListRender,
+  scrollSegmentListTo,
+  updateSegReturn,
+  ensureSegmentVisible,
+  loadSegmentDetail,
+  loadContextForSegment,
+  scheduleSimilarRefresh,
+  clearPaneSelections,
+  getSegments: () => segments,
+  getSegLoadMoreInFlight: () => segList.getLoadMoreInFlight(),
+  getDetailSyncInFlight: () => detailSyncInFlight,
+  setDetailSyncInFlight: (v) => { detailSyncInFlight = v; },
+  getDetailSyncTimer: () => detailSyncTimer,
+  setDetailSyncTimer: (v) => { detailSyncTimer = v; },
+  getFilterIsActive: () => filterIsActive,
+  getFreshStatusAvailable: () => freshStatusAvailable,
+  setFreshStatusAvailable: (v) => { freshStatusAvailable = v; },
+  getHits: () => hits,
+  setHits: (v) => { hits = v; },
+  getHitsAutoRefreshTimer: () => hitsAutoRefreshTimer,
+  setHitsAutoRefreshTimer: (v) => { hitsAutoRefreshTimer = v; },
+  getHitsLoading: () => hitsLoading,
+  setHitsLoading: (v) => { hitsLoading = v; },
+  getHitsLoadingKey: () => hitsLoadingKey,
+  setHitsLoadingKey: (v) => { hitsLoadingKey = v; },
+  getJumpBusy: () => jumpBusy,
+  getJumpLockTarget: () => jumpLockTarget,
+  setJumpLockTarget: (v) => { jumpLockTarget = v; },
+  getJumpLockUntil: () => jumpLockUntil,
+  setJumpLockUntil: (v) => { jumpLockUntil = v; },
+  getQaFocus: () => qaFocus,
+  setQaFocus: (v) => { qaFocus = v; },
+  getQaIssues: () => qaIssues,
+  setQaIssues: (v) => { qaIssues = v; },
+  getSimilarDetailOpen: () => similarDetailOpen,
+  setSimilarDetailOpen: (v) => { similarDetailOpen = v; },
+  getStatusRefreshSeq: () => statusRefreshSeq,
+  setStatusRefreshSeq: (v) => { statusRefreshSeq = v; },
+  getStatusSyncInFlight: () => statusSyncInFlight,
+  setStatusSyncInFlight: (v) => { statusSyncInFlight = v; },
+  getStatusSyncTimer: () => statusSyncTimer,
+  setStatusSyncTimer: (v) => { statusSyncTimer = v; },
+  getWorkspaceSource: () => workspaceSource,
+});
+
+let statusSyncTimer = null;
 
 
 $("#segList").addEventListener("keydown", (e) => {

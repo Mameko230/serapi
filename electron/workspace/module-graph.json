@@ -30,6 +30,7 @@
         "tag-render.js",
         "segment-list.js",
         "engine-sync.js",
+        "segment-select.js",
         "filter-view.js",
         "qa-view.js",
         "qa-focus.js",
@@ -122,6 +123,7 @@
       "tag-render.js",
         "segment-list.js",
         "engine-sync.js",
+        "segment-select.js",
       "filter-view.js",
       "qa-view.js",
       "qa-focus.js",
@@ -189,6 +191,7 @@
     "tag-render.js": [],
     "segment-list.js": [],
     "engine-sync.js": [],
+    "segment-select.js": [],
     "filter-view.js": [
       "store-core.js"
     ],
