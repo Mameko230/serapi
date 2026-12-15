@@ -1734,10 +1734,37 @@ function updateSegReturn() {
   const seg = segments[state.current];
   if (!seg) { btn.hidden = true; return; }
   const row = list.querySelector(`.seg[data-no="${seg.no}"]`);
-  if (!row) { btn.hidden = false; return; }
+  if (!row) {
+    // 当前段行未挂载（虚拟列表只渲染可视窗口）：用列表里实际挂载的
+    // 首末行段号判断相对方向。segWindowState.rows 是全量布局数组，不能
+    // 当可视窗口用，否则兜底分支恒偏向 ↓。
+    const mounted = list.querySelectorAll(".seg");
+    if (mounted.length) {
+      const firstNo = Number(mounted[0].dataset.no) || 0;
+      const lastNo = Number(mounted[mounted.length - 1].dataset.no) || 0;
+      const no = Number(seg.no) || 0;
+      if (no < firstNo) setSegReturnDirection(true);
+      else if (no > lastNo) setSegReturnDirection(false);
+      // no 落在 [firstNo, lastNo] 之间但行未挂载：保守不翻转方向。
+    }
+    btn.hidden = false;
+    return;
+  }
   const box = list.getBoundingClientRect();
   const rect = row.getBoundingClientRect();
-  btn.hidden = rect.bottom > box.top + 4 && rect.top < box.bottom - 4;
+  const visible = rect.bottom > box.top + 4 && rect.top < box.bottom - 4;
+  btn.hidden = visible;
+  if (!visible) setSegReturnDirection(rect.bottom <= box.top + 4);
+}
+
+// E282 前导小修：「回到当前段」按钮的箭头原来恒为 ↑。目标在当前视口上方时
+// 点击向上滚、下方时向下滚，箭头应随相对方向切换，否则往哪边滚都显示 ↑
+// 具有误导性。
+function setSegReturnDirection(targetAbove) {
+  const btn = document.querySelector("#segReturn");
+  if (!btn) return;
+  const label = targetAbove ? "↑ 回到当前段" : "↓ 回到当前段";
+  if (btn.textContent !== label) btn.textContent = label;
 }
 
 function revealSegmentInList(no, block) {
