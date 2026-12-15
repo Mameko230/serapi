@@ -34,6 +34,7 @@
         "tag-profile-ui.js",
         "editor-render.js",
         "write-back.js",
+        "filter-glue.js",
         "filter-view.js",
         "qa-view.js",
         "qa-focus.js",
@@ -130,6 +131,7 @@
         "tag-profile-ui.js",
         "editor-render.js",
         "write-back.js",
+        "filter-glue.js",
       "filter-view.js",
       "qa-view.js",
       "qa-focus.js",
@@ -201,6 +203,7 @@
     "tag-profile-ui.js": [],
     "editor-render.js": [],
     "write-back.js": [],
+    "filter-glue.js": [],
     "filter-view.js": [
       "store-core.js"
     ],
