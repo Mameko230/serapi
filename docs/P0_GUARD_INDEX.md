@@ -113,3 +113,11 @@
 - 修复：刷新路径替换前按 key 捕获本地编辑态（`local-edit-state` 模块，`capture`），尽力落盘草稿（崩溃安全，基线未知时仍拒存不造假）；`applySnapshot` 后恢复到新段对象（`restore`，按 key 匹配，缺失行静默跳过）。非虚拟文档的窗口滑动路径（`applySegmentWindow`/`loadMoreSegments`）同类风险已登记 BUGS.md，下轮处理。
 - 不变式：整快照替换永远不得使未保存编辑行的可见文本回退；与 E280 基线拒存语义兼容（恢复后 `_serverTgt` 一并带回，后续草稿可正常落盘）。
 - 离线守卫：`tests/test_local_edit_state.js`（行为）、`tests/test_e288_apply_snapshot_local_edits.py`（接线）；修复前页面内模拟复现丢字、修复后同一模拟文本保留；dev 真机复测待用户执行。
+
+## E290 切走前收编 DOM 未同步文本（IME preedit，2026-12-15，待真机）
+
+- 现象：在已确认基线上新打五六个字（IME 转换中）立刻切走，一个字都没留下——切回只剩基线，`dirty=false`、草稿拒存。
+- 机制（CDP 模拟复现）：IME preedit 只存在于 DOM（`editor-input` 对 `isComposing` 的 input 早退，model/草稿全程无感知，`_dirty` 闸与 E288 恢复全部不可见），切走即被 `renderEditor` 销毁。
+- 修复：`selectSegment` 脏行冲刷前先 `editorInput.reconcile(previous)`——比较 DOM 与 model，不一致即按 handle 同款规则收编进 model 并置 `_dirty/_userEdited/_localEditSeq`；锁定段拒绝；一致时零开销短路。
+- 不变式：DOM 是编辑器真值（P0-01）；切走前任何「DOM 有、model 无」的文本都必须先收编再冲刷。
+- 离线守卫：`tests/test_editor_input.js`（reconcile 行为）、`tests/test_e290_reconcile.py`（接线）；dev 真机复测待用户执行。

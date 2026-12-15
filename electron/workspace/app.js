@@ -6438,6 +6438,7 @@ function selectSegment(no, source) {
     if (jumpLockTarget && Number(no) !== jumpLockTarget) { jumpLockTarget = 0; jumpLockUntil = 0; }
   clearPaneSelections();
   const previous = segments[state.current];
+  editorInput.reconcile(previous); // E290：切走前收编 DOM 未同步文本（IME preedit 等）——preedit 只在 DOM 时所有保护门不可见，切走即丢
   if (previous && previous._dirty) saveDraftNow(previous);
   state.current = idx; rowSwitch.begin(segments[idx]);
   qaFocus = null;
@@ -6482,8 +6483,7 @@ function selectSegment(no, source) {
   // Delayed window/height measurements can move the active row outside the
   // viewport after the initial scroll. Re-assert only for an explicit
   // selection, never while the user is freely scrolling.
-  if (source !== "auto-advance") setTimeout(() => ensureSegmentVisible(no), 120);
-  if (source !== "auto-advance") setTimeout(() => ensureSegmentVisible(no), 320);
+  if (source !== "auto-advance") { setTimeout(() => ensureSegmentVisible(no), 120); setTimeout(() => ensureSegmentVisible(no), 320); }
   loadSegmentDetail(idx);
   // Detail may already be cached; the preview table still needs its own
   // document-scoped request on every explicit selection.

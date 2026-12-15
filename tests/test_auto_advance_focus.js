@@ -7,7 +7,7 @@ const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 
 assert.ok(app.includes('renderSeq !== state.editorRenderSeq'), 'stale render rAFs must not move the caret');
 assert.ok(app.includes('if (filterIsActive || source === "auto-advance") renderSegmentList();'),
   'auto-advance paints the new active row without the 60ms stale highlight');
-assert.ok(app.includes('if (source !== "auto-advance") setTimeout(() => ensureSegmentVisible(no), 120);'),
+assert.ok(app.includes('if (source !== "auto-advance") { setTimeout(() => ensureSegmentVisible(no), 120); setTimeout(() => ensureSegmentVisible(no), 320); }'),
   'auto-advance does not schedule duplicate visibility corrections');
 assert.ok(app.includes('document.addEventListener("focusout", recover)'),
   'auto-advance recovers focus lost to a late detail/status repaint');

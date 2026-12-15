@@ -92,4 +92,24 @@ listeners.compositionstart({ target: { isEditor: true } });
 assert.strictEqual(V.isComposing(), true, 'composition inside the target editor sets the flag');
 listeners.compositionend({ target: { isEditor: false } });
 assert.strictEqual(V.isComposing(), false, 'compositionend clears the flag');
+
+// E290：reconcile（切走前收编 DOM 未同步文本，含 IME preedit）。
+assert.strictEqual(typeof V.reconcile, 'function');
+// DOM 与 model 一致：不动、不置脏。
+targetRows[0].textContent = 'synthetic draft text';
+const segR = { locked: false, key: 'row-r', tgt: 'synthetic draft text', _localEditSeq: 0 };
+assert.strictEqual(V.reconcile(segR), false, '一致的 DOM/model 不收编');
+assert.strictEqual(segR._dirty, undefined);
+// DOM 有 model 没有的文本（preedit 场景）：收编进 model 并置脏，
+// 让 selectSegment 的草稿冲刷与所有编辑保护门接管。
+targetRows[0].textContent = 'synthetic draft textceshi';
+assert.strictEqual(V.reconcile(segR), true, '不一致必须收编');
+assert.strictEqual(segR.tgt, 'synthetic draft textceshi');
+assert.deepStrictEqual(segR.tgtLines, ['synthetic draft textceshi']);
+assert.strictEqual(segR._dirty, true);
+assert.strictEqual(segR._userEdited, true);
+assert.strictEqual(segR._localEditSeq, 1);
+// 锁定段不收编。
+targetRows[0].textContent = 'locked preedit';
+assert.strictEqual(V.reconcile({ locked: true, tgt: 'x' }), false, '锁定段不收编');
 console.log('EDITOR_INPUT_TEST: PASS');
