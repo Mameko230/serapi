@@ -93,6 +93,9 @@ const USER_DATA_PATH = getUserDataPath({
   env: process.env,
   appDataPath: app.getPath('appData'),
   appDir: __dirname,
+  // dev 默认独立配置目录与安装版并存（Chromium profile 锁按 userData 互斥）；
+  // SERAPI_DEV_SHARED_PROFILE=1 可强制 dev 共用安装版配置。
+  devProfile: !app.isPackaged && process.env.SERAPI_DEV_SHARED_PROFILE !== '1',
 });
 app.setPath('userData', USER_DATA_PATH);
 // Chromium's own cookie/network store must live in a writable directory. On

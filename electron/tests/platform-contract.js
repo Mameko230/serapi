@@ -35,6 +35,17 @@ assert.equal(
   '/tmp/config/Serapi',
   'Linux respects XDG_CONFIG_HOME',
 );
+// E286：未打包 dev 默认独立配置目录，与安装版并存时避开 Chromium profile 锁。
+assert.equal(
+  getUserDataPath({ platform: 'win32', env: { LOCALAPPDATA: 'C:\\Users\\tester\\AppData\\Local' }, appDir: 'C:\\repo', devProfile: true }),
+  path.win32.join('C:\\Users\\tester\\AppData\\Local', 'Serapi-dev'),
+  'dev profile gets its own directory next to the installed profile',
+);
+assert.equal(
+  getUserDataPath({ platform: 'darwin', env: { HOME: '/Users/tester' }, devProfile: true }),
+  '/Users/tester/Library/Application Support/Serapi-dev',
+  'macOS dev profile mirrors the installed naming',
+);
 assert.equal(
   getFallbackLockPath('/Users/tester/Library/Application Support/Serapi', 'darwin'),
   '/Users/tester/Library/Application Support/Serapi/instance.lock',

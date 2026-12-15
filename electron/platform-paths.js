@@ -10,6 +10,7 @@ function getUserDataPath({
   env = process.env,
   appDataPath,
   appDir = __dirname,
+  devProfile = false,
 } = {}) {
   const paths = pathForPlatform(platform);
   let root;
@@ -26,7 +27,8 @@ function getUserDataPath({
   } else {
     root = paths.join(appDir, '.profile');
   }
-  return paths.join(root, 'Serapi');
+  // 未打包 dev 用独立配置目录：与安装版并存时避免 Chromium profile 锁冲突。
+  return paths.join(root, devProfile ? 'Serapi-dev' : 'Serapi');
 }
 
 function getFallbackLockPath(userDataPath, platform = process.platform) {

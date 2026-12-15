@@ -20,7 +20,7 @@
 | #150 | 修复 | 写回后内容保护（P0-03）：写回成功即本地权威，远端推送/周期补丁/回读 detail 与本地不一致时保留本地并一次性告警，收敛后恢复；Ctrl+Enter/Ctrl+S 在 IME 组合期间不直接写回，compositionend 补执行、Escape 清除意图 | #150 | Kimi | E283 dev 通过 |
 | #151 | 修复 | 打字时光标偶发跳到行尾：IME 组合期间 input 事件被早退、`_dirty` 保持 false，远端滞后推送触发编辑器重绘，销毁未提交合成文字并把光标 clamp 到行尾。新增组合状态跟踪；当前段组合期间远端更新推迟到 compositionend 重放（冒泡阶段，避免与 capture 清标竞争）；周期虚拟补丁跳过当前组合段；detail 合并把组合中视为 localEditing（不动 tgt 不重绘） | #151 | Kimi | E284 dev 通过 |
 | TBD | 修复 | 确认后段状态 confirmed→reviewer2→edited 抖动（P0-05）：row-action-ack 无条件直写 `seg.status` 且其 5s 保护窗截断确认的 20s 窗，窗满瞬间 memoQ listRows 缓存里的旧 edited 投影打回已确认/已审校行。ack 改为只收敛不倒退（匹配未决 pin 或不低于当前等级才应用，迟到低等级 ack 不改状态不动保护窗）；`statusAuthority.begin` 不缩短既有保护窗 | TBD | Kimi | E285 dev 通过 |
-| TBD | 体验 | dev（未打包）默认双实例：安装版常需同时干活，dev 不再抢单实例锁；安装版行为不变，`SERAPI_DISABLE_SINGLE_INSTANCE=0` 可强制 dev 回单实例 | TBD | Kimi | dev 与安装版并存启动通过 |
+| TBD | 体验 | dev（未打包）默认双实例 + 独立配置目录（Serapi-dev）：安装版在跑时 dev 可并存启动（单实例锁与 Chromium profile 锁双双避开，后者是「powershell 启动没反应」的真因）；dev 首次需单独登录一次；`SERAPI_DEV_SHARED_PROFILE=1` 可强制共用配置，`SERAPI_DISABLE_SINGLE_INSTANCE=0` 可强制 dev 单实例 | TBD | Kimi | 待真机并存启动补记 |
 
 ## 详细记录
 
