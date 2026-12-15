@@ -6,12 +6,13 @@
 
 ## 待发版摘要
 
-- 暂无。
+- 重构：app.js 拆分第一批——hits 详情渲染块（约 330 行）纯移动至新模块 `workspace/hits-detail.js`，零行为变化。
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待评审 | 重构 | app.js 拆分第一批：hits 详情渲染 → hits-detail.js（纯移动，B 类） | TBD | Kimi | 离线门禁全过（check_arch / 144/144 / electron 11 套） |
 | — | — | （2.3.5 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.3.5.md，含 #157–#166 / E287–E292） | — | — | — |
 
 ## 详细记录
