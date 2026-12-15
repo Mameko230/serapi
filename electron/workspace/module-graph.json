@@ -82,7 +82,8 @@
       "modules": [
         "tag-profile.js",
         "similar-patterns.js",
-        "similar.js"
+        "similar.js",
+        "local-edit-state.js"
       ]
     },
     {

@@ -6035,15 +6035,12 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
       if (normalized && normalized.ok && normalized.result) {
         if (epoch !== workspaceEpoch) return false;
         const liveActive = segments[state.current];
-        if (!force && !docChanged && liveActive
-            && (liveActive._userEdited || liveActive._dirty)) return false;
+        if (!force && !docChanged && liveActive && (liveActive._userEdited || liveActive._dirty)) return false;
         // A periodic/status refresh must not replace the currently selected row
         // with a different window from the same document. That was the race that
         // pulled a successfully jumped row back to the previous active row.
-        if (!force && activeKey && !docChanged
-            && !normalized.result.segments.some((row) => row.key === activeKey)) {
-          return false;
-        }
+        if (!force && activeKey && !docChanged &&
+            !normalized.result.segments.some((row) => row.key === activeKey)) return false;
         if (docChanged) {
           // E282: 真实换文档：命中面板与缓存全部作废。applySnapshot 本身不再
           // 无条件清空 hits（同文档刷新无权清空），docChanged 由这里负责。
@@ -6056,6 +6053,8 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
           hitsManager.invalidate();
           hitsLoadingKey = "";
         }
+        // E288（P0-03 不丢译文）：整快照替换只保留 status，非活动行的未保存编辑会随之被抹掉；先按 key 捕获本地编辑态（并尽力落盘草稿），替换后恢复。
+        const localEditStates = window.SerapiLocalEditState.capture(segments, saveDraft);
         applySnapshot(normalized.result);
         if (docUrl) currentDocumentUrl = docUrl;
         ensureVirtualScaffold();
@@ -6065,6 +6064,7 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
           const currentNo = segments[state.current] ? segments[state.current].no : 1;
           loadVirtualBlock(currentNo).catch(() => {});
         }
+        window.SerapiLocalEditState.restore(segments, localEditStates);
         updateDataSource();
         if (preservedKey && !docChanged) {
           const idx = segments.findIndex((seg) => seg.key === preservedKey);
