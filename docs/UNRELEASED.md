@@ -19,7 +19,7 @@
 | 已合并 | 重构 | app.js 拆分第五批a：远端补丁/虚拟块加载/引擎刷新 → engine-sync.js（纯移动，B 类，ADR-0012） | #171 | Kimi | 离线门禁全过（check_arch / 144/144 / electron 11 套） |
 | 已合并 | 重构 | app.js 拆分第五批b：状态同步 glue + 选段 → segment-select.js（纯移动，B 类，ADR-0012） | #172 | Kimi | 离线门禁全过（check_arch / 144/144 / electron 11 套） |
 | 已合并 | 重构 | app.js 拆分第六批a：Tag 规则 + 配置 UI → tag-profile-ui.js（纯移动，B 类） | #173 | Kimi | 离线门禁全过（check_arch / 144/144 / electron 11 套） |
-| 待评审 | 重构 | app.js 拆分第六批b：编辑器渲染（codeRows/renderEditor 等 10 函数）→ editor-render.js（纯移动，B 类） | TBD | Kimi | 离线门禁全过（check_arch / 144/144 / electron 11 套） |
+| 已合并 | 重构 | app.js 拆分第六批b：编辑器渲染（codeRows/renderEditor 等 10 函数）→ editor-render.js（纯移动，B 类） | #174 | Kimi | 离线门禁全过（check_arch / 144/144 / electron 11 套） |
 | — | — | （2.3.5 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.3.5.md，含 #157–#166 / E287–E292） | — | — | — |
 
 ## 详细记录
