@@ -71,6 +71,16 @@ export function sourceTagFor(token, sourceTags, sourceUsed) {
         if (available(i) && sameNativeSymbol(ref.symbol, sources[i])) matches.push(i);
       }
       if (matches.length === 1) return finish(matches[0]);
+      if (matches.length > 1) {
+        // E287（业务文档 705 段事故）：弱编号同名同号时（memoQ 编号只标
+        // 「相同内容」）occurrence 层面不可区分，而 ref.symbol 已证明内容
+        // 一致——任一匹配写回等价，硬拒绝会让 Enter 产生的副本永远写不回
+        // （2026-12-14 共识：重复 occurrence 合法、一律不阻塞）。优先未消费
+        // 的自然顺序；全部已消费时重复最后一处（与写计划 extraTemplate
+        // 取末位模板的约定一致）。
+        const fresh = matches.find((i) => !used[i]);
+        return finish(fresh !== undefined ? fresh : matches[matches.length - 1]);
+      }
       return null;
     }
     // The workspace write plan is the only identity authority. Raw/name/display
