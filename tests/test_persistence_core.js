@@ -16,6 +16,26 @@ const serialized = JSON.parse(P.serializeDraft({ src: 'abc', tgt: 'old', _server
 assert.strictEqual(serialized.v, 2);
 assert.strictEqual(serialized.baseTgt, 'server');
 assert.strictEqual(String(serialized.srcLen), '3');
+// E280: without a loaded server baseline the draft baseTgt would be the user's
+// own first keystroke, which guarantees a false conflict on restore. Refuse to
+// persist instead of writing a draft that can never be restored.
+assert.strictEqual(P.serializeDraft({ src: 'abc', tgt: 'user' }, ['x'], []), null);
+// E280: restore decision logic (mirrors app.js restoreDraft checks).
+const seg = { src: 'abc', tgt: 'server' };
+const action = (p) => p && JSON.parse(JSON.stringify(p)).action;
+assert.strictEqual(action(P.planDraftRestore(seg, null)), 'noop');
+assert.strictEqual(action(P.planDraftRestore(seg, { srcLen: '4', lines: ['x'], baseTgt: 'server' })), 'noop');
+assert.strictEqual(action(P.planDraftRestore(seg, { srcLen: '3', lines: ['server'], baseTgt: 'server' })), 'noop');
+assert.strictEqual(action(P.planDraftRestore(seg, { srcLen: '3', lines: ['local'], baseTgt: 'older' })), 'conflict');
+const plan = P.planDraftRestore(seg, { srcLen: '3', lines: ['lo', 'cal'], tokens: [{ t: 'text', v: 'lo' }], baseTgt: 'server' });
+assert.strictEqual(action(plan), 'restore');
+assert.deepStrictEqual(JSON.parse(JSON.stringify(plan.lines)), ['lo', 'cal']);
+assert.strictEqual(plan.joined, 'lo cal');
+assert.deepStrictEqual(JSON.parse(JSON.stringify(plan.tokens)), [{ t: 'text', v: 'lo' }]);
+// Legacy v1 payloads normalized without baseTgt keep the old semantics: an
+// unknown base against a non-empty server text is a conflict, never a silent
+// overwrite of newer server content.
+assert.strictEqual(action(P.planDraftRestore(seg, P.normalizeDraft({ lines: ['local'], srcLen: '3' }))), 'conflict');
 const legacyRules = P.normalizeTagRules({ newlineTags: ['mq:ch'], colorTags: [] });
 assert.strictEqual(JSON.stringify(legacyRules.newlineTags), JSON.stringify(['mq:ch']));
 const wrapped = P.normalizeTagRules({ v: 2, rules: { newlineTags: ['br'] } });

@@ -78,3 +78,7 @@
 | Tag 规则两层模型（全局播种 `mq:ch` + 项目覆盖/禁用）、display 条件具体身份绑定、点 pill 命中编辑原层/未命中按具体身份新增、旧全局规则一次性自动迁移 | `tests/test_tag_profile.js`；workspace-contract | E278 |
 | emoji/非 BMP 字符写回（UTF-16 码元拆分 symbol，服务端 UInt16 约束） | `tests/test_newline_write_attrs.js`；bridge bundle | E279 |
 | Ctrl+A 全选删除折叠为单一空行（覆盖全部行才触发，部分选择保行；根端点 range 解析 + Ctrl+A 门锚点回退） | `tests/test_target_edit.js`、`tests/test_editor_actions.js` | E279 |
+| 草稿恢复保护标志（restoreDraft 置 `_dirty/_userEdited`/`_localEditSeq`，恢复行对轮询与补丁路径可见） | `tests/test_draft_restore_guards.py`（源码守卫）+ `tests/test_persistence_core.js` | E280 |
+| baseTgt 基线（`_serverTgt` 未定义拒绝落盘；详情晚到 localEditing 分支补记基线） | `tests/test_persistence_core.js`、`tests/test_segment_detail.js` | E280 |
+| 虚拟补丁路径跳过脏行（`seg._dirty/_userEdited` 不接受服务器投影覆盖） | `tests/test_draft_restore_guards.py`（源码守卫） | E280 |
+| 确认未收敛提示草稿联动（not-confirmed 且该段存在本地草稿时明示恢复路径） | `tests/test_draft_restore_guards.py`（源码守卫） | E280 |

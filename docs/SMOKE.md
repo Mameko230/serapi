@@ -619,3 +619,15 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 1. emoji 写回：真实文档 533 段尾部插入非 BMP 字符（😱 U+1F631），Ctrl+S。修复前：memoQ 服务端整个 PUT 400（`symbols[122]` 无法转 `System.UInt16`）；修复后：toast「已保存当前段」，代理对按 UTF-16 码元拆两个 symbol，写回与 readback 校验通过。随后删除该字符再保存恢复原状。只记段号、字符码点、布尔结果。
 2. 全选删除：编辑器内 Ctrl+A（真实 keydown 目标是 contenteditable 根）+ Backspace。修复前：内容删光但 37 个换行行残留；修复后：折叠为单一空行（换行 Tag 与普通 pill 一并删除），Ctrl+Z 一步恢复到基线（行数/文本长度/尾部码点完全一致）。
 3. 附带修复：Ctrl+A 门 `targetElementOf(event.target)` 对编辑器根恒为 null（真机拦截从未生效，走浏览器默认选择），改为回退 selection 锚点解析，与 Enter/Backspace 分支同策略。守卫：`node tests/test_target_edit.js`、`node tests/test_editor_actions.js`、`node tests/test_newline_write_attrs.js`；仅记录脱敏计数与布尔结果。
+
+## E280 草稿恢复保护、baseTgt 基线与脏行补丁守卫（2026-12-15，dev 通过）
+
+前置：dev 实例（`SERAPI_REMOTE_DEBUG=9224`）+ 专用测试文档（2500 段虚拟文档）。只记段号、布尔结果与脱敏片段。
+
+1. 修复前证据（同环境同流程）：
+   - 段 12 详情未载入前打字立即切走 → localStorage 草稿 `baseTgt` = 用户首击文本（含用户新输入），与服务器版本必不等 → 恢复时必走「不一致未自动覆盖」拒绝分支。
+   - 段 5 打字后切走（行保持 dirty）→ 远程修改该段服务器文本并刷新行缓存 → 轮询补丁路径把列表行/模型刷成服务器文本（用户文本从模型消失，只剩 DOM 与草稿），再切回即屏幕被服务器文本替换。
+2. baseTgt 修复后：同样快打字流程 → 草稿槽无退化草稿（详情未载入时拒绝落盘）；详情晚到时 `localEditing` 分支补记 `_serverTgt`，后续草稿 `baseTgt` = 服务器基线（不含用户输入）。
+3. 脏行守卫修复后：段 7 打字 → 切段 6 → 远程改段 7 服务器文本 → 等轮询（对照：同窗口干净段 6 的远程修改正常被补丁到列表，证明轮询在跑）→ 段 7 列表行与编辑器仍显示用户文本、草稿完好；修复前对照中同操作会把段模型刷成服务器文本。
+4. 守卫：`node tests/test_persistence_core.js`、`node tests/test_segment_detail.js`、`python tests/test_draft_restore_guards.py`；全量 `python tests/run_all.py --full` 136/136。
+5. 待真机补充：恢复成功后的行在整快照替换路径（非虚拟短文档）上的行为与「未收敛 + 本地草稿」提示文案，用户日常环境复核。
