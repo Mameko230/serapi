@@ -3,6 +3,17 @@
 > 这个文件只保留正式 Release 摘要；历史版本见 [`docs/archive/changelog/CHANGELOG_2026-12-08.md`](docs/archive/changelog/CHANGELOG_2026-12-08.md)。
 > 未发版变更写 [`docs/UNRELEASED.md`](docs/UNRELEASED.md)。
 
+## 2.3.5（2026-12-15，latest）
+
+- 修复含换行 Tag（mq:ch）的段写回必失败「原文没有可复用的换行 Tag，已拒绝写回」：无模板时换行由桥接按原文 symbol 有序恢复，br + mqch 混合文档写回 Tag 数量与种类保持一致。
+- 修复草稿卡死（恢复后被刷回、假冲突、Ctrl+Enter 提示确认状态未收敛）。
+- 修复 IME 输入期间远端刷新导致光标跳行尾、合成文字被销毁。
+- 修复确认后段状态 confirmed→reviewer2→edited 抖动。
+- 修复 TM/TB 命中面板虚假空态与滚动时高频闪烁。
+- 修复编辑器滚动：Enter 后滚动条跟随当前编辑行、删字不再上蹿、合并行不打回顶部。
+- 写回成功即本地权威，memoQ 晚到的旧副本不再顶掉已确认内容。
+- dev 实例默认双实例（独立配置目录 Serapi-dev，与安装版并存）。
+
 ## 2.3.4（2026-12-15，prerelease）
 
 - Tag 规则体系重构：规则分全局/项目两层并按具体身份匹配，未配置 Tag 按 memoQ 原样显示；点原文 Tag 配规则更省心，换行等分类只显示相关字段。
