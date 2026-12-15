@@ -112,6 +112,17 @@ async function main() {
   assert.strictEqual(sourceOutput(changed), undefined,
     'changed source must not reuse the old native identity');
 
+  // E280: typing before the detail request finished must still record the
+  // server baseline (_serverTgt). Without it every later draft captures the
+  // user's own text as baseTgt and is falsely rejected on restore.
+  const earlyTyping = segment('native-strong', '${x}', true);
+  const serverDetail = detail(null);
+  serverDetail.tgt = 'server-base';
+  const earlyHarness = harness(earlyTyping, serverDetail);
+  await earlyHarness.api.load(0);
+  assert.strictEqual(earlyTyping._serverTgt, 'server-base',
+    'localEditing branch must record the server baseline for drafts');
+
   console.log('SEGMENT_DETAIL_TEST: PASS');
 }
 

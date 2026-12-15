@@ -156,6 +156,11 @@ async function loadSegmentDetail(index) {
       delete metadata.tgtRuns;
       delete metadata.tgtTags;
       Object.assign(seg, metadata);
+      // E280: the translator typed before the detail arrived, so the !localEditing
+      // branch never stored the baseline. Record it now from the server copy so
+      // the next debounced draft captures a trustworthy baseTgt instead of the
+      // user's own text (which guaranteed a false conflict on every restore).
+      seg._serverTgt = String(safeDetail.tgt || "");
       seg._hasTags = Array.isArray(seg.tgtRuns)
         && seg.tgtRuns.some((line) => Array.isArray(line)
           && line.some((run) => run && run.t === "tag"));

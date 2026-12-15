@@ -1352,7 +1352,11 @@ function saveDraft(seg, lines, tokens) {
   if (!seg || !Array.isArray(lines)) return;
   const __perfT0 = PERF_ON ? performance.now() : 0;
   try {
-    localStorage.setItem(draftKey(seg), window.SerapiPersistenceCore.serializeDraft(seg, lines, tokens));
+    // serializeDraft returns null when the server baseline is unknown yet; a
+    // draft without a trustworthy baseTgt would be falsely rejected on restore.
+    const payload = window.SerapiPersistenceCore.serializeDraft(seg, lines, tokens);
+    if (!payload) return;
+    localStorage.setItem(draftKey(seg), payload);
   } catch (_) {}
   if (PERF_ON) perfAdd("draft", performance.now() - __perfT0, { chars: lines.join(" ").length });
 }
@@ -1382,19 +1386,24 @@ function restoreDraft(seg) {
     if (!raw) return false;
     const data = window.SerapiPersistenceCore.normalizeDraft(JSON.parse(raw));
     if (!data) return false;
-    if (String(data.srcLen) !== String(String(seg.src || "").length)) return false;
-    const joined = data.lines.join(" ");
-    if (joined === String(seg.tgt || "")) return false;
-    if (data.baseTgt !== undefined && String(seg.tgt || "") !== String(data.baseTgt || "")) {
+    const plan = window.SerapiPersistenceCore.planDraftRestore(seg, data);
+    if (plan.action === "conflict") {
       // The server row changed since this draft was captured. Do not silently
       // overwrite the newer server version; keep the local draft for recovery.
       seg._draftConflict = true;
       return false;
     }
-    seg.tgtLines = data.lines.slice();
-    seg.tgt = joined;
-    if (Array.isArray(data.tokens)) seg.tgtRuns = tokensToRuns(data.tokens);
+    if (plan.action !== "restore") return false;
+    seg.tgtLines = plan.lines.slice();
+    seg.tgt = plan.joined;
+    if (Array.isArray(plan.tokens)) seg.tgtRuns = tokensToRuns(plan.tokens);
     seg._draftRestored = true;
+    // E280: a restored draft is local user content. Without these flags the row
+    // is invisible to every edit-protection gate (3s poll swap, virtual patch),
+    // so the next refresh can paint the server text over the restored draft.
+    seg._dirty = true;
+    seg._userEdited = true;
+    seg._localEditSeq = (seg._localEditSeq || 0) + 1;
     return true;
   } catch (_) { return false; }
 }
@@ -5723,8 +5732,18 @@ const confirmCoordinator = window.SerapiConfirmCoordinator.create({
     const message = reason === "text-changed"
       ? "确认后文本发生变化"
       : reason === "verification-failed" ? "确认结果读取失败" : "确认状态未收敛";
-    $("#statusNote").textContent = `第 ${seg.no} 段 · ${message} · 当前内容已保留`;
-    toast(`${message}，请检查该段后手动重试`);
+    // E280: when the row still has a local draft, a generic "retry" hint hides
+    // the real recovery path. The draft survives in localStorage; point at it.
+    let hasDraft = false;
+    if (reason === "not-confirmed" && seg) {
+      try { hasDraft = !!localStorage.getItem(draftKey(seg)); } catch (_) {}
+    }
+    $("#statusNote").textContent = hasDraft
+      ? `第 ${seg.no} 段 · ${message} · 该段存在本地草稿`
+      : `第 ${seg.no} 段 · ${message} · 当前内容已保留`;
+    toast(hasDraft
+      ? `${message}，该段存在本地草稿，请检查该段并恢复草稿或手动重试`
+      : `${message}，请检查该段后手动重试`);
   },
 });
 
@@ -5849,7 +5868,12 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
         for (const row of rows) {
           const no = Number(row && row.rowNo);
           const seg = no >= 1 && no <= segments.length ? segments[no - 1] : null;
-          if (!seg || seg._virtual) continue;
+          // E280: never patch a row with local unsaved edits from a server
+          // projection. Overwriting seg.tgt would desync the model from the
+          // editor DOM, and the next row switch flushes the server text over
+          // the local draft. The active row is gated above; this covers the
+          // rows the translator already left with unsaved changes.
+          if (!seg || seg._virtual || seg._dirty || seg._userEdited) continue;
           const before = [seg.status, seg.tgt, seg.src, seg.locked, seg.maxLen].join("\u0001");
           if (row.status && statusAuthority.canProject({
             key: seg.key, status: row.status, source: "listRows",

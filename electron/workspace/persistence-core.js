@@ -19,14 +19,30 @@
   }
 
   function serializeDraft(seg, lines, tokens) {
+    // E280: without a loaded server baseline (_serverTgt) the fallback would
+    // store the user's own first keystroke as baseTgt, which guarantees a false
+    // "draft conflict" on every restore. Refuse to persist instead; the next
+    // keystroke after the detail load captures a trustworthy base.
+    if (!seg || seg._serverTgt === undefined || seg._serverTgt === null) return null;
     return JSON.stringify({
       v: DRAFT_SCHEMA_VERSION,
       lines: (Array.isArray(lines) ? lines : []).map((line) => String(line == null ? "" : line)),
       tokens: Array.isArray(tokens) ? tokens : null,
-      baseTgt: seg && seg._serverTgt === undefined ? String(seg && seg.tgt || "") : String(seg && seg._serverTgt || ""),
-      srcLen: String(seg && seg.src || "").length,
+      baseTgt: String(seg._serverTgt || ""),
+      srcLen: String(seg.src || "").length,
       at: Date.now(),
     });
+  }
+
+  // Pure restore decision mirroring the app.js restoreDraft checks, kept here
+  // so the conflict logic is unit-testable. `data` must be normalized first.
+  function planDraftRestore(seg, data) {
+    if (!seg || !data || !Array.isArray(data.lines)) return { action: "noop" };
+    if (String(data.srcLen) !== String(String(seg.src || "").length)) return { action: "noop" };
+    const joined = data.lines.join(" ");
+    if (joined === String(seg.tgt || "")) return { action: "noop" };
+    if (String(seg.tgt || "") !== String(data.baseTgt || "")) return { action: "conflict" };
+    return { action: "restore", lines: data.lines.slice(), joined, tokens: Array.isArray(data.tokens) ? data.tokens : null };
   }
 
   function normalizeTagRules(data) {
@@ -51,6 +67,7 @@
     DRAFT_SCHEMA_VERSION,
     normalizeDraft,
     serializeDraft,
+    planDraftRestore,
     normalizeTagRules,
     serializeTagRules,
   };
