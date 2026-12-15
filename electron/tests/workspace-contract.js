@@ -11,7 +11,7 @@ const tagProfile = fs.readFileSync(path.join(root, 'workspace', 'tag-profile.js'
 const editorDom = fs.readFileSync(path.join(root, 'workspace', 'editor-dom-core.js'), 'utf8');
 const hitsView = fs.readFileSync(path.join(root, 'workspace', 'hits-view.js'), 'utf8');
 const hitsDetail = fs.readFileSync(path.join(root, 'workspace', 'hits-detail.js'), 'utf8');
-const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection.js'), 'utf8'); const tagRender = fs.readFileSync(path.join(root, 'workspace', 'tag-render.js'), 'utf8');
+const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection.js'), 'utf8'); const tagRender = fs.readFileSync(path.join(root, 'workspace', 'tag-render.js'), 'utf8'); const segListMod = fs.readFileSync(path.join(root, 'workspace', 'segment-list.js'), 'utf8');
 const hitsCore = fs.readFileSync(path.join(root, 'workspace', 'hits-core.js'), 'utf8');
 const filterView = fs.readFileSync(path.join(root, 'workspace', 'filter-view.js'), 'utf8');
 const qaView = fs.readFileSync(path.join(root, 'workspace', 'qa-view.js'), 'utf8');
@@ -225,7 +225,7 @@ assert.ok(app.includes('function normalizeStatus') && app.includes('function sta
   && app.includes('partiallyEdited') && app.includes('statusClassOf'),
   'raw memoQ statuses including partiallyEdited are normalized before display');
 assert.ok(app.includes('function segTagsHtml('), 'segment list tag values wired');
-assert.ok(app.includes('class="seg-draft"') && app.includes('筛选使用 memoQ 已保存内容') && css.includes('.seg-draft'),
+assert.ok(segListMod.includes('class="seg-draft"') && segListMod.includes('筛选使用 memoQ 已保存内容') && css.includes('.seg-draft'),
   'dirty rows show a draft badge and explain the server-side filter source');
 assert.ok(app.includes('function buildTargetTokensFromDom('), 'tag-preserving write path wired');
 assert.ok(app.includes('statusAuthority') && statusAuthority.includes('canProject'), 'confirm status guard present');
@@ -486,8 +486,8 @@ assert.ok(filterRun.includes('revealSegmentInList(current.no, "center")'),
 assert.ok(app.includes('const total = Math.max(Number(virtualTotal) || 0, Number(documentRowTotal) || 0)')
   && app.includes('if (documentRowTotal > segments.length) ensureVirtualScaffold()'),
   'a first 100-row window expands to the real document total before scrolling/jumping');
-assert.ok(app.includes('singleLine') && app.includes('sourceInlineHtml(s, "seg-tag", true)')
-  && app.includes('targetInlineHtml(s, "seg-tag", true)') && css.includes('height: 64px'),
+assert.ok(app.includes('singleLine') && segListMod.includes('sourceInlineHtml(s, "seg-tag", true)')
+  && segListMod.includes('targetInlineHtml(s, "seg-tag", true)') && css.includes('height: 64px'),
   'left segment list never renders source line breaks and keeps a fixed row height');
 assert.ok(app.includes('segProgrammaticScrollUntil') && app.includes('function updateSegReturn'),
   'programmatic scroll is distinguished from user scroll and off-screen selection can be restored');
@@ -691,7 +691,7 @@ assert.ok(app.includes('function renderVirtualEditor') && app.includes('段加�
 assert.ok(app.includes('Scrolling only loads data around the viewport') && !app.includes('virtualSelectionLockNo'), 'scrolling never changes the focus row');
 assert.ok(virtualBlock.includes('focusWasVirtual') && virtualBlock.includes('Do not re-render a normal editor'), 'background block loads do not steal the editor caret');
 assert.ok(app.includes('virtualBlockPromises') && tagRender.includes('pointerover'), 'in-flight block sharing and pointer prefetch are wired');
-assert.ok(app.includes('makeVirtualPlaceholder') && app.includes('seg-skeleton'), 'unloaded rows keep row numbers and show skeleton content');
+assert.ok(app.includes('makeVirtualPlaceholder') && segListMod.includes('seg-skeleton'), 'unloaded rows keep row numbers and show skeleton content');
 assert.ok(virtualBlock.includes('virtualLoadedBlocks') && virtualBlock.includes('VIRTUAL_BLOCK_SIZE'), 'row block cache is bounded/evictable');
 assert.ok(app.includes('const VIRTUAL_BLOCK_SIZE = 100'), 'row block size is the measured 100-segment value');
 assert.ok(virtualBlock.includes('virtualLoadedBlocks.size > 8'), 'row cache keeps a bounded eight-block window');
@@ -723,16 +723,16 @@ assert.ok(app.includes('hitsCache'), 'TM/TB hits are reused briefly instead of r
 assert.ok(app.includes('hitsLoading') && hitsView.includes('正在读取记忆与术语'), 'TM/TB pane shows a loading state instead of the empty message');
 assert.ok(app.includes('hitsLoadingKey'), 'an in-flight TM/TB request is not restarted by the 3s workspace refresh');
 assert.ok(segmentDetail.includes('Start the slow TM/TB request alongside'), 'TM/TB starts in parallel with segment detail work');
-assert.ok(app.includes('const previousTop = listEl ? listEl.scrollTop')
-  && app.includes('previousTop + nextTop - anchorOffset'),
+assert.ok(segListMod.includes('const previousTop = listEl ? listEl.scrollTop')
+  && segListMod.includes('previousTop + nextTop - anchorOffset'),
   'list re-renders preserve the viewport anchor across status/block refreshes');
 assert.ok(app.includes('SEG_WINDOW_THRESHOLD') && app.includes('function renderSegmentWindow')
-  && app.includes('segRowHeights') && app.includes('seg-spacer')
+  && app.includes('segRowHeights') && segListMod.includes('seg-spacer')
   && app.includes('function scrollSegmentListTo') && app.includes('segRowHeight')
   && app.includes('followScroll: true'),
   'long segment lists render a measured window instead of the whole DOM');
-assert.ok(app.includes('"nearest" must not move a row that is already fully visible')
-  && app.includes('mode === "center"') && app.includes('const rowTop = layout.offsets[index]'),
+assert.ok(segListMod.includes('"nearest" must not move a row that is already fully visible')
+  && segListMod.includes('mode === "center"') && segListMod.includes('const rowTop = layout.offsets[index]'),
   'virtual segment scrolling only moves when the selected row is outside the viewport');
 assert.ok(css.includes('row feedback is intentionally instant')
   && css.includes('.seg { transition: none; }')
@@ -762,7 +762,7 @@ assert.ok(app.includes('source ranges are not left pointing at replaced DOM node
 assert.ok(css.includes('.row-divider { width: 1px; background: transparent;'), 'the resizer owns the only column divider line');
 assert.ok(css.includes('body.has-window-bg .panel'), 'workspace panels become translucent only with a custom background');
 assert.ok(app.includes('function segmentSearchText'), 'segment filter searches source, target, speaker and tag values');
-assert.ok(app.includes('known.label || known.name'), 'segment-list tags fall back to row tag values');
+assert.ok(segListMod.includes('known.label || known.name'), 'segment-list tags fall back to row tag values');
 assert.ok(app.includes('tgtPlain') && app.includes('stripHitTagMarkers'), 'TM insertion strips tag placeholders');
 assert.ok(app.includes('function openTagProfileFromPill'), 'clicking a source tag opens the project rule editor');
 assert.ok(app.includes('#codePane .source-text .tag-pill'), 'tag quick-classify click is limited to source tags');
@@ -985,7 +985,7 @@ assert.ok(app.includes('const preserveCaret =')
   && app.includes('focused && !seg._detailLoading'),
   'cross-segment arrow keeps a pending caret and restores it across detail re-renders');
 assert.ok(app.includes('if (filterIsActive || source === "auto-advance") renderSegmentList();')
-  && app.includes('Keep the scroll local to #segList'),
+  && segListMod.includes('Keep the scroll local to #segList'),
   'filtered-row selection repaints immediately and scrolls only the list');
 assert.ok(app.includes('clearWorkspaceForUnavailableDocument')
   && documentSwitch.includes('waitForTaskDocument')

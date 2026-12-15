@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 app = (ROOT / "electron" / "workspace" / "app.js").read_text(encoding="utf-8")
 detail = (ROOT / "electron" / "workspace" / "segment-detail.js").read_text(encoding="utf-8")
 core = (ROOT / "electron" / "workspace" / "hits-core.js").read_text(encoding="utf-8")
+seg = (ROOT / "electron" / "workspace" / "segment-list.js").read_text(encoding="utf-8")
 
 # 1. detail 加载不得清空命中面板（命中生命周期唯一所有者是 loadHitsForSegment）
 assert "ctx.hits = [];" not in detail, "segment-detail 仍在清空 hits"
@@ -33,9 +34,9 @@ assert "if (docChanged) {" in app and "hitsCache.clear();" in app, \
     "docChanged 未负责跨文档命中作废"
 
 # 4. 窗口滑动后清空并按新当前段重载命中（两个调用点）
-assert "E282: 窗口滑动后当前段身份可能变化" in app, "applySegmentWindow 缺少命中重置与重载"
-assert "E282: 同 applySegmentWindow" in app, "loadMoreSegments 缺少命中重置与重载"
-assert app.count('hitsLoadingKey = "";\n') >= 2 and app.count("loadHitsForSegment(segments[state.current], state.current).catch") >= 2, \
+assert "E282: 窗口滑动后当前段身份可能变化" in seg, "applySegmentWindow 缺少命中重置与重载"
+assert "E282: 同 applySegmentWindow" in seg, "loadMoreSegments 缺少命中重置与重载"
+assert seg.count('setHitsLoadingKey("");') >= 2 and seg.count("loadHitsForSegment(getSegments()[state.current], state.current).catch") >= 2, \
     "窗口滑动路径缺少命中重置与重载"
 
 # 5. 后台刷新失败不写全局错误条、不重建面板
