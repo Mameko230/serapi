@@ -106,3 +106,10 @@
 - 虚拟补丁路径跳过 `_dirty/_userEdited` 行：服务器投影不再覆盖未保存编辑的行模型，防止切行冲刷把服务器文本写进草稿槽（数据丢失防护）。
 - 「确认状态未收敛」且该段存在本地草稿时，提示升级为明示草稿恢复路径；不自动二次确认语义不变（P0-05 既有设计）。
 - 离线守卫：`tests/test_persistence_core.js`、`tests/test_segment_detail.js`、`tests/test_draft_restore_guards.py`；真机 `docs/SMOKE.md` E280 dev 通过，用户日常文档复核待做。
+
+## E288 整快照替换保留非活动行本地编辑（2026-12-15，待真机）
+
+- 现象：打字后立刻切走再切回，刚输入的字/标点消失（model 回退成服务端旧文本）。机制已页面内复现：签名变化的引擎刷新触发 `applySnapshot` 整快照替换，旧实现只保留 status，非活动行的未保存编辑（tgt 三件套 + `_dirty/_userEdited/_serverTgt/_localWrittenTgt`）随段对象被抹掉；刷新前置守卫只保护活动行；草稿兜底在基线未知时按 E280 规则静默拒存。
+- 修复：刷新路径替换前按 key 捕获本地编辑态（`local-edit-state` 模块，`capture`），尽力落盘草稿（崩溃安全，基线未知时仍拒存不造假）；`applySnapshot` 后恢复到新段对象（`restore`，按 key 匹配，缺失行静默跳过）。非虚拟文档的窗口滑动路径（`applySegmentWindow`/`loadMoreSegments`）同类风险已登记 BUGS.md，下轮处理。
+- 不变式：整快照替换永远不得使未保存编辑行的可见文本回退；与 E280 基线拒存语义兼容（恢复后 `_serverTgt` 一并带回，后续草稿可正常落盘）。
+- 离线守卫：`tests/test_local_edit_state.js`（行为）、`tests/test_e288_apply_snapshot_local_edits.py`（接线）；修复前页面内模拟复现丢字、修复后同一模拟文本保留；dev 真机复测待用户执行。
