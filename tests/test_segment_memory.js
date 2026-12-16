@@ -42,6 +42,8 @@ function makeHarness(options) {
   let filterHits = opts.filterHits || [];
   let docUrl = opts.docUrl || DOC_URL;
   let total = opts.total === undefined ? segments.length : opts.total;
+  let switching = !!opts.switching;
+  let generation = opts.generation || 0;
   const calls = [];
   const noop = () => {};
   const loadVirtualBlock = async (no, background) => {
@@ -69,6 +71,8 @@ function makeHarness(options) {
     getFilterIsActive: () => filterActive, getFilterHits: () => filterHits,
     getDocumentRowTotal: () => total,
     getCurrentDocumentUrl: () => docUrl, loadVirtualBlock,
+    isDocumentSwitching: () => switching,
+    getDocumentGeneration: () => generation,
     getFreshStatusAvailable: () => false, setFreshStatusAvailable: noop,
     getHits: () => [], setHits: noop, getHitsAutoRefreshTimer: () => 0,
     setHitsAutoRefreshTimer: noop, getHitsLoading: () => false, setHitsLoading: noop,
@@ -85,6 +89,8 @@ function makeHarness(options) {
     setFilter(value, hits) { filterActive = !!value; filterHits = hits || []; },
     setDocUrl(value) { docUrl = String(value || ''); },
     setTotal(value) { total = Number(value); },
+    setSwitching(value) { switching = !!value; },
+    setGeneration(value) { generation = Number(value) || 0; },
     memory() {
       const raw = storage.getItem(STORE_KEY);
       return raw ? JSON.parse(raw) : null;
@@ -197,6 +203,28 @@ async function main() {
   }
 
   {
+    const h = makeHarness({ switching: true });
+    assert.strictEqual(h.api.selectSegment(2), false,
+      'selection is ignored while a document switch transaction is active');
+    assert.strictEqual(h.state.current, 0);
+    assert.strictEqual(h.memory(), null);
+    h.setSwitching(false);
+    h.api.selectSegment(2);
+    assert.strictEqual(h.state.current, 1,
+      'selection works after the document switch transaction ends');
+  }
+
+  {
+    const h = makeHarness({
+      switching: true,
+      memory: { 'https://example.test/doc/1': { no: 2, key: 'k2' } },
+    });
+    assert.strictEqual(await h.api.restoreRememberedRow(), true,
+      'the internal restore path remains allowed inside the transaction');
+    assert.strictEqual(h.state.current, 1);
+  }
+
+  {
     const h = makeHarness({ remember: false });
     h.api.selectSegment(2);
     assert.strictEqual(h.memory(), null, 'disabled remember-last-document stops row writes');
@@ -238,14 +266,30 @@ async function main() {
   const html = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'index.html'), 'utf8');
   assert.ok(html.includes('记住上次打开的文档及所在段'),
     'the remember-last-document control describes that it also remembers the row');
-  assert.ok(app.includes('function restoreRememberedRowForDocument(options) { return segSelect.restoreRememberedRow(options); }')
+  const segSelectAt = app.indexOf('const segSelect = window.SerapiSegmentSelect.create({');
+  const segSelectBlock = segSelectAt >= 0
+    ? app.slice(segSelectAt, app.indexOf('const tagProfileUi = window.SerapiTagProfileUi.create({', segSelectAt))
+    : '';
+  const engineSyncAt = app.indexOf('const engineSync = window.SerapiEngineSync.create({');
+  const engineSyncBlock = engineSyncAt >= 0
+    ? app.slice(engineSyncAt, app.indexOf('const segSelect = window.SerapiSegmentSelect.create({', engineSyncAt))
+    : '';
+  assert.ok(segSelectBlock.includes('isDocumentSwitching: () => engineSync.isDocumentSwitching()')
+    && segSelectBlock.includes('getDocumentGeneration: () => engineSync.getDocumentGeneration()')
+    && app.includes('function restoreRememberedRowForDocument(options) { return segSelect.restoreRememberedRow(options); }')
+    && app.includes('function hasPendingRememberedRowRestoreForDocument() { return segSelect.hasPendingRestore(); }')
+    && engineSyncBlock.includes('hasPendingRememberedRowRestore: hasPendingRememberedRowRestoreForDocument')
     && bootGlue.includes('restoreRememberedRow({ totalAuthoritative: false })')
     && bootGlue.includes('if (!restoredRememberedRow) loadSegmentDetail(state.current)')
-    && engineSync.includes('restoreRememberedRow({ totalAuthoritative: false })')
+    && engineSync.includes('restoreRememberedRow({')
+    && engineSync.includes('totalAuthoritative: expectedTotal > 0')
+    && engineSync.includes('refreshWorkspaceForDocumentSwitch')
+    && engineSync.includes('beginDocumentSwitch')
+    && app.includes('refreshWorkspaceForDocumentSwitch')
     && app.includes('restoreRememberedRow: restoreRememberedRowForDocument')
     && app.includes('clearSegmentMemory: clearSegmentMemoryForDocument')
     && app.includes('storage: localStorage') && app.includes('getFilterHits: () => filterHits'),
-    'workspace boot/document changes preserve and restore deep row memory');
+    'workspace boot/document changes restore rows and honor the switch transaction');
   assert.ok(app.includes('function focusTargetLine') && app.includes('target.closest(".b-target-editor")')
     && targetCaret.includes('el.closest && el.closest(".b-target-editor")')
     && segmentSelectSource.includes('const focusAfterRender = source === "auto-advance" || (source === "restore" && !chosen.locked)'),

@@ -128,13 +128,27 @@ async function openTaskDocument(index) {
   const documentUrl = origin + "/memoqweb/editor/projects/"
     + encodeURIComponent(task.projectGuid) + "/docs/" + encodeURIComponent(task.documentGuid);
   const seq = ++deps.taskPicker.seq;
+  const expectedTotal = Math.max(0, Number(task.segmentsAll) || 0);
   deps.taskPicker.loading = true;
   const status = document.querySelector("#taskPickerStatus");
   if (status) {
     status.textContent = `正在打开 ${task.documentName || "文档"}…`;
     status.classList.remove("error");
   }
+  let switchStarted = false;
   try {
+    // Register the switch transaction before navigation starts. The
+    // document-opened refresh may race this function and must already know the
+    // task's authoritative total so it does not build a partial row scaffold
+    // or discard a remembered deep segment.
+    switchStarted = deps.beginDocumentSwitch(documentUrl, expectedTotal);
+    if (!switchStarted) {
+      if (status) {
+        status.textContent = "另一个文档切换尚未完成，请稍后重试。";
+        status.classList.add("error");
+      }
+      return;
+    }
     const loaded = await window.serapiHost.loadEngine(documentUrl, { show: false });
     if (seq !== deps.taskPicker.seq) return;
     if (!loaded || !loaded.ok) throw new Error("load-engine-failed");
@@ -149,31 +163,54 @@ async function openTaskDocument(index) {
       return;
     }
     const cachedRows = deps.cachedWorkspaceRows(documentUrl);
-    let preloaded = cachedRows
-      ? { rows: cachedRows.rows, total: cachedRows.total, docUrl: documentUrl }
-      : await readEngineRowsForSwitch(documentUrl, seq);
-    if (seq !== deps.taskPicker.seq) return;
-    if (!preloaded) {
-      // Legacy fallback for a bridge that reports ready before listRows is
-      // materialized. Reuse its rows instead of issuing another read that can
-      // observe a different document state.
-      preloaded = await waitForTaskDocument(documentUrl, seq);
+    let preloaded = null;
+    // The document-opened refresh usually installs the target while this task
+    // picker is still waiting. Do not duplicate its listRows round-trip before
+    // the transaction waiter; the waiter still enforces restore completion.
+    if (!sameEnginePath(deps.getCurrentDocumentUrl(), documentUrl)) {
+      preloaded = cachedRows
+        ? { rows: cachedRows.rows, total: cachedRows.total, docUrl: documentUrl }
+        : await readEngineRowsForSwitch(documentUrl, seq);
       if (seq !== deps.taskPicker.seq) return;
       if (!preloaded) {
-        deps.clearWorkspaceForUnavailableDocument("memoQ 返回无权查看该文档，或文档已被移除。请重新选择在线任务。");
-        if (status) {
-          status.textContent = "无法打开：memoQ 返回无权查看或文档已不可用。请选择其他任务。";
-          status.classList.add("error");
+        // Legacy fallback for a bridge that reports ready before listRows is
+        // materialized. Reuse its rows instead of issuing another read that can
+        // observe a different document state.
+        preloaded = await waitForTaskDocument(documentUrl, seq);
+        if (seq !== deps.taskPicker.seq) return;
+        if (!preloaded) {
+          deps.clearWorkspaceForUnavailableDocument("memoQ 返回无权查看该文档，或文档已被移除。请重新选择在线任务。");
+          if (status) {
+            status.textContent = "无法打开：memoQ 返回无权查看或文档已不可用。请选择其他任务。";
+            status.classList.add("error");
+          }
+          return;
         }
-        return;
+      }
+      if (expectedTotal > 0) {
+        preloaded = Object.assign({}, preloaded, {
+          total: Math.max(Number(preloaded.total) || 0, expectedTotal),
+        });
       }
     }
     if (status) status.textContent = "正在载入工作区…";
+    // E303: keep the picker open and the workspace non-interactive until the
+    // target rows are installed and the remembered segment restore has settled.
+    // The old code closed the picker before refresh; a dropped/in-flight refresh
+    // left the old list clickable during the transition.
+    const switched = await deps.refreshWorkspaceForDocumentSwitch(documentUrl, preloaded).catch(() => false);
+    if (seq !== deps.taskPicker.seq) return;
+    if (!switched) {
+      if (status) {
+        status.textContent = "工作区载入未完成，请重试。";
+        status.classList.add("error");
+      }
+      return;
+    }
     deps.closeTaskPicker();
     // Cached rows paint the same document immediately; a fresh listRows then
     // revalidates in the background. Without cache, readiness rows are passed
     // through so the workspace does not issue a second listRows round-trip.
-    await deps.refreshWorkspaceFromEngine(true, preloaded).catch(() => {});
     if (cachedRows) {
       setTimeout(() => {
         deps.refreshWorkspaceFromEngine().catch(() => {});
@@ -187,6 +224,7 @@ async function openTaskDocument(index) {
       status.classList.add("error");
     }
   } finally {
+    if (switchStarted) deps.endDocumentSwitch();
     if (seq === deps.taskPicker.seq) deps.taskPicker.loading = false;
   }
 }

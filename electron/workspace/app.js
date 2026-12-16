@@ -3419,6 +3419,9 @@ function rowsSignature(rows) {
 function scheduleEngineRefresh(delay = 700) { return engineSync.scheduleEngineRefresh(delay); }
 async function refreshWorkspaceFromEngine(force = false, preloaded = null) { return engineSync.refreshWorkspaceFromEngine(force, preloaded); }
 async function pollEngineForRealRows() { return engineSync.pollEngineForRealRows(); }
+function beginDocumentSwitch(targetDocUrl, expectedTotal) { return engineSync.beginDocumentSwitch(targetDocUrl, expectedTotal); }
+function endDocumentSwitch() { return engineSync.endDocumentSwitch(); }
+async function refreshWorkspaceForDocumentSwitch(targetDocUrl, preloaded = null) { return engineSync.refreshWorkspaceForDocumentSwitch(targetDocUrl, preloaded); }
 
 function resetHeaderPlaceholder() {
   const projectEl = document.querySelector(".crumb-project");
@@ -3935,6 +3938,7 @@ const engineSync = window.SerapiEngineSync.create({
   patchSegmentListRow,
   renderEditor,
   restoreRememberedRow: restoreRememberedRowForDocument,
+  hasPendingRememberedRowRestore: hasPendingRememberedRowRestoreForDocument,
   loadSegmentDetail,
   saveDraftNow,
   saveDraft,
@@ -4097,6 +4101,8 @@ const segSelect = window.SerapiSegmentSelect.create({
   getStatusSyncTimer: () => statusSyncTimer,
   setStatusSyncTimer: (v) => { statusSyncTimer = v; },
   getWorkspaceSource: () => workspaceSource,
+  isDocumentSwitching: () => engineSync.isDocumentSwitching(),
+  getDocumentGeneration: () => engineSync.getDocumentGeneration(),
 });
 const tagProfileUi = window.SerapiTagProfileUi.create({
   window: window,
@@ -4476,6 +4482,7 @@ function initSimilarOverlay() { return bootGlue.initSimilarOverlay(); }
 function scanFullDocumentForSimilar() { return bootGlue.scanFullDocumentForSimilar(); }
 function initSimilarScan() { return bootGlue.initSimilarScan(); }
 function restoreRememberedRowForDocument(options) { return segSelect.restoreRememberedRow(options); }
+function hasPendingRememberedRowRestoreForDocument() { return segSelect.hasPendingRestore(); }
 function clearSegmentMemoryForDocument() { return segSelect.clearRememberedRows(); }
 function bootWorkspace() { return bootGlue.bootWorkspace(); }
 document.querySelector("#tmCompareRestore")?.addEventListener("click", restoreTmCompare);

@@ -124,6 +124,9 @@ window.SerapiEngineSync = (() => {
     const setVirtualTotal = deps.setVirtualTotal;
     const getWorkspaceEpoch = deps.getWorkspaceEpoch;
     const getWorkspaceSource = deps.getWorkspaceSource;
+    const hasPendingRememberedRowRestore = typeof deps.hasPendingRememberedRowRestore === "function"
+      ? deps.hasPendingRememberedRowRestore
+      : () => false;
 function applyRemoteSegment(remote) {
   if (!remote || getWorkspaceSource() !== "engine-listRows") return;
   if (textProjection && typeof textProjection.projectSegmentText === "function") {
@@ -232,6 +235,7 @@ async function flushRemoteContentRows() {
   if (!loaded.length) return;
   const host = window.serapiHost;
   if (!host || !host.sidecar) return;
+  const generation = documentGeneration;
   const seq = (remoteNormalizeSeq += 1, remoteNormalizeSeq);
   let reply = null;
   try {
@@ -240,7 +244,7 @@ async function flushRemoteContentRows() {
       project: { name: "memoQ", file: "", languages: "", progress: null },
     });
   } catch (_) { return; }
-  if (seq !== remoteNormalizeSeq) return;
+  if (seq !== remoteNormalizeSeq || generation !== documentGeneration) return;
   if (!reply || !reply.ok || !reply.result) return;
   for (const remote of reply.result.segments || []) applyRemoteSegment(remote);
 }
@@ -258,8 +262,9 @@ function loadVirtualBlock(rowNo, background) {
     virtualBlockStale.delete(blockKey);
   }
   if (virtualBlockPromises.has(blockKey)) return virtualBlockPromises.get(blockKey);
-  const promise = loadVirtualBlockNow(rowNo, background).finally(() => {
-    virtualBlockPromises.delete(blockKey);
+  let promise = null;
+  promise = loadVirtualBlockNow(rowNo, background).finally(() => {
+    if (virtualBlockPromises.get(blockKey) === promise) virtualBlockPromises.delete(blockKey);
   });
   virtualBlockPromises.set(blockKey, promise);
   return promise;
@@ -287,6 +292,7 @@ function getVirtualBlockController() {
   virtualBlockController = factory.create({
     document, window, ctx: virtualBlockContext, VIRTUAL_BLOCK_SIZE,
     mergeVirtualRows, makeVirtualPlaceholder, renderSegmentList, patchSegmentListRow, renderEditor, loadSegmentDetail,
+    getDocumentGeneration: () => documentGeneration,
   });
   return virtualBlockController;
 }
@@ -348,6 +354,96 @@ function scheduleEngineRefresh(delay = 700) {
   setEngineRefreshTimer(setTimeout(refreshWorkspaceFromEngine, delay));
 }
 
+// E303 文档切换事务：document-switch 在开始导航前登记目标任务和任务总段数。
+// 任务选择器在整个事务提交前保持打开；切换期间 segment-select 只消费只读闸门。
+let documentSwitchTransaction = null;
+let documentTransitionLocks = 0;
+let documentGeneration = 0;
+
+const waitForDocumentSwitch = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function sameDocumentPath(left, right) {
+  try {
+    const a = new URL(String(left || ""));
+    const b = new URL(String(right || ""));
+    return a.origin === b.origin
+      && a.pathname.replace(/\/+$/, "") === b.pathname.replace(/\/+$/, "");
+  } catch (_) {
+    return String(left || "") === String(right || "");
+  }
+}
+
+function activeDocumentSwitch(expectedDocUrl) {
+  if (!documentSwitchTransaction) return null;
+  if (expectedDocUrl && !sameDocumentPath(documentSwitchTransaction.url, expectedDocUrl)) return null;
+  return documentSwitchTransaction;
+}
+
+function isDocumentSwitching() {
+  return documentTransitionLocks > 0;
+}
+
+function getDocumentGeneration() {
+  return documentGeneration;
+}
+
+function beginDocumentSwitch(targetDocUrl, expectedTotal = 0) {
+  const url = String(targetDocUrl || "").trim();
+  if (!url || documentSwitchTransaction) return false;
+  documentSwitchTransaction = {
+    url,
+    expectedTotal: Math.max(0, Number(expectedTotal) || 0),
+    startedOnTarget: sameDocumentPath(getCurrentDocumentUrl(), url),
+  };
+  documentTransitionLocks += 1;
+  documentGeneration += 1;
+  return true;
+}
+
+function endDocumentSwitch() {
+  if (!documentSwitchTransaction) return;
+  documentSwitchTransaction = null;
+  documentTransitionLocks = Math.max(0, documentTransitionLocks - 1);
+}
+
+async function refreshWorkspaceForDocumentSwitch(targetDocUrl, preloaded = null, timeoutMs = 15000) {
+  const target = String(targetDocUrl || (documentSwitchTransaction && documentSwitchTransaction.url) || "").trim();
+  if (!target) return false;
+  const deadline = Date.now() + Math.max(1000, Number(timeoutMs) || 15000);
+  // Re-selecting the currently open task document must still force one fresh
+  // refresh; otherwise the skip-preload path would close the picker without
+  // revalidating the same URL.
+  const sameDocumentReload = !!(documentSwitchTransaction && documentSwitchTransaction.startedOnTarget);
+  let refreshAttempted = false;
+  const targetReady = () => sameDocumentPath(getCurrentDocumentUrl(), target) && getSegments().length;
+  while (Date.now() < deadline) {
+    if (getEngineRefreshInFlight()) {
+      await waitForDocumentSwitch(60);
+      continue;
+    }
+    if (targetReady() && (!sameDocumentReload || refreshAttempted)) {
+      if (!hasPendingRememberedRowRestore() && !getEngineRefreshInFlight()) return true;
+      await waitForDocumentSwitch(60);
+      continue;
+    }
+    if (Date.now() < getEngineRefreshQuietUntil()) {
+      await waitForDocumentSwitch(60);
+      continue;
+    }
+    if (getJumpBusy()) {
+      await waitForDocumentSwitch(60);
+      continue;
+    }
+    refreshAttempted = true;
+    await refreshWorkspaceFromEngineInner(true, preloaded);
+    if (targetReady() && !hasPendingRememberedRowRestore() && !getEngineRefreshInFlight()) {
+      return true;
+    }
+    await waitForDocumentSwitch(120);
+  }
+  return false;
+}
+
 async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) {
   const host = window.serapiHost;
   if (!host || !host.invokeEngineApi || !host.sidecar || getEngineRefreshInFlight() || getJumpBusy()) { if (host && host.sidecar) scheduleEngineRefresh(120); return false; }
@@ -355,6 +451,7 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
   const activeEditing = getSegments()[state.current];
   const epoch = getWorkspaceEpoch();
   const activeKey = getSegments()[state.current] ? getSegments()[state.current].key : "";
+  let transitionLocked = false;
   setEngineRefreshInFlight(true);
   try {
     let info = null;
@@ -364,12 +461,17 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
     }
     const docUrl = String((info && info.engineUrl) || "");
     const docChanged = !!docUrl && docUrl !== getCurrentDocumentUrl();
+    const activeSwitch = activeDocumentSwitch(docUrl);
+    const expectedTotal = activeSwitch ? activeSwitch.expectedTotal : 0;
     // A dirty row belongs to the previous document. Once the Engine has
     // navigated, the periodic/auto refresh must be allowed to install the new
     // document; otherwise the workspace keeps the old rows until a manual click.
     if (!force && !docChanged && activeEditing
         && (activeEditing._userEdited || activeEditing._dirty)) return false;
     if (docChanged) {
+      documentGeneration += 1;
+      documentTransitionLocks += 1;
+      transitionLocked = true;
       // Native/task-page navigation bypasses the switch dialog. Persist the
       // previous document's dirty row before its DOM is replaced, and cancel
       // the debounced timer so it cannot write new-document text into the old
@@ -389,8 +491,13 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
       setVirtualDocumentUrl("");
       virtualLoadedBlocks.clear();
       virtualLoadingBlocks.clear();
+      virtualBlockPromises.clear();
       virtualBlockLoadedAt.clear();
       virtualBlockStale.clear();
+      remoteContentRows.clear();
+      remoteNormalizeSeq += 1;
+      clearTimeout(getRemoteContentTimer());
+      setRemoteContentTimer(0);
       segmentDetailCache.clear();
       segmentDetailInFlight.clear();
       setPreviewRows({});
@@ -421,7 +528,8 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
     if (listed && listed.ok && listed.value && listed.value.ok
         && Array.isArray(listed.value.rows) && listed.value.rows.length) {
       const rows = listed.value.rows;
-      setDocumentRowTotal(Number(listed.value.total) || rows.length);
+      const listedTotal = Number(listed.value.total) || rows.length;
+      setDocumentRowTotal(Math.max(listedTotal, expectedTotal));
       rememberWorkspaceRows(docUrl, rows, getDocumentRowTotal());
       if (getDocumentRowTotal() > getSegments().length) ensureVirtualScaffold();
       // A page reload can race the first periodic refresh: the full scaffold is
@@ -559,7 +667,9 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
         let restoredRememberedRow = false;
         if (docChanged) {
           try {
-            restoredRememberedRow = await restoreRememberedRow({ totalAuthoritative: false });
+            restoredRememberedRow = await restoreRememberedRow({
+              totalAuthoritative: expectedTotal > 0,
+            });
           } catch (_) {}
         }
         if (!restoredRememberedRow) loadSegmentDetail(state.current);
@@ -570,6 +680,7 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
     }
   } catch (_) {}
   finally {
+    if (transitionLocked) documentTransitionLocks = Math.max(0, documentTransitionLocks - 1);
     setEngineRefreshInFlight(false);
   }
   setEngineRefreshTries(getEngineRefreshTries() + 1);
@@ -610,7 +721,13 @@ async function pollEngineForRealRows() {
       scheduleVirtualScroll,
       scheduleEngineRefresh,
       refreshWorkspaceFromEngine,
-      pollEngineForRealRows
+      pollEngineForRealRows,
+      // E303: document-switch transaction and document-generation gate.
+      beginDocumentSwitch,
+      endDocumentSwitch,
+      isDocumentSwitching,
+      getDocumentGeneration,
+      refreshWorkspaceForDocumentSwitch
     };
   }
   return { create };

@@ -91,7 +91,11 @@ function jumpSelectTarget(target) {
   if (idx < 0) return false;
   setJumpLockTarget(Number(target));
   setJumpLockUntil(Infinity);
-  deps.selectSegment(target);
+  if (deps.selectSegment(target) === false) {
+    setJumpLockTarget(0);
+    setJumpLockUntil(0);
+    return false;
+  }
   // selectSegment normally sets state.current, but keep an invariant for the
   // virtual-row path where detail loading can race the first render.
   if (!getSegments()[getState().current] || Number(getSegments()[getState().current].no) !== Number(target)) {

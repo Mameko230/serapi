@@ -6,29 +6,37 @@
     const document = deps.document;
     const window = deps.window;
     const ctx = deps.ctx;
+    const getDocumentGeneration = typeof deps.getDocumentGeneration === "function"
+      ? deps.getDocumentGeneration
+      : () => 0;
 async function loadVirtualBlockNow(rowNo, background) {
   if (!ctx.virtualRowsEnabled) return false;
   const host = window.serapiHost;
   if (!host || !host.invokeEngineApi || !host.sidecar) return false;
+  const generation = getDocumentGeneration();
   const blockStart = Math.max(0, Math.floor((Number(rowNo) - 1) / deps.VIRTUAL_BLOCK_SIZE) * deps.VIRTUAL_BLOCK_SIZE);
   const blockKey = blockStart + 1;
   if (ctx.virtualLoadedBlocks.has(blockKey) || ctx.virtualLoadingBlocks.has(blockKey)) return false;
   ctx.virtualLoadingBlocks.add(blockKey);
   try {
     const reply = await host.invokeEngineApi("windowRows", [blockStart, deps.VIRTUAL_BLOCK_SIZE]);
+    if (generation !== getDocumentGeneration()) return false;
     if (!reply || !reply.ok || !reply.value || !reply.value.ok || !Array.isArray(reply.value.rows)
         || !reply.value.rows.length) return false;
     let normalized = await host.sidecar.call("workspace.normalize", {
       rows: reply.value.rows,
       project: { name: "memoQ", file: "", languages: "", progress: null },
     });
+    if (generation !== getDocumentGeneration()) return false;
     if (!normalized || !normalized.ok || !normalized.result) {
       await new Promise((resolve) => setTimeout(resolve, 120));
+      if (generation !== getDocumentGeneration()) return false;
       normalized = await host.sidecar.call("workspace.normalize", {
         rows: reply.value.rows,
         project: { name: "memoQ", file: "", languages: "", progress: null },
       }).catch(() => null);
     }
+    if (generation !== getDocumentGeneration()) return false;
     if (!normalized || !normalized.ok || !normalized.result) return false;
     const list = document.querySelector("#segList");
     const top = list ? list.scrollTop : 0;
