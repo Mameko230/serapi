@@ -660,7 +660,9 @@ async function bootWorkspace() {
   scheduleEngineRefresh(2500);
   pollEngineForRealRows();
   let restoredRememberedRow = false;
-  try { restoredRememberedRow = await restoreRememberedRow(); } catch (_) {}
+  try {
+    restoredRememberedRow = await restoreRememberedRow({ totalAuthoritative: false });
+  } catch (_) {}
   if (!restoredRememberedRow) loadSegmentDetail(state.current);
 }
     return {

@@ -160,6 +160,9 @@ const ROW_MEMORY_KEY = "serapi:lastSegmentByDocument";
 let selectionGeneration = 0;
 let restoreGeneration = 0;
 let rememberRetryTimer = 0;
+let pendingRestore = null;
+let pendingRestoreTimer = 0;
+const PENDING_RESTORE_DELAYS = [150, 300, 600, 1000, 1500, 2200, 3000, 4000];
 
 function rememberDocumentEnabled() {
   try {
@@ -199,9 +202,16 @@ function removeRememberedRow(doc) {
   writeRememberedRows(map);
 }
 
+function clearPendingRestore() {
+  clearTimeout(pendingRestoreTimer);
+  pendingRestoreTimer = 0;
+  pendingRestore = null;
+}
+
 function clearRememberedRows() {
   clearTimeout(rememberRetryTimer);
   rememberRetryTimer = 0;
+  clearPendingRestore();
   try { storage.removeItem(ROW_MEMORY_KEY); } catch (_) {}
 }
 
@@ -289,31 +299,110 @@ function restoreFallbackRow(doc, run, selectionAtStart) {
   return true;
 }
 
-async function restoreRememberedRow() {
-  if (!rememberDocumentEnabled()) return false;
+function pendingRestoreStillValid(pending) {
+  if (!pending || !rememberDocumentEnabled()) return false;
+  if (String(getCurrentDocumentUrl() || "").trim() !== pending.doc) return false;
+  if (selectionGeneration !== pending.selectionAtStart) return false;
+  const entry = readRememberedRows()[pending.doc];
+  return !!(entry
+    && Number(entry.no) === pending.no
+    && String(entry.key || "").trim() === pending.key);
+}
+
+function schedulePendingRestore() {
+  if (!pendingRestore) return;
+  clearTimeout(pendingRestoreTimer);
+  pendingRestoreTimer = 0;
+  if (pendingRestore.attempt >= PENDING_RESTORE_DELAYS.length) {
+    pendingRestore = null;
+    return;
+  }
+  const delay = PENDING_RESTORE_DELAYS[pendingRestore.attempt];
+  pendingRestore.attempt += 1;
+  pendingRestoreTimer = setTimeout(() => {
+    pendingRestoreTimer = 0;
+    retryPendingRestore();
+  }, delay);
+}
+
+function queuePendingRestore(doc, entry, selectionAtStart) {
+  const no = Number(entry && entry.no);
+  const key = String(entry && entry.key || "").trim();
+  if (!doc || !Number.isFinite(no) || no < 1 || !key) return;
+  if (!pendingRestore || pendingRestore.doc !== doc || pendingRestore.no !== no
+      || pendingRestore.key !== key || pendingRestore.selectionAtStart !== selectionAtStart) {
+    pendingRestore = { doc, no, key, selectionAtStart, attempt: 0 };
+  }
+  schedulePendingRestore();
+}
+
+function retryPendingRestore() {
+  const pending = pendingRestore;
+  if (!pending) return;
+  if (!pendingRestoreStillValid(pending)) {
+    clearPendingRestore();
+    return;
+  }
+  restoreRememberedRow({ fromRetry: true, totalAuthoritative: false }).catch(() => {});
+}
+
+async function restoreRememberedRow(options = {}) {
+  const fromRetry = !!(options && options.fromRetry);
+  const totalAuthoritative = !fromRetry && !(options && options.totalAuthoritative === false);
+  if (fromRetry) {
+    const pending = pendingRestore;
+    if (!pending || !pendingRestoreStillValid(pending)) {
+      clearPendingRestore();
+      return false;
+    }
+  } else {
+    clearPendingRestore();
+  }
+  if (!rememberDocumentEnabled()) {
+    clearPendingRestore();
+    return false;
+  }
   const doc = String(getCurrentDocumentUrl() || "").trim();
   if (!doc) return false;
   const map = readRememberedRows();
-  if (!Object.prototype.hasOwnProperty.call(map, doc)) return false;
+  if (!Object.prototype.hasOwnProperty.call(map, doc)) {
+    clearPendingRestore();
+    return false;
+  }
   const run = ++restoreGeneration;
   const selectionAtStart = selectionGeneration;
   const total = currentRowTotal();
   const entry = map[doc];
   if (!entry || typeof entry !== "object") {
+    clearPendingRestore();
     removeRememberedRow(doc);
     return restoreFallbackRow(doc, run, selectionAtStart);
   }
   const no = Number(entry.no);
   const savedKey = String(entry.key || "").trim();
-  if (!Number.isFinite(no) || no < 1 || no > total || !savedKey) {
+  if (!Number.isFinite(no) || no < 1 || !savedKey) {
+    clearPendingRestore();
     removeRememberedRow(doc);
     return restoreFallbackRow(doc, run, selectionAtStart);
+  }
+  if (no > total) {
+    if (totalAuthoritative) {
+      clearPendingRestore();
+      removeRememberedRow(doc);
+      return restoreFallbackRow(doc, run, selectionAtStart);
+    }
+    // The startup/swing-in total may still be provisional (for example the
+    // bridge reports its current 100-row window first). Keep the memory and
+    // retry; deleting it here is the E302 restart-loss root cause.
+    queuePendingRestore(doc, entry, selectionAtStart);
+    return false;
   }
   const filterActive = getFilterIsActive();
   const hits = filterActive ? (getFilterHits() || []) : null;
   let segments = getSegments();
   let seg = no <= segments.length ? segments[no - 1] : null;
   if (seg && seg.key && String(seg.key).trim() !== savedKey) {
+    clearPendingRestore();
     removeRememberedRow(doc);
     return restoreFallbackRow(doc, run, selectionAtStart);
   }
@@ -325,25 +414,33 @@ async function restoreRememberedRow() {
     segments = getSegments();
     seg = no <= segments.length ? segments[no - 1] : null;
     if (seg && seg.key && String(seg.key).trim() !== savedKey) {
+      clearPendingRestore();
       removeRememberedRow(doc);
       return restoreFallbackRow(doc, run, selectionAtStart);
     }
   }
   if (run !== restoreGeneration || selectionGeneration !== selectionAtStart
       || String(getCurrentDocumentUrl() || "").trim() !== doc) return false;
-  if (filterActive && !visible) return restoreFallbackRow(doc, run, selectionAtStart);
-  if (!seg || seg._virtual || seg._loading || !seg.key) {
+  if (filterActive && !visible) {
+    clearPendingRestore();
     return restoreFallbackRow(doc, run, selectionAtStart);
   }
+  if (!seg || seg._virtual || seg._loading || !seg.key) {
+    queuePendingRestore(doc, entry, selectionAtStart);
+    return false;
+  }
   if (String(seg.key).trim() !== savedKey) {
+    clearPendingRestore();
     removeRememberedRow(doc);
     return restoreFallbackRow(doc, run, selectionAtStart);
   }
+  clearPendingRestore();
   selectSegment(no, "restore");
   return true;
 }
 
 function selectSegment(no, source) {
+  if (source !== "restore" && source !== "restore-fallback") clearPendingRestore();
   const idx = getSegments().findIndex((s) => Number(s.no) === Number(no)); if (idx < 0) return;
     selectionGeneration += 1;
     clearTimeout(rememberRetryTimer);

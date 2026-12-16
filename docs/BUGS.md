@@ -92,3 +92,4 @@
 | Ctrl+A 全选 + Backspace 内容清空但换行行全部残留；且 Ctrl+A 拦截门对 contenteditable 根恒为 null，真机上从未生效 | 删除路径刻意保行结构且浏览器默认选择的 range 端点是编辑器根（非行节点），解析不到行直接放弃 | `tests/test_target_edit.js`、`tests/test_editor_actions.js`；E279 dev 真机通过 |
 | 点原文 `<br>` Tag 改为换行后，同段其他 rxt 家族 Tag（内容不同）全部被误识别为换行 | 规则按家族名匹配且编辑的是内置 `mq:rxt` 兜底规则本身，一个保存覆盖整个家族 | `tests/test_tag_profile.js`、workspace-contract；E278 dev 待真机 |
 | tag-projection 刷新路径 `data-label`/`title` 写入未转义的原始标签文本（初始渲染路径已转义）；属性经 DOM 写入无注入风险，仅 dataset 取值不一致 | `tag-projection.js` 刷新时直接 setAttribute 原始 label | 未闭环；下轮随 pill 渲染统一收敛 |
+| E302 深段记忆在冷启动/切文档时丢失，重启回第 1 段；浅段（≤100）正常 | 首批 `listRows` 的 total 可能只是当前 100 行窗口；`restoreRememberedRow` 把 `no > total` 当越界并 `removeRememberedRow`，total 追平后没有重试 | `tests/test_segment_memory.js`（暂态 total 保留/退避重试）；dev 冷启动/重载深段恢复通过，待真机 |

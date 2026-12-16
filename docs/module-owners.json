@@ -224,11 +224,11 @@
       "module": "segment-select",
       "owner": "workspace-segment-select",
       "files": ["electron/workspace/segment-select.js"],
-      "public": ["create(deps): scheduleStatusSync/segmentRowId/scheduleStatusVerification/refreshVisibleStatuses/syncRowStatuses/scheduleDetailSync/selectSegment"],
-      "state": "选段请求生命周期、切段冲刷编排、状态同步 glue",
+      "public": ["create(deps): scheduleStatusSync/segmentRowId/scheduleStatusVerification/refreshVisibleStatuses/syncRowStatuses/scheduleDetailSync/restoreRememberedRow/clearRememberedRows/selectSegment"],
+      "state": "选段请求生命周期、切段冲刷编排、按文档行记忆暂态 total 恢复、状态同步 glue",
       "deps": ["row-switch-orchestrator.js", "status-sync.js", "status-authority.js", "autosave-manager.js", "editor-input.js"],
-      "tests": ["tests/test_autosave_manager.js", "tests/test_row_switch_orchestrator.js", "tests/test_e290_reconcile.py"],
-      "smoke": ["E264", "E290"],
+      "tests": ["tests/test_autosave_manager.js", "tests/test_row_switch_orchestrator.js", "tests/test_e290_reconcile.py", "tests/test_segment_memory.js"],
+      "smoke": ["E264", "E290", "E302"],
       "p0": true
     }
   ]

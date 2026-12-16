@@ -41,6 +41,7 @@ function makeHarness(options) {
   let filterActive = !!opts.filterActive;
   let filterHits = opts.filterHits || [];
   let docUrl = opts.docUrl || DOC_URL;
+  let total = opts.total === undefined ? segments.length : opts.total;
   const calls = [];
   const noop = () => {};
   const loadVirtualBlock = async (no, background) => {
@@ -66,7 +67,7 @@ function makeHarness(options) {
     getSegLoadMoreInFlight: () => false, getDetailSyncInFlight: () => false,
     setDetailSyncInFlight: noop, getDetailSyncTimer: () => 0, setDetailSyncTimer: noop,
     getFilterIsActive: () => filterActive, getFilterHits: () => filterHits,
-    getDocumentRowTotal: () => opts.total === undefined ? segments.length : opts.total,
+    getDocumentRowTotal: () => total,
     getCurrentDocumentUrl: () => docUrl, loadVirtualBlock,
     getFreshStatusAvailable: () => false, setFreshStatusAvailable: noop,
     getHits: () => [], setHits: noop, getHitsAutoRefreshTimer: () => 0,
@@ -83,6 +84,7 @@ function makeHarness(options) {
     api, segments, state, storage, calls,
     setFilter(value, hits) { filterActive = !!value; filterHits = hits || []; },
     setDocUrl(value) { docUrl = String(value || ''); },
+    setTotal(value) { total = Number(value); },
     memory() {
       const raw = storage.getItem(STORE_KEY);
       return raw ? JSON.parse(raw) : null;
@@ -164,6 +166,37 @@ async function main() {
   }
 
   {
+    const h = makeHarness({
+      segments: [makeSegment(1)], total: 1,
+      memory: { 'https://example.test/doc/1': { no: 3, key: 'k3' } },
+    });
+    const realSetTimeout = context.setTimeout;
+    const realClearTimeout = context.clearTimeout;
+    const timers = [];
+    context.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
+    context.clearTimeout = () => {};
+    try {
+      assert.strictEqual(await h.api.restoreRememberedRow({ totalAuthoritative: false }), false,
+        'a provisional total must not restore a deep remembered row yet');
+      assert.deepStrictEqual(h.memory()['https://example.test/doc/1'], { no: 3, key: 'k3' },
+        'a provisional total must not delete the remembered deep row');
+      h.segments.push(makeSegment(2), makeSegment(3));
+      h.setTotal(3);
+      const retry = timers.find((timer) => timer.ms === 150);
+      assert.ok(retry, 'a provisional restore keeps a retry scheduled');
+      retry.fn();
+      await Promise.resolve();
+      await Promise.resolve();
+      assert.strictEqual(h.state.current, 2,
+        'the remembered row restores once the full row scaffold arrives');
+      assert.strictEqual(h.segments[2]._focusOnRender, true);
+    } finally {
+      context.setTimeout = realSetTimeout;
+      context.clearTimeout = realClearTimeout;
+    }
+  }
+
+  {
     const h = makeHarness({ remember: false });
     h.api.selectSegment(2);
     assert.strictEqual(h.memory(), null, 'disabled remember-last-document stops row writes');
@@ -205,13 +238,14 @@ async function main() {
   const html = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'index.html'), 'utf8');
   assert.ok(html.includes('记住上次打开的文档及所在段'),
     'the remember-last-document control describes that it also remembers the row');
-  assert.ok(bootGlue.includes('restoredRememberedRow = await restoreRememberedRow()')
+  assert.ok(app.includes('function restoreRememberedRowForDocument(options) { return segSelect.restoreRememberedRow(options); }')
+    && bootGlue.includes('restoreRememberedRow({ totalAuthoritative: false })')
     && bootGlue.includes('if (!restoredRememberedRow) loadSegmentDetail(state.current)')
-    && engineSync.includes('if (docChanged)') && engineSync.includes('restoreRememberedRow()')
+    && engineSync.includes('restoreRememberedRow({ totalAuthoritative: false })')
     && app.includes('restoreRememberedRow: restoreRememberedRowForDocument')
     && app.includes('clearSegmentMemory: clearSegmentMemoryForDocument')
     && app.includes('storage: localStorage') && app.includes('getFilterHits: () => filterHits'),
-    'workspace boot and document changes attempt row restoration before their normal detail load');
+    'workspace boot/document changes preserve and restore deep row memory');
   assert.ok(app.includes('function focusTargetLine') && app.includes('target.closest(".b-target-editor")')
     && targetCaret.includes('el.closest && el.closest(".b-target-editor")')
     && segmentSelectSource.includes('const focusAfterRender = source === "auto-advance" || (source === "restore" && !chosen.locked)'),

@@ -4475,7 +4475,7 @@ function getEditorActionController() { return bootGlue.getEditorActionController
 function initSimilarOverlay() { return bootGlue.initSimilarOverlay(); }
 function scanFullDocumentForSimilar() { return bootGlue.scanFullDocumentForSimilar(); }
 function initSimilarScan() { return bootGlue.initSimilarScan(); }
-function restoreRememberedRowForDocument() { return segSelect.restoreRememberedRow(); }
+function restoreRememberedRowForDocument(options) { return segSelect.restoreRememberedRow(options); }
 function clearSegmentMemoryForDocument() { return segSelect.clearRememberedRows(); }
 function bootWorkspace() { return bootGlue.bootWorkspace(); }
 document.querySelector("#tmCompareRestore")?.addEventListener("click", restoreTmCompare);
