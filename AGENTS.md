@@ -82,6 +82,14 @@ docs/P0_GUARD_INDEX.md
 - 不引入未在 ADR 中说明的跨层依赖；新增/删除模块边界、移动状态所有权按 C 类写 ADR。
 - 连续两次同类补丁必须评估模式化/ADR，不继续堆分支。
 
+## 模块化硬规则（新功能 / 新模块必读）
+
+- **落 owner module**：新功能的逻辑必须落在按 `docs/MODULE_GOVERNANCE.md` 选定的 owner module；`app.js` 只许 deps 接线 + 一行壳函数，禁止在 `app.js` 写业务逻辑、禁止反向依赖（owner module 不许 import app.js 状态，一切经 deps 显式传入）。
+- **禁止隐式全局依赖**：模块只许消费 `create(deps)` 形参显式传入的依赖；不许直接读其他模块的内部变量、不许依赖未传入的全局。app.js 任何 `Serapi*.create({...})` 实参改动必须过 `electron/tests/module-wiring-contract.js`（重复键 / 漏传非可选 deps 静态拦截）。
+- **新模块三登记**：`electron/workspace/module-graph.json`（所在 group + requires）、`electron/workspace/index.html`（script 标签，按 group 顺序）、`docs/FEATURE_GUARD_INDEX.md`（守卫入口）。漏登记 = 打包契约不过。
+- **不变式优先于调用点补丁**：破坏性操作（销毁 DOM、写回、状态迁移）前必须维持模块声明的不变式（如「销毁 DOM 前 model 必须是 DOM 的完整投影」，E297）；在守卫处一次闭环，禁止逐个调用点打创可贴。连续两个调用点踩同一坑 = 该抽不变式或写 ADR。
+- **UI 新面板的 owner**：对话框/面板类新 UI 由调用域 owner 模块自持（DOM 注入或 index.html 片段 + 模块内样式段），样式用现有 token（`--font-ui` / `--ink` / `--muted` / `--jade` 等），禁止写死字体字号颜色。
+
 ## 交付格式
 
 ```text
