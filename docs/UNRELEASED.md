@@ -14,11 +14,19 @@
 |---|---|---|---|---|---|
 | 已合入 | fix | 草稿误报根因修复（detail 干净文本基线）+ TM/TB 快速切段冷查询优化 | #182 | agent | E294/E295 待真机 |
 | 已合入 | chore | 守卫账本同步：失效断言校正、行数预算统一、owner 账本补登 | #181 | agent | 离线守卫全过；无运行时语义变化，无真机项 |
+| 待合入 | fix | 当前行高亮不跟随 + 多行段删字跳视口根因（接线漏传 `$$`）+ 同族接线修复 + 模块接线守卫 | — | agent | E296 dev CDP 复测通过，待真机 |
 | — | — | （2.3.6 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.3.6.md，含 #167–#179 / app.js 模块化拆分 + E293） | — | — | — |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### #183 当前行高亮/视口稳定根因修复 + 模块接线守卫（A 类）
+
+- E296 根因：#168 拆分第二批给 target-selection 传依赖时误写 `$, $, esc`（`$` 重复、`$$` 漏传；对象字面量重复键合法故无语法报错），`markTargetLine` 每次执行抛 `$$ is not a function`：`state.currentLine` 永不更新 → 点击/方向键高亮不跟随；删除类 input 事件 target 是 contenteditable 根，`editor-input.handle` 回退到失步的 currentLine=行 0，`stabilizeCaretViewport`/`revealCodeRow` 以行 0 为目标把 `scrollTop` 拉到 0 → 多行段中段删字视图跳回段首。修复：补传 `$$`；`handle` 行解析对齐兄弟处理器模式（事件目标 → 选区锚点 → 回退行 → currentLine）。
+- 同族接线修复（新守卫实测揪出）：engine-sync `flushRemoteContentRows` 的远端规范化序号在拆分后 ReferenceError（全局 getter/setter 未随迁），flush 整体失败——序号计数器收归模块私有 `remoteNormalizeSeq`；segment-select 删除三处未使用且未传入的死解构。
+- 守卫：新增 `electron/tests/module-wiring-contract.js` 并加入 npm test 链——静态校验 app.js 全部 27 个 `Serapi*.create({...})` 调用点：禁重复键、create 体内消费的非可选 deps 必须显式传入（已实证能拦截本笔误原样）。守卫生效性经「回退笔误→测试红→恢复→测试绿」验证。
+- 账本：BUGS.md / FEATURE_GUARD_INDEX.md / SMOKE.md 登记 E296。
 
 ### #182 草稿误报根因 + TM/TB 冷查询优化（B 类）
 

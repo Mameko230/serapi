@@ -3739,7 +3739,7 @@ function toast(text) {
 
 const targetSel = window.SerapiTargetSelection.create({
   document: window.document,
-  $, $, esc,
+  $, $$, esc,
   state,
   getSegments: () => segments,
   perfOn: PERF_ON,
