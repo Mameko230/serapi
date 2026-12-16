@@ -12,14 +12,14 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
-| 已合入 | chore | 守卫账本同步：失效断言校正、行数预算统一、owner 账本补登 | #TBD | agent | 离线守卫全过；无运行时语义变化，无真机项 |
+| 已合入 | chore | 守卫账本同步：失效断言校正、行数预算统一、owner 账本补登 | #181 | agent | 离线守卫全过；无运行时语义变化，无真机项 |
 | — | — | （2.3.6 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.3.6.md，含 #167–#179 / app.js 模块化拆分 + E293） | — | — | — |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
 
-### #TBD 守卫账本同步（B 类）
+### #181 守卫账本同步（B 类）
 
 - 校正 `electron/tests/workspace-contract.js` 失效断言：detail 切片起点终点统一用 `segmentDetail`，此前终点误用 `app` 导致检查对象恒为假空。
 - 新增 `tests/architecture_budget.py` 作为行数预算唯一源（bridge 650 / app.js 4500 / workspace-contract 1200）；`test_architecture_limits.py` 与 `test_module_contract.py` 改为 import，app.js 上限由 7996 降至 4500（仍高于当前 4,377 行，只收紧不放宽）。
