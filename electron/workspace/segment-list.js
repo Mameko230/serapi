@@ -21,6 +21,9 @@
     const normalizeStatus = deps.normalizeStatus;
     const renderContext = deps.renderContext;
     const applySnapshot = deps.applySnapshot;
+    const localEditState = deps.localEditState;
+    const saveDraft = deps.saveDraft;
+    const textProjection = deps.textProjection;
     const loadVirtualBlock = deps.loadVirtualBlock;
     const scheduleVirtualScroll = deps.scheduleVirtualScroll;
     const visibleSegments = deps.visibleSegments;
@@ -106,7 +109,9 @@ async function applySegmentWindow(startNo, motionAnchorNo) {
   if (!normalized || !normalized.ok || !normalized.result || !normalized.result.ok) return false;
   const anchorNo = Number(motionAnchorNo) || Number(reply.value.rows[0].rowNo) || 1;
   setDocumentRowTotal(Math.max(Number(getDocumentRowTotal()) || 0, Number(reply.value.total) || 0));
+  const localEditStates = localEditState.capture(getSegments(), saveDraft, textProjection);
   applySnapshot(normalized.result);
+  localEditState.restore(getSegments(), localEditStates);
   const anchorIndex = getSegments().findIndex((seg) => Number(seg.no) === Number(anchorNo));
   state.current = anchorIndex >= 0 ? anchorIndex : 0;
   // E282: 窗口滑动后当前段身份可能变化，旧命中不属于新段：清空并按新当前段
@@ -155,7 +160,9 @@ async function loadMoreSegments(direction = "down") {
     });
     if (!normalized || !normalized.ok || !normalized.result || !normalized.result.ok) return false;
     setDocumentRowTotal(Math.max(Number(getDocumentRowTotal()) || 0, Number(reply.value.total) || 0));
+    const localEditStates = localEditState.capture(getSegments(), saveDraft, textProjection);
     applySnapshot(normalized.result);
+    localEditState.restore(getSegments(), localEditStates);
     const anchorIndex = getSegments().findIndex((seg) => Number(seg.no) === Number(motionAnchorNo));
     state.current = anchorIndex >= 0 ? anchorIndex : 0;
     // E282: 同 applySegmentWindow——滑动后旧命中不属于新当前段，清空并重载。
