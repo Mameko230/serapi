@@ -1,10 +1,14 @@
 # ADR-0011: 切段离开时自动写回 memoQ（对齐 memoQ 默认保存行为）
 
-- Status: accepted
+- Status: superseded
 - Approved: 2026-12-15（用户批准；依赖 E288/E289 均已合并）
+- Superseded by: ADR-0015
 - Owner: maintainer
 - Date: 2026-12-15
 - Supersedes: none
+
+> 状态更正（2026-12-16）：本 ADR 从未实施。用户确认 ADR-0011 与 E298 冲突时
+> 以 E298 为准，切段只保留本地草稿、不自动写回；见 `ADR-0015`。
 
 ## Context
 
