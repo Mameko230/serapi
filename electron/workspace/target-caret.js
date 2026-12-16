@@ -71,6 +71,40 @@ function installTargetCaret(el, range) {
   requestAnimationFrame(() => deps.revealCodeRow(row));
 }
 
+function targetVisualLineLayout(target) {
+  let lineHeight = 16 * 1.3;
+  let padTop = 0;
+  let padBottom = 0;
+  try {
+    const style = getComputedStyle(target);
+    lineHeight = parseFloat(style.lineHeight) || (parseFloat(style.fontSize) || 16) * 1.3;
+    padTop = parseFloat(style.paddingTop) || 0;
+    padBottom = parseFloat(style.paddingBottom) || 0;
+  } catch (_) {}
+  let lineTops = [];
+  try {
+    // The target cell can be stretched to the source row's height by the grid.
+    // clientHeight then reports many visual lines even when the target itself
+    // has only one. Measure the actual text ranges instead.
+    const content = document.createRange();
+    content.selectNodeContents(target);
+    const items = Array.from(content.getClientRects())
+      .filter((item) => item && item.width > 0 && item.height > 0)
+      .sort((a, b) => a.top - b.top);
+    for (const item of items) {
+      const top = item.top;
+      // A tag pill and the surrounding text share one visual line but have
+      // different rect tops (the pill is vertically offset). Group rects by
+      // line-height, not by exact top, or a single line becomes 2–3 "visual
+      // lines" and ArrowDown never reaches the next row.
+      if (!lineTops.length || Math.abs(top - lineTops[lineTops.length - 1]) > lineHeight * 0.55) {
+        lineTops.push(top);
+      }
+    }
+  } catch (_) { lineTops = []; }
+  return { lineTops, lineHeight, padTop, padBottom };
+}
+
 function caretVisualLineInfo(target) {
   const selection = window.getSelection && window.getSelection();
   if (!target || !selection || !selection.rangeCount) return null;
@@ -104,31 +138,7 @@ function caretVisualLineInfo(target) {
   }
   if (!rect) return null;
   const box = target.getBoundingClientRect();
-  const style = getComputedStyle(target);
-  const lineHeight = parseFloat(style.lineHeight) || (parseFloat(style.fontSize) || 16) * 1.3;
-  const padTop = parseFloat(style.paddingTop) || 0;
-  const padBottom = parseFloat(style.paddingBottom) || 0;
-  let lineTops = [];
-  try {
-    // The target cell can be stretched to the source row's height by the grid.
-    // clientHeight then reports many visual lines even when the target itself
-    // has only one. Measure the actual text ranges instead.
-    const content = document.createRange();
-    content.selectNodeContents(target);
-    const items = Array.from(content.getClientRects())
-      .filter((item) => item && item.width > 0 && item.height > 0)
-      .sort((a, b) => a.top - b.top);
-    for (const item of items) {
-      const top = item.top;
-      // A tag pill and the surrounding text share one visual line but have
-      // different rect tops (the pill is vertically offset). Group rects by
-      // line-height, not by exact top, or a single line becomes 2–3 "visual
-      // lines" and ArrowDown never reaches the next row.
-      if (!lineTops.length || Math.abs(top - lineTops[lineTops.length - 1]) > lineHeight * 0.55) {
-        lineTops.push(top);
-      }
-    }
-  } catch (_) { lineTops = []; }
+  const { lineTops, lineHeight, padTop, padBottom } = targetVisualLineLayout(target);
   let line = Math.max(0, Math.round((rect.top - box.top - padTop) / lineHeight));
   let total = Math.max(1, Math.round((target.clientHeight - padTop - padBottom) / lineHeight));
   if (lineTops.length) {
@@ -217,6 +227,24 @@ function placeCaretAtPoint(target, x, y) {
   return true;
 }
 
+function moveVisualLine(delta, x) {
+  if (delta !== 1 && delta !== -1) return false;
+  const selection = window.getSelection && window.getSelection();
+  const anchor = selection && selection.rangeCount ? selection.getRangeAt(0).startContainer : null;
+  const target = deps.targetElementOf(document.activeElement) || deps.targetElementOf(anchor);
+  if (!target) return false;
+  const info = caretVisualLineInfo(target);
+  if (!info || info.total <= 1) return false;
+  const next = info.line + delta;
+  if (next < 0 || next >= info.total) return false;
+  if (!Number.isFinite(x)) return false;
+  const { lineTops, lineHeight } = targetVisualLineLayout(target);
+  const top = lineTops[next];
+  if (!Number.isFinite(top)) return false;
+  const y = top + Math.min(lineHeight / 2, 9);
+  return placeCaretAtPoint(target, x, y);
+}
+
 function targetVisualLineRect(target, lastLine) {
   if (!target) return null;
   try {
@@ -295,6 +323,7 @@ function moveTargetCaret(delta, x) {
       visualLine: caretVisualLineInfo,
       viewportX: caretViewportX,
       visualRect: targetVisualLineRect,
+      moveVisualLine,
       focusLineAtX: focusTargetLineAtX,
       move: moveTargetCaret,
     };

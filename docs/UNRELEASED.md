@@ -22,7 +22,8 @@
 | 已合入 | fix | Tag pill 长文本显示限长：长显 32 / 短显 8（闭合 Tag 完整身份、title 全文） | #191 | agent | E300 离线守卫通过，待真机/构建目检 |
 | 已合入 | fix | E301 折行行内原生 + 跨行 DOM hit-test 落点 + 纯 Tag 行 atStart/x 定位（Q2/Q5/Q6） | #192 | agent | E301 离线守卫 + dev 只读复测通过，待真机构建 |
 | 已合入 | fix | E301 复测修正：focusTargetLine 纯 Tag 行 atStart 方向 + dev 只读复测记录 | #193 | agent | E301 只读复测通过，待真机构建 |
-| 待合入 | fix | E301 复测修正：空行向上移动保持视觉 x（0x0 range 回退）+ 只读复测记录 | #194 | agent | E301 空行上下向只读复测通过，待真机构建 |
+| 已合入 | fix | E301 复测修正：空行向上移动保持视觉 x（0x0 range 回退）+ 只读复测记录 | #194 | agent | E301 空行上下向只读复测通过，待真机构建 |
+| 待合入 | fix | E301 复测修正：折行内视觉行显式落点（跳过行末 Tag 视觉行）+ 只读复测记录 | #195 | agent | E301 折行上下向只读复测通过，待最终构建 |
 | — | — | （2.3.6 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.3.6.md，含 #167–#179 / app.js 模块化拆分 + E293） | — | — | — |
 
 ## 详细记录
@@ -47,6 +48,7 @@
 - 守卫：`tests/test_target_caret.js`（pill 前/后归一化、纯 Tag 行 start/end）、`tests/test_e301_arrow_caret.py`（折行 visual-line 原生、跨行 hit-test 落点、旧 offset helper 移除、atStart、原生-only 捷径退役）；`electron/tests/workspace-contract.js` 更新为新机制。
 - P0：不涉及写回/确认/IPC/存储语义；`caretTextOffset` 与 Backspace/Enter/Home/End 保持原语义。
 - 待真机：在最终构建验证空行→纯 Tag 行（行首/行尾按 x）、空行向上进入文本/纯 Tag 行、多行含 pill 折行上下键、跨段边界 x 保持、当前行高亮、程序化聚焦与当前行滚动；Home/End/Enter/Backspace 回归不变。
+- 后续修正：复测发现折行内单 pill 视觉行同样会被 Chromium 原生跳过，折行内视觉行已改为显式落点，见本文件下一节 E301 复测修正。
 
 ### 待合入：E301 复测修正——focusTargetLine 纯 Tag 行 atStart 方向（B 类）
 
@@ -62,6 +64,14 @@
 - 根因：空行/元素级选区的 range rect 为 0x0，`caretViewportX` 返回 null；`focusTargetLineAtX` 在 `atLastLine=true` 时回退 `focusTargetLine(..., false)` → 行尾。
 - 修复：`target-caret.js` 新增 `lineFallbackViewportX`：0x0 range 时用目标行内容左界（element offset>0 时用前子节点右界）作为视觉 x，保留既有 hit-test 路径；`app.js` 不变。
 - 验证：`tests/test_target_caret.js` 新增空行与 pill 后 element-level fallback 断言（旧代码 FAIL / 修复后 PASS）；dev 只读复测：空行 ArrowUp 到短文本行选区 offset 0、单 Tag 行 pill 前，折行文本按视觉 x 落最后视觉行，向下进入纯 Tag 行仍 pill 前；无写回、无 dirty/draft。
+- 守卫：`tests/test_target_caret.js`、`tests/test_e301_arrow_caret.py`；待最终构建验收。
+
+### 待合入：E301 复测修正——折行内视觉行显式落点（B 类）
+
+- 背景：E301 复测（2026-12-16）发现，多行含 Tag 折行文本段内，光标在文本视觉行按 ArrowDown 进入行末单 Tag 视觉行时，视图跳到段末；向上移动正常。
+- 根因：E301 初版把折行内视觉行仍交还 Chromium 原生。Chromium 跳过仅含非编辑 pill 的视觉行，并落到后文可编辑行；浏览器 caret reveal 将 `codePane` 滚到段末。Q5 的“原生异常时回落”此前只覆盖目标行边界，没有覆盖折行内视觉行。
+- 修复：`target-caret.js` 抽出 `targetVisualLineLayout`，新增 `moveVisualLine`（按行高分组定位相邻视觉行 y，经 `caretRangeFromPoint` + pill 边界归一化落点）；`workspace-panels` 的 target 编辑区分支在跨行前先调用 `moveTargetVisualLine`，仅首/末视觉行继续跨目标行/段边界。Home/End、Enter/Backspace、source 只读区、写回/确认/IPC/存储不变。
+- 验证：`tests/test_target_caret.js` 新增相邻视觉行 hit-test 断言（旧代码缺少 `moveVisualLine` → FAIL / 修复后 PASS）；`tests/test_e301_arrow_caret.py` 改为拒绝折行内原生捷径；dev 只读复测：修复前连续 ArrowDown 从文本视觉行跳到后文行且 `codePane` 滚到 max，修复后经行末 Tag 视觉行再到下一目标行，滚动稳定；向上逐视觉行正常；无 dirty。
 - 守卫：`tests/test_target_caret.js`、`tests/test_e301_arrow_caret.py`；待最终构建验收。
 
 ### 待合入：E297 渲染前收编守卫回归——跨段串文与程序化编辑回滚（B 类，E299）
