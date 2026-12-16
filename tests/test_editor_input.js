@@ -102,6 +102,13 @@ listeners.compositionstart({ target: { isEditor: true } });
 assert.strictEqual(V.isComposing(), true, 'composition inside the target editor sets the flag');
 listeners.compositionend({ target: { isEditor: false } });
 assert.strictEqual(V.isComposing(), false, 'compositionend clears the flag');
+// E284 真机路径：contenteditable 根获得焦点时 targetElementOf 只认 .target-text，
+// compositionstart 的 target 是 .b-target-editor 根；必须按编辑器范围判定。
+const compositionRoot = { closest: (sel) => (sel === '.b-target-editor' ? {} : null) };
+listeners.compositionstart({ target: compositionRoot });
+assert.strictEqual(V.isComposing(), true, 'compositionstart on the contenteditable root arms the IME guard');
+listeners.compositionend({ target: compositionRoot });
+assert.strictEqual(V.isComposing(), false, 'compositionend on the root clears the guard');
 
 // E290：reconcile（切走前收编 DOM 未同步文本，含 IME preedit）。
 assert.strictEqual(typeof V.reconcile, 'function');

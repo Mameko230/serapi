@@ -30,8 +30,17 @@
     // 被 handle 早退，_dirty 保持 false，远端更新闸（_dirty/_userEdited）拦不住——
     // 需要独立的组合中标记让 applyRemoteSegment/detail 合并推迟重放。
     let composing = false;
+    function compositionStartsInTarget(event) {
+      const target = event && event.target;
+      if (targetElementOf(target)) return true;
+      // 真实打字焦点在 contenteditable 根（.b-target-editor）上；行 div 不可
+      // 聚焦，所以 compositionstart 的 target 可能就是根而不是 .target-text。
+      // targetElementOf 只认行元素，会把真实路径挡掉（与 E290 focusout 同根因）。
+      const node = target && target.nodeType === 3 ? target.parentElement : target;
+      return !!(node && node.closest && node.closest(".b-target-editor"));
+    }
     document.addEventListener("compositionstart", (event) => {
-      if (targetElementOf(event.target)) composing = true;
+      if (compositionStartsInTarget(event)) composing = true;
     }, true);
     document.addEventListener("compositionend", () => { composing = false; }, true);
     // E290：失焦瞬间（点击切走的路径）DOM 仍持有 preedit，但浏览器在 focusout
