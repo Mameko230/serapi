@@ -38,7 +38,10 @@ function readRememberLastDocument() {
 
 function writeRememberLastDocument(enabled) {
   try { storage.setItem(REMEMBER_DOC_KEY, enabled ? "1" : "0"); } catch (_) {}
-  if (!enabled) clearLastDocument();
+  if (!enabled) {
+    try { if (typeof deps.clearSegmentMemory === "function") deps.clearSegmentMemory(); } catch (_) {}
+    clearLastDocument();
+  }
   syncRememberDocumentControl();
 }
 

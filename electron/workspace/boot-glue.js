@@ -56,6 +56,7 @@ window.SerapiBootGlue = (() => {
     rejectCurrentSegment,
     renderContext,
     renderEditor,
+    restoreRememberedRow,
     renderHitDetail,
     renderHits,
     renderQA,
@@ -78,6 +79,7 @@ window.SerapiBootGlue = (() => {
     updateDataSource,
     visibleHits,
     getWorkspaceSource,
+    clearSegmentMemory,
     getCurrentDocumentUrl,
     getVirtualDocumentUrl,
     getUiConfig,
@@ -421,6 +423,7 @@ function getHomeViewController() {
     getSegments: () => segments,
     getCurrentDocumentUrl: () => getCurrentDocumentUrl(),
     getVirtualDocumentUrl: () => getVirtualDocumentUrl(),
+    clearSegmentMemory,
   });
   return homeViewController;
 }
@@ -656,7 +659,9 @@ async function bootWorkspace() {
   setInterval(() => { if (getWorkspaceSource() === "engine-listRows") refreshPageMeta(); }, 5000);
   scheduleEngineRefresh(2500);
   pollEngineForRealRows();
-  loadSegmentDetail(state.current);
+  let restoredRememberedRow = false;
+  try { restoredRememberedRow = await restoreRememberedRow(); } catch (_) {}
+  if (!restoredRememberedRow) loadSegmentDetail(state.current);
 }
     return {
       engineAutoCloseEnabled,
