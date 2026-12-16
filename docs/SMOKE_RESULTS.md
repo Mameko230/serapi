@@ -13,7 +13,7 @@
 
 ### 2026-12-16 · dev 冒烟复测（E302/E303/E284/E288；非安装版回执）
 
-环境：dev Electron（CDP 9224）+ 真实 memoQ 测试文档，只用 2500 段 A、2150 段 B；只记录段号/布尔/计数/时序，不含 URL、GUID、项目名、正文。全程未做服务端写回；E288 受控探针的合成脏行/草稿已清理并刷新复原。
+环境：dev Electron（CDP 9224）+ 真实 memoQ 测试文档，只用 2500 段 A、2150 段 B；只记录段号/布尔/计数/时序，不含 URL、GUID、项目名、正文。E302/E303/E284/E288 探针未做服务端写回；E288 受控探针的合成脏行/草稿已清理并刷新复原。随后追加的 P0 写回/确认在受控测试行做了可恢复的服务端写回，见下。
 
 | 项 | 结果 | 脱敏证据 |
 |---|---|---|
@@ -24,7 +24,18 @@
 | E284 IME 根目标 | dev CDP 路径通过；物理 IME 待测 | `Input.imeSetComposition`：`compositionstart` isTrusted、target=`DIV.target-editor.b-target-editor`（根）、isTargetLine=false；`editorInput.isComposing()===true`；`_dirty/_userEdited=false`；取消后 composing=false、preedit 消失、标记仍 false。 |
 | E288 非虚拟窗口滑动 | 受控 dev 探针通过；自然非虚拟文档/安装版待测 | #209 修复前真实 `workspace.normalize` result 无 `ok` 字段，`applySegmentWindow(900,1040)` 返回 false、rows 仍 2500；#209 后返回 true、rows=300；受控非活动脏行的 tgt/tgtLines/`_dirty`/`_userEdited`/`_serverTgt`/`_localEditSeq` 均保留；清理合成草稿并刷新后 rows=2500、current=1040、干净。探针把 virtualRowsEnabled 强制 false，属受控路径，不是自然非虚拟文档验收。 |
 
-边界：以上都是 dev/CDP 结果，不是 Setup 安装版通过；E284 的物理系统 IME、E288 的自然非虚拟文档（≤500 段）窗口滑动、P0 写回/确认/权限/状态完整矩阵仍需安装版/用户复测。E302/E303/E284/E288 的 P0 行状态继续 🧪。
+#### 2026-12-17 追加 · P0 写回/确认/权限/状态受控 dev 抽测
+
+测试文档 A（2500 段）的两个测试行，只记段号/布尔/长度/哈希/状态；未把正文写入日志或仓库。写回/确认后已恢复原正文与状态。
+
+| 项 | 结果 | 脱敏证据 |
+|---|---|---|
+| P0-01/P0-02 写入回读 | dev 抽测通过 | 行1041（单行、无 Tag、edited、unlocked）附加临时标记后保存：本地/服务器回读长度 32→36、内容哈希一致、服务器 rowId 与 `seg.key` 匹配、状态 edited；随后 Backspace 移除标记并保存：长度回 32、哈希回原值、服务器状态 edited。两步服务端回读按 rowNo 1041 取值。 |
+| P0-04 确认同一 rowId | dev 抽测通过 | 行1041 `saveCurrentSegment(true)`：服务器状态 edited→reviewer2，server rowId 与 `seg.key` 匹配，正文保持原值；本地先乐观 confirmed，随后自动前进到行1042。随后行1041 做一次编辑+保存：服务器状态 reviewer2→edited；移除临时编辑并保存后正文长度 32/哈希回原值，最终 local/server 同为 edited、dirty/userEdited=false，current 回1040。 |
+| P0-05 无编辑不改状态 | dev 抽测通过 | 选中行11（confirmed，无编辑）执行保存动作：toast/状态栏「无修改，未写回」；本地与服务器状态仍 confirmed，dirty/userEdited=false（后查服务器 row11 仍 confirmed）。 |
+| P0-07 锁定权限 | dev 抽测通过 | 行1（locked=true、edited，无改动）尝试确认动作：toast「当前行已锁定，不能保存/确认/拒绝」；本地/服务器状态 edited、内容哈希不变、dirty/userEdited=false。 |
+
+边界：以上都是 dev/CDP 结果，不是 Setup 安装版通过；E284 的物理系统 IME、E288 的自然非虚拟文档（≤500 段）窗口滑动、P0 完整写回/确认/权限/状态矩阵（只读/跟踪修改、写入/确认失败回滚、Tag 与 R2 行、安装版状态稳定等）仍需安装版/用户复测。E302/E303/E284/E288 的 P0 行状态继续 🧪。
 
 ## 2.3.3（历史 prerelease；保留 dev 证据）
 
