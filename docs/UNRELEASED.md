@@ -12,7 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
-| 已合入 | fix | 干净文本行投影（ADR-0013）：E294 换行 Tag/全文基线与 listRows 摘要覆盖 | #189 | agent | E294 待真机 |
+| 已合入 | fix | 干净文本行投影（ADR-0013）：E294 换行 Tag/全文基线与 listRows 摘要覆盖 | #189 | agent | E294 detail 到达只读通过，待构建验收 |
 | 已合入 | fix | 草稿误报根因修复（detail 干净文本基线）+ TM/TB 快速切段冷查询优化 | #182 | agent | E294/E295 待真机 |
 | 已合入 | chore | 守卫账本同步：失效断言校正、行数预算统一、owner 账本补登 | #181 | agent | 离线守卫全过；无运行时语义变化，无真机项 |
 | 已合入 | fix | 当前行高亮不跟随 + 多行段删字跳视口根因（接线漏传 `$$`）+ 同族接线修复 + 模块接线守卫 | #183 | agent | E296 dev CDP 复测通过，待真机 |
@@ -21,7 +21,8 @@
 | 已合入 | fix | E297 渲染前收编守卫回归：跨段串文修复 + Enter/程序化编辑回滚修复 | #190 | agent | E299 dev CDP 修复前 FAIL / 修复后 PASS，待真机 |
 | 已合入 | fix | Tag pill 长文本显示限长：长显 32 / 短显 8（闭合 Tag 完整身份、title 全文） | #191 | agent | E300 离线守卫通过，待真机/构建目检 |
 | 已合入 | fix | E301 折行行内原生 + 跨行 DOM hit-test 落点 + 纯 Tag 行 atStart/x 定位（Q2/Q5/Q6） | #192 | agent | E301 离线守卫 + dev 只读复测通过，待真机构建 |
-| 待合入 | fix | E301 复测修正：focusTargetLine 纯 Tag 行 atStart 方向 + dev 只读复测记录 | #193 | agent | E301 后端到端只读复测通过，待真机构建 |
+| 已合入 | fix | E301 复测修正：focusTargetLine 纯 Tag 行 atStart 方向 + dev 只读复测记录 | #193 | agent | E301 只读复测通过，待真机构建 |
+| 待合入 | fix | E301 复测修正：空行向上移动保持视觉 x（0x0 range 回退）+ 只读复测记录 | — | agent | E301 空行上下向只读复测通过，待真机构建 |
 | — | — | （2.3.6 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.3.6.md，含 #167–#179 / app.js 模块化拆分 + E293） | — | — | — |
 
 ## 详细记录
@@ -45,15 +46,23 @@
 - 候选方案：A（Q5 首选）段内交还原生 + 段边界接管；被合成 Chromium 纯 Tag 行跳过实证否定。B（Q5 预设回落，最终采用）折行行内原生 + 跨行/段边界显式 DOM hit-test 落点，避免 DOM 锚点写入与额外键语义变化。
 - 守卫：`tests/test_target_caret.js`（pill 前/后归一化、纯 Tag 行 start/end）、`tests/test_e301_arrow_caret.py`（折行 visual-line 原生、跨行 hit-test 落点、旧 offset helper 移除、atStart、原生-only 捷径退役）；`electron/tests/workspace-contract.js` 更新为新机制。
 - P0：不涉及写回/确认/IPC/存储语义；`caretTextOffset` 与 Backspace/Enter/Home/End 保持原语义。
-- 待真机：在脱敏测试文档验证空行→纯 Tag 行（行首/行尾按 x）、多行含 pill 折行上下键、跨段边界 x 保持、当前行高亮、程序化聚焦与当前行滚动；Home/End/Enter/Backspace 回归不变。
+- 待真机：在最终构建验证空行→纯 Tag 行（行首/行尾按 x）、空行向上进入文本/纯 Tag 行、多行含 pill 折行上下键、跨段边界 x 保持、当前行高亮、程序化聚焦与当前行滚动；Home/End/Enter/Backspace 回归不变。
 
 ### 待合入：E301 复测修正——focusTargetLine 纯 Tag 行 atStart 方向（B 类）
 
-- 背景：用户重启 dev 后要求先做 E294/E301 只读验证。重载 #192 后，E301 只读路径用真实文档的结构化空行→纯 Tag 行验证，发现 `focusTargetLine` 无文本节点分支把方向写反（`collapse(!atStart)`）：atStart 实际落行尾、atEnd 落行首；离线测试只守了源码字符串，未发现该布尔反向。
+- 背景：用户重启 dev 后要求先做 E294/E301 只读验证。重载 #192 后，E301 只读路径用结构化空行→纯 Tag 行验证，发现 `focusTargetLine` 无文本节点分支把方向写反（`collapse(!atStart)`）：atStart 实际落行尾、atEnd 落行首；离线测试只守了源码字符串，未发现该布尔反向。
 - 修复：`app.js` 的 `focusTargetLine` 改为 `range.collapse(atStart)`；`tests/test_e301_arrow_caret.py` 源码守卫同步；dev 重载后只读复测通过。
-- dev 只读复测（业务文档，仅结构与布尔/选区位置，不记录/输出正文）：空行 ArrowDown 进入纯 Tag 行，选区落该行 offset 0（pill 前），currentLine 跟随；`focusTargetLine(true)` 落 pill 前、`(false)` 落 pill 后；切走/切回干净段 `dirty/userEdited=false`、无草稿弹窗、drafts 数不变；已恢复原段。
-- E294 只读验证：当前业务文档所有采样 tag 段 detail 读取均返回不可用（`_detailUnavailable`），detail 到达分支未覆盖；只确认切换干净 tag 段未误置 dirty/userEdited、drafts 数不变。E294 仍待 detail 可用文档/新构建验收。
+- dev 只读复测（仅结构与布尔/选区位置）：空行 ArrowDown 进入纯 Tag 行，选区落该行 offset 0（pill 前），currentLine 跟随；`focusTargetLine(true)` 落 pill 前、`(false)` 落 pill 后；切走/切回干净段 `dirty/userEdited=false`、无草稿弹窗、drafts 数不变；已恢复原段。
+- E294 只读验证（同轮）：采样 tag 段的 detail 未到达，detail 分支未覆盖；后续安装版只读复测已确认 detail 到达（detailLoaded=true）、切走再切回 dirty/userEdited=false、无草稿弹窗、草稿数不变，见 SMOKE.md E294/E301。
 - 守卫：`tests/test_e301_arrow_caret.py`、`tests/test_target_caret.js`、`electron/tests/workspace-contract.js`；dev 只读复测通过（上）。
+
+### 待合入：E301 复测修正——空行向上移动保持视觉 x（A 类）
+
+- 背景：E301 复测（2026-12-16）发现从空行 ArrowUp 到上一文本行或单 Tag 行时落行末。
+- 根因：空行/元素级选区的 range rect 为 0x0，`caretViewportX` 返回 null；`focusTargetLineAtX` 在 `atLastLine=true` 时回退 `focusTargetLine(..., false)` → 行尾。
+- 修复：`target-caret.js` 新增 `lineFallbackViewportX`：0x0 range 时用目标行内容左界（element offset>0 时用前子节点右界）作为视觉 x，保留既有 hit-test 路径；`app.js` 不变。
+- 验证：`tests/test_target_caret.js` 新增空行与 pill 后 element-level fallback 断言（旧代码 FAIL / 修复后 PASS）；dev 只读复测：空行 ArrowUp 到短文本行选区 offset 0、单 Tag 行 pill 前，折行文本按视觉 x 落最后视觉行，向下进入纯 Tag 行仍 pill 前；无写回、无 dirty/draft。
+- 守卫：`tests/test_target_caret.js`、`tests/test_e301_arrow_caret.py`；待最终构建验收。
 
 ### 待合入：E297 渲染前收编守卫回归——跨段串文与程序化编辑回滚（B 类，E299）
 

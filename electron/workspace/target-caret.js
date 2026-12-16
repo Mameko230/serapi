@@ -139,14 +139,43 @@ function caretVisualLineInfo(target) {
   return { line: Math.min(line, total - 1), total };
 }
 
+function lineFallbackViewportX(range) {
+  const node = range.startContainer;
+  const el = node && node.nodeType === 1 ? node : node.parentElement;
+  const line = el && el.closest ? el.closest(".b-target-line") : null;
+  if (!line || !line.getBoundingClientRect) return null;
+  const box = line.getBoundingClientRect();
+  if (!box) return null;
+  let left = box.left;
+  try {
+    const style = getComputedStyle(line);
+    left += (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.borderLeftWidth) || 0);
+  } catch (_) {}
+  // Element-level carets (empty rows and pill-only rows) can report a 0x0
+  // rect. At offset > 0 use the preceding child's right edge; otherwise use
+  // the line's content-box left so vertical movement still has a visual x.
+  if (node === line && range.startOffset > 0 && line.childNodes && line.childNodes.length) {
+    const previous = line.childNodes[Math.min(range.startOffset, line.childNodes.length) - 1];
+    if (previous) {
+      try {
+        const prefix = document.createRange();
+        prefix.selectNodeContents(previous);
+        const rect = prefix.getBoundingClientRect();
+        if (rect && (rect.width || rect.height)) return rect.right;
+      } catch (_) {}
+    }
+  }
+  return left;
+}
+
 function caretViewportX() {
   const selection = window.getSelection && window.getSelection();
   if (!selection || !selection.rangeCount) return null;
   const range = selection.getRangeAt(0).cloneRange();
   range.collapse(true);
   const rect = range.getBoundingClientRect();
-  if (!rect || (!rect.height && !rect.width)) return null;
-  return rect.left;
+  if (rect && (rect.height || rect.width)) return rect.left;
+  return lineFallbackViewportX(range);
 }
 
 function pillFromNode(node) {

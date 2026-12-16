@@ -67,6 +67,60 @@ const geometryApi = context.window.SerapiTargetCaret.create({
 assert.deepStrictEqual(JSON.parse(JSON.stringify(geometryApi.visualLine(geometryTarget))), { line: 0, total: 1 });
 assert.deepStrictEqual(JSON.parse(JSON.stringify(geometryApi.visualRect(geometryTarget, false))), { top: 0, height: 20 });
 
+// E301: an empty line / element-level caret can report a 0x0 rect. Vertical
+// movement must still carry a visual x instead of falling back to line end.
+{
+  const emptyLine = {
+    nodeType: 1,
+    childNodes: [],
+    closest: (selector) => (selector === '.b-target-line' ? emptyLine : null),
+    getBoundingClientRect: () => ({ left: 40, top: 100, width: 200, height: 20 }),
+  };
+  const emptyRange = {
+    startContainer: emptyLine,
+    startOffset: 0,
+    collapse() {},
+    cloneRange() { return this; },
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }),
+  };
+  context.window.getSelection = () => ({ rangeCount: 1, getRangeAt: () => emptyRange });
+  context.getComputedStyle = () => ({ paddingLeft: '2px', borderLeftWidth: '0px' });
+  const emptyApi = context.window.SerapiTargetCaret.create({
+    document: { createRange: () => ({}) },
+    window: context.window,
+    targetElementOf: () => null,
+    revealCodeRow: () => {},
+    focusTargetLine: () => {},
+  });
+  assert.strictEqual(emptyApi.viewportX(), 42,
+    'empty line fallback x is the target line content left');
+
+  const pill = { nodeType: 1 };
+  const pillLine = {
+    nodeType: 1,
+    childNodes: [pill],
+    closest: (selector) => (selector === '.b-target-line' ? pillLine : null),
+    getBoundingClientRect: () => ({ left: 40, top: 100, width: 200, height: 20 }),
+  };
+  const afterPillRange = {
+    startContainer: pillLine,
+    startOffset: 1,
+    collapse() {},
+    cloneRange() { return this; },
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }),
+  };
+  context.window.getSelection = () => ({ rangeCount: 1, getRangeAt: () => afterPillRange });
+  const pillApi = context.window.SerapiTargetCaret.create({
+    document: { createRange: () => ({ selectNodeContents() {}, getBoundingClientRect: () => ({ right: 130, width: 30, height: 20 }) }) },
+    window: context.window,
+    targetElementOf: () => null,
+    revealCodeRow: () => {},
+    focusTargetLine: () => {},
+  });
+  assert.strictEqual(pillApi.viewportX(), 130,
+    'element-level caret after a pill uses the previous child right edge');
+}
+
 // E281: place() must reveal the line even without a .code-row ancestor —
 // target lines live in the .b-target-editor overlay, so the old
 // closest('.code-row') was always null and the reveal never ran.
