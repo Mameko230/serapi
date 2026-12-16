@@ -29,6 +29,7 @@
         "target-selection.js",
         "tag-render.js",
         "segment-list.js",
+        "local-edit-state.js",
         "engine-sync.js",
         "segment-select.js",
         "tag-profile-ui.js",
@@ -94,8 +95,7 @@
       "modules": [
         "tag-profile.js",
         "similar-patterns.js",
-        "similar.js",
-        "local-edit-state.js"
+        "similar.js"
       ]
     },
     {
@@ -202,7 +202,7 @@
     "target-selection.js": [],
     "tag-render.js": [],
     "segment-list.js": [],
-    "engine-sync.js": [],
+    "engine-sync.js": ["local-edit-state.js"],
     "segment-select.js": [],
     "tag-profile-ui.js": [],
     "editor-render.js": [],
