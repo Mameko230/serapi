@@ -680,10 +680,10 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 5. 待真机补充：**用户日常项目自然复核**——确认后回看文本是否仍丢字；toast「远端副本与本地写回不一致」出现的频率与场景（若频繁出现需追查 memoQ 副本滞后时长）。
 
 
-## E284 IME 组合中编辑器保护（2026-12-15，部分 dev 验证，真实 IME 未闭环）
+## E284 IME 组合中编辑器保护（2026-12-16 dev CDP IME 路径通过，物理 IME/安装版待）
 
 登记既有事实：组合状态跟踪（仅目标编辑器 compositionstart 置位、compositionend 复位）；当前段组合期间远端更新推迟到 compositionend 重放；周期补丁跳过当前组合段；detail 合并视组合中为 localEditing（元数据-only）。守卫：`tests/test_editor_input.js`（组合状态机）。
-待真机补充：真实输入法 compositionstart 门未闭环，合成事件不算真实验证；需真实 IME 复测组合中切走/远端到达场景。
+待真机补充：2026-12-16 dev `Input.imeSetComposition` 通过：`compositionstart` isTrusted、target 为 `.b-target-editor` 根、`editorInput.isComposing()===true`、`_dirty/_userEdited===false`，空文本取消后 composing/preedit 复位。物理系统 IME 与安装版复测仍待；合成事件仍不作为物理输入法通过。
 
 ## E285 确认后状态不抖动（2026-12-15，dev 守卫通过，安装版复核待补）
 
@@ -829,13 +829,13 @@ dev 自测（2026-12-16，只读结构/布尔/选区位置）：无记忆冷启�
 
 待真机：冷启动/切文档/工作区重载恢复上次段；筛选回落保留记忆、身份失配/越界清理；锁定只选不聚焦；有未决草稿时三态对话框；关闭开关后清除且不恢复；首行行首聚焦及后续 detail 重绘焦点保持；不产生写回/确认/状态副作用。
 
-## E303 文档切换事务、旧选择隔离与深段记忆（2026-12-16，离线守卫 + dev 通过，待真机/构建）
+## E303 文档切换事务、旧选择隔离与深段记忆（2026-12-16，离线守卫 + dev 复测通过，待安装版/构建）
 
 背景：2.3.7 深段记忆在冷启动/切文档时可能在首批 total 只有 100 行的窗口内被误删；长文档 A→B 切换时任务选择器先关闭，新 rows/恢复尚未完成，旧段列表仍可点击，会建立旧/混合选择会话，导致当前段号、内容和记忆目标不一致。ADR-0014（C 类）把切换定义为 engine-sync 事务并加入代次闸门。
 
 实现：`document-switch` 在导航前登记目标任务与 `segmentsAll` 权威 total；任务选择器保持打开直到目标 rows 安装、恢复尝试结束；`engine-sync` 在事务期间持有只读闸门与 document generation，自动刷新使用登记 total，虚拟块/远端行补丁补 generation 校验；`segment-select` 在事务期间拒绝非 `restore` 来源的选择。`restoreRememberedRow` 对暂态 total 不再立即清理，保留并退避重试；恢复成功或权威 total 确认越界后才清理。切换目标已由 document-opened 刷新安装时不再重复 listRows。
 
-守卫：`tests/test_document_switch.js`（事务登记/期望 total/picker 提交前不关闭/失败保持可重试/已安装目标不重复读取）、`tests/test_segment_memory.js`（暂态 total 保留/重试/切换选择闸门/内部恢复仍可用）、`tests/test_jump_dialog.js`（跳转不绕过闸门、不残留 jump lock）、`tests/test_virtual_block_generation.js`（跨代虚拟块结果丢弃）、`tests/test_engine_generation_guards.js`（远端内容 generation 丢弃、同文档重选仍强制一次刷新）。dev 复测：事务中 `isDocumentSwitching()=true`、picker 打开、`selectSegment` 被拒且旧记忆不变；commit 后 current 与记忆目标一致；冷启动/重载深段恢复。只记录脱敏结构、段号和时序。
+守卫：`tests/test_document_switch.js`（事务登记/期望 total/picker 提交前不关闭/失败保持可重试/已安装目标不重复读取）、`tests/test_segment_memory.js`（暂态 total 保留/重试/切换选择闸门/内部恢复仍可用）、`tests/test_jump_dialog.js`（跳转不绕过闸门、不残留 jump lock）、`tests/test_virtual_block_generation.js`（跨代虚拟块结果丢弃）、`tests/test_engine_generation_guards.js`（远端内容 generation 丢弃、同文档重选仍强制一次刷新）。dev 复测：事务中 `isDocumentSwitching()=true`、picker 打开、`selectSegment` 被拒且旧记忆不变；commit 后 current 与记忆目标一致；冷启动/重载深段恢复。2026-12-16 本轮 dev：2500 段 A/current 1040 ↔ 2150 段 B/current 1061，切换期间旧列表点击与程序选择均被拒，commit 后当前段与记忆一致，A/B 记忆互不覆盖；同文档重选约 185ms 完成，页面重载和 dev 进程重启后 A/1040 恢复。只记录脱敏结构、段号和时序。
 
 真机步骤：
 

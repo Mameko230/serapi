@@ -7,9 +7,24 @@
 ## 当前按 v2.3.7 发布证据的状态
 
 - v2.3.7 发布时点：`release-evidence.json` 记 P0-01–P0-09 pass，其证据来自 2.3.6 真机延续与 2.3.7 安装版只读复测；Setup 逐项 P0 本轮未重跑。
-- v2.3.7 之后的当前 `main`：新增 E302（#199）、E303（#200）、E284（#203）、E288（#204）等写回/状态/切换相关改动，离线 153/153、Electron 12/12、check_arch PASS；这些新改动面还没有安装包真机回执，仍待用户/安装版复测。
+- v2.3.7 之后的当前 `main`：新增 E302（#199）、E303（#200）、E284（#203）、E288（#204）等写回/状态/切换相关改动，离线 153/153、Electron 12/12、check_arch PASS；这些新改动面的 2026-12-16 dev 冒烟见下节；尚无安装包真机回执，仍待用户/安装版复测。
 - `docs/P0_GUARD_INDEX.md` 当前改动面仍按 🧪 保留，不以发布时点的 pass 覆盖新改动；**待真机清单**以 `docs/SMOKE.md`、`docs/P0_GUARD_INDEX.md`、`docs/BUGS.md` 为准。
 - E294–E303 的逐项安装包回执未在本文件完整收口；不得把 dev 结果外推为 Setup 通过。
+
+### 2026-12-16 · dev 冒烟复测（E302/E303/E284/E288；非安装版回执）
+
+环境：dev Electron（CDP 9224）+ 真实 memoQ 测试文档，只用 2500 段 A、2150 段 B；只记录段号/布尔/计数/时序，不含 URL、GUID、项目名、正文。全程未做服务端写回；E288 受控探针的合成脏行/草稿已清理并刷新复原。
+
+| 项 | 结果 | 脱敏证据 |
+|---|---|---|
+| E302/E303 A↔B 切换 | dev 通过 | A（2500 段，current 1040）↔ B（2150 段，current 1061）。点击任务后 `engineSync.isDocumentSwitching()===true` 且 picker 仍开；立即点击旧列表 1032/1060、程序 `selectSegment` 均不改变 current；commit 后 rows、current 与 memory 一致，A/B 记忆互不覆盖。两次运行 A→B 为 4295/1252ms、B→A 为 244/717ms（第二次在进程重启后）。 |
+| E303 同文档重选 | dev 通过 | 重选当前 2500 段任务：switching=true、picker 打开；旧列表点击不改变 current；约 185ms 完成，仍同 doc/current 1040，picker 关闭。 |
+| E302 页面重载 | dev 通过 | workspace Page.reload 后同 doc、rows=2500、current 1040，`_dirty/_userEdited=false`。 |
+| E302 进程重启 | dev 通过 | dev Electron 完全退出并重启后：同 doc A、rows=2500、current 1040 且与 memory 匹配，`_dirty/_userEdited=false`，virtualRowsEnabled=true。 |
+| E284 IME 根目标 | dev CDP 路径通过；物理 IME 待测 | `Input.imeSetComposition`：`compositionstart` isTrusted、target=`DIV.target-editor.b-target-editor`（根）、isTargetLine=false；`editorInput.isComposing()===true`；`_dirty/_userEdited=false`；取消后 composing=false、preedit 消失、标记仍 false。 |
+| E288 非虚拟窗口滑动 | 受控 dev 探针通过；自然非虚拟文档/安装版待测 | #209 修复前真实 `workspace.normalize` result 无 `ok` 字段，`applySegmentWindow(900,1040)` 返回 false、rows 仍 2500；#209 后返回 true、rows=300；受控非活动脏行的 tgt/tgtLines/`_dirty`/`_userEdited`/`_serverTgt`/`_localEditSeq` 均保留；清理合成草稿并刷新后 rows=2500、current=1040、干净。探针把 virtualRowsEnabled 强制 false，属受控路径，不是自然非虚拟文档验收。 |
+
+边界：以上都是 dev/CDP 结果，不是 Setup 安装版通过；E284 的物理系统 IME、E288 的自然非虚拟文档（≤500 段）窗口滑动、P0 写回/确认/权限/状态完整矩阵仍需安装版/用户复测。E302/E303/E284/E288 的 P0 行状态继续 🧪。
 
 ## 2.3.3（历史 prerelease；保留 dev 证据）
 

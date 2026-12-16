@@ -5,8 +5,8 @@
 
 - 更新时间：2026-12-16
 - 分支：`main`（以 `git log -1` 为准）
-- 最近主线：`239a96e`（#207 tag-projection 属性语义核对；文档同步 PR 合并后以 `git log -1` 为准）；当前发布 v2.3.7
-- 当前目标：E302（#199）/E303（#200）已合入；ADR-0015 固化 E298「切段不自动写回」，ADR-0011 已 superseded；E284/E288 修复已合入，P0 真机矩阵仍待用户/安装版复测
+- 最近主线：以 `git log -1` 为准（2026-12-16 #208 文档同步、#209 E288 normalize 响应修复）；当前发布 v2.3.7
+- 当前目标：E302（#199）/E303（#200）已合入；ADR-0015 固化 E298「切段不自动写回」，ADR-0011 已 superseded；E302/E303/E284 dev 冒烟通过，E288 受控 dev 通过（#209）；物理 IME、自然非虚拟文档与 P0 真机矩阵仍待安装版复测
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
 
 ## 验证状态
@@ -37,6 +37,8 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 - #205：`test_filter_runtime` 局部状态断言与后台轮询隔离。
 - #206：E303 残余 generation 丢弃与同文档重选强制刷新守卫。
 - #207：tag-projection 属性转义疑点核对（非 bug，补特殊字符测试）。
+- #208：文档事实同步、旧 Release/历史文档归档与根 ROADMAP 重定向。
+- #209：E288 窗口滑动按真实 `workspace.normalize` 结果形状判定（真实 result 无 `ok` 字段）。
 - #112：退役旧入口文档并清理现行引用。
 - #113：新增 ADR-0009 行会话模块化共识。
 - #114：修复 i18n loader 测试的多行 node eval 兼容性。
@@ -69,7 +71,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 ## 已知未完成
 
 - Phase A 只读审计已完成；G1–G8 已按各自模块 PR 合入并有离线守卫。E264–E274 的已覆盖 dev 真机结果见 `docs/SMOKE_RESULTS.md`；真实 R2、实际 AR 插入、术语删除、不同 output/NumID、direct:true、确认收敛与 Setup 复核仍未闭环。ADR-0009 其余目标行为仍待各自模块 PR，不得写成当前实现。
-- E303/ADR-0014：离线守卫与 dev 已通过，待真机/构建按 `docs/SMOKE.md` E303 冷、热缓存复测；E302 深段记忆 B 类修复已在 #199 独立合入。
+- E303/ADR-0014：离线守卫与 dev 已通过；2026-12-16 本轮 dev A↔B/同文档重选/重启恢复通过（见 `SMOKE_RESULTS`），待安装版/构建按 `docs/SMOKE.md` E303 复测；E302 深段记忆 B 类修复已在 #199 独立合入。
 - #65/#66/#68：修复已合入并 dev 验证，待安装包正式复测。
 - #74：自动跳转 dev 真机通过，待安装包复测 E253。
 - #67：术语添加 HTTP 500 未能复现；诊断已合入，等待具体术语库/日志。
