@@ -21,6 +21,14 @@
 | P0-08 | 不泄露隐私：真实 URL/GUID/项目名/正文不进提交、日志、截图、fixture | `tests/test_api_fixtures.py` 的 synthetic/URL/GUID 检查；`tests/test_process_guards.py` 账本守卫 | 提交前人工脱敏检查；截图/日志抽查 | 🧪 |
 | P0-09 | 失败不破坏内容：写回/确认失败不清空本地编辑 | `tests/test_write_flow_guards.js`（失败保留 dirty/草稿、确认失败不冒充成功）；`tests/test_local_edit_state.js`；`tests/test_draft_restore_guards.py`；workspace-contract（Tag attrs 预检/分阶段失败文案） | 真实写回失败后切段再回来，内容仍在；E168 | 🧪 |
 
+## 2026-12-17 dev 受控抽测（非安装版）
+
+- P0-01/P0-02：行1041 写入临时标记 → 服务器回读长度 32→36 且哈希一致、rowId 匹配、状态 edited；移除并保存后回原长度/哈希，状态 edited。
+- P0-04：行1041 确认后服务器 edited→reviewer2，rowId 匹配；本地先 confirmed、自动前进到1042；随后编辑+保存使服务器 reviewer2→edited，移除临时编辑并保存后正文/状态恢复。
+- P0-05：行11（confirmed）无编辑保存 → 「无修改，未写回」，local/server confirmed，无 dirty。
+- P0-07：行1（locked）尝试确认 → 「当前行已锁定，不能保存/确认/拒绝」，状态/内容不变。
+- 以上是 dev 抽测，不改变 P0 行 🧪 状态；安装版/完整矩阵（只读/跟踪修改、失败回滚、Tag/R2 行等）仍待。详见 `docs/SMOKE_RESULTS.md` 2026-12-17 节。
+
 ## Tag 原子选区补充（2026-12-04，已实现待真机）
 
 `P0-06` 目前守的是换行 Tag 不丢/不多；用户进一步要求 Tag 插入遵守原子选区和原文校验：
@@ -55,7 +63,7 @@
 1. 找到受影响的 P0 编号；
 2. 先跑对应离线守卫；
 3. 跑全量离线测试；
-4. 跑全部 Electron contracts（当前 11 个，以 `electron/package.json` 的 `test` 为准）；
+4. 跑全部 Electron contracts（当前 12 个，以 `electron/package.json` 的 `test` 为准）；
 5. 涉及真实行为的，执行对应 SMOKE；
 6. 没有真机结果时，交付说明只能写“已实现，待真机验证”。
 
