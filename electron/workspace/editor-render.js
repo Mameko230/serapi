@@ -204,18 +204,28 @@ function repairTargetTagIdentities(seg) {
 // E291/E292：renderEditor 重建 DOM 移除聚焦行会同步触发 focusout；此刻 E290 的
 // reconcile 会用半拆除的旧 DOM 覆盖刚合并/删除完成的模型（CDP 插桩实测）。置位跳过。
 let editorRendering = false;
+// E299（E297 守卫回归）：DOM→model 收编只能发生在“当前 DOM 确属本段”且
+// “model 自上次渲染后未变”时。否则：
+//   ① 段间切换/自动前进时，旧段 DOM 会被收编进新段，造成上一段译文串到下一段；
+//   ② Enter 切行、合并行、撤销、清空、采用相似句等程序化编辑先改 model，
+//      旧 DOM 反向覆盖 model，导致新行建不出来/编辑被回滚。
+// model 在渲染后有意变化时，model 是权威；只有 DOM 单方面领先于 model
+// （IME preedit、遗漏的 input 等）才需要收编。
+const renderedModelText = new WeakMap();
 
 function renderEditor(seg) {
   if (!seg) return;
   if (seg._virtual || seg._loading) { renderVirtualEditor(seg); return; }
+  const previousEditorKey = document.querySelector("#editorKey")?.textContent || "";
+  const sameSegmentDom = !!previousEditorKey && previousEditorKey === String(seg.key);
   // E297（P0-03 不丢译文）：渲染会销毁整幅编辑 DOM，执行前先保证 model 是
   // DOM 的完整投影。DOM 有字而 model 没有（IME preedit 未上屏、input 事件
-  // 被跳过、Enter 切段用旧 model 拼接等）时，任何一次重渲染都会把 DOM-only
-  // 文本顶掉——"同段往下编辑后回头发现上面被吞字"的结构性根因。仅当编辑器
-  // 持有焦点/选区监护（用户正在此段编辑）时收编；采用相似句/拒绝/复制原文
-  // 等有意替换走按钮点击，焦点不在编辑器，天然跳过。合成期间 DOM 含未提交
+  // 被跳过等）时，任何一次重渲染都会把 DOM-only 文本顶掉——"同段往下编辑后
+  // 回头发现上面被吞字"的结构性根因。仅当编辑器持有焦点/选区监护（用户正在
+  // 此段编辑）、DOM 确属当前段，且 model 自上次渲染后未变时收编；程序化编辑、
+  // 远端/detail 更新等先改 model 的路径不再被旧 DOM 回滚。合成期间 DOM 含未提交
   // preedit，重建 DOM 会销毁组合，推迟到 compositionend 重放（app.js）。
-  if (getSegments()[state.current] === seg && !seg._loading) {
+  if (getSegments()[state.current] === seg && !seg._loading && sameSegmentDom) {
     const ae = document.activeElement;
     const sel = document.getSelection ? document.getSelection() : null;
     const anchorEl = (sel && sel.rangeCount)
@@ -230,7 +240,10 @@ function renderEditor(seg) {
         seg._deferredRender = true;
         return;
       }
-      editorInput.reconcile(seg);
+      const rendered = renderedModelText.get(seg);
+      if (rendered !== undefined && String(seg.tgt || "") === rendered) {
+        editorInput.reconcile(seg);
+      }
     }
   }
   repairTargetTagIdentities(seg);
@@ -238,7 +251,6 @@ function renderEditor(seg) {
   // it after the DOM replacement, otherwise the next ArrowDown has no target.
   const activeBefore = targetElementOf(document.activeElement);
   const selectionBefore = window.getSelection && window.getSelection();
-  const previousEditorKey = document.querySelector("#editorKey")?.textContent || "";
   const preserveCaret = !!(activeBefore && activeBefore.closest("#codePane")
     && getSegments()[state.current] === seg && previousEditorKey === String(seg.key)
     && selectionBefore && selectionBefore.isCollapsed);
@@ -260,6 +272,7 @@ function renderEditor(seg) {
   } finally {
     editorRendering = false;
   }
+  renderedModelText.set(seg, String(seg.tgt || ""));
   if (keepScrollTop) pane.scrollTop = scrollBefore;
   syncTargetEditorLayout();
   requestAnimationFrame(syncTargetEditorLayout);

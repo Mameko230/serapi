@@ -38,6 +38,7 @@
 /electron/workspace/target-caret.js @Mameko230
 /electron/workspace/editor-insert.js @Mameko230
 /electron/workspace/editor-input.js @Mameko230
+/electron/workspace/editor-render.js @Mameko230
 /electron/workspace/update-center.js @Mameko230
 /bridge/segment_api.js @Mameko230
 /bridge/row_ops.js @Mameko230

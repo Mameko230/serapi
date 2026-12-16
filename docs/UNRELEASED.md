@@ -18,11 +18,20 @@
 | 待合入 | fix | 当前行高亮不跟随 + 多行段删字跳视口根因（接线漏传 `$$`）+ 同族接线修复 + 模块接线守卫 | #183 | agent | E296 dev CDP 复测通过，待真机 |
 | 待合入 | fix | 段内吞字结构性修复：渲染前收编不变式（DOM→model reconcile 守卫 + input 永不早退） | #184 | agent | E297 dev CDP 修复前 FAIL / 修复后 PASS |
 | 待合入 | feature | 草稿改崩溃日志语义：取消自动恢复，三态恢复对话框（恢复/丢弃/稍后 + 逐行比对） | — | agent | E298 dev CDP 端到端 PASS，待真机 |
+| 待合入 | fix | E297 渲染前收编守卫回归：跨段串文修复 + Enter/程序化编辑回滚修复 | — | agent | E299 dev CDP 修复前 FAIL / 修复后 PASS，待真机 |
 | — | — | （2.3.6 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.3.6.md，含 #167–#179 / app.js 模块化拆分 + E293） | — | — | — |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### 待合入：E297 渲染前收编守卫回归——跨段串文与程序化编辑回滚（B 类，E299）
+
+- 背景：用户 dev 实测“确认上一段后，上一段译文出现在下一段；下一段 Enter 建不了新行；上一段只有一行且无换行时更明显”。真机 CDP 复现（2500 段测试文档）确认：段 6 单行 Enter 后 model/dom 仍 1 行而状态栏称已插入第 2 行；段 3 单行按 ArrowDown 到段 4 后，段 4 的 model/DOM 等于段 3 译文且被置脏。
+- 根因：E297 的 renderEditor 渲染前收编守卫只判断“当前段 + 编辑器有焦点/选区监护”，① 未校验编辑 DOM 的 `#editorKey` 是否属于当前渲染段；② 未区分“DOM 单方面领先于 model”与“程序化 model 更新后旧 DOM 落后”。段间自动前进/上下键时旧段 DOM 被 reconcile 进下一段；Enter 等先改 model 再渲染的路径被旧 DOM 反向覆盖。
+- 修复：同段 DOM（`#editorKey === seg.key`）且 model 自上次渲染未变时才允许 DOM→model 收编；渲染后以模块内 `WeakMap` 记录每段 model 文本基线。程序化编辑、远端/detail 更新等 model 权威路径不再被旧 DOM 回滚；同段 DOM-only 输入（IME preedit/遗漏 input）仍收编；渲染期间合成仍推迟。不改变写回/确认/IPC/存储语义。
+- 守卫：`tests/test_editor_render_guard.js`（旧代码 FAIL：model-authoritative render 调用 reconcile；修复后 PASS；段间 stale DOM 不收编）；E290/E297 既有收编路径测试保持。最小验证前/后对比：离线守卫修复前 FAIL、修复后 PASS；dev CDP 修复前 Enter 不建行/段间串文，修复后段 6 Enter 2 行、段 4 保持自身译文且 dirty=false；测试段已 reload 恢复，无写回。
+- 账本：BUGS.md / FEATURE_GUARD_INDEX.md / SMOKE.md / P0_GUARD_INDEX.md / module-owners / MODULE_OWNERSHIP / CODEOWNERS；待真机验证（确认后自动前进、上下键跨段、编辑操作族）。
 
 ### 待合入：干净文本行投影（ADR-0013，C 类，修复 E294 剩余根因）
 
