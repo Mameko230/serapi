@@ -558,7 +558,9 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
         setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 320);
         let restoredRememberedRow = false;
         if (docChanged) {
-          try { restoredRememberedRow = await restoreRememberedRow(); } catch (_) {}
+          try {
+            restoredRememberedRow = await restoreRememberedRow({ totalAuthoritative: false });
+          } catch (_) {}
         }
         if (!restoredRememberedRow) loadSegmentDetail(state.current);
         setEngineRefreshTries(0);
