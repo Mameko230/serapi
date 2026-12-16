@@ -43,7 +43,7 @@ assert "caretOffsetAtViewportPoint" not in panels
 assert "caretOffsetAtViewportPoint" not in app
 
 # A pill-only line has no text nodes: atStart must collapse at line start.
-assert "range.collapse(!atStart);" in app, (
+assert "range.collapse(atStart);" in app, (
     "focusTargetLine must honor atStart when the line has no text nodes"
 )
 

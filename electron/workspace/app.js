@@ -1141,7 +1141,7 @@ function focusTargetLine(lineIndex, atStart = true) {
     range.selectNodeContents(target);
     // Pill-only target lines have no text nodes. atStart must land before the
     // first pill instead of always collapsing to the line end.
-    range.collapse(!atStart);
+    range.collapse(atStart);
   }
   range.collapse(true);
   const sel = window.getSelection();
