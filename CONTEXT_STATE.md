@@ -5,23 +5,24 @@
 
 - 更新时间：2026-12-16
 - 分支：`main`（以 `git log -1` 为准）
-- 最近主线：`35f6f34`（#199 E302 深段记忆 B 类修复，2026-12-16）；本 PR 为 E303 C 类切换事务，合并后以 `git log -1` 为准；更早发布记录：#180 v2.3.6 latest（E293 Tag 徽章文本污染修复）
-- 当前目标：E302 B 类深段记忆修复已合入（#199）；E303/ADR-0014 文档切换事务、选择隔离与任务期望 total 实现完成（本 PR）；离线门禁已过，真机/构建复测待做
+- 最近主线：`239a96e`（#207 tag-projection 属性语义核对；文档同步 PR 合并后以 `git log -1` 为准）；当前发布 v2.3.7
+- 当前目标：E302（#199）/E303（#200）已合入；ADR-0015 固化 E298「切段不自动写回」，ADR-0011 已 superseded；E284/E288 修复已合入，P0 真机矩阵仍待用户/安装版复测
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
 
 ## 验证状态
 
 ```text
-python tests/run_all.py --full    151/151 passed
+python tests/run_all.py --full    153/153 passed
 Electron contracts                12/12 passed（逐个执行 electron/package.json 的 npm test 脚本；本机无系统 npm）
 python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 ```
 
 ## 当前架构事实
 
-- workspace 模块图：`electron/workspace/module-graph.json`（83 scripts）；`app.js` 4,490 行组合根；bridge 38/38 ESM 源 + 预构建 bundle。
+- workspace 模块图：`electron/workspace/module-graph.json`（83 scripts）；`app.js` 4,493 行组合根；bridge 38/38 ESM 源 + 预构建 bundle。
 - 已抽 workspace 模块：autosave-manager/confirm-coordinator/status-authority/row-switch-orchestrator/hits-manager/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input/editor-actions/onboarding-tour/update-center/assets/settings/font/window-background/jump-dialog/home-view/concordance/punctuation/task-picker/target-caret/target-edit/document-switch/workspace-splitter/engine-events/ui-config/preferences/filter-native/hit-menu/filter-run/segment-detail/status-sync/page-meta/virtual-block/write-back/engine-sync/local-edit-state/segment-select 等；完整脚本与依赖顺序见 `electron/workspace/module-graph.json`，模块职责见 `docs/MODULE_GOVERNANCE.md`。
 - 模块治理：`docs/MODULE_GOVERNANCE.md` 定义 owner/公开面/状态所有权；`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记 19 个高风险模块；`tests/test_module_contract.py` 守卫 owner/测试/冒烟/依赖，`tests/test_architecture_limits.py` 与 `tests/test_module_contract.py` 共用唯一预算源 `tests/architecture_budget.py`（app.js 4,500 行）。
+- ADR：15 份；ADR-0014（文档切换事务）与 ADR-0015（切段不自动写回）accepted，ADR-0011 superseded（未实施自动写回）。
 - 状态：`state`、`segments`、`hits`、hits loading/error/epoch、`qaIssues`、filter 状态由 store 接管；异步 QA/detail/context 使用 generation gate，hits 使用 rowId 关联的请求 token；文档切换事务锁与 document generation 由 `engine-sync` 持有（ADR-0014），segment-select 只读消费。
 - 持久化：草稿 v2、Tag rules v2、sidecar config v2；用户数据目录为 `~/.serapi/`。
 - Bridge：旧编辑器适配已退役；生产包只带 `bridge/bundle.js`，由 `bridge-inject.js` 注入。
@@ -29,6 +30,13 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 
 ## 最近合入
 
+- #201：ADR-0015 accepted，ADR-0011 superseded（E298 切段仅保留本地草稿）。
+- #202：P0 守卫索引替换失效的 PyQt 引用 + write-flow 失败/策略拒绝行为守卫。
+- #203：E284 IME `compositionstart` 目标改为 `.b-target-editor` 编辑器范围，覆盖 contenteditable 根。
+- #204：E288 非虚拟窗口滑动保留非活动脏行本地编辑。
+- #205：`test_filter_runtime` 局部状态断言与后台轮询隔离。
+- #206：E303 残余 generation 丢弃与同文档重选强制刷新守卫。
+- #207：tag-projection 属性转义疑点核对（非 bug，补特殊字符测试）。
 - #112：退役旧入口文档并清理现行引用。
 - #113：新增 ADR-0009 行会话模块化共识。
 - #114：修复 i18n loader 测试的多行 node eval 兼容性。
