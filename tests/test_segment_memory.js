@@ -294,6 +294,9 @@ async function main() {
     && targetCaret.includes('el.closest && el.closest(".b-target-editor")')
     && segmentSelectSource.includes('const focusAfterRender = source === "auto-advance" || (source === "restore" && !chosen.locked)'),
     'programmatic restore focus targets the contenteditable root and recovers after same-row repaints');
+  assert.ok(segmentSelectSource.includes('if (previous && previous._dirty) saveDraftNow(previous);')
+    && !segmentSelectSource.includes('saveCurrentSegment'),
+    'E298/ADR-0015: leaving a dirty segment preserves only the local draft and never auto-writes');
   console.log('SEGMENT_MEMORY_TEST: PASS');
 }
 
