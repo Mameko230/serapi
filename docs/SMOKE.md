@@ -808,10 +808,11 @@ CDP 端到端（合成 mock）：段1 打字 → 切走存草稿 → 重载工�
 
 修复：折行内视觉行 ArrowUp/ArrowDown 由 `moveVisualLine`（相邻视觉行 y 用 `caretRangeFromPoint` + pill 边界归一化）显式落点，不再交还 Chromium；首/末视觉行再跨目标行用 `focusTargetLineAtX`，段边界再切换相邻可见段。移除 `caretOffsetAtViewportPoint`/offsetAtPoint 路径；纯 Tag 行 `placeCaretInTarget` 按 offset 0 落行首、其他落行尾；`focusTargetLine` 的纯 Tag 行 atStart 改按行首。`caretTextOffset` 保持旧语义供 Backspace 等路径。
 
-守卫：`tests/test_target_caret.js`（pill x 归一化、纯 Tag 行 start/end、折行视觉行 hit-test）、`tests/test_e301_arrow_caret.py`（目标编辑器折行不交还原生、跨行 hit-test 落点、旧路径移除、atStart、原生-only 捷径退役）；`electron/tests/workspace-contract.js` 改为校验 `caretRangeFromPoint`/`placeCaretAtPoint`。
+守卫：`tests/test_target_caret.js`（pill x 归一化、纯 Tag 行 start/end、折行视觉行 hit-test、软换行视觉行/x 亲和）、`tests/test_e301_arrow_caret.py`（目标编辑器折行不交还原生、跨行 hit-test 落点、旧路径移除、atStart、原生-only 捷径退役、亲和提示源码守卫）；`electron/tests/workspace-contract.js` 改为校验 `caretRangeFromPoint`/`placeCaretAtPoint`。
 
 dev 只读复测（2026-12-16，重载加载 #192 + follow-up）：选中含空行→纯 Tag 行的干净段后，ArrowDown 从空行进入纯 Tag 行，选区落在该行元素 offset 0（pill 前），`currentLine` 跟随；`focusTargetLine(..., true)` 落 pill 前、`(..., false)` 落 pill 后；切走/切回其他干净段后 dirty/userEdited=false、无草稿弹窗、drafts 数不变；已恢复原段。复测曾发现 `focusTargetLine` 无文本节点分支 `collapse(!atStart)` 方向反转（atStart 仍落行尾），follow-up 已改为 `collapse(atStart)` 并更新守卫。
 空行向上复测（2026-12-16，dev 只读）：空行 ArrowUp 到上一短文本行落选区 offset 0（非行末），到上一单 Tag 行落在 pill 前；到上一折行文本行时保留视觉 x，在最后一个视觉行上按 x 落点，不落行尾。根因是空行选区 rect 为 0x0 时 `caretViewportX` 返回 null，`atLastLine` 回退落行末；修复后 `caretViewportX` 用目标行内容左界补 x，由 hit-test 决定落点。
 折行内视觉行复测（2026-12-16，dev 只读）：多行含 Tag 折行文本段内，光标位于文本视觉行连续 ArrowDown，修复前会跳过行末单 Tag 视觉行并落到靠后的可编辑行，`codePane` 滚到 max；修复后逐视觉行进入行末 Tag 视觉行，再跨到下一目标行，滚动保持稳定，向上逐视觉行返回正常，无 dirty。
+软换行亲和复测（2026-12-16，dev 只读）：折行内显式落点后再按 ArrowDown，光标在同一视觉行内向右跳（软换行 DOM offset 与上一视觉行行尾共用，`Range.getBoundingClientRect()` 归上一行）；修复为落点后记住目标视觉行与 x，鼠标在行首点击后按点击 y 记录、Home 落点后按下一字符 rect 记录；复测从折行文本软换行行首连续向下逐视觉行前进，从软换行行首点击或 Home 后向下均进入下一视觉行，无横向跳动；`scrollTop` 保持 0，无 dirty。
 
-待真机构建：空行向下进入纯 Tag 行应落在 Tag 前/按视觉 x；空行向上进入文本行/纯 Tag 行保持视觉 x（不落行末）；多行含 Tag 段的段内上下键逐视觉行移动并保持视觉 x（含行末 Tag 视觉行）；首/末视觉行跨段仍保持 x；纯 Tag 行程序化聚焦 atStart 落行首；当前行高亮/滚动稳定；Home/End/Enter/Backspace 行为不变。
+待真机构建：空行向下进入纯 Tag 行应落在 Tag 前/按视觉 x；空行向上进入文本行/纯 Tag 行保持视觉 x（不落行末）；多行含 Tag 段的段内上下键逐视觉行移动并保持视觉 x（含行末 Tag 视觉行）；软换行行首鼠标点击/Home 后上下键不横向跳；首/末视觉行跨段仍保持 x；纯 Tag 行程序化聚焦 atStart 落行首；当前行高亮/滚动稳定；Home/End/Enter/Backspace 行为不变。
