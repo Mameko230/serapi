@@ -835,7 +835,7 @@ dev 自测（2026-12-16，只读结构/布尔/选区位置）：无记忆冷启�
 
 实现：`document-switch` 在导航前登记目标任务与 `segmentsAll` 权威 total；任务选择器保持打开直到目标 rows 安装、恢复尝试结束；`engine-sync` 在事务期间持有只读闸门与 document generation，自动刷新使用登记 total，虚拟块/远端行补丁补 generation 校验；`segment-select` 在事务期间拒绝非 `restore` 来源的选择。`restoreRememberedRow` 对暂态 total 不再立即清理，保留并退避重试；恢复成功或权威 total 确认越界后才清理。切换目标已由 document-opened 刷新安装时不再重复 listRows。
 
-守卫：`tests/test_document_switch.js`（事务登记/期望 total/picker 提交前不关闭/失败保持可重试/已安装目标不重复读取）、`tests/test_segment_memory.js`（暂态 total 保留/重试/切换选择闸门/内部恢复仍可用）、`tests/test_jump_dialog.js`（跳转不绕过闸门、不残留 jump lock）、`tests/test_virtual_block_generation.js`（跨代虚拟块结果丢弃）。dev 复测：事务中 `isDocumentSwitching()=true`、picker 打开、`selectSegment` 被拒且旧记忆不变；commit 后 current 与记忆目标一致；冷启动/重载深段恢复。只记录脱敏结构、段号和时序。
+守卫：`tests/test_document_switch.js`（事务登记/期望 total/picker 提交前不关闭/失败保持可重试/已安装目标不重复读取）、`tests/test_segment_memory.js`（暂态 total 保留/重试/切换选择闸门/内部恢复仍可用）、`tests/test_jump_dialog.js`（跳转不绕过闸门、不残留 jump lock）、`tests/test_virtual_block_generation.js`（跨代虚拟块结果丢弃）、`tests/test_engine_generation_guards.js`（远端内容 generation 丢弃、同文档重选仍强制一次刷新）。dev 复测：事务中 `isDocumentSwitching()=true`、picker 打开、`selectSegment` 被拒且旧记忆不变；commit 后 current 与记忆目标一致；冷启动/重载深段恢复。只记录脱敏结构、段号和时序。
 
 真机步骤：
 
