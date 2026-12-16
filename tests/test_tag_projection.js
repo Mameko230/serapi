@@ -45,4 +45,41 @@ assert.ok(pill.innerHTML.includes('f3-depth'), 'pair depth projection is retaine
 assert.strictEqual(styleValues['--tag-accent'], 'var(--danger)');
 assert.strictEqual(JSON.stringify(token.nativeRef), nativeBefore, 'visual refresh never mutates nativeRef');
 assert.strictEqual(api.refresh(), 1, 'repeated projection uses the same DOM pill');
+
+// Attributes set with setAttribute take raw strings: tag-render's HTML template
+// escapes the text, and the HTML parser decodes it back to the same value. A
+// second HTML escape in refresh would make the live DOM differ from initial render.
+{
+  const specialLabel = 'A & B <tag> "quoted"';
+  const esc = (value) => String(value).replace(/[&<>"]/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
+  }[c]));
+  const specialToken = { t: 'tag', name: 'mq:rxt', display: specialLabel, nativeRef: { sourceIndex: 0 } };
+  const specialAttributes = { 'data-tag-id': 'tg-special' };
+  const specialPill = {
+    className: 'tag-pill f3-tag',
+    innerHTML: 'old',
+    style: { setProperty() {}, removeProperty() {} },
+    classList: { contains: () => false },
+    getAttribute: (name) => specialAttributes[name] || null,
+    setAttribute(name, value) { specialAttributes[name] = value; },
+    querySelector: () => null,
+  };
+  const specialApi = context.window.SerapiTagProjection.create({
+    document: { querySelectorAll: () => [specialPill] },
+    resolveToken: () => specialToken,
+    ruleFor: () => ({ kind: 'normal' }),
+    displayLabel: () => specialLabel,
+    pillClass: () => 'f3-tag',
+    iconSrc: () => '',
+    esc,
+  });
+  assert.strictEqual(specialApi.refresh(), 1);
+  assert.strictEqual(specialAttributes.title, specialLabel,
+    'title keeps the raw label; setAttribute must not HTML-escape it again');
+  assert.strictEqual(specialAttributes['data-label'], specialLabel,
+    'data-label keeps the raw label; setAttribute must not HTML-escape it again');
+  assert.ok(specialPill.innerHTML.includes(esc(specialLabel)),
+    'the innerHTML body remains HTML-escaped in the template path');
+}
 console.log('TAG_PROJECTION_TEST: PASS');

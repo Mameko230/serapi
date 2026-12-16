@@ -23,6 +23,8 @@
         if (["color", "bold", "italic", "underline"].includes(rule.kind)) classes.push("f3-mapped");
         if (pill.classList.contains("is-pair-active")) classes.push("is-pair-active");
         pill.className = classes.join(" ");
+        // setAttribute 取原值：初始 HTML 模板里的 esc() 会被解析器还原为同一字符串；
+        // 此处再 esc 会双重转义，反而让 live DOM 的 data-label 与初始渲染不一致。
         pill.setAttribute("title", String(fullLabel || ""));
         pill.setAttribute("data-label", String(fullLabel || ""));
         if (rule.kind === "color" && rule.color) pill.style.setProperty("--tag-accent", rule.color);
