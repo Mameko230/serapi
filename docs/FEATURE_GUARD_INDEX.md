@@ -18,7 +18,7 @@
 | 切行草稿按输入时快照保存，旧 timer 不读取新行 DOM | `tests/test_autosave_manager.js`；`tests/test_document_switch.js`；workspace-contract | E264 |
 | 命中面板唯一所有者 loadHitsForSegment：detail 重载/同文档快照不得清空命中；跨文档/窗口滑动显式作废重载；后台失败保留旧命中原位；AR 行身份键不含 tgt | `tests/test_e282_hits_pane.py`；`tests/test_hits_manager.js`；workspace-contract | E282 |
 | 写回成功即本地权威（P0-03）：远端推送/周期补丁/回读 detail 与本地不一致时保留本地并一次性告警，收敛（远端副本与本地一致）后恢复；IME 组合期间不写回，compositionend 补执行、Escape 清意图 | `tests/test_e283_write_guards.py`；`tests/test_editor_actions.js`；workspace-contract | E283 |
-| IME 组合中编辑器保护：组合状态跟踪（仅目标编辑器 compositionstart 置位、compositionend 复位）；当前段组合期间远端更新推迟到 compositionend 重放（冒泡阶段避免与 capture 清标竞争）；周期补丁跳过当前组合段；detail 合并视组合中为 localEditing（元数据-only）；合成结束后 input 从 DOM 重建 model | `tests/test_editor_input.js`（组合状态机守卫） | E284 |
+| IME 组合中编辑器保护：组合状态跟踪（仅目标编辑器 compositionstart 置位——含 contenteditable 根目标、compositionend 复位）；当前段组合期间远端更新推迟到 compositionend 重放（冒泡阶段避免与 capture 清标竞争）；周期补丁跳过当前组合段；detail 合并视组合中为 localEditing（元数据-only）；合成结束后 input 从 DOM 重建 model | `tests/test_editor_input.js`（组合状态机守卫） | E284 |
 | 确认后状态不抖动（P0-05）：row-action-ack 只收敛不倒退（匹配未决 pin 状态或不低于当前等级才应用；迟到低等级 ack 不改状态、不动保护窗）；`statusAuthority.begin` 不缩短既有保护窗 | `tests/test_engine_events.js`；`tests/test_status_authority.js` | E285 |
 | 确认 watchdog 只读验证，未收敛可见且不自动二次确认；新编辑使旧验证失效 | `tests/test_confirm_coordinator.js`；`tests/test_status_watchdog.js`；workspace-contract | E250/E265 |
 | save/confirm pending 不被读取期间到达的非权威高低 rank 状态覆盖，过期恢复观察 | `tests/test_status_authority.js`；`tests/test_filter_runtime.js`；workspace-contract | E266 |
