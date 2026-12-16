@@ -33,6 +33,7 @@
 /electron/workspace/status-authority.js @Mameko230
 /electron/workspace/page-meta.js @Mameko230
 /electron/workspace/tag-core.js @Mameko230
+/electron/workspace/tag-render.js @Mameko230
 /electron/workspace/target-edit.js @Mameko230
 /electron/workspace/target-caret.js @Mameko230
 /electron/workspace/editor-insert.js @Mameko230

@@ -21,11 +21,11 @@ graph = (ROOT / "electron" / "workspace" / "module-graph.json").read_text(encodi
 sync = (ROOT / "electron" / "workspace" / "engine-sync.js").read_text(encoding="utf-8")
 
 # 1. 接线：刷新路径在 applySnapshot 前捕获、替换后恢复
-assert "const localEditStates = window.SerapiLocalEditState.capture(getSegments(), saveDraft);" in sync, \
+assert "const localEditStates = window.SerapiLocalEditState.capture(getSegments(), saveDraft, textProjection);" in sync, \
     "applySnapshot 前未捕获本地编辑态"
 assert "window.SerapiLocalEditState.restore(getSegments(), localEditStates);" in sync, \
     "applySnapshot 后未恢复本地编辑态"
-_cap = sync.index("const localEditStates = window.SerapiLocalEditState.capture(getSegments(), saveDraft);")
+_cap = sync.index("const localEditStates = window.SerapiLocalEditState.capture(getSegments(), saveDraft, textProjection);")
 _apply = sync.index("applySnapshot(normalized.result);", _cap)
 _restore = sync.index("window.SerapiLocalEditState.restore(getSegments(), localEditStates);", _apply)
 assert _cap < _apply < _restore, "捕获/替换/恢复顺序错误"

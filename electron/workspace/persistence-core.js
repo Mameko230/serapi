@@ -18,6 +18,16 @@
     };
   }
 
+  // E294/ADR-0013: the draft key/srcLen guard historically used the sidecar
+  // source summary length. adr-0013 keeps that value as _legacySrcLen so
+  // drafts saved before the canonical full-text baseline stay reachable.
+  function draftSourceLength(seg) {
+    if (seg && seg._legacySrcLen !== undefined && seg._legacySrcLen !== null) {
+      return String(seg._legacySrcLen);
+    }
+    return String((seg && seg.src) || "").length;
+  }
+
   function serializeDraft(seg, lines, tokens) {
     // E280: without a loaded server baseline (_serverTgt) the fallback would
     // store the user's own first keystroke as baseTgt, which guarantees a false
@@ -29,30 +39,37 @@
       lines: (Array.isArray(lines) ? lines : []).map((line) => String(line == null ? "" : line)),
       tokens: Array.isArray(tokens) ? tokens : null,
       baseTgt: String(seg._serverTgt || ""),
-      srcLen: String(seg.src || "").length,
+      srcLen: draftSourceLength(seg),
       at: Date.now(),
     });
   }
 
   // Pure restore decision mirroring the app.js restoreDraft checks, kept here
   // so the conflict logic is unit-testable. `data` must be normalized first.
-  function planDraftRestore(seg, data) {
+  function planDraftRestore(seg, data, tokenText) {
     if (!seg || !data || !Array.isArray(data.lines)) return { action: "noop" };
-    if (String(data.srcLen) !== String(String(seg.src || "").length)) return { action: "noop" };
+    if (String(data.srcLen) !== String(draftSourceLength(seg))) return { action: "noop" };
     // E293 迁移：旧草稿的 lines 取自 textContent，含 Tag 徽章文本。令牌流从来
     // 是干净的——有令牌时以令牌重建文本行，丢弃被污染的 lines。
     let lines = data.lines;
     const tokens = Array.isArray(data.tokens) ? data.tokens : null;
     if (tokens && tokens.length) {
-      const rebuilt = [];
-      let current = "";
-      for (const token of tokens) {
-        if (!token) continue;
-        if (token.t === "newline") { rebuilt.push(current); current = ""; }
-        else if (token.t === "text") current += String(token.v == null ? "" : token.v);
+      const projected = typeof tokenText === "function" ? tokenText(tokens) : null;
+      const projectedLines = projected && Array.isArray(projected.lines)
+        ? projected.lines : (Array.isArray(projected) ? projected : null);
+      if (projectedLines) {
+        lines = projectedLines.map((line) => String(line == null ? "" : line));
+      } else {
+        const rebuilt = [];
+        let current = "";
+        for (const token of tokens) {
+          if (!token) continue;
+          if (token.t === "newline") { rebuilt.push(current); current = ""; }
+          else if (token.t === "text") current += String(token.v == null ? "" : token.v);
+        }
+        rebuilt.push(current);
+        lines = rebuilt;
       }
-      rebuilt.push(current);
-      lines = rebuilt;
     }
     const joined = lines.join(" ");
     if (joined === String(seg.tgt || "")) return { action: "noop" };
@@ -83,6 +100,7 @@
   window.SerapiPersistenceCore = {
     DRAFT_SCHEMA_VERSION,
     normalizeDraft,
+    draftSourceLength,
     serializeDraft,
     planDraftRestore,
     normalizeTagRules,

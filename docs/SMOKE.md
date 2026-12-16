@@ -730,11 +730,13 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 登记既有事实：编辑器文本以 pill-aware 干净文本与令牌为权威；reconcile/写回 changed/草稿落盘均不含 Tag 徽章装饰；旧污染草稿恢复与 E283 分歧按 runs 推导的干净文本自愈。CDP 实测：修复前未编辑行 reconcile 误收编置脏；修复后同一探针不再置脏。守卫：`tests/test_editor_input.js`、`tests/test_persistence_core.js`、`tests/test_local_edit_state.js`、`tests/test_e288_apply_snapshot_local_edits.py`。
 真机补充：699/703 拒绝/确认状态流用户复测通过（2026-12-16 用户确认）。
 
-## E294 detail 干净文本基线（2026-12-16，离线守卫通过，待真机）
+## E294 detail 干净文本基线（2026-12-16，#182 + ADR-0013，离线守卫通过，待真机）
 
-根因：sidecar `_workspace_normalize_segment` 的文本投影把每个 tag 序列化成 `[label]`（如 `[br]`），与列表行 `plainText`、编辑器 `cleanLines` 口径不一致；打开有 tag 段的 detail 后 `seg.tgt`/`_serverTgt` 被 `[label]` 版本覆盖，未编辑切走 reconcile 必误置脏 → 「该段有草稿」+ 切换文档弹窗。
-修复：新增 `_tokens_to_clean_lines`（tag 不占文本，runs 保留完整 tag token），src/tgt 文本投影统一为干净口径；删除已无调用的 `_tokens_to_lines`。守卫：`tests/test_workspace_lines.py`、`electron/tests/sidecar-contract.js`。
-待真机：真实文档（含 tag 段）切走无草稿误报、切换文档无拦截；2.3.6 时代落盘的旧污染 baseTgt 草稿可能触发一次假冲突提示，恢复并重存后自愈。
+根因（#182）：sidecar `_workspace_normalize_segment` 的文本投影把每个 tag 序列化成 `[label]`（如 `[br]`），与列表行 `plainText`、编辑器 `cleanLines` 口径不一致；打开有 tag 段的 detail 后 `seg.tgt`/`_serverTgt` 被 `[label]` 版本覆盖，未编辑切走 reconcile 必误置脏 → 「该段有草稿」+ 切换文档弹窗。
+根因补齐（ADR-0013，C 类）：#182 后仍有三处 model/DOM 基线不一致：① 换行 Tag 只在 workspace 行投影中形成行边界，sidecar/摘要文本不拆行；② sidecar `src`/`tgt` 仍截断 240 字符，而同一次返回的 lines/runs/DOM 是全文；③ engine-sync 周期 listRows 补丁把 plainText 摘要直接覆盖 `seg.tgt/src`。结果含 `mq:ch`/项目换行 Tag 或长段仍被误置脏。
+修复：workspace-tag 新增唯一 `projectSegmentText` / `cleanText` / `tokensToCleanText` 投影（`tag-render.js`）；`applySnapshot`、`mergeVirtualRows`、segment-detail detail 到达、engine-sync 周期/远端补丁、local-edit-state、persistence-core 草稿恢复共用；模型文本全文保留，sidecar 摘要仅展示/兼容；draftKey/srcLen 用 `_legacySrcLen` 兼容旧草稿（不新增 localStorage key、不迁移 schema）。
+守卫：`tests/test_clean_text_projection.js`、`tests/test_segment_detail.js`、`tests/test_filter_runtime.js`、`tests/test_workspace_lines.py`、`tests/test_local_edit_state.js`、`tests/test_persistence_core.js`、`tests/test_e288_apply_snapshot_local_edits.py`。
+待真机：真实文档（含 tag/换行 Tag 段与 >240 字符长段）切走无草稿误报、切换文档无拦截；2.3.6 时代旧污染 baseTgt 草稿可能触发一次假冲突提示，恢复并重存后自愈；旧草稿在 `_legacySrcLen` 兼容下仍可恢复。
 
 ## E295 TM/TB 快速切段冷查询（2026-12-16，离线守卫通过，待真机）
 
