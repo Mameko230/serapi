@@ -364,6 +364,84 @@
     } catch (_) { return false; }
   }
 
+  // Global rules are inherited, but older builds saved the same rule as a
+  // project override with a different id. Such a project rule still matches
+  // first and silently hides the later global rule. Detect those stale
+  // same-semantic rules; an explicit same-id project override or project
+  // deletion remains intentional and is not a conflict.
+  function ruleSemanticKey(rule) {
+    return [
+      String(rule && rule.category || ''),
+      String(rule && rule.pattern || '').trim(),
+      String(rule && rule.display || '').trim(),
+    ].join('\u0000');
+  }
+
+  function storedProjectProfiles(storage) {
+    const out = [];
+    if (!storage) return out;
+    try {
+      const keys = [];
+      if (typeof storage.length === 'number' && typeof storage.key === 'function') {
+        for (let i = 0; i < storage.length; i += 1) {
+          const key = storage.key(i);
+          if (key) keys.push(key);
+        }
+      } else {
+        for (const key of Object.keys(storage)) {
+          if (!storage.getItem(key)) continue;
+          keys.push(key);
+        }
+      }
+      for (const key of keys) {
+        if (!String(key).startsWith('serapi:tagProfile:') || key === GLOBAL_PROFILE_KEY
+          || String(key).startsWith(GLOBAL_PROFILE_KEY + ':')) continue;
+        let raw = null;
+        try { raw = JSON.parse(storage.getItem(key) || 'null'); } catch (_) { raw = null; }
+        if (!raw || typeof raw !== 'object') continue;
+        out.push({ key, profile: normalizeProfile(raw, String(key).slice('serapi:tagProfile:'.length)) });
+      }
+    } catch (_) {}
+    return out;
+  }
+
+  function findGlobalRuleConflicts(storage, globalRule) {
+    if (!globalRule || !String(globalRule.pattern || '').trim()) return [];
+    const wanted = ruleSemanticKey(globalRule);
+    const out = [];
+    for (const entry of storedProjectProfiles(storage)) {
+      const deleted = new Set(entry.profile.deleted || []);
+      if (deleted.has(String(globalRule.id))) continue;
+      for (const rule of entry.profile.rules || []) {
+        if (!rule || rule.enabled === false) continue;
+        if (String(rule.id) === String(globalRule.id)) continue;
+        if (ruleSemanticKey(rule) !== wanted) continue;
+        out.push({ storageKey: entry.key, profileKey: entry.profile.projectKey, ruleId: rule.id, rule });
+      }
+    }
+    return out;
+  }
+
+  function removeGlobalRuleConflicts(storage, globalRule) {
+    const conflicts = findGlobalRuleConflicts(storage, globalRule);
+    if (!conflicts.length) return 0;
+    const idsByKey = new Map();
+    for (const conflict of conflicts) {
+      if (!idsByKey.has(conflict.storageKey)) idsByKey.set(conflict.storageKey, new Set());
+      idsByKey.get(conflict.storageKey).add(String(conflict.ruleId));
+    }
+    let removed = 0;
+    for (const entry of storedProjectProfiles(storage)) {
+      const ids = idsByKey.get(entry.key);
+      if (!ids || !ids.size) continue;
+      const before = entry.profile.rules.length;
+      entry.profile.rules = entry.profile.rules.filter((rule) => !ids.has(String(rule && rule.id)));
+      removed += before - entry.profile.rules.length;
+      if (removed && !saveProjectProfile(storage, entry.profile)) return 0;
+    }
+    return removed;
+  }
+
   // Decides what clicking a source-tag pill should do: edit the rule that
   // matched, or propose a new rule bound to the tag's specific identity
   // (name + display) — never a family-wide pattern (E278).
@@ -399,5 +477,7 @@
     removeProjectProfile,
     loadGlobalProfile,
     saveGlobalProfile,
+    findGlobalRuleConflicts,
+    removeGlobalRuleConflicts,
   };
 })();

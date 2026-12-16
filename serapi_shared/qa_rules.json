@@ -10,6 +10,8 @@
   "options": {
     "digits": {
       "ignoreYears": false,
+      "ignoreUrls": false,
+      "ignoreListNumbers": false,
       "minLength": 1
     },
     "width": {

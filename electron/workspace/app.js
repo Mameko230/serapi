@@ -59,9 +59,6 @@ let nativeProgressAttemptAt = 0;
 let nativeProgressInFlight = false;
 let workspaceSource = "empty";
 let dataSourceAnnounced = false;
-let qaConfig = null;
-let qaLintTimer = 0;
-const qaGate = window.SerapiAsyncCore.createGate();
 let ambientWorkSeq = 0;
 let ambientWorkTimer = 0;
 let ambientWorkIdle = 0;
@@ -1630,12 +1627,26 @@ function updateInfoSummary(seg) {
   el.textContent = total ? `${total} 条` : "";
 }
 
-function activeQaRuleCount() {
-  const defaults = { digits: true, tags: true, width: true, terms: true, lineLength: true };
-  const merged = Object.assign({}, defaults,
-    (qaConfig && qaConfig.rules) || {}, localQaRules());
-  return Object.keys(merged).filter((key) => merged[key] !== false).length;
-}
+const qaIntelligence = window.SerapiQaIntelligence.create({
+  window,
+  document,
+  state,
+  TagCore,
+  getSegments: () => segments,
+  selectQaIssues,
+  setQaIssues: (value) => { qaIssues = value; },
+  getHits: () => hits,
+  getTagProfileUi: () => tagProfileUi,
+  getWorkspaceSource: () => workspaceSource,
+  getCurrentDocumentUrl: () => typeof currentDocumentUrl !== "undefined" ? currentDocumentUrl : "",
+  sourceTokensFromRuns,
+  buildTargetTokensFromDom,
+  isProjectNewlineToken,
+  renderQA,
+  toast,
+  loadSegmentDetail,
+});
+const { activeQaRuleCount, scheduleLiveQaLint, initQaSettings, openQaSettings, closeQaSettings, ignoreQaRuleAt } = qaIntelligence;
 
 const qaView = window.SerapiQaView.create({
   document: window.document,
@@ -1652,6 +1663,7 @@ const qaView = window.SerapiQaView.create({
   focusQA,
   findQuoteOtherSide,
   openQaSettings,
+  ignoreQaRule: ignoreQaRuleAt,
 });
 
 function renderQA() { return qaView.render(); }
@@ -2523,137 +2535,6 @@ async function findQuoteOtherSide(issue) {
   }
 }
 
-function localQaRules() {
-  try {
-    const data = JSON.parse(localStorage.getItem("serapi:qaRules") || "{}");
-    return data && typeof data === "object" ? data : {};
-  } catch (_) { return {}; }
-}
-
-async function ensureQaConfig() {
-  if (qaConfig) {
-    return { ...qaConfig, rules: { ...qaConfig.rules, ...localQaRules() } };
-  }
-  try {
-    const reply = await window.serapiHost.sidecar.call("qa.config", {});
-    qaConfig = reply && reply.ok && reply.result
-      ? { rules: reply.result.rules || {}, options: reply.result.options || {} }
-      : { rules: {}, options: {} };
-  } catch (_) {
-    qaConfig = { rules: {}, options: {} };
-  }
-  return { ...qaConfig, rules: { ...qaConfig.rules, ...localQaRules() } };
-}
-
-function qaIssuesFromLint(result) {
-  return (result && result.warnings || []).map((w) => ({
-    severity: ["digits", "terms", "tags"].includes(w.rule) ? "error" : "warn",
-    rule: w.label || w.rule || "",
-    ruleKey: w.rule || "",
-    msg: w.message || "",
-    line: Math.max(0, Number(w.line) || 0),
-    match: String(w.match || ""),
-    side: String(w.side || ""),
-    number: String(w.number || ""),
-    sourceTerm: String(w.sourceTerm || ""),
-    targetTerm: String(w.targetTerm || ""),
-    lineText: String(w.lineText || ""),
-    tagLabel: w.tagLabel || w.tagValue || "",
-    tagNo: w.tagNo || "",
-    tagMissing: !!w.tagMissing,
-  }));
-}
-
-function qaTermsFromHits() {
-  return (Array.isArray(hits) ? hits : [])
-    .filter((hit) => hit && hit.type === "TB" && hit.src && hit.tgt)
-    .map((hit) => ({ source: String(hit.src), target: String(hit.tgt) }));
-}
-
-function scheduleLiveQaLint(seg, delay) {
-  if (!seg || !seg.key || workspaceSource !== "engine-listRows") return;
-  clearTimeout(qaLintTimer);
-  const key = String(seg.key);
-  const generation = qaGate.begin("qa");
-  qaLintTimer = setTimeout(async () => {
-    if (!qaGate.isCurrent("qa", generation)) return;
-    const live = segments[state.current];
-    if (!live || String(live.key) !== key) return;
-    const host = window.serapiHost;
-    if (!host || !host.lintEngine) return;
-    try {
-      const config = await ensureQaConfig();
-      const projectQa = tagProfileUi.getTagProfileSettings() || {};
-      const lint = await host.lintEngine({
-        rules: config.rules,
-        options: config.options,
-        source: canonicalizeTagTokens(sourceTokensFromRuns(live)),
-        target: canonicalizeTagTokens(buildTargetTokensFromDom()),
-        terms: qaTermsFromHits(),
-        lineLimit: Number(projectQa.lineLimit) || 0,
-        rowLimit: Number(projectQa.rowLimit) || 0,
-        maxLines: Number(projectQa.maxLines) || 0,
-        compareSourceLines: !!projectQa.compareSourceLines,
-        compareSourceMaxLine: !!projectQa.compareSourceMaxLine,
-        weighted: projectQa.weighted !== false,
-      });
-      if (!qaGate.isCurrent("qa", generation)) return;
-      if (lint && lint.ok && lint.result && lint.result.ok) {
-        qaIssues = qaIssuesFromLint(lint.result);
-        live.qa = selectQaIssues().length;
-        renderQA();
-      }
-    } catch (_) {}
-  }, Math.max(0, Number(delay) || 320));
-}
-
-const QA_RULE_LABELS = { digits: "数字", tags: "Tag", width: "全半角", terms: "术语", lineLength: "行长度" };
-
-function renderQaSettings() {
-  const box = document.querySelector("#qaRules");
-  if (!box) return;
-  const rules = (qaConfig && qaConfig.rules) || {};
-  box.innerHTML = Object.keys(QA_RULE_LABELS).map((key) => {
-    const on = rules[key] !== false;
-    return `<button class="qa-toggle${on ? " active" : ""}" data-qa="${key}" aria-pressed="${on}">${QA_RULE_LABELS[key]}</button>`;
-  }).join("");
-  const summary = document.querySelector("#qaRulesSummary");
-  if (summary) {
-    const active = Object.keys(QA_RULE_LABELS).filter((key) => rules[key] !== false).map((key) => QA_RULE_LABELS[key]);
-    summary.textContent = active.length ? active.join(" / ") : "未启用任何规则";
-  }
-  box.querySelectorAll(".qa-toggle").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const key = btn.dataset.qa;
-      const next = !btn.classList.contains("active");
-      const local = localQaRules();
-      local[key] = next;
-      try { localStorage.setItem("serapi:qaRules", JSON.stringify(local)); } catch (_) {}
-      if (qaConfig) qaConfig.rules[key] = next;
-      btn.classList.toggle("active", next);
-      btn.setAttribute("aria-pressed", String(next));
-      const seg = segments[state.current];
-      if (seg) { seg._detailLoaded = false; loadSegmentDetail(state.current); }
-    });
-  });
-}
-
-async function initQaSettings() {
-  await ensureQaConfig();
-  renderQaSettings();
-}
-
-function openQaSettings() {
-  const overlay = document.querySelector("#qaSettings");
-  if (!overlay) return;
-  overlay.hidden = false;
-  initQaSettings();
-}
-
-function closeQaSettings() {
-  const overlay = document.querySelector("#qaSettings");
-  if (overlay) overlay.hidden = true;
-}
 
 function buildAutoreplaceHit(seg, hitList) {
   if (!window.SerapiAutoreplace || !seg) return null;

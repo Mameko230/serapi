@@ -846,3 +846,19 @@ dev 自测（2026-12-16，只读结构/布尔/选区位置）：无记忆冷启�
 5. 冷缓存与热缓存各跑一遍；记录构建号、是否清缓存、段号、切换耗时和结果。不得记录真实 URL、GUID、项目名、正文或注释。
 
 待真机/构建：上述冷/热缓存切换与重启恢复；由用户或安装版复测后再更新本状态。ADR-0014 accepted；E302 的 B 类深段记忆修复已作为 #199 独立合入，本 E303 为 C 类切换事务。
+
+## E304 实时 QA 语义换行与第一版智能 QA（2026-12-17，dev 抽测通过，待安装版）
+
+背景（用户确认 Q1–Q11）：精度优先、当前段实时、本地确定性规则、只建议不阻断、内置规则优先、无自定义 QA builder、旧项目规则冲突一键统一。实时 QA 曾把已按规则显示为换行的 `mq:rxt/<br>` 计为普通 Tag，出现「缺少 tag `<br>`」；同时需要可解释的置信度、显式数字例外和本地忽略。
+
+实现：新增 owner 模块 `electron/workspace/qa-intelligence.js`，集中 QA 配置、lint 调度、忽略/置信度过滤、设置 UI。`tag-core.js` 新增 `canonicalizeForQa`，QA 输入把项目/内置换行 Tag 归一为 `t:"newline"`；lint 每条 warning 带 `confidence`、`reason`、`group`：数字/Tag 高置信，术语/行长中置信，全半角低置信；高置信计入主列表/计数，中低在可展开「提示/待确认」区。同规则同行的同根因告警按 group 合并并可展开逐条定位。新增本地 `serapi:qaIgnores`（按段+正文 token 指纹作用，正文一变失效）和「忽略此规则」；QA 设置暴露已接通的 `ignoreYears`、`ignoreUrls`、`ignoreListNumbers`、`caseSensitive`、`checkPunctuation`。`bridge/lint.js` 实现相应选项与 confidence/group；bundle 已重建（ignored artifact）。
+
+守卫：`tests/test_tag_core.js`（canonicalizeForQa 项目换行/同 family 非换行）、`tests/test_lint.js`（confidence/reason/group、数字显式例外、caseSensitive）、`tests/test_qa_view.js`（忽略按钮与 quote 区分）、workspace-contract；dev 2500 段行3：归一前 QA 4 条含「缺少 tag <br>（2 个）」，归一后 missing-tag 消失、源行数1→3，真实行数不相等保留；行4 3条同根数字合并为1个 details/3个可点叶子、qaCount=3；form display 规则复测 hidden=true 的 icon/color/close/count/maxChars/maxLines computed display=none；忽略行4数字后计数3→0，清本地忽略并重新 lint 恢复3；编辑正文后 ignore 失效；QA options 5 项默认 false；提示区 confidence smoke 通过（mainCount 3→2、tips=1）。未做安装版复测。
+
+## E305 Tag 规则全局冲突统一与分类显隐（2026-12-17，dev 抽测通过，待安装版）
+
+背景：用户报告「设为全局但换文档不生效」以及分类切换后字段显隐没有落地。根因：全局规则已在两篇文档 resolved 中，但 3618 段所属项目保留旧的项目级 `mq:rxt/<br>` 规则，按项目优先匹配遮蔽后来新增的全局规则；表单无效字段的 `hidden` 属性被 author CSS 的 display:flex/inline-block 覆盖。
+
+实现：`tag-profile.js` 增加 `findGlobalRuleConflicts` / `removeGlobalRuleConflicts`（排除同 id 的项目覆盖与项目 deleted）；`tag-profile-ui` 保存全局规则时检测旧同语义项目规则，弹确认并可一键统一到全局（取消则保留并显示「仍优先」）；`styles.css` 给 `.tag-profile-editor` 及其子树补 `[hidden] { display:none !important }`。
+
+守卫：`tests/test_tag_profile.js`（旧项目规则遮蔽→冲突1→清理→global 生效；同 id 覆盖与 deleted 不误报）、workspace-contract。dev：pre conflicts=1；保存全局弹出「统一到全局 Tag 规则？」并显示1条旧项目级规则；确认后 conflicts=0、状态「已保存，已统一1条旧项目规则」、另一项目 effectiveSource=global；分类换行 hidden 字段计算样式均为 none（icon/color/close/count/maxChars/maxLines）。提醒：实际用户在 dev 删除了旧的同语义项目规则，保留其他项目规则；需安装版复核。

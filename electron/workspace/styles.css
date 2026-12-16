@@ -697,6 +697,16 @@ body.dark .line-text:focus { background: rgba(255,255,255,.06); }
 .qa-line { font-family: var(--font-mono); color: var(--faint); text-align: right; font-size: 9px; line-height: 17px; }
 .qa-rule { color: var(--body); font-size: 11px; font-weight: 700; line-height: 17px; }
 .qa-msg { color: var(--muted); font-size: 9px; line-height: 1.4; }
+.qa-ignore { margin-top: 3px; margin-left: 5px; border: 0; background: transparent; color: var(--jade); padding: 0; font: 10px var(--font-ui); cursor: pointer; opacity: .75; }
+.qa-ignore:hover { opacity: 1; text-decoration: underline; }
+.qa-group { margin: 1px 0; }
+.qa-group-summary { display: flex; align-items: center; gap: 6px; padding: 5px 4px; border-radius: 7px; cursor: pointer; color: var(--body); font-size: 11px; font-weight: 700; }
+.qa-group-summary:hover { background: var(--row-hover); }
+.qa-group-count { margin-left: auto; color: var(--muted); font: 10px var(--font-ui); font-weight: 400; }
+.qa-group-items { display: flex; flex-direction: column; gap: 1px; padding-left: 7px; }
+.qa-tips { margin-top: 4px; border-top: 1px solid var(--line-soft); padding-top: 3px; }
+.qa-tips-summary { padding: 4px 0; color: var(--muted); font: 10px var(--font-ui); cursor: pointer; }
+.qa-tips-items { display: flex; flex-direction: column; gap: 1px; }
 .similar-section {
   display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 4px;
   max-height: 196px; padding-bottom: 4px; border-bottom: 1px solid var(--line-soft);
@@ -1600,6 +1610,7 @@ body.dark .workspace-backdrop::after { background: rgba(15, 18, 18, var(--window
 .qa-card { width: min(440px, calc(100vw - 48px)); }
 .qa-card .qa-toggles { padding: 14px 0 4px; gap: 8px; }
 .qa-card .qa-toggle { min-height: 30px; padding: 5px 12px; font-size: 11px; }
+.qa-card .qa-options { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 8px 0 4px; }
 .background-tuning { display: block; }
 .background-tuning-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .background-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; padding-top: 8px; }
@@ -1832,6 +1843,7 @@ body.dark .confirm-card { background: #202425; border-color: rgba(255,255,255,.1
 .tag-profile-scope .settings-check { display: inline-flex; align-items: center; gap: 6px; }
 .tag-profile-layer { display: inline-block; margin-top: 8px; padding: 2px 8px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line-soft); color: var(--muted); font: 10px var(--font-mono); }
 .tag-profile-editor { margin: 0 22px 12px; padding: 12px; border: 1px solid var(--line-soft); border-radius: 10px; background: var(--panel-soft); }
+.tag-profile-editor[hidden], .tag-profile-editor [hidden] { display: none !important; }
 .tag-profile-form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; }
 .tag-profile-form-grid label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 11px; }
 .tag-profile-form-grid input:not([type="checkbox"]), .tag-profile-form-grid select { width: 100%; min-height: 28px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--body); padding: 3px 7px; font: 12px var(--font-ui); }

@@ -15,7 +15,7 @@ const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection
 const hitsCore = fs.readFileSync(path.join(root, 'workspace', 'hits-core.js'), 'utf8');
 const filterView = fs.readFileSync(path.join(root, 'workspace', 'filter-view.js'), 'utf8');
 const qaView = fs.readFileSync(path.join(root, 'workspace', 'qa-view.js'), 'utf8');
-const qaFocus = fs.readFileSync(path.join(root, 'workspace', 'qa-focus.js'), 'utf8');
+const qaFocus = fs.readFileSync(path.join(root, 'workspace', 'qa-focus.js'), 'utf8'); const qaIntelligence = fs.readFileSync(path.join(root, 'workspace', 'qa-intelligence.js'), 'utf8');
 const termEditor = fs.readFileSync(path.join(root, 'workspace', 'term-editor.js'), 'utf8');
 const termHighlight = fs.readFileSync(path.join(root, 'workspace', 'term-highlight.js'), 'utf8');
 const similarView = fs.readFileSync(path.join(root, 'workspace', 'similar-view.js'), 'utf8');
@@ -517,7 +517,7 @@ assert.ok(targetCaret.includes('const offset = delta < 0 ? String(target.textCon
   && editorRenderMod.includes('seg._focusAtLastLine'),
   'ArrowUp across rows lands on the previous row last visual line');
 assert.ok(segSelectMod.includes('scheduleLiveQaLint(chosen, 320)')
-  && app.includes('terms: qaTermsFromHits()')
+  && qaIntelligence.includes('terms: qaTermsFromHits()')
   && app.includes('scheduleLiveQaLint(seg, 0)'),
   'QA reruns on segment switch and receives the latest TB hits');
 assert.ok(html.includes('class="rail-section context-rail"') && app.indexOf('const previous = []') >= 0
@@ -772,12 +772,13 @@ assert.ok(css.includes('.tag-pill.tag-sprite') && css.includes('.tag-pill.tag-it
 assert.ok(tagProfile.includes('builtin:newline:mq-ch') && !tagProfile.includes("id: 'builtin:variable:rxt'") && tagProfile.includes('loadGlobalProfile') && tagProfile.includes('pillRuleAction'), 'global layer ships only the mq:ch seed plus the pill decision API');
 assert.ok(tagProfile.includes('mergeLegacyRules') && app.includes('migrateLegacyGlobalTagRules'), 'legacy global rules merge into the global layer automatically once');
 assert.ok(html.includes('tagProfileScopeProject') && html.includes('tagProfileScopeGlobal') && html.includes('tagProfileTabRules') && html.includes('tagProfileTabQa') && html.includes('tagProfileDisplayPattern') && tagProfileUiMod.includes('tagProfileDisplayPattern'), 'rule editor wires scope choice, tabs and display condition');
+assert.ok(css.includes('.tag-profile-editor[hidden], .tag-profile-editor [hidden] { display: none !important; }'), 'Tag profile hidden fields and scope controls override the form grid display rules');
 assert.ok(app.includes('function exportAssets'), 'personal assets can be exported');
 assert.ok(app.includes('function importAssetsFromFile'), 'personal assets can be imported');
 assert.ok(html.includes('assetsExport') && html.includes('assetsImportFile'), 'asset import/export controls present');
 assert.ok(app.includes('targetInlineHtml'), 'segment list renders target tags inline');
 assert.ok(app.includes('rememberTargetSelection'), 'hit insertion reuses the target caret');
-assert.ok(app.includes('tagLabel'), 'QA carries human-readable tag labels');
+assert.ok(qaIntelligence.includes('tagLabel'), 'QA carries human-readable tag labels');
 assert.ok(app.includes('activateRow'), 'workspace activates rows before tmHits');
 assert.ok(app.includes('function openTermEdit('), 'existing term edit wiring');
 assert.ok(app.includes('function applyWindowBackground('), 'custom window background wired');
@@ -900,8 +901,7 @@ assert.ok(app.includes('function applyQaFocus') && qaFocus.includes('function ra
   && qaFocus.includes('CSS.highlights.set(highlightName') && qaFocus.includes('qa-source-focus')
   && qaFocus.includes('side: String(q.side') && qaFocus.includes('if (!row && !target) return;'),
   'QA clicks jump to the warning side and highlight the matching source/target text');
-assert.ok(app.includes('function scheduleLiveQaLint') && app.includes('qaIssuesFromLint'),
-  'QA reruns against the live editor after input');
+assert.ok(qaIntelligence.includes('function scheduleLiveQaLint') && qaIntelligence.includes('function qaIssuesFromLint'), 'QA reruns against the live editor after input');
 assert.ok(qaFocus.includes('qa-focus-mode') && css.includes('body.qa-focus-mode ::highlight(serapi-term-src)')
   && css.includes('text-decoration: underline dotted') && css.includes('.code-row.over-limit { background: transparent; }'),
   'highlight hierarchy keeps terms/punctuation quiet and suppresses ambient marks in QA focus');
@@ -1023,9 +1023,7 @@ assert.ok(html.includes('tag-core.js') && app.includes('window.SerapiTagCore')
   && !app.includes('function canonicalTagToken')
   && !app.includes('function tagVisualKey'),
   'Tag canonical core is a pure module, not duplicated in app.js');
-assert.ok(app.includes('source: canonicalizeTagTokens(sourceTokensFromRuns(live))')
-  && app.includes('target: canonicalizeTagTokens(buildTargetTokensFromDom())'),
-  'QA compares one canonical Tag identity instead of raw source/target shapes');
+assert.ok(qaIntelligence.includes('const source = TagCore.canonicalizeForQa(sourceTokensFromRuns(live), isProjectNewlineToken)') && qaIntelligence.includes('const target = TagCore.canonicalizeForQa(buildTargetTokensFromDom(), isProjectNewlineToken)') && /source,\s+target,/.test(qaIntelligence) && qaIntelligence.includes('qaIssuesFromLint(lint.result)'), 'QA compares one canonical Tag identity and treats project newline Tags as semantic newlines');
 assert.ok(targetSel.includes('markSelectionTags') && targetSel.includes('selection-covered')
   && css.includes('.tag-pill.selection-covered'),
   'cross-line selections visibly mark covered Tag pills');

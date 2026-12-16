@@ -41,6 +41,7 @@
         "filter-view.js",
         "qa-view.js",
         "qa-focus.js",
+        "qa-intelligence.js",
         "term-editor.js",
         "term-highlight.js",
         "similar-view.js",
@@ -140,6 +141,7 @@
       "filter-view.js",
       "qa-view.js",
       "qa-focus.js",
+      "qa-intelligence.js",
       "term-editor.js",
       "term-highlight.js",
       "similar-view.js",
@@ -221,6 +223,7 @@
     "qa-focus.js": [
       "store-core.js"
     ],
+    "qa-intelligence.js": [],
     "term-editor.js": [
       "store-core.js"
     ],

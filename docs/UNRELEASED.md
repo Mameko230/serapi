@@ -13,6 +13,8 @@
 - E284 IME compositionstart 根目标保护修正（dev CDP 通过，安装版待）
 - E288 非虚拟窗口滑动保留非活动脏行的本地编辑（dev 受控通过，安装版待）
 - E288 补丁：非虚拟窗口归一化结果契约（真实 result 无 ok 字段）修复
+- E304 实时 QA 语义换行与第一版智能 QA（置信度分层、同因合并、本地单段忽略、显式数字例外）
+- E305 Tag 规则分类显隐修复与全局规则/旧项目规则冲突一键统一
 
 ## 条目
 
@@ -24,6 +26,8 @@
 | 已合入 | B 类修复 | E284 IME 组合保护：contenteditable 根上的 compositionstart 也能置位，远端更新推迟到组合结束 | #203 / `dc24b21` | agent | dev CDP IME 路径通过；物理 IME/安装版待 |
 | 已合入 | B 类修复 | E288 非虚拟窗口滑动复用本地编辑态捕获/恢复，避免非活动脏行被整窗替换抹掉 | #204 / `068ede9` | agent | dev 受控探针通过；自然非虚拟文档/安装版待 |
 | 已合入 | B 类修复 | E288 窗口滑动：按真实 `workspace.normalize` 结果形状判定（去除不存在的 `result.ok` 早退） | #209 / `1f1ffe8` | agent | dev 受控探针通过；安装版待 |
+| 本 PR | B 类修复/功能 | E304 实时 QA 语义换行 + 第一版智能 QA（新 owner 模块 `qa-intelligence.js`） | #214 / 本 PR | agent | dev 通过（行3/4、分组、忽略、设置、confidence）；安装版待 |
+| 本 PR | B 类修复 | E305 Tag 规则分类显隐 + 全局规则旧项目同义冲突检测/一键统一 | #214 / 本 PR | agent | dev 通过（hidden computed=none、冲突1→统一→global 生效）；安装版待 |
 
 ## 详细记录
 
