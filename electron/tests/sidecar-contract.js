@@ -121,8 +121,10 @@ assert.equal(normalized.result.segments[2].no, 3);
 assert.ok(normalized.result.segments[2].srcLines.length > 1);
 assert.equal(segment.ok, true);
 assert.equal(segment.result.segment.srcLines.length, 2);
-assert.equal(segment.result.segment.tgtLines[0], '译文一行[tag1]');
+assert.equal(segment.result.segment.tgtLines[0], '译文一行');
 assert.equal(segment.result.segment.tgtLines[1], '译文二行');
+// Clean baseline: tag tokens stay in runs, never in the text projection
+// (false dirty draft on switch-away when [label] leaked into tgt).
 assert.equal(qa.ok, true);
 assert.equal(typeof qa.result.rules, 'object');
 assert.equal(qa.result.rules.digits, true);

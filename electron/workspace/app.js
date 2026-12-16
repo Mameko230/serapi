@@ -2736,7 +2736,13 @@ async function loadHitsForSegment(seg, index, options) {
         await promiseWithTimeout(host.invokeEngineApi("invalidateHits", []), 2000, "invalidate-timeout");
       } catch (_) {} finally { hitsBridgeDirty = false; }
     }
-    if (invalidate || force || !background) {
+    // Plain selections must NOT invalidate the Engine raw-hit cache: the
+    // prefetcher warms ±2 rows into that 60s cache, and deleting the entry
+    // on every selection turned each switch into a cold multi-second server
+    // query. Freshness is still covered by explicit invalidation (remote
+    // content changes, term mutations, write-back) plus the workspace
+    // cache's 150ms stale-while-revalidate on selection.
+    if (invalidate || force) {
       // Fire-and-forget: IPC order still invalidates before the request. A
       // busy/navigating Engine page must not keep hitsLoading true forever.
       try {

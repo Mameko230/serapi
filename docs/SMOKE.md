@@ -728,4 +728,16 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 ## E293 Tag 徽章文本污染修复（2026-12-16，dev CDP + smoke-p0 9/9）
 
 登记既有事实：编辑器文本以 pill-aware 干净文本与令牌为权威；reconcile/写回 changed/草稿落盘均不含 Tag 徽章装饰；旧污染草稿恢复与 E283 分歧按 runs 推导的干净文本自愈。CDP 实测：修复前未编辑行 reconcile 误收编置脏；修复后同一探针不再置脏。守卫：`tests/test_editor_input.js`、`tests/test_persistence_core.js`、`tests/test_local_edit_state.js`、`tests/test_e288_apply_snapshot_local_edits.py`。
-待真机补充：699/703 拒绝/确认状态流用户复测。
+真机补充：699/703 拒绝/确认状态流用户复测通过（2026-12-16 用户确认）。
+
+## E294 detail 干净文本基线（2026-12-16，离线守卫通过，待真机）
+
+根因：sidecar `_workspace_normalize_segment` 的文本投影把每个 tag 序列化成 `[label]`（如 `[br]`），与列表行 `plainText`、编辑器 `cleanLines` 口径不一致；打开有 tag 段的 detail 后 `seg.tgt`/`_serverTgt` 被 `[label]` 版本覆盖，未编辑切走 reconcile 必误置脏 → 「该段有草稿」+ 切换文档弹窗。
+修复：新增 `_tokens_to_clean_lines`（tag 不占文本，runs 保留完整 tag token），src/tgt 文本投影统一为干净口径；删除已无调用的 `_tokens_to_lines`。守卫：`tests/test_workspace_lines.py`、`electron/tests/sidecar-contract.js`。
+待真机：真实文档（含 tag 段）切走无草稿误报、切换文档无拦截；2.3.6 时代落盘的旧污染 baseTgt 草稿可能触发一次假冲突提示，恢复并重存后自愈。
+
+## E295 TM/TB 快速切段冷查询（2026-12-16，离线守卫通过，待真机）
+
+根因：`loadHitsForSegment` 前台路径无条件 `invalidateHits([no,key])`（条件含 `!background`），把 prefetcher 刚暖进 bridge 60s raw 缓存的邻居行删掉，每次选择都退化为对 memoQ 服务器的冷 `/rows/<id>/hits` 查询（数秒）。
+修复：invalidate 只随 force/invalidate（远端内容变化全量失效、术语变更强制重取保留）；新鲜度由工作区缓存 150ms stale-while-revalidate 与 auto-refresh 兜底。守卫：`tests/test_hits_invalidate_policy.py`。
+待真机：快速切段 TM/TB 应在 raw 缓存命中时亚秒返回；他人编辑 TB/术语后 60 秒内选择的命中新鲜度观察。

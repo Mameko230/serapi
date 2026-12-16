@@ -45,4 +45,20 @@ assert detail["ok"], detail
 detail_runs = detail["segment"]["srcRuns"][0]
 assert [run["token"] for run in detail_runs] == [ch, custom_br], detail_runs
 assert all(run["t"] == "tag" for run in detail_runs), detail_runs
+
+# Clean text baseline: tag tokens must NOT leak [label] into src/tgt lines
+# (listRows uses symbolsPlain and the editor strips pills; a [label] baseline
+# made every untouched tag row read as modified on switch-away).
+tagged = sidecar._workspace_normalize_segment({"segment": {
+    "ok": True, "rowId": "4", "rowNo": 5,
+    "srcTokens": [{"t": "text", "v": "S"}, {"t": "tag", "name": "mq:rxt", "display": {"text": "x"}}],
+    "tokens": [{"t": "text", "v": "A"}, {"t": "tag", "name": "mq:ch", "display": {"text": "br"}},
+               {"t": "newline"}, {"t": "text", "v": "B"}],
+}})
+assert tagged["ok"], tagged
+tagged_seg = tagged["segment"]
+assert tagged_seg["srcLines"] == ["S"], tagged_seg["srcLines"]
+assert tagged_seg["tgtLines"] == ["A", "B"], tagged_seg["tgtLines"]
+assert tagged_seg["tgt"] == "A B", tagged_seg["tgt"]
+assert any(run["t"] == "tag" for run in tagged_seg["tgtRuns"][0]), tagged_seg["tgtRuns"]
 print("WORKSPACE_LINE_PROJECTION_TEST: PASS")

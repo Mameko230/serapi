@@ -13,7 +13,7 @@
 | 确认与写回同一 rowId | `tests/test_row_actions.js`；workspace-contract | E68/E87 |
 | 无编辑不改状态 | `tests/test_row_status.js`；`tests/test_row_statuses_api.js`；workspace-contract | E57/E71/E80/E88 |
 | 换行 Tag 不丢/不多 | `tests/test_newline_runs.js`；`tests/test_newline_tags.py`；`tests/test_newline_write_attrs.js` | E56/E72/E82 |
-| 权限/只读/WritePolicy | `tests/test_write_policy.py`；`tests/test_save_flow.py` | 待真机 |
+| 权限/只读/WritePolicy | `tests/test_write_policy.py`；`tests/test_direct_write.js` | 待真机 |
 | 隐私脱敏 | `tests/test_api_fixtures.py`；`tests/test_process_guards.py` | 提交前人工 |
 | 切行草稿按输入时快照保存，旧 timer 不读取新行 DOM | `tests/test_autosave_manager.js`；`tests/test_document_switch.js`；workspace-contract | E264 |
 | 命中面板唯一所有者 loadHitsForSegment：detail 重载/同文档快照不得清空命中；跨文档/窗口滑动显式作废重载；后台失败保留旧命中原位；AR 行身份键不含 tgt | `tests/test_e282_hits_pane.py`；`tests/test_hits_manager.js`；workspace-contract | E282 |
@@ -29,6 +29,8 @@
 | 术语新增/编辑/快速新增/删除只失效当前行，双 cache 按序失效且不重建工作区 | `tests/test_hits_manager.js`；`tests/test_term_editor.js`；`tests/test_filter_runtime.js`；workspace-contract | E271 |
 | 重复同形 Tag 绑定唯一 source occurrence；TM 整句/片段与换行拆分只经过一次 token→run 投影；写回逐序核对 output/NumID 与完整属性，歧义失败保留草稿 | `tests/test_tag_core.js`；`tests/test_tag_identity.js`；`tests/test_newline_write_attrs.js`；`tests/test_editor_insert.js`；workspace-contract | E272 |
 | 编辑器文本以 pill-aware 干净文本与令牌为权威（E293）：reconcile/写回 changed/草稿落盘均不含 Tag 徽章装饰；旧污染草稿恢复与 E283 分歧按 runs 推导的干净文本自愈（写回权威期间不清保护标记） | `tests/test_editor_input.js`；`tests/test_persistence_core.js`；`tests/test_local_edit_state.js`；`tests/test_e288_apply_snapshot_local_edits.py` | E293 |
+| detail 干净文本基线（E294）：sidecar 归一化的 src/tgt 文本投影不含 tag 占位（与 listRows plainText、编辑器 cleanLines 同口径），runs 保留完整 tag token；未编辑切走不再误置草稿、切换文档不再被弹窗拦住 | `tests/test_workspace_lines.py`；`electron/tests/sidecar-contract.js` | E294 |
+| TM/TB 普通选择不清 Engine raw-hit 缓存（E295）：invalidate 只随 force/invalidate（远端内容变化/术语变更/写回），prefetch 暖好的 60s raw 缓存不再被选择即删，快速切段不再退化为冷服务器查询 | `tests/test_hits_invalidate_policy.py` | E295 |
 | 样式规则只更新局部 pill 且保持 registry/nativeRef；换行结构变化才完整重投影 | `tests/test_tag_profile.js`；`tests/test_tag_projection.js`；workspace-contract | E273/E274 |
 | F9 可选择部分同形 occurrence；异构换行按视觉顺序写回；额外 Enter/明确副本不消耗 occurrence，无来源 Tag 零 PUT；同语义弱快照不得降级强原生身份，弱证据 F9 零插入 | `tests/test_tag_write_plan.js`；`tests/test_f9_occurrence.js`；`tests/test_segment_detail.js`；`tests/test_tag_identity.js`；`tests/test_newline_tags.py`；`tests/test_workspace_lines.py`；workspace-contract | E274 |
 | 已绑定源 occurrence 的弱编号 Tag（output/NumID 未载入）允许 F9 插入与写回，服务端 readback 补发编号为权威；写回预检不再以缺编号单独阻塞，nativeError／无 symbol／无 attrs 仍拒 | `tests/test_f9_occurrence.js`；`tests/test_tag_core.js`；workspace-contract | E275 |

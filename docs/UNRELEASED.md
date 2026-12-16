@@ -12,12 +12,20 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 进行中 | fix | 草稿误报根因修复（detail 干净文本基线）+ TM/TB 快速切段冷查询优化 | #TBD | agent | E294/E295 待真机 |
 | 已合入 | chore | 守卫账本同步：失效断言校正、行数预算统一、owner 账本补登 | #181 | agent | 离线守卫全过；无运行时语义变化，无真机项 |
 | — | — | （2.3.6 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.3.6.md，含 #167–#179 / app.js 模块化拆分 + E293） | — | — | — |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### #TBD 草稿误报根因 + TM/TB 冷查询优化（B 类）
+
+- E294：sidecar `_workspace_normalize_segment` 文本投影统一为干净口径（新增 `_tokens_to_clean_lines`，tag 不占文本、runs 保留完整 token），消除 listRows/detail/编辑器三处基线不一致；未编辑切走不再误置草稿、切换文档不再被弹窗拦住。守卫 `tests/test_workspace_lines.py`、`electron/tests/sidecar-contract.js`。
+- E295：`loadHitsForSegment` 普通选择不再 `invalidateHits`（只随 force/invalidate），prefetch 暖好的 bridge 60s raw 缓存不再被选择即删，快速切段不再退化为冷服务器查询。守卫 `tests/test_hits_invalidate_policy.py`。
+- 测试合并批次 2：删除 workspace-contract 里与 `test_workspace_graph.py` 强顺序校验重复的弱脚本存在断言（hits-manager/full-filter/run-lines 三处）；修正 contract 中两处旧失效条件断言；修正 FEATURE_GUARD_INDEX 悬空引用 `test_save_flow.py` → `test_direct_write.js`。
+- 账本：BUGS.md / FEATURE_GUARD_INDEX.md / SMOKE.md 登记 E294/E295；E293 状态流用户复测通过已标注。
 
 ### #181 守卫账本同步（B 类）
 
