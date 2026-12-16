@@ -103,7 +103,6 @@ window.SerapiEngineSync = (() => {
     const setPreviewRows = deps.setPreviewRows;
     const getRemoteContentTimer = deps.getRemoteContentTimer;
     const setRemoteContentTimer = deps.setRemoteContentTimer;
-    const getRemoteNormalizeSeq = deps.getRemoteNormalizeSeq;
     const getSegWindowState = deps.getSegWindowState;
     const getSegments = deps.getSegments;
     const getSimilarCandidates = deps.getSimilarCandidates;
@@ -228,7 +227,7 @@ async function flushRemoteContentRows() {
   if (!loaded.length) return;
   const host = window.serapiHost;
   if (!host || !host.sidecar) return;
-  const seq = (setRemoteNormalizeSeq(getRemoteNormalizeSeq() + 1), getRemoteNormalizeSeq());
+  const seq = (remoteNormalizeSeq += 1, remoteNormalizeSeq);
   let reply = null;
   try {
     reply = await host.sidecar.call("workspace.normalize", {
@@ -236,7 +235,7 @@ async function flushRemoteContentRows() {
       project: { name: "memoQ", file: "", languages: "", progress: null },
     });
   } catch (_) { return; }
-  if (seq !== getRemoteNormalizeSeq()) return;
+  if (seq !== remoteNormalizeSeq) return;
   if (!reply || !reply.ok || !reply.result) return;
   for (const remote of reply.result.segments || []) applyRemoteSegment(remote);
 }
@@ -272,6 +271,10 @@ const virtualBlockContext = {
 };
 
 let virtualBlockController = null;
+// E296: 远端规范化序号计数器。拆分前是 app.js 全局 getter/setter 对，拆分后
+// flushRemoteContentRows（模块级函数）取不到 create 内解构的 deps，每次
+// flush 都 ReferenceError。该序号只服务于本模块的去重闸，收归模块私有状态。
+let remoteNormalizeSeq = 0;
 function getVirtualBlockController() {
   if (virtualBlockController) return virtualBlockController;
   const factory = window.SerapiVirtualBlock;

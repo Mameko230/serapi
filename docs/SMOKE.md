@@ -741,3 +741,11 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 根因：`loadHitsForSegment` 前台路径无条件 `invalidateHits([no,key])`（条件含 `!background`），把 prefetcher 刚暖进 bridge 60s raw 缓存的邻居行删掉，每次选择都退化为对 memoQ 服务器的冷 `/rows/<id>/hits` 查询（数秒）。
 修复：invalidate 只随 force/invalidate（远端内容变化全量失效、术语变更强制重取保留）；新鲜度由工作区缓存 150ms stale-while-revalidate 与 auto-refresh 兜底。守卫：`tests/test_hits_invalidate_policy.py`。
 待真机：快速切段 TM/TB 应在 raw 缓存命中时亚秒返回；他人编辑 TB/术语后 60 秒内选择的命中新鲜度观察。
+
+## E296 当前行高亮/视口稳定根因修复（2026-12-16，dev CDP 复测通过，待真机）
+
+根因：#168 拆分第二批把 target-selection 的 create 实参误写 `$, $, esc`（`$$` 漏传），`markTargetLine` 抛 `$$ is not a function`——`state.currentLine` 永不更新：点击/方向键高亮不跟随（Bug 2）；删除类 input 事件 target 为 contenteditable 根，`editor-input.handle` 回退到失步 currentLine=行 0，`revealCodeRow` 把 scrollTop 拉到 0（Bug 1 跳视口）。
+修复：补传 `$$`；`handle` 行解析对齐兄弟处理器（事件目标 → 选区锚点 → 回退行 → currentLine）。同族：engine-sync 远端规范化序号 ReferenceError → 计数器收归模块私有；segment-select 删三处死解构。
+CDP 实测（合成引擎，全合成数据）：修复前点击行 12 后 currentLine 仍 0、退格后 scrollTop 286→0；修复后点击即写 currentLine=11、高亮跟随、退格视口稳定。
+守卫：`electron/tests/module-wiring-contract.js`（27 个 create 调用点接线校验；回退笔误→红→恢复→绿实证有效）。
+待真机：真实文档点击/方向键高亮跟随；长段中段删字视口稳定；多行 MT 段（含换行 pill）下移动光标高亮逐行跟随；引擎推送行内容更新后远端副本正常归一化（E296 同族 flush 修复观察）。

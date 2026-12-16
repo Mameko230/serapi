@@ -11,6 +11,7 @@
 | #65 长文档虚拟行 TM 同文件跳转选中空白占位行 | 虚拟行 block 未加载 | `tests/test_tm_jump_virtual.js`；E249 待真机 |
 | 切到有 tag 的段未编辑直接切走显示草稿、切换文档被弹窗拦住 | sidecar detail 文本投影把 tag 序列化成 `[label]`，与 listRows/编辑器干净口径不一致，reconcile 必误置脏 | `tests/test_workspace_lines.py`；E294 已实现，待真机 |
 | 快速切段时 TM/TB 读取需要好几秒 | 前台选择无条件 invalidateHits，prefetch 暖好的 bridge 60s raw 缓存被删，每次选择都是冷服务器查询 | `tests/test_hits_invalidate_policy.py`；E295 已实现，待真机 |
+| 点击/方向键移动光标后当前行高亮不跟随（长 MT 段尤其明显）；多行段中段删字视图直接跳回段首 | #168 拆分第二批给 target-selection 传依赖误写 `$, $, esc`（漏 `$$`），`markTargetLine` 抛 `$$ is not a function`：`state.currentLine` 永不更新；删除类 input 事件 target 为 contenteditable 根，handle 回退到失步 currentLine=行 0，`revealCodeRow(行0)` 把 scrollTop 拉到 0。同族：engine-sync 远端规范化序号 ReferenceError（flush 全失败）、segment-select 三处死解构 | `electron/tests/module-wiring-contract.js`（27 个 create 调用点接线校验，同类笔误静态拦截）；E296 已实现，dev CDP 复测通过，待真机 |
 | #66 R2 确认行编辑后被 watchdog 重新确认旧内容 | watchdog 未比较 expectedText | `tests/test_status_watchdog.js`；E250 待真机 |
 | #67 添加术语 HTTP 500 | 待定位：权限/表单/服务端 | `tests/test_term_add_diagnostics.js`；E252 待日志 |
 | #68 筛选显示草稿但按服务端内容命中，缺少区分 | 数据源语义 | `tests/test_filter_view.js`；E251 待真机 |

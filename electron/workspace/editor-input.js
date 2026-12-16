@@ -55,7 +55,16 @@
     function handle(event, fallbackLine, seg) {
       if (!seg || seg.locked) return;
       if (event && event.isComposing) return;
-      const el = targetElementOf(event.target) || fallbackLine || targetEditorLines()[state.currentLine];
+      // E296: Backspace/Delete 触发的 input 事件 target 是 contenteditable 根
+      // 而非行元素；按兄弟处理器（workspace-panels keydown、editor-actions
+      // Enter）的同款顺序解析行：事件目标 → 选区锚点 → 调用方回退行 →
+      // currentLine。只回退 currentLine 会在其失步时把视口稳定逻辑钉到
+      // 错误的行（markTargetLine 依赖 $$ 的历史事故即由此放大成跳顶）。
+      const selection = document.getSelection ? document.getSelection() : null;
+      const el = targetElementOf(event.target)
+        || (selection && selection.rangeCount ? targetElementOf(selection.anchorNode) : null)
+        || fallbackLine
+        || targetEditorLines()[state.currentLine];
       if (!el) return;
       const t0 = perfOn ? performance.now() : 0;
       document.body.classList.remove("target-select-all");

@@ -68,15 +68,12 @@ window.SerapiSegmentSelect = (() => {
     const getSegments = deps.getSegments;
     const getSimilarDetailOpen = deps.getSimilarDetailOpen;
     const setSimilarDetailOpen = deps.setSimilarDetailOpen;
-    const getStatusDowngradeAllowed = deps.getStatusDowngradeAllowed;
     const getStatusRefreshSeq = deps.getStatusRefreshSeq;
     const setStatusRefreshSeq = deps.setStatusRefreshSeq;
     const getStatusSyncInFlight = deps.getStatusSyncInFlight;
     const setStatusSyncInFlight = deps.setStatusSyncInFlight;
     const getStatusSyncTimer = deps.getStatusSyncTimer;
     const setStatusSyncTimer = deps.setStatusSyncTimer;
-    const getStatusVerifyInFlight = deps.getStatusVerifyInFlight;
-    const getStatusVerifyTimers = deps.getStatusVerifyTimers;
     const getWorkspaceSource = deps.getWorkspaceSource;
 /*__PRIV__let getStatusSyncInFlight() = false;*/
 /*__PRIV__let getStatusRefreshSeq() = 0;*/
