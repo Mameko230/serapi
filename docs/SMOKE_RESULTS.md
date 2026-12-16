@@ -35,7 +35,15 @@
 | P0-05 无编辑不改状态 | dev 抽测通过 | 选中行11（confirmed，无编辑）执行保存动作：toast/状态栏「无修改，未写回」；本地与服务器状态仍 confirmed，dirty/userEdited=false（后查服务器 row11 仍 confirmed）。 |
 | P0-07 锁定权限 | dev 抽测通过 | 行1（locked=true、edited，无改动）尝试确认动作：toast「当前行已锁定，不能保存/确认/拒绝」；本地/服务器状态 edited、内容哈希不变、dirty/userEdited=false。 |
 
-边界：以上都是 dev/CDP 结果，不是 Setup 安装版通过；E284 的物理系统 IME、E288 的自然非虚拟文档（≤500 段）窗口滑动、P0 完整写回/确认/权限/状态矩阵（只读/跟踪修改、写入/确认失败回滚、Tag 与 R2 行、安装版状态稳定等）仍需安装版/用户复测。E302/E303/E284/E288 的 P0 行状态继续 🧪。
+#### 2026-12-17 继续 · P0 扩展 dev 抽测
+
+| 项 | 结果 | 脱敏证据 |
+|---|---|---|
+| P0-06 Tag 行写入 | dev 抽测通过 | 行1040（edited，目标 3 Tag/3 pill）：追加临时标记 → 保存 → server readback 长度 26→30、哈希一致、tag 数 3、rowId 匹配、status edited；移除标记并保存 → 长度 26/原哈希、tag 3、status edited。 |
+| P0-04/P0-05 R2 行写回确认 | dev 抽测通过 | 行7（reviewer2，无 Tag）：编辑保存 → server status edited；确认 → reviewer2，3 秒后仍 reviewer2；移除临时编辑保存 → edited；再次确认 → reviewer2，最终正文恢复原哈希，local dirty/userEdited=false，确认后本地自动前进到行8。 |
+| P0-09 写入失败保留本地编辑 | dev 部分通过；完整回滚待测 | 行1041 临时编辑后，将 Engine 页面 CDP 置离线再保存：server 内容未变（原 32 字/原哈希），local 仍 dirty/userEdited、临时文本保留，toast/状态栏提示「…草稿已保留」。恢复网络后清理合成草稿并刷新，rows=2500、current 回1040、行1041 干净。该未加载 detail 基线的行未生成 localStorage 草稿槽，故未验证“失败后切走再回来”；确认失败与安装版状态稳定仍待。 |
+
+边界：以上都是 dev/CDP 结果，不是 Setup 安装版通过。已补 dev 抽测：Tag 行写入回读、R2 行编辑/保存/确认与 3 秒状态稳定、写入网络失败保留内存编辑（未验证草稿槽/切走恢复）。仍需安装版/用户复测：只读/跟踪修改权限、确认失败回滚、写入失败后的切走恢复/草稿持久化、安装版确认状态稳定、E284 物理系统 IME、E288 自然非虚拟文档。P0 行状态继续 🧪。
 
 ## 2.3.3（历史 prerelease；保留 dev 证据）
 
