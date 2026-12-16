@@ -786,3 +786,13 @@ CDP 端到端（合成 mock）：段1 打字 → 切走存草稿 → 重载工�
 守卫：`tests/test_editor_render_guard.js`（修复前旧代码 FAIL：model-authoritative render 触发了 reconcile；修复后 PASS；段间 stale DOM 不触发收编；同段 DOM-only 仍收编）；E290/E297 既有测试保持。
 
 待真机：真实文档确认后自动前进、上下键跨段、Enter 建行、合并行、撤销、Ctrl+A 清空、复制原文、采用相似句、多行 TM 插入逐项复核；P0-03 不丢译文、不串段。
+
+## E300 Tag pill 长文本显示限长（2026-12-16，离线守卫通过，待真机/构建目检）
+
+背景：用户确认 Q1。译文内联 Tag 的长 URL 会把 pill 撑得很长；现有 `tagValueOf` 只对 attrs 值截 48 字符，fallback/组合值不截断，短显仍可能显示 48 字符值。
+
+修复：非闭合 Tag 的 pill 正文在长显模式最多 32 个 Unicode 字符、短显最多 8 个；超出保留前 `max-1` 个字符并追加 `…`。完整标签保留在 `title`/`data-label`，规则投影刷新同步使用同一规则。闭合 Tag 按 `UI_TAG_SPEC` 保留完整可见身份；hidden 规则保持既有缩写。只改显示投影，不改 token、复制、写回、`data-tag-id`/`nativeRef`；源/译编辑器使用同一规则。
+
+守卫：`tests/test_tag_label_limit.js`（长/短模式、完整 title/data-label、闭合 Tag、`tagValueOf` 既有契约、tag-projection 与 app shell 透传）。
+
+待真机/构建目检：在真实文档选含长 URL Tag 的段，检查源/译 pill 不再撑长、长显 32 / 短显 8、悬浮/`title` 与 `data-label` 为完整标签、闭合 Tag 仍完整；修改 Tag 规则并刷新投影后同样生效；复制/写回/确认内容不变。

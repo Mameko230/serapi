@@ -19,11 +19,20 @@
 | 待合入 | fix | 段内吞字结构性修复：渲染前收编不变式（DOM→model reconcile 守卫 + input 永不早退） | #184 | agent | E297 dev CDP 修复前 FAIL / 修复后 PASS |
 | 待合入 | feature | 草稿改崩溃日志语义：取消自动恢复，三态恢复对话框（恢复/丢弃/稍后 + 逐行比对） | — | agent | E298 dev CDP 端到端 PASS，待真机 |
 | 待合入 | fix | E297 渲染前收编守卫回归：跨段串文修复 + Enter/程序化编辑回滚修复 | #190 | agent | E299 dev CDP 修复前 FAIL / 修复后 PASS，待真机 |
+| 待合入 | fix | Tag pill 长文本显示限长：长显 32 / 短显 8（闭合 Tag 完整身份、title 全文） | — | agent | E300 离线守卫通过，待真机/构建目检 |
 | — | — | （2.3.6 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.3.6.md，含 #167–#179 / app.js 模块化拆分 + E293） | — | — | — |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### 待合入：Tag pill 长文本显示限长（B 类，E300）
+
+- 决策背景：用户确认 Q1；长 URL Tag 会把译文 pill 撑长。采用显示层限长：非闭合 Tag 正文长显最多 32 / 短显最多 8 个 Unicode 字符，超出保留前 `max-1` 个加 `…`；完整标签保留在 `title`/`data-label`。闭合 Tag 依 `UI_TAG_SPEC` 保留完整可见身份；hidden 规则保持既有缩写；token、复制、写回、`data-tag-id`/`nativeRef` 均不变。
+- 实现：`workspace-tag` 的 `tagDisplayLabel` 新增可选 `{full:true}` 全量标签通道（默认返回可见限长），`renderTagPill` 与 `tag-projection.refresh` 用限长标签做正文、完整标签做 title/data-label；app.js 仅透传 shell 参数。`tagValueOf` 既有 48 字符合约不变（供规则标签建议使用）。
+- 候选方案：A（采用）在既有 `tagDisplayLabel` 上增加可选全文参数，正文/提示复用同一标签投影，改动集中在 owner module；B 新增独立 full/visible 双函数与额外 deps，公开面更大。
+- 守卫：`tests/test_tag_label_limit.js`（长/短模式 Unicode 截断、完整标题、闭合 Tag 完整身份、`tagValueOf` 契约、投影刷新、app shell 透传）；待真机/构建目检源/译编辑器长 URL Tag、标签规则投影刷新与 hover 全文。
+- 最小验证：`node tests/test_tag_label_limit.js` PASS；后续跑全量门禁。
 
 ### 待合入：E297 渲染前收编守卫回归——跨段串文与程序化编辑回滚（B 类，E299）
 

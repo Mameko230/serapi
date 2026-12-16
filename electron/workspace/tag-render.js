@@ -139,7 +139,7 @@ function tagOutputOf(token) {
   return "";
 }
 
-function tagValueOf(token) {
+function tagFullValueOf(token) {
   const attrs = token && token.attrs;
   if (!attrs || typeof attrs !== "object") return "";
   const raw = attrs.attributes;
@@ -156,27 +156,48 @@ function tagValueOf(token) {
     if (key === "val" && !val) val = text;
     else if (key === "displaytext" && !display) display = text;
   }
-  return (val || display || "").replace(/\r?\n/g, "↵").slice(0, 48);
+  return (val || display || "").replace(/\r?\n/g, "↵");
 }
 
-function tagDisplayLabel(run, rule) {
+function tagValueOf(token) {
+  return tagFullValueOf(token).slice(0, 48);
+}
+
+const TAG_LABEL_LONG_MAX = 32;
+const TAG_LABEL_SHORT_MAX = 8;
+
+function limitTagDisplayLabel(label, max) {
+  const text = String(label || "");
+  const chars = Array.from(text);
+  if (chars.length <= max) return text;
+  return chars.slice(0, Math.max(0, max - 1)).join("") + "…";
+}
+
+function tagDisplayLabel(run, rule, options) {
   const token = run.token || { t: "tag", name: run.name || "", display: run.display || run.displayText || "" };
   const r = rule || tagRuleFor(token);
   const output = tagOutputOf(token);
   const prefix = output ? "#" + output : "";
   const fallback = String(run.label || tagDisplayValue(token) || run.name || "tag").replace(/^mq:/, "");
-  const value = tagValueOf(token);
+  const value = tagFullValueOf(token);
+  // Hidden rules intentionally abbreviate their own labels; leave that
+  // compact form alone instead of expanding it via the long/short cap.
+  if (r.kind === "hidden") return prefix || fallback.slice(0, 8);
   // No matching rule must never hide the tag: the translator has to confirm
   // the value. Matched rules may style it, but keep the value visible too.
-  if (r.kind === "color") return [prefix, value || fallback || "C"].filter(Boolean).join(" ");
-  if (r.kind === "placeholder" || r.kind === "variable") return [prefix, value || fallback || "占位"].filter(Boolean).join(" ");
-  if (r.kind === "sprite" || r.kind === "item") return [prefix, value || r.label || fallback].filter(Boolean).join(" ");
-  if (r.kind === "bold") return [prefix, value || fallback || "B"].filter(Boolean).join(" ");
-  if (r.kind === "italic") return [prefix, value || fallback || "I"].filter(Boolean).join(" ");
-  if (r.kind === "underline") return [prefix, value || fallback || "U"].filter(Boolean).join(" ");
-  if (r.kind === "hidden") return prefix || fallback.slice(0, 8);
-  if (uiConfig.tag_display === "short") return [prefix, value].filter(Boolean).join(" ") || fallback.slice(0, 8);
-  return [prefix, value || fallback].filter(Boolean).join(" ") || "tag";
+  let label;
+  if (r.kind === "color") label = [prefix, value || fallback || "C"].filter(Boolean).join(" ");
+  else if (r.kind === "placeholder" || r.kind === "variable") label = [prefix, value || fallback || "占位"].filter(Boolean).join(" ");
+  else if (r.kind === "sprite" || r.kind === "item") label = [prefix, value || r.label || fallback].filter(Boolean).join(" ");
+  else if (r.kind === "bold") label = [prefix, value || fallback || "B"].filter(Boolean).join(" ");
+  else if (r.kind === "italic") label = [prefix, value || fallback || "I"].filter(Boolean).join(" ");
+  else if (r.kind === "underline") label = [prefix, value || fallback || "U"].filter(Boolean).join(" ");
+  else if (uiConfig.tag_display === "short") label = [prefix, value].filter(Boolean).join(" ") || fallback;
+  else label = [prefix, value || fallback].filter(Boolean).join(" ") || "tag";
+  label = String(label || "");
+  if (options && options.full) return label;
+  return limitTagDisplayLabel(label, uiConfig.tag_display === "short"
+    ? TAG_LABEL_SHORT_MAX : TAG_LABEL_LONG_MAX);
 }
 
 function tagIconSrc(rule) {
@@ -307,9 +328,12 @@ function renderTagPill(run, rule, pairInfo, focusable) {
     standalone: true,
   };
   // Closing tags must keep their full identity even when a style rule exists.
-  const displayLabel = info.close && run.label
-    ? String(run.label)
-    : tagDisplayLabel(run, r);
+  // Non-closing pill bodies use the visible cap; the full label stays in
+  // title/data-label (hover/accessibility) and never changes tokens/writeback.
+  const fullLabel = info.close
+    ? (run.label ? String(run.label) : tagDisplayLabel(run, r, { full: true }))
+    : tagDisplayLabel(run, r, { full: true });
+  const displayLabel = info.close ? fullLabel : tagDisplayLabel(run, r);
   const label = esc(displayLabel);
   const content = icon
     ? `<img class="tag-icon" src="${esc(icon)}" alt="" draggable="false"><span>${label}</span>`
@@ -321,7 +345,7 @@ function renderTagPill(run, rule, pairInfo, focusable) {
   const classes = ["tag-pill", "f3-tag", tagPillClass(run, r)];
   if (info.close) classes.push("f3-close");
   if (["color", "bold", "italic", "underline"].includes(r.kind)) classes.push("f3-mapped");
-  return `<span class="${classes.join(" ")}"${style} contenteditable="false"${focusable ? ' tabindex="0"' : ""} title="${esc(displayLabel)}" data-label="${esc(displayLabel)}" data-tag-id="${esc(token)}" data-pair-id="${esc(info.id || "")}" data-tag-depth="${depth}"><span class="f3-dot" aria-hidden="true"></span>${depthHtml}${content}</span>`;
+  return `<span class="${classes.join(" ")}"${style} contenteditable="false"${focusable ? ' tabindex="0"' : ""} title="${esc(fullLabel)}" data-label="${esc(fullLabel)}" data-tag-id="${esc(token)}" data-pair-id="${esc(info.id || "")}" data-tag-depth="${depth}"><span class="f3-dot" aria-hidden="true"></span>${depthHtml}${content}</span>`;
 }
 
 let f3PairHoverBound = false;

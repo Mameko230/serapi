@@ -1067,7 +1067,7 @@ function runsFor(seg, side) { return tagRender.runsFor(seg, side); }
 function projectLines(seg, side) { return tagRender.projectLines(seg, side); }
 function tagPillClass(run, rule) { return tagRender.tagPillClass(run, rule); }
 function tagValueOf(token) { return tagRender.tagValueOf(token); }
-function tagDisplayLabel(run, rule) { return tagRender.tagDisplayLabel(run, rule); }
+function tagDisplayLabel(run, rule, options) { return tagRender.tagDisplayLabel(run, rule, options); }
 function tagIconSrc(rule) { return tagRender.tagIconSrc(rule); }
 function f3TagLabel(token) { return tagRender.f3TagLabel(token); }
 function f3TagBase(label) { return tagRender.f3TagBase(label); }
