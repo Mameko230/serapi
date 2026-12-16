@@ -1,55 +1,55 @@
 {
   "schema": 1,
-  "version": "2.3.7",
-  "channel": "latest",
+  "version": "2.4.0",
+  "channel": "prerelease",
   "p0_touched": true,
-  "p0_latest_ready": true,
+  "p0_latest_ready": false,
   "p0_evidence": [
     {
       "id": "P0-01",
-      "status": "pass",
-      "smoke": "本轮未改 bridge 写回、rowId 或行 PUT 路径；E301/E302 不进入写回。2.3.6 真机写回后服务端回读证据延续；本轮离线门禁 150/150。"
+      "status": "partial",
+      "smoke": "dev 2500 段测试文档行1041：临时标记写回→server readback 长度32→36、哈希一致、rowId 匹配、status edited→移除标记恢复原32字/edited；安装版逐项未复测。"
     },
     {
       "id": "P0-02",
-      "status": "pass",
-      "smoke": "本轮未改 save/confirm 入口；E294 clean text baseline 有改动，安装版只读验证 detail 到达与切走无假脏/无弹窗；2.3.6 真机 save 后回读证据延续。"
+      "status": "partial",
+      "smoke": "同上：保存成功以 server readback 为据；未编辑行11无修改保存提示「无修改，未写回」且状态 confirmed 不变；安装版复测未做。"
     },
     {
       "id": "P0-03",
-      "status": "pass",
-      "smoke": "E294/E297/E299：干净文本基线与渲染前收编守卫通过离线测试；安装版只读复测 dirty/userEdited=false、无草稿弹窗、草稿数不变；写回/长文档刷新 2.3.6 真机证据延续，Setup 逐项复核本轮未重跑。"
+      "status": "partial",
+      "smoke": "E288 受控窗口滑动/快照保留非活动脏行；E294 已发布证据沿用；真实长文档安装版逐项滚动/刷新/切文档尚未复测。"
     },
     {
       "id": "P0-04",
-      "status": "pass",
-      "smoke": "本轮未改 confirm rowId/row_ops；2.3.6 真机确认证据延续。"
+      "status": "partial",
+      "smoke": "dev 行1041 saveCurrentSegment(true)：server edited→reviewer2、rowId 匹配、正文保持；随后编辑+保存恢复 edited；确认 endpoint 被阻断时显示确认未生效且正文保留。安装版状态稳定未复测。"
     },
     {
       "id": "P0-05",
-      "status": "pass",
-      "smoke": "E302 只恢复段选择并记录本机行记忆，不写回；E301 只改 target 编辑区导航/焦点；dev 冒烟 dirty=0；2.3.6 状态权威真机证据延续。"
+      "status": "partial",
+      "smoke": "dev 行11 confirmed 无编辑保存不改状态；E285 离线守卫；R2 行7编辑/保存/确认3秒服务端仍 reviewer2并恢复原状态；安装版稳定性待测。"
     },
     {
       "id": "P0-06",
-      "status": "pass",
-      "smoke": "E300 只改 Tag pill 显示投影，写回 token 计划与原生身份未改；2.3.6 真机 Tag 数守恒证据延续；离线守卫通过。"
+      "status": "partial",
+      "smoke": "dev 行1040（3 Tag/3 pill）写入回读长度26→30、哈希一致、tag 数3、rowId匹配、edited；移除标记恢复原26字/3Tag/edited；安装版未复测。"
     },
     {
       "id": "P0-07",
-      "status": "pass",
-      "smoke": "本轮未改只读/锁定/WritePolicy 路径；E302 锁定段恢复仅选中不聚焦、不写回；2.3.6 真机证据延续。"
+      "status": "partial",
+      "smoke": "dev 行1（locked=true）尝试确认被 WritePolicy 拒绝并提示「当前行已锁定」，状态/内容不变；只读/跟踪修改权限仍待测试。"
     },
     {
       "id": "P0-08",
       "status": "pass",
-      "smoke": "v2.3.6..v2.3.7 改动扫描：无真实 URL/GUID/账号/凭据；测试夹具仅使用合成域名；新增 localStorage 只保存文档 URL、段号与行身份，不输出内容、不写日志。"
+      "smoke": "v2.3.7..v2.4.0 文档/测试记录仅含脱敏段号、布尔、长度/哈希、计数、时序与状态；未新增外部目的地；离线守卫与文档扫描通过。"
     },
     {
       "id": "P0-09",
-      "status": "pass",
-      "smoke": "本轮未改写回/确认失败路径与草稿保留；E294/E298/E299 草稿与收编守卫保持通过；2.3.6 真机证据延续。"
+      "status": "partial",
+      "smoke": "dev 行1041离线写失败：server未变、local dirty/userEdited/临时正文保留、提示草稿已保留；恢复网络后清合成草稿刷新干净。确认 endpoint 阻断：write成功、确认未生效且正文保留。该测行无 detail baseline，未生成localStorage草稿槽；切走恢复/安装版完整矩阵待测。"
     }
   ],
-  "notes": "2.3.7 latest。范围 #181–#197：E294 干净文本行投影，E297/E298/E299 草稿与渲染收编稳定性，E295/E296 命中与滚动，E300 Tag pill 限长，E301 视觉行导航/焦点，E302 按文档记住上次所在段。P0-sensitive path electron/sidecar.py 有 clean text baseline 改动，已由 E294 安装版只读验证与离线守卫覆盖；写回/确认路径未改，其余 P0 真机证据沿用 2.3.6。离线 150/150、Electron 12 套契约、check_arch 通过；dev 自测通过。Setup 级逐项 P0 复测本轮未重跑，详见 docs/RELEASE_2.3.7.md。已知未闭环项见 docs/BUGS.md。"
+  "notes": "2.4.0 prerelease（不设为 latest）。范围 v2.3.7..2.4.0：E302/E303/E284/E288 的 dev 修复与 P0 账本、E304 实时 QA 语义换行/置信度分层/同因合并/本地忽略/显式数字例外、E305 Tag 规则显隐与全局旧项目同义冲突一键统一。离线 153/153、Electron contracts 12/12、check_arch PASS。用户要求安装版复测最后做，本轮未做 Setup 完整 P0 矩阵，故 p0_latest_ready=false、P0多数为 partial；不得把 dev 抽测当安装版通过。"
 }
