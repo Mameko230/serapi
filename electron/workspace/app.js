@@ -597,7 +597,12 @@ function scheduleRemoteHitsInvalidation() {
 function applyRemoteSegment(remote) { return engineSync.applyRemoteSegment(remote); }
 
 document.addEventListener("compositionend", () => { // E284：组合结束重放推迟的远端更新（须冒泡：editor-input capture 先清 composing，capture 重放会再中 defer 闸）
-  const seg = segments[state.current]; if (!seg || !seg._deferredRemote) return;
+  const seg = segments[state.current]; if (!seg) return;
+  if (seg._deferredRender) { // E297：合成期间被推迟的渲染（销毁 DOM 会毁掉 preedit）
+    delete seg._deferredRender;
+    try { renderEditor(seg); } catch (_) {}
+  }
+  if (!seg._deferredRemote) return;
   const d = seg._deferredRemote; delete seg._deferredRemote; applyRemoteSegment(d);
 });
 
