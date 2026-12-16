@@ -81,7 +81,7 @@
 - [ ] **例外**：确实抽不动的平台分支，在 PR 里标 `待真机验证` 并加 `docs/SMOKE.md` 条目（规则 3 的精神）
 - [ ] **守卫本身不许只在某一个平台成立**：`fs.statSync().mode`、执行位、`iconutil` 之类 POSIX-only 判定必须 `process.platform` 门控，Windows 侧改断言 shebang / 文件存在
 - [ ] 自动校验：`python tests/test_platform_guards.py`（已进 L0）。已知存量欠账登记在 `tests/platform_guard_allowlist.json`，按最大出现次数登记，只减不增
-- [ ] 契约测试统一 `<name>-contract.js` + `<NAME>_CONTRACT: PASS`，`electron/package.json` 的 `test` 必须列全当前 contracts（当前 11 个：host / platform / sidecar / workspace / packaging / net-trust / session-cookies / bridge / error-codes / i18n / syntax），由同一脚本校验
+- [ ] 契约测试统一 `<name>-contract.js` + `<NAME>_CONTRACT: PASS`，`electron/package.json` 的 `test` 必须列全当前 contracts（当前 12 个：host / platform / sidecar / workspace / packaging / net-trust / session-cookies / bridge / error-codes / i18n / module-wiring / syntax），由同一脚本校验
 
 **理由**：`main.js` 依赖 `electron`，离线跑不起来；平台逻辑写在里面就永远进不了 L0，只能靠真机。抽出来之后，mac 的「判定」在 Windows 上也能回归，真机只管「行为」——后者本来就只有 mac 能验，前者不是。
 
@@ -142,7 +142,7 @@
 - [ ] 涉及状态：无编辑操作不得改状态；自动跳转/普通点选不得激活并改写已确认行。
 - [ ] 涉及换行 Tag：源-only 对齐行不得进入目标 tokens；写前后对比行数/tag 数。
 - [ ] 涉及隐私：不得提交或打印真实 URL/GUID/项目名/正文；fixture 必须 `synthetic: true`。
-- [ ] 完成前跑全量 L0 和全部 Electron contracts（当前 11 个）；涉及真实行为必须做 L2 冒烟。
+- [ ] 完成前跑全量 L0 和全部 Electron contracts（当前 12 个）；涉及真实行为必须做 L2 冒烟。
 - [ ] 在 `docs/P0_GUARD_INDEX.md` 更新状态，不能把“待真机”写成“已通过”。
 
 ## 12. 评估、预览与 Tag 交互纪律（2026-12-04 起）

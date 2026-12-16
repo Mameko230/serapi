@@ -30,8 +30,8 @@
 
 ### 4. 新编辑器 Ctrl+E 术语添加
 
-- 状态：`待方案`
-- 现状：新版编辑器支持 Ctrl+Q 快捷添加和 TB 编辑，但完整术语添加浮层仍只支持旧版。
+- 状态：`已实现，待真机验收`
+- 现状：新版编辑器 Ctrl+E 走 `openTermEditor`（`#termOverlay`）与 REST 术语接口；旧版编辑器适配已退役，不再作为 fallback。
 - 目标：新版也能打开术语添加浮层，术语库读取/添加/错误提示与旧版行为一致；不允许失败时改写当前译文。
 - 守卫：真实术语库读取/添加、关闭浮层后译文不变、只读库拒绝。
 
@@ -160,8 +160,8 @@
 
 ### 19. 下一批 module owner
 
-- 状态：`待方案`
-- 候选：`editor-actions`、`filter-view`、`qa-view`、`term-editor`、`assets-core`、`document-switch`。
+- 状态：`待方案（部分已登记）`
+- 剩余候选：`editor-actions`、`filter-view`、`qa-view`、`assets-core`（`term-editor`、`document-switch` 已登记 owner）。
 - 原则：先覆盖“状态多、跨模块多、容易写回错”的模块；不为 64 个模块一次性造形式主义 owner 表。
 - 每个新 owner 必须补：files、public、state、deps、tests、SMOKE、P0；没有 owner 的模块不得合入新功能。
 - 验收：`docs/module-owners.json` 与 `docs/MODULE_OWNERSHIP.md` 同步；`tests/test_module_contract.py` 通过。

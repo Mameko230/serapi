@@ -6,7 +6,7 @@ Serapi 是 Windows 上的桌面程序，配合 memoQ WebTrans 使用。它是独
 
 [下载 Windows 版](https://github.com/Mameko230/serapi/releases/latest) · [三步开始](#三步开始) · [它解决什么问题](#它解决什么问题)
 
-免费 · 开源（MIT） · v2.3.5 · Windows 10/11
+免费 · 开源（MIT） · v2.3.7 · Windows 10/11
 
 ![Serapi 工作区（演示数据）](assets/serapi-demo.png)
 
@@ -169,7 +169,7 @@ python tests/run_all.py --full
 cd electron && npm test
 ```
 
-当前基线：`135/135` 离线测试、`11/11` Electron contracts、`check_arch PASS`。PR-only：所有改动开 PR，不直接 push `main`；新功能/修复必须在同一个 PR 更新 `docs/UNRELEASED.md`。
+当前基线：`153/153` 离线测试、`12/12` Electron contracts、`check_arch PASS`。PR-only：所有改动开 PR，不直接 push `main`；新功能/修复必须在同一个 PR 更新 `docs/UNRELEASED.md`。
 
 ## 打包隐私
 
@@ -226,7 +226,7 @@ npm test
 - Python sidecar：`electron/sidecar.py`，只依赖 `serapi_shared/`，不带 PyQt。
 - 行模型/写回/查询：`electron/workspace/app.js`、`bridge/rows_api.js`、`bridge/segment_api.js`、`bridge/row_ops.js`。
 - 打包与 i18n：`electron/`、`i18n/`、`scripts/check_i18n.py`。
-- PyQt6 / 1.x 源码已归档，不在当前主线；见 `docs/PYQT6_RETIREMENT.md`。
+- PyQt6 / 1.x 源码已归档，不在当前主线；见 `docs/archive/legacy-entry/PYQT6_RETIREMENT.md`。
 - 术语模型与服务：`bridge/terms_model.js`、`bridge/terms_api.js`。
 - 完整架构、拆分原则与模块职责见 [ARCHITECTURE.md](ARCHITECTURE.md)、[docs/BRIDGE_CONTRACT.md](docs/BRIDGE_CONTRACT.md) 和 [docs/MODULE_GOVERNANCE.md](docs/MODULE_GOVERNANCE.md)。
 
