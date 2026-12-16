@@ -1,0 +1,153 @@
+// Replacement behavior guards for the retired PyQt test_save_flow.py cases
+// relevant to P0-02 (no false save), P0-07 (write policy) and P0-09 (failure
+// retains local edits). The module is exercised through its real save path.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const context = {
+  window: {}, console, JSON, Array, Object, String, Number, Math, Promise,
+  setTimeout, clearTimeout, Date, Map, Set,
+};
+context.window = context;
+vm.createContext(context);
+vm.runInContext(fs.readFileSync(
+  path.join(__dirname, '..', 'electron', 'workspace', 'write-back.js'), 'utf8'), context);
+
+const ALLOWED = { ok: true, result: { ok: true, allowed: true } };
+
+function makeHarness(options) {
+  const opts = options || {};
+  const seg = Object.assign({
+    no: 7, key: '6', tgt: 'old', tgtLines: ['old'], status: 'edited',
+    _serverTgt: 'old', _dirty: true, _userEdited: true, _draftRestored: false,
+    _detailLoaded: true, _localEditSeq: 0, locked: false,
+  }, opts.segment || {});
+  const segments = [seg];
+  const state = { current: 0, currentLine: 0 };
+  const status = { textContent: '' };
+  const toasts = [];
+  const clearedDrafts = [];
+  const writes = [];
+  const confirms = [];
+  const decisions = [];
+  const downgrade = new Set();
+  const detailCache = new Map();
+  const host = {
+    invokeEngineApi: async (name, args) => {
+      if (name === 'editorState') return { ok: true, value: { tracking: false, readOnly: false } };
+      if (name === 'writeSegment') {
+        writes.push(args);
+        return opts.writeReply || { ok: true, value: { ok: true, targetSymbols: [] } };
+      }
+      if (name === 'confirmSegment') {
+        confirms.push(args);
+        return opts.confirmReply || { ok: true, value: { ok: true, rowId: seg.key } };
+      }
+      if (name === 'refreshRowCacheByRow') return { ok: true, value: { ok: true } };
+      if (name === 'refreshNativeProgress') return { ok: true, value: { ok: true } };
+      throw new Error('unexpected engine API ' + name);
+    },
+    sidecar: {
+      call: async (name, args) => {
+        assert.strictEqual(name, 'write.decide');
+        decisions.push(args);
+        return opts.decisionReply || ALLOWED;
+      },
+    },
+  };
+  context.serapiHost = host;
+  const api = context.window.SerapiWriteBack.create({
+    document: {}, $: (selector) => (selector === '#statusNote' ? status : {}),
+    state, i18nText: (key, params, fallback) => fallback || key,
+    toast: (message) => toasts.push(String(message)),
+    toastError: (error) => String(error && (error.message || error) || ''),
+    isProjectNewlineToken: () => false, renderEditor: () => {},
+    selectSegment: () => {}, sourceTokensFromRuns: () => [],
+    clearDraft: (target) => clearedDrafts.push(target.key),
+    autosaveNote: () => null,
+    buildTargetTokensFromDom: () => [{ t: 'text', v: 'new' }],
+    tokensToRuns: (tokens) => tokens, patchSegmentListRow: () => {},
+    refreshHitsAfterAction: () => {}, refreshNativeProgress: async () => {},
+    noteFilterStatusChange: () => {}, patchFilterCorpusRow: () => {},
+    nextVisibleSegmentFrom: () => null, refreshVisibleStatuses: async () => {},
+    scheduleStatusSync: () => {}, armConfirmWatchdog: () => {},
+    traceStatusSources: () => {}, canUseFreshStatuses: async () => false,
+    statusAuthority: { begin: () => 'status-op', clear: () => {} },
+    tagWritePlan: { write: (tokens) => tokens },
+    getEngineRefreshQuietUntil: () => 0, setEngineRefreshQuietUntil: () => {},
+    getWorkspaceSource: () => 'engine-listRows',
+    getSegmentDetailCache: () => detailCache,
+    getStatusDowngradeAllowed: () => downgrade,
+    getSegments: () => segments, cleanTargetLines: () => ['new'],
+  });
+  return { api, seg, status, toasts, clearedDrafts, writes, confirms, decisions, downgrade };
+}
+
+async function serverWriteFailureKeepsLocalEdit() {
+  const h = makeHarness({ writeReply: { ok: true, value: { ok: false, err: 'server down' } } });
+  await h.api.saveCurrentSegment(false);
+  assert.strictEqual(h.writes.length, 1, 'the selected row is sent once');
+  assert.strictEqual(h.seg._dirty, true, 'a failed PUT must not mark the row clean');
+  assert.strictEqual(h.seg._userEdited, true, 'a failed PUT must keep user-edit status');
+  assert.strictEqual(h.seg.tgt, 'old', 'local target text is retained on failure');
+  assert.strictEqual(h.seg._serverTgt, 'old', 'the server baseline is not advanced on failure');
+  assert.deepStrictEqual(h.clearedDrafts, [], 'the local draft is not cleared on failure');
+  assert.ok(h.status.textContent.includes('草稿已保留'), h.status.textContent);
+  assert.ok(h.toasts.every((message) => !message.includes('已保存当前段')), h.toasts);
+}
+
+async function writePolicyBlockDoesNotCallWrite() {
+  const h = makeHarness({
+    decisionReply: { ok: true, result: { ok: true, allowed: false, reason: '锁定：禁止写回' } },
+  });
+  await h.api.saveCurrentSegment(false);
+  assert.strictEqual(h.writes.length, 0, 'WritePolicy denial must stop before PUT');
+  assert.strictEqual(h.seg._dirty, true, 'a blocked write keeps dirty state');
+  assert.deepStrictEqual(h.clearedDrafts, [], 'a blocked write keeps the draft');
+  assert.ok(h.toasts.some((message) => message.includes('锁定')), h.toasts);
+  assert.ok(h.decisions[0] && h.decisions[0].intent === 'save');
+}
+
+async function failedConfirmDoesNotClaimConfirmed() {
+  const h = makeHarness({
+    writeReply: { ok: true, value: { ok: true, targetSymbols: [] } },
+    confirmReply: { ok: false, error: 'confirm-rejected' },
+  });
+  await h.api.saveCurrentSegment(true);
+  assert.strictEqual(h.writes.length, 1);
+  assert.strictEqual(h.confirms.length, 1);
+  assert.deepStrictEqual(Array.from(h.confirms[0]), [7, '6'], 'confirmation must use the same rowId');
+  assert.strictEqual(h.seg._dirty, true, 'confirm failure keeps the local edit pending');
+  assert.strictEqual(h.seg._userEdited, true, 'confirm failure keeps user-edit status');
+  assert.deepStrictEqual(h.clearedDrafts, [], 'confirm failure keeps the local draft');
+  assert.ok(h.toasts.some((message) => message.includes('确认句段失败')), h.toasts);
+  assert.ok(h.toasts.every((message) => !message.includes('已确认当前段')), h.toasts);
+  assert.ok(h.status.textContent.includes('确认句段失败'), h.status.textContent);
+}
+
+async function successfulSaveClearsDirtyOnlyAfterServerOk() {
+  const h = makeHarness();
+  await h.api.saveCurrentSegment(false);
+  assert.strictEqual(h.writes.length, 1);
+  assert.strictEqual(h.confirms.length, 0);
+  assert.strictEqual(h.seg._dirty, false);
+  assert.strictEqual(h.seg._userEdited, false);
+  assert.strictEqual(h.seg.tgt, 'new');
+  assert.strictEqual(h.seg._serverTgt, 'new');
+  assert.deepStrictEqual(h.clearedDrafts, ['6']);
+  assert.ok(h.toasts.includes('已保存当前段'), h.toasts);
+  assert.strictEqual(h.status.textContent.includes('已保存'), true);
+}
+
+(async () => {
+  await serverWriteFailureKeepsLocalEdit();
+  await writePolicyBlockDoesNotCallWrite();
+  await failedConfirmDoesNotClaimConfirmed();
+  await successfulSaveClearsDirtyOnlyAfterServerOk();
+  console.log('WRITE_FLOW_GUARDS_TEST: PASS');
+})().catch((error) => {
+  console.error(error.stack || error);
+  process.exitCode = 1;
+});
