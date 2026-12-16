@@ -624,7 +624,8 @@ assert.ok(targetCaret.includes('candidate.classList.contains("source-only")')
   'arrow navigation skips source-only scaffold rows and focuses editable target bounds');
 assert.ok(targetCaret.includes('function focusTargetLineAtX') && targetCaret.includes('caretViewportX')
   && panelsMod.includes('_focusX') && targetCaret.includes('caretRangeFromPoint')
-  && targetCaret.includes('placeCaretAtPoint'),
+  && targetCaret.includes('placeCaretAtPoint') && targetCaret.includes('moveVisualLine')
+  && panelsMod.includes('moveTargetVisualLine'),
   'cross-row/segment arrow navigation preserves the caret viewport x via DOM hit-testing');
 
 assert.ok(punctuationView.includes('function sameHighlightRanges') && punctuationView.includes('function updateCssHighlight')

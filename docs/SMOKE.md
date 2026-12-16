@@ -798,19 +798,20 @@ CDP 端到端（合成 mock）：段1 打字 → 切走存草稿 → 重载工�
 
 待真机/构建目检：在真实文档选含长 URL Tag 的段，检查源/译 pill 不再撑长、长显 32 / 短显 8、悬浮/`title` 与 `data-label` 为完整标签、闭合 Tag 仍完整；修改 Tag 规则并刷新投影后同样生效；复制/写回/确认内容不变。
 
-## E301 折行行内原生 + 跨行 DOM hit-test 落点 + 纯 Tag 行 atStart/x 定位（2026-12-16，离线守卫 + dev/安装版只读复测通过，待真机构建）
+## E301 折行内视觉行显式落点 + 跨行 DOM hit-test + 纯 Tag 行 atStart/x 定位（2026-12-16，离线守卫 + dev/安装版只读复测通过，待真机构建）
 
 背景：用户确认 Q2/Q5（视觉 x / 浏览器 hit-test 落点），Q6 锁定范围：只改 target 编辑区上下键与程序化落点，不改 Home/End、Enter/Backspace、source 只读栏、跨段切换语义。问题 3 在 E299 修复后不再复现，已关闭。
 
 根因：旧上下键处理器跨目标行时用文本 offset 落点；`caretOffsetAtViewportPoint` 的 `Range.toString()` 把 tag pill 文本算进长度，而 `placeCaretInTarget` 只遍历无 pill 文本节点；`focusTargetLine` 对纯 Tag 行无视 atStart 总落行尾。折行/空行/纯 Tag 行因此出现落点错位与视觉跳动。
 
-原生验证：Q5 允许在原生落点异常时回退。合成 Electron 45.5.0（Chromium 156）实测：空行 ArrowDown 会跳过只含 `contenteditable=false` pill 的行，直接到下一文本行；纯 Tag 行加尾部 `<br>` 时原生落 pill 后，加前导锚点才落 pill 前。为不改 Home/End/Enter/Backspace/DOM 结构，采用 Q5 预设回落。
+原生验证：Q5 允许在原生落点异常时回退。合成 Electron 45.5.0（Chromium 156）实测：空行 ArrowDown 会跳过只含 `contenteditable=false` pill 的行，直接到下一文本行；纯 Tag 行加尾部 `<br>` 时原生落 pill 后，加前导锚点才落 pill 前。后续复测又确认：折行内行末的单 pill 视觉行同样会被原生跳过，原生会落到后文可编辑行并触发 caret reveal 跳到段末；Q5 预设回落因此扩展到折行内所有视觉行。
 
-修复：折行内视觉行 ArrowUp/ArrowDown 保持 Chromium 原生；跨目标行用 `focusTargetLineAtX`（`caretRangeFromPoint` + pill 边界归一化）落点，段边界再切换相邻可见段。移除 `caretOffsetAtViewportPoint`/offsetAtPoint 路径；纯 Tag 行 `placeCaretInTarget` 按 offset 0 落行首、其他落行尾；`focusTargetLine` 的纯 Tag 行 atStart 改按行首。`caretTextOffset` 保持旧语义供 Backspace 等路径。
+修复：折行内视觉行 ArrowUp/ArrowDown 由 `moveVisualLine`（相邻视觉行 y 用 `caretRangeFromPoint` + pill 边界归一化）显式落点，不再交还 Chromium；首/末视觉行再跨目标行用 `focusTargetLineAtX`，段边界再切换相邻可见段。移除 `caretOffsetAtViewportPoint`/offsetAtPoint 路径；纯 Tag 行 `placeCaretInTarget` 按 offset 0 落行首、其他落行尾；`focusTargetLine` 的纯 Tag 行 atStart 改按行首。`caretTextOffset` 保持旧语义供 Backspace 等路径。
 
-守卫：`tests/test_target_caret.js`（pill x 归一化、纯 Tag 行 start/end）、`tests/test_e301_arrow_caret.py`（折行 visual-line 原生、跨行 hit-test 落点、旧路径移除、atStart、原生-only 捷径退役）；`electron/tests/workspace-contract.js` 改为校验 `caretRangeFromPoint`/`placeCaretAtPoint`。
+守卫：`tests/test_target_caret.js`（pill x 归一化、纯 Tag 行 start/end、折行视觉行 hit-test）、`tests/test_e301_arrow_caret.py`（目标编辑器折行不交还原生、跨行 hit-test 落点、旧路径移除、atStart、原生-only 捷径退役）；`electron/tests/workspace-contract.js` 改为校验 `caretRangeFromPoint`/`placeCaretAtPoint`。
 
 dev 只读复测（2026-12-16，重载加载 #192 + follow-up）：选中含空行→纯 Tag 行的干净段后，ArrowDown 从空行进入纯 Tag 行，选区落在该行元素 offset 0（pill 前），`currentLine` 跟随；`focusTargetLine(..., true)` 落 pill 前、`(..., false)` 落 pill 后；切走/切回其他干净段后 dirty/userEdited=false、无草稿弹窗、drafts 数不变；已恢复原段。复测曾发现 `focusTargetLine` 无文本节点分支 `collapse(!atStart)` 方向反转（atStart 仍落行尾），follow-up 已改为 `collapse(atStart)` 并更新守卫。
 空行向上复测（2026-12-16，dev 只读）：空行 ArrowUp 到上一短文本行落选区 offset 0（非行末），到上一单 Tag 行落在 pill 前；到上一折行文本行时保留视觉 x，在最后一个视觉行上按 x 落点，不落行尾。根因是空行选区 rect 为 0x0 时 `caretViewportX` 返回 null，`atLastLine` 回退落行末；修复后 `caretViewportX` 用目标行内容左界补 x，由 hit-test 决定落点。
+折行内视觉行复测（2026-12-16，dev 只读）：多行含 Tag 折行文本段内，光标位于文本视觉行连续 ArrowDown，修复前会跳过行末单 Tag 视觉行并落到靠后的可编辑行，`codePane` 滚到 max；修复后逐视觉行进入行末 Tag 视觉行，再跨到下一目标行，滚动保持稳定，向上逐视觉行返回正常，无 dirty。
 
-待真机构建：空行向下进入纯 Tag 行应落在 Tag 前/按视觉 x；空行向上进入文本行/纯 Tag 行保持视觉 x（不落行末）；多行含 Tag 段的段内上下键逐行移动并保持视觉 x；折行行内上下键由原生处理；首/末视觉行跨段仍保持 x；纯 Tag 行程序化聚焦 atStart 落行首；当前行高亮/滚动稳定；Home/End/Enter/Backspace 行为不变。
+待真机构建：空行向下进入纯 Tag 行应落在 Tag 前/按视觉 x；空行向上进入文本行/纯 Tag 行保持视觉 x（不落行末）；多行含 Tag 段的段内上下键逐视觉行移动并保持视觉 x（含行末 Tag 视觉行）；首/末视觉行跨段仍保持 x；纯 Tag 行程序化聚焦 atStart 落行首；当前行高亮/滚动稳定；Home/End/Enter/Backspace 行为不变。

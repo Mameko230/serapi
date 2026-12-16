@@ -422,6 +422,11 @@ function caretVisualLineInfo(target) {
   return controller ? controller.visualLine(target) : null;
 }
 
+function moveTargetVisualLine(delta, x) {
+  const controller = getTargetCaretController();
+  return controller ? controller.moveVisualLine(delta, x) : false;
+}
+
 function caretViewportX() {
   const controller = getTargetCaretController();
   return controller ? controller.viewportX() : 0;
@@ -553,16 +558,13 @@ document.addEventListener("keydown", (event) => {
     const lineEl = target.closest(".b-target-line");
     const lines = targetEditorLines();
     const lineNo = lineEl ? Number(lineEl.dataset.line) || 0 : 0;
-    const visual = caretVisualLineInfo(target);
-    // A wrapped editor line has several visual lines. Let Chromium move inside
-    // the wrapped row; cross-row moves are placed explicitly below because
-    // native navigation skips a row whose only content is a non-editable pill.
-    if (visual) {
-      if (delta > 0 && visual.line < visual.total - 1) return;
-      if (delta < 0 && visual.line > 0) return;
-    }
     event.preventDefault();
     const caretX = caretViewportX();
+    // E301: moving inside a wrapped target line must be explicit too. Chromium
+    // skips a visual line that only contains a non-editable pill, and from
+    // there can skip further to the next editable line much lower in the
+    // segment. Place every adjacent visual line through DOM hit-testing.
+    if (moveTargetVisualLine(delta, caretX)) return;
     if (delta > 0 && lineNo < lines.length - 1) {
       focusTargetLineAtX(Number(lines[lineNo + 1].dataset.line) || lineNo + 1, caretX, false);
       return;

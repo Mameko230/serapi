@@ -121,6 +121,84 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(geometryApi.visualRect(geometry
     'element-level caret after a pill uses the previous child right edge');
 }
 
+// E301: Chromium skips pill-only visual lines inside a wrapped target line, so
+// moving to the adjacent visual line must be explicit and carry the visual x.
+{
+  let currentTop = 110;
+  let added = null;
+  let hitCount = 0;
+  let hitPoint = null;
+  const sourceText = { nodeType: 3, parentElement: { closest: () => null } };
+  const destText = { nodeType: 3, parentElement: { closest: () => null } };
+  const target = {
+    nodeType: 1,
+    clientHeight: 120,
+    focus() {},
+    closest: (selector) => (selector === '.b-target-line' ? target : null),
+    contains: (node) => node === sourceText || node === destText || node === target,
+    getBoundingClientRect: () => ({ top: 100, left: 10, width: 300, height: 120 }),
+  };
+  const currentRange = {
+    startContainer: sourceText,
+    startOffset: 0,
+    collapse() {},
+    cloneRange() {
+      return {
+        startContainer: sourceText,
+        startOffset: 0,
+        collapse() {},
+        getBoundingClientRect: () => ({ top: currentTop, left: 42, width: 0, height: 20 }),
+      };
+    },
+    getBoundingClientRect: () => ({ top: currentTop, left: 42, width: 0, height: 20 }),
+  };
+  const contentRange = {
+    selectNodeContents() {},
+    getClientRects: () => [
+      { top: 110, width: 200, height: 20 },
+      { top: 150, width: 200, height: 20 },
+      { top: 190, width: 200, height: 20 },
+    ],
+  };
+  const hitRange = {
+    startContainer: destText,
+    startOffset: 0,
+    collapse() {},
+    cloneRange() { return this; },
+  };
+  const moveDoc = {
+    activeElement: target,
+    createRange: () => contentRange,
+    caretRangeFromPoint(x, y) { hitCount += 1; hitPoint = { x, y }; return hitRange; },
+  };
+  const selection = {
+    rangeCount: 1,
+    getRangeAt: () => currentRange,
+    removeAllRanges() {},
+    addRange(range) { added = range; },
+  };
+  context.window.getSelection = () => selection;
+  context.getComputedStyle = () => ({ lineHeight: '40px', fontSize: '16px', paddingTop: '0px', paddingBottom: '0px' });
+  context.markTargetLine = () => {};
+  context.requestAnimationFrame = (fn) => fn();
+  const moveApi = context.window.SerapiTargetCaret.create({
+    document: moveDoc,
+    window: context.window,
+    targetElementOf: (node) => (node === target ? target : null),
+    revealCodeRow: () => {},
+    focusTargetLine: () => {},
+  });
+  assert.strictEqual(moveApi.moveVisualLine(1, 42), true,
+    'down moves to the next visual line through DOM hit-testing');
+  assert.deepStrictEqual(hitPoint, { x: 42, y: 159 },
+    'hit test targets the middle of the adjacent visual line');
+  assert.strictEqual(added, hitRange, 'the hit range becomes the active caret');
+  currentTop = 190;
+  assert.strictEqual(moveApi.moveVisualLine(1, 42), false,
+    'the last visual line is left for cross-row handling');
+  assert.strictEqual(hitCount, 1, 'a boundary move does not perform an extra hit test');
+}
+
 // E281: place() must reveal the line even without a .code-row ancestor —
 // target lines live in the .b-target-editor overlay, so the old
 // closest('.code-row') was always null and the reveal never ran.
