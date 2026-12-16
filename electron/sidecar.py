@@ -388,11 +388,15 @@ def _workspace_normalize(params):
     return snapshot
 
 
-def _tokens_to_lines(tokens):
-    """Convert memoQ token stream to display lines.
+def _tokens_to_clean_lines(tokens):
+    """Token stream -> per-line plain text for the workspace model baseline.
 
-    Tags are shown as [name] for now; the real token editor will use structured
-    tag cells later. Text is never logged.
+    Tag tokens contribute NOTHING to the text: the listRows path uses
+    symbolsPlain (type-1 only) and the editor strips pills (E293), so the
+    detail baseline must be the same clean serialization. A tag serialized
+    as ``[label]`` here made every untouched tag row read as modified
+    (false dirty draft on switch-away, document-switch modal). Runs keep the
+    full tag token; only the text projection is clean. Text is never logged.
     """
     lines = [""]
     for token in tokens or []:
@@ -404,12 +408,7 @@ def _tokens_to_lines(tokens):
         elif kind == "newline":
             lines.append("")
         elif kind == "tag":
-            display = token.get("display") or {}
-            label = ""
-            if isinstance(display, dict):
-                label = str(display.get("text") or "")
-            label = label or str(token.get("name") or "tag")
-            lines[-1] += "[" + label + "]"
+            continue
     return lines or [""]
 
 
@@ -461,11 +460,11 @@ def _workspace_normalize_segment(params):
     src_tokens = raw.get("srcTokens")
     tgt_tokens = raw.get("tokens")
     if isinstance(src_tokens, list):
-        out["srcLines"] = _tokens_to_lines(src_tokens)
+        out["srcLines"] = _tokens_to_clean_lines(src_tokens)
         out["srcRuns"] = _tokens_to_runs(src_tokens)
         out["src"] = " ".join(out["srcLines"])[:240]
     if isinstance(tgt_tokens, list):
-        out["tgtLines"] = _tokens_to_lines(tgt_tokens)
+        out["tgtLines"] = _tokens_to_clean_lines(tgt_tokens)
         out["tgtRuns"] = _tokens_to_runs(tgt_tokens)
         out["tgt"] = " ".join(out["tgtLines"])[:240]
     if raw.get("rowId") is not None:

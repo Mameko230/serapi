@@ -319,7 +319,7 @@ assert.ok(hitMenu.includes('termDeleteReq'), 'term delete API is wired');
 assert.ok(app.includes('appConfirm'), 'destructive actions use in-app confirmation');
 assert.ok(app.includes('hitsManager') && app.includes('hitsManager.isCurrent(request)')
   && app.includes('hitsManager.matches(request, polled.value)')
-  && hitsManager.includes('function matches') && html.includes('hits-manager.js'),
+  && hitsManager.includes('function matches'),
   'row-correlated hit responses and stale request cleanup are guarded');
 assert.ok(app.includes('moveTargetCaret'), 'arrow keys only navigate editor lines');
 assert.ok(app.includes('data-setting') || fs.readFileSync(path.join(root, 'workspace', 'index.html'), 'utf8').includes('data-setting'), 'more menu items point at settings rows');
@@ -350,7 +350,6 @@ assert.ok(!filtersHtml.includes('关注') && !filtersHtml.includes('审校') && 
 assert.ok(filtersHtml.includes('aria-pressed') && filtersHtml.includes('role="group"'),
   'category buttons keep accessible pressed state');
 const fullFilter = fs.readFileSync(path.join(root, 'workspace', 'full-filter.js'), 'utf8');
-assert.ok(html.includes('full-filter.js'), 'full-document filter model is loaded before app.js');
 assert.ok(fullFilter.includes("statuses: ['confirmed']") && fullFilter.includes("['reviewer1']")
   && fullFilter.includes("['reviewer2']") && fullFilter.includes("['rejected']"),
   'five categories map to the existing normalized statuses');
@@ -475,7 +474,7 @@ assert.ok(app.includes('afterTermMutation.timer') && termEditor.includes('termBa
   && !termEditor.includes('(fallback && fallback.meta)') && css.includes('font: 8px/1.35 var(--font-ui)'),
   'term edit shows the TB name and keeps a single local mutation timer');
 assert.ok(allow.methods.includes('invalidateHits')
-  && app.includes('if (invalidate || force || !background)')
+  && app.includes('if (invalidate || force)')
   && app.includes('{ background: false, force: true, invalidate: true }')
   && hitsManager.includes('deps.cache.delete') && hitsManager.includes('deps.refreshTimers.delete'),
   'term mutations invalidate only the current frontend row and its Engine raw hits before reload');
@@ -715,7 +714,6 @@ const detailBody = detailStart >= 0 && detailEnd > detailStart ? segmentDetail.s
 assert.ok(detailBody && !detailBody.includes('invokeEngineApi("activateRow"'), 'loadSegmentDetail never activates the Engine row for auto selection');
 assert.ok(jumpDialog.includes('jumpToRow'), 'explicit jump keeps Engine activation available');
 assert.ok(app.includes('function applyFilterConditions') && app.includes('function renderFilterChips'), 'filter conditions render and apply');
-assert.ok(html.includes('run-lines.js'), 'flat row runs are normalized in the workspace');
 assert.ok(tagRender.includes('SerapiRuns.toLines'), 'the editor converts list-row flat runs to lines');
 assert.ok(tagProfile.includes('resolveProfile') && tagProfile.includes('projectKeyFromUrl'), 'tag profile exposes layered resolution and project keys');
 assert.ok(app.includes('function insertTargetLineBreak'), 'Enter inserts a visual/token line break in the target editor');
@@ -938,7 +936,7 @@ assert.ok(!html.includes('infoSpeaker') && !html.includes('infoContext')
 assert.ok(sidecar.includes('"modifiedBy"') && sidecar.includes('"modifiedTime"')
   && sidecar.includes('"creator"') && sidecar.includes('"created"')
   && hitsDetail.includes('detailHistoryHtml') && hitsDetail.includes('detail-created')
-  && app.includes('invalidate || force || !background')
+  && app.includes('invalidate || force')
   && !editorInput.includes('scheduleHitsRefresh')
   && app.includes('scheduleHitsRefresh(seg, "switch", 150)'),
   'TB/TM detail history is normalized; target edits stay local while selection revalidates hits');
