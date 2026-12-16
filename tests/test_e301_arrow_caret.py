@@ -49,6 +49,13 @@ assert "document.caretRangeFromPoint" in target_caret
 assert "caretOffsetAtViewportPoint" not in target_caret
 assert "caretOffsetAtViewportPoint" not in panels
 assert "caretOffsetAtViewportPoint" not in app
+assert "visualCaretHint" in target_caret and "hintedVisualCaret" in target_caret, (
+    "visual-line placements must remember their intended line and x across "
+    "ambiguous soft-wrap caret geometry"
+)
+assert "applyPointerCaret" in target_caret and "applyHomeVisualCaret" in target_caret, (
+    "mouse line-start clicks and Home moves must seed the visual-line hint"
+)
 
 # A pill-only line has no text nodes: atStart must collapse at line start.
 assert "range.collapse(atStart);" in app, (

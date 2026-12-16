@@ -5,6 +5,114 @@
   function create(deps) {
     const document = deps.document;
     const window = deps.window;
+    let visualCaretHint = null;
+    let pendingPointerCaret = null;
+
+    function clearVisualCaretHint() {
+      visualCaretHint = null;
+    }
+
+    function hintedVisualCaret(selection) {
+      if (!visualCaretHint || !selection || !selection.rangeCount || selection.isCollapsed === false) return null;
+      const range = selection.getRangeAt(0);
+      const hintRange = visualCaretHint.range;
+      if (!hintRange || range.startContainer !== hintRange.startContainer
+          || range.startOffset !== hintRange.startOffset) return null;
+      return visualCaretHint;
+    }
+
+    function rememberVisualCaret(target, line, x) {
+      const selection = window.getSelection && window.getSelection();
+      if (!target || !selection || !selection.rangeCount) {
+        clearVisualCaretHint();
+        return;
+      }
+      visualCaretHint = {
+        target,
+        line,
+        x: Number.isFinite(x) ? x : null,
+        range: selection.getRangeAt(0).cloneRange(),
+      };
+    }
+
+    function applyPointerCaret() {
+      const payload = pendingPointerCaret;
+      pendingPointerCaret = null;
+      if (!payload) return;
+      const selection = window.getSelection && window.getSelection();
+      if (!selection || !selection.rangeCount || selection.isCollapsed === false) return;
+      const range = selection.getRangeAt(0);
+      if (!payload.target.contains(range.startContainer)) return;
+      const { lineTops } = targetVisualLineLayout(payload.target);
+      if (!lineTops.length) return;
+      let line = 0;
+      let best = Infinity;
+      for (let i = 0; i < lineTops.length; i += 1) {
+        const distance = Math.abs(lineTops[i] - payload.y);
+        if (distance < best) { best = distance; line = i; }
+      }
+      rememberVisualCaret(payload.target, line, payload.x);
+    }
+
+    function applyHomeVisualCaret(target) {
+      const selection = window.getSelection && window.getSelection();
+      if (!target || !selection || !selection.rangeCount || selection.isCollapsed === false) return;
+      const range = selection.getRangeAt(0);
+      if (!target.contains(range.startContainer)) return;
+      const { lineTops } = targetVisualLineLayout(target);
+      if (!lineTops.length) return;
+      let lineRect = range.getBoundingClientRect();
+      let x = lineRect && Number.isFinite(lineRect.left) ? lineRect.left : null;
+      const node = range.startContainer;
+      if (node && node.nodeType === 3 && range.startOffset < node.nodeValue.length) {
+        try {
+          const probe = document.createRange();
+          probe.setStart(node, range.startOffset);
+          probe.setEnd(node, range.startOffset + 1);
+          const rect = probe.getBoundingClientRect();
+          if (rect && (rect.width || rect.height)) { lineRect = rect; x = rect.left; }
+        } catch (_) {}
+      }
+      if (!lineRect) return;
+      let line = 0;
+      let best = Infinity;
+      for (let i = 0; i < lineTops.length; i += 1) {
+        const distance = Math.abs(lineTops[i] - lineRect.top);
+        if (distance < best) { best = distance; line = i; }
+      }
+      rememberVisualCaret(target, line, x);
+    }
+
+    if (document && typeof document.addEventListener === "function") {
+      document.addEventListener("pointerdown", (event) => {
+        clearVisualCaretHint();
+        const target = event.target && event.target.closest
+          ? event.target.closest(".b-target-editor .b-target-line") : null;
+        pendingPointerCaret = target
+          ? { target, x: event.clientX, y: event.clientY } : null;
+      }, true);
+      document.addEventListener("pointerup", () => {
+        if (pendingPointerCaret) setTimeout(applyPointerCaret, 0);
+      }, true);
+      document.addEventListener("pointercancel", () => { pendingPointerCaret = null; }, true);
+      document.addEventListener("keydown", (event) => {
+        const arrow = event.key === "ArrowUp" || event.key === "ArrowDown";
+        if (arrow && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) return;
+        clearVisualCaretHint();
+        if (event.key === "Home" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          const selection = window.getSelection && window.getSelection();
+          const target = deps.targetElementOf(event.target)
+            || deps.targetElementOf(selection && selection.anchorNode);
+          if (target) setTimeout(() => applyHomeVisualCaret(target), 0);
+        }
+      }, true);
+      document.addEventListener("input", clearVisualCaretHint, true);
+      document.addEventListener("beforeinput", clearVisualCaretHint, true);
+    }
+    if (window && typeof window.addEventListener === "function") {
+      window.addEventListener("resize", clearVisualCaretHint, true);
+    }
+
 function caretTextNodes(el) {
   const nodes = [];
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
@@ -55,6 +163,7 @@ function placeCaretInTarget(el, offset) {
 }
 
 function installTargetCaret(el, range) {
+  clearVisualCaretHint();
   // Focus before installing the range. Focusing after addRange could reset the
   // selection in Chromium, which made the caret disappear when arrowing
   // between visual rows.
@@ -146,6 +255,11 @@ function caretVisualLineInfo(target) {
     const nearest = lineTops.findIndex((top) => Math.abs(top - rect.top) <= lineHeight * 0.55);
     line = nearest >= 0 ? nearest : line;
   }
+  const hinted = hintedVisualCaret(selection);
+  if (hinted && hinted.target === target && Number.isInteger(hinted.line)
+      && hinted.line >= 0 && hinted.line < total) {
+    line = hinted.line;
+  }
   return { line: Math.min(line, total - 1), total };
 }
 
@@ -181,6 +295,8 @@ function lineFallbackViewportX(range) {
 function caretViewportX() {
   const selection = window.getSelection && window.getSelection();
   if (!selection || !selection.rangeCount) return null;
+  const hinted = hintedVisualCaret(selection);
+  if (hinted && Number.isFinite(hinted.x)) return hinted.x;
   const range = selection.getRangeAt(0).cloneRange();
   range.collapse(true);
   const rect = range.getBoundingClientRect();
@@ -242,7 +358,9 @@ function moveVisualLine(delta, x) {
   const top = lineTops[next];
   if (!Number.isFinite(top)) return false;
   const y = top + Math.min(lineHeight / 2, 9);
-  return placeCaretAtPoint(target, x, y);
+  if (!placeCaretAtPoint(target, x, y)) return false;
+  rememberVisualCaret(target, next, x);
+  return true;
 }
 
 function targetVisualLineRect(target, lastLine) {
@@ -266,6 +384,7 @@ function targetVisualLineRect(target, lastLine) {
 }
 
 function focusTargetLineAtX(lineIndex, x, atLastLine) {
+  clearVisualCaretHint();
   const target = document.querySelector(`#codePane .b-target-line[data-line="${lineIndex}"]`);
   if (!target) return deps.focusTargetLine(lineIndex, !atLastLine);
   const row = target.closest(".code-row") || target;
@@ -273,7 +392,12 @@ function focusTargetLineAtX(lineIndex, x, atLastLine) {
   if (Number.isFinite(x)) {
     const lineRect = targetVisualLineRect(target, atLastLine);
     const y = lineRect ? lineRect.top + Math.min(lineRect.height / 2, 9) : null;
-    if (y !== null && placeCaretAtPoint(target, x, y)) return true;
+    if (y !== null && placeCaretAtPoint(target, x, y)) {
+      const layout = targetVisualLineLayout(target);
+      const line = atLastLine ? Math.max(0, layout.lineTops.length - 1) : 0;
+      rememberVisualCaret(target, line, x);
+      return true;
+    }
   }
   return deps.focusTargetLine(lineIndex, !atLastLine);
 }

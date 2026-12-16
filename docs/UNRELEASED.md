@@ -23,7 +23,8 @@
 | 已合入 | fix | E301 折行行内原生 + 跨行 DOM hit-test 落点 + 纯 Tag 行 atStart/x 定位（Q2/Q5/Q6） | #192 | agent | E301 离线守卫 + dev 只读复测通过，待真机构建 |
 | 已合入 | fix | E301 复测修正：focusTargetLine 纯 Tag 行 atStart 方向 + dev 只读复测记录 | #193 | agent | E301 只读复测通过，待真机构建 |
 | 已合入 | fix | E301 复测修正：空行向上移动保持视觉 x（0x0 range 回退）+ 只读复测记录 | #194 | agent | E301 空行上下向只读复测通过，待真机构建 |
-| 待合入 | fix | E301 复测修正：折行内视觉行显式落点（跳过行末 Tag 视觉行）+ 只读复测记录 | #195 | agent | E301 折行上下向只读复测通过，待最终构建 |
+| 已合入 | fix | E301 复测修正：折行内视觉行显式落点（跳过行末 Tag 视觉行）+ 只读复测记录 | #195 | agent | E301 折行上下向只读复测通过，待最终构建 |
+| 待合入 | fix | E301 复测修正：软换行视觉行亲和提示（点击行首/Home 后上下键不横向跳） | #196 | agent | dev 只读复测通过，待最终构建 |
 | — | — | （2.3.6 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.3.6.md，含 #167–#179 / app.js 模块化拆分 + E293） | — | — | — |
 
 ## 详细记录
@@ -72,6 +73,14 @@
 - 根因：E301 初版把折行内视觉行仍交还 Chromium 原生。Chromium 跳过仅含非编辑 pill 的视觉行，并落到后文可编辑行；浏览器 caret reveal 将 `codePane` 滚到段末。Q5 的“原生异常时回落”此前只覆盖目标行边界，没有覆盖折行内视觉行。
 - 修复：`target-caret.js` 抽出 `targetVisualLineLayout`，新增 `moveVisualLine`（按行高分组定位相邻视觉行 y，经 `caretRangeFromPoint` + pill 边界归一化落点）；`workspace-panels` 的 target 编辑区分支在跨行前先调用 `moveTargetVisualLine`，仅首/末视觉行继续跨目标行/段边界。Home/End、Enter/Backspace、source 只读区、写回/确认/IPC/存储不变。
 - 验证：`tests/test_target_caret.js` 新增相邻视觉行 hit-test 断言（旧代码缺少 `moveVisualLine` → FAIL / 修复后 PASS）；`tests/test_e301_arrow_caret.py` 改为拒绝折行内原生捷径；dev 只读复测：修复前连续 ArrowDown 从文本视觉行跳到后文行且 `codePane` 滚到 max，修复后经行末 Tag 视觉行再到下一目标行，滚动稳定；向上逐视觉行正常；无 dirty。
+- 守卫：`tests/test_target_caret.js`、`tests/test_e301_arrow_caret.py`；待最终构建验收。
+
+### 待合入：E301 复测修正——软换行视觉行亲和提示（B 类）
+
+- 背景：E301 复测（2026-12-16）发现，折行内显式落点后再按 ArrowDown，光标先在同一视觉行内向右跳到行尾，再进入下一视觉行；从行首软换行点点击或按 Home 后同样。
+- 根因：软换行边界同一 DOM offset 同时是上一视觉行行尾和下一视觉行行首；`Range.getBoundingClientRect()` 返回上一行行尾（x 靠右）。`moveVisualLine` 落点后用该 rect 判定当前行和 x，若实际当前视觉行是下一行，则下一次上下键被当成“到下一视觉行”，在同一行内向右跳。
+- 修复：`target-caret.js` 新增 `visualCaretHint`；成功落点后记住目标视觉行与 x（`moveVisualLine`、`focusTargetLineAtX`），下一次上下键优先使用；pointerdown/非上下键/input/beforeinput/resize 清理。鼠标点击行首用点击 y 记录视觉行，Home 后用落点下一字符 rect 记录行；上下键落点后提示跨行/跨段仍保留显式 hit-test。Home/End、Enter/Backspace、source 只读区、写回/确认/IPC/存储不变。
+- 验证：`tests/test_target_caret.js` 新增软换行亲和断言（落点后 geometry 回退到上一行时，下一次移动仍按记住的视觉行/ x，旧代码满足不了该序列）；`tests/test_e301_arrow_caret.py` 增加亲和/点击/Home 提示源码守卫；dev 只读复测：修复前从折行文本软换行行首按 ArrowDown 同视觉行内右跳，修复后逐视觉行前进；行首点击后按 ArrowDown、Home 后按 ArrowDown 均进入下一视觉行，无横向跳；无 dirty。
 - 守卫：`tests/test_target_caret.js`、`tests/test_e301_arrow_caret.py`；待最终构建验收。
 
 ### 待合入：E297 渲染前收编守卫回归——跨段串文与程序化编辑回滚（B 类，E299）

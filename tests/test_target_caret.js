@@ -165,17 +165,33 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(geometryApi.visualRect(geometry
     startOffset: 0,
     collapse() {},
     cloneRange() { return this; },
+    getBoundingClientRect: () => ({ top: currentTop, left: 999, width: 0, height: 20 }),
+  };
+  const boundaryText = { nodeType: 3, parentElement: { closest: () => null } };
+  const boundaryRange = {
+    startContainer: boundaryText,
+    startOffset: 0,
+    collapse() {},
+    cloneRange() {
+      return {
+        startContainer: boundaryText,
+        startOffset: 0,
+        collapse() {},
+        getBoundingClientRect: () => ({ top: currentTop, left: 42, width: 0, height: 20 }),
+      };
+    },
   };
   const moveDoc = {
     activeElement: target,
     createRange: () => contentRange,
     caretRangeFromPoint(x, y) { hitCount += 1; hitPoint = { x, y }; return hitRange; },
   };
+  let activeRange = currentRange;
   const selection = {
     rangeCount: 1,
-    getRangeAt: () => currentRange,
+    getRangeAt: () => activeRange,
     removeAllRanges() {},
-    addRange(range) { added = range; },
+    addRange(range) { added = range; activeRange = range; },
   };
   context.window.getSelection = () => selection;
   context.getComputedStyle = () => ({ lineHeight: '40px', fontSize: '16px', paddingTop: '0px', paddingBottom: '0px' });
@@ -193,10 +209,18 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(geometryApi.visualRect(geometry
   assert.deepStrictEqual(hitPoint, { x: 42, y: 159 },
     'hit test targets the middle of the adjacent visual line');
   assert.strictEqual(added, hitRange, 'the hit range becomes the active caret');
+  assert.strictEqual(moveApi.viewportX(), 42,
+    'the remembered visual x survives an ambiguous line-break geometry');
+  currentTop = 110;
+  assert.strictEqual(moveApi.moveVisualLine(1, moveApi.viewportX()), true,
+    'the next move uses the remembered visual line, not the ambiguous rect');
+  assert.deepStrictEqual(hitPoint, { x: 42, y: 199 },
+    'the second move targets the following visual line');
+  activeRange = boundaryRange;
   currentTop = 190;
   assert.strictEqual(moveApi.moveVisualLine(1, 42), false,
     'the last visual line is left for cross-row handling');
-  assert.strictEqual(hitCount, 1, 'a boundary move does not perform an extra hit test');
+  assert.strictEqual(hitCount, 2, 'a boundary move does not perform an extra hit test');
 }
 
 // E281: place() must reveal the line even without a .code-row ancestor —
