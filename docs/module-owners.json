@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-14",
+  "updated": "2026-12-16",
   "note": "High-risk module ownership map. The readable version is docs/MODULE_OWNERSHIP.md. Add modules here before changing their public surface or state ownership.",
   "modules": [
     {
@@ -184,6 +184,50 @@
       "deps": ["bridge/registry.js"],
       "tests": ["electron/tests/bridge-contract.js", "tests/test_direct_write.js"],
       "smoke": ["E84"],
+      "p0": true
+    },
+    {
+      "module": "write-back",
+      "owner": "workspace-write-back",
+      "files": ["electron/workspace/write-back.js"],
+      "public": ["hydrateTargetTagTokens(tokens,seg)", "missingTagAttrs(tokens)", "writeFailureText(failure)", "saveCurrentSegment(confirm)"],
+      "state": "写回决策链、Tag attrs 预检、写后 symbol 校验与确认分阶段失败处理",
+      "deps": ["tag-core.js", "error-core.js"],
+      "tests": ["tests/test_direct_write.js", "tests/test_e283_write_guards.py", "tests/test_newline_write_attrs.js", "tests/test_tag_write_plan.js"],
+      "smoke": ["E286", "E293"],
+      "p0": true
+    },
+    {
+      "module": "engine-sync",
+      "owner": "workspace-engine-sync",
+      "files": ["electron/workspace/engine-sync.js"],
+      "public": ["create(deps): applyRemoteSegment/queueRemoteContentRows/loadVirtualBlock/scheduleEngineRefresh/refreshWorkspaceFromEngine/pollEngineForRealRows"],
+      "state": "远端行补丁队列、虚拟块加载、周期刷新与整快照本地编辑态保护编排",
+      "deps": ["segment-detail.js", "row-core.js", "tag-core.js", "virtual-block.js", "local-edit-state.js"],
+      "tests": ["tests/test_e282_hits_pane.py", "tests/test_e283_write_guards.py", "tests/test_e288_apply_snapshot_local_edits.py", "tests/test_filter_runtime.js"],
+      "smoke": ["E148", "E283", "E288"],
+      "p0": true
+    },
+    {
+      "module": "local-edit-state",
+      "owner": "workspace-local-edit-state",
+      "files": ["electron/workspace/local-edit-state.js"],
+      "public": ["window.SerapiLocalEditState.capture(segments,saveDraft)", "window.SerapiLocalEditState.restore(segments,states)"],
+      "state": "替换前本地编辑态快照与草稿尽力落盘",
+      "deps": ["editor-dom-core.js", "tag-core.js"],
+      "tests": ["tests/test_local_edit_state.js", "tests/test_e288_apply_snapshot_local_edits.py"],
+      "smoke": ["E288", "E293"],
+      "p0": true
+    },
+    {
+      "module": "segment-select",
+      "owner": "workspace-segment-select",
+      "files": ["electron/workspace/segment-select.js"],
+      "public": ["create(deps): scheduleStatusSync/segmentRowId/scheduleStatusVerification/refreshVisibleStatuses/syncRowStatuses/scheduleDetailSync/selectSegment"],
+      "state": "选段请求生命周期、切段冲刷编排、状态同步 glue",
+      "deps": ["row-switch-orchestrator.js", "status-sync.js", "status-authority.js", "autosave-manager.js", "editor-input.js"],
+      "tests": ["tests/test_autosave_manager.js", "tests/test_row_switch_orchestrator.js", "tests/test_e290_reconcile.py"],
+      "smoke": ["E264", "E290"],
       "p0": true
     }
   ]

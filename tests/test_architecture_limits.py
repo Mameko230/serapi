@@ -2,15 +2,21 @@
 """结构回归：bridge.js 只增必要逻辑，页面模块必须被 Electron manifest 收录。"""
 import json
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from architecture_budget import (  # noqa: E402
+    APP_MAX_LINES,
+    BRIDGE_MAX_LINES,
+    WORKSPACE_CONTRACT_MAX_LINES,
+)
+
 BRIDGE = ROOT / "bridge" / "bridge.js"
 APP = ROOT / "electron" / "workspace" / "app.js"
 WORKSPACE_CONTRACT = ROOT / "electron" / "tests" / "workspace-contract.js"
-BRIDGE_MAX_LINES = 650
-APP_MAX_LINES = 7996  # composition-root budget: only lower, never raise for feature work
-WORKSPACE_CONTRACT_MAX_LINES = 1200
 
 text = BRIDGE.read_text(encoding="utf-8")
 lines = len(text.splitlines())

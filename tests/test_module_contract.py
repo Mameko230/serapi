@@ -8,14 +8,18 @@ in each module's own test file.
 """
 import json
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from architecture_budget import APP_MAX_LINES  # noqa: E402
+
 OWNERS = ROOT / "docs" / "module-owners.json"
 GRAPH = ROOT / "electron" / "workspace" / "module-graph.json"
 SMOKE = ROOT / "docs" / "SMOKE.md"
 APP = ROOT / "electron" / "workspace" / "app.js"
-APP_LINE_BUDGET = 7996
 
 REQUIRED = ("module", "owner", "files", "public", "state", "deps", "tests", "smoke", "p0")
 WORKSPACE = ROOT / "electron" / "workspace"
@@ -93,8 +97,8 @@ def main():
 
     # app.js is the composition root; it may only get smaller.
     app_lines = len(APP.read_text(encoding="utf-8").splitlines())
-    assert app_lines <= APP_LINE_BUDGET, (
-        f"app.js {app_lines} lines exceeds composition-root budget {APP_LINE_BUDGET}; "
+    assert app_lines <= APP_MAX_LINES, (
+        f"app.js {app_lines} lines exceeds composition-root budget {APP_MAX_LINES}; "
         "move business logic to an owner module instead of raising the cap"
     )
 

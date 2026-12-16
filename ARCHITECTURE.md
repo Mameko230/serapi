@@ -69,11 +69,11 @@ ADR 状态：`proposed` / `accepted` / `deprecated` / `superseded`，必须有 o
 ## 6. 文件膨胀与豁免
 
 - **新文件**原则上不超过 600 行；超过必须在 `CONTEXT_STATE.md` 或 ADR 里说明拆分计划。
-- 现有超限文件只降不升，并在 `tests/test_architecture_limits.py` 设硬上限：
+- 现有超限文件只降不升，硬上限以 `tests/architecture_budget.py` 为唯一预算源（守卫见 `tests/test_architecture_limits.py` / `tests/test_module_contract.py`）：
 
 ```text
 bridge/bridge.js                 650
-electron/workspace/app.js        7996
+electron/workspace/app.js        4500
 electron/tests/workspace-contract.js 1200
 ```
 

@@ -678,3 +678,54 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
    - 对照实验（修复前代码路径同环境）：合成按键非 IME 输入确认后 24s + 回看文本稳定——非 IME 路径无回退，用户场景嫌疑集中在 IME 竞态与 memoQ 原生 autosave 晚到副本。
 4. 守卫：`python tests/test_e283_write_guards.py`；`node tests/test_editor_actions.js`；全量 `python tests/run_all.py --full` 140/140。
 5. 待真机补充：**用户日常项目自然复核**——确认后回看文本是否仍丢字；toast「远端副本与本地写回不一致」出现的频率与场景（若频繁出现需追查 memoQ 副本滞后时长）。
+
+
+## E284 IME 组合中编辑器保护（2026-12-15，部分 dev 验证，真实 IME 未闭环）
+
+登记既有事实：组合状态跟踪（仅目标编辑器 compositionstart 置位、compositionend 复位）；当前段组合期间远端更新推迟到 compositionend 重放；周期补丁跳过当前组合段；detail 合并视组合中为 localEditing（元数据-only）。守卫：`tests/test_editor_input.js`（组合状态机）。
+待真机补充：真实输入法 compositionstart 门未闭环，合成事件不算真实验证；需真实 IME 复测组合中切走/远端到达场景。
+
+## E285 确认后状态不抖动（2026-12-15，dev 守卫通过，安装版复核待补）
+
+登记既有事实：row-action-ack 只收敛不倒退（匹配未决 pin 状态或不低于当前等级才应用；迟到低等级 ack 不改状态、不动保护窗）；`statusAuthority.begin` 不缩短既有保护窗。守卫：`tests/test_engine_events.js`、`tests/test_status_authority.js`。
+待真机补充：安装版复核确认 ack 方向与保护窗在自然使用下的表现。
+
+## E286 mq:ch 段写回不因「无可见换行模板」被拒（2026-12-15，dev 通过，P0-06）
+
+登记既有事实：引擎把原文 mq:ch 折叠成裸换行 run、写计划源侧恒为空时，无模板换行保持传输级 `{t:"newline"}` 由桥接按原文 symbol 有序恢复（兜底合成）；规则换行 Tag 无源 occurrence 保留自身身份写回；对齐空行本就不产生尾部换行，Enter 仍生成真实换行 Tag。守卫：`tests/test_tag_write_plan.js`、`tests/test_newline_write_attrs.js`。
+待真机补充：direct／安装版写回复核。
+
+## E287 弱编号同名同号多匹配不拒绝写回（2026-12-15，离线+干跑通过）
+
+登记既有事实：ref.symbol 已证内容一致时任一匹配等价；Enter 产生的 copyOfSource 副本、坐标错位、陈旧 ref 均优先未消费匹配、耗尽后重复末位。守卫：`tests/test_tag_identity.js`。
+待真机补充：用户 Ctrl+S 场景复测。
+
+## E288 整快照替换保护本地编辑态（2026-12-15，页面内模拟通过）
+
+登记既有事实：刷新路径替换前按 key 捕获本地编辑态（脏行/写回权威行，跳过干净行与虚拟占位行）并尽力落盘草稿，替换后恢复到新段对象（tgt 三件套 + `_dirty/_userEdited/_localEditSeq/_serverTgt/_localWrittenTgt`），缺失行静默跳过。守卫：`tests/test_local_edit_state.js`、`tests/test_e288_apply_snapshot_local_edits.py`。
+待真机补充：用户真实文档复核；非虚拟文档窗口滑动路径（applySegmentWindow/loadMoreSegments）同族替换风险另列已知项，不在本登记范围。
+
+## E289 草稿提示诚实化（2026-12-16，#159 已合入，安装版复核待补）
+
+登记既有事实：仅真实编辑过的行才提示有草稿；未编辑仅切走不再误报。守卫见对应 PR 模块测试。
+待真机补充：安装版日常复核。
+
+## E290 切走前收编 DOM 未同步文本（2026-12-16，CDP 证据，真实 IME 复测待做）
+
+登记既有事实：`selectSegment` 冲刷前 `editorInput.reconcile(previous)`；editor-input focusout 捕获阶段收编（浏览器在 focusout 与 click 间丢弃组合）。CDP 证据：切走后 dirty=true、文本保留。守卫：`tests/test_editor_input.js`、`tests/test_e290_reconcile.py`。
+待真机补充：真实输入法（保持转换中切走再点回、打完字直接切走）复测。
+
+## E291 renderEditor 重建期间 focusout 不收编（2026-12-16，dev CDP 证据）
+
+登记既有事实：修掉 E290 引入的「renderEditor 重建 DOM 时 focusout 收编顶回模型」回归。守卫：`tests/test_e290_reconcile.py`。
+待真机补充：真实文档复核。
+
+## E292 跨行删除合并与全删坍缩（2026-12-16，dev CDP 证据）
+
+登记既有事实：跨行选中删除连 Tag 一起删；行首退格删换行合并后光标落合并行行首，连续删换行一键到底；Ctrl+A 全选退格整段坍缩。守卫：`tests/test_e290_reconcile.py` 及编辑器相关测试。
+待真机补充：真实文档复核。
+
+## E293 Tag 徽章文本污染修复（2026-12-16，dev CDP + smoke-p0 9/9）
+
+登记既有事实：编辑器文本以 pill-aware 干净文本与令牌为权威；reconcile/写回 changed/草稿落盘均不含 Tag 徽章装饰；旧污染草稿恢复与 E283 分歧按 runs 推导的干净文本自愈。CDP 实测：修复前未编辑行 reconcile 误收编置脏；修复后同一探针不再置脏。守卫：`tests/test_editor_input.js`、`tests/test_persistence_core.js`、`tests/test_local_edit_state.js`、`tests/test_e288_apply_snapshot_local_edits.py`。
+待真机补充：699/703 拒绝/确认状态流用户复测。

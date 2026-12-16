@@ -23,6 +23,10 @@ workspace-editor   target 输入、本地编辑反馈、光标、行编辑、插
 workspace-autosave 草稿快照、逐行防抖计时器、立即保存与取消
 workspace-confirm  确认 watchdog 生命周期与只读验证
 workspace-update   更新检查、弹层、下载进度
+workspace-write-back 写回决策链、Tag attrs 预检、写后 symbol 校验
+workspace-engine-sync 远端行补丁、虚拟块加载、周期刷新与整快照保护编排
+workspace-local-edit-state 替换前本地编辑态快照与草稿尽力落盘
+workspace-segment-select 选段请求生命周期、切段冲刷编排、状态同步 glue
 bridge             bridge registry 与页面读/写契约
 ```
 
@@ -47,6 +51,10 @@ bridge             bridge registry 与页面读/写契约
 | confirm-coordinator | workspace-confirm | `confirm-coordinator.js` | 确认 watchdog timer 生命周期、只读状态/文本验证 | `create(deps): arm/clear/watchdogDecision` | `test_confirm_coordinator.js`, `test_status_watchdog.js` | E250/E265 | 是 |
 | update | workspace-update | `update-center.js` | 更新检查/弹层/下载进度 | `create(deps)` | `test_update_center.js`, `test_update_overlay.js` | E246 | 否 |
 | bridge-read | bridge | `bridge/segment_api.js`, `bridge/row_ops.js` | 挂载 view 读写、rowId 身份守卫 | `readSegment` / `writeSegment` | `electron/tests/bridge-contract.js`, `test_direct_write.js` | E84 | 是 |
+| write-back | workspace-write-back | `write-back.js` | 写回决策链、Tag attrs 预检、写后 symbol 校验与确认分阶段失败处理 | `hydrateTargetTagTokens` / `missingTagAttrs` / `writeFailureText` / `saveCurrentSegment(confirm)` | `test_direct_write.js`, `test_e283_write_guards.py`, `test_newline_write_attrs.js`, `test_tag_write_plan.js` | E286/E293 | 是 |
+| engine-sync | workspace-engine-sync | `engine-sync.js` | 远端行补丁队列、虚拟块加载、周期刷新与整快照本地编辑态保护编排 | `create(deps): applyRemoteSegment/queueRemoteContentRows/loadVirtualBlock/scheduleEngineRefresh/refreshWorkspaceFromEngine/pollEngineForRealRows` | `test_e282_hits_pane.py`, `test_e283_write_guards.py`, `test_e288_apply_snapshot_local_edits.py`, `test_filter_runtime.js` | E148/E283/E288 | 是 |
+| local-edit-state | workspace-local-edit-state | `local-edit-state.js` | 替换前本地编辑态快照与草稿尽力落盘 | `SerapiLocalEditState.capture/restore` | `test_local_edit_state.js`, `test_e288_apply_snapshot_local_edits.py` | E288/E293 | 是 |
+| segment-select | workspace-segment-select | `segment-select.js` | 选段请求生命周期、切段冲刷编排、状态同步 glue | `create(deps): scheduleStatusSync/segmentRowId/.../selectSegment` | `test_autosave_manager.js`, `test_row_switch_orchestrator.js`, `test_e290_reconcile.py` | E264/E290 | 是 |
 
 ## 3. 变更规则
 

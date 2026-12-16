@@ -710,8 +710,8 @@ assert.ok(jumpDialog.includes('withTimeout') && app.includes('jumpBusy')
   'jump times out, cannot re-enter, and does not reject a real target against a stale total');
 assert.ok(allowJson.includes('jumpToRow'), 'jumpToRow is allowed by the Engine API allowlist');
 const detailStart = segmentDetail.indexOf('async function loadSegmentDetail');
-const detailEnd = app.indexOf('async function', detailStart + 1);
-const detailBody = detailStart >= 0 && detailEnd > detailStart ? app.slice(detailStart, detailEnd) : '';
+const detailEnd = segmentDetail.indexOf('async function', detailStart + 1);
+const detailBody = detailStart >= 0 && detailEnd > detailStart ? segmentDetail.slice(detailStart, detailEnd) : '';
 assert.ok(detailBody && !detailBody.includes('invokeEngineApi("activateRow"'), 'loadSegmentDetail never activates the Engine row for auto selection');
 assert.ok(jumpDialog.includes('jumpToRow'), 'explicit jump keeps Engine activation available');
 assert.ok(app.includes('function applyFilterConditions') && app.includes('function renderFilterChips'), 'filter conditions render and apply');
