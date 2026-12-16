@@ -14,14 +14,17 @@
         const rule = deps.ruleFor(token) || { kind: "normal" };
         const run = { t: "tag", token, name: token.name || "", label: token.display || "" };
         const close = pill.classList.contains("f3-close");
-        const label = close && run.label ? String(run.label) : deps.displayLabel(run, rule);
+        const fullLabel = close && run.label
+          ? String(run.label)
+          : deps.displayLabel(run, rule, { full: true });
+        const label = close ? fullLabel : deps.displayLabel(run, rule);
         const classes = ["tag-pill", "f3-tag", deps.pillClass(run, rule)];
         if (close) classes.push("f3-close");
         if (["color", "bold", "italic", "underline"].includes(rule.kind)) classes.push("f3-mapped");
         if (pill.classList.contains("is-pair-active")) classes.push("is-pair-active");
         pill.className = classes.join(" ");
-        pill.setAttribute("title", String(label || ""));
-        pill.setAttribute("data-label", String(label || ""));
+        pill.setAttribute("title", String(fullLabel || ""));
+        pill.setAttribute("data-label", String(fullLabel || ""));
         if (rule.kind === "color" && rule.color) pill.style.setProperty("--tag-accent", rule.color);
         else pill.style.removeProperty("--tag-accent");
         const depth = pill.querySelector(".f3-depth");

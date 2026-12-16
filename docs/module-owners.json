@@ -119,8 +119,8 @@
       "public": ["canonical token helpers", "ordered native write plan", "project profile and explicit legacy migration", "local visual projection", "workspace clean-text line projection (ADR-0013)"],
       "state": "canonical Tag identity, native occurrence, ordered write plan and project rules; stateless visual and clean-text line projection",
       "deps": ["tag-core.js", "row-core.js", "run-lines.js"],
-      "tests": ["tests/test_tag_core.js", "tests/test_tag_write_plan.js", "tests/test_tag_identity.js", "tests/test_tag_profile.js", "tests/test_tag_projection.js", "tests/test_clean_text_projection.js"],
-      "smoke": ["E218", "E223", "E274", "E294"],
+      "tests": ["tests/test_tag_core.js", "tests/test_tag_write_plan.js", "tests/test_tag_identity.js", "tests/test_tag_profile.js", "tests/test_tag_projection.js", "tests/test_clean_text_projection.js", "tests/test_tag_label_limit.js"],
+      "smoke": ["E218", "E223", "E274", "E294", "E300"],
       "p0": true
     },
     {
