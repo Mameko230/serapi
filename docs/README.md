@@ -51,9 +51,10 @@ docs/archive/
 
 2026-12-08 第一批归档已完成（2.3.1 窗口）；后续每发一版滚动迁移上一版说明/结果。2026-12-13 旧 HANDOFF、模块化交接与迁移审查已归入 `legacy-entry/`，不再作为入口。2026-12-16：2.3.3–2.3.6 Release 归入 `archive/releases/`；旧 `ROADMAP_2.0.4`、历史审计/调研文档归入 `archive/legacy-entry/`，根目录 `ROADMAP.md` 改为当前入口。迁移前先保证入口文档和当前账本已指向新的 Source-of-truth。
 
-## 当前事实（2026-12-16）
+## 当前事实（2026-12-17）
 
 - 版本：`2.3.7`（latest）
+- 下一版本目标：`2.4.0`（计划；未发版，尚未 bump 包版本）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
 - `main`：以 `git log -1` 为准；当前 `main` 基于 v2.3.7，离线守卫 `153/153`
 - 门禁：`check_arch PASS`、`full 153/153`、Electron contracts `12/12`
