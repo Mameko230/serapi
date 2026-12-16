@@ -77,4 +77,110 @@ const writtenStates = L.capture(written, saveDraft);
 assert.strictEqual(writtenStates.get('6')._dirty, true, '写回权威期间不清保护标记');
 assert.strictEqual(writtenStates.get('6')._localWrittenTgt, 'w');
 
-console.log('TEST_LOCAL_EDIT_STATE: PASS');
+// 7) E288 同类：非虚拟窗口滑动（applySegmentWindow / loadMoreSegments）也会整份
+// 替换 segments；非活动脏行的本地编辑与草稿必须在替换后保留。
+function makeWindowSwapHarness() {
+  const win = { window: {}, console, JSON, Object, Array, String, Number, Date, Map, Set, Math, Promise };
+  win.window = win;
+  vm.createContext(win);
+  for (const file of ['local-edit-state.js', 'segment-list.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', file), 'utf8'), win);
+  }
+  const oldSegments = [
+    { key: '1', no: 1, tgt: 'server-1-old', tgtLines: ['server-1-old'], _dirty: false, _userEdited: false },
+    { key: '2', no: 2, tgt: 'local-2', tgtLines: ['local-2'], _dirty: true, _userEdited: true,
+      _localEditSeq: 5, _serverTgt: 'server-2-old' },
+    { key: '3', no: 3, tgt: 'server-3-old', tgtLines: ['server-3-old'], _dirty: false, _userEdited: false },
+  ];
+  const fresh = [
+    { key: '1', no: 1, tgt: 'server-1', tgtLines: ['server-1'], status: 'edited' },
+    { key: '2', no: 2, tgt: 'server-2', tgtLines: ['server-2'], status: 'edited' },
+    { key: '3', no: 3, tgt: 'server-3', tgtLines: ['server-3'], status: 'edited' },
+    { key: '4', no: 4, tgt: 'server-4', tgtLines: ['server-4'], status: 'edited' },
+  ];
+  let segments = oldSegments;
+  let total = 8;
+  const state = { current: 0, currentLine: 0 };
+  const savedDrafts = [];
+  const requests = [];
+  const listEl = {
+    dataset: {}, scrollTop: 0, innerHTML: '', addEventListener() {},
+    getBoundingClientRect: () => ({ top: 0, bottom: 600 }),
+    querySelector: () => null, querySelectorAll: () => [],
+  };
+  const countEl = { textContent: '' };
+  const returnBtn = { hidden: true, textContent: '' };
+  const documentStub = {
+    querySelector: (selector) => (selector === '#segList' ? listEl : selector === '#segReturn' ? returnBtn : null),
+  };
+  const dollar = (selector) => (selector === '#segList' ? listEl : selector === '#segReturn' ? returnBtn : countEl);
+  win.serapiHost = {
+    invokeEngineApi: async (name, args) => {
+      assert.strictEqual(name, 'windowRows');
+      requests.push(args);
+      return { ok: true, value: { ok: true, total, rows: fresh.map((seg) => ({ rowNo: seg.no })) } };
+    },
+    sidecar: {
+      call: async (name) => {
+        assert.strictEqual(name, 'workspace.normalize');
+        return { ok: true, result: { ok: true, segments: fresh.map((seg) => Object.assign({}, seg)) } };
+      },
+    },
+  };
+  const api = win.SerapiSegmentList.create({
+    document: documentStub, $: dollar,
+    esc: (value) => String(value), state, getSegments: () => segments,
+    perfOn: false, perfAdd: () => {}, uiConfig: {}, segRowEstimate: () => 20,
+    segWindowThreshold: 100, segWindowOverscan: 10, segRowHeights: {},
+    statusClassOf: () => '', statusLabel: (value) => String(value || ''), normalizeStatus: (value) => value,
+    renderContext: () => {},
+    applySnapshot: (snapshot) => { segments = snapshot.segments; return true; },
+    localEditState: win.SerapiLocalEditState,
+    saveDraft: (seg, lines, tokens) => savedDrafts.push({ key: String(seg.key), lines: lines.slice(), tokens }),
+    textProjection: { cleanText: () => ({ lines: [], joined: '' }) },
+    loadVirtualBlock: () => {}, scheduleVirtualScroll: () => {}, visibleSegments: () => segments,
+    renderEditor: () => {}, selectSegment: () => {}, loadSegmentDetail: () => {},
+    loadHitsForSegment: () => Promise.resolve(), getFilterMeta: () => null, getFilterBusy: () => false,
+    getFilterIsActive: () => false, getWorkspaceSource: () => 'engine-listRows',
+    getHits: () => [], setHits: () => {}, getHitsLoading: () => false, setHitsLoading: () => {},
+    getHitsLoadingKey: () => '', setHitsLoadingKey: () => {}, getVirtualRowsEnabled: () => false,
+    getSegWindowState: () => ({}), setSegWindowState: () => {}, getVirtualTotal: () => 0,
+    getSegListUserScrollAt: () => 0, setSegListUserScrollAt: () => {},
+    getSegProgrammaticScrollUntil: () => 0, setSegProgrammaticScrollUntil: () => {},
+    getVirtualPriorityUntil: () => 0, setVirtualPriorityUntil: () => {},
+    getDocumentRowTotal: () => total, setDocumentRowTotal: (value) => { total = value; },
+  });
+  win.requestAnimationFrame = () => 1;
+  return { api, getSegments: () => segments, requests, savedDrafts, state };
+}
+
+function assertLocalEditSurvivedWindowSwap(label, harness) {
+  assert.strictEqual(harness.getSegments()[0].tgt, 'server-1', label + ' replaces rows with the new snapshot');
+  const row2 = harness.getSegments().find((seg) => seg.key === '2');
+  assert(row2, label + ' keeps the non-active row present in the new window');
+  assert.strictEqual(row2.tgt, 'local-2', label + ' keeps the unsaved target text');
+  assert.strictEqual(row2._dirty, true, label + ' keeps dirty state');
+  assert.strictEqual(row2._userEdited, true, label + ' keeps user-edited state');
+  assert.strictEqual(row2._serverTgt, 'server-2-old', label + ' keeps the draft baseline');
+  assert.strictEqual(row2._localEditSeq, 5, label + ' keeps the edit sequence');
+  assert.ok(harness.savedDrafts.some((draft) => draft.key === '2'), label + ' saves the local draft before replacement');
+  assert.ok(harness.requests.length === 1, label + ' fetches one window');
+}
+
+async function verifyWindowReplacementsPreserveLocalEdits() {
+  const windowHarness = makeWindowSwapHarness();
+  await windowHarness.api.applySegmentWindow(1, 1);
+  assertLocalEditSurvivedWindowSwap('applySegmentWindow', windowHarness);
+  const moreHarness = makeWindowSwapHarness();
+  await moreHarness.api.loadMoreSegments('down');
+  assertLocalEditSurvivedWindowSwap('loadMoreSegments', moreHarness);
+  console.log('SEGMENT_WINDOW_LOCAL_EDITS_TEST: PASS');
+}
+
+(async () => {
+  await verifyWindowReplacementsPreserveLocalEdits();
+  console.log('TEST_LOCAL_EDIT_STATE: PASS');
+})().catch((error) => {
+  console.error(error.stack || error);
+  process.exitCode = 1;
+});
