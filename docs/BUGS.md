@@ -8,6 +8,8 @@
 
 | 现象 | 根因类别 | 守卫 / 状态 |
 |---|---|---|
+| 重开文档、切回文档或刷新工作区总停在第 1 段，无法接着上次所在段 | 仅记住上次文档 URL，没有按文档的段记忆与恢复规则 | E302（Q1–Q17）：本机 localStorage `serapi:lastSegmentByDocument` 按文档记录 `{no,key}`；选段/自动前进/跳转记录；启动与文档切换加载后恢复；筛选不可见回退首可见且保留旧值，越界或行身份不符清理；虚拟未加载先加载；实际恢复且未锁定才首行行首聚焦，锁定只选不聚焦；草稿沿用既有三态；与“记住上次文档”开关联动，关闭清空。守卫 `tests/test_segment_memory.js`；dev 自测通过；未挂载行沿用既有 `readSegment` row-not-mounted 语义；待真机 |
+| 程序化聚焦/恢复后选区进入译文行，但键盘焦点仍在 BODY；同段 detail 重绘后焦点再次丢失 | `focusTargetLine`/`installTargetCaret` 只对不可聚焦的 `.b-target-line` 调用 focus，contenteditable 根未聚焦；`_focusOnRender` 仅按选区成功消费；source restore 未接入 focusout 恢复 | 先聚焦 `.b-target-editor` 根并保留原 `target.focus` 契约；source restore 复用 auto-advance 的 focusout 恢复；无记忆/回落/锁定不抢焦点。守卫 `tests/test_segment_memory.js`；dev 自测：恢复后 activeElement=targetEditor，重渲染后仍回到编辑区；待真机 |
 | #65 长文档虚拟行 TM 同文件跳转选中空白占位行 | 虚拟行 block 未加载 | `tests/test_tm_jump_virtual.js`；E249 待真机 |
 | 切到有 tag 的段未编辑直接切走显示草稿、切换文档被弹窗拦住 | #182 已去掉 sidecar detail 的 `[label]` 占位，但仍有三个基线缺口（ADR-0013）：换行 Tag 只在 workspace 行投影中形成行边界，sidecar/摘要文本不拆行；模型 `tgt` 仍被 240 字符截断；engine-sync 周期 listRows 补丁用 plainText 摘要覆盖 `seg.tgt/src`。统一由 workspace-tag 干净文本行投影派生，全文保留、所有消费方共用 | `tests/test_clean_text_projection.js`、`tests/test_segment_detail.js`、`tests/test_filter_runtime.js`、`tests/test_workspace_lines.py`、`tests/test_local_edit_state.js`、`tests/test_persistence_core.js`；E294 根因补齐已实现；安装版只读复测：detail 到达后切段无误置脏/草稿；待构建验收 |
 | 快速切段时 TM/TB 读取需要好几秒 | 前台选择无条件 invalidateHits，prefetch 暖好的 bridge 60s raw 缓存被删，每次选择都是冷服务器查询 | `tests/test_hits_invalidate_policy.py`；E295 已实现，待真机 |

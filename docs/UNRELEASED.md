@@ -24,12 +24,25 @@
 | 已合入 | fix | E301 复测修正：focusTargetLine 纯 Tag 行 atStart 方向 + dev 只读复测记录 | #193 | agent | E301 只读复测通过，待真机构建 |
 | 已合入 | fix | E301 复测修正：空行向上移动保持视觉 x（0x0 range 回退）+ 只读复测记录 | #194 | agent | E301 空行上下向只读复测通过，待真机构建 |
 | 已合入 | fix | E301 复测修正：折行内视觉行显式落点（跳过行末 Tag 视觉行）+ 只读复测记录 | #195 | agent | E301 折行上下向只读复测通过，待最终构建 |
-| 待合入 | fix | E301 复测修正：软换行视觉行亲和提示（点击行首/Home 后上下键不横向跳） | #196 | agent | dev 只读复测通过，待最终构建 |
+| 已合入 | fix | E301 复测修正：软换行视觉行亲和提示（点击行首/Home 后上下键不横向跳） | #196 | agent | dev 只读复测通过，待最终构建 |
+| 待合入 | feature | E302 按文档记住上次所在段 + 自动聚焦首行 + 开关联动清空 | #197 | agent | dev 自测通过，待真机 |
 | — | — | （2.3.6 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.3.6.md，含 #167–#179 / app.js 模块化拆分 + E293） | — | — | — |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### 待合入：E302 按文档记住上次所在段（B 类，Q1–Q17）
+
+- 背景：用户确认按文档记忆上次所在段；只记段、不记段内行/光标；每次载入工作区恢复；实际恢复时自动聚焦译文编辑区首行行首；无保存行/回落不抢焦点；工作区记录优先于 memoQ 当前行。
+- 已确认边界：可见=存在且通过当前筛选，虚拟未加载先加载；保存段身份用 `no+key`，行身份不符回落并清理；筛选隐藏回落首可见但不覆盖旧值；越界清理；锁定只选/滚动/展示、不自动聚焦；草稿直接弹既有三态对话框；行记忆从属“记住上次文档”开关，关闭即停用并清空。
+- 实现：`segment-select` 新增本机 `serapi:lastSegmentByDocument`（文档→`{no,key}`），在选段/自动前进/跳转时记录；`restoreRememberedRow` 在启动与文档切换加载后恢复，虚拟块先加载再校验；`boot-glue`/`engine-sync` 在首段 detail 前调用恢复；`selectSegment` 的 `restore` 分支设置首行文档焦点标记，`restore-fallback` 不记录/不聚焦。`focusTargetLine`/`installTargetCaret` 先聚焦 `.b-target-editor` 内容可编辑根，`source=restore` 复用 auto-advance 的 focusout 恢复。开关关闭或表单取消勾选时经 home-view 清空行记忆映射；首页标签补充“及所在段”。
+- 方案：A（未采用）只记 last-document URL 与页内 current，跨文档/重启丢失；B（采用）本机按文档映射 + 行身份 + 选择事件记录，无新模块/无网络。文档加载路径两处接线，不引入循环状态所有权。
+- 守卫：`tests/test_segment_memory.js`（记录、按文档隔离、恢复、锁定、筛选回落、身份/越界清理、开关禁用、虚拟块、焦点根与加载接线源码守卫）；`tests/test_home_view.js`、`tests/test_target_caret.js` 保持通过。
+- 数据流向：新增本机 localStorage key `serapi:lastSegmentByDocument`，保存文档 URL、段号与行身份；不发送网络、不写日志/Release；关闭“记住上次打开的文档及所在段”立即清除；读取不输出正文。
+- 边界：不自动 activate Engine 行；未挂载行的 `readSegment` 沿用既有 row-not-mounted/detail 占位语义；不改变写回/确认/IPC/状态权威。
+- dev 自测：无记忆冷启动不聚焦；选段写入本机记忆；重载恢复段、首行行首聚焦；同段重绘后焦点恢复；空工作区经文档刷新路径恢复；取消开关后 last-document/行记忆清除且关闭期间不再写入；detail 占位走既有语义；dirty 计数不变。
+- 待真机：冷启动/切文档/工作区重载、筛选回落与保留、失效/越界清理、锁定不聚焦、未决草稿三态、开关关闭立即清除、首行聚焦及重绘后焦点保持。
 
 ### 待合入：Tag pill 长文本显示限长（B 类，E300）
 

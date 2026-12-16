@@ -1126,6 +1126,8 @@ function stabilizeCaretViewport(lineEl) {
 function focusTargetLine(lineIndex, atStart = true) {
   const target = document.querySelector(`#codePane .b-target-line[data-line="${lineIndex}"]`);
   if (!target) return false;
+  const editor = target.closest(".b-target-editor");
+  if (editor && editor !== target && typeof editor.focus === "function") editor.focus({ preventScroll: true });
   target.focus({ preventScroll: true });
   const range = document.createRange();
   // Put the range inside a real text node. A collapsed element-level range
@@ -3932,6 +3934,7 @@ const engineSync = window.SerapiEngineSync.create({
   makeVirtualPlaceholder,
   patchSegmentListRow,
   renderEditor,
+  restoreRememberedRow: restoreRememberedRowForDocument,
   loadSegmentDetail,
   saveDraftNow,
   saveDraft,
@@ -4020,6 +4023,7 @@ const engineSync = window.SerapiEngineSync.create({
 const segSelect = window.SerapiSegmentSelect.create({
   window,
   document,
+  storage: localStorage,
   $,
   state,
   PERF_ON,
@@ -4061,6 +4065,10 @@ const segSelect = window.SerapiSegmentSelect.create({
   getDetailSyncTimer: () => detailSyncTimer,
   setDetailSyncTimer: (v) => { detailSyncTimer = v; },
   getFilterIsActive: () => filterIsActive,
+  getFilterHits: () => filterHits,
+  getDocumentRowTotal: () => documentRowTotal,
+  getCurrentDocumentUrl: () => currentDocumentUrl,
+  loadVirtualBlock,
   getFreshStatusAvailable: () => freshStatusAvailable,
   setFreshStatusAvailable: (v) => { freshStatusAvailable = v; },
   getHits: () => hits,
@@ -4342,6 +4350,7 @@ const bootGlue = window.SerapiBootGlue.create({
   rejectCurrentSegment,
   renderContext,
   renderEditor,
+  restoreRememberedRow: restoreRememberedRowForDocument,
   renderHitDetail,
   renderHits,
   renderQA,
@@ -4366,6 +4375,7 @@ const bootGlue = window.SerapiBootGlue.create({
   getWorkspaceSource: () => workspaceSource,
   getCurrentDocumentUrl: () => currentDocumentUrl,
   getVirtualDocumentUrl: () => virtualDocumentUrl,
+  clearSegmentMemory: clearSegmentMemoryForDocument,
   getUiConfig: () => uiConfig,
   getSimilarFullCorpus: () => similarFullCorpus,
   setSimilarFullCorpus: (v) => { similarFullCorpus = v; },
@@ -4465,6 +4475,8 @@ function getEditorActionController() { return bootGlue.getEditorActionController
 function initSimilarOverlay() { return bootGlue.initSimilarOverlay(); }
 function scanFullDocumentForSimilar() { return bootGlue.scanFullDocumentForSimilar(); }
 function initSimilarScan() { return bootGlue.initSimilarScan(); }
+function restoreRememberedRowForDocument() { return segSelect.restoreRememberedRow(); }
+function clearSegmentMemoryForDocument() { return segSelect.clearRememberedRows(); }
 function bootWorkspace() { return bootGlue.bootWorkspace(); }
 document.querySelector("#tmCompareRestore")?.addEventListener("click", restoreTmCompare);
 initHitMenu();

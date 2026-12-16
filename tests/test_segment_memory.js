@@ -1,0 +1,225 @@
+// Per-document last-segment memory: record, restore, fallbacks and gating.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const context = {
+  window: {}, console, JSON, Number, String, Object, Array, Math, Date, Promise,
+  setTimeout: () => 0, clearTimeout: () => {},
+};
+context.window = context;
+vm.createContext(context);
+const segmentSelectSource = fs.readFileSync(
+  path.join(__dirname, '..', 'electron', 'workspace', 'segment-select.js'), 'utf8');
+vm.runInContext(segmentSelectSource, context);
+
+const STORE_KEY = 'serapi:lastSegmentByDocument';
+const REMEMBER_KEY = 'serapi:rememberLastDocument';
+const DOC_URL = 'https://example.test/doc/1';
+
+function makeSegment(no, overrides) {
+  return Object.assign({
+    no, key: 'k' + no, src: '', tgt: '', tgtLines: [''],
+    _virtual: false, _loading: false, _detailLoaded: false, _detailLoading: false,
+    locked: false,
+  }, overrides || {});
+}
+
+function makeHarness(options) {
+  const opts = options || {};
+  const segments = opts.segments || [makeSegment(1), makeSegment(2), makeSegment(3)];
+  const state = { current: 0, currentLine: 0, selectedHit: 0, selectedHitKey: '' };
+  const data = new Map();
+  const storage = {
+    getItem: (key) => (data.has(key) ? data.get(key) : null),
+    setItem: (key, value) => { data.set(key, String(value)); },
+    removeItem: (key) => { data.delete(key); },
+  };
+  if (opts.remember === false) storage.setItem(REMEMBER_KEY, '0');
+  if (opts.memory) storage.setItem(STORE_KEY, JSON.stringify(opts.memory));
+  let filterActive = !!opts.filterActive;
+  let filterHits = opts.filterHits || [];
+  let docUrl = opts.docUrl || DOC_URL;
+  const calls = [];
+  const noop = () => {};
+  const loadVirtualBlock = async (no, background) => {
+    calls.push(['loadVirtualBlock', Number(no), !!background]);
+    if (typeof opts.loadVirtualBlock === 'function') return opts.loadVirtualBlock(segments, no, background);
+    return false;
+  };
+  const api = context.window.SerapiSegmentSelect.create({
+    window: context.window, document: { addEventListener: noop, activeElement: null },
+    storage, $: () => ({ textContent: '' }), state, PERF_ON: false, perfAdd: noop,
+    statusAuthority: {}, statusVerifyTimers: new Map(), statusVerifyInFlight: new Set(),
+    statusDowngradeAllowed: new Set(), statusRank: () => 0, noteFilterStatusChange: noop,
+    renderSegmentList: () => calls.push('renderList'), targetStateText: () => '',
+    statusLabel: () => '', canUseFreshStatuses: () => false, legacySyncRowStatuses: noop,
+    editorInput: { reconcile: noop }, saveDraftNow: noop, rowSwitch: { begin: noop },
+    clearQaFocusHighlight: noop, resetHitsRenderSignature: noop, focusTargetLine: noop,
+    loadHitsForSegment: () => Promise.resolve(), renderEditor: (seg) => calls.push(['render', seg.no]),
+    renderQA: noop, scheduleLiveQaLint: noop, scheduleAmbientWork: noop,
+    scheduleSegmentListRender: noop, scrollSegmentListTo: noop, updateSegReturn: noop,
+    ensureSegmentVisible: noop, loadSegmentDetail: (index) => calls.push(['detail', index]),
+    loadContextForSegment: noop, scheduleSimilarRefresh: noop, clearPaneSelections: noop,
+    getSegments: () => segments,
+    getSegLoadMoreInFlight: () => false, getDetailSyncInFlight: () => false,
+    setDetailSyncInFlight: noop, getDetailSyncTimer: () => 0, setDetailSyncTimer: noop,
+    getFilterIsActive: () => filterActive, getFilterHits: () => filterHits,
+    getDocumentRowTotal: () => opts.total === undefined ? segments.length : opts.total,
+    getCurrentDocumentUrl: () => docUrl, loadVirtualBlock,
+    getFreshStatusAvailable: () => false, setFreshStatusAvailable: noop,
+    getHits: () => [], setHits: noop, getHitsAutoRefreshTimer: () => 0,
+    setHitsAutoRefreshTimer: noop, getHitsLoading: () => false, setHitsLoading: noop,
+    getHitsLoadingKey: () => '', setHitsLoadingKey: noop, getJumpBusy: () => false,
+    getJumpLockTarget: () => 0, setJumpLockTarget: noop, getJumpLockUntil: () => 0,
+    setJumpLockUntil: noop, getQaFocus: () => null, setQaFocus: noop,
+    getQaIssues: () => [], setQaIssues: noop, getSimilarDetailOpen: () => false,
+    setSimilarDetailOpen: noop, getStatusRefreshSeq: () => 0, setStatusRefreshSeq: noop,
+    getStatusSyncInFlight: () => false, setStatusSyncInFlight: noop,
+    getStatusSyncTimer: () => 0, setStatusSyncTimer: noop, getWorkspaceSource: () => 'engine-listRows',
+  });
+  return {
+    api, segments, state, storage, calls,
+    setFilter(value, hits) { filterActive = !!value; filterHits = hits || []; },
+    setDocUrl(value) { docUrl = String(value || ''); },
+    memory() {
+      const raw = storage.getItem(STORE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    },
+  };
+}
+
+async function main() {
+  {
+    const h = makeHarness();
+    h.api.selectSegment(2);
+    assert.deepStrictEqual(h.memory()[DOC_URL], { no: 2, key: 'k2' },
+      'selecting a row records its document-scoped row number and stable key');
+    assert.ok(!h.segments[1]._focusOnRender, 'ordinary selection must not auto-focus the editor');
+    h.state.current = 0;
+    assert.strictEqual(await h.api.restoreRememberedRow(), true,
+      'a visible remembered row is restored');
+    assert.strictEqual(h.state.current, 1);
+    assert.strictEqual(h.segments[1]._focusOnRender, true,
+      'restoring a remembered row requests first-line editor focus');
+    assert.strictEqual(h.state.currentLine, 0);
+  }
+
+  {
+    const h = makeHarness();
+    h.api.selectSegment(2);
+    h.setDocUrl('https://example.test/doc/2');
+    h.state.current = 0;
+    h.api.selectSegment(3);
+    const memory = h.memory();
+    assert.deepStrictEqual(memory[DOC_URL], { no: 2, key: 'k2' });
+    assert.deepStrictEqual(memory['https://example.test/doc/2'], { no: 3, key: 'k3' },
+      'row memory is kept separately for each document');
+    h.setDocUrl(DOC_URL);
+    h.state.current = 0;
+    await h.api.restoreRememberedRow();
+    assert.strictEqual(h.state.current, 1, 'restoring one document uses its own row');
+  }
+
+  {
+    const h = makeHarness({ memory: { 'https://example.test/doc/1': { no: 2, key: 'k2' } } });
+    h.segments[1].locked = true;
+    h.api.selectSegment(2);
+    h.state.current = 0;
+    assert.strictEqual(await h.api.restoreRememberedRow(), true);
+    assert.strictEqual(h.segments[1]._focusOnRender, false,
+      'locked restored rows are selected without auto-focusing the editor');
+  }
+
+  {
+    const h = makeHarness({
+      memory: { 'https://example.test/doc/1': { no: 2, key: 'k2' } },
+      filterActive: true, filterHits: [3],
+    });
+    assert.strictEqual(await h.api.restoreRememberedRow(), true);
+    assert.strictEqual(h.state.current, 2, 'a filtered-out remembered row falls back to the first visible row');
+    assert.ok(!h.segments[2]._focusOnRender, 'fallback does not auto-focus');
+    assert.deepStrictEqual(h.memory()['https://example.test/doc/1'], { no: 2, key: 'k2' },
+      'filter fallback preserves the remembered row');
+  }
+
+  {
+    const h = makeHarness({
+      memory: { 'https://example.test/doc/1': { no: 2, key: 'old-key' } },
+    });
+    assert.strictEqual(await h.api.restoreRememberedRow(), false,
+      'an identity mismatch is not restored');
+    assert.strictEqual(h.memory(), null,
+      'an identity mismatch clears the permanently invalid row memory');
+  }
+
+  {
+    const h = makeHarness({
+      memory: { 'https://example.test/doc/1': { no: 99, key: 'k99' } },
+    });
+    assert.strictEqual(await h.api.restoreRememberedRow(), false);
+    assert.strictEqual(h.memory(), null,
+      'an out-of-range row memory is cleared');
+  }
+
+  {
+    const h = makeHarness({ remember: false });
+    h.api.selectSegment(2);
+    assert.strictEqual(h.memory(), null, 'disabled remember-last-document stops row writes');
+    assert.strictEqual(await h.api.restoreRememberedRow(), false,
+      'disabled remember-last-document prevents row restoration');
+    h.storage.setItem(REMEMBER_KEY, '1');
+    h.api.selectSegment(2);
+    assert.ok(h.memory(), 're-enabling starts recording again');
+    h.api.clearRememberedRows();
+    assert.strictEqual(h.memory(), null, 'clearRememberedRows removes the row memory map');
+  }
+
+  {
+    const virtual = makeSegment(1, { key: null, _virtual: true, _loading: true });
+    const h = makeHarness({
+      segments: [virtual, makeSegment(2)],
+      memory: { 'https://example.test/doc/1': { no: 1, key: 'k1' } },
+      loadVirtualBlock: (segments, no) => {
+        if (no === 1) segments[0] = makeSegment(1);
+        return true;
+      },
+    });
+    assert.strictEqual(await h.api.restoreRememberedRow(), true,
+      'an unloaded virtual row is loaded before identity verification');
+    assert.deepStrictEqual(h.calls.find((call) => Array.isArray(call) && call[0] === 'loadVirtualBlock'),
+      ['loadVirtualBlock', 1, true]);
+    assert.strictEqual(h.state.current, 0);
+    assert.strictEqual(h.segments[0]._focusOnRender, true);
+  }
+
+  const homeView = fs.readFileSync(
+    path.join(__dirname, '..', 'electron', 'workspace', 'home-view.js'), 'utf8');
+  assert.ok(/function writeRememberLastDocument[\s\S]*?if \(!enabled\) \{[\s\S]*?clearSegmentMemory/.test(homeView),
+    'disabling remember-last-document clears row memory');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
+  const bootGlue = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'boot-glue.js'), 'utf8');
+  const engineSync = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'engine-sync.js'), 'utf8');
+  const targetCaret = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'target-caret.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'index.html'), 'utf8');
+  assert.ok(html.includes('记住上次打开的文档及所在段'),
+    'the remember-last-document control describes that it also remembers the row');
+  assert.ok(bootGlue.includes('restoredRememberedRow = await restoreRememberedRow()')
+    && bootGlue.includes('if (!restoredRememberedRow) loadSegmentDetail(state.current)')
+    && engineSync.includes('if (docChanged)') && engineSync.includes('restoreRememberedRow()')
+    && app.includes('restoreRememberedRow: restoreRememberedRowForDocument')
+    && app.includes('clearSegmentMemory: clearSegmentMemoryForDocument')
+    && app.includes('storage: localStorage') && app.includes('getFilterHits: () => filterHits'),
+    'workspace boot and document changes attempt row restoration before their normal detail load');
+  assert.ok(app.includes('function focusTargetLine') && app.includes('target.closest(".b-target-editor")')
+    && targetCaret.includes('el.closest && el.closest(".b-target-editor")')
+    && segmentSelectSource.includes('const focusAfterRender = source === "auto-advance" || (source === "restore" && !chosen.locked)'),
+    'programmatic restore focus targets the contenteditable root and recovers after same-row repaints');
+  console.log('SEGMENT_MEMORY_TEST: PASS');
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

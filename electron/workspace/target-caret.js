@@ -167,6 +167,8 @@ function installTargetCaret(el, range) {
   // Focus before installing the range. Focusing after addRange could reset the
   // selection in Chromium, which made the caret disappear when arrowing
   // between visual rows.
+  const editor = el.closest && el.closest(".b-target-editor");
+  if (editor && editor !== el && typeof editor.focus === "function") editor.focus({ preventScroll: true });
   el.focus({ preventScroll: true });
   const selection = window.getSelection();
   selection.removeAllRanges();

@@ -38,6 +38,7 @@ window.SerapiEngineSync = (() => {
     makeVirtualPlaceholder,
     patchSegmentListRow,
     renderEditor,
+    restoreRememberedRow,
     loadSegmentDetail,
     saveDraftNow,
     saveDraft,
@@ -555,7 +556,11 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
         setLastRowsSignature(signature);
         scheduleAmbientWork(getSegments()[state.current], state.current, 0);
         setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 320);
-        loadSegmentDetail(state.current);
+        let restoredRememberedRow = false;
+        if (docChanged) {
+          try { restoredRememberedRow = await restoreRememberedRow(); } catch (_) {}
+        }
+        if (!restoredRememberedRow) loadSegmentDetail(state.current);
         setEngineRefreshTries(0);
         toast(`memoQ 文档已就绪：${getSegments().length} 段`);
         return true;

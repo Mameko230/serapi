@@ -5,6 +5,7 @@ window.SerapiSegmentSelect = (() => {
     const {
     window,
     document,
+    storage,
     $,
     state,
     PERF_ON,
@@ -46,6 +47,10 @@ window.SerapiSegmentSelect = (() => {
     const getDetailSyncTimer = deps.getDetailSyncTimer;
     const setDetailSyncTimer = deps.setDetailSyncTimer;
     const getFilterIsActive = deps.getFilterIsActive;
+    const getFilterHits = deps.getFilterHits;
+    const getDocumentRowTotal = deps.getDocumentRowTotal;
+    const getCurrentDocumentUrl = deps.getCurrentDocumentUrl;
+    const loadVirtualBlock = deps.loadVirtualBlock;
     const getFreshStatusAvailable = deps.getFreshStatusAvailable;
     const setFreshStatusAvailable = deps.setFreshStatusAvailable;
     const getHits = deps.getHits;
@@ -149,8 +154,200 @@ function scheduleDetailSync(delay) {
     setDetailSyncInFlight(false);
   }, delay || 700));
 }
+
+const REMEMBER_DOC_KEY = "serapi:rememberLastDocument";
+const ROW_MEMORY_KEY = "serapi:lastSegmentByDocument";
+let selectionGeneration = 0;
+let restoreGeneration = 0;
+let rememberRetryTimer = 0;
+
+function rememberDocumentEnabled() {
+  try {
+    const raw = storage.getItem(REMEMBER_DOC_KEY);
+    return raw === null ? true : raw === "1";
+  } catch (_) { return true; }
+}
+
+function rowIdentity(seg) {
+  if (!seg || seg.key === undefined || seg.key === null) return "";
+  return String(seg.key).trim();
+}
+
+function readRememberedRows() {
+  try {
+    const raw = storage.getItem(ROW_MEMORY_KEY) || "";
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch (_) { return {}; }
+}
+
+function writeRememberedRows(map) {
+  try {
+    if (!map || !Object.keys(map).length) {
+      storage.removeItem(ROW_MEMORY_KEY);
+      return;
+    }
+    storage.setItem(ROW_MEMORY_KEY, JSON.stringify(map));
+  } catch (_) {}
+}
+
+function removeRememberedRow(doc) {
+  const map = readRememberedRows();
+  if (!Object.prototype.hasOwnProperty.call(map, doc)) return;
+  delete map[doc];
+  writeRememberedRows(map);
+}
+
+function clearRememberedRows() {
+  clearTimeout(rememberRetryTimer);
+  rememberRetryTimer = 0;
+  try { storage.removeItem(ROW_MEMORY_KEY); } catch (_) {}
+}
+
+function scheduleRememberRetry(seg, index) {
+  if (!rememberDocumentEnabled() || !seg) return;
+  const doc = String(getCurrentDocumentUrl() || "").trim();
+  const no = Number(seg.no);
+  if (!doc || !Number.isFinite(no) || no < 1) return;
+  const delays = [120, 400, 1000, 2000, 4000];
+  let attempt = 0;
+  const check = () => {
+    rememberRetryTimer = 0;
+    if (!rememberDocumentEnabled()) return;
+    if (String(getCurrentDocumentUrl() || "").trim() !== doc) return;
+    const live = getSegments()[state.current];
+    if (state.current !== index || !live || Number(live.no) !== no) return;
+    if (rememberRowValue(live)) return;
+    if (attempt >= delays.length) return;
+    rememberRetryTimer = setTimeout(check, delays[attempt]);
+    attempt += 1;
+  };
+  rememberRetryTimer = setTimeout(check, delays[attempt]);
+  attempt += 1;
+}
+
+function rememberRowValue(seg) {
+  if (!rememberDocumentEnabled()) return false;
+  const doc = String(getCurrentDocumentUrl() || "").trim();
+  if (!doc) return false;
+  const key = rowIdentity(seg);
+  if (!key) return false;
+  const no = Number(seg.no);
+  if (!Number.isFinite(no) || no < 1) return false;
+  const map = readRememberedRows();
+  const previous = map[doc];
+  if (previous && typeof previous === "object"
+      && Number(previous.no) === no && String(previous.key || "").trim() === key) {
+    return true;
+  }
+  map[doc] = { no, key };
+  writeRememberedRows(map);
+  return true;
+}
+
+function rememberSelectedRow(seg, source) {
+  clearTimeout(rememberRetryTimer);
+  rememberRetryTimer = 0;
+  if (source === "restore-fallback") return false;
+  if (!rememberDocumentEnabled()) return false;
+  if (!rowIdentity(seg)) {
+    scheduleRememberRetry(seg, state.current);
+    return false;
+  }
+  return rememberRowValue(seg);
+}
+
+function currentRowTotal() {
+  return Math.max(Number(getDocumentRowTotal()) || 0, getSegments().length);
+}
+
+function filterShowsRow(no, hits) {
+  return (hits || []).some((hit) => Number(hit) === Number(no));
+}
+
+function firstVisibleRowNo() {
+  const segments = getSegments();
+  if (getFilterIsActive()) {
+    for (const hit of getFilterHits() || []) {
+      const no = Number(hit);
+      if (Number.isFinite(no) && no >= 1 && segments[no - 1]) return no;
+    }
+    return 0;
+  }
+  return segments.length ? Number(segments[0].no) || 1 : 0;
+}
+
+function restoreFallbackRow(doc, run, selectionAtStart) {
+  if (run !== restoreGeneration || selectionGeneration !== selectionAtStart
+      || String(getCurrentDocumentUrl() || "").trim() !== doc) return false;
+  const no = firstVisibleRowNo();
+  if (!no) return false;
+  const current = getSegments()[state.current];
+  if (current && Number(current.no) === no) return false;
+  selectSegment(no, "restore-fallback");
+  return true;
+}
+
+async function restoreRememberedRow() {
+  if (!rememberDocumentEnabled()) return false;
+  const doc = String(getCurrentDocumentUrl() || "").trim();
+  if (!doc) return false;
+  const map = readRememberedRows();
+  if (!Object.prototype.hasOwnProperty.call(map, doc)) return false;
+  const run = ++restoreGeneration;
+  const selectionAtStart = selectionGeneration;
+  const total = currentRowTotal();
+  const entry = map[doc];
+  if (!entry || typeof entry !== "object") {
+    removeRememberedRow(doc);
+    return restoreFallbackRow(doc, run, selectionAtStart);
+  }
+  const no = Number(entry.no);
+  const savedKey = String(entry.key || "").trim();
+  if (!Number.isFinite(no) || no < 1 || no > total || !savedKey) {
+    removeRememberedRow(doc);
+    return restoreFallbackRow(doc, run, selectionAtStart);
+  }
+  const filterActive = getFilterIsActive();
+  const hits = filterActive ? (getFilterHits() || []) : null;
+  let segments = getSegments();
+  let seg = no <= segments.length ? segments[no - 1] : null;
+  if (seg && seg.key && String(seg.key).trim() !== savedKey) {
+    removeRememberedRow(doc);
+    return restoreFallbackRow(doc, run, selectionAtStart);
+  }
+  const visible = !filterActive || filterShowsRow(no, hits);
+  if (seg && (seg._virtual || seg._loading) && visible) {
+    try { await loadVirtualBlock(no, true); } catch (_) {}
+    if (run !== restoreGeneration || selectionGeneration !== selectionAtStart
+        || String(getCurrentDocumentUrl() || "").trim() !== doc) return false;
+    segments = getSegments();
+    seg = no <= segments.length ? segments[no - 1] : null;
+    if (seg && seg.key && String(seg.key).trim() !== savedKey) {
+      removeRememberedRow(doc);
+      return restoreFallbackRow(doc, run, selectionAtStart);
+    }
+  }
+  if (run !== restoreGeneration || selectionGeneration !== selectionAtStart
+      || String(getCurrentDocumentUrl() || "").trim() !== doc) return false;
+  if (filterActive && !visible) return restoreFallbackRow(doc, run, selectionAtStart);
+  if (!seg || seg._virtual || seg._loading || !seg.key) {
+    return restoreFallbackRow(doc, run, selectionAtStart);
+  }
+  if (String(seg.key).trim() !== savedKey) {
+    removeRememberedRow(doc);
+    return restoreFallbackRow(doc, run, selectionAtStart);
+  }
+  selectSegment(no, "restore");
+  return true;
+}
+
 function selectSegment(no, source) {
   const idx = getSegments().findIndex((s) => Number(s.no) === Number(no)); if (idx < 0) return;
+    selectionGeneration += 1;
+    clearTimeout(rememberRetryTimer);
+    rememberRetryTimer = 0;
     if (getJumpLockTarget() && Number(no) !== getJumpLockTarget()) { setJumpLockTarget(0); setJumpLockUntil(0); } clearPaneSelections();
   const previous = getSegments()[state.current];
   editorInput.reconcile(previous); // E290：切走前收编 DOM 未同步文本（IME preedit 等）——preedit 只在 DOM 时所有保护门不可见，切走即丢
@@ -170,8 +367,16 @@ function selectSegment(no, source) {
   resetHitsRenderSignature();
   const chosen = getSegments()[idx];
   if (chosen) {
+    rememberSelectedRow(chosen, source);
+    if (source === "restore") {
+      state.currentLine = 0;
+      chosen._focusOnRender = !chosen.locked;
+      chosen._focusAtLastLine = false;
+      chosen._focusX = null;
+    }
     if (source === "auto-advance") chosen._focusOnRender = true;
-    if (source === "auto-advance") { const recover = () => requestAnimationFrame(() => { const live = getSegments()[state.current]; if (live && Number(live.no) === Number(no) && !live._userEdited && document.activeElement === document.body) focusTargetLine(0, true); }); document.addEventListener("focusout", recover); setTimeout(() => document.removeEventListener("focusout", recover), 5000); }
+    const focusAfterRender = source === "auto-advance" || (source === "restore" && !chosen.locked);
+    if (focusAfterRender) { const recover = () => requestAnimationFrame(() => { const live = getSegments()[state.current]; if (live && Number(live.no) === Number(no) && !live._userEdited && document.activeElement === document.body) focusTargetLine(0, true); }); document.addEventListener("focusout", recover); setTimeout(() => document.removeEventListener("focusout", recover), 5000); }
     if (!chosen._detailLoaded) {
       chosen._detailLoading = true;
       chosen._detailUnavailable = false;
@@ -215,6 +420,8 @@ function selectSegment(no, source) {
       syncRowStatuses,
       scheduleLoadedStatusRefresh,
       scheduleDetailSync,
+      restoreRememberedRow,
+      clearRememberedRows,
       selectSegment
     };
   }
