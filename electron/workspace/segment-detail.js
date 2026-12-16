@@ -171,7 +171,7 @@ async function loadSegmentDetail(index) {
     const localEditing = !!seg._userEdited
       || (Number(seg._localEditSeq) || 0) !== editSeqAtRead
       || (typeof deps.isComposing === "function" && deps.isComposing());
-    let restoredDraft = false;
+    let draftPrompted = false;
     if (localEditing) {
       // The request may have been issued before the translator started typing.
       // Merge metadata/status only; never replace the live target model or DOM.
@@ -221,7 +221,9 @@ async function loadSegmentDetail(index) {
       }
       Object.assign(seg, safeDetail);
       seg._serverTgt = String(seg.tgt || "");
-      restoredDraft = deps.restoreDraft(seg);
+      // E298：草稿只写不自动恢复。存在可恢复差异时挂 _draftPending 并弹
+      // 三态对话框（恢复/丢弃/稍后），由用户显式决定——绝不在此自动写回。
+      draftPrompted = deps.markDraftPending(seg);
       seg._hasTags = Array.isArray(raw.value.tokens) && raw.value.tokens.some((t) => t && t.t === "tag");
     }
     if (ctx.segments[ctx.state.current] !== seg) return;
@@ -254,12 +256,13 @@ async function loadSegmentDetail(index) {
       deps.$("#targetState").textContent = deps.targetStateText(seg);
       deps.applyLimitSnapshot(seg, deps.computeLimitSnapshot(seg));
     }
-    if (restoredDraft) deps.toast("已恢复本地草稿");
-    else if (seg._draftConflict) deps.toast("本地草稿与服务器版本不一致，未自动覆盖");
+    // E298：草稿恢复由三态对话框显式完成（app.js promptDraftRestore），
+    // detail 到达路径不再自动恢复/提示覆盖——对话框本身会 toast 结果。
     deps.scheduleHitsPrefetch(seg, index);
     prefetchNextSegmentDetail(index);
     deps.$("#statusNote").textContent = localEditing
       ? `第 ${seg.no} 段 · 本地编辑已保留`
+      : draftPrompted ? `第 ${seg.no} 段 · 已载入译文（有本地草稿待决定）`
       : `第 ${seg.no} 段 · 已载入译文`;
   } catch (_) {
     if (!deps.rowSwitch.isCurrent(selection, detailRequest)

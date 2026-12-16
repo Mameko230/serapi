@@ -24,12 +24,14 @@ def _function_body(source: str, name: str) -> str:
 def test_restore_marks_row_as_user_edited():
     body = _function_body(APP, "restoreDraft")
     assert "planDraftRestore" in body, "restore decision must live in persistence-core"
-    assert "_draftRestored = true" in body
+    # E298：载荷应用（含编辑保护门标记）收归 applyDraftPayload，restoreDraft 委托之。
+    payload = _function_body(APP, "applyDraftPayload")
+    assert "_draftRestored = true" in payload
     # A restored draft is local user content: without these flags the 3s poll
     # snapshot swap renders the server text over it (E280).
-    assert "_dirty = true" in body
-    assert "_userEdited = true" in body
-    assert "_localEditSeq" in body
+    assert "_dirty = true" in payload
+    assert "_userEdited = true" in payload
+    assert "_localEditSeq" in payload
 
 
 def test_not_confirmed_hint_mentions_local_draft():

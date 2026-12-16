@@ -78,6 +78,7 @@
         "page-meta.js",
         "virtual-block.js",
         "confirm-dialog.js",
+        "draft-restore.js",
         "editor-insert.js",
         "f9-insert.js",
         "hit-insert.js",
@@ -176,6 +177,7 @@
       "page-meta.js",
       "virtual-block.js",
       "confirm-dialog.js",
+      "draft-restore.js",
       "editor-insert.js",
       "f9-insert.js",
       "hit-insert.js",
@@ -232,6 +234,7 @@
       "store-core.js"
     ],
     "confirm-dialog.js": [],
+    "draft-restore.js": [],
     "editor-insert.js": [
       "store-core.js"
     ],

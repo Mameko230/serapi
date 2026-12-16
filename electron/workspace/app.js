@@ -818,24 +818,101 @@ function restoreDraft(seg) {
       return false;
     }
     if (plan.action !== "restore") return false;
-    seg.tgtLines = plan.lines.slice();
-    seg.tgt = plan.joined;
-    if (Array.isArray(plan.tokens)) seg.tgtRuns = tokensToRuns(plan.tokens);
-    seg._draftRestored = true;
-    // E280: a restored draft is local user content. Without these flags the row
-    // is invisible to every edit-protection gate (3s poll swap, virtual patch),
-    // so the next refresh can paint the server text over the restored draft.
-    seg._dirty = true;
-    seg._userEdited = true;
-    seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-    return true;
+    return applyDraftPayload(seg, plan);
   } catch (_) { return false; }
+}
+
+// E298：应用草稿载荷（lines/joined/tokens + 编辑保护门标记）。冲突场景由
+// 草稿恢复对话框在逐行比对后显式调用；plan 门控在 restoreDraft/markDraftPending。
+function applyDraftPayload(seg, plan) {
+  if (!seg || !plan || !Array.isArray(plan.lines)) return false;
+  seg.tgtLines = plan.lines.slice();
+  seg.tgt = plan.joined;
+  if (Array.isArray(plan.tokens)) seg.tgtRuns = tokensToRuns(plan.tokens);
+  seg._draftRestored = true;
+  // E280: a restored draft is local user content. Without these flags the row
+  // is invisible to every edit-protection gate (3s poll swap, virtual patch),
+  // so the next refresh can paint the server text over the restored draft.
+  seg._dirty = true;
+  seg._userEdited = true;
+  seg._localEditSeq = (seg._localEditSeq || 0) + 1;
+  statusAuthority.clear(seg.key);
+  return true;
 }
 
 function clearDraft(seg) {
   if (!seg) return;
   autosaveManager.cancel(seg);
   try { localStorage.removeItem(draftKey(seg)); } catch (_) {}
+}
+
+// E298：草稿 = 崩溃日志，只写不自动恢复。detail 到达建立服务器基线后检查
+// 草稿槽：有可恢复差异则挂 _draftPending 并弹三态对话框（恢复/丢弃/稍后），
+// 由用户显式决定；绝不在 detail 到达时自动把草稿写回编辑器（E280 族吞字根因）。
+function markDraftPending(seg) {
+  if (!seg) return false;
+  try {
+    const raw = localStorage.getItem(draftKey(seg));
+    if (!raw) return false;
+    const data = window.SerapiPersistenceCore.normalizeDraft(JSON.parse(raw));
+    if (!data) return false;
+    const plan = window.SerapiPersistenceCore.planDraftRestore(seg, data);
+    if (plan.action === "discard") {
+      clearDraft(seg);
+      delete seg._draftPending;
+      return false;
+    }
+    seg._draftPending = {
+      lines: (plan.lines || []).slice(),
+      joined: plan.joined,
+      tokens: Array.isArray(plan.tokens) ? plan.tokens : null,
+      conflict: plan.action === "conflict",
+    };
+    promptDraftRestore(seg);
+    return true;
+  } catch (_) { return false; }
+}
+
+function promptDraftRestore(seg) {
+  const pending = seg && seg._draftPending;
+  if (!pending) return;
+  const dialog = getDraftRestoreDialog();
+  if (!dialog) return;
+  const serverLines = Array.isArray(seg.tgtLines) && seg.tgtLines.length ? seg.tgtLines : [String(seg.tgt || "")];
+  dialog.open({
+    title: `第 ${seg.no} 段：发现本地草稿`,
+    hint: pending.conflict
+      ? "服务器版本在你草稿保存后有变化。请逐行比对后选择：恢复草稿、丢弃草稿，或稍后决定（下次进入该段会再次询问）。"
+      : "该段存在未写回的本地草稿。请逐行比对后选择：恢复草稿、丢弃草稿，或稍后决定（下次进入该段会再次询问）。",
+    serverLines,
+    draftLines: pending.lines,
+  }).then((choice) => {
+    if (choice === "restore") {
+      // 用户在逐行比对后显式选择恢复——即使 plan 判定 conflict 也照办
+      //（冲突只是说服务器版本变了，选择权在用户）。
+      if (applyDraftPayload(seg, pending)) {
+        delete seg._draftPending;
+        delete seg._draftConflict;
+        const live = segments[state.current];
+        if (live === seg) renderEditor(seg);
+        toast(`第 ${seg.no} 段：已恢复本地草稿`);
+      }
+    } else if (choice === "discard") {
+      clearDraft(seg);
+      delete seg._draftPending;
+      toast(`第 ${seg.no} 段：已丢弃本地草稿`);
+    }
+    // cancel：保留草稿与标记，下次进入该段再次询问
+  }).catch(() => {});
+}
+
+let draftRestoreDialog = null;
+function getDraftRestoreDialog() {
+  if (draftRestoreDialog) return draftRestoreDialog;
+  const factory = window.SerapiDraftRestore;
+  if (!factory || typeof factory.create !== "function") return null;
+  draftRestoreDialog = factory.create({ document, esc });
+  return draftRestoreDialog;
 }
 
 function autosaveNote() {
@@ -3199,6 +3276,7 @@ function getOverlayBindingsController() {
     document,
     concordanceState,
     confirmDialog: panels.getConfirmDialog(),
+    draftRestoreDialog: getDraftRestoreDialog(),
     openConcordance,
     openJumpDialog,
     closeJumpDialog,
@@ -3556,7 +3634,7 @@ function getSegmentDetailController() {
     renderEditor,
     applyTermHighlights,
     scheduleAmbientWork,
-    restoreDraft,
+    markDraftPending,
     renderSegmentList,
     loadHitsForSegment,
     loadContextForSegment,
