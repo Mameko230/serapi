@@ -29,8 +29,9 @@
 - P0-07：行1（locked）尝试确认 → 「当前行已锁定，不能保存/确认/拒绝」，状态/内容不变。
 - P0-06 Tag 行：行1040（3 Tag/3 pill）追加标记保存回读长度 26→30/哈希一致/tag 数 3，移除后回 26/原哈希/3 Tag。
 - P0-04/P0-05 R2 行：行7（reviewer2）编辑保存→server edited→确认→reviewer2（3 秒仍 reviewer2）→移除编辑保存→edited→再次确认→reviewer2，最终原正文/状态恢复，自动前进到行8。
-- P0-09 写入失败：行1041 编辑后 Engine 离线保存 → server 未变、local dirty/userEdited/临时文本保留、提示草稿已保留；恢复网络并清合成草稿刷新后干净。本次行无 detail 基线，未生成 localStorage 草稿槽，切走恢复/确认失败/安装版稳定仍待。
-- 以上是 dev 抽测，不改变 P0 行 🧪 状态；安装版/完整矩阵（只读/跟踪修改、确认失败回滚、草稿持久化、安装版确认状态稳定等）仍待。详见 `docs/SMOKE_RESULTS.md` 2026-12-17 节。
+- P0-09 写入失败：行1041 编辑后 Engine 离线保存 → server 未变、local dirty/userEdited/临时文本保留、提示草稿已保留；恢复网络并清合成草稿刷新后干净。本次行无 detail 基线，未生成 localStorage 草稿槽；切走恢复与草稿持久化仍待。
+- P0-09 确认失败：行1041 仅阻断 confirm endpoint → write 成功（server 36 字/edited/rowId 匹配），toast「确认未生效」，local 正文保留、current 自动前进到1042；解除阻断后移除临时编辑并保存 → server 原32字/edited。
+- 以上是 dev 抽测，不改变 P0 行 🧪 状态；安装版/完整矩阵（只读/跟踪修改、写入失败后的切走恢复/草稿持久化、安装版确认状态稳定等）仍待。详见 `docs/SMOKE_RESULTS.md` 2026-12-17 节。
 
 ## Tag 原子选区补充（2026-12-04，已实现待真机）
 
