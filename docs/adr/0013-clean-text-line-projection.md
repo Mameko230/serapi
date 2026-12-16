@@ -1,8 +1,9 @@
 # ADR-0013: 工作区单一干净文本行投影
 
-- Status: proposed
+- Status: accepted
 - Owner: maintainer
 - Date: 2026-12-16
+- Approved: 2026-12-16（用户确认）
 - Supersedes: none
 - Related: E293、E294、ADR-0010（视觉换行是 projection）
 
