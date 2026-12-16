@@ -548,6 +548,73 @@ const TEST_CODE = `
   clearTimeout(afterTermMutation.timer);
   if (hitsError) fail("replacement hits failed: " + hitsError);
 
+  // E294/ADR-0013: the periodic listRows fast path must never overwrite the
+  // model baseline with bridge plainText summaries (mq:ch loses its line
+  // boundary there). It must update runs and re-project.
+  const fastNewlineToken = { t: "tag", name: "mq:ch", display: { text: "br" } };
+  const rawRow = stats().allRows[0];
+  rawRow.src = "legacy-src";
+  rawRow.srcRuns = [{ t: "text", v: "S" }];
+  rawRow.tgt = "AB";
+  rawRow.tgtRuns = [
+    { t: "text", v: "A" },
+    fastNewlineToken,
+    { t: "text", v: "B" },
+  ];
+  segments[0]._dirty = false;
+  segments[0]._userEdited = false;
+  await refreshWorkspaceFromEngine();
+  if (segments[0].tgt !== "A B" || segments[0].tgtLines.join("|") !== "A|B") {
+    fail("periodic listRows fast path overwrote the model with plainText: " + JSON.stringify(segments[0]));
+  }
+  if (segments[0].src !== "S" || segments[0]._legacySrcLen !== String("legacy-src").length) {
+    fail("periodic listRows fast path did not project source / retain legacy src length");
+  }
+
+  // E294/ADR-0013: snapshot and virtual-row ingestion must use the workspace
+  // clean-text line projection (mq:ch is a line boundary, full text retained).
+  const newlineToken = { t: "tag", name: "mq:ch", display: { text: "br" } };
+  const projectionSeg = {
+    no: 1, key: "projection-row", status: "edited", locked: false,
+    src: "legacy-src", srcLines: ["legacy-src"],
+    srcRuns: [[{ t: "text", v: "S" }]],
+    tgt: "AB", tgtLines: ["AB"],
+    tgtRuns: [[{ t: "text", v: "A" }, newlineToken, { t: "text", v: "B" }]],
+  };
+  const mergeSeg = {
+    no: 2, key: "merge-row", status: "edited", locked: false,
+    src: "legacy-src", srcLines: ["legacy-src"], srcRuns: [[{ t: "text", v: "S" }]],
+    tgt: "AB", tgtLines: ["AB"],
+    tgtRuns: [[{ t: "text", v: "A" }, newlineToken, { t: "text", v: "B" }]],
+  };
+  applySnapshot({ source: "engine-listRows", current: 0, segments: [projectionSeg, mergeSeg] });
+  if (segments[0].tgt !== "A B" || segments[0].tgtLines.join("|") !== "A|B") {
+    fail("applySnapshot did not project mq:ch into the model baseline: " + JSON.stringify(segments[0]));
+  }
+  if (segments[0].src !== "S" || segments[0]._legacySrcLen !== String("legacy-src").length) {
+    fail("applySnapshot did not project source / retain legacy src length");
+  }
+  const mergedRow = {
+    no: 2, key: "merge-row", status: "edited", locked: false,
+    src: "legacy-src", srcLines: ["legacy-src"], srcRuns: [[{ t: "text", v: "S" }]],
+    tgt: "AB", tgtLines: ["AB"],
+    tgtRuns: [[{ t: "text", v: "A" }, newlineToken, { t: "text", v: "B" }]],
+  };
+  mergeVirtualRows([mergedRow]);
+  if (segments[1].tgt !== "A B" || segments[1].tgtLines.join("|") !== "A|B") {
+    fail("mergeVirtualRows did not project mq:ch into the model baseline: " + JSON.stringify(segments[1]));
+  }
+  const remotePatch = {
+    no: 2, key: "merge-row", status: "edited", locked: false,
+    src: "legacy-src", srcLines: ["legacy-src"], srcRuns: [[{ t: "text", v: "S" }]],
+    tgt: "AC", tgtLines: ["AC"],
+    tgtRuns: [[{ t: "text", v: "A" }, newlineToken, { t: "text", v: "C" }]],
+  };
+  applyRemoteSegment(remotePatch);
+  if (segments[1].tgt !== "A C" || segments[1].tgtLines.join("|") !== "A|C") {
+    fail("applyRemoteSegment did not project mq:ch into the model baseline: " + JSON.stringify(segments[1]));
+  }
+
   console.log("FILTER_RUNTIME_TEST: PASS (offline only)");
   process.exit(0);
 })().catch((err) => {
@@ -560,6 +627,7 @@ const TEST_CODE = `
 function buildHost(hostStats) {
   const allRows = [];
   for (let no = 1; no <= 250; no += 1) allRows.push(bridgeRow(no));
+  hostStats.allRows = allRows;
   const nativeFilter = { req: 0, timer: 0, status: 'idle', active: false, rowIds: [], error: '' };
   hostStats.nativeFilter = nativeFilter;
   const NATIVE_TO_NORMALIZED = {

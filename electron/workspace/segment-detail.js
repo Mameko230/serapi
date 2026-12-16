@@ -41,6 +41,7 @@
     const ctx = deps.ctx;
     const RowCore = deps.RowCore;
     const TagCore = deps.TagCore;
+    const textProjection = deps.textProjection;
     // E283：写回分歧一次性告警集合（模块级，跨 detail 加载共享）。
     const writeDivergedNotified = new Set();
   // E293：从 runs 推导干净纯文本（徽章污染只存在于旧文本镜像里，runs 是权威）。
@@ -138,6 +139,9 @@ async function loadSegmentDetail(index) {
     // If the virtual grid has not rendered this row, keep the loading
     // placeholder instead of activating or showing old detail.
     detail = await readDetail();
+    if (detail && textProjection && typeof textProjection.projectSegmentText === "function") {
+      textProjection.projectSegmentText(detail);
+    }
     if (!deps.rowSwitch.isCurrent(selection, detailRequest)
         || ctx.segments[ctx.state.current] !== seg) return;
     if (cacheCandidate) deps.segmentDetailCache.set(detailKey, cacheCandidate);
@@ -199,7 +203,9 @@ async function loadSegmentDetail(index) {
           // E293 自愈：旧版把 Tag 徽章文本写进了本地 tgt，而 runs 始终干净。
           // 服务端副本与「runs 推导的干净文本」一致时这是假分歧——收敛并解除
           // 写回权威，否则该段会被 E283 守卫永久锁死在本地旧副本上。
-          const clean = cleanTextsFromRuns(seg.tgtRuns);
+          const clean = textProjection && typeof textProjection.cleanText === "function"
+            ? textProjection.cleanText(seg, "tgt")
+            : cleanTextsFromRuns(seg.tgtRuns);
           if (String(safeDetail.tgt) === clean.joined) {
             seg.tgtLines = clean.lines;
             seg.tgt = clean.joined;
@@ -290,6 +296,9 @@ async function prefetchSegmentDetail(seg) {
       const detail = normalized.result.segment || {};
       if (Number(detail.no) !== Number(seg.no)) return;
       if (detail.key !== undefined && String(detail.key) !== key) return;
+      if (textProjection && typeof textProjection.projectSegmentText === "function") {
+        textProjection.projectSegmentText(detail);
+      }
       deps.segmentDetailCache.set(key, { at: Date.now(), raw: reply, detail });
     } catch (_) {}
   })().finally(() => deps.segmentDetailInFlight.delete(key));

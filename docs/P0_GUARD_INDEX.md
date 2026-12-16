@@ -121,3 +121,12 @@
 - 修复（两版）：① `selectSegment` 脏行冲刷前先 `editorInput.reconcile(previous)`——比较 DOM 与 model，不一致即按 handle 同款规则收编进 model 并置 `_dirty/_userEdited/_localEditSeq`；锁定段拒绝；一致时零开销短路。② dev 实测①不够：事件时间线显示浏览器在 focusout 之后、click 之前就丢弃组合文本，selectSegment 触发时 DOM 已被还原——故在 `editor-input` 增加 focusout **捕获阶段**监听，失焦瞬间（组合被丢弃前的最后时机）立即收编当前段。
 - 不变式：DOM 是编辑器真值（P0-01）；切走前任何「DOM 有、model 无」的文本都必须先收编再冲刷。
 - 离线守卫：`tests/test_editor_input.js`（reconcile 行为）、`tests/test_e290_reconcile.py`（接线）；dev 真机复测待用户执行。
+
+## E294 剩余根因：干净文本行投影（ADR-0013，2026-12-16，已实现待真机）
+
+- 现象：#182 去掉 `[label]` 后，含 `mq:ch`/项目换行 Tag 的段或长段仍会在 detail 到达、周期 listRows 补丁或切走时被 reconcile 误置脏；model 文本与编辑器 DOM 基线不一致。
+- 根因：换行 Tag 的行边界只在 workspace 行投影中成立（sidecar/摘要文本不拆行）；sidecar `src`/`tgt` 截断 240 字符而同次返回的 runs/lines/DOM 是全文；engine-sync 周期补丁直接用 plainText 摘要覆盖 `seg.tgt/src`；草稿/快照/自愈各自重建文本行。
+- 修复（ADR-0013 accepted）：`workspace-tag` 提供唯一 `projectSegmentText` / `cleanText` / `tokensToCleanText`；`applySnapshot`、`mergeVirtualRows`、segment-detail、engine-sync 周期/远端补丁、`local-edit-state`、`persistence-core` 草稿恢复统一消费；模型使用全文基线，sidecar 摘要仅展示/兼容；草稿 key/srcLen 通过 `_legacySrcLen` 兼容旧草稿，不迁移存储 schema。
+- 不变式：已加载未编辑行必须满足 `seg.tgt/tgtLines/src/srcLines` 等于 runs 的 workspace 干净文本行投影；编辑中 DOM 仍是真值（P0-01），收编后满足同一不变式。
+- 离线守卫：`tests/test_clean_text_projection.js`、`tests/test_segment_detail.js`、`tests/test_filter_runtime.js`、`tests/test_workspace_lines.py`、`tests/test_local_edit_state.js`、`tests/test_persistence_core.js`、`tests/test_e288_apply_snapshot_local_edits.py`。
+- 真机：按 `docs/SMOKE.md` E294 在真实文档复测含 tag/换行 Tag 段与 >240 字符长段；未通过前只写“已实现，待真机验证”。

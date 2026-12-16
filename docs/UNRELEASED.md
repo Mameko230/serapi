@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待合入 | fix | 干净文本行投影（ADR-0013）：E294 换行 Tag/全文基线与 listRows 摘要覆盖 | #189 | agent | E294 待真机 |
 | 已合入 | fix | 草稿误报根因修复（detail 干净文本基线）+ TM/TB 快速切段冷查询优化 | #182 | agent | E294/E295 待真机 |
 | 已合入 | chore | 守卫账本同步：失效断言校正、行数预算统一、owner 账本补登 | #181 | agent | 离线守卫全过；无运行时语义变化，无真机项 |
 | 待合入 | fix | 当前行高亮不跟随 + 多行段删字跳视口根因（接线漏传 `$$`）+ 同族接线修复 + 模块接线守卫 | #183 | agent | E296 dev CDP 复测通过，待真机 |
@@ -22,6 +23,16 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### 待合入：干净文本行投影（ADR-0013，C 类，修复 E294 剩余根因）
+
+- 背景：#182 后 E294 仍复现：含 `mq:ch`/项目换行 Tag 或 >240 字符的段，detail 到达、切走、周期 listRows 补丁仍把 model 与 DOM 文本基线判为不一致。离线只读探针确认 sidecar 只按 `t:newline` 分行、`src`/`tgt` 在 240 字符截断，而同次返回的 runs/lines/DOM 是全文。
+- 修复：`workspace-tag` 提供唯一干净文本行投影（`projectSegmentText` / `cleanText` / `tokensToCleanText`）；`applySnapshot`、`mergeVirtualRows`、segment-detail、engine-sync 周期/远端补丁、`local-edit-state`、`persistence-core` 草稿恢复统一消费。模型基线使用全文视觉行投影，sidecar 摘要仅展示/兼容；周期 listRows 补丁改用 raw runs 并重新投影，不再用 plainText 摘要覆盖 `seg.tgt/src`。
+- 兼容：草稿 v2 schema 与 localStorage key 不变；`_legacySrcLen` 保留旧源摘要长度，旧草稿 key/srcLen 与 baseTgt 仍可恢复；不新增本地文件/网络目的地。
+- 根因修复前失败证据：`tests/test_clean_text_projection.js` 在旧代码缺少投影 API 时失败；`test_filter_runtime` 的周期补丁/applySnapshot 断言在旧路径会被 plainText 摘要覆盖。修复后针对性测试与全量门禁通过（146/146；Electron 12/12；check_arch PASS）。
+- 守卫：`tests/test_clean_text_projection.js`、`tests/test_segment_detail.js`、`tests/test_filter_runtime.js`、`tests/test_workspace_lines.py`、`tests/test_local_edit_state.js`、`tests/test_persistence_core.js`、`tests/test_e288_apply_snapshot_local_edits.py`。
+- 真机：E294 待真机（含 tag/换行 Tag 段与 >240 字符长段）；未通过前只写“已实现，待真机验证”。
+- 账本：BUGS.md / FEATURE_GUARD_INDEX.md / SMOKE.md / P0_GUARD_INDEX.md / module-owners / module-graph。
 
 ### 待合入：草稿改崩溃日志语义——三态恢复对话框（B 类，用户 grilling Q1–Q4 批准后实施）
 
@@ -65,4 +76,3 @@
 
 - 默认自带几种换行 Tag，检测项目实际出现的种类，用户选定后项目内默认应用（用户预想，明确推迟到编辑功能稳定之后）。
 - tag-projection 刷新路径 `data-label`/`title` 写入未转义的原始标签文本（无注入风险，仅 dataset 取值不一致），下轮随 pill 渲染统一收敛。
-

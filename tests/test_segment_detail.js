@@ -7,6 +7,8 @@ const vm = require('vm');
 const context = {
   window: {}, console, Date, JSON, Array, String, Object, Number, Math,
   setTimeout, clearTimeout, Promise, performance: { now: () => 0 },
+  document: { addEventListener() {}, querySelectorAll() { return []; }, querySelector() { return null; } },
+  weightedLength: (text) => String(text == null ? '' : text).length,
 };
 context.window = context;
 context.window.serapiHost = {
@@ -14,11 +16,28 @@ context.window.serapiHost = {
   sidecar: { call: async () => null },
 };
 vm.createContext(context);
-for (const name of ['row-switch-orchestrator.js', 'row-core.js', 'tag-core.js', 'segment-detail.js']) {
+for (const name of [
+  'row-switch-orchestrator.js', 'run-lines.js', 'row-core.js', 'tag-core.js',
+  'tag-render.js', 'segment-detail.js',
+]) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', name), 'utf8'), context);
 }
 
 const noop = () => {};
+const isNewlineTag = (name, _display, token) => (
+  name === 'mq:ch' || name === '\\n' || !!(token && token.name === 'mq:ch')
+);
+const tagRuleFor = (token) => {
+  if (!token) return { kind: 'normal' };
+  if (token.t === 'newline') return { kind: 'newline' };
+  return isNewlineTag(String(token.name || ''), '', token) ? { kind: 'newline' } : { kind: 'normal' };
+};
+const textProjection = context.window.SerapiTagRender.create({
+  document: context.document,
+  esc: (value) => String(value == null ? '' : value),
+  state: {}, uiConfig: {}, tagRuleFor,
+  tagDisplayValue: () => '', isNewlineTag,
+});
 function harness(seg, detail) {
   const segments = [seg];
   const state = { current: 0 };
@@ -43,10 +62,11 @@ function harness(seg, detail) {
     rowSwitch,
     RowCore: context.window.SerapiRowCore,
     TagCore: context.window.SerapiTagCore,
+    textProjection,
     segmentDetailCache, segmentDetailInFlight: new Map(),
     SEGMENT_DETAIL_CACHE_TTL_MS: 15000, PERF_ON: false, perfAdd: noop,
     loadVirtualBlock: async () => {}, renderEditor: () => calls.push('render'),
-    applyTermHighlights: noop, scheduleAmbientWork: noop, restoreDraft: () => false,
+    applyTermHighlights: noop, scheduleAmbientWork: noop, markDraftPending: () => false,
     renderSegmentList: noop, loadHitsForSegment: async () => {},
     loadContextForSegment: noop, scheduleLiveQaLint: noop, scheduleHitsPrefetch: noop,
     nextVisibleSegmentFrom: () => null, targetStateText: () => '', applyLimitSnapshot: noop,
@@ -118,10 +138,36 @@ async function main() {
   const earlyTyping = segment('native-strong', '${x}', true);
   const serverDetail = detail(null);
   serverDetail.tgt = 'server-base';
+  serverDetail.tgtLines = ['server-base'];
+  serverDetail.tgtRuns = [[{ t: 'text', v: 'server-base' }]];
   const earlyHarness = harness(earlyTyping, serverDetail);
   await earlyHarness.api.load(0);
   assert.strictEqual(earlyTyping._serverTgt, 'server-base',
     'localEditing branch must record the server baseline for drafts');
+
+  // E294/ADR-0013: detail arrival must derive the model baseline from the
+  // workspace run projection, not sidecar's flat non-visual text.
+  const mqch = { t: 'tag', name: 'mq:ch', display: { text: 'br' } };
+  const projectedSeg = {
+    no: 3, key: 'k3', src: 'legacy-src', srcLines: ['legacy-src'],
+    srcRuns: [[{ t: 'text', v: 'S' }]],
+    tgt: 'AB', tgtLines: ['AB'],
+    tgtRuns: [[{ t: 'text', v: 'A' }, { t: 'text', v: 'A2' },
+      { t: 'tag', name: 'mq:ch', label: 'br', token: mqch }, { t: 'text', v: 'B' }]],
+    _virtual: false, _detailLoaded: false, _detailLoading: false,
+  };
+  const projectedDetail = {
+    no: 3, key: 'k3', src: 'legacy-src', srcLines: ['legacy-src'],
+    srcRuns: projectedSeg.srcRuns,
+    tgt: 'AA2B', tgtLines: ['AA2B'], tgtRuns: projectedSeg.tgtRuns,
+  };
+  const projectionHarness = harness(projectedSeg, projectedDetail);
+  await projectionHarness.api.load(0);
+  assert.strictEqual(projectedSeg.tgt, 'AA2 B', 'detail baseline must project mq:ch as a line break');
+  assert.strictEqual(projectedSeg.tgtLines.join('|'), 'AA2|B');
+  assert.strictEqual(projectedSeg.src, 'S', 'detail source baseline must use the run projection');
+  assert.strictEqual(projectedSeg._legacySrcLen, String('legacy-src').length,
+    'legacy source summary length must be retained for draft compatibility');
 
   console.log('SEGMENT_DETAIL_TEST: PASS');
 }

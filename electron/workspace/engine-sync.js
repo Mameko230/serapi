@@ -9,6 +9,7 @@ window.SerapiEngineSync = (() => {
     state,
     PERF_ON,
     perfAdd,
+    textProjection,
     editorInput,
     statusAuthority,
     rowSwitch,
@@ -124,6 +125,9 @@ window.SerapiEngineSync = (() => {
     const getWorkspaceSource = deps.getWorkspaceSource;
 function applyRemoteSegment(remote) {
   if (!remote || getWorkspaceSource() !== "engine-listRows") return;
+  if (textProjection && typeof textProjection.projectSegmentText === "function") {
+    textProjection.projectSegmentText(remote);
+  }
   remote = window.SerapiSegmentDetail.mergeSourceSnapshot(getSegments()[Number(remote.no) - 1], remote, window.SerapiRowCore, window.SerapiTagCore); const no = Number(remote.no);
   if (!Number.isFinite(no) || no < 1) return;
   const target = getSegments()[no - 1];
@@ -446,7 +450,10 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
           if (no - 1 === state.current && editorInput.isComposing()) continue; // E284：组合中不动当前段 model
           // E283（P0-03）：写回权威窗口（同 applyRemoteSegment）——周期补丁同样不得用滞后副本顶掉本地写回；一致则收敛解除权威。
           if (seg._localWrittenTgt !== undefined) {
-            if (row.tgt !== undefined && String(row.tgt) !== String(seg.tgt || "")) {
+            const remoteTgt = Array.isArray(row.tgtRuns)
+              ? textProjection.cleanText({ tgtRuns: row.tgtRuns }, "tgt").joined
+              : (row.tgt !== undefined ? String(row.tgt || "") : undefined);
+            if (remoteTgt !== undefined && String(remoteTgt) !== String(seg.tgt || "")) {
               const dk = String(seg.key || seg.no);
               if (!writeDivergedNotified.has(dk)) {
                 writeDivergedNotified.add(dk);
@@ -454,14 +461,28 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
               }
               continue;
             }
-            if (row.tgt !== undefined) delete seg._localWrittenTgt;
+            if (remoteTgt !== undefined) delete seg._localWrittenTgt;
           }
           const before = [seg.status, seg.tgt, seg.src, seg.locked, seg.maxLen].join("\u0001");
           if (row.status && statusAuthority.canProject({
             key: seg.key, status: row.status, source: "listRows",
           })) seg.status = row.status;
-          if (row.tgt !== undefined) seg.tgt = String(row.tgt || "");
-          if (row.src !== undefined) seg.src = String(row.src || "");
+          // ADR-0013：listRows 的 src/tgt 只是 plainText 摘要，不能直接覆盖
+          // 模型基线。以 raw runs 为权威更新并重新走同一行投影；旧版
+          // draftKey/srcLen 依赖该路径原先写入的摘要长度，这里同时保留。
+          if (row.src !== undefined) seg._legacySrcLen = String(row.src || "").length;
+          if (Array.isArray(row.srcRuns)) {
+            seg.srcRuns = row.srcRuns;
+            if (!row.srcRuns.length) { seg.srcLines = [""]; seg.src = ""; }
+          }
+          if (Array.isArray(row.tgtRuns)) {
+            seg.tgtRuns = row.tgtRuns;
+            if (!row.tgtRuns.length) { seg.tgtLines = [""]; seg.tgt = ""; }
+          }
+          if ((Array.isArray(row.srcRuns) && row.srcRuns.length)
+              || (Array.isArray(row.tgtRuns) && row.tgtRuns.length)) {
+            textProjection.refreshSegmentText(seg);
+          }
           if (row.locked !== undefined) seg.locked = !!row.locked;
           if (row.maxLen !== undefined) seg.maxLen = Number(row.maxLen) || 0;
           if (before !== [seg.status, seg.tgt, seg.src, seg.locked, seg.maxLen].join("\u0001")) changed.push(seg);
@@ -509,7 +530,7 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
           setHitsLoadingKey("");
         }
         // E288（P0-03 不丢译文）：整快照替换只保留 status，非活动行的未保存编辑会随之被抹掉；先按 key 捕获本地编辑态（并尽力落盘草稿），替换后恢复。
-        const localEditStates = window.SerapiLocalEditState.capture(getSegments(), saveDraft);
+        const localEditStates = window.SerapiLocalEditState.capture(getSegments(), saveDraft, textProjection);
         applySnapshot(normalized.result);
         if (docUrl) setCurrentDocumentUrl(docUrl);
         ensureVirtualScaffold();

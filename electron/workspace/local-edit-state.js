@@ -35,16 +35,23 @@
     return lines;
   }
 
-  function capture(segments, saveDraft) {
+  function capture(segments, saveDraft, textProjection) {
     const states = new Map();
     for (const seg of segments || []) {
       if (!seg || seg._virtual) continue;
       if (!seg._dirty && !seg._userEdited && seg._localWrittenTgt === undefined) continue;
       const hasRuns = Array.isArray(seg.tgtRuns) && seg.tgtRuns.length > 0;
       const tokens = hasRuns ? tokensFromRuns(seg.tgtRuns) : null;
-      const tgtLines = hasRuns ? lineTextsFromTokens(tokens)
-        : (Array.isArray(seg.tgtLines) ? seg.tgtLines.slice() : undefined);
-      const tgt = hasRuns ? tgtLines.join(" ") : seg.tgt;
+      let tgtLines = Array.isArray(seg.tgtLines) ? seg.tgtLines.slice() : undefined;
+      let tgt = seg.tgt;
+      if (hasRuns) {
+        const fallbackLines = lineTextsFromTokens(tokens);
+        const projected = textProjection && typeof textProjection.cleanText === "function"
+          ? textProjection.cleanText(seg, "tgt")
+          : { lines: fallbackLines, joined: fallbackLines.join(" ") };
+        tgtLines = projected.lines.slice();
+        tgt = projected.joined;
+      }
       // 文本与已加载服务端基线一致时本地没有真实编辑（E293 自愈：旧污染草稿
       // 只剩脏标记）。写回权威（_localWrittenTgt）期间不清，避免破坏 P0-03。
       const healed = hasRuns && seg._localWrittenTgt === undefined
@@ -59,6 +66,7 @@
         _serverTgt: seg._serverTgt,
         _localWrittenTgt: seg._localWrittenTgt,
         _hasTags: seg._hasTags,
+        _legacySrcLen: seg._legacySrcLen,
       });
       // 尽力落盘草稿（崩溃安全）：基线未知时 saveDraft→serializeDraft 按 E280
       // 规则静默拒存，不制造假冲突草稿；跨文档时旧文档行即将消失，这是最后的

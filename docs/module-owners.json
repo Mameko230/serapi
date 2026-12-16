@@ -38,9 +38,9 @@
       "files": ["electron/workspace/segment-detail.js"],
       "public": ["create(deps)", "mergeSourceSnapshot(current,candidate,RowCore,TagCore)"],
       "state": "segment detail/context cache and current-response projection",
-      "deps": ["row-switch-orchestrator.js", "row-core.js", "tag-core.js"],
+      "deps": ["row-switch-orchestrator.js", "row-core.js", "tag-core.js", "tag-render.js"],
       "tests": ["tests/test_segment_detail.js", "tests/test_row_switch_orchestrator.js"],
-      "smoke": ["E92", "E94", "E274"],
+      "smoke": ["E92", "E94", "E274", "E294"],
       "p0": true
     },
     {
@@ -115,12 +115,12 @@
     {
       "module": "tag",
       "owner": "workspace-tag",
-      "files": ["electron/workspace/tag-core.js", "electron/workspace/tag-write-plan.js", "electron/workspace/tag-projection.js", "electron/workspace/tag-profile.js"],
-      "public": ["canonical token helpers", "ordered native write plan", "project profile and explicit legacy migration", "local visual projection"],
-      "state": "canonical Tag identity, native occurrence, ordered write plan and project rules; stateless visual projection",
-      "deps": ["tag-core.js"],
-      "tests": ["tests/test_tag_core.js", "tests/test_tag_write_plan.js", "tests/test_tag_identity.js", "tests/test_tag_profile.js", "tests/test_tag_projection.js"],
-      "smoke": ["E218", "E223", "E274"],
+      "files": ["electron/workspace/tag-core.js", "electron/workspace/tag-write-plan.js", "electron/workspace/tag-projection.js", "electron/workspace/tag-profile.js", "electron/workspace/tag-render.js"],
+      "public": ["canonical token helpers", "ordered native write plan", "project profile and explicit legacy migration", "local visual projection", "workspace clean-text line projection (ADR-0013)"],
+      "state": "canonical Tag identity, native occurrence, ordered write plan and project rules; stateless visual and clean-text line projection",
+      "deps": ["tag-core.js", "row-core.js", "run-lines.js"],
+      "tests": ["tests/test_tag_core.js", "tests/test_tag_write_plan.js", "tests/test_tag_identity.js", "tests/test_tag_profile.js", "tests/test_tag_projection.js", "tests/test_clean_text_projection.js"],
+      "smoke": ["E218", "E223", "E274", "E294"],
       "p0": true
     },
     {
@@ -203,9 +203,9 @@
       "files": ["electron/workspace/engine-sync.js"],
       "public": ["create(deps): applyRemoteSegment/queueRemoteContentRows/loadVirtualBlock/scheduleEngineRefresh/refreshWorkspaceFromEngine/pollEngineForRealRows"],
       "state": "远端行补丁队列、虚拟块加载、周期刷新与整快照本地编辑态保护编排",
-      "deps": ["segment-detail.js", "row-core.js", "tag-core.js", "virtual-block.js", "local-edit-state.js"],
+      "deps": ["segment-detail.js", "row-core.js", "tag-core.js", "tag-render.js", "virtual-block.js", "local-edit-state.js"],
       "tests": ["tests/test_e282_hits_pane.py", "tests/test_e283_write_guards.py", "tests/test_e288_apply_snapshot_local_edits.py", "tests/test_filter_runtime.js"],
-      "smoke": ["E148", "E283", "E288"],
+      "smoke": ["E148", "E283", "E288", "E294"],
       "p0": true
     },
     {
@@ -216,7 +216,7 @@
       "state": "替换前本地编辑态快照与草稿尽力落盘",
       "deps": ["editor-dom-core.js", "tag-core.js"],
       "tests": ["tests/test_local_edit_state.js", "tests/test_e288_apply_snapshot_local_edits.py"],
-      "smoke": ["E288", "E293"],
+      "smoke": ["E288", "E293", "E294"],
       "p0": true
     },
     {

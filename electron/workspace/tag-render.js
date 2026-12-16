@@ -11,6 +11,7 @@
     const tagRuleFor = deps.tagRuleFor;
     const tagDisplayValue = deps.tagDisplayValue;
     const isNewlineTag = deps.isNewlineTag;
+    const projectedSegments = new WeakSet();
 
 function tokensToRuns(tokens) {
   return window.SerapiRowCore.tokensToRuns(tokens, isNewlineTag);
@@ -57,6 +58,60 @@ function projectLines(seg, side) {
       .join("");
     return { index, runs, text, length: weightedLength(text) };
   });
+}
+
+// ADR-0013: the single workspace-owned clean-text line projection.
+// Runs are canonical; renderer, line limits, model baseline and draft restore
+// all consume this projection. Tag labels/badges never contribute text, and
+// newline Tags split lines exactly like the editor DOM.
+function cleanText(seg, side) {
+  const lines = projectLines(seg, side).map((line) => line.text);
+  return { lines, joined: lines.join(" ") };
+}
+
+function tokensToCleanText(tokens) {
+  return cleanText({ tgtRuns: tokensToRuns(tokens) }, "tgt");
+}
+
+function applyTextProjection(seg) {
+  if (!seg || typeof seg !== "object") return seg;
+  if (Array.isArray(seg.srcRuns) && seg.srcRuns.length) {
+    const src = cleanText(seg, "src");
+    seg.srcLines = src.lines;
+    seg.src = src.joined;
+  } else if (Array.isArray(seg.srcLines) && seg.srcLines.length) {
+    seg.src = seg.srcLines.join(" ");
+  }
+  if (Array.isArray(seg.tgtRuns) && seg.tgtRuns.length) {
+    const tgt = cleanText(seg, "tgt");
+    seg.tgtLines = tgt.lines;
+    seg.tgt = tgt.joined;
+  } else if (Array.isArray(seg.tgtLines) && seg.tgtLines.length) {
+    seg.tgt = seg.tgtLines.join(" ");
+  }
+  return seg;
+}
+
+// Project a fresh sidecar segment onto the workspace model. The input's src
+// length is saved before overwrite because existing draft keys/srcLen use the
+// old source summary length; keeping it preserves drafts saved before E294.
+function projectSegmentText(seg) {
+  if (!seg || typeof seg !== "object" || projectedSegments.has(seg)) return seg;
+  projectedSegments.add(seg);
+  if (seg.src !== undefined) seg._legacySrcLen = String(seg.src || "").length;
+  return applyTextProjection(seg);
+}
+
+// In-place re-projection when an already-loaded row receives updated runs from
+// a remote patch. It must not recapture _legacySrcLen.
+function refreshSegmentText(seg) {
+  return applyTextProjection(seg);
+}
+
+function projectSegments(segments) {
+  if (!Array.isArray(segments)) return [];
+  for (const seg of segments) projectSegmentText(seg);
+  return segments;
 }
 
 function tagPillClass(run, rule) {
@@ -371,9 +426,9 @@ function renderRuns(lineRuns, pairInfo, side) {
     out += renderTagPill(run, rule, info, side === "target");
   }
   return out;
-}
+}
     return {
-      tokensToRuns, runsFor, projectLines, tagPillClass, tagValueOf, tagDisplayLabel, tagIconSrc, f3TagLabel, f3TagBase, f3TagClose, f3PairInfo, f3PairInfoFromRuns, registerDomTagToken, domTagToken, renderTagPill, f3ApplyActivePair, tagCloseMatches, textStyleSpan, scriptAwareTextHtml, renderRuns
+      tokensToRuns, runsFor, projectLines, cleanText, tokensToCleanText, projectSegmentText, refreshSegmentText, projectSegments, tagPillClass, tagValueOf, tagDisplayLabel, tagIconSrc, f3TagLabel, f3TagBase, f3TagClose, f3PairInfo, f3PairInfoFromRuns, registerDomTagToken, domTagToken, renderTagPill, f3ApplyActivePair, tagCloseMatches, textStyleSpan, scriptAwareTextHtml, renderRuns
     };
   }
 

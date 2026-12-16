@@ -370,6 +370,7 @@ async function loadBuildInfo() {
 
 function applySnapshot(snapshot) {
   if (!snapshot || !Array.isArray(snapshot.segments) || !snapshot.segments.length) return false;
+  tagRender.projectSegments(snapshot.segments);
   enterWorkspaceView();
   const welcome = document.querySelector("#welcome");
   if (welcome) welcome.hidden = true;
@@ -524,6 +525,7 @@ function mergeVirtualRows(rows) {
     if (!Number.isFinite(no) || no < 1 || no > segments.length) continue;
     const existing = segments[no - 1];
     if (existing && (existing._dirty || existing._userEdited)) continue;
+    tagRender.projectSegmentText(row);
     const placeholder = makeVirtualPlaceholder(no), merged = window.SerapiSegmentDetail.mergeSourceSnapshot(existing, row, window.SerapiRowCore, window.SerapiTagCore);
     segments[no - 1] = Object.assign(placeholder, merged, { _virtual: false, _loading: false });
     changed = true;
@@ -540,7 +542,7 @@ const remoteConflictNotified = new Set();
 const writeDivergedNotified = new Set();
 const REMOTE_CONTENT_FIELDS = [
   "src", "tgt", "srcLines", "tgtLines", "srcRuns", "tgtRuns",
-  "srcTags", "tgtTags", "status", "rate", "locked",
+  "srcTags", "tgtTags", "status", "rate", "locked", "_legacySrcLen",
 ];
 
 function isConfirmedStatusValue(value) {
@@ -764,7 +766,7 @@ if (PERF_ON) {
 const DRAFT_PREFIX = "serapi:draft:";
 
 function draftKey(seg) {
-  return DRAFT_PREFIX + String(seg.key || seg.no) + ":" + String(seg.src || "").length;
+  return DRAFT_PREFIX + String(seg.key || seg.no) + ":" + window.SerapiPersistenceCore.draftSourceLength(seg);
 }
 
 function draftLinesFromDom() { return window.SerapiEditorDom.cleanLines(); }
@@ -810,7 +812,7 @@ function restoreDraft(seg) {
     if (!raw) return false;
     const data = window.SerapiPersistenceCore.normalizeDraft(JSON.parse(raw));
     if (!data) return false;
-    const plan = window.SerapiPersistenceCore.planDraftRestore(seg, data);
+    const plan = window.SerapiPersistenceCore.planDraftRestore(seg, data, tagRender.tokensToCleanText);
     if (plan.action === "conflict") {
       // The server row changed since this draft was captured. Do not silently
       // overwrite the newer server version; keep the local draft for recovery.
@@ -856,7 +858,7 @@ function markDraftPending(seg) {
     if (!raw) return false;
     const data = window.SerapiPersistenceCore.normalizeDraft(JSON.parse(raw));
     if (!data) return false;
-    const plan = window.SerapiPersistenceCore.planDraftRestore(seg, data);
+    const plan = window.SerapiPersistenceCore.planDraftRestore(seg, data, tagRender.tokensToCleanText);
     if (plan.action === "discard") {
       clearDraft(seg);
       delete seg._draftPending;
@@ -3625,6 +3627,7 @@ function getSegmentDetailController() {
     document, window, RowCore: window.SerapiRowCore, TagCore,
     ctx: segmentDetailContext,
     rowSwitch,
+    textProjection: tagRender,
     segmentDetailCache,
     segmentDetailInFlight,
     SEGMENT_DETAIL_CACHE_TTL_MS,
@@ -3896,6 +3899,7 @@ const engineSync = window.SerapiEngineSync.create({
   window,
   $,
   state,
+  textProjection: tagRender,
   PERF_ON,
   perfAdd,
   editorInput,
