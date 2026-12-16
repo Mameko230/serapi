@@ -828,3 +828,21 @@ dev 只读复测（2026-12-16，重载加载 #192 + follow-up）：选中含空�
 dev 自测（2026-12-16，只读结构/布尔/选区位置）：无记忆冷启动 `currentNo=1`、activeElement=BODY、无 selection；选中非首段后写入本机行记忆；重载后恢复该段、activeElement=targetEditor、选区在首行行首，同段重绘后焦点仍恢复；空工作区经文档刷新路径同样恢复到保存段并聚焦；实际取消“记住上次打开的文档及所在段”后标志变 `0`、last-document 与行记忆均清除，开关关闭期间选段不再写入，恢复开关/记忆后行为复原；无写回、dirty 计数保持不变。dev 中未挂载到 memoQ 当前视图的恢复行，`readSegment` 继续按既有 row-not-mounted 处理（既有 detail 占位），未自动 activate Engine 行。
 
 待真机：冷启动/切文档/工作区重载恢复上次段；筛选回落保留记忆、身份失配/越界清理；锁定只选不聚焦；有未决草稿时三态对话框；关闭开关后清除且不恢复；首行行首聚焦及后续 detail 重绘焦点保持；不产生写回/确认/状态副作用。
+
+## E303 文档切换事务、旧选择隔离与深段记忆（2026-12-16，离线守卫 + dev 通过，待真机/构建）
+
+背景：2.3.7 深段记忆在冷启动/切文档时可能在首批 total 只有 100 行的窗口内被误删；长文档 A→B 切换时任务选择器先关闭，新 rows/恢复尚未完成，旧段列表仍可点击，会建立旧/混合选择会话，导致当前段号、内容和记忆目标不一致。ADR-0014（C 类）把切换定义为 engine-sync 事务并加入代次闸门。
+
+实现：`document-switch` 在导航前登记目标任务与 `segmentsAll` 权威 total；任务选择器保持打开直到目标 rows 安装、恢复尝试结束；`engine-sync` 在事务期间持有只读闸门与 document generation，自动刷新使用登记 total，虚拟块/远端行补丁补 generation 校验；`segment-select` 在事务期间拒绝非 `restore` 来源的选择。`restoreRememberedRow` 对暂态 total 不再立即清理，保留并退避重试；恢复成功或权威 total 确认越界后才清理。切换目标已由 document-opened 刷新安装时不再重复 listRows。
+
+守卫：`tests/test_document_switch.js`（事务登记/期望 total/picker 提交前不关闭/失败保持可重试/已安装目标不重复读取）、`tests/test_segment_memory.js`（暂态 total 保留/重试/切换选择闸门/内部恢复仍可用）、`tests/test_jump_dialog.js`（跳转不绕过闸门、不残留 jump lock）、`tests/test_virtual_block_generation.js`（跨代虚拟块结果丢弃）。dev 复测：事务中 `isDocumentSwitching()=true`、picker 打开、`selectSegment` 被拒且旧记忆不变；commit 后 current 与记忆目标一致；冷启动/重载深段恢复。只记录脱敏结构、段号和时序。
+
+真机步骤：
+
+1. 清空 memoQ/工作区缓存（或冷启动），在长文档 A 选中深段（>100 行窗口，例如段 1040），切到长文档 B。
+2. 在 A→B 切换后 0.5–2 秒内点击旧段列表任意一行、使用键盘上下移动、或运行一次程序化选择；预期新文档未提交前不建立新选择，commit 后 current 为 B 的记忆目标，A 的记忆保持原深段。
+3. 事务 commit 后核对：current 段号、译文/原文身份、B 记忆目标三者一致；不得把 A 的文本/详情/命中显示为 B；失败/超时时任务选择器保持可重试且不提交半新半旧内容。
+4. 完全退出并重启，确认当前文档直接恢复到记忆深段，不回第 1 段；再做一次浅段记忆作为对照。
+5. 冷缓存与热缓存各跑一遍；记录构建号、是否清缓存、段号、切换耗时和结果。不得记录真实 URL、GUID、项目名、正文或注释。
+
+待真机/构建：上述冷/热缓存切换与重启恢复；由用户或安装版复测后再更新本状态。ADR-0014 accepted；E302 的 B 类深段记忆修复已作为 #199 独立合入，本 E303 为 C 类切换事务。

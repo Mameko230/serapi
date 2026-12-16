@@ -5,24 +5,24 @@
 
 - 更新时间：2026-12-16
 - 分支：`main`（以 `git log -1` 为准）
-- 最近主线：`0d23b12`；#180 发布 v2.3.6 latest（E293 Tag 徽章文本污染修复）
-- 当前目标：v2.3.6 latest 已发布；守卫/模块治理账本同步（失效断言校正、预算统一到 `tests/architecture_budget.py`、owner 账本补登）；ADR-0011 已批准待开工（C 类）；筛选重做 + 下一事导航方案待与用户确认后开工
+- 最近主线：`35f6f34`（#199 E302 深段记忆 B 类修复，2026-12-16）；本 PR 为 E303 C 类切换事务，合并后以 `git log -1` 为准；更早发布记录：#180 v2.3.6 latest（E293 Tag 徽章文本污染修复）
+- 当前目标：E302 B 类深段记忆修复已合入（#199）；E303/ADR-0014 文档切换事务、选择隔离与任务期望 total 实现完成（本 PR）；离线门禁已过，真机/构建复测待做
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
 
 ## 验证状态
 
 ```text
-python tests/run_all.py --full    144/144 passed
-Electron contracts                11/11 passed
+python tests/run_all.py --full    151/151 passed
+Electron contracts                12/12 passed（逐个执行 electron/package.json 的 npm test 脚本；本机无系统 npm）
 python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 ```
 
 ## 当前架构事实
 
-- workspace 模块图：`electron/workspace/module-graph.json`（83 scripts）；`app.js` 4,377 行组合根；bridge 38/38 ESM 源 + 预构建 bundle。
+- workspace 模块图：`electron/workspace/module-graph.json`（83 scripts）；`app.js` 4,490 行组合根；bridge 38/38 ESM 源 + 预构建 bundle。
 - 已抽 workspace 模块：autosave-manager/confirm-coordinator/status-authority/row-switch-orchestrator/hits-manager/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input/editor-actions/onboarding-tour/update-center/assets/settings/font/window-background/jump-dialog/home-view/concordance/punctuation/task-picker/target-caret/target-edit/document-switch/workspace-splitter/engine-events/ui-config/preferences/filter-native/hit-menu/filter-run/segment-detail/status-sync/page-meta/virtual-block/write-back/engine-sync/local-edit-state/segment-select 等；完整脚本与依赖顺序见 `electron/workspace/module-graph.json`，模块职责见 `docs/MODULE_GOVERNANCE.md`。
 - 模块治理：`docs/MODULE_GOVERNANCE.md` 定义 owner/公开面/状态所有权；`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记 19 个高风险模块；`tests/test_module_contract.py` 守卫 owner/测试/冒烟/依赖，`tests/test_architecture_limits.py` 与 `tests/test_module_contract.py` 共用唯一预算源 `tests/architecture_budget.py`（app.js 4,500 行）。
-- 状态：`state`、`segments`、`hits`、hits loading/error/epoch、`qaIssues`、filter 状态由 store 接管；异步 QA/detail/context 使用 generation gate，hits 使用 rowId 关联的请求 token。
+- 状态：`state`、`segments`、`hits`、hits loading/error/epoch、`qaIssues`、filter 状态由 store 接管；异步 QA/detail/context 使用 generation gate，hits 使用 rowId 关联的请求 token；文档切换事务锁与 document generation 由 `engine-sync` 持有（ADR-0014），segment-select 只读消费。
 - 持久化：草稿 v2、Tag rules v2、sidecar config v2；用户数据目录为 `~/.serapi/`。
 - Bridge：旧编辑器适配已退役；生产包只带 `bridge/bundle.js`，由 `bridge-inject.js` 注入。
 - P0：离线守卫齐全；真实写回/确认以 `docs/SMOKE_RESULTS.md` 为准，未真机结果只能写“待真机”。
@@ -44,6 +44,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 - #126：合入 target-editor 的 G6 输入触发矩阵。
 - #128：合入术语修改的当前行局部失效。
 - #131/#132/#134/#136：合入 Tag 原生 occurrence、单一写回计划、TM/F9/项目换行与弱快照身份保护。
+- #199：E302 深段记忆暂态 total 修复（B 类）。
 - 2.3.6（latest）：Tag 徽章文本污染修复（E293，P0 相邻）；dev CDP 实测修复前未编辑行 reconcile 误收编置脏、修复后不再置脏。
 - 2.3.5（latest）：换行 Tag 写回被拒修复（E286）、草稿卡死（E280）、滚动/光标（E281）、TMTB 假空态（E282）、写回保护（E283）、IME 跳行尾（E284）、状态抖动（E285）、写回与编辑稳定（E287–E292，#157–#166）、dev 双实例（#153/#154）；真机冒烟 17/17 + 9/9。
 - 2.3.4（prerelease）：Tag 规则两层模型、写回不阻塞语义（E275–E278）、emoji 写回与 Ctrl+A 全选删除（E279）、更新弹窗进度不倒退（#110）。
@@ -60,6 +61,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 ## 已知未完成
 
 - Phase A 只读审计已完成；G1–G8 已按各自模块 PR 合入并有离线守卫。E264–E274 的已覆盖 dev 真机结果见 `docs/SMOKE_RESULTS.md`；真实 R2、实际 AR 插入、术语删除、不同 output/NumID、direct:true、确认收敛与 Setup 复核仍未闭环。ADR-0009 其余目标行为仍待各自模块 PR，不得写成当前实现。
+- E303/ADR-0014：离线守卫与 dev 已通过，待真机/构建按 `docs/SMOKE.md` E303 冷、热缓存复测；E302 深段记忆 B 类修复已在 #199 独立合入。
 - #65/#66/#68：修复已合入并 dev 验证，待安装包正式复测。
 - #74：自动跳转 dev 真机通过，待安装包复测 E253。
 - #67：术语添加 HTTP 500 未能复现；诊断已合入，等待具体术语库/日志。

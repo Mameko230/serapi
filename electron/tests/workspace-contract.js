@@ -951,7 +951,7 @@ assert.ok(html.includes('id="switchDocBtn"') && html.includes('id="switchDocOver
   'document switch uses the configured memoQ root and guards unsaved drafts');
 assert.ok(panelsMod.includes('const taskPickerCache') && taskPicker.includes('Stale-while-revalidate')
   && app.includes('waitForEngineReady') && documentSwitch.includes('readEngineRowsForSwitch')
-  && documentSwitch.includes('refreshWorkspaceFromEngine(true, preloaded)')
+  && documentSwitch.includes('beginDocumentSwitch(documentUrl, expectedTotal)') && documentSwitch.includes('refreshWorkspaceForDocumentSwitch(documentUrl, preloaded)')
   && engineSyncMod.includes('refreshWorkspaceFromEngineInner(force = false, preloaded = null)')
   && documentSwitch.includes('cachedWorkspaceRows(documentUrl)')
   && engineSyncMod.includes('scheduleAmbientWork(getSegments()[state.current], state.current, 0)'),

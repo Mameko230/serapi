@@ -23,6 +23,7 @@
 | 确认 watchdog 只读验证，未收敛可见且不自动二次确认；新编辑使旧验证失效 | `tests/test_confirm_coordinator.js`；`tests/test_status_watchdog.js`；workspace-contract | E250/E265 |
 | save/confirm pending 不被读取期间到达的非权威高低 rank 状态覆盖，过期恢复观察 | `tests/test_status_authority.js`；`tests/test_filter_runtime.js`；workspace-contract | E266 |
 | A→B→A 必须重新读取；旧选择/请求不得完成行详情或污染缓存，切文档全部失效 | `tests/test_row_switch_orchestrator.js`；`tests/test_segment_detail.js`；`tests/test_filter_runtime.js`；workspace-contract | E267 |
+| 文档切换事务：旧列表在切换提交前不可选，旧选择/虚拟块响应不进入新文档；恢复目标直接落地 | `tests/test_document_switch.js`；`tests/test_segment_memory.js`；`tests/test_virtual_block_generation.js`；workspace-contract | E303 |
 | TM/TB 响应按显式 rowId 分槽；跨行响应不得互相满足，旧 error/finally 不得污染新请求 | `tests/test_hits_manager.js`；`tests/test_filter_runtime.js`；workspace-contract | E268 |
 | 文档 fallback 成功必须复用明确 rows，refresh 不得再读一次或收到空 preloaded | `tests/test_document_switch.js`；workspace-contract | E269 |
 | target 输入保留 dirty/localEditSeq、target-only 高亮、草稿与 live QA，但不默认刷新服务端 TM/TB | `tests/test_editor_input.js`；workspace-contract | E270 |
@@ -100,3 +101,4 @@
 | Tag pill 长文本只限显示正文：非闭合 Tag 长显 32 / 短显 8 Unicode 字符加 `…`，title/data-label 保留完整标签；闭合 Tag 完整身份与 hidden 规则缩写不改；token/复制/写回不变 | `tests/test_tag_label_limit.js`；E300 待真机/构建目检 | E300 |
 | 目标编辑器折行内所有视觉行上下键显式用 DOM hit-test 落点（Chromium 原生会跳过只含非编辑 pill 的视觉行并跳到后文行）；落点后记住目标视觉行与 x，鼠标行首点击/Home 后也记录，避免软换行 DOM offset 的 Range rect 归上一行导致下一键横向跳；首/末视觉行再走跨目标行/段边界；程序化纯 Tag 行 atStart 落点修正；空行/元素级 0x0 range 用目标行内内容左界与前子节点右界补视觉 x，不再用含 pill 文本的 Range offset | `tests/test_target_caret.js`、`tests/test_e301_arrow_caret.py`；E301 dev/安装版只读复测通过，待真机 | E301 |
 | 按文档记住上次所在段（Q1–Q17）：本机 localStorage `serapi:lastSegmentByDocument` 存 `doc→{no,key}`；选段/自动前进/跳转记录，启动与文档切换加载后恢复；筛选不可见回退首可见并保留旧值，身份不符清理，首批暂态 total 保留并退避重试；虚拟未加载先加载；实际恢复且未锁定才首行行首聚焦，锁定只选不聚焦；草稿沿用三态；与“记住上次文档”开关联动，关闭清空；程序化聚焦先聚焦 contenteditable 根并在同段重绘后恢复 | `tests/test_segment_memory.js`；E302 dev 自测通过，待真机 | E302 |
+| 文档切换事务（ADR-0014/E303）：事务从导航前登记目标任务与任务列表权威 total 开始；engine-sync 持有只读切换锁与 document generation，任务选择器提交前不关闭；segment-select 只消费闸门，事务期间拒绝旧列表/键盘/程序化新选择但允许内部恢复，跳转入口不得绕过闸门或残留 jump lock；虚拟块/远端行补丁响应用 generation 隔离；目标已由 document-opened 自动刷新安装时不重复 listRows；事务失败/超时不提交半新半旧内容 | `tests/test_document_switch.js`、`tests/test_segment_memory.js`、`tests/test_jump_dialog.js`、`tests/test_virtual_block_generation.js`；E303 dev 通过，待真机 | E303 |

@@ -22,6 +22,7 @@ const calls = [];
 let lockTarget = 0;
 let lockUntil = 0;
 let busy = false;
+let blocked = false;
 const segments = [{ no: 1 }, { no: 2 }, { no: 3 }];
 const state = { current: 0 };
 const api = context.window.SerapiJumpDialog.create({
@@ -43,7 +44,7 @@ const api = context.window.SerapiJumpDialog.create({
   getFilterHits: () => [],
   getVirtualRowsEnabled: () => false,
   enableVirtualRows: () => calls.push(['virtual']),
-  selectSegment: (target) => calls.push(['select', target]),
+  selectSegment: (target) => { calls.push(['select', target]); return blocked ? false : undefined; },
   renderSegmentList: () => calls.push(['list']),
   renderEditor: () => calls.push(['editor']),
   loadSegmentDetail: () => calls.push(['detail']),
@@ -63,6 +64,18 @@ assert.strictEqual(state.current, 1);
 assert.strictEqual(lockTarget, 2);
 assert.ok(calls.some((c) => c[0] === 'select' && c[1] === 2));
 assert.ok(calls.some((c) => c[0] === 'reveal'));
+state.current = 0;
+lockTarget = 0;
+lockUntil = 0;
+blocked = true;
+const beforeBlocked = calls.length;
+assert.strictEqual(api.selectTarget(2), false, 'a selection rejected by the switch gate must not jump');
+assert.strictEqual(state.current, 0, 'jump fallback must not bypass the segment-select gate');
+assert.strictEqual(lockTarget, 0, 'a rejected jump must release its lock target');
+assert.strictEqual(lockUntil, 0, 'a rejected jump must release its lock window');
+assert.ok(!calls.slice(beforeBlocked).some((c) => c[0] === 'list' || c[0] === 'editor'
+  || c[0] === 'detail' || c[0] === 'reveal'), JSON.stringify(calls.slice(beforeBlocked)));
+blocked = false;
 api.close();
 assert.strictEqual(popover.hidden, true);
 (async () => {
