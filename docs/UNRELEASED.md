@@ -19,7 +19,7 @@
 | 待合入 | fix | 段内吞字结构性修复：渲染前收编不变式（DOM→model reconcile 守卫 + input 永不早退） | #184 | agent | E297 dev CDP 修复前 FAIL / 修复后 PASS |
 | 待合入 | feature | 草稿改崩溃日志语义：取消自动恢复，三态恢复对话框（恢复/丢弃/稍后 + 逐行比对） | — | agent | E298 dev CDP 端到端 PASS，待真机 |
 | 待合入 | fix | E297 渲染前收编守卫回归：跨段串文修复 + Enter/程序化编辑回滚修复 | #190 | agent | E299 dev CDP 修复前 FAIL / 修复后 PASS，待真机 |
-| 待合入 | fix | Tag pill 长文本显示限长：长显 32 / 短显 8（闭合 Tag 完整身份、title 全文） | — | agent | E300 离线守卫通过，待真机/构建目检 |
+| 待合入 | fix | Tag pill 长文本显示限长：长显 32 / 短显 8（闭合 Tag 完整身份、title 全文） | #191 | agent | E300 离线守卫通过，待真机/构建目检 |
 | — | — | （2.3.6 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.3.6.md，含 #167–#179 / app.js 模块化拆分 + E293） | — | — | — |
 
 ## 详细记录
