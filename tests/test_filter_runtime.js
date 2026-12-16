@@ -233,6 +233,23 @@ const TEST_CODE = `
   };
   const rowStatusDelta = (before) => stats().rowStatuses - before;
   const scanDelta = (before) => stats().scanRows - before;
+  // The 8s background status poll is independent of local confirm/reject
+  // patching. Stop it around the counter assertion so a timer that lands
+  // under CI load is not mistaken for a local full-document rescan.
+  const quiesceBackgroundStatusSync = async () => {
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      clearTimeout(statusSyncTimer);
+      statusSyncTimer = null;
+      const before = stats().rowStatuses;
+      await sleep(30);
+      if (!window.statusSyncInFlight && stats().rowStatuses === before) {
+        clearTimeout(statusSyncTimer);
+        statusSyncTimer = null;
+        return;
+      }
+    }
+    fail("background status sync did not settle");
+  };
 
   await sleep(20); // 让 bootWorkspace 的空状态分支跑完（无 host）。
   if (!window.serapiHost) fail("host stub was not installed");
@@ -464,6 +481,7 @@ const TEST_CODE = `
   if (filterHits.join(',') !== '3,150,240') fail("confirmed filter expected before row click: " + filterHits.join(','));
 
   // 6) 过滤中确认/拒绝：只补单行原生命中并本地重算，不重发原生过滤、不扫全文。
+  await quiesceBackgroundStatusSync();
   const filterReqBeforePatch = stats().filterReq;
   const rowStatusesBeforePatch = stats().rowStatuses;
   // E104 regression: a background metaOnly/listRows refresh must not prune the
@@ -485,6 +503,8 @@ const TEST_CODE = `
   if (stats().rowStatuses !== rowStatusesBeforePatch) {
     fail("local status changes must not rescan the whole document");
   }
+  // Resume the periodic poll for the remainder of the runtime fixture.
+  scheduleStatusSync(8000);
 
   // 7) 清除按钮：恢复完整骨架 + 滚动位置 + 解除引擎原生过滤。
   document.querySelector("#filterClear").fire("click");
