@@ -65,7 +65,10 @@
         || (selection && selection.rangeCount ? targetElementOf(selection.anchorNode) : null)
         || fallbackLine
         || targetEditorLines()[state.currentLine];
-      if (!el) return;
+      // E297（P0-03 不丢译文）：不因行未解析而早退。model 从整幅 DOM 重建，
+      // 与 el 无关；这里早退会让这次输入的 DOM 文本游离在 model 之外，等任意
+      // 一次 renderEditor 销毁 DOM 时表现为"同段编辑后回头发现被吞字"。
+      // el 只用于视口稳定与高亮根（均容忍空值）。
       const t0 = perfOn ? performance.now() : 0;
       document.body.classList.remove("target-select-all");
       clearQaFocus();

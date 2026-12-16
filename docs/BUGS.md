@@ -12,6 +12,7 @@
 | 切到有 tag 的段未编辑直接切走显示草稿、切换文档被弹窗拦住 | sidecar detail 文本投影把 tag 序列化成 `[label]`，与 listRows/编辑器干净口径不一致，reconcile 必误置脏 | `tests/test_workspace_lines.py`；E294 已实现，待真机 |
 | 快速切段时 TM/TB 读取需要好几秒 | 前台选择无条件 invalidateHits，prefetch 暖好的 bridge 60s raw 缓存被删，每次选择都是冷服务器查询 | `tests/test_hits_invalidate_policy.py`；E295 已实现，待真机 |
 | 点击/方向键移动光标后当前行高亮不跟随（长 MT 段尤其明显）；多行段中段删字视图直接跳回段首 | #168 拆分第二批给 target-selection 传依赖误写 `$, $, esc`（漏 `$$`），`markTargetLine` 抛 `$$ is not a function`：`state.currentLine` 永不更新；删除类 input 事件 target 为 contenteditable 根，handle 回退到失步 currentLine=行 0，`revealCodeRow(行0)` 把 scrollTop 拉到 0。同族：engine-sync 远端规范化序号 ReferenceError（flush 全失败）、segment-select 三处死解构 | `electron/tests/module-wiring-contract.js`（27 个 create 调用点接线校验，同类笔误静态拦截）；E296 已实现，dev CDP 复测通过，待真机 |
+| 同一段内打字、往下编辑，回头发现上面有一两个字被吞（2.3.6 实测，过程无切段） | 结构性缺口：① `editor-input.handle` 行未解析时早退，该次输入的 DOM 文本游离在 model 外；② 任意 `renderEditor`（Enter 旧 model 拼接 / F9 / 远端推送 / 采用相似句等 20+ 调用点）销毁整幅 DOM 按 model 重建——model 缺字即吞字。修复 = 渲染前收编不变式：编辑器持监护时 renderEditor 先 reconcile；input 永不早退；IME 合成期间推迟渲染、compositionend 重放 | dev CDP 合成 mock：修复前游离文本 DOM/model 双丢（FAIL），修复后收编保留（PASS）；E297 已实现，待真机 |
 | #66 R2 确认行编辑后被 watchdog 重新确认旧内容 | watchdog 未比较 expectedText | `tests/test_status_watchdog.js`；E250 待真机 |
 | #67 添加术语 HTTP 500 | 待定位：权限/表单/服务端 | `tests/test_term_add_diagnostics.js`；E252 待日志 |
 | #68 筛选显示草稿但按服务端内容命中，缺少区分 | 数据源语义 | `tests/test_filter_view.js`；E251 待真机 |

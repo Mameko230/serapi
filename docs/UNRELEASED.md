@@ -14,12 +14,21 @@
 |---|---|---|---|---|---|
 | 已合入 | fix | 草稿误报根因修复（detail 干净文本基线）+ TM/TB 快速切段冷查询优化 | #182 | agent | E294/E295 待真机 |
 | 已合入 | chore | 守卫账本同步：失效断言校正、行数预算统一、owner 账本补登 | #181 | agent | 离线守卫全过；无运行时语义变化，无真机项 |
-| 待合入 | fix | 当前行高亮不跟随 + 多行段删字跳视口根因（接线漏传 `$$`）+ 同族接线修复 + 模块接线守卫 | — | agent | E296 dev CDP 复测通过，待真机 |
+| 待合入 | fix | 当前行高亮不跟随 + 多行段删字跳视口根因（接线漏传 `$$`）+ 同族接线修复 + 模块接线守卫 | #183 | agent | E296 dev CDP 复测通过，待真机 |
+| 待合入 | fix | 段内吞字结构性修复：渲染前收编不变式（DOM→model reconcile 守卫 + input 永不早退） | — | agent | E297 dev CDP 修复前 FAIL / 修复后 PASS |
 | — | — | （2.3.6 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.3.6.md，含 #167–#179 / app.js 模块化拆分 + E293） | — | — | — |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### 待合入：段内吞字结构性修复——渲染前收编不变式（B 类，P0-03 不丢译文）
+
+- 背景：用户实测「同一段内打字、往下编辑、回头发现上面有一两个字被吞，过程中没有切段」（2.3.6）。根因是两条互补缺口：① `editor-input.handle` 行未解析时直接早退，该次输入的 DOM 文本游离在 model 之外；② 任意 `renderEditor`（Enter 切段用旧 model 拼接、F9/插入、远端状态推送、采用相似句等 20+ 调用点）会销毁整幅编辑 DOM 并按 model 重建——model 缺字即吞字。
+- 不变式：**销毁 DOM 前，当前段 model 必须是 DOM 的完整投影**。实施：renderEditor 开头加守卫——仅当编辑器持有焦点/选区监护（用户正在此段编辑）时先 `editorInput.reconcile` 收编；采用相似句/拒绝/复制原文等有意替换走按钮点击，焦点不在编辑器，天然跳过。IME 合成期间推迟渲染（销毁 DOM 会毁掉 preedit），置 `_deferredRender` 由 compositionend 重放（与 E284 `_deferredRemote` 同族同模式）。`handle` 移除 `if (!el) return` 早退（model 从整幅 DOM 重建，与 el 无关；el 只用于视口稳定/高亮根，均容忍空值）。
+- 最小验证（dev CDP，合成 mock）：行5 注入游离 DOM 文本（model 不知情）→ 强制 renderEditor。修复前：DOM 与 model 双双丢失（FAIL）；修复后：守卫收编进 model，DOM/model 均保留（PASS）。E296 探针在合并后代码复跑无回归。
+- 守卫：现有 electron 契约全过（12/12）+ 全量 145/145；SMOKE.md 登记 E297。
+- 账本：BUGS.md / SMOKE.md / UNRELEASED.md。
 
 ### #183 当前行高亮/视口稳定根因修复 + 模块接线守卫（A 类）
 

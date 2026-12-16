@@ -749,3 +749,11 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 CDP 实测（合成引擎，全合成数据）：修复前点击行 12 后 currentLine 仍 0、退格后 scrollTop 286→0；修复后点击即写 currentLine=11、高亮跟随、退格视口稳定。
 守卫：`electron/tests/module-wiring-contract.js`（27 个 create 调用点接线校验；回退笔误→红→恢复→绿实证有效）。
 待真机：真实文档点击/方向键高亮跟随；长段中段删字视口稳定；多行 MT 段（含换行 pill）下移动光标高亮逐行跟随；引擎推送行内容更新后远端副本正常归一化（E296 同族 flush 修复观察）。
+
+## E297 段内吞字结构性修复——渲染前收编不变式（2026-12-16，dev CDP 修复前 FAIL / 修复后 PASS，待真机）
+
+背景：用户实测 2.3.6「同一段内打字、往下编辑、回头发现上面有一两个字被吞，过程中没有切段」。
+根因：两条互补缺口——① `editor-input.handle` 行未解析时 `if (!el) return` 早退，该次输入的 DOM 文本游离在 model 之外（`_dirty` 闸同样看不见）；② 任意 `renderEditor`（Enter 切段用旧 model 拼接、F9/插入 TM、远端状态推送、采用相似句等 20+ 调用点）销毁整幅编辑 DOM 并按 model 重建——model 缺字即吞字。
+修复（不变式：**销毁 DOM 前，当前段 model 必须是 DOM 的完整投影**）：renderEditor 开头加守卫——仅当编辑器持有焦点/选区监护（用户正在此段编辑）时先 `editorInput.reconcile` 收编 DOM→model；采用相似句/拒绝/复制原文等有意替换走按钮点击，焦点不在编辑器，天然跳过。IME 合成期间 DOM 含未提交 preedit，推迟渲染置 `_deferredRender`，compositionend 重放（与 E284 `_deferredRemote` 同族）。`handle` 移除早退（model 从整幅 DOM 重建与 el 无关；el 只用于视口稳定/高亮根，均容忍空值）。
+CDP 实测（合成 mock）：行 5 注入游离 DOM 文本（model 不知情）→ 强制 renderEditor。修复前 DOM 与 model 双双丢失（FAIL）；修复后守卫收编，DOM/model 均保留（PASS）。E296 探针合并后代码复跑无回归。
+待真机：真实文档长段内连续输入 + Enter 建行 + F9 插 tag 组合操作后逐行核对无丢字；IME 转换中按 F9/收到远端推送后 preedit 保留观察。

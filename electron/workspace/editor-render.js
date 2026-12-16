@@ -208,6 +208,31 @@ let editorRendering = false;
 function renderEditor(seg) {
   if (!seg) return;
   if (seg._virtual || seg._loading) { renderVirtualEditor(seg); return; }
+  // E297（P0-03 不丢译文）：渲染会销毁整幅编辑 DOM，执行前先保证 model 是
+  // DOM 的完整投影。DOM 有字而 model 没有（IME preedit 未上屏、input 事件
+  // 被跳过、Enter 切段用旧 model 拼接等）时，任何一次重渲染都会把 DOM-only
+  // 文本顶掉——"同段往下编辑后回头发现上面被吞字"的结构性根因。仅当编辑器
+  // 持有焦点/选区监护（用户正在此段编辑）时收编；采用相似句/拒绝/复制原文
+  // 等有意替换走按钮点击，焦点不在编辑器，天然跳过。合成期间 DOM 含未提交
+  // preedit，重建 DOM 会销毁组合，推迟到 compositionend 重放（app.js）。
+  if (getSegments()[state.current] === seg && !seg._loading) {
+    const ae = document.activeElement;
+    const sel = document.getSelection ? document.getSelection() : null;
+    const anchorEl = (sel && sel.rangeCount)
+      ? (sel.anchorNode && sel.anchorNode.nodeType === 1
+        ? sel.anchorNode
+        : (sel.anchorNode && sel.anchorNode.parentElement) || null)
+      : null;
+    const custody = (ae && ae.closest && ae.closest("#codePane") ? true : false)
+      || (anchorEl && anchorEl.closest && anchorEl.closest("#codePane") ? true : false);
+    if (custody) {
+      if (editorInput.isComposing && editorInput.isComposing()) {
+        seg._deferredRender = true;
+        return;
+      }
+      editorInput.reconcile(seg);
+    }
+  }
   repairTargetTagIdentities(seg);
   const __perfT0 = PERF_ON ? performance.now() : 0, renderSeq = state.editorRenderSeq = (Number(state.editorRenderSeq) || 0) + 1;
   // it after the DOM replacement, otherwise the next ArrowDown has no target.
