@@ -760,6 +760,7 @@ CDP 实测（合成引擎，全合成数据）：修复前点击行 12 后 curre
 修复（不变式：**销毁 DOM 前，当前段 model 必须是 DOM 的完整投影**）：renderEditor 开头加守卫——仅当编辑器持有焦点/选区监护（用户正在此段编辑）时先 `editorInput.reconcile` 收编 DOM→model；采用相似句/拒绝/复制原文等有意替换走按钮点击，焦点不在编辑器，天然跳过。IME 合成期间 DOM 含未提交 preedit，推迟渲染置 `_deferredRender`，compositionend 重放（与 E284 `_deferredRemote` 同族）。`handle` 移除早退（model 从整幅 DOM 重建与 el 无关；el 只用于视口稳定/高亮根，均容忍空值）。
 CDP 实测（合成 mock）：行 5 注入游离 DOM 文本（model 不知情）→ 强制 renderEditor。修复前 DOM 与 model 双双丢失（FAIL）；修复后守卫收编，DOM/model 均保留（PASS）。E296 探针合并后代码复跑无回归。
 待真机：真实文档长段内连续输入 + Enter 建行 + F9 插 tag 组合操作后逐行核对无丢字；IME 转换中按 F9/收到远端推送后 preedit 保留观察。
+E299 修正：本守卫的适用域收紧为“同段 DOM 且 model 自上次渲染未变”，详见下方 E299。
 
 ## E298 草稿三态恢复对话框（2026-12-16，dev CDP 端到端 PASS，待真机）
 
@@ -767,3 +768,21 @@ CDP 实测（合成 mock）：行 5 注入游离 DOM 文本（model 不知情）
 实现：新模块 `draft-restore.js`（DOM 注入式 overlay，复用 confirm 样式族 + 专用双栏 diff 样式）；`segment-detail` detail 到达路径 `restoreDraft` 自动恢复改为 `markDraftPending`（挂标记 + 弹窗）；`planDraftRestore` 冲突判定返回完整载荷（决策语义不变）；恢复应用收归 `applyDraftPayload`（含 E280 编辑保护门标记 + statusAuthority 清除）；Escape 走 overlay-bindings。
 CDP 端到端（合成 mock）：段1 打字 → 切走存草稿 → 重载工作区页（模拟重启）→ 再选段1 → 对话框弹出（标题/双栏/差异高亮齐全）→ 点恢复 → model+DOM 含草稿文本、_dirty/_userEdited 置位、标记清除。PASS。
 待真机：真实文档崩溃恢复全流程（杀进程→重启→进段→比对→恢复/丢弃两个分支）；冲突场景（服务器版本已变）对话框双栏正确显示；「稍后决定」后再次进入该段会重问。
+
+## E299 渲染前收编守卫回归——跨段串文与 Enter 建行回滚（2026-12-16，dev CDP 修复前 FAIL / 修复后 PASS，待真机）
+
+背景：用户 dev 实测确认/自动前进或上下键进入下一段后，上一段译文串进下一段；下一段 Enter 无法建行（状态栏仍显示“已插入第 2 行”）；上一段只有一行且无换行时更易复现。
+
+根因：E297 的 `renderEditor` 渲染前收编守卫只判断“当前段 + 编辑器有焦点/选区监护”：① 未校验编辑 DOM 的 `#editorKey` 是否属于当前渲染段——段间自动前进/上下键跨段时，上一段 DOM 被 `editorInput.reconcile` 收编进下一段模型（串段并置脏）；② 未区分“DOM 单方面领先 model”（IME preedit、遗漏 input）与“程序化 model 更新后旧 DOM 落后”——Enter/合并行/撤销/清空/复制原文/采用相似句/多行插入等先改 model 再调用 `renderEditor`，旧 DOM 反向覆盖 model，新行被回滚。
+
+修复：`editor-render` 仅在 `#editorKey === seg.key`（DOM 确属本段）且 model 文本自上次渲染后未变时，才允许 DOM→model 收编；每次渲染后将 model 基线记入模块内 `WeakMap`。model 有意更新的路径以 model 为权威；同段 DOM-only 输入仍收编；合成期间仍推迟渲染。未改写回/确认/IPC/存储语义。
+
+最小验证（dev CDP，2500 段测试文档，`engine-listRows`）：
+
+1. 段 6 单行：聚焦行尾按 Enter。修复前 `modelLines=1/domLines=1`、dirty=true、状态栏“已插入第 2 行”；修复后 `modelLines=2/domLines=2`，focus 仍在编辑器。
+2. 段 3 单行段：聚焦行尾按 ArrowDown 到段 4。修复前段 4 的 model/DOM 均等于段 3 的译文、dirty/userEdited=true；修复后段 4 保持自身译文、dirty=false，随后 Enter 可建第 2 行。
+3. 两轮测试后 reload 丢弃本地修改并回到原段 119；测试段 3/4/6 无草稿残留，未写回服务器。
+
+守卫：`tests/test_editor_render_guard.js`（修复前旧代码 FAIL：model-authoritative render 触发了 reconcile；修复后 PASS；段间 stale DOM 不触发收编；同段 DOM-only 仍收编）；E290/E297 既有测试保持。
+
+待真机：真实文档确认后自动前进、上下键跨段、Enter 建行、合并行、撤销、Ctrl+A 清空、复制原文、采用相似句、多行 TM 插入逐项复核；P0-03 不丢译文、不串段。

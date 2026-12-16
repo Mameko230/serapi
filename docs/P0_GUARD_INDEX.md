@@ -130,3 +130,13 @@
 - 不变式：已加载未编辑行必须满足 `seg.tgt/tgtLines/src/srcLines` 等于 runs 的 workspace 干净文本行投影；编辑中 DOM 仍是真值（P0-01），收编后满足同一不变式。
 - 离线守卫：`tests/test_clean_text_projection.js`、`tests/test_segment_detail.js`、`tests/test_filter_runtime.js`、`tests/test_workspace_lines.py`、`tests/test_local_edit_state.js`、`tests/test_persistence_core.js`、`tests/test_e288_apply_snapshot_local_edits.py`。
 - 真机：按 `docs/SMOKE.md` E294 在真实文档复测含 tag/换行 Tag 段与 >240 字符长段；未通过前只写“已实现，待真机验证”。
+
+## E299 渲染前收编守卫回归：跨段串文与 Enter 建行回滚（2026-12-16，dev 修复前 FAIL / 修复后 PASS，待真机）
+
+- 现象：确认或上下键自动前进到下一段后，上一段译文串进下一段；下一段 Enter 建行无效（状态栏仍显示“已插入第 2 行”）；上一段只有一行且无换行时更易复现。
+- 根因：E297 渲染前收编守卫只判断“当前段 + 编辑区有焦点/选区”，漏掉两项身份判定——① 编辑 DOM 是否属于当前段（`#editorKey`）；② model 是否自上次渲染后被有意更新。自动前进/上下键跨段时上一段 DOM 被收编进下一段模型（串段并置脏）；Enter 等程序化编辑先改 model 再渲染，旧 DOM 反向覆盖 model。
+- 修复：`editor-render` 仅在同一段 DOM（`#editorKey === seg.key`）且 model 自上次渲染后未变时允许 DOM→model 收编；渲染后以 `WeakMap` 记录 model 文本基线。程序化编辑、远端/detail 更新等 model 变更路径不再被旧 DOM 回滚；同段 DOM-only 输入（IME preedit、遗漏 input）仍收编。
+- 不变式：DOM 只在“同一段、未被程序化 model 更新替代”时才是编辑真值；model 有意更新后以 model 为准，避免跨段串文与编辑回滚（P0-03 语义）。
+- 离线守卫：`tests/test_editor_render_guard.js`（旧代码 FAIL：model-authoritative render 仍调用 reconcile；修复后 PASS；段间 stale DOM 不收编）；E290/E297 既有收编守卫保持。
+- 真机/dev 复现：2500 段测试文档、`engine-listRows`；段 6 单行 Enter → 修复前 `modelLines=1/domLines=1` 且状态栏“已插入第 2 行”，修复后 2/2；段 3 单行段按 ArrowDown 到段 4 → 修复前段 4 model/DOM 等于段 3 译文且脏，修复后段 4 保持自身译文、`dirty=false`。测试仅本地修改，已 reload 丢弃。
+- 待真机：真实文档确认后自动前进、上下键跨段、Enter 建行/合并行/撤销/清空/采用相似句/多行插入逐项复核。
