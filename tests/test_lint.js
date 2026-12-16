@@ -244,6 +244,42 @@ ret = L.analyze({
 });
 assert.strictEqual(ret.warnings.length, 0, ret.warnings);
 
+// 9) Smart QA: confidence/group metadata and explicit, opt-in numeric exceptions.
+ret = L.analyze({ source: [txt('HP 100 / MP 50')], target: [txt('HP 100 / MP 51')],
+  rules: { digits: true } });
+assert.ok(ret.warnings.length >= 2, ret.warnings);
+assert.ok(ret.warnings.every((w) => w.confidence === 'high' && w.group && w.reason),
+  'digits carry high confidence, reason and a same-cause group key');
+assert.ok(ret.warnings.some((w) => w.group === 'digits-missing')
+  && ret.warnings.some((w) => w.group === 'digits-extra'), ret.warnings);
+ret = L.analyze({ source: [txt('1950年')], target: [txt('1953年')], rules: { digits: true } });
+assert.equal(ret.warnings.filter((w) => w.rule === 'digits').length, 2);
+ret = L.analyze({ source: [txt('1950年')], target: [txt('1953年')], rules: { digits: true },
+  options: { digits: { ignoreYears: true } } });
+assert.equal(ret.warnings.length, 0, 'ignoreYears is explicit and suppresses year runs');
+ret = L.analyze({ source: [txt('https://example.test/2025 item 12')], target: [txt('item 12')],
+  rules: { digits: true } });
+assert.ok(ret.warnings.some((w) => w.number === '2025'), 'URL digits participate by default');
+ret = L.analyze({ source: [txt('https://example.test/2025 item 12')], target: [txt('item 12')],
+  rules: { digits: true }, options: { digits: { ignoreUrls: true } } });
+assert.equal(ret.warnings.length, 0, 'ignoreUrls suppresses only URL-contained numbers');
+ret = L.analyze({ source: [txt('1. item 12')], target: [txt('item 12')], rules: { digits: true } });
+assert.ok(ret.warnings.some((w) => w.number === '1'), 'list numbers participate by default');
+ret = L.analyze({ source: [txt('1. item 12')], target: [txt('item 12')], rules: { digits: true },
+  options: { digits: { ignoreListNumbers: true } } });
+assert.equal(ret.warnings.length, 0, 'ignoreListNumbers suppresses leading list numbers only');
+ret = L.analyze({ source: [txt('API 品')], target: [txt('api 品')],
+  terms: [{ source: 'API', target: 'API' }], rules: { terms: true } });
+assert.equal(ret.warnings.length, 0, 'terms ignore case by default');
+ret = L.analyze({ source: [txt('API 品')], target: [txt('api 品')],
+  terms: [{ source: 'API', target: 'API' }], rules: { terms: true },
+  options: { terms: { caseSensitive: true } } });
+assert.equal(ret.warnings.length, 1, 'caseSensitive is honored when explicitly enabled');
+assert.equal(ret.warnings[0].confidence, 'medium');
+ret = L.analyze({ source: [txt('x')], target: [txt('123456')], lineLimit: 2,
+  rules: { digits: false, tags: false, width: false, terms: false, lineLength: true } });
+assert.equal(ret.warnings[0].confidence, 'medium');
+
 console.log('LINT_TEST: PASS');
 
 // 2026-12-14 consensus: a Tag kind the source does not contain is warn-only,

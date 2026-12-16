@@ -19,6 +19,8 @@ assert(typeof T.pillRuleAction === 'function', 'pill click decision API exists')
 function memoryStorage() {
   return {
     data: {},
+    get length() { return Object.keys(this.data).length; },
+    key(index) { return Object.keys(this.data)[index] || null; },
     getItem(key) { return this.data[key] === undefined ? null : this.data[key]; },
     setItem(key, value) { this.data[key] = String(value); },
     removeItem(key) { delete this.data[key]; },
@@ -173,5 +175,45 @@ const recolored = styled.map((rule) => rule.category === 'color'
 assert.equal(T.structureSignature(styled), T.structureSignature(recolored));
 const noCustomNewline = styled.filter((rule) => rule.category !== 'newline' || rule.pattern === 'mq:ch');
 assert.notEqual(T.structureSignature(styled), T.structureSignature(noCustomNewline));
+
+// 10) A later global rule must surface stale same-semantic project rules that
+// would otherwise shadow it. Same-id overrides and explicit project deletions
+// remain intentional and are not flagged.
+const cstore = memoryStorage();
+const cglobal = T.loadGlobalProfile(cstore);
+const newGlobalRule = T.normalizeProfile({ projectKey: T.GLOBAL_PROFILE_KEY, rules: [
+  { id: 'global:br-later', category: 'newline', pattern: 'mq:rxt', display: '<br>', source: 'global' },
+] }, T.GLOBAL_PROFILE_KEY).rules[0];
+cglobal.rules.push(newGlobalRule);
+T.saveGlobalProfile(cstore, cglobal);
+T.saveProjectProfile(cstore, T.normalizeProfile({ projectKey: 'https://host|p1', rules: [
+  { id: 'project:br-old', category: 'newline', pattern: 'mq:rxt', display: '<br>', label: 'old' },
+  { id: 'project:other', category: 'newline', pattern: 'mq:other' },
+] }, 'https://host|p1'));
+T.saveProjectProfile(cstore, T.normalizeProfile({ projectKey: 'https://host|p2', rules: [
+  { id: 'global:br-later', category: 'newline', pattern: 'mq:rxt', display: '<br>' },
+] }, 'https://host|p2'));
+T.saveProjectProfile(cstore, T.normalizeProfile({ projectKey: 'https://host|p3', rules: [
+  { id: 'project:br-old', category: 'newline', pattern: 'mq:rxt', display: '<br>' },
+], deleted: ['global:br-later'] }, 'https://host|p3'));
+let conflicts = T.findGlobalRuleConflicts(cstore, newGlobalRule);
+assert.equal(conflicts.length, 1, 'only the unbound same-semantic project rule is a conflict');
+assert.equal(conflicts[0].profileKey, 'https://host|p1');
+let beforeCleanup = T.loadProjectProfile(cstore, 'https://host|p1');
+let hitBefore = T.classifyToken({ name: 'mq:rxt', display: '<br>' },
+  T.resolveProfile(beforeCleanup, cglobal));
+assert.equal(hitBefore.rule.source, 'project', 'old project rule still shadows global before cleanup');
+assert.equal(T.removeGlobalRuleConflicts(cstore, newGlobalRule), 1);
+assert.equal(T.findGlobalRuleConflicts(cstore, newGlobalRule).length, 0);
+let afterCleanup = T.loadProjectProfile(cstore, 'https://host|p1');
+assert.equal(afterCleanup.rules.length, 1, 'other project rule remains');
+assert.equal(afterCleanup.rules[0].id, 'project:other');
+assert.equal(T.classifyToken({ name: 'mq:rxt', display: '<br>' },
+  T.resolveProfile(afterCleanup, cglobal)).rule.source, 'global',
+  'global rule becomes effective after stale project rule cleanup');
+assert.equal(T.loadProjectProfile(cstore, 'https://host|p2').rules.length, 1,
+  'same-id project override is not removed');
+assert.equal(T.loadProjectProfile(cstore, 'https://host|p3').rules.length, 1,
+  'explicit project deletion blocks conflict discovery');
 
 console.log('TAG_PROFILE_TEST: PASS');

@@ -50,6 +50,8 @@
 
 | 功能 | 守卫 | 冒烟 |
 |---|---|---|
+| 实时 QA 语义：换行 Tag 进入同一视觉行模型；置信度分层与同根因合并；本地单段忽略随正文变化失效；数字年份/URL/列表显式例外与术语大小写 | `tests/test_tag_core.js`、`tests/test_lint.js`、`tests/test_qa_view.js`、`electron/tests/workspace-contract.js` | E304 |
+| Tag 规则表单按分类隐藏无效字段；全局规则与旧同语义项目规则冲突检测并一键统一 | `tests/test_tag_profile.js`、`electron/tests/workspace-contract.js` | E305 |
 | 状态分类/全文过滤 | `tests/test_status_filter.js`；`tests/test_filter_runtime.js`；`tests/test_new_editor_filter.js` | E104/E105 |
 | 全文过滤 | `tests/test_filter_runtime.js`；`tests/test_full_document_ops.py` | E104/E105 |
 | Hits/TM/TB | `tests/test_hits_core.js`；`tests/test_hits_view.js`；`tests/test_hits.js` | E192/E256 |

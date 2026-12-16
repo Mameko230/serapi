@@ -70,6 +70,22 @@ assert.strictEqual(
 assert.strictEqual(source.attrs.type, 'inline-self-closed', 'canonicalization does not mutate');
 
 
+const qaNewlineTokens = T.canonicalizeForQa([
+  { t: 'text', v: 'a' },
+  { t: 'tag', name: 'mq:rxt', display: '<br>', attrs: { tagType: 'inline-self-closed' } },
+  { t: 'text', v: 'b' },
+], (token) => String(token.name || '') === 'mq:rxt'
+  && String((token.display && token.display.text) || token.display || '') === '<br>');
+assert.strictEqual(qaNewlineTokens[1].t, 'newline',
+  'project-defined newline Tag becomes the neutral newline token for QA');
+assert.strictEqual(qaNewlineTokens[0].t, 'text');
+assert.strictEqual(qaNewlineTokens[2].t, 'text');
+const qaOtherTokens = T.canonicalizeForQa([
+  { t: 'tag', name: 'mq:rxt', display: '<a href="x">' },
+], (token) => String(token.name || '') === 'mq:rxt'
+  && String((token.display && token.display.text) || token.display || '') === '<br>');
+assert.strictEqual(qaOtherTokens[0].t, 'tag',
+  'same Tag family with another display stays a normal Tag for QA');
 assert.strictEqual(T.displayValue({ t: 'tag', name: 'mq:rxt', display: '${a}' }), '${a}',
   'canonical target run display is readable without a token wrapper');
 console.log('TAG_CORE_TEST: PASS');

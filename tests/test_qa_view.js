@@ -26,4 +26,8 @@ assert.ok(html.includes('qa-line">3'));
 assert.ok(html.includes('bad &lt;tag&gt;'));
 assert.ok(html.includes('data-quote-find="0"'));
 assert.ok(!Q.itemHtml({ severity: 'warn', line: 0, rule: 'x', msg: 'm' }, 0).includes('qa-quote-find'));
+assert.ok(Q.itemHtml({ severity: 'error', line: 0, rule: 'digits', msg: 'm' }, 4, true)
+  .includes('data-qa-ignore="4"'), 'QA issue can offer the local ignore-this-rule action');
+assert.ok(!Q.itemHtml({ severity: 'error', line: 0, rule: 'digits', msg: 'm' }, 4).includes('data-qa-ignore'),
+  'quote-only items do not show the lint-rule ignore action');
 console.log('QA_VIEW_TEST: PASS');

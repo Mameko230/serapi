@@ -156,6 +156,16 @@
     ));
   }
 
+  // QA consumes one token stream across source and target. Project rules may
+  // classify native Tags (including mq:ch and custom <br>) as visual newlines;
+  // replace those semantic newlines with the same neutral token emitted by the
+  // editor DOM before lint counts Tags or visual lines.
+  function canonicalizeForQa(tokens, projectRule) {
+    return canonicalize(tokens).map((token) => (
+      isNewline(token, projectRule) ? { t: "newline" } : token
+    ));
+  }
+
   function nativeKey(symbol) {
     const item = symbol && typeof symbol === "object" ? symbol : {};
     const rawDisplay = item.display && typeof item.display === "object" ? item.display.text : item.display;
@@ -460,6 +470,7 @@
     suggestRuleLabel,
     canonicalToken,
     canonicalize,
+    canonicalizeForQa,
     sourceAttributes,
     sourceType,
     nativeKey,

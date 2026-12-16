@@ -1,6 +1,9 @@
 /* 实时 QA 纯规则引擎：输入 token 流，输出段内警告；不依赖 DOM、不写页面。 */
-export const RULE_LABELS = {
+  export const RULE_LABELS = {
     digits: '数字', tags: 'Tag', width: '全半角', terms: '术语', lineLength: '行长',
+  };
+  export const RULE_CONFIDENCE = {
+    digits: 'high', tags: 'high', terms: 'medium', width: 'low', lineLength: 'medium',
   };
 
   function plain(tokens, keepNewline) {
@@ -39,6 +42,24 @@ export const RULE_LABELS = {
   function digitRuns(s) {
     var m = normalizeDigits(s).match(/\d+/g) || [];
     return m;
+  }
+
+  function digitOptionText(tokens, opt) {
+    var text = plain(tokens, true);
+    if (opt && opt.ignoreUrls) {
+      text = text.replace(/https?:\/\/[^\s<>"']+|www\.[^\s<>"']+/gi, ' ');
+    }
+    if (opt && opt.ignoreListNumbers) {
+      text = text.replace(/^([ \t]*)(\d+)([.)、])/gm, function (m, lead, digits, end) {
+        return lead + ' '.repeat(digits.length) + end;
+      });
+    }
+    return text;
+  }
+
+  function isYearNumber(value) {
+    var n = Number(value);
+    return /^\d{4}$/.test(String(value)) && n >= 1900 && n <= 2099;
   }
 
   function scalarValue(value) {
@@ -223,7 +244,8 @@ export function analyze(input) {
     function enabled(name) { return rules[name] !== false; }
     function add(rule, line, message, extra) {
       var w = { rule: rule, label: RULE_LABELS[rule] || rule, line: Math.max(0, line || 0),
-                message: message };
+                message: message, reason: message,
+                confidence: RULE_CONFIDENCE[rule] || 'medium' };
       if (extra) for (var k in extra) if (extra[k] !== undefined) w[k] = extra[k];
       warnings.push(w);
     }
@@ -240,8 +262,12 @@ export function analyze(input) {
     if (enabled('digits')) {
       var dOpt = opts.digits || {};
       var minLen = Math.max(1, parseInt(dOpt.minLength || 1, 10) || 1);
-      var srcNums = digitRuns(srcPlain).filter(function (x) { return x.length >= minLen; });
-      var tgtNums = digitRuns(tgtPlain).filter(function (x) { return x.length >= minLen; });
+      var srcNums = digitRuns(digitOptionText(src, dOpt)).filter(function (x) {
+        return x.length >= minLen && !(dOpt.ignoreYears && isYearNumber(x));
+      });
+      var tgtNums = digitRuns(digitOptionText(tgt, dOpt)).filter(function (x) {
+        return x.length >= minLen && !(dOpt.ignoreYears && isYearNumber(x));
+      });
       var srcCount = {}, tgtCount = {};
       srcNums.forEach(function (x) { srcCount[x] = (srcCount[x] || 0) + 1; });
       tgtNums.forEach(function (x) { tgtCount[x] = (tgtCount[x] || 0) + 1; });
@@ -250,7 +276,7 @@ export function analyze(input) {
         if (need > 0) {
           var srcLine = firstLine(srcLines, num);
           add('digits', srcLine, '原文数字 “' + num + '” 在译文中缺少 ' + need + ' 处',
-              { number: num, match: num, side: 'source', lineText: srcLines[srcLine] });
+              { number: num, match: num, side: 'source', lineText: srcLines[srcLine], group: 'digits-missing' });
         }
       });
       Object.keys(tgtCount).forEach(function (num) {
@@ -258,7 +284,7 @@ export function analyze(input) {
         if (extra > 0) {
           var tgtLine = firstLine(tgtLines, num);
           add('digits', tgtLine, '译文多出数字 “' + num + '” ' + extra + ' 处',
-              { number: num, match: num, side: 'target', lineText: tgtLines[tgtLine] });
+              { number: num, match: num, side: 'target', lineText: tgtLines[tgtLine], group: 'digits-extra' });
         }
       });
     }
@@ -283,7 +309,7 @@ export function analyze(input) {
                 : '缺少 tag ' + tagHuman(info, t) + '（' + (a - b) + ' 个）',
               { tag: t.name || '', tagId: t.id, tagNo: info.no, tagValue: info.value,
                 tagLabel: tagHuman(info, t), tagMissing: true, tagCount: a - b,
-                tagNewline: isNewline, side: 'source' });
+                tagNewline: isNewline, side: 'source', group: isNewline ? 'tags-newline' : 'tags-missing' });
         }
       });
       tc.order.forEach(function (k) {
@@ -304,7 +330,7 @@ export function analyze(input) {
                   + tagHuman(info2, t2) + '（' + (b - a) + ' 个）',
               { tag: t2.name || '', tagId: t2.id, tagNo: info2.no, tagValue: info2.value,
                 tagLabel: tagHuman(info2, t2), tagMissing: false, tagCount: b - a,
-                tagNewline: isNewline2, side: 'target' });
+                tagNewline: isNewline2, side: 'target', group: isNewline2 ? 'tags-newline' : 'tags-extra' });
         }
       });
     }
@@ -316,14 +342,14 @@ export function analyze(input) {
         for (var li = 0; li < tgtLines.length; li++) {
           var line = tgtLines[li];
           if (/[0-9]/.test(line) && /[０-９]/.test(line)) {
-            add('width', li, '译文同一行混用全角/半角数字', { lineText: line.slice(0, 60) });
+            add('width', li, '译文同一行混用全角/半角数字', { lineText: line.slice(0, 60), group: 'width-digits' });
           }
         }
       }
       if (wOpt.checkPunctuation) {
         for (var pi = 0; pi < tgtLines.length; pi++) {
           if (/[\u3040-\u30ff\u4e00-\u9fff][,!.?]/.test(tgtLines[pi])) {
-            add('width', pi, '日中文本后使用了半角标点', { lineText: tgtLines[pi].slice(0, 60) });
+            add('width', pi, '日中文本后使用了半角标点', { lineText: tgtLines[pi].slice(0, 60), group: 'width-punctuation' });
           }
         }
       }
@@ -332,10 +358,12 @@ export function analyze(input) {
     /* 4. TB 术语违例：只检查带目标术语的 TB 命中；原文包含、译文不包含才报。 */
     if (enabled('terms')) {
       var termInputs = input.terms || [];
+      var caseSensitiveTerms = !!((opts.terms || {}).caseSensitive);
       function normalizeTerm(value) {
         var text = String(value == null ? '' : value);
         try { text = text.normalize('NFKC'); } catch (e) {}
-        return text.toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+        if (!caseSensitiveTerms) text = text.toLocaleLowerCase();
+        return text.replace(/\s+/g, ' ').trim();
       }
       function hasCjk(value) { return /[\u3040-\u30ff\u3400-\u9fff]/.test(value); }
       function latinTerm(value) { return /[a-z]/i.test(value) && !hasCjk(value); }
@@ -443,7 +471,7 @@ export function analyze(input) {
         var termLine = firstLine(srcLines, picked.group.source);
         add('terms', termLine, '术语未采用：' + picked.group.source + ' → ' + targetLabels,
             { sourceTerm: picked.group.source, targetTerm: targetLabels,
-              match: picked.group.source, side: 'source', lineText: srcLines[termLine] });
+              match: picked.group.source, side: 'source', lineText: srcLines[termLine], group: 'terms-unused' });
       }
     }
 
@@ -464,16 +492,16 @@ export function analyze(input) {
       for (var lj = 0; lj < tgtLines.length; lj++) {
         var wLen = weighted ? weightedLength(tgtLines[lj]) : tgtLines[lj].length;
         if (lineLimit > 0 && wLen > lineLimit) {
-          add('lineLength', lj, '第 ' + (lj + 1) + ' 行超长：' + fmt(wLen) + ' / ' + fmt(lineLimit), { length: wLen, sourceLength: null });
+          add('lineLength', lj, '第 ' + (lj + 1) + ' 行超长：' + fmt(wLen) + ' / ' + fmt(lineLimit), { length: wLen, sourceLength: null, group: 'line-length' });
         }
         // 逐行对比：多出来的译文行没有对应原文，也单独标记。
         if (compareSourceLines && (lj >= srcWeights.length || wLen > srcWeights[lj])) {
           add('lineLength', lj, '第 ' + (lj + 1) + ' 行比原文长：' + fmt(wLen) + ' / ' + fmt(lj < srcWeights.length ? srcWeights[lj] : 0),
-              { length: wLen, sourceLength: lj < srcWeights.length ? srcWeights[lj] : 0, compare: 'source-line' });
+              { length: wLen, sourceLength: lj < srcWeights.length ? srcWeights[lj] : 0, compare: 'source-line', group: 'line-source-line' });
         }
         if (compareSourceMaxLine && srcMax > 0 && wLen > srcMax) {
           add('lineLength', lj, '第 ' + (lj + 1) + ' 行超过原文最长行：' + fmt(wLen) + ' / ' + fmt(srcMax),
-              { length: wLen, sourceLength: srcMax, compare: 'source-max' });
+              { length: wLen, sourceLength: srcMax, compare: 'source-max', group: 'line-source-max' });
         }
       }
       if (rowLimit > 0) {
@@ -483,11 +511,11 @@ export function analyze(input) {
         }
         if (totalLen > rowLimit) {
           add('lineLength', 0, '整段字数超限：' + fmt(totalLen) + ' / ' + fmt(rowLimit),
-              { length: totalLen });
+              { length: totalLen, group: 'row-length' });
         }
       }
       if (maxLines > 0 && tgtLines.length > maxLines) {
-        add('lineLength', 0, '行数超限：' + tgtLines.length + ' / ' + maxLines, { lines: tgtLines.length });
+          add('lineLength', 0, '行数超限：' + tgtLines.length + ' / ' + maxLines, { lines: tgtLines.length, group: 'row-lines' });
       }
     }
 

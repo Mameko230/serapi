@@ -267,10 +267,29 @@ async function saveTagProfileRule() {
     ? window.SerapiTagProfile.saveGlobalProfile(localStorage, profile)
     : window.SerapiTagProfile.saveProjectProfile(localStorage, profile);
   if (!ok) { setTagProfileStatus("保存失败"); return; }
+  let savedStatus = layer === "global" ? "全局规则已保存" : "项目规则已保存";
+  if (layer === "global") {
+    let conflicts = window.SerapiTagProfile.findGlobalRuleConflicts(localStorage, rule) || [];
+    if (conflicts.length) {
+      const label = rule.label || rule.pattern;
+      const unify = await appConfirm({
+        title: "统一到全局 Tag 规则？",
+        body: `发现 ${conflicts.length} 条旧的项目级规则与「${label}」同语义，它们排在全局规则之前，会让新全局规则不生效。是否统一到全局并移除这些旧项目规则？`,
+        okText: "统一到全局",
+      });
+      if (unify) {
+        const removed = window.SerapiTagProfile.removeGlobalRuleConflicts(localStorage, rule);
+        conflicts = window.SerapiTagProfile.findGlobalRuleConflicts(localStorage, rule) || [];
+        savedStatus = removed ? `全局规则已保存，已统一 ${removed} 条旧项目规则` : "全局规则已保存；统一失败，旧项目规则仍优先";
+      } else {
+        savedStatus = `全局规则已保存；${conflicts.length} 条旧项目规则仍优先`;
+      }
+    }
+  }
   await refreshTagProfile(true);
   renderTagProfileList();
   document.querySelector("#tagProfileEditor").hidden = true;
-  setTagProfileStatus(layer === "global" ? "全局规则已保存" : "项目规则已保存");
+  setTagProfileStatus(savedStatus);
 }
 
 function readProjectQaForm() {
