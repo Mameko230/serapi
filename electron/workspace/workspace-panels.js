@@ -432,11 +432,6 @@ function targetVisualLineRect(target, lastLine) {
   return controller ? controller.visualRect(target, lastLine) : null;
 }
 
-function caretOffsetAtViewportPoint(target, x, y) {
-  const controller = getTargetCaretController();
-  return controller ? controller.offsetAtPoint(target, x, y) : null;
-}
-
 function focusTargetLineAtX(lineIndex, x, atLastLine) {
   const controller = getTargetCaretController();
   return controller ? controller.focusLineAtX(lineIndex, x, atLastLine) : false;
@@ -559,6 +554,9 @@ document.addEventListener("keydown", (event) => {
     const lines = targetEditorLines();
     const lineNo = lineEl ? Number(lineEl.dataset.line) || 0 : 0;
     const visual = caretVisualLineInfo(target);
+    // A wrapped editor line has several visual lines. Let Chromium move inside
+    // the wrapped row; cross-row moves are placed explicitly below because
+    // native navigation skips a row whose only content is a non-editable pill.
     if (visual) {
       if (delta > 0 && visual.line < visual.total - 1) return;
       if (delta < 0 && visual.line > 0) return;
@@ -636,7 +634,6 @@ document.addEventListener("keydown", (event) => {
       caretVisualLineInfo,
       caretViewportX,
       targetVisualLineRect,
-      caretOffsetAtViewportPoint,
       focusTargetLineAtX,
       moveTargetCaret,
       mergeTargetLineIntoPrevious,

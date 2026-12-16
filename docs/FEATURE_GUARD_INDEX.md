@@ -98,3 +98,4 @@
 | 草稿 = 崩溃日志，只显式恢复：detail 到达绝不自动恢复；可恢复差异挂 `_draftPending` 弹三态对话框（恢复/丢弃/稍后），逐行比对差异高亮；`planDraftRestore` 冲突返回完整载荷；恢复应用带 E280 编辑保护门标记 | `tests/test_draft_restore_guards.py`（标记断言迁至 applyDraftPayload）、`tests/test_row_switch_orchestrator.js`（markDraftPending dep 桩）；E298 dev CDP 端到端 PASS | E298 |
 | 渲染前 DOM→model 收编的监护域：只有同段 DOM（`#editorKey` 等于当前段 key）且 model 自上次渲染未变时才收编；程序化编辑（Enter/合并/撤销/清空/复制原文/采用相似句/多行插入）与远端/detail 更新以 model 为权威，避免跨段串文与旧 DOM 回滚新行 | `tests/test_editor_render_guard.js`（旧代码 FAIL / 修复后 PASS）；E299 dev CDP 修复前 FAIL / 修复后 PASS | E299 |
 | Tag pill 长文本只限显示正文：非闭合 Tag 长显 32 / 短显 8 Unicode 字符加 `…`，title/data-label 保留完整标签；闭合 Tag 完整身份与 hidden 规则缩写不改；token/复制/写回不变 | `tests/test_tag_label_limit.js`；E300 待真机/构建目检 | E300 |
+| 目标编辑器折行内上下键保持原生 caret；跨目标行/段边界显式用 DOM hit-test + pill 边界落点（Chromium 原生会跳过只含非编辑 pill 的行）；程序化纯 Tag 行 atStart 落点修正，不再用含 pill 文本的 Range offset | `tests/test_target_caret.js`、`tests/test_e301_arrow_caret.py`；E301 待真机 | E301 |

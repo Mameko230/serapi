@@ -35,10 +35,8 @@ const collected = api.nodes({ contains: () => true });
 assert.strictEqual(collected.length, 2);
 assert.strictEqual(api.offset({ contains: () => true }), 2);
 
-// Visual-line geometry: rects on the same line-height bucket count once; the
-// caret offset at a viewport point is measured by a range probe.
+// Visual-line geometry: rects on the same line-height bucket count once.
 const textNode = { nodeType: 3, nodeValue: 'abc', parentElement: { closest: () => null } };
-const pointRange = { startContainer: textNode, startOffset: 1 };
 const caretRange = {
   startContainer: textNode, startOffset: 1, collapsed: false,
   collapse() { this.collapsed = true; },
@@ -51,13 +49,7 @@ const contentRange = {
   selectNodeContents() {},
   getClientRects: () => [{ top: 0, width: 100, height: 20 }, { top: 10, width: 20, height: 20 }],
 };
-let probeText = '';
-let rangeMode = 'content';
-const probeRange = { selectNodeContents() {}, setEnd() {}, toString: () => probeText };
-const geometryDoc = {
-  createRange: () => (rangeMode === 'content' ? contentRange : probeRange),
-  caretRangeFromPoint: () => pointRange,
-};
+const geometryDoc = { createRange: () => contentRange };
 const geometryTarget = {
   getBoundingClientRect: () => ({ top: 0, left: 0, right: 100, bottom: 20 }),
   clientHeight: 20,
@@ -74,15 +66,13 @@ const geometryApi = context.window.SerapiTargetCaret.create({
 });
 assert.deepStrictEqual(JSON.parse(JSON.stringify(geometryApi.visualLine(geometryTarget))), { line: 0, total: 1 });
 assert.deepStrictEqual(JSON.parse(JSON.stringify(geometryApi.visualRect(geometryTarget, false))), { top: 0, height: 20 });
-probeText = 'a';
-rangeMode = 'probe';
-assert.strictEqual(geometryApi.offsetAtPoint(geometryTarget, 10, 10), 1);
 
 // E281: place() must reveal the line even without a .code-row ancestor —
 // target lines live in the .b-target-editor overlay, so the old
 // closest('.code-row') was always null and the reveal never ran.
 {
   let revealedWith = null;
+  const collapses = [];
   const lineEl = {
     closest(sel) { return sel === '.b-target-line' ? lineEl : null; },
     focus() {},
@@ -91,7 +81,7 @@ assert.strictEqual(geometryApi.offsetAtPoint(geometryTarget, 10, 10), 1);
   const walkDoc = {
     createTreeWalker: () => ({ nextNode: () => false, currentNode: null }),
     createRange: () => ({
-      selectNodeContents() {}, setStart() {}, collapse() {},
+      selectNodeContents() {}, setStart() {}, collapse(value) { collapses.push(value); },
       cloneRange() { return this; },
     }),
   };
@@ -108,6 +98,57 @@ assert.strictEqual(geometryApi.offsetAtPoint(geometryTarget, 10, 10), 1);
   placeApi.place(lineEl, 0);
   assert.strictEqual(revealedWith, lineEl,
     'place() reveals the .b-target-line fallback when no .code-row exists');
+  assert.deepStrictEqual(collapses, [true],
+    'a pill-only line with offset 0 collapses at line start');
+  placeApi.place(lineEl, 5);
+  assert.deepStrictEqual(collapses, [true, false],
+    'a pill-only line with a positive offset collapses at line end');
+}
+
+// E301: x/y navigation uses DOM hit-testing. A hit inside a pill label is
+// normalized to the pill boundary selected by viewport x.
+{
+  let selected = null;
+  const pill = {
+    nodeType: 1,
+    getBoundingClientRect: () => ({ left: 100, right: 140, top: 0, bottom: 20, width: 40, height: 20 }),
+    closest: (selector) => (selector === '.tag-pill' ? pill : null),
+  };
+  const pillText = { nodeType: 3, parentElement: pill };
+  const target = {
+    contains: (node) => node === target || node === pill || node === pillText,
+    focus() {},
+    closest: (selector) => (selector === '.b-target-line' ? target : null),
+  };
+  const makeRange = () => ({
+    startContainer: null, startOffset: 0, boundary: null,
+    setStart(node, offset) { this.startContainer = node; this.startOffset = offset; },
+    setStartBefore() { this.startContainer = target; this.startOffset = 0; this.boundary = 'before'; },
+    setStartAfter() { this.startContainer = target; this.startOffset = 1; this.boundary = 'after'; },
+    selectNodeContents() {},
+    collapse(flag) { this.collapsed = true; this.collapsedToStart = flag; },
+    cloneRange() { return Object.assign(makeRange(), this); },
+  });
+  const hit = { startContainer: pillText, startOffset: 0 };
+  const pointDoc = { caretRangeFromPoint: () => hit, createRange: makeRange };
+  context.window.getSelection = () => ({
+    rangeCount: 0,
+    removeAllRanges() {},
+    addRange(range) { selected = range; },
+  });
+  context.markTargetLine = () => {};
+  context.requestAnimationFrame = (fn) => fn();
+  const pointApi = context.window.SerapiTargetCaret.create({
+    document: pointDoc,
+    window: context.window,
+    targetElementOf: () => null,
+    revealCodeRow: () => {},
+    focusTargetLine: () => {},
+  });
+  assert.strictEqual(pointApi.placeAtPoint(target, 105, 10), true);
+  assert.strictEqual(selected.boundary, 'before', 'left half of a pill lands before it');
+  assert.strictEqual(pointApi.placeAtPoint(target, 135, 10), true);
+  assert.strictEqual(selected.boundary, 'after', 'right half of a pill lands after it');
 }
 
 console.log('TARGET_CARET_TEST: PASS');
@@ -118,4 +159,3 @@ const declAt = panelsSource.indexOf('let targetCaretController = null;');
 const lazyAt = panelsSource.indexOf('function getTargetCaretController()');
 assert.ok(declAt >= 0 && lazyAt > declAt,
   'workspace-panels.js declares targetCaretController before lazy creation');
-
