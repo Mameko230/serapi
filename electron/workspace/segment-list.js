@@ -106,7 +106,7 @@ async function applySegmentWindow(startNo, motionAnchorNo) {
     rows: reply.value.rows,
     project: { name: "memoQ", file: "", languages: "", progress: null },
   });
-  if (!normalized || !normalized.ok || !normalized.result || !normalized.result.ok) return false;
+  if (!normalized || !normalized.ok || !normalized.result) return false;
   const anchorNo = Number(motionAnchorNo) || Number(reply.value.rows[0].rowNo) || 1;
   setDocumentRowTotal(Math.max(Number(getDocumentRowTotal()) || 0, Number(reply.value.total) || 0));
   const localEditStates = localEditState.capture(getSegments(), saveDraft, textProjection);
@@ -158,7 +158,7 @@ async function loadMoreSegments(direction = "down") {
       rows: reply.value.rows,
       project: { name: "memoQ", file: "", languages: "", progress: null },
     });
-    if (!normalized || !normalized.ok || !normalized.result || !normalized.result.ok) return false;
+    if (!normalized || !normalized.ok || !normalized.result) return false;
     setDocumentRowTotal(Math.max(Number(getDocumentRowTotal()) || 0, Number(reply.value.total) || 0));
     const localEditStates = localEditState.capture(getSegments(), saveDraft, textProjection);
     applySnapshot(normalized.result);

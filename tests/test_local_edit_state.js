@@ -123,7 +123,7 @@ function makeWindowSwapHarness() {
     sidecar: {
       call: async (name) => {
         assert.strictEqual(name, 'workspace.normalize');
-        return { ok: true, result: { ok: true, segments: fresh.map((seg) => Object.assign({}, seg)) } };
+        return { ok: true, result: { segments: fresh.map((seg) => Object.assign({}, seg)) } };
       },
     },
   };
