@@ -95,3 +95,4 @@
 | 确认未收敛提示草稿联动（not-confirmed 且该段存在本地草稿时明示恢复路径） | `tests/test_draft_restore_guards.py`（源码守卫） | E280 |
 | 编辑器确定性滚动：reveal 兜底到覆盖层行元素（focusTargetLine/placeCaretInTarget/F9）；renderEditor 同段重渲染保留 scrollTop；输入路径 stabilizeCaretViewport（可见恢复 scrollTop、出视口最小 reveal）；程序聚焦 preventScroll；`.code-scroll` 禁用原生 scroll anchoring | `tests/test_e281_caret_scroll.py`（源码守卫）+ `tests/test_editor_input.js`、`tests/test_target_caret.js` | E281 |
 | 模块接线契约：app.js 每个 `Serapi*.create({...})` 调用点不得重复键；模块 create 体内消费的非可选 deps 必须显式传入（拦截 #168 的 `$, $, esc` 同类笔误） | `electron/tests/module-wiring-contract.js` | E296 |
+| 草稿 = 崩溃日志，只显式恢复：detail 到达绝不自动恢复；可恢复差异挂 `_draftPending` 弹三态对话框（恢复/丢弃/稍后），逐行比对差异高亮；`planDraftRestore` 冲突返回完整载荷；恢复应用带 E280 编辑保护门标记 | `tests/test_draft_restore_guards.py`（标记断言迁至 applyDraftPayload）、`tests/test_row_switch_orchestrator.js`（markDraftPending dep 桩）；E298 dev CDP 端到端 PASS | E298 |

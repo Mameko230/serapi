@@ -741,6 +741,7 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 根因：`loadHitsForSegment` 前台路径无条件 `invalidateHits([no,key])`（条件含 `!background`），把 prefetcher 刚暖进 bridge 60s raw 缓存的邻居行删掉，每次选择都退化为对 memoQ 服务器的冷 `/rows/<id>/hits` 查询（数秒）。
 修复：invalidate 只随 force/invalidate（远端内容变化全量失效、术语变更强制重取保留）；新鲜度由工作区缓存 150ms stale-while-revalidate 与 auto-refresh 兜底。守卫：`tests/test_hits_invalidate_policy.py`。
 待真机：快速切段 TM/TB 应在 raw 缓存命中时亚秒返回；他人编辑 TB/术语后 60 秒内选择的命中新鲜度观察。
+补充验证（2026-12-16，dev CDP 合成 mock 计数探针）：连续 3 次普通选择（含缓存命中路径 + 150ms 重验定时器窗口）`invalidateHits` 调用 0 次、`tmHitsReq` 3 次——守卫如实生效；残留慢读为冷行对 memoQ 服务器的真实查询耗时（4s 超时预算 + 最长 6s 轮询），非失效抖动。
 
 ## E296 当前行高亮/视口稳定根因修复（2026-12-16，dev CDP 复测通过，待真机）
 
@@ -757,3 +758,10 @@ CDP 实测（合成引擎，全合成数据）：修复前点击行 12 后 curre
 修复（不变式：**销毁 DOM 前，当前段 model 必须是 DOM 的完整投影**）：renderEditor 开头加守卫——仅当编辑器持有焦点/选区监护（用户正在此段编辑）时先 `editorInput.reconcile` 收编 DOM→model；采用相似句/拒绝/复制原文等有意替换走按钮点击，焦点不在编辑器，天然跳过。IME 合成期间 DOM 含未提交 preedit，推迟渲染置 `_deferredRender`，compositionend 重放（与 E284 `_deferredRemote` 同族）。`handle` 移除早退（model 从整幅 DOM 重建与 el 无关；el 只用于视口稳定/高亮根，均容忍空值）。
 CDP 实测（合成 mock）：行 5 注入游离 DOM 文本（model 不知情）→ 强制 renderEditor。修复前 DOM 与 model 双双丢失（FAIL）；修复后守卫收编，DOM/model 均保留（PASS）。E296 探针合并后代码复跑无回归。
 待真机：真实文档长段内连续输入 + Enter 建行 + F9 插 tag 组合操作后逐行核对无丢字；IME 转换中按 F9/收到远端推送后 preedit 保留观察。
+
+## E298 草稿三态恢复对话框（2026-12-16，dev CDP 端到端 PASS，待真机）
+
+背景：用户决定（grilling Q1–Q4 全答）草稿机制改为「崩溃日志」语义：Ctrl+S 真实写回不变；切段只存本地草稿绝不写回；**不再自动恢复**——进入有草稿的段时弹三态对话框（恢复草稿 / 丢弃草稿 / 稍后决定），逐行比对服务器当前与本地草稿（差异行高亮），由用户显式决定。彻底解决 E280 族「自动恢复顶掉编辑版本」的吞字根因。
+实现：新模块 `draft-restore.js`（DOM 注入式 overlay，复用 confirm 样式族 + 专用双栏 diff 样式）；`segment-detail` detail 到达路径 `restoreDraft` 自动恢复改为 `markDraftPending`（挂标记 + 弹窗）；`planDraftRestore` 冲突判定返回完整载荷（决策语义不变）；恢复应用收归 `applyDraftPayload`（含 E280 编辑保护门标记 + statusAuthority 清除）；Escape 走 overlay-bindings。
+CDP 端到端（合成 mock）：段1 打字 → 切走存草稿 → 重载工作区页（模拟重启）→ 再选段1 → 对话框弹出（标题/双栏/差异高亮齐全）→ 点恢复 → model+DOM 含草稿文本、_dirty/_userEdited 置位、标记清除。PASS。
+待真机：真实文档崩溃恢复全流程（杀进程→重启→进段→比对→恢复/丢弃两个分支）；冲突场景（服务器版本已变）对话框双栏正确显示；「稍后决定」后再次进入该段会重问。

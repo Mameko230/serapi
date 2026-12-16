@@ -134,6 +134,9 @@ document.querySelector("#concordanceClose")?.addEventListener("click", closeConc
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && deps.confirmDialog.hasPending()) { e.preventDefault(); deps.finishConfirm(false); return; }
+    if (e.key === "Escape" && deps.draftRestoreDialog && deps.draftRestoreDialog.hasPending()) {
+      e.preventDefault(); deps.draftRestoreDialog.finish("cancel"); return;
+    }
     if (e.key === "Escape") {
       deps.closeConcordance();
       const help = document.querySelector("#helpOverlay");

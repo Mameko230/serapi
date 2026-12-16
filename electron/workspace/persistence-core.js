@@ -56,7 +56,9 @@
     }
     const joined = lines.join(" ");
     if (joined === String(seg.tgt || "")) return { action: "noop" };
-    if (String(seg.tgt || "") !== String(data.baseTgt || "")) return { action: "conflict" };
+    // E298：冲突判定同样返回完整载荷——草稿恢复对话框需要展示两侧全文，
+    // 且用户在逐行比对后显式选择恢复时必须拿得到内容。决策语义不变。
+    if (String(seg.tgt || "") !== String(data.baseTgt || "")) return { action: "conflict", lines: lines.slice(), joined, tokens };
     return { action: "restore", lines: lines.slice(), joined, tokens };
   }
 

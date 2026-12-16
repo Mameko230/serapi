@@ -15,12 +15,21 @@
 | 已合入 | fix | 草稿误报根因修复（detail 干净文本基线）+ TM/TB 快速切段冷查询优化 | #182 | agent | E294/E295 待真机 |
 | 已合入 | chore | 守卫账本同步：失效断言校正、行数预算统一、owner 账本补登 | #181 | agent | 离线守卫全过；无运行时语义变化，无真机项 |
 | 待合入 | fix | 当前行高亮不跟随 + 多行段删字跳视口根因（接线漏传 `$$`）+ 同族接线修复 + 模块接线守卫 | #183 | agent | E296 dev CDP 复测通过，待真机 |
-| 待合入 | fix | 段内吞字结构性修复：渲染前收编不变式（DOM→model reconcile 守卫 + input 永不早退） | — | agent | E297 dev CDP 修复前 FAIL / 修复后 PASS |
+| 待合入 | fix | 段内吞字结构性修复：渲染前收编不变式（DOM→model reconcile 守卫 + input 永不早退） | #184 | agent | E297 dev CDP 修复前 FAIL / 修复后 PASS |
+| 待合入 | feature | 草稿改崩溃日志语义：取消自动恢复，三态恢复对话框（恢复/丢弃/稍后 + 逐行比对） | — | agent | E298 dev CDP 端到端 PASS，待真机 |
 | — | — | （2.3.6 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.3.6.md，含 #167–#179 / app.js 模块化拆分 + E293） | — | — | — |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### 待合入：草稿改崩溃日志语义——三态恢复对话框（B 类，用户 grilling Q1–Q4 批准后实施）
+
+- 决策背景：用户实测 2.3.6 吞字后怀疑草稿机制顶掉编辑版本。grilling 结论（Q1 同段无切段吞字 / Q2 任何情况不允许 / Q3 会话内切走切回须 100% 保留 / Q4 接受「写回不自动恢复+弹窗确认+新旧比对」）：草稿 = 崩溃日志。Ctrl+S 真实写回不变；切段只存本地草稿绝不写回；**取消 detail 到达时的自动恢复**（E280 族吞字根因），进入有草稿的段弹三态对话框：恢复草稿 / 丢弃草稿 / 稍后决定（下次进入重问），双栏逐行比对、差异行高亮；冲突场景（服务器版本已变）同样在对话框内由用户裁决。
+- 实现：新模块 `draft-restore.js`（注入式 overlay，复用 confirm 样式族）；`segment-detail` 自动恢复改 `markDraftPending`；`planDraftRestore` 冲突返回完整载荷（决策语义不变，测试只断言 action 字符串仍全过）；应用载荷收归 `applyDraftPayload`（E280 编辑保护门标记 + `statusAuthority.clear`）；Escape 接线 overlay-bindings。
+- 验证：dev CDP 端到端（合成 mock）——打字→切走存草稿→重载工作区页模拟重启→再进段→对话框弹出→恢复生效（model/DOM/保护门标记全对）。PASS。
+- 守卫：`tests/test_draft_restore_guards.py`（标记断言迁至 applyDraftPayload）、`tests/test_row_switch_orchestrator.js`（dep 桩改名）；module-graph / index.html 登记新模块。
+- 账本：BUGS.md / FEATURE_GUARD_INDEX.md / SMOKE.md / UNRELEASED.md。
 
 ### 待合入：段内吞字结构性修复——渲染前收编不变式（B 类，P0-03 不丢译文）
 

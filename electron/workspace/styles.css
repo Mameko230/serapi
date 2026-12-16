@@ -1701,6 +1701,23 @@ body.dark .workspace-backdrop::after { background: rgba(15, 18, 18, var(--window
 body.dark .confirm { background: rgba(18, 21, 21, .74); }
 body.dark .confirm-card { background: #202425; border-color: rgba(255,255,255,.12); }
 
+/* module: draft-restore (owner: workspace-persistence) — 草稿恢复三态对话框（E298） */
+.draft-restore-card { max-width: 720px; width: min(720px, calc(100vw - 48px)); }
+.draft-restore-hint { color: var(--muted); font-size: 12px; line-height: 1.6; margin-bottom: 10px; }
+.draft-restore-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.draft-restore-col-title { font: 600 11px/1 var(--font-ui); color: var(--muted); margin-bottom: 4px; }
+.draft-restore-col pre {
+  margin: 0; max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+  font: 12px/1.7 var(--font-mono); color: var(--ink);
+  border: 1px solid rgba(127,127,127,.25); border-radius: 8px; padding: 8px 10px;
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
+}
+.draft-restore-col-local pre { border-color: color-mix(in srgb, var(--jade) 45%, transparent); }
+.draft-restore-line { display: block; min-height: 1.2em; }
+.draft-restore-line.diff { background: color-mix(in srgb, #b4463e 12%, transparent); }
+.draft-restore-line.diff.local { background: color-mix(in srgb, var(--jade) 14%, transparent); }
+.draft-restore-no { display: inline-block; min-width: 2em; color: var(--muted); user-select: none; }
+
 /* module: tag/terms (owner: workspace-tag) — TB terms highlighted in source and target */
 ::highlight(serapi-term-src) {
   background-color: transparent;
