@@ -21,7 +21,7 @@
 | 已合入 | fix | E297 渲染前收编守卫回归：跨段串文修复 + Enter/程序化编辑回滚修复 | #190 | agent | E299 dev CDP 修复前 FAIL / 修复后 PASS，待真机 |
 | 已合入 | fix | Tag pill 长文本显示限长：长显 32 / 短显 8（闭合 Tag 完整身份、title 全文） | #191 | agent | E300 离线守卫通过，待真机/构建目检 |
 | 已合入 | fix | E301 折行行内原生 + 跨行 DOM hit-test 落点 + 纯 Tag 行 atStart/x 定位（Q2/Q5/Q6） | #192 | agent | E301 离线守卫 + dev 只读复测通过，待真机构建 |
-| 待合入 | fix | E301 复测修正：focusTargetLine 纯 Tag 行 atStart 方向 + dev 只读复测记录 | — | agent | E301 后端到端只读复测通过，待真机构建 |
+| 待合入 | fix | E301 复测修正：focusTargetLine 纯 Tag 行 atStart 方向 + dev 只读复测记录 | #193 | agent | E301 后端到端只读复测通过，待真机构建 |
 | — | — | （2.3.6 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.3.6.md，含 #167–#179 / app.js 模块化拆分 + E293） | — | — | — |
 
 ## 详细记录
