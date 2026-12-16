@@ -41,14 +41,24 @@ function placeCaretInTarget(el, offset) {
     if (left <= candidate.nodeValue.length) { node = candidate; local = left; break; }
     left -= candidate.nodeValue.length;
   }
+  const range = document.createRange();
+  if (node) {
+    range.setStart(node, Math.max(0, Math.min(local, node.nodeValue.length)));
+    range.collapse(true);
+  } else {
+    range.selectNodeContents(el);
+    // A pill-only line has no text nodes: offset 0 means before the first
+    // child (visual line start), not after the pill (line end).
+    range.collapse(left <= 0);
+  }
+  installTargetCaret(el, range);
+}
+
+function installTargetCaret(el, range) {
   // Focus before installing the range. Focusing after addRange could reset the
   // selection in Chromium, which made the caret disappear when arrowing
   // between visual rows.
   el.focus({ preventScroll: true });
-  const range = document.createRange();
-  if (node) range.setStart(node, Math.max(0, Math.min(local, node.nodeValue.length)));
-  else { range.selectNodeContents(el); range.collapse(false); }
-  range.collapse(true);
   const selection = window.getSelection();
   selection.removeAllRanges();
   selection.addRange(range);
@@ -139,6 +149,45 @@ function caretViewportX() {
   return rect.left;
 }
 
+function pillFromNode(node) {
+  if (!node) return null;
+  const el = node.nodeType === 1 ? node : node.parentElement;
+  return el && el.closest ? el.closest(".tag-pill") : null;
+}
+
+function placeCaretAtPoint(target, x, y) {
+  if (!target || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+  let hit = null;
+  try {
+    if (document.caretRangeFromPoint) {
+      hit = document.caretRangeFromPoint(x, y);
+    } else if (document.caretPositionFromPoint) {
+      const pos = document.caretPositionFromPoint(x, y);
+      if (pos && pos.offsetNode) {
+        hit = document.createRange();
+        hit.setStart(pos.offsetNode, pos.offset);
+        hit.collapse(true);
+      }
+    }
+  } catch (_) { hit = null; }
+  if (!hit || !target.contains(hit.startContainer)) return false;
+  // caretRangeFromPoint can land inside the non-editable pill label. Normalize
+  // to the pill boundary so the caret is never placed inside the tag.
+  const pill = pillFromNode(hit.startContainer);
+  let range = hit;
+  if (pill && target.contains(pill)) {
+    range = document.createRange();
+    const box = pill.getBoundingClientRect ? pill.getBoundingClientRect() : null;
+    const left = box && Number.isFinite(box.left) ? box.left : 0;
+    const right = box && Number.isFinite(box.right) ? box.right : left;
+    if (x < (left + right) / 2) range.setStartBefore(pill);
+    else range.setStartAfter(pill);
+  }
+  range.collapse(true);
+  installTargetCaret(target, range);
+  return true;
+}
+
 function targetVisualLineRect(target, lastLine) {
   if (!target) return null;
   try {
@@ -159,40 +208,15 @@ function targetVisualLineRect(target, lastLine) {
   } catch (_) { return null; }
 }
 
-function caretOffsetAtViewportPoint(target, x, y) {
-  if (!target || !Number.isFinite(x) || !Number.isFinite(y)) return null;
-  try {
-    let range = null;
-    if (document.caretRangeFromPoint) {
-      range = document.caretRangeFromPoint(x, y);
-    } else if (document.caretPositionFromPoint) {
-      const pos = document.caretPositionFromPoint(x, y);
-      if (pos && pos.offsetNode) {
-        range = document.createRange();
-        range.setStart(pos.offsetNode, pos.offset);
-        range.collapse(true);
-      }
-    }
-    if (!range || !target.contains(range.startContainer)) return null;
-    const probe = document.createRange();
-    probe.selectNodeContents(target);
-    probe.setEnd(range.startContainer, range.startOffset);
-    return probe.toString().length;
-  } catch (_) { return null; }
-}
-
 function focusTargetLineAtX(lineIndex, x, atLastLine) {
   const target = document.querySelector(`#codePane .b-target-line[data-line="${lineIndex}"]`);
   if (!target) return deps.focusTargetLine(lineIndex, !atLastLine);
   const row = target.closest(".code-row") || target;
   deps.revealCodeRow(row);
-  const lineRect = targetVisualLineRect(target, atLastLine);
-  const offset = lineRect && Number.isFinite(x)
-    ? caretOffsetAtViewportPoint(target, x, lineRect.top + Math.min(lineRect.height / 2, 9))
-    : null;
-  if (offset !== null) {
-    placeCaretInTarget(target, offset);
-    return true;
+  if (Number.isFinite(x)) {
+    const lineRect = targetVisualLineRect(target, atLastLine);
+    const y = lineRect ? lineRect.top + Math.min(lineRect.height / 2, 9) : null;
+    if (y !== null && placeCaretAtPoint(target, x, y)) return true;
   }
   return deps.focusTargetLine(lineIndex, !atLastLine);
 }
@@ -238,10 +262,10 @@ function moveTargetCaret(delta, x) {
       nodes: caretTextNodes,
       offset: caretTextOffset,
       place: placeCaretInTarget,
+      placeAtPoint: placeCaretAtPoint,
       visualLine: caretVisualLineInfo,
       viewportX: caretViewportX,
       visualRect: targetVisualLineRect,
-      offsetAtPoint: caretOffsetAtViewportPoint,
       focusLineAtX: focusTargetLineAtX,
       move: moveTargetCaret,
     };

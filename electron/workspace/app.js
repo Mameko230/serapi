@@ -1139,7 +1139,9 @@ function focusTargetLine(lineIndex, atStart = true) {
     range.setStart(last, last.nodeValue.length);
   } else {
     range.selectNodeContents(target);
-    range.collapse(false);
+    // Pill-only target lines have no text nodes. atStart must land before the
+    // first pill instead of always collapsing to the line end.
+    range.collapse(!atStart);
   }
   range.collapse(true);
   const sel = window.getSelection();
@@ -4412,7 +4414,6 @@ function placeCaretInTarget(el, offset) { return panels.placeCaretInTarget(el, o
 function caretVisualLineInfo(target) { return panels.caretVisualLineInfo(target); }
 function caretViewportX() { return panels.caretViewportX(); }
 function targetVisualLineRect(target, lastLine) { return panels.targetVisualLineRect(target, lastLine); }
-function caretOffsetAtViewportPoint(target, x, y) { return panels.caretOffsetAtViewportPoint(target, x, y); }
 function focusTargetLineAtX(lineIndex, x, atLastLine) { return panels.focusTargetLineAtX(lineIndex, x, atLastLine); }
 function moveTargetCaret(delta, x) { return panels.moveTargetCaret(delta, x); }
 function mergeTargetLineIntoPrevious(target) { return panels.mergeTargetLineIntoPrevious(target); }

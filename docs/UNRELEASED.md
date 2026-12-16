@@ -20,6 +20,7 @@
 | 待合入 | feature | 草稿改崩溃日志语义：取消自动恢复，三态恢复对话框（恢复/丢弃/稍后 + 逐行比对） | — | agent | E298 dev CDP 端到端 PASS，待真机 |
 | 待合入 | fix | E297 渲染前收编守卫回归：跨段串文修复 + Enter/程序化编辑回滚修复 | #190 | agent | E299 dev CDP 修复前 FAIL / 修复后 PASS，待真机 |
 | 待合入 | fix | Tag pill 长文本显示限长：长显 32 / 短显 8（闭合 Tag 完整身份、title 全文） | #191 | agent | E300 离线守卫通过，待真机/构建目检 |
+| 待合入 | fix | E301 折行行内原生 + 跨行 DOM hit-test 落点 + 纯 Tag 行 atStart/x 定位（Q2/Q5/Q6） | #192 | agent | E301 离线守卫通过，待真机 |
 | — | — | （2.3.6 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.3.6.md，含 #167–#179 / app.js 模块化拆分 + E293） | — | — | — |
 
 ## 详细记录
@@ -33,6 +34,17 @@
 - 候选方案：A（采用）在既有 `tagDisplayLabel` 上增加可选全文参数，正文/提示复用同一标签投影，改动集中在 owner module；B 新增独立 full/visible 双函数与额外 deps，公开面更大。
 - 守卫：`tests/test_tag_label_limit.js`（长/短模式 Unicode 截断、完整标题、闭合 Tag 完整身份、`tagValueOf` 契约、投影刷新、app shell 透传）；待真机/构建目检源/译编辑器长 URL Tag、标签规则投影刷新与 hover 全文。
 - 最小验证：`node tests/test_tag_label_limit.js` PASS；后续跑全量门禁。
+
+### 待合入：E301 折行行内原生 + 跨行 DOM hit-test 落点 + 纯 Tag 行 atStart/x 定位（B 类，Q2/Q5/Q6）
+
+- 决策背景：用户确认 Q2/Q5，Q6 锁定只改上下键与程序化落点，Home/End/Enter/Backspace/source 只读栏/跨段切换语义不动；Q3（问题 3）在 E299 后不再复现，已关闭。
+- 现象：从空行向下进入只有 Tag 的行时，光标默认落在 Tag 后；含 Tag 行的上下键与程序化聚焦使用文本 offset（`Range.toString()` 计入 pill 文本，`placeCaretInTarget` 又按无 pill 文本节点配对），可能落到行首/行尾并与视觉 x 不一致。
+- 原生验证与回落：Q5 允许原生落点异常时退回自定义 + DOM hit-test。合成 Electron 45.5.0（Chromium 156）实测：空行 ArrowDown 会跳过仅含 `contenteditable=false` pill 的行，直接落到下一文本行；给纯 Tag 行加尾部 `<br>` 后原生落在 pill 后，加前导锚点才落在 pill 前。为避免注入 caret 锚点影响 Home/End/Enter/Backspace，采用 Q5 预设回落：折行内视觉行保持原生，跨目标行/段边界显式落点。
+- 修复：`workspace-panels` 的 target 编辑区在折行内视觉行 return 交给 Chromium 原生；跨目标行用 `focusTargetLineAtX`，段边界再做 visible segment 切换。`target-caret` 新增 `placeCaretAtPoint`：x/y 定位用 `caretRangeFromPoint`，命中 pill 文本时按视口 x 归一到 pill 前/后；移除 `caretOffsetAtViewportPoint`/offsetAtPoint 路径；`placeCaretInTarget` 在无文本节点的纯 Tag 行按 offset 0 落行首、其他落行尾。`focusTargetLine` 纯 Tag 行 atStart 不再强制行尾。`app.js` 仅改这一处落点与移除旧 wrapper（+1 行含注释）。
+- 候选方案：A（Q5 首选）段内交还原生 + 段边界接管；被合成 Chromium 纯 Tag 行跳过实证否定。B（Q5 预设回落，最终采用）折行行内原生 + 跨行/段边界显式 DOM hit-test 落点，避免 DOM 锚点写入与额外键语义变化。
+- 守卫：`tests/test_target_caret.js`（pill 前/后归一化、纯 Tag 行 start/end）、`tests/test_e301_arrow_caret.py`（折行 visual-line 原生、跨行 hit-test 落点、旧 offset helper 移除、atStart、原生-only 捷径退役）；`electron/tests/workspace-contract.js` 更新为新机制。
+- P0：不涉及写回/确认/IPC/存储语义；`caretTextOffset` 与 Backspace/Enter/Home/End 保持原语义。
+- 待真机：在脱敏测试文档验证空行→纯 Tag 行（行首/行尾按 x）、多行含 pill 折行上下键、跨段边界 x 保持、当前行高亮、程序化聚焦与当前行滚动；Home/End/Enter/Backspace 回归不变。
 
 ### 待合入：E297 渲染前收编守卫回归——跨段串文与程序化编辑回滚（B 类，E299）
 

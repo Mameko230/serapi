@@ -136,8 +136,8 @@
       "public": ["create(deps)"],
       "state": "target input normalization, local edit feedback, caret/line editing, token insertion and render-before-reconcile custody",
       "deps": ["tag-core.js", "store-core.js"],
-      "tests": ["tests/test_target_edit.js", "tests/test_target_caret.js", "tests/test_editor_insert.js", "tests/test_editor_input.js", "tests/test_editor_render_guard.js"],
-      "smoke": ["E224", "E225", "E270", "E299"],
+      "tests": ["tests/test_target_edit.js", "tests/test_target_caret.js", "tests/test_editor_insert.js", "tests/test_editor_input.js", "tests/test_editor_render_guard.js", "tests/test_e301_arrow_caret.py"],
+      "smoke": ["E224", "E225", "E270", "E299", "E301"],
       "p0": true
     },
     {
