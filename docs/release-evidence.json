@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.3.6",
+  "version": "2.3.7",
   "channel": "latest",
   "p0_touched": true,
   "p0_latest_ready": true,
@@ -8,48 +8,48 @@
     {
       "id": "P0-01",
       "status": "pass",
-      "smoke": "本轮 smoke-p0 写场景（dev，2500 段业务文档段 20）：写回后重选服务端回读含标记，确认真写到目标行；RESTORE 后服务端无标记残留"
+      "smoke": "本轮未改 bridge 写回、rowId 或行 PUT 路径；E301/E302 不进入写回。2.3.6 真机写回后服务端回读证据延续；本轮离线门禁 150/150。"
     },
     {
       "id": "P0-02",
       "status": "pass",
-      "smoke": "本轮 smoke-p0：saveCurrentSegment 真实执行且写回后 dirtyAfter=false（不假保存）；E293 修复后 changed 检测对未编辑含 Tag 行不再误报（CDP 实测 reconcileAdopted=false）"
+      "smoke": "本轮未改 save/confirm 入口；E294 clean text baseline 有改动，安装版只读验证 detail 到达与切走无假脏/无弹窗；2.3.6 真机 save 后回读证据延续。"
     },
     {
       "id": "P0-03",
       "status": "pass",
-      "smoke": "本轮 smoke-p0 9/9：E290 focusout 收编进 model + 场景后现场还原通过；写回后回读持久化；E293 后污染行一次轮询自愈（CDP 实测 dirty=false、文本干净）；E283 分歧新增 runs 干净文本收敛分支，历史假分歧锁死解除"
+      "smoke": "E294/E297/E299：干净文本基线与渲染前收编守卫通过离线测试；安装版只读复测 dirty/userEdited=false、无草稿弹窗、草稿数不变；写回/长文档刷新 2.3.6 真机证据延续，Setup 逐项复核本轮未重跑。"
     },
     {
       "id": "P0-04",
       "status": "pass",
-      "smoke": "确认分支代码本轮仅纯搬迁（#175）与 E293 文本口径修正（#179），confirmSegment rowId 校验逻辑未改；2.3.5 真机证据（段 5 Ctrl+Enter 服务端/UI 均 reviewer2）延续"
+      "smoke": "本轮未改 confirm rowId/row_ops；2.3.6 真机确认证据延续。"
     },
     {
       "id": "P0-05",
       "status": "pass",
-      "smoke": "本轮 smoke-p0：只选段不写回，5 个 confirmed/reviewer 样本状态零漂移、零置脏；E293 修复前含 Tag 行切走必误标脏的根因已 CDP 实测消除"
+      "smoke": "E302 只恢复段选择并记录本机行记忆，不写回；E301 只改 target 编辑区导航/焦点；dev 冒烟 dirty=0；2.3.6 状态权威真机证据延续。"
     },
     {
       "id": "P0-06",
       "status": "pass",
-      "smoke": "本轮 smoke-p0：目标 pill 数 == 模型 tag 数（3/3 行）；写回后 tag 数守恒 before=3 after=3；E286/E287 守卫 144/144 全过"
+      "smoke": "E300 只改 Tag pill 显示投影，写回 token 计划与原生身份未改；2.3.6 真机 Tag 数守恒证据延续；离线守卫通过。"
     },
     {
       "id": "P0-07",
       "status": "pass",
-      "smoke": "锁定分支本轮未改（纯移动之外零触碰）；2.3.5 真机证据（段 1 锁定段输入/确认后 tgt 与 dirty 均不变）延续"
+      "smoke": "本轮未改只读/锁定/WritePolicy 路径；E302 锁定段恢复仅选中不聚焦、不写回；2.3.6 真机证据延续。"
     },
     {
       "id": "P0-08",
       "status": "pass",
-      "smoke": "v2.3.5..HEAD 提交扫描：无真实 URL/GUID/账号/凭据泄漏（仅段号引用与代码标识符命中）"
+      "smoke": "v2.3.6..v2.3.7 改动扫描：无真实 URL/GUID/账号/凭据；测试夹具仅使用合成域名；新增 localStorage 只保存文档 URL、段号与行身份，不输出内容、不写日志。"
     },
     {
       "id": "P0-09",
       "status": "pass",
-      "smoke": "E293 修复后写回被拒路径文本口径与草稿保留不变；2.3.5 证据（写回被拒草稿保留、切回内容仍在）+ 本轮 smoke RESTORE 通过延续"
+      "smoke": "本轮未改写回/确认失败路径与草稿保留；E294/E298/E299 草稿与收编守卫保持通过；2.3.6 真机证据延续。"
     }
   ],
-  "notes": "2.3.6 latest。范围 #167–#179：app.js 模块化拆分 13 批（7009→4375 行，纯移动零行为变化，ADR-0012）+ E293 徽章污染根因修复（切走误报草稿/写回基线永不收敛/状态抖动）。P0 证据：本轮 smoke-p0 9/9（含真实写回与 tag 守恒、现场还原）+ E293 dev CDP 自愈实测 + 144/144 离线门禁 + 11 套 Electron 契约。已知未闭环（不阻塞，已登记 BUGS.md）：699/703 段拒绝/确认状态流待用户真机复测（E293 同根因疑似已修）；E274 弱快照换行 Tag 弱编号拒写；detail 到达补基线时顺手补落盘草稿；非虚拟文档窗口滑动路径同族替换风险。"
+  "notes": "2.3.7 latest。范围 #181–#197：E294 干净文本行投影，E297/E298/E299 草稿与渲染收编稳定性，E295/E296 命中与滚动，E300 Tag pill 限长，E301 视觉行导航/焦点，E302 按文档记住上次所在段。P0-sensitive path electron/sidecar.py 有 clean text baseline 改动，已由 E294 安装版只读验证与离线守卫覆盖；写回/确认路径未改，其余 P0 真机证据沿用 2.3.6。离线 150/150、Electron 12 套契约、check_arch 通过；dev 自测通过。Setup 级逐项 P0 复测本轮未重跑，详见 docs/RELEASE_2.3.7.md。已知未闭环项见 docs/BUGS.md。"
 }
