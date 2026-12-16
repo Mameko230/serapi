@@ -91,7 +91,7 @@
   - `tests/test_document_switch.js`：导航前登记事务/任务 total；等待期间任务选择器不关闭；切换失败/超时保持可重试；目标已由 document-opened 自动刷新安装时不重复 listRows。
   - `tests/test_segment_memory.js`：暂态 total 不清理深段记忆并重试；事务期间非 `restore` 来源的 `selectSegment` 被拒绝，内部恢复仍可维持；恢复目标在行骨架到达后 commit。
   - `tests/test_virtual_block_generation.js`：虚拟块响应跨 generation 时丢弃且不合并。`tests/test_jump_dialog.js`：跳转入口收到闸门拒绝时不得绕过 selectSegment、不得残留 jump lock。旧 detail/hits/context 的迟到响应继续由 `tests/test_row_switch_orchestrator.js`、`tests/test_segment_detail.js`、`tests/test_e282_hits_pane.py` 的 rowSwitch/hitsManager/段对象身份守卫保护；新事务不再允许旧列表在切换中建立新会话。
-- 现有 P0 守卫回归：`tests/test_row_switch_orchestrator.js`、`tests/test_editor_input.js`、`tests/test_direct_write.js`、`tests/test_save_flow.py`、`tests/test_status_authority.js`；在 `docs/P0_GUARD_INDEX.md` 补登记 P0-01/P0-03/P0-05 对应行。
+- 现有 P0 守卫回归：`tests/test_row_switch_orchestrator.js`、`tests/test_editor_input.js`、`tests/test_direct_write.js`、`tests/test_local_edit_state.js`、`tests/test_write_flow_guards.js`、`tests/test_status_authority.js`；在 `docs/P0_GUARD_INDEX.md` 补登记 P0-01/P0-03/P0-05 对应行。
 - 全量门禁：`python scripts/check_arch.py`、`python tests/run_all.py --full`、`cd electron && npm test`。
 - 真机/安装版：按用户的“清缓存，文档 A 选深段，切文档 B，切换界面关闭后点旧段列表”路径复测；必须在冷缓存和热缓存下各跑一次，并核对当前段号、段内容身份、记忆目标和段信息。只记录脱敏后的段号、代数、时序和结果，不记录真实 URL、GUID、项目名、正文或注释。
 - 实现 PR 同步更新 `docs/UNRELEASED.md`、`docs/BUGS.md`、`docs/FEATURE_GUARD_INDEX.md`、`docs/SMOKE.md`（新增编号）和 `docs/P0_GUARD_INDEX.md`。

@@ -9,11 +9,11 @@
 | 功能/不变量 | 守卫 | 冒烟 |
 |---|---|---|
 | 写回只作用于当前 rowId | `tests/test_direct_write.js`；workspace-contract | E65/E68 |
-| 不假保存/失败保留内容 | `tests/test_direct_write.js`；`tests/test_row_statuses_api.js`；workspace-contract | E65/E168 |
-| 确认与写回同一 rowId | `tests/test_row_actions.js`；workspace-contract | E68/E87 |
+| 不假保存/失败保留内容 | `tests/test_direct_write.js`；`tests/test_row_statuses_api.js`；`tests/test_write_flow_guards.js`；workspace-contract | E65/E168 |
+| 确认与写回同一 rowId | `tests/test_new_editor_actions.js`；workspace-contract | E68/E87 |
 | 无编辑不改状态 | `tests/test_row_status.js`；`tests/test_row_statuses_api.js`；workspace-contract | E57/E71/E80/E88 |
 | 换行 Tag 不丢/不多 | `tests/test_newline_runs.js`；`tests/test_newline_tags.py`；`tests/test_newline_write_attrs.js` | E56/E72/E82 |
-| 权限/只读/WritePolicy | `tests/test_write_policy.py`；`tests/test_direct_write.js` | 待真机 |
+| 权限/只读/WritePolicy | `tests/test_write_policy.py`；`tests/test_direct_write.js`；`tests/test_write_flow_guards.js` | 待真机 |
 | 隐私脱敏 | `tests/test_api_fixtures.py`；`tests/test_process_guards.py` | 提交前人工 |
 | 切行草稿按输入时快照保存，旧 timer 不读取新行 DOM | `tests/test_autosave_manager.js`；`tests/test_document_switch.js`；workspace-contract | E264 |
 | 命中面板唯一所有者 loadHitsForSegment：detail 重载/同文档快照不得清空命中；跨文档/窗口滑动显式作废重载；后台失败保留旧命中原位；AR 行身份键不含 tgt | `tests/test_e282_hits_pane.py`；`tests/test_hits_manager.js`；workspace-contract | E282 |

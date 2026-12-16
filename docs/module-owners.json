@@ -194,7 +194,7 @@
       "public": ["hydrateTargetTagTokens(tokens,seg)", "missingTagAttrs(tokens)", "writeFailureText(failure)", "saveCurrentSegment(confirm)"],
       "state": "写回决策链、Tag attrs 预检、写后 symbol 校验与确认分阶段失败处理",
       "deps": ["tag-core.js", "error-core.js"],
-      "tests": ["tests/test_direct_write.js", "tests/test_e283_write_guards.py", "tests/test_newline_write_attrs.js", "tests/test_tag_write_plan.js"],
+      "tests": ["tests/test_direct_write.js", "tests/test_e283_write_guards.py", "tests/test_newline_write_attrs.js", "tests/test_tag_write_plan.js", "tests/test_write_flow_guards.js"],
       "smoke": ["E286", "E293"],
       "p0": true
     },
