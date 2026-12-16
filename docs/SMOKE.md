@@ -737,6 +737,7 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 修复：workspace-tag 新增唯一 `projectSegmentText` / `cleanText` / `tokensToCleanText` 投影（`tag-render.js`）；`applySnapshot`、`mergeVirtualRows`、segment-detail detail 到达、engine-sync 周期/远端补丁、local-edit-state、persistence-core 草稿恢复共用；模型文本全文保留，sidecar 摘要仅展示/兼容；draftKey/srcLen 用 `_legacySrcLen` 兼容旧草稿（不新增 localStorage key、不迁移 schema）。
 守卫：`tests/test_clean_text_projection.js`、`tests/test_segment_detail.js`、`tests/test_filter_runtime.js`、`tests/test_workspace_lines.py`、`tests/test_local_edit_state.js`、`tests/test_persistence_core.js`、`tests/test_e288_apply_snapshot_local_edits.py`。
 待真机：真实文档（含 tag/换行 Tag 段与 >240 字符长段）切走无草稿误报、切换文档无拦截；2.3.6 时代旧污染 baseTgt 草稿可能触发一次假冲突提示，恢复并重存后自愈；旧草稿在 `_legacySrcLen` 兼容下仍可恢复。
+dev 只读补充（2026-12-16，业务文档）：多次选择/切换含 tag 的干净段，未观察到误置 dirty/userEdited 或新增草稿；但该文档的 detail 读取均返回不可用（`_detailUnavailable`），detail 到达后的收编/渲染路径未覆盖。E294 正式验收仍须在 detail 可用文档或新构建上执行，不能以本次只读尝试判通过。
 
 ## E295 TM/TB 快速切段冷查询（2026-12-16，离线守卫通过，待真机）
 
@@ -797,7 +798,7 @@ CDP 端到端（合成 mock）：段1 打字 → 切走存草稿 → 重载工�
 
 待真机/构建目检：在真实文档选含长 URL Tag 的段，检查源/译 pill 不再撑长、长显 32 / 短显 8、悬浮/`title` 与 `data-label` 为完整标签、闭合 Tag 仍完整；修改 Tag 规则并刷新投影后同样生效；复制/写回/确认内容不变。
 
-## E301 折行行内原生 + 跨行 DOM hit-test 落点 + 纯 Tag 行 atStart/x 定位（2026-12-16，离线守卫通过，待真机）
+## E301 折行行内原生 + 跨行 DOM hit-test 落点 + 纯 Tag 行 atStart/x 定位（2026-12-16，离线守卫 + dev 只读复测通过，待真机构建）
 
 背景：用户确认 Q2/Q5（视觉 x / 浏览器 hit-test 落点），Q6 锁定范围：只改 target 编辑区上下键与程序化落点，不改 Home/End、Enter/Backspace、source 只读栏、跨段切换语义。问题 3 在 E299 修复后不再复现，已关闭。
 
@@ -809,4 +810,6 @@ CDP 端到端（合成 mock）：段1 打字 → 切走存草稿 → 重载工�
 
 守卫：`tests/test_target_caret.js`（pill x 归一化、纯 Tag 行 start/end）、`tests/test_e301_arrow_caret.py`（折行 visual-line 原生、跨行 hit-test 落点、旧路径移除、atStart、原生-only 捷径退役）；`electron/tests/workspace-contract.js` 改为校验 `caretRangeFromPoint`/`placeCaretAtPoint`。
 
-待真机（脱敏测试文档）：空行向下进入纯 Tag 行应落在 Tag 前/按视觉 x；多行含 Tag 段的段内上下键逐行移动并保持视觉 x；折行行内上下键由原生处理；首/末视觉行跨段仍保持 x；纯 Tag 行程序化聚焦 atStart 落行首；当前行高亮/滚动稳定；Home/End/Enter/Backspace 行为不变。
+dev 只读复测（2026-12-16，重载加载 #192 + follow-up，业务文档）：选中含空行→纯 Tag 行的干净段后，ArrowDown 从空行进入纯 Tag 行，选区落在该行元素 offset 0（pill 前），`currentLine` 跟随；`focusTargetLine(..., true)` 落 pill 前、`(..., false)` 落 pill 后；切走/切回其他干净段后 dirty/userEdited=false、无草稿弹窗、drafts 数不变；已恢复原段。复测曾发现 `focusTargetLine` 无文本节点分支 `collapse(!atStart)` 方向反转（atStart 仍落行尾），follow-up 已改为 `collapse(atStart)` 并更新守卫。
+
+待真机构建（脱敏测试文档）：空行向下进入纯 Tag 行应落在 Tag 前/按视觉 x；多行含 Tag 段的段内上下键逐行移动并保持视觉 x；折行行内上下键由原生处理；首/末视觉行跨段仍保持 x；纯 Tag 行程序化聚焦 atStart 落行首；当前行高亮/滚动稳定；Home/End/Enter/Backspace 行为不变。

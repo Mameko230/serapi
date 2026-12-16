@@ -12,15 +12,16 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
-| 待合入 | fix | 干净文本行投影（ADR-0013）：E294 换行 Tag/全文基线与 listRows 摘要覆盖 | #189 | agent | E294 待真机 |
+| 已合入 | fix | 干净文本行投影（ADR-0013）：E294 换行 Tag/全文基线与 listRows 摘要覆盖 | #189 | agent | E294 待真机 |
 | 已合入 | fix | 草稿误报根因修复（detail 干净文本基线）+ TM/TB 快速切段冷查询优化 | #182 | agent | E294/E295 待真机 |
 | 已合入 | chore | 守卫账本同步：失效断言校正、行数预算统一、owner 账本补登 | #181 | agent | 离线守卫全过；无运行时语义变化，无真机项 |
-| 待合入 | fix | 当前行高亮不跟随 + 多行段删字跳视口根因（接线漏传 `$$`）+ 同族接线修复 + 模块接线守卫 | #183 | agent | E296 dev CDP 复测通过，待真机 |
-| 待合入 | fix | 段内吞字结构性修复：渲染前收编不变式（DOM→model reconcile 守卫 + input 永不早退） | #184 | agent | E297 dev CDP 修复前 FAIL / 修复后 PASS |
-| 待合入 | feature | 草稿改崩溃日志语义：取消自动恢复，三态恢复对话框（恢复/丢弃/稍后 + 逐行比对） | — | agent | E298 dev CDP 端到端 PASS，待真机 |
-| 待合入 | fix | E297 渲染前收编守卫回归：跨段串文修复 + Enter/程序化编辑回滚修复 | #190 | agent | E299 dev CDP 修复前 FAIL / 修复后 PASS，待真机 |
-| 待合入 | fix | Tag pill 长文本显示限长：长显 32 / 短显 8（闭合 Tag 完整身份、title 全文） | #191 | agent | E300 离线守卫通过，待真机/构建目检 |
-| 待合入 | fix | E301 折行行内原生 + 跨行 DOM hit-test 落点 + 纯 Tag 行 atStart/x 定位（Q2/Q5/Q6） | #192 | agent | E301 离线守卫通过，待真机 |
+| 已合入 | fix | 当前行高亮不跟随 + 多行段删字跳视口根因（接线漏传 `$$`）+ 同族接线修复 + 模块接线守卫 | #183 | agent | E296 dev CDP 复测通过，待真机 |
+| 已合入 | fix | 段内吞字结构性修复：渲染前收编不变式（DOM→model reconcile 守卫 + input 永不早退） | #184 | agent | E297 dev CDP 修复前 FAIL / 修复后 PASS |
+| 已合入 | feature | 草稿改崩溃日志语义：取消自动恢复，三态恢复对话框（恢复/丢弃/稍后 + 逐行比对） | #185 | agent | E298 dev CDP 端到端 PASS，待真机 |
+| 已合入 | fix | E297 渲染前收编守卫回归：跨段串文修复 + Enter/程序化编辑回滚修复 | #190 | agent | E299 dev CDP 修复前 FAIL / 修复后 PASS，待真机 |
+| 已合入 | fix | Tag pill 长文本显示限长：长显 32 / 短显 8（闭合 Tag 完整身份、title 全文） | #191 | agent | E300 离线守卫通过，待真机/构建目检 |
+| 已合入 | fix | E301 折行行内原生 + 跨行 DOM hit-test 落点 + 纯 Tag 行 atStart/x 定位（Q2/Q5/Q6） | #192 | agent | E301 离线守卫 + dev 只读复测通过，待真机构建 |
+| 待合入 | fix | E301 复测修正：focusTargetLine 纯 Tag 行 atStart 方向 + dev 只读复测记录 | #193 | agent | E301 后端到端只读复测通过，待真机构建 |
 | — | — | （2.3.6 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.3.6.md，含 #167–#179 / app.js 模块化拆分 + E293） | — | — | — |
 
 ## 详细记录
@@ -45,6 +46,14 @@
 - 守卫：`tests/test_target_caret.js`（pill 前/后归一化、纯 Tag 行 start/end）、`tests/test_e301_arrow_caret.py`（折行 visual-line 原生、跨行 hit-test 落点、旧 offset helper 移除、atStart、原生-only 捷径退役）；`electron/tests/workspace-contract.js` 更新为新机制。
 - P0：不涉及写回/确认/IPC/存储语义；`caretTextOffset` 与 Backspace/Enter/Home/End 保持原语义。
 - 待真机：在脱敏测试文档验证空行→纯 Tag 行（行首/行尾按 x）、多行含 pill 折行上下键、跨段边界 x 保持、当前行高亮、程序化聚焦与当前行滚动；Home/End/Enter/Backspace 回归不变。
+
+### 待合入：E301 复测修正——focusTargetLine 纯 Tag 行 atStart 方向（B 类）
+
+- 背景：用户重启 dev 后要求先做 E294/E301 只读验证。重载 #192 后，E301 只读路径用真实文档的结构化空行→纯 Tag 行验证，发现 `focusTargetLine` 无文本节点分支把方向写反（`collapse(!atStart)`）：atStart 实际落行尾、atEnd 落行首；离线测试只守了源码字符串，未发现该布尔反向。
+- 修复：`app.js` 的 `focusTargetLine` 改为 `range.collapse(atStart)`；`tests/test_e301_arrow_caret.py` 源码守卫同步；dev 重载后只读复测通过。
+- dev 只读复测（业务文档，仅结构与布尔/选区位置，不记录/输出正文）：空行 ArrowDown 进入纯 Tag 行，选区落该行 offset 0（pill 前），currentLine 跟随；`focusTargetLine(true)` 落 pill 前、`(false)` 落 pill 后；切走/切回干净段 `dirty/userEdited=false`、无草稿弹窗、drafts 数不变；已恢复原段。
+- E294 只读验证：当前业务文档所有采样 tag 段 detail 读取均返回不可用（`_detailUnavailable`），detail 到达分支未覆盖；只确认切换干净 tag 段未误置 dirty/userEdited、drafts 数不变。E294 仍待 detail 可用文档/新构建验收。
+- 守卫：`tests/test_e301_arrow_caret.py`、`tests/test_target_caret.js`、`electron/tests/workspace-contract.js`；dev 只读复测通过（上）。
 
 ### 待合入：E297 渲染前收编守卫回归——跨段串文与程序化编辑回滚（B 类，E299）
 
