@@ -169,7 +169,7 @@ python tests/run_all.py --full
 cd electron && npm test
 ```
 
-当前基线：`155/155` 离线测试、`12/12` Electron contracts、`check_arch PASS`。PR-only：所有改动开 PR，不直接 push `main`；新功能/修复必须在同一个 PR 更新 `docs/UNRELEASED.md`。
+当前基线：`156/156` 离线测试、`12/12` Electron contracts、`check_arch PASS`。PR-only：所有改动开 PR，不直接 push `main`；新功能/修复必须在同一个 PR 更新 `docs/UNRELEASED.md`。
 
 ## 打包隐私
 

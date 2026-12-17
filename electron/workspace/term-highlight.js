@@ -16,6 +16,8 @@
     let targetTerms = [];
     let srcMap = new Map();
     let tgtMap = new Map();
+    let termIntervals = new Map();
+    let rangePositions = new WeakMap();
     let srcHighlight = null;
     let tgtHighlight = null;
     let initialized = false;
@@ -61,6 +63,22 @@
 
     function mapFor(side) { return side === "src" ? srcMap : tgtMap; }
 
+    function mergeIntervals(raw) {
+      if (!raw.length) return [];
+      raw.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const merged = [raw[0].slice()];
+      for (let i = 1; i < raw.length; i += 1) {
+        const current = raw[i];
+        const last = merged[merged.length - 1];
+        if (current[0] <= last[1]) {
+          if (current[1] > last[1]) last[1] = current[1];
+        } else {
+          merged.push(current.slice());
+        }
+      }
+      return merged;
+    }
+
     function roots(side) {
       return Array.from(document.querySelectorAll(
         side === "src" ? "#codePane .source-text" : "#codePane .target-text"));
@@ -85,7 +103,7 @@
       allRanges = sourceRanges.concat(targetRanges);
     }
 
-    function rangesIn(root, list, out) {
+    function rangesIn(root, list, out, intervals) {
       if (!root) return;
       // Terms can cross text-node boundaries: a leading symbol and a Latin
       // token may be rendered as separate nodes (e.g. "@" + .font-latin).
@@ -106,6 +124,9 @@
         entries.push({ node, start, end: flat.length });
       }
       if (!entries.length) return;
+      for (const entry of entries) {
+        rangePositions.set(entry.node, { root, start: entry.start, end: entry.end });
+      }
       const lowerFlat = flat.toLocaleLowerCase();
       const entryAt = (offset, isEnd) => {
         for (const entry of entries) {
@@ -129,6 +150,7 @@
             range.setStart(startEntry.node, at - startEntry.start);
             range.setEnd(endEntry.node, end - endEntry.start);
             out.push(range);
+            if (intervals) intervals.push([at, end]);
           }
           from = at + Math.max(1, needle.length);
         }
@@ -138,14 +160,19 @@
     function rebuildSide(side, list) {
       const highlight = highlightObject(side);
       const map = mapFor(side);
+      for (const [root, entry] of termIntervals) {
+        if (entry.side === side) termIntervals.delete(root);
+      }
       try { highlight.clear(); } catch (_) {}
       map.clear();
       for (const root of roots(side)) {
         if (!root.isConnected) continue;
         const ranges = [];
-        rangesIn(root, list, ranges);
+        const intervals = [];
+        rangesIn(root, list, ranges, intervals);
         if (!ranges.length) continue;
         map.set(root, ranges);
+        termIntervals.set(root, { side, intervals: mergeIntervals(intervals) });
         for (const range of ranges) highlight.add(range);
       }
       return map.size > 0;
@@ -156,19 +183,53 @@
       const map = mapFor(side);
       const oldRanges = map.get(root) || [];
       const nextRanges = [];
-      rangesIn(root, list, nextRanges);
-      if (sameRangeList(oldRanges, nextRanges)) return false;
+      const intervals = [];
+      rangesIn(root, list, nextRanges, intervals);
+      if (sameRangeList(oldRanges, nextRanges)) {
+        // The term ranges can stay at the same node/offset while a sibling text
+        // node earlier in the line changes length. Keep the flat overlap index
+        // in sync with the positions just refreshed above even when no CSS
+        // Highlight range needs to be replaced.
+        if (nextRanges.length) termIntervals.set(root, { side, intervals: mergeIntervals(intervals) });
+        else termIntervals.delete(root);
+        return false;
+      }
       const highlight = highlightObject(side);
       for (const range of oldRanges) {
         try { highlight.delete(range); } catch (_) {}
       }
       for (const range of nextRanges) highlight.add(range);
-      if (nextRanges.length) map.set(root, nextRanges);
-      else map.delete(root);
+      if (nextRanges.length) {
+        map.set(root, nextRanges);
+        termIntervals.set(root, { side, intervals: mergeIntervals(intervals) });
+      } else {
+        map.delete(root);
+        termIntervals.delete(root);
+      }
       return true;
     }
 
     function overlapsTerm(range) {
+      if (!range) return false;
+      const startEntry = rangePositions.get(range.startContainer);
+      const endEntry = rangePositions.get(range.endContainer);
+      if (startEntry && endEntry && startEntry.root === endEntry.root) {
+        const indexed = termIntervals.get(startEntry.root);
+        if (!indexed || !indexed.intervals.length) return false;
+        const start = startEntry.start + Number(range.startOffset);
+        const end = endEntry.start + Number(range.endOffset);
+        const intervals = indexed.intervals;
+        let low = 0;
+        let high = intervals.length - 1;
+        while (low <= high) {
+          const mid = (low + high) >> 1;
+          const current = intervals[mid];
+          if (end <= current[0]) high = mid - 1;
+          else if (start >= current[1]) low = mid + 1;
+          else return true;
+        }
+        return false;
+      }
       for (const term of allRanges) {
         try {
           if (range.compareBoundaryPoints(RangeCtor.START_TO_END, term) < 0

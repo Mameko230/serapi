@@ -75,6 +75,7 @@
 | 深段记忆启动首屏不闪前窗（E307）：boot 在 `restoreRememberedRow` 完成前隐藏工作区；目标块按记忆 row 身份提前预取，不等 `listRows` 暂态 total，key 校验后才扩脚手架；失败回落 E302 pending | `tests/test_segment_memory.js`（boot 预取接线/加载行跳过/虚拟目标/开关/隐藏顺序/CSS）、`tests/test_virtual_block_generation.js`（预取扩脚手架/key 不符/代次丢弃）、workspace-contract | E307 |
 | 状态分类/全文过滤 | `tests/test_status_filter.js`；`tests/test_filter_runtime.js`；`tests/test_new_editor_filter.js` | E104/E105 |
 | 未缓存段命中 loading 收尾（同 no+key 行对象替换仍落结果）；loading 中筛选不假空；TM 跳转按钮 busy/禁用/取消 | `tests/test_filter_runtime.js`、`tests/test_hits_view.js` | E321 |
+| 单段 5000 字长文 TB 高亮/标点重绘（O(标点×ranges) 的 Range 比较） | `tests/test_term_overlap_index.js`、`tests/test_api_fixtures.py`、`scripts/bench_long_segment.mjs` | E322（隔离 fixture dev 基准） |
 | 全文过滤 | `tests/test_filter_runtime.js`；`tests/test_full_document_ops.py` | E104/E105 |
 | Hits/TM/TB | `tests/test_hits_core.js`；`tests/test_hits_view.js`；`tests/test_hits.js` | E192/E256 |
 | TM 详情内联 diff | `tests/test_hits_detail.js` | E256 |

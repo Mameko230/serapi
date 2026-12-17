@@ -19,6 +19,7 @@
 - E319 “回到先前段”按钮被左栏阅读遮罩 z-index 覆盖而几乎不可见（E316 交互修复，B 类缺陷修复）
 - E320 同文档 TM 未加载段仍提示未找到：换行被 memoQ 命中显示省略/工作区 `srcLines` 拼入空格，精确匹配失败；增加忽略空白第二遍匹配（B 类缺陷修复）
 - E321 同 row 对象被快照替换导致命中 loading 失去收尾与空筛选；未加载 TM 跳转按钮增加 busy/旋转、禁用并发与手动切段取消（B 类缺陷修复/交互）
+- E322 单段 5000 字长文 TB 高亮/标点重绘 O(n×m) 卡顿：平面偏移区间索引 + 二分查找，保留 Range fallback（A 类性能优化）
 
 ## 条目
 
@@ -38,6 +39,7 @@
 | 本 PR | B 类缺陷修复 | E319 回到先前段按钮 DOM 已显示、文字却几乎不可见：未进入 `.segments` 阅读遮罩的 z-index 1 层；CSS 补 `.segments > .tm-return` | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/待 |
 | 本 PR | B 类缺陷修复 | E320 同文档 TM 未加载段未找到：hit 可见原文省略换行空格而工作区 `srcLines` join 加入空格；hits-core 增加可选 ignoreWhitespace 第二遍匹配，app 先精确后忽略空白，候选顺序/目标 tie-break 保留 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev现场通过 |
 | 本 PR | B 类缺陷修复/交互 | E321 同 no+key 行对象替换仍收尾命中加载；筛选在 loading 中不假空/不断言 0；未加载 TM 跳转冒泡旋转与禁用、手动切换取消 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev 现场通过 |
+| 本 PR | A 类性能优化 | E322 5000 字单段长文：term-highlight 平面区间索引 + 二分 overlap，标点/术语重绘 26.1→3.3ms；输入事件中位 48→32ms | 本 PR | agent | 离线 156/156、Electron 12/12、check_arch PASS；隔离 fixture dev 基准；安装版待 |
 
 ## 详细记录
 
@@ -134,6 +136,15 @@
 - 跳转反馈：`hits-view` 的 `.hit-jump` 改为“跳转 / 定位中…”双标签 grid（宽度不跳），点击后所有 `.hit-jump` 置 disabled（灰色），被点按钮加 `is-loading`、`aria-busy="true"`、spinner（`full-filter-spin`）与「定位中…」；Promise finally 恢复。`selectSegment`/documentChanged 调 `hitsView.cancelPendingJump`；`jump-dialog.ensureSelected` 新增可选 stillWanted，`jumpToTmHit` 在等待全文 corpus 和块加载前后检查 origin 当前 no/key/doc generation，手动切段/切文档后迟到结果直接丢弃。
 - 守卫：`tests/test_filter_runtime.js` 新增同 no+key 行对象替换期间 pending request 的收尾/缓存写入/loading hint 隐藏回归，以及 jump waiting 时手动切段不调用 ensureSelected 的取消回归；`tests/test_hits_view.js` 断言新按钮 markup 与 `cancelPendingJump` API。`electron/workspace/styles.css` 新增 disabled/spinner/双标签样式。全量 155/155、Electron 12/12、check_arch PASS。
 - dev smoke（2500 段，current=798）：先 reload 后正常收尾 hits=5/loading=false/hint hidden；受控在 force request 前克隆当前行并 `applySnapshot`（`replaced=true`）后等待，hits=5/loading=false/hint hidden（旧代码会在该路径卡住）；loading 中把筛选切 TB 时 hint 可见、列表不显示空态，恢复后原 hits 正常。延迟 corpus 点击 `[data-hit-jump=0]`：5 个 jump 全 disabled、1 个 active、`aria-busy=true`、idle label hidden、busy visible、spinner animation=`full-filter-spin`；手动选 799 后 active/disabled=0，2 秒后 current 仍 799，没有迟到跳段；回复到 798、hits=5。未做实际扫描性能优化、未做安装版复测。
+
+### 本 PR：E322 5000 字单段长文 TB 高亮/标点重绘性能（B 类性能优化）
+
+- 用户要求：最后做单段长文性能，生成 5000 字单段合成数据，测各种行为卡顿并顺带优化其他性能。本轮先做基线再改：生成 `tests/fixtures/long-segment-5000.json`（`synthetic: true`，单段单行，src/tgt 各 5000 字，包含 108 次 `攻撃力` / 122 次 `攻击力`），以隔离的 fixture-API Electron + 合成 TB hit 实测；不改写回/确认状态或换行语义。
+- 根因：长段带 TB 术语时，每次输入后 `punctuation-view` 逐标点调用 `rangeOverlapsTerm`，旧 `term-highlight.overlapsTerm` 又逐条对 `allRanges` 做 `range.compareBoundaryPoints` → O(标点数 × term ranges)；5000 字样本约 230 个 range，CPU profile 中 `compareBoundaryPoints` 自耗时约 23.7ms，`renderPunctuationView` 单次 26–28ms；实际连续输入 PerformanceEventTiming.duration 稳定 48–56ms。
+- 修复：`term-highlight.js` 在已有 TreeWalker 生成 CSS range 的同时，用 `WeakMap` 记录每个文本节点的 root/平面起止位置；匹配到的 term 扁平区间按 root 排序合并后存 `termIntervals`。`overlapsTerm(range)` 对两端均有索引的 range 做有序区间二分（O(log n)），非索引/跨边界仍回退旧 compareBoundaryPoints 路径，公开 API 不变。注意当 term range 自身 node/offset 没变、只是前面兄弟文本长度变化时（`sameRangeList===true`），也必须刷新平面区间索引；已用单测覆盖。
+- 守卫：新增 `tests/test_term_overlap_index.js`（索引命中、重叠/间隙/端点、兄弟文本增长导致 flat offset 平移而 range 未变、范围重建后重索引；候选 range 的 compareBoundaryPoints 一旦被调用就抛错，确保走快路径）；`tests/test_api_fixtures.py` 校验合成夹具 `synthetic` 标记、单段/5000 字/无换行；新增可复现 `scripts/bench_long_segment.mjs`（只注入合成 fixture + 合成 TB hit，仅输出次数与时长，不输出正文/URL）。全量 156/156、Electron 12/12、check_arch PASS；term-highlight 216→295 行（<600），app 4448 不变。
+- 实测（同机隔离 Electron dev Chromium、同一 fixture；旧 term overlap（0b593bd），after=本 PR；脚本原始 JSON 保留在未入库 working files）：标点/术语重绘 3 次中位 **26.1→3.3ms**；12 次连续单字符 input event 中位 **48→32ms**（后续重复后测中位 24ms，系统调度有波动；旧版重复稳定 48ms）；全选替换 5000 字单次 input **48→32–40ms**；方向键 keydown 40→32–48ms、Ctrl+A 24→24ms、滚动 rAF 前后同量级（噪声内，无明确收益/无回归）；CSS Highlight range 数保持 src108/tgt122。无 TB 高亮输入约 24ms，剩余是浏览器长文本重排，不宣称已压到 16ms 以下。
+- Scope/Out of scope：只优化 term overlap 查询 index + 补长段合成数据/基准/文档；不改变高亮外观、标点规则、inline assist/QA、列表虚拟化或写回语义；不做安装版实测。
 
 ### 待规划（持续有效，未排期）
 
