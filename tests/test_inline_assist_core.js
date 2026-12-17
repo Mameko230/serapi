@@ -119,4 +119,55 @@ assert.strictEqual(core.fragmentSelectionStart({ startContainer: tagLine.childNo
 const zwLine = element('div', [text('质\u200b量检查')]);
 assert.strictEqual(core.fragmentSelectionStart({ startContainer: zwLine.childNodes[0], startOffset: 5 }, zwLine, '质量检查').startOffset, 0);
 assert.strictEqual(core.fragmentSelectionStart({ startContainer: flat, startOffset: 5 }, flatLine, '不匹配'), null);
+
+// S1: minimal source sentence split, normalization, variable protection and
+// conservative previous-row pairing. No target alignment and no fuzzy match.
+assert.strictEqual(JSON.stringify(core.splitSentences('第一句！！ 第二句？ 最后一句')), JSON.stringify(['第一句！！', '第二句？', '最后一句']));
+assert.strictEqual(JSON.stringify(core.splitSentences('第一句。\n第二句。\n\n第三句')), JSON.stringify(['第一句。', '第二句。', '第三句']));
+assert.strictEqual(JSON.stringify(core.splitSentences('What?! OK. Next')), JSON.stringify(['What?!', 'OK.', 'Next']));
+assert.strictEqual(JSON.stringify(core.splitSentences('没有句末标点')), JSON.stringify(['没有句末标点']));
+assert.strictEqual(JSON.stringify(core.splitSentences('  \n ')), '[]');
+assert.strictEqual(core.normalizeSentence('　你好，世界！ '), '你好,世界!');
+assert.strictEqual(core.normalizeSentence('ＡＢＣ１２３。'), 'ABC123.');
+assert.strictEqual(core.normalizeSentence('Hello {name}!'), 'Hello{name}!');
+assert.notStrictEqual(core.normalizeSentence('Hello {name}!'), core.normalizeSentence('Hello {user}!'));
+assert.strictEqual(core.normalizeSentence('Hello {name}!'), core.normalizeSentence('Hello{name}！'));
+assert.strictEqual(core.normalizeSentence('Value %1$s and %(who)s'), 'Value%1$sand%(who)s');
+assert.notStrictEqual(core.normalizeSentence('ABC'), core.normalizeSentence('abc'), 'case is not folded');
+assert.strictEqual(JSON.stringify(core.pairSentenceUnits('甲。乙。', 'A. B.')), JSON.stringify({ source: ['甲。', '乙。'], target: ['A.', 'B.'] }));
+assert.strictEqual(core.pairSentenceUnits('甲。乙。', 'A.'), null);
+assert.strictEqual(core.pairSentenceUnits('甲。', '   '), null);
+assert.strictEqual(JSON.stringify(core.pairSentenceUnits('无标点', '没有标点')), JSON.stringify({ source: ['无标点'], target: ['没有标点'] }));
+
+const reuseRows = [
+  { no: 1, src: 'A. Repeat. C.', tgt: '甲。旧一。丙。' },
+  { no: 2, src: 'A. Repeat. C.', tgt: '甲。旧二。丙。' },
+  { no: 4, src: 'Opening. Repeat. Closing.', tgt: '开场。最新。结束。' },
+  { no: 5, src: 'Repeat.', tgt: '不能取当前行。' },
+  { no: 3, src: 'Repeat. Extra.', tgt: '数量不等。' },
+];
+let reuse = core.sentenceReuseCandidate({ currentNo: 5, currentSource: 'Before. Repeat. After.', rows: reuseRows });
+assert.ok(reuse);
+assert.strictEqual(reuse.kind, 'sentence-reuse');
+assert.strictEqual(reuse.label, '句级复用');
+assert.strictEqual(reuse.targetText, '最新。');
+assert.strictEqual(reuse.rowNo, 4);
+assert.strictEqual(reuse.sourceIndex, 1);
+assert.strictEqual(reuse.targetIndex, 1);
+assert.strictEqual(core.sentenceReuseCandidate({ currentNo: 5, currentSource: 'Before. Repeat. After.', rows: [
+  { no: 2, src: 'Repeat. Extra.', tgt: '数量不等。' },
+] }), null, 'conservative pairing refuses unequal sentence counts');
+assert.strictEqual(core.sentenceReuseCandidate({ currentNo: 5, currentSource: 'Before. Similar sentence. After.', rows: reuseRows }), null, 'S1 does not fuzzy-match sentences');
+assert.strictEqual(core.sentenceReuseCandidate({ currentNo: 5, currentSource: 'Hello {user}!', rows: [
+  { no: 3, src: 'Hello {name}!', tgt: '你好。' },
+] }), null, 'variables must match literally');
+assert.strictEqual(core.sentenceReuseCandidate({ currentNo: 5, currentSource: 'Hello {user}!', rows: [
+  { no: 3, src: 'Hello {user}!', tgt: '你好。' },
+] }).targetText, '你好。');
+assert.strictEqual(core.sentenceReuseCandidate({ currentNo: 5, currentSource: 'Hello, world!', rows: [
+  { no: 3, src: 'Hello，world！', tgt: '你好，世界！' },
+] }).targetText, '你好，世界！', 'width/space/punctuation normalization only affects the match key');
+assert.strictEqual(core.sentenceReuseCandidate({ currentNo: 5, currentSource: 'Repeat.', rows: [
+  { no: 3, src: 'Repeat.', tgt: '' },
+] }), null, 'empty target is not a candidate');
 console.log('INLINE_ASSIST_CORE_TEST: PASS');
