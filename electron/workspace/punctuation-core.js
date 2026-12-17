@@ -175,16 +175,19 @@ function punctKind(ch) {
   if (QUOTE_PUNCT.has(ch)) return "";
   if (PUNCT_FULL.has(ch)) return "full";
   if (PUNCT_HALF.has(ch)) return "half";
+  if (Object.prototype.hasOwnProperty.call(PUNCT_PAIR_FULL_TO_HALF, ch)) return "full";
+  if (ch === "·") return "half";
   const cp = ch.codePointAt(0);
-  // CJK punctuation / fullwidth forms. The explicit sets above are still
-  // needed for conversion names, but this catches the long tail automatically.
-  if ((cp >= 0xff01 && cp <= 0xff5e)
-      || (cp >= 0x3000 && cp <= 0x303f)
-      || (cp >= 0xfe10 && cp <= 0xfe19)
+  // Do not treat whole fullwidth/CJK blocks as punctuation: fullwidth Latin
+  // letters/digits, iteration marks, Hangzhou numerals, combining marks and
+  // non-punctuation symbols are text. Actual punctuation still comes from the
+  // Unicode P category plus the explicit conversion symbols above.
+  if (/\p{P}/u.test(ch) || /[|<>$+^=]/.test(ch)) return cp < 0x80 ? "half" : "full";
+  // Vertical and small CJK compatibility forms keep their existing long-tail
+  // punctuation classification.
+  if ((cp >= 0xfe10 && cp <= 0xfe19)
       || (cp >= 0xfe30 && cp <= 0xfe4f)
       || (cp >= 0xfe50 && cp <= 0xfe6b)) return "full";
-  if (ch === "·") return "half";
-  if (/\p{P}/u.test(ch) || /[|<>$+^=]/.test(ch)) return cp < 0x80 ? "half" : "full";
   return "";
 }
 
@@ -194,7 +197,7 @@ function punctReplacement(ch, kind) {
   if (table[ch]) return table[ch];
   const cp = ch.codePointAt(0);
   if (kind === "full" && cp >= 0xff01 && cp <= 0xff5e) {
-    return String.fromCodePoint(cp - 0xfee0);
+    return punctKind(ch) === "full" ? String.fromCodePoint(cp - 0xfee0) : "";
   }
   if (kind === "half" && cp >= 0x21 && cp <= 0x7e) {
     return String.fromCodePoint(cp + 0xfee0);
