@@ -28,8 +28,10 @@ const html = H.rowHtml({ type: 'TB', rate: '术语', src: 's', tgt: 't' }, 2, 0)
 assert.ok(html.includes('data-index="2"'));
 assert.ok(html.includes('Tag ×1'));
 assert.ok(html.includes('data-hit-jump="2"'));
+assert.ok(html.includes('hit-jump-spinner') && html.includes('hit-jump-label') && html.includes('定位中…'));
 assert.ok(html.includes('Ctrl+1 插入'));
 assert.ok(!html.includes('undefined'));
+assert.strictEqual(typeof H.cancelPendingJump, 'function');
 
 // Loading a next row with no cache must keep the previous list/detail context
 // dimmed in place, show a row-specific hint, and never clear the whole pane.

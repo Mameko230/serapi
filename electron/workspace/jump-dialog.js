@@ -63,19 +63,22 @@ function withTimeout(promise, ms) {
   ]);
 }
 
-async function ensureSelected(no, line) {
+async function ensureSelected(no, line, stillWanted) {
   const targetNo = Number(no);
   if (!Number.isFinite(targetNo) || targetNo < 1) return false;
+  if (typeof stillWanted === "function" && !stillWanted()) return false;
   let targetSeg = getSegments().find((seg) => Number(seg.no) === targetNo);
   if (!targetSeg || targetSeg._virtual || targetSeg._loading) {
     if (getVirtualRowsEnabled()) await deps.loadVirtualBlock(targetNo).catch(() => {});
     else if (!targetSeg) await deps.applySegmentWindow(targetNo - 1, targetNo).catch(() => {});
     targetSeg = getSegments().find((seg) => Number(seg.no) === targetNo);
   }
+  if (typeof stillWanted === "function" && !stillWanted()) return false;
   if (!targetSeg || targetSeg._virtual || targetSeg._loading) {
     deps.toast(`TM 对应段 #${targetNo} 暂时无法定位`);
     return false;
   }
+  if (typeof stillWanted === "function" && !stillWanted()) return false;
   const jumped = jumpSelectTarget(targetNo);
   if (jumped) {
     requestAnimationFrame(() => {

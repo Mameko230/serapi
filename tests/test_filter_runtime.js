@@ -753,6 +753,73 @@ const TEST_CODE = `
   await abandonedHits;
   stats().hitsManual = false;
 
+  // E321: a same-document refresh may replace the row object while its hits
+  // request is pending. The row key/no is still current, so the result must
+  // land and the loading UI must settle instead of making filters read [].
+  state.current = 0;
+  state.currentLine = 0;
+  state.hitFilter = "all";
+  hits = [];
+  hitsError = "";
+  hitsLoading = false;
+  hitsLoadingKey = "";
+  hitsCache.clear();
+  stats().hitsManual = true;
+  stats().deferNormalizeHits = true;
+  stats().hitsRequests = [];
+  stats().normalizeHits = [];
+  stats().hitEvents = [];
+  stats().hitsSlots = {};
+  const beforeReplacement = segments[0];
+  const pendingSameRow = loadHitsForSegment(beforeReplacement, 0, { force: true });
+  await waitFor("same-row pending request", () => stats().hitsRequests.length === 1);
+  stats().hitsSlots[beforeReplacement.key] = { status: "done", ok: true, rowId: beforeReplacement.key,
+    hits: [] };
+  await waitFor("same-row normalize", () => stats().normalizeHits.length === 1);
+  applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0, contextLines: [], qa: [], project: {},
+    segments: segments.map((seg, idx) => idx === 0 ? ({ ...seg }) : seg) });
+  if (segments[0] === beforeReplacement) fail("snapshot must replace the row object for this regression");
+  const replacementReply = stats().normalizeHits.shift();
+  replacementReply.resolve();
+  await pendingSameRow;
+  if (hitsLoading) fail("same-row replacement left hitsLoading stuck");
+  if (hitsLoadingKey) fail("same-row replacement left hitsLoadingKey behind");
+  if (hitsError) fail("same-row replacement produced an error: " + hitsError);
+  if (!hitsCache.has(hitsCacheKeyFor(segments[0]))) fail("same-row replacement discarded the completed hits result");
+  if (document.querySelector("#hitsLoadingHint").hidden !== true)
+    fail("same-row replacement left the loading hint visible after completion");
+  stats().deferNormalizeHits = false;
+  stats().hitsManual = false;
+
+  // E321: a TM jump waiting on the full-text corpus must yield if the user
+  // manually selects another row; its late result may not pull them back.
+  projectInfo.file = "synthetic.docx";
+  state.current = 0;
+  state.currentLine = 0;
+  const originalLoadCorpus = loadFullTextCorpus;
+  const originalEnsureForCancel = ensureSegmentSelected;
+  let releaseCorpus = null;
+  let ensureCallsAfterCancel = 0;
+  loadFullTextCorpus = () => new Promise((resolve) => { releaseCorpus = resolve; });
+  ensureSegmentSelected = async (...args) => {
+    ensureCallsAfterCancel += 1;
+    return typeof args[2] === "function" ? args[2]() : true;
+  };
+  try {
+    const cancelledJump = jumpToTmHit({ type: "TM", doc: "synthetic.docx",
+      src: "SOURCE-THAT-IS-NOT-LOADED", tgt: "old target", rowNo: null });
+    await waitFor("full-text scan waiting for cancellation", () => !!releaseCorpus);
+    state.current = 1;
+    releaseCorpus({ rows: [] });
+    await cancelledJump;
+    if (ensureCallsAfterCancel !== 0) fail("a manually superseded TM jump still called ensureSelected");
+    if (state.current !== 1) fail("a manually superseded TM jump moved the current row");
+  } finally {
+    loadFullTextCorpus = originalLoadCorpus;
+    ensureSegmentSelected = originalEnsureForCancel;
+    state.current = 0;
+  }
+
   console.log("FILTER_RUNTIME_TEST: PASS (offline only)");
   process.exit(0);
 })().catch((err) => {

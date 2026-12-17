@@ -18,6 +18,7 @@
 - E318 同文档 TM 跳转仍失败：命中可见原文 `src` 优先于 symbols-derived `srcPlain`（E183 同一事实，B 类缺陷修复）
 - E319 “回到先前段”按钮被左栏阅读遮罩 z-index 覆盖而几乎不可见（E316 交互修复，B 类缺陷修复）
 - E320 同文档 TM 未加载段仍提示未找到：换行被 memoQ 命中显示省略/工作区 `srcLines` 拼入空格，精确匹配失败；增加忽略空白第二遍匹配（B 类缺陷修复）
+- E321 同 row 对象被快照替换导致命中 loading 失去收尾与空筛选；未加载 TM 跳转按钮增加 busy/旋转、禁用并发与手动切段取消（B 类缺陷修复/交互）
 
 ## 条目
 
@@ -36,6 +37,7 @@
 | 本 PR | B 类缺陷修复 | E318 同文档 TM 跳转仍报未找到：可见 hit.src 与 srcPlain(symbols) 可能不是同一行，旧匹配优先用了 srcPlain；改为 src 优先、plain 回退，候选数组按目标/tie-break | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/待 |
 | 本 PR | B 类缺陷修复 | E319 回到先前段按钮 DOM 已显示、文字却几乎不可见：未进入 `.segments` 阅读遮罩的 z-index 1 层；CSS 补 `.segments > .tm-return` | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/待 |
 | 本 PR | B 类缺陷修复 | E320 同文档 TM 未加载段未找到：hit 可见原文省略换行空格而工作区 `srcLines` join 加入空格；hits-core 增加可选 ignoreWhitespace 第二遍匹配，app 先精确后忽略空白，候选顺序/目标 tie-break 保留 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev现场通过 |
+| 本 PR | B 类缺陷修复/交互 | E321 同 no+key 行对象替换仍收尾命中加载；筛选在 loading 中不假空/不断言 0；未加载 TM 跳转冒泡旋转与禁用、手动切换取消 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev 现场通过 |
 
 ## 详细记录
 
@@ -123,6 +125,15 @@
 - 修复：hits-core 的 `tmJumpMatchScore` / `tmJumpPick` 增加可选 `ignoreWhitespace` 参数（exact 调用完全保持）；第二遍把已归一化文本中的所有空白去掉再比较，target 候选同样享受该 fallback。app 的 `pickFrom` 对每个 source 候选先 exact、再 ignoreWhitespace 调一次，仍按 `[hit.src, hit.srcPlain]` 顺序、只在 loaded 无果后才走 corpus；target/rowNo tie-break 不变。只影响匹配，不改显示文本。
 - 守卫：`tests/test_hits_core.js` 增加 `第一行 第二行 第三行` ↔ `第一行第二行第三行` 的 exact 失败/loose 命中与 pick 断言；`tests/test_filter_runtime.js` 把可见 `hit.src` 改为无空格 `VisibleTMsource`、`srcPlain` 仍等于当前行 source，修复前会回退挑中当前段失败（tmReturnState null），修复后可见 src 忽略空白命中目标并走真实 ensureSelected 切段。**live dev 验证**：reload 最新代码后对刚失败的同一命中 `.hit-jump[1]` 点击，toast「已跳到 TM 对应段 #222」，当前段 2→222，显示 `← 回到先前段 #2`；点击按钮后回当前段 2、按钮隐藏。此前的按钮遮挡 E319 修复也随现场确认可见可点。
 - 验证：全量 155/155、Electron 12/12、check_arch PASS；app 4447→4448（<4500）。本次是 dev 现场实测（尚未安装版）。
+
+### 本 PR：E321 命中 loading 收尾与未加载 TM 跳转 busy 反馈（B 类缺陷修复/交互）
+
+- 用户凭截图报告：点未缓存段偶尔卡在「正在读取第 N 段记忆与术语…」，此时切 TM/TB 筛选会显示「没有命中」，左栏重选才恢复；未加载段 TM「跳转」等待时按钮无反馈。grilling Q1–Q5 已确认：加载状态优先于空态、按 `no+key` 认定同一段、点击后按钮 spinner+「定位中…」且全组暂时禁用、手动选段/切文档取消待定跳转、实际全文扫描性能另轮优化。
+- 现场证据（dev 2500 段，current=798）：`hits` store=0、`hitsLoading=false`、`hitsLoadingKey=''`、`hitsError=''`、cache 无当前 key，但 DOM 还有 5 条旧卡与可见 loading 提示；筛选读空数组显示空态。根因是 `loadHitsForSegment` 成功与 finally 仍用 `segments[index] !== seg` 对象身份；同文档快照（`applySnapshot`）会替换当前行对象，导致成功结果被丢弃（不写 hits/cache）、finally 清掉 `hitsLoading` 却因旧对象条件跳过 `renderHits()`。`scheduleHitsRefresh`/`scheduleHitsAutoRefresh` 也用了同一对象身份检查。
+- 修复：新增 `hitsRowStillCurrent(seg,index)` 以当前 index + `no+key` 判断同一段，替换 hits 请求成功/失败/finally 与刷新/自动刷新定时器的身份检查；成功路径用当前 live 段构建 AR 并刷新/通知，loading 收尾一定在逻辑当前段上 render。`hits-view` 保留 `loading && list.length===0` 时不画空态（已有 E314 的旧列表保留），计数在未完成前不写 0。
+- 跳转反馈：`hits-view` 的 `.hit-jump` 改为“跳转 / 定位中…”双标签 grid（宽度不跳），点击后所有 `.hit-jump` 置 disabled（灰色），被点按钮加 `is-loading`、`aria-busy="true"`、spinner（`full-filter-spin`）与「定位中…」；Promise finally 恢复。`selectSegment`/documentChanged 调 `hitsView.cancelPendingJump`；`jump-dialog.ensureSelected` 新增可选 stillWanted，`jumpToTmHit` 在等待全文 corpus 和块加载前后检查 origin 当前 no/key/doc generation，手动切段/切文档后迟到结果直接丢弃。
+- 守卫：`tests/test_filter_runtime.js` 新增同 no+key 行对象替换期间 pending request 的收尾/缓存写入/loading hint 隐藏回归，以及 jump waiting 时手动切段不调用 ensureSelected 的取消回归；`tests/test_hits_view.js` 断言新按钮 markup 与 `cancelPendingJump` API。`electron/workspace/styles.css` 新增 disabled/spinner/双标签样式。全量 155/155、Electron 12/12、check_arch PASS。
+- dev smoke（2500 段，current=798）：先 reload 后正常收尾 hits=5/loading=false/hint hidden；受控在 force request 前克隆当前行并 `applySnapshot`（`replaced=true`）后等待，hits=5/loading=false/hint hidden（旧代码会在该路径卡住）；loading 中把筛选切 TB 时 hint 可见、列表不显示空态，恢复后原 hits 正常。延迟 corpus 点击 `[data-hit-jump=0]`：5 个 jump 全 disabled、1 个 active、`aria-busy=true`、idle label hidden、busy visible、spinner animation=`full-filter-spin`；手动选 799 后 active/disabled=0，2 秒后 current 仍 799，没有迟到跳段；回复到 798、hits=5。未做实际扫描性能优化、未做安装版复测。
 
 ### 待规划（持续有效，未排期）
 
