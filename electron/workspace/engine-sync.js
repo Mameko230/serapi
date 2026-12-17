@@ -292,6 +292,7 @@ function getVirtualBlockController() {
   virtualBlockController = factory.create({
     document, window, ctx: virtualBlockContext, VIRTUAL_BLOCK_SIZE,
     mergeVirtualRows, makeVirtualPlaceholder, renderSegmentList, patchSegmentListRow, renderEditor, loadSegmentDetail,
+    enableVirtualRows, getDocumentRowTotal,
     getDocumentGeneration: () => documentGeneration,
   });
   return virtualBlockController;
@@ -300,6 +301,12 @@ function getVirtualBlockController() {
 async function loadVirtualBlockNow(rowNo, background) {
   const controller = getVirtualBlockController();
   return controller ? controller.loadNow(rowNo, background) : false;
+}
+
+// E307: fetch the remembered row's block before the first list paint.
+async function preloadRememberedBlock(rowNo, expectedKey) {
+  const controller = getVirtualBlockController();
+  return controller ? controller.preload(rowNo, expectedKey) : false;
 }
 
 function scheduleVirtualScroll() {
@@ -718,6 +725,7 @@ async function pollEngineForRealRows() {
       queueRemoteContentRows,
       loadVirtualBlock,
       loadVirtualBlockNow,
+      preloadRememberedBlock,
       scheduleVirtualScroll,
       scheduleEngineRefresh,
       refreshWorkspaceFromEngine,

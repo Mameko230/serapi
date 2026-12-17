@@ -57,6 +57,7 @@ window.SerapiBootGlue = (() => {
     rejectCurrentSegment,
     renderContext,
     renderEditor,
+    preloadRememberedRowForBoot,
     restoreRememberedRow,
     renderHitDetail,
     renderHits,
@@ -628,7 +629,12 @@ async function bootWorkspace() {
   initEditorActions();
   initDictionarySelection();
   document.body.classList.add("workspace-empty");
+  document.body.classList.add("workspace-booting");
   await loadWorkspaceSnapshot();
+  let bootMemoryPreload = null;
+  if (typeof preloadRememberedRowForBoot === "function") {
+    try { bootMemoryPreload = preloadRememberedRowForBoot(); } catch (_) {}
+  }
   await refreshTagProfile(true);
   const config = await initWelcome(false);
   // initWelcome already read the persisted config. Keep it available in the
@@ -641,6 +647,7 @@ async function bootWorkspace() {
   loadBuildInfo();
   maybeAutoUpdateCheck();
   if (!segments.length) {
+    document.body.classList.remove("workspace-booting");
     initHomeBindings();
     initHome(config);
     scheduleEngineRefresh(1200);
@@ -648,7 +655,6 @@ async function bootWorkspace() {
     maybeRestoreSession(config);
     return;
   }
-  enterWorkspaceView();
   renderSegmentList();
   renderContext();
   renderEditor(segments[state.current]);
@@ -659,12 +665,13 @@ async function bootWorkspace() {
   resetHeaderPlaceholder();
   scheduleStatusSync(900);
   setInterval(() => { if (getWorkspaceSource() === "engine-listRows") refreshPageMeta(); }, 5000);
+  let restoredRememberedRow = false;
+  try { if (bootMemoryPreload) await bootMemoryPreload; } catch (_) {}
+  try { restoredRememberedRow = await restoreRememberedRow({ totalAuthoritative: false }); } catch (_) {}
+  enterWorkspaceView();
+  document.body.classList.remove("workspace-booting");
   scheduleEngineRefresh(2500);
   pollEngineForRealRows();
-  let restoredRememberedRow = false;
-  try {
-    restoredRememberedRow = await restoreRememberedRow({ totalAuthoritative: false });
-  } catch (_) {}
   if (!restoredRememberedRow) loadSegmentDetail(state.current);
 }
     return {

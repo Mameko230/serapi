@@ -889,3 +889,29 @@ dev CDP 复现（2500 段测试文档第 2 段，1 个合成字符，无服务�
 2. 在含 Tag/换行 Tag 的段做同样操作，确认 Enter 建行后的 DOM、model 与保存结果无 Tag 徽章文本。
 3. IME 候选窗未提交时按 Enter、Ctrl+S、Ctrl+Enter、Backspace 与点/切换段，确认不提前写回、不丢 preedit、不吞字；取消合成不置脏、不产生草稿。
 4. 记录构建号、是否安装版、是否真实 IME、结果与段号；不得记录真实 URL、GUID、项目名、正文或注释。未在物理输入法/安装版通过前只写“已实现，待真机验证”。
+
+## E307 深段启动首屏不闪现与目标块预取（2026-12-17，dev 复测通过，待安装版）
+
+背景（用户 Q3）：记忆深段时启动先画出首窗口/前 100 段再跳到记忆段。用户要求消除这段错误首屏，并希望加快回到记忆段；E302/E303 只修恢复逻辑与切换事务，没有处理恢复完成前的首屏绘制。
+
+根因：boot 在 `restoreRememberedRow` 之前先 `renderSegmentList`/`renderEditor`；`loadEngineSnapshot` 在启用虚拟脚手架时还会提前 `renderSegmentList`；E302 的恢复仍要等 `listRows` 的暂态 total 变权威后才加载目标块。浏览器在此期间已经绘制了首窗口。
+
+实现（B 类，用户选 A+B，不采用本地内容缓存）：
+
+- boot 在 `loadWorkspaceSnapshot` 后立即并行启动目标块预取（`segment-select.preloadRememberedRowForBoot` → `engine-sync.preloadRememberedBlock` → `virtual-block.preload`），直接按记忆 `{no,key}` 请求 `windowRows` 并 `workspace.normalize`，不等待 total 权威；目标 key 校验通过后才扩展暂态脚手架并合并，失败回落 E302 pending restore。
+- boot 期间 body 加 `workspace-booting` 隐藏 `.workspace`，到 `restoreRememberedRow` 决定首屏后才移除；本轮策略是“不画首屏”，未新增骨架 UI。不自动激活 Engine 行，不改写回/确认/草稿/记忆语义；目标块复用既有内存虚拟块缓存，不新增持久内容缓存、localStorage key 或网络目的地。
+
+守卫：`tests/test_segment_memory.js`（boot 顺序、隐藏、预取接线、已加载行跳过、虚拟目标、记住开关、CSS）、`tests/test_virtual_block_generation.js`（不等 total 扩脚手架、key 不符拒绝、代次丢弃）。全量 153/153、Electron 12/12、check_arch PASS。
+
+dev 探针（2500 段测试文档、记忆深段 1040、Engine 窗口先回到首行，再对页面禁用缓存重载 3 次；只记录段号、时间、计数，无服务端写回）：
+
+- 改前（main `5f8e336`）：首次可见是首窗口行 1..6（281/355/408ms）；记忆段 1040 在 427/440/510ms 才可见。错误窗口可见约 85–146ms。
+- 改后（本 PR）：首次 DOM 仍渲染首窗口但被 `workspace-booting` 隐藏（147/280/335ms）；首次可见即记忆段附近窗口（397–437ms，首屏段号由 1030 起且含 1040），未再出现首窗口；隐藏到恢复完成的额外等待没有造成目标时延大幅变化，样本小，本轮不宣称显著提速。
+
+真机步骤（安装版）：
+
+1. 在长文档选一个深段并记住上次位置；把 Engine 窗口回到首行后完全退出再启动（冷启动）以及重启工作区（热启动）各一次，观察工作区首次可见内容应是记忆段附近窗口，不应先显示首窗口再跳。
+2. 首轮 `listRows` 只报暂态 total 时，确认目标块仍能加载/恢复；弱网或 `windowRows`/normalize 临时失败时，记忆不被误删，回落 pending restore 后仍能恢复。
+3. 首次可见后检查目标段是否聚焦、列表滚动位置、前后滚动加载、TM/TB、QA 与草稿三态是否正常；确认没有自动激活 Engine 行、没有服务端写回。
+4. 在 Engine 未就绪进入空分支的冷启动中，复核 home/自动恢复路径是否仍会出现首窗口闪现；本轮 dev 仅覆盖有工作区快照的启动路径。
+5. 记录安装版构建号、冷/热启动、首屏段号、记忆段号、耗时与是否回落；不得记录 URL、GUID、项目名、正文或注释。未在安装版通过前只写“已实现，待真机验证”。

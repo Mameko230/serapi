@@ -1446,6 +1446,7 @@ body.dark { --jade: #8fd4c0; --jade-soft: rgba(143, 212, 192, .12); }
 
 /* No synthetic/demo workspace underneath the welcome screen. */
 body.workspace-empty .workspace { opacity: 0; pointer-events: none; }
+body.workspace-booting .workspace { opacity: 0; pointer-events: none; }
 body.workspace-empty .statusbar { opacity: .35; }
 
 

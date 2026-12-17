@@ -24,9 +24,10 @@ function makeHarness(options) {
   let generation = opts.generation || 0;
   const merged = [];
   const loads = [];
+  const enableCalls = [];
   const host = opts.host || {};
   const ctx = {
-    virtualRowsEnabled: true,
+    virtualRowsEnabled: opts.virtualRowsEnabled !== false,
     virtualLoadedBlocks: new Set(),
     virtualLoadingBlocks: new Set(),
     virtualBlockLoadedAt: new Map(),
@@ -46,9 +47,14 @@ function makeHarness(options) {
     patchSegmentListRow: () => {},
     renderEditor: () => {},
     loadSegmentDetail: (index) => { loads.push(index); },
+    enableVirtualRows: (total, loaded) => {
+      enableCalls.push([total, loaded]);
+      return typeof opts.enableVirtualRows === "function" ? opts.enableVirtualRows(total, loaded) : true;
+    },
+    getDocumentRowTotal: () => Number(opts.documentRowTotal) || 100,
   });
   return {
-    api, ctx, merged, loads,
+    api, ctx, merged, loads, enableCalls,
     setGeneration(value) { generation = value; },
   };
 }
@@ -91,9 +97,73 @@ async function testFreshBlockIsMerged() {
   assert.strictEqual(h.ctx.virtualLoadingBlocks.size, 0);
 }
 
+async function testPreloadExpandsScaffoldBeforeFirstPaint() {
+  const h = makeHarness({
+    virtualRowsEnabled: false,
+    documentRowTotal: 100,
+    host: {
+      invokeEngineApi: async (name) => {
+        assert.strictEqual(name, "windowRows");
+        return { ok: true, value: { ok: true, rows: [{ rowNo: 120, key: "row-120" }], total: 250 } };
+      },
+      sidecar: {
+        call: async () => ({ ok: true, result: { segments: [{ no: 120, key: "row-120" }] } }),
+      },
+    },
+  });
+  assert.strictEqual(await h.api.preload(120, "row-120"), true,
+    "a deep remembered row is fetched without waiting for an authoritative total");
+  assert.strictEqual(h.enableCalls.length, 1, "the provisional scaffold is expanded after identity verification");
+  assert.strictEqual(h.enableCalls[0][0], 250, "the measured window total seeds the scaffold");
+  assert.strictEqual(h.enableCalls[0][1].length, 1, "existing loaded rows are preserved as scaffold input");
+  assert.deepStrictEqual(h.merged, [[{ no: 120, key: "row-120" }]]);
+  assert.ok(h.ctx.virtualLoadedBlocks.has(101), "the prefetched block is cached for the normal restore load");
+  assert.strictEqual(h.ctx.virtualLoadingBlocks.size, 0);
+}
+
+async function testPreloadRejectsUnverifiedTarget() {
+  const h = makeHarness({
+    virtualRowsEnabled: false,
+    host: {
+      invokeEngineApi: async () => ({ ok: true, value: { ok: true, rows: [{ rowNo: 120, key: "other-key" }], total: 250 } }),
+      sidecar: { call: async () => ({ ok: true, result: { segments: [{ no: 120, key: "other-key" }] } }) },
+    },
+  });
+  assert.strictEqual(await h.api.preload(120, "row-120"), false,
+    "a block whose target key differs must not expand the scaffold");
+  assert.strictEqual(h.enableCalls.length, 0);
+  assert.strictEqual(h.merged.length, 0);
+  assert.strictEqual(h.ctx.virtualLoadedBlocks.size, 0);
+}
+
+async function testStalePreloadIsDiscarded() {
+  const pendingRows = deferred();
+  const pendingNormalize = deferred();
+  const h = makeHarness({
+    generation: 2,
+    virtualRowsEnabled: false,
+    host: {
+      invokeEngineApi: () => pendingRows.promise,
+      sidecar: { call: () => pendingNormalize.promise },
+    },
+  });
+  const loading = h.api.preload(120, "row-120");
+  pendingRows.resolve({ ok: true, value: { ok: true, rows: [{ rowNo: 120, key: "row-120" }], total: 250 } });
+  await Promise.resolve();
+  await Promise.resolve();
+  h.setGeneration(3);
+  pendingNormalize.resolve({ ok: true, result: { segments: [{ no: 120, key: "row-120" }] } });
+  assert.strictEqual(await loading, false, "a preload from a previous document generation must be discarded");
+  assert.strictEqual(h.enableCalls.length, 0);
+  assert.strictEqual(h.merged.length, 0);
+}
+
 (async () => {
   await testStaleBlockIsDiscarded();
   await testFreshBlockIsMerged();
+  await testPreloadExpandsScaffoldBeforeFirstPaint();
+  await testPreloadRejectsUnverifiedTarget();
+  await testStalePreloadIsDiscarded();
   console.log('VIRTUAL_BLOCK_GENERATION_TEST: PASS');
 })().catch((error) => {
   console.error(error);
