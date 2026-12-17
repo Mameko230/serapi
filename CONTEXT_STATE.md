@@ -6,7 +6,7 @@
 - 更新时间：2026-12-17
 - 分支：`main`（以 `git log -1` 为准）
 - 最近主线：以 `git log -1` 为准（2026-12-17 #216–#219 E306–E309 修复）；当前发布 v2.4.1（latest，已由用户安装版复测/验收）
-- 当前目标：用户确认 E313/E314 三个 bug 的 dev 测试通过（2026-12-17）。Q4 独立优化项 E315“快速切段 TM/TB 偶发漏读”已离线合入 #233：bridge 同 rowId 请求代数隔离，旧失败/成功不再污染新请求的槽，远端全局 hits 失效后为当前行重开新 epoch 读取；155/155、Electron 12/12、check_arch PASS，待 dev 复测。E313 #229、E314 #231 已合，dev 通过但安装版证据仍待；此前 inline assist v1 四片 #223/#225/#226/#227 离线已合（[docs/INLINE_ASSIST_PLAN.md](docs/INLINE_ASSIST_PLAN.md)，ADR-0016 accepted），E310–E312 待安装版；E307 已知前窗闪烁。
+- 当前目标：用户确认 E313/E314 dev 测试通过（2026-12-17）。Q4 E315 #233 已合（快速切段 TM/TB 的 bridge 同 rowId 请求代数隔离 + 远端失效自愈）。用户随后反馈未缓存段仍可能一直 loading，且同文档 TM 跳转报未找到；另按 grilling Q1–Q4 把跳转对比面板/恢复原左栏改为列表上方静态 `← 回到先前段 #N` 单按钮、无临时筛选、原段原行原列/滚动精确恢复。E316 已离线合入 #235；155/155、Electron 12/12、check_arch PASS，待 dev 复测。E313 #229、E314 #231 已合 dev 通过但安装版证据仍待；E315/E316 待 dev；此前 inline assist v1 四片 #223/#225/#226/#227 离线已合（[docs/INLINE_ASSIST_PLAN.md](docs/INLINE_ASSIST_PLAN.md)，ADR-0016 accepted），E310–E312 待安装版；E307 已知前窗闪烁。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
 
 ## 验证状态
@@ -19,7 +19,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 
 ## 当前架构事实
 
-- workspace 模块图：`electron/workspace/module-graph.json`（87 scripts）；`app.js` 4,424 行组合根；bridge 38/38 ESM 源 + 预构建 bundle。
+- workspace 模块图：`electron/workspace/module-graph.json`（87 scripts）；`app.js` 4,435 行组合根；bridge 38/38 ESM 源 + 预构建 bundle。
 - 已抽 workspace 模块：autosave-manager/confirm-coordinator/status-authority/row-switch-orchestrator/hits-manager/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input/editor-actions/inline-assist/onboarding-tour/update-center/assets/settings/font/window-background/jump-dialog/home-view/concordance/punctuation/task-picker/target-caret/target-edit/document-switch/workspace-splitter/engine-events/ui-config/preferences/filter-native/hit-menu/filter-run/segment-detail/status-sync/page-meta/virtual-block/write-back/engine-sync/local-edit-state/segment-select 等；完整脚本与依赖顺序见 `electron/workspace/module-graph.json`，模块职责见 `docs/MODULE_GOVERNANCE.md`。
 - 模块治理：`docs/MODULE_GOVERNANCE.md` 定义 owner/公开面/状态所有权；`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记 20 个高风险模块；`tests/test_module_contract.py` 守卫 owner/测试/冒烟/依赖，`tests/test_architecture_limits.py` 与 `tests/test_module_contract.py` 共用唯一预算源 `tests/architecture_budget.py`（app.js 4,500 行）。
 - ADR：16 份；ADR-0016（inline assist 层）、ADR-0014（文档切换事务）与 ADR-0015（切段不自动写回）accepted，ADR-0011 superseded（未实施自动写回）。
@@ -56,6 +56,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 - #229：E313 状态/详情同步绑定恢复、跨文档状态隔离、Ctrl+S 已确认段左栏状态刷新；离线守卫通过，待 dev 复测。
 - #231：E314 确认自动前进后抑制 status ack/status-only 收敛的 editor/detail 重绘，TMTB 无缓存加载保留旧列表与段号 loading，保护译文光标；离线守卫通过，待 dev 复测。
 - #233：E315 快速切段 TM/TB 偶发漏读：同 rowId 请求代数隔离、旧代响应不写/不缓存/不 finish；远端 hits 全局失效后自动为当前行重开新 epoch 读取；离线守卫通过，待 dev 复测。
+- #235：E316 未缓存段 loading 收尾（接管 loading 的 background 失败/结束必须重绘）、同文档 TM 跳转 source 优先匹配与 target/rowNo tie-break、去对比面板改“回到先前段”按钮（原行原列/滚动恢复、切文档/新跳转生命周期）；离线守卫通过，待 dev 复测。
 - #112：退役旧入口文档并清理现行引用。
 - #113：新增 ADR-0009 行会话模块化共识。
 - #114：修复 i18n loader 测试的多行 node eval 兼容性。
