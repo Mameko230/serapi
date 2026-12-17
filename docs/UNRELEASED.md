@@ -22,7 +22,7 @@
 - E322 单段 5000 字长文 TB 高亮/标点重绘 O(n×m) 卡顿：平面偏移区间索引 + 二分查找，保留 Range fallback（A 类性能优化）
 - E323 inline assist v2 开发计划与 ADR-0017：整句前缀续写、当前段 TM 精确候选、光标上下文、排序/来源说明；B/C 仅评测（C 类设计/规划；未实现）
 - E324 inline assist v2 合成评测集（60 条，日→中/中→日各 30）与 v1 基线：correct 40/60、正例覆盖 16/30、误报 6；离线运行器与结构守卫（C 类评测/守卫）
-- E325 inline assist v2 第一片（A+D）：光标上下文、整句前缀续写、TM 精确命中、固定排序与来源/原因说明；v2 评测 60/60、dev smoke 通过，安装版待（C 类功能）
+- E325 inline assist v2 第一片（A+D）：光标上下文、整句前缀续写、TM 精确命中、固定排序与来源/原因说明；v2 评测 60/60、dev smoke 与打包安装版复测通过（C 类功能）
 
 ## 条目
 
@@ -45,7 +45,7 @@
 | 本 PR | A 类性能优化 | E322 5000 字单段长文：term-highlight 平面区间索引 + 二分 overlap，标点/术语重绘 26.1→3.3ms；输入事件中位 48→32ms | 本 PR | agent | 离线 156/156、Electron 12/12、check_arch PASS；隔离 fixture dev 基准；安装版待 |
 | 本 PR | C 类设计/规划 | E323 inline assist v2 计划与 ADR-0017：本地数据、单条 ghost、A+D 第一片；评测先行，未实现 | 本 PR | agent | docs-only；v1 E310–E312 安装版通过（2026-12-18 用户确认） |
 | 本 PR | C 类评测/守卫 | E324 inline assist v2 合成评测集 60 条 + 离线运行器；v1 基线 correct40/60、正例覆盖16/30、误报6；v2 尚未实现 | 本 PR | agent | 离线结构/基线守卫通过；docs-only 无运行时行为 |
-| 本 PR | C 类功能 | E325 inline assist v2 第一片 A+D：上下文/整句前缀续写/TM 精确候选/排序与来源说明；新 helper 同 owner；评测60/60、157/157、dev smoke通过 | 本 PR | agent | 离线/隔离 fixture dev通过；安装版待 |
+| 本 PR | C 类功能 | E325 inline assist v2 第一片 A+D：上下文/整句前缀续写/TM 精确候选/排序与来源说明；新 helper 同 owner；评测60/60、157/157、dev smoke通过 | 本 PR | agent | 离线/隔离 fixture dev通过；打包安装版复测通过（win-unpacked，未跑Setup） |
 
 ## 详细记录
 
@@ -165,13 +165,14 @@
 - 新增 `scripts/eval_inline_assist_v2.mjs`（仅 `--mode v1`）：真实调用 v1 `termPrefixCandidate`/`nearTermCandidate`/`sentenceReuseCandidate`；`trigger:typing` 走术语路径，`entry` 走句级入口路径。基线：correct 40/60、coverage 16/30=0.5333、precision 16/(16+6)=0.7273、falsePositives 6。14 条正例漏报来自 v2 前缀续写/TM/上下文；6 条误报全部来自 v1 不看光标上下文。
 - 基线记录与口径见 `docs/INLINE_ASSIST_V2_EVAL.md`；新增 `tests/test_inline_assist_v2_eval.js` 固定数据结构和 v1 基线（纳入全量），不改产品行为/旧测试/安装版状态。
 
-### 本 PR：E325 inline assist v2 第一片 A+D（C 类功能，安装版待）
+### 本 PR：E325 inline assist v2 第一片 A+D（C 类功能，打包安装版复测通过；未跑 Setup）
 
 - 用户 grilling 已确认并合并计划/ADR-0017（#247）与 60 条合成评测基线（#248）。本 PR 实现第一片：`inline-assist-v2-core.js` 归同 `workspace-inline-assist` owner（不新增 store/模型/网络），`inline-assist.js` 接入；`app.js` 不改。
 - 行为：光标所在目标句唯一对应源句后，`句级复用` 显示 `同文档 #rowNo · 完全一致`；输入候选 target 的**整句前缀**时显示 `句级续写` 只补缺失后缀，未匹配非空输入不回退整句，退格回匹配前缀可重算；有 Tag 的候选不参与前缀续写。当前段有效 TM hit 且源句归一化后完全相等时 `TM 精确命中`（显示 TM 名、完全一致、命中率仅作匹配元数据）；非精确 TM 不显示。排序：术语 v1 > 句级续写 > 同文档旧段完全复用 > TM 精确命中；来源/原因显示在现有 ghost meta，无新面板。
 - 性能/缓存：进入段构建一次 `buildSentenceIndex`；输入只走 `pickSentenceCandidate` 缓存索引（不重扫旧行），在 `afterEditorRender`/`invalidate`/`focusin` 失效。800 行合成纯函数基准：build p50 4.27/p95 4.53ms 一次，cached pick p95 0.0008ms；真实 UI 仍以 dev/安装版目测为准。
 - 守卫：`tests/test_inline_assist_core.js`（v2 core 纯断言）、`tests/test_inline_assist.js`（控制器：续写/未匹配不回退/退格/上下文歧义不猜/TM 精确/带 Tag 不续写/来源文案/索引缓存）、`tests/test_inline_assist_v2_eval.js`（v2 60/60、v1 基线不变）；全量 157/157、Electron 12/12、check_arch PASS。
-- 隔离 fixture dev smoke（2 段合成，9225）：空目标 focus 显示 `句级复用 · 同文档 #1 · 完全一致`；真实输入“打开”后只显示后缀“设置界面。”、meta `句级续写 · 同文档 #1 · 前缀匹配`，ghost 在编辑根外；真实 Tab 后文本=`打开设置界面。`、dirty=true、ghost 隐藏。B/C 仍仅评测，未启用；安装版复测见 E325；v1 E310–E312 已是用户确认安装版通过。
+- 隔离 fixture dev smoke（2 段合成，9225）：空目标 focus 显示 `句级复用 · 同文档 #1 · 完全一致`；真实输入“打开”后只显示后缀“设置界面。”、meta `句级续写 · 同文档 #1 · 前缀匹配`，ghost 在编辑根外；真实 Tab 后文本=`打开设置界面。`、dirty=true、ghost 隐藏。B/C 仍仅评测，未启用；v1 E310–E312 已是用户确认安装版通过。
+- 打包安装版复测（2026-12-18，通过）：从 main `8f58265` 重建侧车并用 electron-builder 26.18.0 生成本地 2.4.1 安装包；启动与安装包同 app.asar 的 `win-unpacked`（fresh `LOCALAPPDATA`、fixture 模式、CDP 9226、纯合成 2 段，不碰真实项目）验证了旧段同句 `句级复用`、真实输入“打开”→ghost 只显示 `设置界面。`/meta `句级续写 · 同文档 #1 · 前缀匹配`、真实 Tab 后 tgt=`打开设置界面。`/dirty=true/ghost hidden，以及合成 TM 精确命中→Tab 接受。**未运行 NSIS Setup 覆盖现有安装**；Setup 实装、IME/退格/带 Tag/多句歧义等余项留作清单，离线守卫已覆盖。
 
 ### 待规划（持续有效，未排期）
 

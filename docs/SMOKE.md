@@ -1116,12 +1116,20 @@ dev smoke（2500 段，current=798）：reload 恢复后正常 hits=5、loading=
 
 安装版复测：打开或构造含 5000 字同段长文，且当前段 TB terms 在 src/tgt 多次出现（可人工粘贴合成数据；不要用真实正文），连续输入/替换一段，标点与术语虚线不应再造成明显卡顿；滚动、方向键、全选复制仍正常。若变慢，记录段号、src/tgt 字符数、TB 数量、是否可重复及本机配置；不要记录正文。此轮只做隔离 dev 基准，不冒称安装版通过。
 
-## E325 inline assist v2 第一片：句级上下文/续写、TM 精确命中与来源说明（2026-12-18，隔离 fixture dev smoke 通过，待安装版）
+## E325 inline assist v2 第一片：句级上下文/续写、TM 精确命中与来源说明（2026-12-18，隔离 fixture dev smoke + 打包安装版复测通过）
 
 范围：A+D 第一片，仍未启用 B/C（模糊/更灵活对齐）。上下文：仅当前光标所在目标句对应源句；句界沿用最小句切分（。！？.!?、硬换行）；句序不能唯一确定时（多句空目标等）不猜。前缀：从当前目标句句首到光标的完整字面文本，必须是候选 target 前缀；Tab 只补缺失后缀；非空不匹配不回退整句；退格回到可匹配前缀可重算；只有纯文本候选参与前缀续写。来源：同文档旧段 `#号 · 完全一致`、TM 精确 `TM名 · 完全一致 · 命中率`、术语 TB 来源。排序：术语 v1 > 句级续写 > 同文档旧段完全复用 > TM 精确命中。仍是一条只读 ghost，Tab/Esc 不变。
 
 守卫：`tests/test_inline_assist_v2_eval.js` 的 `--mode v2` 对 60 条合成集（日→中/中→日各30）结果 60/60、正例覆盖 30/30、误报0；`tests/test_inline_assist_core.js` 加 `textBeforeCaret`/sentencePrefixState/上下文/TM/前缀纯断言；`tests/test_inline_assist.js` 加 real controller 场景：完整句前缀续写、未匹配不回退、退格重算、空目标多句歧义不猜、完成后上下文选中、TM 精确命中接受、带 Tag 候选不参与前缀续写、来源/原因文案、每进入一次索引缓存（打字不重扫旧行）。全量 157/157、Electron 12/12、check_arch PASS。
 
-dev smoke（隔离 fixture Electron 9225，纯合成 2 段）：当前段 target 为空且源句与旧段完全一致，focus 后 ghost=`打开设置界面。`，meta=`句级复用 · 同文档 #1 · 完全一致 · Tab 接受 · Esc 关闭`；输入 `打开` 后 ghost 只显示 `设置界面。`，meta=`句级续写 · 同文档 #1 · 前缀匹配 · Tab 接受 · Esc 关闭`，ghost 在 BODY（编辑根外）；真实 Tab 后文本=`打开设置界面。`、dirty=true、ghost 隐藏，未重复前缀。此为隔离 fixture dev，不是安装版回执。
+dev smoke（隔离 fixture Electron 9225，纯合成 2 段）：当前段 target 为空且源句与旧段完全一致，focus 并设定目标选区后 ghost=`打开设置界面。`，meta=`句级复用 · 同文档 #1 · 完全一致 · Tab 接受 · Esc 关闭`；输入 `打开` 后 ghost 只显示 `设置界面。`，meta=`句级续写 · 同文档 #1 · 前缀匹配 · Tab 接受 · Esc 关闭`，ghost 在 BODY（编辑根外）；真实 Tab 后文本=`打开设置界面。`、dirty=true、ghost 隐藏，未重复前缀。此轮 CDP 自动化窗口未观察到 rAF tick，首条候选由 `evaluateSentence()` 在同一焦点/目标选区下计算，不把 focusin rAF 定时作为 dev 回执；focusin 调度由离线 controller 测试守卫。此为隔离 fixture dev，不是安装版回执。
 
 安装版复测：用合成/脱敏的两条以上已保存旧段与一段当前空译文，按顺序检查：(1) 空目标/多句歧义不主动弹；(2) 当前句有唯一候选时显示 `句级复用` 和 `同文档 #N · 完全一致`，Tab 后整句 token/文本走普通编辑；(3) 打候选译文的完整前缀（从当前句首）→ `句级续写` 只补后缀，不重复已有输入；(4) 改到不匹配的输入→ghost 立即收起、无整句回退；退格回前缀→可再显示；(5) 带 Tag 候选前缀续写不出现；整句复用仍按 `将跳过 N 个 Tag`；(6) 当前段已有 TM hit 且源句完全相等→ `TM 精确命中 · TM名 · 完全一致 · 命中率`，Tab 后走同句级 token/映射；非精确 TM 不出建议；(7) 输入/接受期间 IME、Esc、移动光标、失焦、切段、旧 hits 失效仍立即收起，无新网络/正文日志。
+
+**打包安装版复测记录（2026-12-18，通过）**：从 `main` `8f58265`（package version 2.4.1）用 PyInstaller 重建 sidecar，electron-builder 26.18.0 生成 `Serapi-Setup-2.4.1.exe` 与同资源 `dist/win-unpacked`；`verify-clean-package.cjs` 报无本地 Chromium profile/user data。为不覆盖现有安装，复测启动的是**与安装包同 app.asar 的 win-unpacked 二进制（未运行 NSIS Setup）**：fresh `LOCALAPPDATA`、fixture 模式、CDP 9226，纯合成 2 段（旧段有保存译文、当前段同源句空译文；不写真实项目）。app.asar 含 `workspace/inline-assist-v2-core.js`，`Serapi.exe` 版本 2.4.1，大小/哈希见下。
+
+- 旧段同源句候选 + 三元组：聚焦并设定目标选区后调用 `evaluateSentence()`，ghost=`打开设置界面。`、meta=`句级复用 · 同文档 #1 · 完全一致 · Tab 接受 · Esc 关闭`，kind=`sentence-reuse`、rowNo=1。
+- 真实 CDP 输入 `打开`：ghost 文本只显示 `设置界面。`，meta=`句级续写 · 同文档 #1 · 前缀匹配 · Tab 接受 · Esc 关闭`；kind=`sentence-continuation`、targetText=`打开设置界面。`、suffix=`设置界面。`，ghost 父节点为 BODY/在编辑根外；target.dirty 变 true。
+- 真实 Tab：target 文本从 `打开` 变 `打开设置界面。`（只补后缀），tgt=`打开设置界面。`、dirty=true、ghost hidden=true、candidate=null。
+- TM 对照（内存清空旧段同句译文后注入一条合成 TM hit `src=当前源句`/`rate=99%`）：ghost 文本=`打开设置界面。`、meta=`TM 精确命中 · 合成TM-A · 完全一致 · 命中率 99% · Tab 接受 · Esc 关闭`，kind=`tm-reuse`；真实 Tab 后 tgt=`打开设置界面。`、dirty=true、ghost hidden。
+- 构建产物：`Serapi.exe` SHA-256 `A16E1EE1553951C170ADD0B18B787322FBD561977D2A85BC86A59D0BEEB25948`；`Serapi-Setup-2.4.1.exe` SHA-256 `F5D73C00C5A2E8F55BF9E0B5AEF6BF5F994FACD83A4A1E4DB41D269C7BC8FE89`；app.asar 2,710,321 bytes。未跑 Setup 安装向导，发布前如需 Setup 实装请另在可覆盖安装环境复核。
