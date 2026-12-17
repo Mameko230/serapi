@@ -209,3 +209,9 @@
 - 用户复测 E316 后仍不能跳转，因而测不到“回到先前段”。真实 `ensureSegmentSelected` 暴露 `getJumpDialogController()` 的 lazy `factory.create({...})` 漏传 `focusTargetLine`（选中后 rAF 抛错）与 `applySegmentWindow`（未加载非虚拟窗口的 Promise 抛错不跳转）。
 - 修复：jump-dialog deps 补上两者；runtime TM jump 改走真实 ensureSelected/selectSegment（不再 stub），并断言当前段切换/返回按钮；`tests/test_tm_jump_virtual.js` 增加 lazy deps 块静态守卫。未改 E316 的按钮/光标/无筛选设计。
 - 守卫：`tests/test_filter_runtime.js`、`tests/test_tm_jump_virtual.js`；离线全量 155/155、Electron 12/12、check_arch PASS。按 `docs/SMOKE.md` E317 做 dev 复测。
+
+## E318 同文档 TM 跳转：命中可见原文优先（2026-12-17，离线守卫通过，待 dev 复测）
+
+- 用户复测 E317 仍提示同文档内没有对应段。旧匹配优先 `hit.srcPlain`（symbols 派生）；E183 已知可见 `hit.src`（segments.source.text）与 symbols 可能是不同行（symbols 可能是当前焦点行），故可见原文指向目标段时仍匹配到当前段/失败。
+- 修复：hits-core 保序候选数组 `tmJumpTextCandidates` 与数组支持；app 按 `[hit.src, hit.srcPlain]` 优先顺序在 loaded→corpus 匹配，target 用 `[hit.tgt, hit.tgtPlain]` 仅做同分 tie-break；没有可见原文命中才回退到 srcPlain，不改变 E316/E317 的返回按钮/真实导航/loading 修复。
+- 守卫：`tests/test_filter_runtime.js`（E183 形状真实跳转，修复前失败）、`tests/test_hits_core.js`；离线全量 155/155、Electron 12/12、check_arch PASS。按 `docs/SMOKE.md` E318 做 dev 复测。

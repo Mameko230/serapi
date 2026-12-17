@@ -52,4 +52,10 @@ assert.strictEqual(H.tmJumpPick(jumpRows, hitSrc, 'Different current target', 0)
   'target-only equality must not match when a source text is present');
 assert.strictEqual(H.tmJumpPick(jumpRows, '', 'Different current target', 0).no, 3,
   'target-only lookup remains available when the memory has no source text');
+assert.deepStrictEqual(Array.from(H.tmJumpTextCandidates('Visible source', ' current focused source ', 'Visible source')),
+  ['Visible source', 'current focused source'],
+  'jump text candidates keep caller preference order (visible hit text before symbol plain text) and dedupe');
+assert.strictEqual(H.tmJumpMatchScore({ src: 'Visible source', tgt: 'old' },
+  H.tmJumpTextCandidates('Visible source', 'current focused source'), ['old', 'other']), 3,
+  'candidate arrays may match by any supplied source/target variant');
 console.log('HITS_CORE_TEST: PASS');

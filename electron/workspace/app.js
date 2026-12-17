@@ -1827,20 +1827,30 @@ async function jumpToTmHit(hit) {
   if (!current) return;
   const origin = tmReturnSnapshot(current, state.currentLine);
   const hitsCore = window.SerapiHitsCore;
-  const wantedSrc = hitsCore.normalizeTmJumpText(hit.srcPlain || hit.src || "");
-  const wantedTgt = hitsCore.normalizeTmJumpText(hit.tgtPlain || hit.tgt || "");
-  if (!wantedSrc && !wantedTgt) {
+  // E183: src/srcPlain may describe different rows. The visible hit text
+  // (src/srcDisp) is authoritative; symbol-derived srcPlain is only fallback.
+  const sourceTexts = hitsCore.tmJumpTextCandidates(hit.src, hit.srcPlain);
+  const targetTexts = hitsCore.tmJumpTextCandidates(hit.tgt, hit.tgtPlain);
+  if (!sourceTexts.length && !targetTexts.length) {
     toast("同一文档中未找到对应的 TM 段");
     return;
   }
   const explicitNo = Number(hit.rowNo) > 0 ? Number(hit.rowNo) : 0;
-  let target = hitsCore.tmJumpPick(segments, wantedSrc, wantedTgt, explicitNo);
+  const pickFrom = (rows) => {
+    const trySources = sourceTexts.length ? sourceTexts : [""];
+    for (const wantedSrc of trySources) {
+      const picked = hitsCore.tmJumpPick(rows, wantedSrc, targetTexts, explicitNo);
+      if (picked) return picked;
+    }
+    return null;
+  };
+  let target = pickFrom(segments);
   if (!target) {
     const status = document.querySelector("#statusNote");
     if (status) status.textContent = "正在同一文档中查找 TM 对应段…";
     let corpus = null;
     try { corpus = await loadFullTextCorpus(); } catch (_) {}
-    target = corpus && corpus.rows ? hitsCore.tmJumpPick(corpus.rows, wantedSrc, wantedTgt, explicitNo) : null;
+    target = corpus && corpus.rows ? pickFrom(corpus.rows) : null;
   }
   let targetNo = target ? Number(target.no) : 0;
   // Only fall back to an explicit row number (when the Engine supplied one)

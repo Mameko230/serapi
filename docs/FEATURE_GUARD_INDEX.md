@@ -34,6 +34,7 @@
 | 同文档 TM 跳转：按 source 归一化优先匹配；target 仅同分 tie-break（旧译文不等于当前译文仍能跳）；源文存在时不误用 target-only；显式 rowNo 同分 tie-break/最后兜底；loaded 无果才走 corpus | `tests/test_hits_core.js`；`tests/test_filter_runtime.js` | E316 |
 | TM 跳转返回：移除对比面板/恢复原左栏，左栏段列表上方静态 `#tmReturn` 显示 `← 回到先前段 #N`，不新增临时筛选；普通选择/编辑/渲染保留，点击/切文档/新跳转后更新或隐藏；返回原段原行原偏移/滚动，文本变了回原行行首，锁定沿用不抢焦点 | `tests/test_filter_runtime.js`；`electron/tests/workspace-contract.js` | E316 |
 | 同文档 TM 跳转真实路径可用：懒加载 `factory.create({...})` 的 jump-dialog 实参必须含 `focusTargetLine` 和 `applySegmentWindow`（module-wiring-contract 不覆盖 factory 形式）；runtime 不再 stub `ensureSegmentSelected`，真实 selectSegment 后当前段必须切换到 source 匹配目标并出现返回按钮 | `tests/test_tm_jump_virtual.js`；`tests/test_filter_runtime.js` | E317 |
+| 同文档 TM 跳转原文以命中可见 `hit.src` 优先，symbol 派生的 `srcPlain` 仅低优先级回退（E183 两源可能不同行）；候选保序去重、loaded→corpus 均先主后回退；target 多候选仅同分 tie-break、rowNo 同分/兜底；E183 形状 runtime case 真切换并出现按钮 | `tests/test_hits_core.js`；`tests/test_filter_runtime.js` | E318 |
 | A→B→A 必须重新读取；旧选择/请求不得完成行详情或污染缓存，切文档全部失效 | `tests/test_row_switch_orchestrator.js`；`tests/test_segment_detail.js`；`tests/test_filter_runtime.js`；workspace-contract | E267 |
 | 文档切换事务：旧列表在切换提交前不可选，旧选择/虚拟块响应不进入新文档；恢复目标直接落地 | `tests/test_document_switch.js`；`tests/test_segment_memory.js`；`tests/test_virtual_block_generation.js`；`tests/test_engine_generation_guards.js`；workspace-contract | E303 |
 | TM/TB 响应按显式 rowId 分槽；跨行响应不得互相满足，旧 error/finally 不得污染新请求 | `tests/test_hits_manager.js`；`tests/test_filter_runtime.js`；workspace-contract | E268 |

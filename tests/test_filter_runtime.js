@@ -672,10 +672,15 @@ const TEST_CODE = `
   placeCaretInTarget = (el, offset) => { tmCalls.push(["caret", offset, el.textContent]); };
   focusTargetLine = (line, atStart) => { tmCalls.push(["focus", line, atStart]); };
   try {
-    // Same source as both rows; the memory target is an older translation, so
-    // the source-only fallback must pick a row instead of reporting not found.
-    await jumpToTmHit({ type: "TM", doc: "synthetic.docx", srcPlain: "S",
-      tgtPlain: "Old target no longer current", rowNo: null });
+    // E183: memoQ can expose the selected hit's visible source (src) while
+    // srcPlain (symbol payload) describes another focused row. Jump matching
+    // must try the visible hit text first, then fall back to the plain symbols;
+    // the memory target may also be an older translation.
+    segments[0].src = "Visible TM source";
+    segments[1].src = "Current focused source";
+    await jumpToTmHit({ type: "TM", doc: "synthetic.docx",
+      src: "Visible TM source", srcPlain: "Current focused source",
+      tgt: "Old target display", tgtPlain: "Old target no longer current", rowNo: null });
     if (!tmReturnState || tmReturnState.origin.no !== 2)
       fail("same-source TM jump did not preserve the origin row: " + JSON.stringify(tmReturnState));
     if (state.current !== 0 || Number(segments[state.current].no) !== 1)

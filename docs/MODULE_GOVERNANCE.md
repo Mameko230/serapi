@@ -2,7 +2,7 @@
 
 > 目的：让功能改动落在正确的模块里，避免“文件拆了，状态和行为又回到 app.js”。  
 > 关系：本文件是 `ARCHITECTURE.md` / `AGENTS.md` / `docs/PR_COLLABORATION.md` 的模块维度补充；冲突时以架构红线、P0 和 `AGENTS.md` 为准。  
-> 当前事实：workspace 模块图 87 个脚本，`app.js` 实际 4,437 行、硬上限 4,500 行（唯一预算源 `tests/architecture_budget.py`）；bridge 38/38 个源模块已 ESM 化并由 registry 导出；20 个高风险 owner 模块已登记。
+> 当前事实：workspace 模块图 87 个脚本，`app.js` 实际 4,447 行、硬上限 4,500 行（唯一预算源 `tests/architecture_budget.py`）；bridge 38/38 个源模块已 ESM 化并由 registry 导出；20 个高风险 owner 模块已登记。
 
 ## 1. 什么是“模块”
 
