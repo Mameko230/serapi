@@ -3,6 +3,14 @@
 > 这个文件只保留正式 Release 摘要；历史版本见 [`docs/archive/changelog/CHANGELOG_2026-12-08.md`](docs/archive/changelog/CHANGELOG_2026-12-08.md)。
 > 未发版变更写 [`docs/UNRELEASED.md`](docs/UNRELEASED.md)。
 
+## 2.4.1（2026-12-17，prerelease）
+
+- 修复真实 IME 上屏后 model 未收编导致的吞字：compositionend 先收编，Enter/合并/删除前同步，Enter 建行使用干净 token 文本。
+- 修复深段记忆启动时先闪出首窗口：boot 恢复记忆段前隐藏工作区，并提前预取目标块，不等暂态 total。
+- 修复标点分类整块误判：全角拉丁字母/数字、CJK 文字标记和非标点符号不再当标点，也不再把全角字母/数字转半角。
+- 全角拉丁字母/数字归入 Latin 字体 run；全角标点与半角片假名仍归 CJK。
+- 本版为预发布，安装版物理 IME、启动首屏与标点/字体目检待复测。
+
 ## 2.4.0（2026-12-17，prerelease）
 
 - 实时 QA 语义换行：按 Tag 规则显示为换行的 `<br>` / `mq:ch` 不再误报缺少 Tag；视觉行数、Tag 计数和行长使用同一套语义；同根因告警合并，置信度分层，中低置信进入可展开的待确认区。

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.4.0",
+  "version": "2.4.1",
   "channel": "prerelease",
   "p0_touched": true,
   "p0_latest_ready": false,
@@ -18,7 +18,7 @@
     {
       "id": "P0-03",
       "status": "partial",
-      "smoke": "E288 受控窗口滑动/快照保留非活动脏行；E294 已发布证据沿用；真实长文档安装版逐项滚动/刷新/切文档尚未复测。"
+      "smoke": "E288 受控窗口滑动/快照保留非活动脏行；E294 已发布证据沿用；E306 dev CDP 上屏后 Enter 保留新字、用户初步反馈已修复（非安装版回执）；E290/E297/E299 守卫保持；物理 IME/安装版 v2.4.1 与长文档逐项滚动/刷新/切文档待补。"
     },
     {
       "id": "P0-04",
@@ -43,7 +43,7 @@
     {
       "id": "P0-08",
       "status": "pass",
-      "smoke": "v2.3.7..v2.4.0 文档/测试记录仅含脱敏段号、布尔、长度/哈希、计数、时序与状态；未新增外部目的地；离线守卫与文档扫描通过。"
+      "smoke": "v2.4.0..v2.4.1 文档/测试记录仅含段号、布尔、长度/哈希、计数、时序与状态；E306/E307 未新增网络目的地，E308/E309 为内存分类；离线守卫与文档扫描通过。"
     },
     {
       "id": "P0-09",
@@ -51,5 +51,5 @@
       "smoke": "dev 行1041离线写失败：server未变、local dirty/userEdited/临时正文保留、提示草稿已保留；恢复网络后清合成草稿刷新干净。确认 endpoint 阻断：write成功、确认未生效且正文保留。该测行无 detail baseline，未生成localStorage草稿槽；切走恢复/安装版完整矩阵待测。"
     }
   ],
-  "notes": "2.4.0 prerelease（不设为 latest）。范围 v2.3.7..2.4.0：E302/E303/E284/E288 的 dev 修复与 P0 账本、E304 实时 QA 语义换行/置信度分层/同因合并/本地忽略/显式数字例外、E305 Tag 规则显隐与全局旧项目同义冲突一键统一。离线 153/153、Electron contracts 12/12、check_arch PASS。用户要求安装版复测最后做，本轮未做 Setup 完整 P0 矩阵，故 p0_latest_ready=false、P0多数为 partial；不得把 dev 抽测当安装版通过。"
+  "notes": "2.4.1 prerelease（不设为 latest）。范围 v2.4.0..v2.4.1：E306 IME 上屏收编、E307 深段启动首屏、E308 标点分类、E309 全角拉丁字体。离线 153/153、Electron contracts 12/12、check_arch PASS；用户初步反馈 E306 已修复、E308/E309 未见问题（非安装版回执）。本版用于安装版复测，Setup 完整 P0 矩阵、物理 IME 与 E307 冷热启动仍待，故 p0_latest_ready=false、P0 多数为 partial；不得把 dev/初验当安装版通过。"
 }

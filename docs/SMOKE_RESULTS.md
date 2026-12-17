@@ -2,15 +2,21 @@
 
 > 这个文件回答：**最近版本的真机/冒烟结果是什么？还有哪些待真机？**
 > 历史结果：[`archive/smoke/SMOKE_RESULTS_2026-12-08.md`](archive/smoke/SMOKE_RESULTS_2026-12-08.md)。归档只移动，不删除。
-> 当前待办窗口：`v2.4.0` prerelease + 当前待办。v2.4.0 发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.4.0.md](RELEASE_2.4.0.md)；2.3.7 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件下方保留 dev 证据，不代替逐项 Setup 回执。
+> 当前待办窗口：`v2.4.1` prerelease + 当前待办。v2.4.1 发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.4.1.md](RELEASE_2.4.1.md)；v2.4.0 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件下方保留 dev/初验证据，不代替逐项 Setup 回执。
 
-## 当前按 v2.4.0（prerelease）发布证据的状态
+## 当前按 v2.4.1（prerelease）发布证据的状态
 
-- v2.4.0 发布时点：`release-evidence.json` 为 `channel=prerelease`、`p0_latest_ready=false`；P0-01–P0-07/P0-09 为 `partial`（有 dev 抽测，安装版未复测），P0-08 为 `pass`。不得把 dev 结果外推为 Setup 通过。
-- 离线 153/153、Electron 12/12、check_arch PASS；E304/E305 的 QA/Tag 规则 dev 抽测见 `docs/SMOKE.md`，E306/E307 的 dev 抽测见下节，E308/E309 离线分类测试见 PR；P0 两轮 dev 抽测见下节。
+- v2.4.1 发布时点：`release-evidence.json` 为 `channel=prerelease`、`p0_latest_ready=false`；P0-01–P0-07/P0-09 为 `partial`（有 dev 抽测，安装版未复测），P0-08 为 `pass`。不得把 dev/初验结果外推为 Setup 通过。
+- 离线 153/153、Electron 12/12、check_arch PASS；E304/E305 的 QA/Tag 规则 dev 抽测见 `docs/SMOKE.md`，E306/E307 的 dev 抽测见下节，E308/E309 离线与 dev 运行时分类探针通过；用户初验见下节。
 - v2.3.7 发布时点的 P0-01–P0-09 pass 证据记录在 [archive/releases/RELEASE_2.3.7.md](archive/releases/RELEASE_2.3.7.md)；Setup 逐项 P0 本轮未重跑。
 - `docs/P0_GUARD_INDEX.md` 当前改动面仍按 🧪 保留，不以发布时点的记录覆盖新改动；**待真机清单**以 `docs/SMOKE.md`、`docs/P0_GUARD_INDEX.md`、`docs/BUGS.md` 为准。
 - E294–E309 的逐项安装包回执未在本文件完整收口；安装版复测按用户要求最后做。
+
+### 2026-12-17 · v2.4.1 发布前用户初验（非安装版回执）
+
+- E306：用户反馈已修复；E308/E309：用户反馈未见问题。
+- E307：未收到用户初验反馈，仍待安装版冷/热启动及首屏复测。
+- 以上不替代 Setup 安装版回执；v2.4.1 本身就是用于补这次安装版复测的 prerelease。
 
 ### 2026-12-16 · dev 冒烟复测（E302/E303/E284/E288；非安装版回执）
 
