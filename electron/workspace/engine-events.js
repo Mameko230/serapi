@@ -59,9 +59,14 @@ if (event.type === "row-action-result") {
       deps.scheduleStatusSync(250);
       if (event.type === "rows-updated") deps.scheduleLoadedStatusRefresh(300);
       if (event.type === "rows-updated" || event.type === "row-changed") deps.noteRowsUpdatedForFilter();
-      deps.scheduleDetailSync(750);
+      const eventSource = event.type === "rows-updated" && event.data ? String(event.data.source || "") : "";
+      // These two sources are status-only notifications. Re-reading detail or
+      // applying a full workspace snapshot for them rebuilds the editor and
+      // TM/TB pane while the user is already typing in the auto-advanced row.
+      const statusOnly = eventSource === "dom-status" || eventSource === "row-refresh";
+      if (!statusOnly) deps.scheduleDetailSync(750);
       deps.setEngineRefreshTries(0);
-      deps.scheduleEngineRefresh(event.type === "bridge-ready" ? 1200 : 500);
+      if (!statusOnly) deps.scheduleEngineRefresh(event.type === "bridge-ready" ? 1200 : 500);
       return;
     }
     if (event.type === "filter-error") {
@@ -109,7 +114,9 @@ if (event.type === "row-action-result") {
         deps.statusAuthority.begin(seg.key, mapped, 5000, "row-action-ack");
         deps.clearDraft(seg);
         deps.renderSegmentList();
-        if (deps.getSegments()[deps.getState().current] === seg) deps.renderEditor(seg);
+        if (deps.getSegments()[deps.getState().current] === seg && typeof deps.targetStateText === "function") {
+          deps.$("#targetState").textContent = deps.targetStateText(seg);
+        }
         deps.$("#statusNote").textContent = `第 ${seg.no} 段 · ${deps.statusLabel(mapped)}`;
         deps.toast(`第 ${seg.no} 段 · ${deps.statusLabel(mapped)}`);
         setTimeout(() => { deps.refreshVisibleStatuses().catch(() => {}); }, 500);
@@ -125,7 +132,9 @@ if (event.type === "row-action-result") {
       } else {
         deps.statusAuthority.clear(seg.key);
         deps.renderSegmentList();
-        if (deps.getSegments()[deps.getState().current] === seg) deps.renderEditor(seg);
+        if (deps.getSegments()[deps.getState().current] === seg && typeof deps.targetStateText === "function") {
+          deps.$("#targetState").textContent = deps.targetStateText(seg);
+        }
         deps.$("#statusNote").textContent = `第 ${seg.no} 段 · 确认未生效`;
         deps.toast("确认未生效：" + String(d.err || "服务端未返回确认状态").slice(0, 100));
         deps.refreshVisibleStatuses().catch(() => {});

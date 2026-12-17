@@ -11,6 +11,7 @@
 - inline assist S1：句级纯核心（最小句切、标准化/变量保护、保守配对、最近保存选择；C 类）
 - E312 inline assist S2：进入译文即查句级复用、完整译文 token 插入与 Tag 跳过提示（C 类新功能）；inline assist v1 四片离线就绪，安装版待
 - E313 状态/详情同步声明、跨文档状态隔离与 Ctrl+S 已确认段状态刷新（B 类缺陷修复）
+- E314 确认自动前进后的 TMTB 原位加载、抑制状态收敛重绘与译文光标保持（B 类缺陷修复；grilling Q1–Q4 已确认）
 
 ## 条目
 
@@ -22,6 +23,7 @@
 | 本 PR | C 类新功能增量 | inline assist S1：句级纯核心（切句/标准化/变量保护/保守配对/最近保存选择） | 本 PR | agent | 离线 core 守卫通过；无界面，待 S2 接线 |
 | 本 PR | C 类新功能 | E312 inline assist S2：句级 ghost、进入触发与整句 token 插入；v1 四片离线就绪 | 本 PR | agent | 离线 core/controller 守卫、Chrome headless DOM smoke 通过；安装版待 |
 | 本 PR | B 类缺陷修复 | E313 恢复状态/详情同步绑定、跨文档状态隔离、保存后左栏状态刷新 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/安装版待 |
+| 本 PR | B 类缺陷修复 | E314 确认自动前进后抑制非文本状态 ack 的重绘、TMTB 原位 loading、保护译文光标 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/安装版待 |
 
 ## 详细记录
 
@@ -59,6 +61,13 @@
 - 根因：① 上一次模块拆分迁走状态/详情同步控制器时，`app.js` 漏了 `statusSyncInFlight`、`statusRefreshSeq`、`detailSyncTimer`、`detailSyncInFlight` 的声明，同步定时器首次读取即抛 ReferenceError，状态刷新与详情同步实际未执行；② `applySnapshot` 的 previousStatus 按 row key 保留旧状态，切文档同 key 时可继承上一文档的 R2/确认；③ 旧文档在途状态响应没有文档代次/票据隔离；④ 保存 PUT 返回的服务端 status 没投影到本地，写前在途状态轮询还会挡住写后刷新。
 - 修复：恢复 4 个 app 级状态绑定；`applySnapshot` 在 `documentChanged` 时不再继承上一文档状态；状态同步用 document generation + refresh ticket 丢弃旧文档响应并允许新文档/强制刷新新开一单；`write-back` 在普通保存成功时采用 PUT 响应 status（归一后）并调用强制状态刷新，随后仍走原有只读核对/周期同步。TBTM 的重绘与光标行为、正常新段命中拉取不在本修复内。
 - 守卫：`tests/test_auto_advance_focus.js`（4 个状态绑定必须有 app 级声明；切文档 applySnapshot 参数断言）、`tests/test_status_authority.js`（旧文档 R2 响应不写入新文档、新文档刷新不被旧票据阻塞、写后强制刷新压过写前在途 poll）、`tests/test_write_flow_guards.js`（已确认段保存后 PUT status 投影、行 patch 与新状态、强制刷新调用）、`tests/test_e288_apply_snapshot_local_edits.py`（applySnapshot 新参数下的捕获/替换/恢复顺序）。全套 155/155；另未做安装版/dev 实测，未写“已修复”结论；`docs/SMOKE.md` E313 待 dev 复测。
+
+### 本 PR：E314 确认自动前进后的 TMTB 原位加载与光标保持（B 类缺陷修复）
+
+- 用户确认（grilling Q1–Q4）：下一段正常 TM/TB 查询/核验不变；有缓存立即原位显示，无缓存保留旧列表并显示明确 loading、不整块重建；确认后的自动前进立即聚焦下一段，之后任何响应仅原位更新、不重建 editor/不抢焦点、不覆盖已输入内容；“切段偶尔读不到术语、重点一次恢复”单独立项，不在本 PR。
+- 根因：状态 ack 的 `row-action-result` 处理器直接 `renderEditor(seg)`；确认成功后 write-back 在 auto-advance 前又重建当前旧行编辑器；状态/详情同步恢复后，`rows-updated` 的 status-only 来源（`dom-status`/`row-refresh`）仍 schedule detail sync 与全工作区刷新，`applyRemoteSegment` 的纯状态变化也失效当前段 detail/再渲染；TM/TB 无缓存加载把整个 `#hitList` 以内联 loading 文本替换。这些与正常的新段命中拉取叠加成整体重绘/光标丢失。
+- 修复：ack 不再 `renderEditor`，只原位更新 `#targetState`/状态文本；确认成功且有下一段时不再预渲染旧行，只有无下一段且仍在当前行时才在 auto-advance 回调中刷新状态视图；status-only `rows-updated` 不 schedule detail sync/全量 engine refresh；`applyRemoteSegment` 仅文本真正变化才失效 detail/重绘（状态变化走原有列表 patch/状态视图）；`hits-view` 加载时保留旧列表与详情为淡化禁用状态，不调用 detail 重绘，新增独立 `#hitsLoadingHint`（含当前段号）并在响应后原位更新/解除；正常查询、缓存与后台 revalidate 语义未改。
+- 守卫：`tests/test_engine_events.js`（状态 ack 不重建 editor、status-only 不 schedule detail/全量刷新、非 status 路径保持）、`tests/test_engine_generation_guards.js`（纯状态远端更新不失效 detail/重绘，真实文本变化仍走原路径）、`tests/test_hits_view.js`（loading 不动旧列表与详情、段号提示/aria-busy、结束后解除）、`tests/test_write_flow_guards.js`（有下一段时确认不预渲染旧编辑器且仍 auto-advance）。全套 155/155、Electron 12/12、check_arch PASS；未做 dev/安装版实测。
 
 ### 待规划（持续有效，未排期）
 

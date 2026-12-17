@@ -36,6 +36,8 @@ function makeHarness(options) {
   const detailCache = new Map();
   const refreshCalls = [];
   const patchedStatuses = [];
+  const renders = [];
+  const selected = [];
   const host = {
     invokeEngineApi: async (name, args) => {
       if (name === 'editorState') return { ok: true, value: { tracking: false, readOnly: false } };
@@ -65,8 +67,8 @@ function makeHarness(options) {
     state, i18nText: (key, params, fallback) => fallback || key,
     toast: (message) => toasts.push(String(message)),
     toastError: (error) => String(error && (error.message || error) || ''),
-    isProjectNewlineToken: () => false, renderEditor: () => {},
-    selectSegment: () => {}, sourceTokensFromRuns: () => [],
+    isProjectNewlineToken: () => false, renderEditor: (target) => renders.push(target),
+    selectSegment: (no, sourceName) => selected.push([no, sourceName]), sourceTokensFromRuns: () => [],
     clearDraft: (target) => clearedDrafts.push(target.key),
     autosaveNote: () => null,
     buildTargetTokensFromDom: () => [{ t: 'text', v: 'new' }],
@@ -78,7 +80,7 @@ function makeHarness(options) {
     },
     refreshHitsAfterAction: () => {}, refreshNativeProgress: async () => {},
     noteFilterStatusChange: () => {}, patchFilterCorpusRow: () => {},
-    nextVisibleSegmentFrom: () => null,
+    nextVisibleSegmentFrom: () => opts.nextVisible || null,
     refreshVisibleStatuses: async (force) => { refreshCalls.push(!!force); },
     scheduleStatusSync: () => {}, armConfirmWatchdog: () => {},
     traceStatusSources: () => {}, canUseFreshStatuses: async () => !!opts.freshStatuses,
@@ -90,7 +92,7 @@ function makeHarness(options) {
     getStatusDowngradeAllowed: () => downgrade,
     getSegments: () => segments, cleanTargetLines: () => ['new'],
   });
-  return { api, seg, status, toasts, clearedDrafts, writes, confirms, decisions, downgrade, refreshCalls, patchedStatuses };
+  return { api, seg, status, toasts, clearedDrafts, writes, confirms, decisions, downgrade, refreshCalls, patchedStatuses, renders, selected };
 }
 
 async function serverWriteFailureKeepsLocalEdit() {
@@ -163,12 +165,22 @@ async function savingConfirmedRowProjectsServerStatusAndForcesRefresh() {
     'the save path requests a forced readback so a pre-save status poll cannot pin 确认');
 }
 
+async function confirmedAutoAdvanceDoesNotRebuildTheOldEditor() {
+  const h = makeHarness({ freshStatuses: true, nextVisible: { no: 8 } });
+  await h.api.saveCurrentSegment(true);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepStrictEqual(h.selected, [[8, 'auto-advance']], 'confirm still auto-advances to the next visible row');
+  assert.strictEqual(h.renders.length, 0,
+    'the confirmed old row must not be rebuilt before leaving; the next selection owns its editor render');
+}
+
 (async () => {
   await serverWriteFailureKeepsLocalEdit();
   await writePolicyBlockDoesNotCallWrite();
   await failedConfirmDoesNotClaimConfirmed();
   await successfulSaveClearsDirtyOnlyAfterServerOk();
   await savingConfirmedRowProjectsServerStatusAndForcesRefresh();
+  await confirmedAutoAdvanceDoesNotRebuildTheOldEditor();
   console.log('WRITE_FLOW_GUARDS_TEST: PASS');
 })().catch((error) => {
   console.error(error.stack || error);

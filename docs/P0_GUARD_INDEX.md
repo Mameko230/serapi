@@ -183,3 +183,10 @@
 - 现象（P0-05/P0-03 相邻）：切文档后左栏残留旧文档 R2/确认状态；编辑已确认段并 Ctrl+S 后内容写回但左栏仍是“确认”。根因是上次拆分漏声明 `statusSyncInFlight/statusRefreshSeq/detailSyncTimer/detailSyncInFlight`，状态与详情同步首次读取即 ReferenceError；另有 `applySnapshot` 跨文档按 row key 继承旧状态、旧文档在途状态响应无 generation 隔离、保存 PUT 返回状态未投影/写前 poll 压住写后刷新。
 - 修复：恢复 4 个 app 级绑定；`documentChanged` 不继承 previousStatus；状态 refresh ticket + document generation 丢弃迟到旧文档响应并允许新门票；普通保存采用 PUT status 并强制刷新状态。既有确认/写回/拒绝/状态保护窗语义不变；TBTM 重绘与光标问题另待 grilling。
 - 守卫：`tests/test_auto_advance_focus.js`、`tests/test_status_authority.js`、`tests/test_write_flow_guards.js`、`tests/test_e288_apply_snapshot_local_edits.py`；离线全量 155/155、Electron 12/12、check_arch PASS。按 `docs/SMOKE.md` E313 做 dev 复测后才可更新结果。
+
+## E314 确认自动前进后的 TMTB 原位 loading 与光标保持（2026-12-17，离线守卫通过，待 dev 复测）
+
+- 现象（P0-05/P0-03 相邻）：确认并自动前进到下一段后 TMTB 面板整体重绘、译文框光标消失，打断连续输入。用户 grilling Q1–Q4：保留下一段正常 TM/TB 查询/核验；只修 editor/detail 的不必要重绘和焦点；有缓存原位显示，无缓存旧列表淡化禁用+段号 loading，不整块 skeleton；自动前进立即聚焦下一段，之后任何响应不重建/不抢焦点/不覆盖已输入内容。
+- 根因：状态 ack `row-action-result` 直接 `renderEditor`；确认成功在 auto-advance 前又重建旧行编辑器；状态/详情同步恢复后，status-only `rows-updated` 仍触发 detail/全量刷新，纯状态 `applyRemoteSegment` 也失效 detail；无缓存 TM/TB loading 用 `innerHTML` 替换整个列表。
+- 修复：ack 只原位更新 `#targetState`；有下一段时确认不预渲染旧行（无下一段时才刷新）；status-only `rows-updated` 不 schedule detail/全量刷新；`applyRemoteSegment` 仅真实文本变化才失效 detail/重绘；hits-view 保留旧列表/详情淡化禁用，独立 `#hitsLoadingHint` 显示当前段号，响应后原位更新。正常新段查询/缓存 revalidate 未改。
+- 守卫：`tests/test_engine_events.js`、`tests/test_engine_generation_guards.js`、`tests/test_hits_view.js`、`tests/test_write_flow_guards.js`；离线全量 155/155、Electron 12/12、check_arch PASS。按 `docs/SMOKE.md` E314 做 dev 复测。

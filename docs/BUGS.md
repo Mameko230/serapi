@@ -8,6 +8,8 @@
 
 | 现象 | 根因类别 | 守卫 / 状态 |
 |---|---|---|
+| 切段时偶尔读不到术语，在左栏再点一下同一段即可恢复（用户 2026-12-17 补充，优化项） | 尚未定位；首选对照新段首次 TM/TB 读取、in-flight 缓存/请求切换与展示时序；用户明确单独立项，不混入 E314 | 未修复，优化队列；本次不宣称已修复；下次单独诊断/PR |
+| 确认并自动跳转至下一行后，TM/TB 面板整体重绘、译文框光标消失 | 状态 ack 的 `row-action-result` 直接 `renderEditor`；确认成功在 auto-advance 前又 `renderEditor` 旧行；状态/详情同步恢复后 status-only `rows-updated` 仍触发 detail/全快照刷新，`applyRemoteSegment` 纯状态变化也失效 detail；无缓存 TM/TB loading 用 `innerHTML` 把整个列表替换成 loading 文本 | E314（已实现，待 dev/安装版复测）：状态 ack 只原位更新 `#targetState`；将自动前进时不再预渲染旧行；status-only 事件不触发 detail/全快照刷新、纯状态远端更新不重绘；`hits-view` loading 保留旧列表/详情淡化禁用并显示段号 loading 提示，原位更新。守卫 `tests/test_engine_events.js`、`tests/test_engine_generation_guards.js`、`tests/test_hits_view.js`、`tests/test_write_flow_guards.js`；正常新段查询/缓存核验语义保留（Q1–Q4） |
 | 从有 R2 确认段的文档切到只有 TR/已编辑的文档后，左栏段列表仍显示上一文档的 R2 确认 | 模块拆分漏声明 `statusSyncInFlight/statusRefreshSeq/detailSyncTimer/detailSyncInFlight`，状态同步首次读取即 ReferenceError；`applySnapshot` 跨文档按 row key 继承旧状态；旧文档在途状态响应无 generation 隔离 | E313（已实现，待 dev/安装版复测）：恢复 app 级绑定；`documentChanged` 不继承 previousStatus；状态 refresh ticket + document generation；`tests/test_auto_advance_focus.js`、`tests/test_status_authority.js` |
 | 编辑已确认段后 Ctrl+S 内容写回，但左栏状态仍显示“确认” | 状态同步因漏声明根本不跑；普通保存忽略 PUT 返回的 status，写后状态刷新会被写前在途轮询压住/顶替 | E313（已实现，待 dev/安装版复测）：PUT status 归一后立即投影并 patch 行；强制状态刷新使用新 ticket，旧 poll 的迟到响应不能覆盖；`tests/test_write_flow_guards.js`、`tests/test_status_authority.js` |
 | 全角拉丁字母/数字在源文/译文使用 CJK 字体，而不是所设置的 Latin 字体 | `splitScriptRuns` 将整个 U+FF00–FFEF 块归为 CJK；全角 ASCII 字母/数字落入 CJK run，`LATIN_SCRIPT_CHAR` 只匹配半角/拉丁扩展 | E309：`LATIN_SCRIPT_CHAR` 增加 U+FF10–FF19、U+FF21–FF3A、U+FF41–FF5A，并先于宽泛 CJK 块判定；半角片假名与全角标点仍归 CJK。守卫 `tests/test_font_settings.js`（全角字母/数字成 Latin run、中文混合、半角片假名、全角标点仍 CJK）；离线通过；用户安装版 v2.4.1 复测未见问题 |
