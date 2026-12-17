@@ -9,6 +9,7 @@
 - E310 inline assist T1：只读 ghost 壳 + 当前段 TB 术语前缀补全（C 类新功能）
 - E311 inline assist T2：近形术语纠错（C 类新功能）
 - inline assist S1：句级纯核心（最小句切、标准化/变量保护、保守配对、最近保存选择；C 类）
+- E312 inline assist S2：进入译文即查句级复用、完整译文 token 插入与 Tag 跳过提示（C 类新功能）；inline assist v1 四片离线就绪，安装版待
 
 ## 条目
 
@@ -18,6 +19,7 @@
 | 本 PR | C 类新功能 | E310 inline assist T1：只读 ghost 壳 + 当前段 TB 术语前缀补全 | 本 PR | agent | 离线 core/controller 守卫通过；安装版待 |
 | 本 PR | C 类新功能 | E311 inline assist T2：当前段 TB 近形纠错 + 精确替换片段 | 本 PR | agent | 离线 core/controller 守卫通过；安装版待 |
 | 本 PR | C 类新功能增量 | inline assist S1：句级纯核心（切句/标准化/变量保护/保守配对/最近保存选择） | 本 PR | agent | 离线 core 守卫通过；无界面，待 S2 接线 |
+| 本 PR | C 类新功能 | E312 inline assist S2：句级 ghost、进入触发与整句 token 插入；v1 四片离线就绪 | 本 PR | agent | 离线 core/controller 守卫、Chrome headless DOM smoke 通过；安装版待 |
 
 ## 详细记录
 
@@ -41,6 +43,13 @@
 - 实现：最小句切（`。！？.!?` 连续终止符归前句 + 硬换行；无标点整段；不特判缩写/引号）；匹配键做空白/全半角/标点统一且不折叠大小写；变量占位符在白名单（`{name}`、`${name}`、`%s`、`%1$s` 等）内字面保护、不归一/替换；`pairSentenceUnits` 只在 source/target 句数相同时按同序号配对；`sentenceReuseCandidate` 仅取更小段号、非空 target 的匹配句，按最新段号（再按 target/source 顺序）选唯一候选，不做模糊/相似度匹配。
 - 边界：不改变 T1/T2 术语行为；不改源/target 模型、存储、网络或写回。S1 没有界面，不单独写安装版通过；下一片 S2 负责从当前文档已加载的服务器已保存行建内存索引、句级 ghost 和 Tag token 映射。
 - 守卫：`tests/test_inline_assist_core.js` 覆盖句切/连续终止符/硬换行、空白/宽度/标点规范化、大小写不折叠、变量字面不匹配、句数不等拒绝、最近保存选择、同序号 target 取句和空 target 拒绝。全量门禁与 S2/安装版证据分开记录。
+
+### 本 PR：E312 inline assist S2 句级 ghost 与 token 映射（C 类新功能）
+
+- 范围：S2 把 S1 的句级纯核心接到 inline assist。只在光标进入当前段 target 编辑器时评估一次；继续输入、移动光标、滚动、失焦、Esc 后本次进入不再自动弹，离开并重新进入或切到新段后才可重算。T1/T2 术语候选仍优先，输入时仍走术语评估。
+- 数据源：每次进入时只用当前文档的 `getSegments()` 中已加载、非虚拟、未 dirty/未本地编辑、target 非空且 `_serverTgt` 若存在则与 `tgt` 一致的更小段号行；临时内存索引（不做持久化/不扫描全文档）随本次进入构建，切文档/离开不保留，不存储外部数据。未用 `similarSeen`（旧面板仍原样保留）。
+- 句级候选：复用 S1 最小切句/归一/变量保护/同序号配对/最近保存选择，要求完整 source 句标准化后完全相等；只显示一条句级复用 ghost（完整旧译文句）。接受 Tab 经现有 `insertTokenFragmentAtTarget` 插入当前 source 身份 token，非纯文本绕过；旧 Tag 经现有 `mapHitTokensToSource` 映射，映射不过的旧 Tag 不插入并在 ghost/接受 toast 显示数量；映射结果为空不出候选。无新网络/存储/日志，显示不置 dirty、不自动保存/确认/写回。
+- 触发/守卫：仅 focusin 或换段 `afterEditorRender` 触发（rAF 后评估，等选区/焦点稳定）；`onInput`/按键/滚动/失焦取消待评估并收起；IME 组合让路。`tests/test_inline_assist_core.js` 新增 token 句切/Tag 归属/多行/去边界空白断言；`tests/test_inline_assist.js` 新增加载已保存行选择、旧译文句、dirty 行排除、Tab token 插入、Tag 保留与跳过提示、空映射拒绝、focusin 不输入即出 ghost、同次进入不重弹与新段触发；Chrome headless DOM smoke 验证真实 DOM focusin/rAF/Tab 与 insertedTokens。`docs/SMOKE.md` E312 待安装版。未写整个 v1 “已实现”或安装版通过。
 
 ### 待规划（持续有效，未排期）
 

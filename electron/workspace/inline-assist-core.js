@@ -317,6 +317,106 @@
     return best;
   }
 
+  function lineRunsToTokens(lines) {
+    const tokens = [];
+    const list = Array.isArray(lines) ? lines : [];
+    list.forEach((line, index) => {
+      if (index) tokens.push({ t: "newline" });
+      for (const run of Array.isArray(line) ? line : []) {
+        if (!run) continue;
+        if (run.t === "text") tokens.push({ t: "text", v: String(run.v || "") });
+        else if (run.t === "tag") {
+          if (run.token) tokens.push(run.token);
+          else tokens.push({ t: "tag", name: String(run.name || ""), display: run.label || "" });
+        } else if (run.t === "newline") tokens.push({ t: "newline" });
+      }
+    });
+    return tokens;
+  }
+
+  function trimSentenceTokens(tokens) {
+    const out = tokens.slice();
+    let i = 0;
+    while (i < out.length) {
+      if (out[i].t !== "text") { i += 1; continue; }
+      const value = String(out[i].v || "").replace(/^\s+/, "");
+      if (!value) { out.splice(i, 1); continue; }
+      out[i] = { t: "text", v: value };
+      break;
+    }
+    i = out.length - 1;
+    while (i >= 0) {
+      if (out[i].t !== "text") { i -= 1; continue; }
+      const value = String(out[i].v || "").replace(/\s+$/, "");
+      if (!value) { out.splice(i, 1); i -= 1; continue; }
+      out[i] = { t: "text", v: value };
+      break;
+    }
+    return out;
+  }
+
+  // Split a canonical token stream into sentence-sized token groups. Tags are
+  // zero-width and stay with the sentence in which they occur. Tags after a
+  // terminal punctuation run stay with that sentence so closing tags do not
+  // drift into the following sentence. Newlines are hard boundaries.
+  function sentenceUnitsFromTokens(tokens) {
+    const atoms = [];
+    for (const token of Array.isArray(tokens) ? tokens : []) {
+      if (!token) continue;
+      if (token.t === "newline") atoms.push({ kind: "newline" });
+      else if (token.t === "tag") atoms.push({ kind: "tag", token });
+      else if (token.t === "text") {
+        for (const ch of Array.from(String(token.v || ""))) atoms.push({ kind: "char", ch });
+      }
+    }
+    const units = [];
+    let unitTokens = [];
+    let pendingText = "";
+    function materializePending() {
+      if (pendingText) {
+        unitTokens.push({ t: "text", v: pendingText });
+        pendingText = "";
+      }
+    }
+    function addTag(token) {
+      materializePending();
+      unitTokens.push(token);
+    }
+    function flush() {
+      materializePending();
+      if (!unitTokens.length) return;
+      const raw = unitTokens.filter((token) => token.t === "text")
+        .map((token) => token.v || "").join("");
+      if (!raw.trim()) { unitTokens = []; return; }
+      const trimmed = trimSentenceTokens(unitTokens);
+      const text = trimmed.filter((token) => token.t === "text")
+        .map((token) => token.v || "").join("");
+      if (text.trim()) units.push({ text: text.trim(), tokens: trimmed });
+      unitTokens = [];
+    }
+    for (let i = 0; i < atoms.length;) {
+      const atom = atoms[i];
+      if (atom.kind === "newline") { flush(); i += 1; continue; }
+      if (atom.kind === "tag") { addTag(atom.token); i += 1; continue; }
+      pendingText += atom.ch;
+      i += 1;
+      if (!SENTENCE_END.has(atom.ch)) continue;
+      while (i < atoms.length) {
+        const next = atoms[i];
+        if (next.kind === "tag") { addTag(next.token); i += 1; continue; }
+        if (next.kind === "char" && SENTENCE_END.has(next.ch)) {
+          pendingText += next.ch;
+          i += 1;
+          continue;
+        }
+        break;
+      }
+      flush();
+    }
+    flush();
+    return units;
+  }
+
   window.SerapiInlineAssistCore = {
     currentFragment,
     fragmentBeforeCaret,
@@ -328,6 +428,8 @@
     normalizeSentence,
     pairSentenceUnits,
     sentenceReuseCandidate,
+    lineRunsToTokens,
+    sentenceUnitsFromTokens,
     sourceHasTerm,
   };
 })();

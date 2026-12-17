@@ -170,4 +170,42 @@ assert.strictEqual(core.sentenceReuseCandidate({ currentNo: 5, currentSource: 'H
 assert.strictEqual(core.sentenceReuseCandidate({ currentNo: 5, currentSource: 'Repeat.', rows: [
   { no: 3, src: 'Repeat.', tgt: '' },
 ] }), null, 'empty target is not a candidate');
+
+// S2: canonical run lines -> token stream -> sentence-sized token groups.
+// Tags stay inside their sentence and sentence text still follows the S1 rules.
+const sentenceTag = { t: 'tag', name: 'b', display: 'B', attrs: { name: 'b' } };
+let units = core.sentenceUnitsFromTokens([{ t: 'text', v: 'First. Second!' }]);
+assert.strictEqual(units.length, 2);
+assert.strictEqual(units[0].text, 'First.');
+assert.strictEqual(JSON.stringify(units[0].tokens), JSON.stringify([{ t: 'text', v: 'First.' }]));
+assert.strictEqual(units[1].text, 'Second!');
+units = core.sentenceUnitsFromTokens([
+  { t: 'text', v: 'Before' }, sentenceTag, { t: 'text', v: '。 After。' },
+]);
+assert.strictEqual(JSON.stringify(units.map((unit) => unit.text)), JSON.stringify(['Before。', 'After。']));
+assert.strictEqual(units[0].tokens[1], sentenceTag, 'a tag stays in the sentence where it occurs');
+units = core.sentenceUnitsFromTokens([
+  { t: 'text', v: 'Hello.' }, sentenceTag, { t: 'text', v: ' Next?' },
+]);
+assert.strictEqual(units[0].text, 'Hello.');
+assert.strictEqual(units[0].tokens[1], sentenceTag, 'a tag immediately after terminal punctuation stays with that sentence');
+assert.strictEqual(units[1].text, 'Next?');
+units = core.sentenceUnitsFromTokens([
+  { t: 'text', v: 'A.' }, { t: 'newline' }, { t: 'text', v: ' B.' },
+]);
+assert.strictEqual(JSON.stringify(units.map((unit) => unit.text)), JSON.stringify(['A.', 'B.']));
+units = core.sentenceUnitsFromTokens([
+  { t: 'text', v: ' What' }, sentenceTag, { t: 'text', v: '!? ' },
+]);
+assert.strictEqual(units[0].text, 'What!?', 'terminal punctuation runs may span tags');
+assert.strictEqual(units[0].tokens[0].v, 'What');
+assert.strictEqual(units[0].tokens[1], sentenceTag);
+assert.strictEqual(units[0].tokens[2].v, '!?');
+assert.strictEqual(core.sentenceUnitsFromTokens([{ t: 'text', v: ' \n ' }]).length, 0);
+const runLines = [
+  [{ t: 'text', v: 'One. ' }, { t: 'tag', token: sentenceTag }],
+  [{ t: 'text', v: 'Two.' }],
+];
+assert.strictEqual(JSON.stringify(core.lineRunsToTokens(runLines).map((token) => token.t)), JSON.stringify(['text', 'tag', 'newline', 'text']));
+assert.strictEqual(JSON.stringify(core.sentenceUnitsFromTokens(core.lineRunsToTokens(runLines)).map((unit) => unit.text)), JSON.stringify(['One.', 'Two.']));
 console.log('INLINE_ASSIST_CORE_TEST: PASS');
