@@ -215,3 +215,10 @@
 - 用户复测 E317 仍提示同文档内没有对应段。旧匹配优先 `hit.srcPlain`（symbols 派生）；E183 已知可见 `hit.src`（segments.source.text）与 symbols 可能是不同行（symbols 可能是当前焦点行），故可见原文指向目标段时仍匹配到当前段/失败。
 - 修复：hits-core 保序候选数组 `tmJumpTextCandidates` 与数组支持；app 按 `[hit.src, hit.srcPlain]` 优先顺序在 loaded→corpus 匹配，target 用 `[hit.tgt, hit.tgtPlain]` 仅做同分 tie-break；没有可见原文命中才回退到 srcPlain，不改变 E316/E317 的返回按钮/真实导航/loading 修复。
 - 守卫：`tests/test_filter_runtime.js`（E183 形状真实跳转，修复前失败）、`tests/test_hits_core.js`；离线全量 155/155、Electron 12/12、check_arch PASS。按 `docs/SMOKE.md` E318 做 dev 复测。
+
+## E319 “回到先前段”按钮被阅读遮罩覆盖（2026-12-17，用户 dev 现场核查，待复测）
+
+- E318 后用户已加载窗口可跳，但看不到新按钮（用户确认为 `← 回到先前段 #N`）。dev 现场：`#tmReturn` 存在、hidden=false、textContent 正确、rect 288×25，但 `.segments::before` 阅读遮罩（position:absolute; z-index:0）覆盖；白名单 `.segments > ...` 才获得 position:relative; z-index:1，新按钮漏掉，截图里文字几乎不可见。
+- 修复：styles.css 的白名单加入 `.segments > .tm-return`；workspace-contract CSS 静态守卫。无 JS 状态逻辑改动。
+- 同轮未加载目标现场测试：E318 已加载真实 `.hit-jump` 成功；目标块移出虚拟缓存（行变 `_virtual`）后实际点击仍加载 block 并跳目标；corpus cache 失效后真 scanRows（约3.8s）也成功跳未加载 #999。E318 后“未加载段未找到”的报告本轮未复现，待 E319 复测；若复现记录具体命中/提示。
+- 守卫：`electron/tests/workspace-contract.js`；离线全量 155/155、Electron 12/12、check_arch PASS。按 `docs/SMOKE.md` E319 复测。
