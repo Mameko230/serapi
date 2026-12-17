@@ -3,26 +3,26 @@
 > 换 agent / 压缩上下文时先读这里，再看 `ARCHITECTURE.md`、`AGENTS.md` 和 `docs/README.md`。
 > 这是事实快照，不是路线图；最近变更见 `docs/UNRELEASED.md`。
 
-- 更新时间：2026-12-17
+- 更新时间：2026-12-18
 - 分支：`main`（以 `git log -1` 为准）
-- 最近主线：以 `git log -1` 为准（2026-12-17 #216–#219 E306–E309 修复）；当前发布 v2.4.1（latest，已由用户安装版复测/验收）
-- 当前目标：用户确认 E313/E314 dev 测试通过（2026-12-17）。E315 #233、E316 #235、E317 #237、E318 #239、E319 #241 已合（详见 #233–#241）。用户重开 dev 后现场复现未加载段仍“未找到”：第2段窗口1–100的命中可见源省略换行空格（长29），工作区 `srcLines` join 后带空格（长31），精确匹配失败。E320 #243 增加可选 ignoreWhitespace 第二遍（去所有空白）匹配，候选顺序/target tie-break 保留；dev 实测点同一 `.hit-jump[1]` → 跳到 #222、`← 回到先前段 #2` 可见且点击回2并隐藏。155/155、Electron 12/12、check_arch PASS；E315–E320 待 dev 复测。E313/E314 已 dev 通过但安装版证据仍待；inline assist v1 四片 #223/#225/#226/#227 离线已合（[docs/INLINE_ASSIST_PLAN.md](docs/INLINE_ASSIST_PLAN.md)，ADR-0016 accepted），E310–E312 待安装版；E307 已知前窗闪烁。
+- 最近主线：以 `git log -1` 为准（2026-12-18 #246 E322 长段 term overlap 性能；#245 E321 命中 loading 与 TM 跳转反馈）；当前发布 v2.4.1（latest，已由用户安装版复测/验收）
+- 当前目标：v1 inline assist（E310–E312）已获用户确认安装版通过并标为已实现（2026-12-18）；inline assist v2 grilling 定稿，计划 `docs/INLINE_ASSIST_V2_PLAN.md` + ADR-0017 accepted，第一片 A+D（整句前缀续写、TM 精确候选、上下文、排序/来源说明），尚未实现。下一片先建 60 条日→中/中→日合成评测集 + 离线运行器并记录 v1 基线；B/C 只评测。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
 
 ## 验证状态
 
 ```text
-python tests/run_all.py --full    155/155 passed
+python tests/run_all.py --full    156/156 passed
 Electron contracts                12/12 passed（逐个执行 electron/package.json 的 npm test 脚本；本机无系统 npm）
 python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 ```
 
 ## 当前架构事实
 
-- workspace 模块图：`electron/workspace/module-graph.json`（87 scripts）；`app.js` 4,447 行组合根；bridge 38/38 ESM 源 + 预构建 bundle。
+- workspace 模块图：`electron/workspace/module-graph.json`（87 scripts）；`app.js` 4,484 行组合根；bridge 38/38 ESM 源 + 预构建 bundle。
 - 已抽 workspace 模块：autosave-manager/confirm-coordinator/status-authority/row-switch-orchestrator/hits-manager/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input/editor-actions/inline-assist/onboarding-tour/update-center/assets/settings/font/window-background/jump-dialog/home-view/concordance/punctuation/task-picker/target-caret/target-edit/document-switch/workspace-splitter/engine-events/ui-config/preferences/filter-native/hit-menu/filter-run/segment-detail/status-sync/page-meta/virtual-block/write-back/engine-sync/local-edit-state/segment-select 等；完整脚本与依赖顺序见 `electron/workspace/module-graph.json`，模块职责见 `docs/MODULE_GOVERNANCE.md`。
 - 模块治理：`docs/MODULE_GOVERNANCE.md` 定义 owner/公开面/状态所有权；`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记 20 个高风险模块；`tests/test_module_contract.py` 守卫 owner/测试/冒烟/依赖，`tests/test_architecture_limits.py` 与 `tests/test_module_contract.py` 共用唯一预算源 `tests/architecture_budget.py`（app.js 4,500 行）。
-- ADR：16 份；ADR-0016（inline assist 层）、ADR-0014（文档切换事务）与 ADR-0015（切段不自动写回）accepted，ADR-0011 superseded（未实施自动写回）。
+- ADR：17 份；ADR-0016（inline assist 层）、ADR-0017（inline assist v2）、ADR-0014（文档切换事务）与 ADR-0015（切段不自动写回）accepted，ADR-0011 superseded（未实施自动写回）。
 - 状态：`state`、`segments`、`hits`、hits loading/error/epoch、`qaIssues`、filter 状态由 store 接管；异步 QA/detail/context 使用 generation gate，hits 使用 rowId 关联的请求 token；文档切换事务锁与 document generation 由 `engine-sync` 持有（ADR-0014），segment-select 只读消费。
 - 持久化：草稿 v2、Tag rules v2、sidecar config v2；用户数据目录为 `~/.serapi/`。
 - Bridge：旧编辑器适配已退役；生产包只带 `bridge/bundle.js`，由 `bridge-inject.js` 注入。
@@ -30,6 +30,8 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 
 ## 最近合入
 
+- #245：E321 命中 loading 同 no+key 收尾、未加载 TM 跳转 spinner/禁用与手动切段取消。
+- #246：E322 5000 字单段长文 term overlap 平面区间索引 + 二分；离线 156/156。
 - #201：ADR-0015 accepted，ADR-0011 superseded（E298 切段仅保留本地草稿）。
 - #202：P0 守卫索引替换失效的 PyQt 引用 + write-flow 失败/策略拒绝行为守卫。
 - #203：E284 IME `compositionstart` 目标改为 `.b-target-editor` 编辑器范围，覆盖 contenteditable 根。
@@ -49,10 +51,10 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 - #220：2.4.1 prerelease 发版准备、发布说明、证据与安装版复测入口。
 - #221：2.4.1 提升 latest：用户安装版验收记录、E307 已知残余、release evidence 更新。
 - #222：inline assist v1 开发计划与 ADR-0016（proposed）入仓；未实现。
-- #223：inline assist T1 只读 ghost 壳 + 当前段 TB 术语前缀补全；离线守卫 155/155，待安装版 E310。
-- #225：inline assist T2 近形术语纠错（4–6 字 ≤1、≥7 字 ≤2、≤3 字不纠）+ 精确片段替换；离线守卫通过，待安装版 E311。
+- #223：inline assist T1 只读 ghost 壳 + 当前段 TB 术语前缀补全；离线守卫 155/155，安装版通过（2026-12-18 用户确认）。
+- #225：inline assist T2 近形术语纠错（4–6 字 ≤1、≥7 字 ≤2、≤3 字不纠）+ 精确片段替换；离线守卫通过，安装版通过（2026-12-18 用户确认）。
 - #226：inline assist S1 句级纯核心（最小句切/标准化/变量保护/保守配对/最近保存选择）；离线 core 守卫通过，待 S2 接线。
-- #227：inline assist S2 句级 ghost、进入触发、整句 token 插入与 Tag 映射/跳过提示；四片离线实现，待安装版 E310–E312。
+- #227：inline assist S2 句级 ghost、进入触发、整句 token 插入与 Tag 映射/跳过提示；四片离线实现，安装版 E310–E312 通过（2026-12-18 用户确认），v1 已实现。
 - #229：E313 状态/详情同步绑定恢复、跨文档状态隔离、Ctrl+S 已确认段左栏状态刷新；离线守卫通过，待 dev 复测。
 - #231：E314 确认自动前进后抑制 status ack/status-only 收敛的 editor/detail 重绘，TMTB 无缓存加载保留旧列表与段号 loading，保护译文光标；离线守卫通过，待 dev 复测。
 - #233：E315 快速切段 TM/TB 偶发漏读：同 rowId 请求代数隔离、旧代响应不写/不缓存/不 finish；远端 hits 全局失效后自动为当前行重开新 epoch 读取；离线守卫通过，待 dev 复测。
