@@ -77,4 +77,46 @@ const ordered = [
   { type: 'TB', src: '质量', tgt: '质量检测' },
 ];
 assert.strictEqual(core.termPrefixCandidate({ hits: ordered, source: '质量', fragment: '质量' }).targetText, '质量检查');
+
+// T2: near correction is literal and bounded; prefix completion always wins
+// before it because controller calls near only after prefix returns null.
+assert.strictEqual(core.editDistance('质量检测', '质量检查'), 1);
+let near = core.nearTermCandidate({ hits: baseHits, source: '请确认质量检测结果', fragment: '质量检查' });
+assert.strictEqual(JSON.stringify(near), JSON.stringify({
+  kind: 'term-correct', label: '近形纠错', targetText: '质量检测', fragment: '质量检查',
+  suffix: '质量检测', displayText: '质量检测',
+}));
+assert.strictEqual(core.nearTermCandidate({ hits: baseHits, source: '请确认质量检测结果', fragment: '质量确' }), null, '4 chars allow distance <=1 only');
+assert.strictEqual(core.nearTermCandidate({ hits: baseHits, source: '请确认质量检测结果', fragment: '质量检测' }), null, 'exact/prefix text is not a correction');
+assert.strictEqual(core.nearTermCandidate({ hits: baseHits, source: '没有源术语', fragment: '质量检查' }), null, 'source term must occur');
+assert.strictEqual(core.nearTermCandidate({ hits: [{ type: 'TM', src: '质量检测', tgt: '质量检测' }], source: '质量检测', fragment: '质量检查' }), null, 'TM is not a TB term');
+const longHits = [{ type: 'TB', src: '质量检测报告书', tgt: '质量检测报告书' }];
+assert.strictEqual(core.nearTermCandidate({ hits: longHits, source: '质量检测报告书', fragment: '质量确保报告书' }).kind, 'term-correct', '7+ chars allow distance <=2');
+const shortHits = [{ type: 'TB', src: '质量检', tgt: '质量检' }];
+assert.strictEqual(core.nearTermCandidate({ hits: shortHits, source: '质量检', fragment: '质量确' }), null, '3-char target has no near correction');
+const twoNear = [
+  { type: 'TB', src: '质量检测', tgt: '质量检查' },
+  { type: 'TB', src: '质量检测', tgt: '质量检测' },
+];
+assert.strictEqual(core.nearTermCandidate({ hits: twoNear, source: '质量检测', fragment: '质量检察' }).targetText, '质量检查', 'TB hit order is the ranking');
+
+// The correction needs the exact DOM start of the trailing fragment so Tab
+// replaces only what the ghost proposed. It must not cross text-node, span or
+// tag boundaries.
+const flat = text('前质量检查');
+const flatLine = element('div', [flat]);
+assert.strictEqual(core.fragmentSelectionStart({ startContainer: flat, startOffset: 5 }, flatLine, '质量检查').startOffset, 1);
+const before = text('前');
+const insideSpan = text('质量');
+const span = element('span', [insideSpan]);
+const after = text('检查');
+const selectionLine = element('div', [before, span, after]);
+let start = core.fragmentSelectionStart({ startContainer: after, startOffset: 2 }, selectionLine, '质量检查');
+assert.strictEqual(start.startContainer, insideSpan);
+assert.strictEqual(start.startOffset, 0);
+const tagLine = element('div', [text('前'), element('span', [text('TAG')], ['tag-pill']), text('质量检查')]);
+assert.strictEqual(core.fragmentSelectionStart({ startContainer: tagLine.childNodes[2], startOffset: 4 }, tagLine, '质量检查').startOffset, 0);
+const zwLine = element('div', [text('质\u200b量检查')]);
+assert.strictEqual(core.fragmentSelectionStart({ startContainer: zwLine.childNodes[0], startOffset: 5 }, zwLine, '质量检查').startOffset, 0);
+assert.strictEqual(core.fragmentSelectionStart({ startContainer: flat, startOffset: 5 }, flatLine, '不匹配'), null);
 console.log('INLINE_ASSIST_CORE_TEST: PASS');

@@ -1,4 +1,4 @@
-// Inline assist T1 controller: ghost lifecycle, Tab/Esc, IME and stale-state guards.
+// Inline assist T1/T2 controller: ghost lifecycle, Tab/Esc, IME, stale state and near correction.
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -73,6 +73,14 @@ const document = {
     (documentListeners[type] || (documentListeners[type] = [])).push(fn);
   },
   createElement(tag) { return element(tag); },
+  createRange() {
+    return {
+      startContainer: null, startOffset: 0, endContainer: null, endOffset: 0,
+      setStart(node, offset) { this.startContainer = node; this.startOffset = offset; },
+      setEnd(node, offset) { this.endContainer = node; this.endOffset = offset; },
+      getBoundingClientRect() { return { left: 100, right: 104, top: 40, bottom: 58, width: 4, height: 18 }; },
+    };
+  },
 };
 const win = context.window;
 const windowListeners = {};
@@ -85,24 +93,34 @@ win.innerHeight = 800;
 let caretNode = typed;
 let caretOffset = 2;
 let collapsed = true;
-let selection = null;
+let replacementRange = null;
+function caretRange() {
+  return {
+    startContainer: caretNode,
+    startOffset: caretOffset,
+    collapsed,
+    getBoundingClientRect() { return { left: 100, right: 104, top: 40, bottom: 58, width: 4, height: 18 }; },
+  };
+}
+const selection = {
+  get rangeCount() { return 1; },
+  get isCollapsed() {
+    if (replacementRange) {
+      return replacementRange.startContainer === replacementRange.endContainer
+        && replacementRange.startOffset === replacementRange.endOffset;
+    }
+    return collapsed;
+  },
+  getRangeAt() { return replacementRange || caretRange(); },
+  removeAllRanges() { replacementRange = null; },
+  addRange(range) { replacementRange = range; },
+};
 win.getSelection = () => selection;
 function setCaret(node, offset, isCollapsed) {
   caretNode = node;
   caretOffset = offset;
   collapsed = isCollapsed !== false;
-  selection = {
-    rangeCount: 1,
-    isCollapsed: collapsed,
-    getRangeAt() {
-      return {
-        startContainer: caretNode,
-        startOffset: caretOffset,
-        collapsed,
-        getBoundingClientRect() { return { left: 100, right: 104, top: 40, bottom: 58, width: 4, height: 18 }; },
-      };
-    },
-  };
+  replacementRange = null;
 }
 
 let composing = false;
@@ -142,6 +160,7 @@ function reset() {
   epoch = 3;
   seg = { key: 'row-1', src: '请确认质量检测结果', locked: false };
   hits = [{ type: 'TB', src: '质量检测', tgt: '质量检测', tbGuid: 'synthetic-tb' }];
+  typed.nodeValue = '质量';
   setCaret(typed, 2, true);
 }
 function show() {
@@ -257,6 +276,34 @@ function show() {
   show();
   api.invalidate();
   assert.strictEqual(api.isVisible(), false, 'render/hits invalidation closes the ghost');
+
+  // T2: near correction shows the TB target and replaces only the current
+  // fragment. The acceptance path installs a selection before insertTextAtTarget.
+  reset();
+  typed.nodeValue = '质量检查';
+  setCaret(typed, 4, true);
+  const near = show();
+  assert.ok(near, 'a bounded near-form term must produce a correction candidate');
+  assert.strictEqual(near.kind, 'term-correct');
+  assert.strictEqual(near.targetText, '质量检测');
+  assert.strictEqual(ghost().childNodes[0].textContent, '质量检测');
+  assert.ok(ghost().childNodes[1].textContent.includes('近形纠错'));
+  e = key('Tab');
+  fire('keydown', e);
+  assert.strictEqual(e.prevented, true);
+  assert.deepStrictEqual(inserted, ['质量检测']);
+  assert.strictEqual(remembered, 1);
+  assert.ok(replacementRange, 'near correction must select the fragment before inserting');
+  assert.strictEqual(replacementRange.startContainer, typed);
+  assert.strictEqual(replacementRange.startOffset, 0);
+  assert.strictEqual(replacementRange.endOffset, 4);
+  assert.strictEqual(api.isVisible(), false);
+
+  reset();
+  typed.nodeValue = '质量确保';
+  setCaret(typed, 4, true);
+  assert.strictEqual(show(), null, '4-char target beyond edit distance 1 must not correct');
+  assert.strictEqual(api.isVisible(), false);
 
   console.log('INLINE_ASSIST_TEST: PASS');
 })().catch((error) => {

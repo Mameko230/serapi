@@ -164,6 +164,11 @@
       return true;
     }
 
+    function candidateFor(hits, source, fragment) {
+      const prefix = core.termPrefixCandidate({ hits, source, fragment });
+      return prefix || core.nearTermCandidate({ hits, source, fragment });
+    }
+
     function evaluate() {
       hide();
       if (!core) return null;
@@ -175,7 +180,7 @@
       const fragment = core.fragmentBeforeCaret(context.range, context.line);
       if (!fragment) return null;
       const hits = deps.getHits ? deps.getHits() : [];
-      const candidate = core.termPrefixCandidate({ hits, source: seg.src, fragment });
+      const candidate = candidateFor(hits, seg.src, fragment);
       if (!candidate) return null;
       const rect = caretRect(context.range, context.line);
       if (!rect) return null;
@@ -214,13 +219,10 @@
       if (closest(range.startContainer, ".b-target-editor") !== active.editor) return false;
       const fragment = core.fragmentBeforeCaret(range, active.line);
       if (fragment !== active.candidate.fragment) return false;
-      const fresh = core.termPrefixCandidate({
-        hits: deps.getHits ? deps.getHits() : [],
-        source: seg.src,
-        fragment,
-      });
+      const fresh = candidateFor(deps.getHits ? deps.getHits() : [], seg.src, fragment);
       return !!fresh && fresh.kind === active.candidate.kind
         && fresh.targetText === active.candidate.targetText
+        && fresh.fragment === active.candidate.fragment
         && fresh.suffix === active.candidate.suffix;
     }
 
@@ -236,7 +238,27 @@
           hide();
           return;
         }
-        const suffix = active.candidate.suffix;
+        const candidate = active.candidate;
+        if (candidate.kind === "term-correct") {
+          const selection = getSelection();
+          const live = selection && selection.rangeCount ? selection.getRangeAt(0) : null;
+          const start = live && core.fragmentSelectionStart(live, active.line, candidate.fragment);
+          if (!start || !document || typeof document.createRange !== "function") {
+            hide();
+            return;
+          }
+          const replacement = document.createRange();
+          replacement.setStart(start.startContainer, start.startOffset);
+          replacement.setEnd(live.startContainer, live.startOffset);
+          if (event.preventDefault) event.preventDefault();
+          hide();
+          selection.removeAllRanges();
+          selection.addRange(replacement);
+          if (deps.rememberTargetSelection) deps.rememberTargetSelection();
+          if (deps.insertTextAtTarget) deps.insertTextAtTarget(candidate.targetText);
+          return;
+        }
+        const suffix = candidate.suffix;
         if (event.preventDefault) event.preventDefault();
         hide();
         if (deps.rememberTargetSelection) deps.rememberTargetSelection();
