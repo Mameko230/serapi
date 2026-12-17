@@ -10,6 +10,9 @@
     let active = null;
     let ghost = null;
     let compositionTimer = 0;
+    let sentenceSchedule = 0;
+    let sentenceScheduleIsFrame = false;
+    let sentenceEntryKey = null;
 
     function elementOf(node) {
       if (!node) return null;
@@ -132,6 +135,7 @@
         clearTimeout(compositionTimer);
         compositionTimer = 0;
       }
+      cancelSentenceSchedule();
       active = null;
       if (ghost && ghost.root) {
         ghost.root.hidden = true;
@@ -143,7 +147,9 @@
       const g = ensureGhost();
       if (!g) return false;
       g.text.textContent = String(candidate.displayText || candidate.suffix || "");
-      g.meta.textContent = (candidate.label || "建议") + " · Tab 接受 · Esc 关闭";
+      let meta = (candidate.label || "建议") + " · Tab 接受 · Esc 关闭";
+      if (candidate.droppedTags) meta += " · 将跳过 " + candidate.droppedTags + " 个 Tag";
+      g.meta.textContent = meta;
       g.root.hidden = false;
       if (g.root.style) g.root.style.visibility = "hidden";
       const width = Number(g.root.offsetWidth) || 0;
@@ -167,6 +173,150 @@
     function candidateFor(hits, source, fragment) {
       const prefix = core.termPrefixCandidate({ hits, source, fragment });
       return prefix || core.nearTermCandidate({ hits, source, fragment });
+    }
+
+    function sentenceUnitsFor(seg, side) {
+      if (!core || !deps.getRuns) return [];
+      const lines = deps.getRuns(seg, side);
+      return core.sentenceUnitsFromTokens(core.lineRunsToTokens(lines));
+    }
+
+    function savedTargetText(seg) {
+      if (!seg || seg._virtual || seg._loading) return "";
+      if (seg._dirty || seg._userEdited || seg._writeDiverged) return "";
+      const tgt = String(seg.tgt || "");
+      if (!tgt.trim()) return "";
+      if (seg._serverTgt !== undefined && seg._serverTgt !== null
+          && String(seg._serverTgt) !== tgt) return "";
+      return tgt;
+    }
+
+    // Build an ephemeral, in-memory index from the rows already loaded in the
+    // current document. It is never persisted and is rebuilt only for a new
+    // entry into the target editor, not on every keystroke.
+    function sentenceCandidateFor(seg) {
+      if (!core || !deps.getSegments || !deps.getRuns) return null;
+      const currentNo = Number(seg && seg.no);
+      if (!Number.isFinite(currentNo)) return null;
+      const currentSourceUnits = sentenceUnitsFor(seg, "src");
+      if (!currentSourceUnits.length) return null;
+      const rows = [];
+      const liveRows = deps.getSegments() || [];
+      for (const row of liveRows) {
+        if (!row || row._virtual || row._loading) continue;
+        const rowNo = Number(row.no);
+        if (!Number.isFinite(rowNo) || rowNo >= currentNo) continue;
+        if (!savedTargetText(row)) continue;
+        const sourceUnits = sentenceUnitsFor(row, "src");
+        const targetUnits = sentenceUnitsFor(row, "tgt");
+        if (!sourceUnits.length || sourceUnits.length !== targetUnits.length) continue;
+        rows.push({
+          no: rowNo,
+          src: sourceUnits.map((unit) => unit.text).join("\n"),
+          tgt: targetUnits.map((unit) => unit.text).join("\n"),
+          targetUnits,
+        });
+      }
+      const candidate = core.sentenceReuseCandidate({
+        currentNo,
+        currentSource: currentSourceUnits.map((unit) => unit.text).join("\n"),
+        rows,
+      });
+      if (!candidate) return null;
+      const targetUnit = candidate.row && candidate.row.targetUnits
+        ? candidate.row.targetUnits[candidate.targetIndex] : null;
+      if (!targetUnit || !Array.isArray(targetUnit.tokens) || !targetUnit.tokens.length) return null;
+      let mapped = null;
+      if (deps.mapTokensToSource) {
+        try { mapped = deps.mapTokensToSource(seg, targetUnit.tokens); } catch (_) { mapped = null; }
+      }
+      if (!mapped || !Array.isArray(mapped.tokens) || !mapped.tokens.length) return null;
+      return {
+        kind: "sentence-reuse",
+        label: "句级复用",
+        sourceText: candidate.sourceText,
+        targetText: candidate.targetText,
+        displayText: candidate.targetText,
+        suffix: candidate.targetText,
+        tokens: mapped.tokens,
+        droppedTags: Number(mapped.dropped) || 0,
+        rowNo: candidate.rowNo,
+        sourceIndex: candidate.sourceIndex,
+        targetIndex: candidate.targetIndex,
+      };
+    }
+
+    function segmentEntryKey(seg) {
+      const generation = deps.getDocumentGeneration ? deps.getDocumentGeneration() : 0;
+      const id = seg ? (seg.key !== undefined && seg.key !== null ? seg.key : seg.no) : "";
+      return String(generation) + "|" + String(id);
+    }
+
+    function scheduleSentenceEvaluation() {
+      cancelSentenceSchedule();
+      const run = function () {
+        sentenceSchedule = 0;
+        sentenceScheduleIsFrame = false;
+        evaluateSentence();
+      };
+      if (window && typeof window.requestAnimationFrame === "function") {
+        sentenceScheduleIsFrame = true;
+        sentenceSchedule = window.requestAnimationFrame(run);
+      } else {
+        sentenceSchedule = setTimeout(run, 0);
+      }
+    }
+
+    function cancelSentenceSchedule() {
+      if (!sentenceSchedule) return;
+      if (sentenceScheduleIsFrame && window && typeof window.cancelAnimationFrame === "function") {
+        window.cancelAnimationFrame(sentenceSchedule);
+      } else clearTimeout(sentenceSchedule);
+      sentenceSchedule = 0;
+      sentenceScheduleIsFrame = false;
+    }
+
+    function evaluateSentence() {
+      hide();
+      if (!core) return null;
+      if (deps.isComposing && deps.isComposing()) return null;
+      const seg = deps.getCurrentSegment ? deps.getCurrentSegment() : null;
+      if (!seg || seg.locked) return null;
+      const context = targetContext(getSelection());
+      if (!context) return null;
+      if (!document || !document.activeElement || !within(document.activeElement, context.editor)) return null;
+      const candidate = sentenceCandidateFor(seg);
+      if (!candidate) return null;
+      const rect = caretRect(context.range, context.line);
+      if (!rect) return null;
+      if (!showGhost(candidate, rect)) return null;
+      active = {
+        candidate,
+        segment: seg,
+        epoch: null,
+        editor: context.editor,
+        line: context.line,
+        startContainer: context.range.startContainer,
+        startOffset: context.range.startOffset,
+      };
+      return candidate;
+    }
+
+    function afterEditorRender() {
+      hide();
+      const seg = deps.getCurrentSegment ? deps.getCurrentSegment() : null;
+      const key = segmentEntryKey(seg);
+      if (key !== sentenceEntryKey) {
+        sentenceEntryKey = key;
+        scheduleSentenceEvaluation();
+      }
+    }
+
+    function onFocusIn(event) {
+      if (!event || !closest(event.target, ".b-target-editor")) return;
+      hide();
+      sentenceEntryKey = segmentEntryKey(deps.getCurrentSegment ? deps.getCurrentSegment() : null);
+      scheduleSentenceEvaluation();
     }
 
     function evaluate() {
@@ -211,12 +361,21 @@
       const seg = deps.getCurrentSegment ? deps.getCurrentSegment() : null;
       if (!seg || seg !== active.segment || seg.locked) return false;
       if (active.editor.isConnected === false || active.line.isConnected === false) return false;
-      const epoch = deps.getHitsEpoch ? deps.getHitsEpoch() : 0;
-      if (epoch !== active.epoch) return false;
       const selection = getSelection();
       if (!sameCaret(selection)) return false;
       const range = selection.getRangeAt(0);
       if (closest(range.startContainer, ".b-target-editor") !== active.editor) return false;
+      if (active.candidate.kind === "sentence-reuse") {
+        const fresh = sentenceCandidateFor(seg);
+        return !!fresh && fresh.kind === active.candidate.kind
+          && fresh.targetText === active.candidate.targetText
+          && fresh.rowNo === active.candidate.rowNo
+          && fresh.targetIndex === active.candidate.targetIndex
+          && fresh.droppedTags === active.candidate.droppedTags
+          && JSON.stringify(fresh.tokens) === JSON.stringify(active.candidate.tokens);
+      }
+      const epoch = deps.getHitsEpoch ? deps.getHitsEpoch() : 0;
+      if (epoch !== active.epoch) return false;
       const fragment = core.fragmentBeforeCaret(range, active.line);
       if (fragment !== active.candidate.fragment) return false;
       const fresh = candidateFor(deps.getHits ? deps.getHits() : [], seg.src, fragment);
@@ -227,7 +386,9 @@
     }
 
     function handleKeydown(event) {
-      if (!active || !event) return;
+      if (!event) return;
+      cancelSentenceSchedule();
+      if (!active) return;
       if (event.isComposing || (deps.isComposing && deps.isComposing())) {
         hide();
         return;
@@ -239,6 +400,17 @@
           return;
         }
         const candidate = active.candidate;
+        if (candidate.kind === "sentence-reuse") {
+          if (event.preventDefault) event.preventDefault();
+          hide();
+          if (deps.rememberTargetSelection) deps.rememberTargetSelection();
+          const inserted = deps.insertTokenFragmentAtTarget
+            ? deps.insertTokenFragmentAtTarget(candidate.tokens) : false;
+          if (inserted && candidate.droppedTags && deps.toast) {
+            deps.toast("已插入句级复用，跳过 " + candidate.droppedTags + " 个无法映射的 Tag");
+          }
+          return;
+        }
         if (candidate.kind === "term-correct") {
           const selection = getSelection();
           const live = selection && selection.rangeCount ? selection.getRangeAt(0) : null;
@@ -307,6 +479,7 @@
       document.addEventListener("keydown", handleKeydown);
       document.addEventListener("pointerdown", hide, true);
       document.addEventListener("focusout", hide, true);
+      document.addEventListener("focusin", onFocusIn);
       document.addEventListener("scroll", hide, true);
     }
     if (window && typeof window.addEventListener === "function") {
@@ -317,8 +490,10 @@
 
     return {
       evaluate,
+      evaluateSentence,
       hide,
       invalidate: hide,
+      afterEditorRender,
       handleKeydown,
       getCandidate: () => active && active.candidate,
       isVisible: () => !!(active && ghost && ghost.root && !ghost.root.hidden),

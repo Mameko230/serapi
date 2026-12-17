@@ -69,6 +69,7 @@ const body = element('body');
 const documentListeners = {};
 const document = {
   body,
+  activeElement: editor,
   addEventListener(type, fn) {
     (documentListeners[type] || (documentListeners[type] = [])).push(fn);
   },
@@ -127,17 +128,44 @@ let composing = false;
 let epoch = 3;
 let seg = { key: 'row-1', src: '请确认质量检测结果', locked: false };
 let hits = [{ type: 'TB', src: '质量检测', tgt: '质量检测', tbGuid: 'synthetic-tb' }];
+let priorRows = [];
+let docGeneration = 1;
+let mapReturnsEmpty = false;
 const inserted = [];
+const insertedTokens = [];
+const toasts = [];
 let remembered = 0;
+function mapTestTokens(_row, tokens) {
+  if (mapReturnsEmpty) return { tokens: [], dropped: (tokens || []).filter((token) => token.t === 'tag').length };
+  const out = [];
+  let dropped = 0;
+  for (const token of tokens || []) {
+    if (token && token.t === 'text') out.push(token);
+    else if (token && token.t === 'tag') {
+      if (token.name === 'keep') out.push(token);
+      else dropped += 1;
+    }
+  }
+  return { tokens: out, dropped };
+}
 const api = win.SerapiInlineAssist.create({
   document,
   window: win,
   getCurrentSegment: () => seg,
+  getSegments: () => [seg, ...priorRows],
+  getDocumentGeneration: () => docGeneration,
   getHits: () => hits,
   getHitsEpoch: () => epoch,
+  getRuns: (row, side) => {
+    if (row && row._testRuns) return row._testRuns[side] || [];
+    return [[{ t: 'text', v: String(side === 'src' ? (row && row.src) || '' : (row && row.tgt) || '') }]];
+  },
+  mapTokensToSource: mapTestTokens,
   isComposing: () => composing,
   rememberTargetSelection: () => { remembered += 1; },
   insertTextAtTarget: (value) => { inserted.push(value); return true; },
+  insertTokenFragmentAtTarget: (tokens) => { insertedTokens.push(tokens); return true; },
+  toast: (message) => { toasts.push(message); },
 });
 
 function fire(type, event) {
@@ -155,6 +183,12 @@ function ghost() { return body.childNodes.find((child) => child.id === "inlineAs
 function reset() {
   api.hide();
   inserted.length = 0;
+  insertedTokens.length = 0;
+  toasts.length = 0;
+  priorRows = [];
+  docGeneration = 1;
+  mapReturnsEmpty = false;
+  document.activeElement = editor;
   remembered = 0;
   composing = false;
   epoch = 3;
@@ -304,6 +338,122 @@ function show() {
   setCaret(typed, 4, true);
   assert.strictEqual(show(), null, '4-char target beyond edit distance 1 must not correct');
   assert.strictEqual(api.isVisible(), false);
+
+  // S2: sentence reuse is triggered by entering the target editor and reads
+  // only loaded, saved rows from the current document. Display stays read-only.
+  function sentenceRow(no, source, target, targetRuns) {
+    const row = {
+      key: 'sentence-row-' + no, no, src: source, tgt: target,
+      _serverTgt: target, locked: false,
+    };
+    row._testRuns = {
+      src: [[{ t: 'text', v: source }]],
+      tgt: targetRuns || [[{ t: 'text', v: target }]],
+    };
+    return row;
+  }
+  function currentSentenceSeg(key, no, source) {
+    const row = sentenceRow(no, source, '当前译文');
+    row.key = key;
+    return row;
+  }
+  function tick() { return new Promise((resolve) => setTimeout(resolve, 0)); }
+
+  reset();
+  hits = [];
+  typed.nodeValue = '当前译文';
+  setCaret(typed, 4, true);
+  seg = currentSentenceSeg('sentence-current', 5, '开头。重复句子。结尾。');
+  priorRows = [
+    sentenceRow(2, '开场。重复句子。收尾。', '旧译甲。旧译乙。结束。'),
+    sentenceRow(3, '开场。重复句子。收尾。', '新译甲。较新目标。结束。'),
+  ];
+  const dirtySentenceRow = sentenceRow(4, '开场。重复句子。收尾。', '脏译甲。脏目标。结束。');
+  dirtySentenceRow._dirty = true;
+  priorRows.push(dirtySentenceRow);
+  let sentence = api.evaluateSentence();
+  assert.ok(sentence, 'a loaded saved row with the latest matching source sentence produces a candidate');
+  assert.strictEqual(sentence.kind, 'sentence-reuse');
+  assert.strictEqual(sentence.rowNo, 3);
+  assert.strictEqual(sentence.targetText, '较新目标。');
+  assert.strictEqual(ghost().childNodes[0].textContent, '较新目标。');
+  assert.ok(ghost().childNodes[1].textContent.includes('句级复用'));
+  assert.ok(!seg._dirty, 'showing a sentence ghost must not dirty the row');
+  e = key('Tab');
+  fire('keydown', e);
+  assert.strictEqual(e.prevented, true);
+  assert.deepStrictEqual(inserted, [], 'sentence acceptance must not go through the plain-text path');
+  assert.strictEqual(insertedTokens.length, 1);
+  assert.strictEqual(JSON.stringify(insertedTokens[0]), JSON.stringify([{ t: 'text', v: '较新目标。' }]));
+  assert.strictEqual(remembered, 1);
+  assert.strictEqual(api.isVisible(), false);
+
+  reset();
+  hits = [];
+  typed.nodeValue = '当前译文';
+  setCaret(typed, 4, true);
+  const keepTag = { t: 'tag', name: 'keep', display: 'K' };
+  const missingTag = { t: 'tag', name: 'missing', display: 'M' };
+  seg = currentSentenceSeg('sentence-tag-current', 4, '原句。');
+  priorRows = [{
+    key: 'sentence-tag-row', no: 1, src: '原句。', tgt: '新句。', _serverTgt: '新句。',
+    _testRuns: {
+      src: [[{ t: 'text', v: '原句。' }]],
+      tgt: [[{ t: 'text', v: '新' }, { t: 'tag', token: keepTag }, { t: 'text', v: '句。' }, { t: 'tag', token: missingTag }]],
+    },
+  }];
+  sentence = api.evaluateSentence();
+  assert.ok(sentence);
+  assert.strictEqual(sentence.droppedTags, 1);
+  assert.ok(ghost().childNodes[1].textContent.includes('将跳过 1 个 Tag'));
+  e = key('Tab');
+  fire('keydown', e);
+  assert.strictEqual(insertedTokens.length, 1);
+  assert.strictEqual(insertedTokens[0].length, 3);
+  assert.strictEqual(insertedTokens[0][1], keepTag, 'mapped tags use the current source identity');
+  assert.ok(toasts.some((message) => message.includes('跳过 1 个无法映射的 Tag')));
+  assert.strictEqual(api.isVisible(), false);
+
+  reset();
+  hits = [];
+  typed.nodeValue = '当前译文';
+  setCaret(typed, 4, true);
+  seg = currentSentenceSeg('sentence-empty-current', 4, '原句。');
+  priorRows = [sentenceRow(1, '原句。', '译文。')];
+  mapReturnsEmpty = true;
+  assert.strictEqual(api.evaluateSentence(), null, 'an empty mapping result is not an acceptable suggestion');
+  assert.strictEqual(api.isVisible(), false);
+  mapReturnsEmpty = false;
+
+  reset();
+  hits = [];
+  typed.nodeValue = '入口测试';
+  setCaret(typed, 4, true);
+  document.activeElement = editor;
+  seg = currentSentenceSeg('entry-a', 4, '入口原句。');
+  priorRows = [sentenceRow(1, '入口原句。', '入口译文。')];
+  fire('focusin', { target: editor });
+  await tick();
+  assert.ok(api.getCandidate() && api.getCandidate().kind === 'sentence-reuse', 'focusin alone must evaluate a sentence candidate');
+  assert.strictEqual(api.isVisible(), true);
+  e = key('Escape');
+  fire('keydown', e);
+  assert.strictEqual(api.isVisible(), false);
+  api.afterEditorRender();
+  await tick();
+  assert.strictEqual(api.isVisible(), false, 'a same-entry render must not re-show a dismissed sentence');
+  seg = currentSentenceSeg('entry-b', 4, '入口原句。');
+  api.afterEditorRender();
+  await tick();
+  assert.strictEqual(api.isVisible(), true, 'a new segment entry can show a new sentence candidate');
+  fire('input', { isComposing: false });
+  assert.strictEqual(api.isVisible(), false, 'typing interrupts sentence reuse for this entry');
+  api.afterEditorRender();
+  await tick();
+  assert.strictEqual(api.isVisible(), false, 'an interrupted entry must not auto-pop again after input');
+  fire('focusin', { target: editor });
+  await tick();
+  assert.strictEqual(api.isVisible(), true, 'leaving and re-entering the target can evaluate again');
 
   console.log('INLINE_ASSIST_TEST: PASS');
 })().catch((error) => {

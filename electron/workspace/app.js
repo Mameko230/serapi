@@ -1250,7 +1250,7 @@ function renderVirtualEditor(seg) { return editorRender.renderVirtualEditor(seg)
 function repairTargetTagIdentities(seg) { return editorRender.repairTargetTagIdentities(seg); }
 function renderEditor(seg) {
   const result = editorRender.renderEditor(seg);
-  if (inlineAssist) inlineAssist.invalidate();
+  if (inlineAssist) inlineAssist.afterEditorRender();
   return result;
 }
 
@@ -2182,11 +2182,17 @@ inlineAssist = window.SerapiInlineAssist.create({
   document: window.document,
   window,
   getCurrentSegment: () => segments[state.current],
+  getSegments: () => segments,
+  getDocumentGeneration: () => engineSync.getDocumentGeneration(),
   getHits: selectHits,
   getHitsEpoch: () => hitsEpoch,
+  getRuns: runsFor,
+  mapTokensToSource: mapHitTokensToSource,
   isComposing: () => editorInput.isComposing(),
   rememberTargetSelection,
   insertTextAtTarget,
+  insertTokenFragmentAtTarget,
+  toast,
 });
 
 function hitTagStats(hit) { return window.SerapiHitsCore.hitTagStats(hit, isNewlineTag); }
