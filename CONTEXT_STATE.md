@@ -6,7 +6,7 @@
 - 更新时间：2026-12-17
 - 分支：`main`（以 `git log -1` 为准）
 - 最近主线：以 `git log -1` 为准（2026-12-17 #216–#219 E306–E309 修复）；当前发布 v2.4.1（latest，已由用户安装版复测/验收）
-- 当前目标：用户确认 E313/E314 dev 测试通过（2026-12-17）。E315 #233、E316 #235、E317 #237、E318 #239 已合：同文档 TM 跳转 source 优先、真实 ensureSelected 依赖、命中可见 src 优先于 symbols srcPlain。E318 后用户确认已加载窗口可跳，但新 `← 回到先前段 #N` 看不到；E319 #241 查实按钮被 `.segments::before` 阅读遮罩（z-index:0）盖住，只补 CSS 白名单 `.segments > .tm-return` 进入 `position:relative; z-index:1`，无 JS 改动。用户 dev 现场：reload 后 computed z-index=1；已加载/未加载（移出虚拟缓存目标的真实 .hit-jump）与失效 corpus 后 scanRows 跳 #999 均成功，E318 后“未加载段未找到”本轮未复现。155/155、Electron 12/12、check_arch PASS；E315–E319 待 dev 复测。E313/E314 已 dev 通过但安装版证据仍待；inline assist v1 四片 #223/#225/#226/#227 离线已合（[docs/INLINE_ASSIST_PLAN.md](docs/INLINE_ASSIST_PLAN.md)，ADR-0016 accepted），E310–E312 待安装版；E307 已知前窗闪烁。
+- 当前目标：用户确认 E313/E314 dev 测试通过（2026-12-17）。E315 #233、E316 #235、E317 #237、E318 #239、E319 #241 已合（详见 #233–#241）。用户重开 dev 后现场复现未加载段仍“未找到”：第2段窗口1–100的命中可见源省略换行空格（长29），工作区 `srcLines` join 后带空格（长31），精确匹配失败。E320 #243 增加可选 ignoreWhitespace 第二遍（去所有空白）匹配，候选顺序/target tie-break 保留；dev 实测点同一 `.hit-jump[1]` → 跳到 #222、`← 回到先前段 #2` 可见且点击回2并隐藏。155/155、Electron 12/12、check_arch PASS；E315–E320 待 dev 复测。E313/E314 已 dev 通过但安装版证据仍待；inline assist v1 四片 #223/#225/#226/#227 离线已合（[docs/INLINE_ASSIST_PLAN.md](docs/INLINE_ASSIST_PLAN.md)，ADR-0016 accepted），E310–E312 待安装版；E307 已知前窗闪烁。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
 
 ## 验证状态
@@ -60,6 +60,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 - #237：E317 同文档 TM 跳转真实路径修复：懒加载 jump-dialog 的 factory.create 补 `focusTargetLine` 与 `applySegmentWindow`；runtime 改走真实 ensureSelected 并断言实际切段/返回按钮，lazy deps 静态守卫补洞；离线守卫通过，待 dev 复测。
 - #239：E318 同文档 TM 跳转文本源修正：候选数组保序；`[hit.src, hit.srcPlain]` 先可见 src 再 symbol plain，`[hit.tgt, hit.tgtPlain]` 仅 tie-break；runtime E183 形状、hits-core 守卫通过，待 dev 复测。
 - #241：E319 “回到先前段”按钮实际被 `.segments::before` 阅读遮罩压住（z-index:0）；CSS 把 `.segments > .tm-return` 加进 z-index:1 白名单，workspace-contract 加 CSS 守卫；用户 dev 现场实测已加载/未加载目标跳转与 z-index 修复验证，待 dev 复测。
+- #243：E320 同文档 TM 未加载段换行空格差异：hits-core 增加 `ignoreWhitespace` 第二遍匹配（去全部空白），app 每个 source 候选先 exact 后 loose；E318/E319 已补齐 visible-src 与按钮可见；dev 现场验证未加载跳转成功并回到先前段，待安装版复测。
 - #112：退役旧入口文档并清理现行引用。
 - #113：新增 ADR-0009 行会话模块化共识。
 - #114：修复 i18n loader 测试的多行 node eval 兼容性。
