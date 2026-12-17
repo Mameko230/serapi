@@ -6,13 +6,13 @@
 - 更新时间：2026-12-18
 - 分支：`main`（以 `git log -1` 为准）
 - 最近主线：以 `git log -1` 为准（2026-12-18 #246 E322 长段 term overlap 性能；#245 E321 命中 loading 与 TM 跳转反馈）；当前发布 v2.4.1（latest，已由用户安装版复测/验收）
-- 当前目标：v1 inline assist（E310–E312）已获用户确认安装版通过并标为已实现（2026-12-18）；inline assist v2 grilling 定稿，计划 `docs/INLINE_ASSIST_V2_PLAN.md` + ADR-0017 accepted，第一片 A+D（整句前缀续写、TM 精确候选、上下文、排序/来源说明），尚未实现。下一片先建 60 条日→中/中→日合成评测集 + 离线运行器并记录 v1 基线；B/C 只评测。
+- 当前目标：v1 inline assist（E310–E312）已获用户确认安装版通过并标为已实现（2026-12-18）；inline assist v2 grilling 定稿，计划 `docs/INLINE_ASSIST_V2_PLAN.md` + ADR-0017 accepted，第一片 A+D（整句前缀续写、TM 精确候选、上下文、排序/来源说明），尚未实现。60 条日→中/中→日合成评测集 + 离线运行器已落，v1 基线 correct 40/60、正例覆盖 16/30、误报 6；下一步按评测实现第一片 A+D，B/C 只评测。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
 
 ## 验证状态
 
 ```text
-python tests/run_all.py --full    156/156 passed
+python tests/run_all.py --full    157/157 passed
 Electron contracts                12/12 passed（逐个执行 electron/package.json 的 npm test 脚本；本机无系统 npm）
 python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 ```
