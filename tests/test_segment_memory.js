@@ -51,6 +51,11 @@ function makeHarness(options) {
     if (typeof opts.loadVirtualBlock === 'function') return opts.loadVirtualBlock(segments, no, background);
     return false;
   };
+  const preloadRememberedBlock = async (no, key) => {
+    calls.push(['preload', Number(no), String(key || '')]);
+    if (typeof opts.preloadRememberedBlock === 'function') return opts.preloadRememberedBlock(segments, no, key);
+    return false;
+  };
   const api = context.window.SerapiSegmentSelect.create({
     window: context.window, document: { addEventListener: noop, activeElement: null },
     storage, $: () => ({ textContent: '' }), state, PERF_ON: false, perfAdd: noop,
@@ -70,7 +75,7 @@ function makeHarness(options) {
     setDetailSyncInFlight: noop, getDetailSyncTimer: () => 0, setDetailSyncTimer: noop,
     getFilterIsActive: () => filterActive, getFilterHits: () => filterHits,
     getDocumentRowTotal: () => total,
-    getCurrentDocumentUrl: () => docUrl, loadVirtualBlock,
+    getCurrentDocumentUrl: () => docUrl, loadVirtualBlock, preloadRememberedBlock,
     isDocumentSwitching: () => switching,
     getDocumentGeneration: () => generation,
     getFreshStatusAvailable: () => false, setFreshStatusAvailable: noop,
@@ -203,6 +208,47 @@ async function main() {
   }
 
   {
+    const h = makeHarness({
+      memory: { 'https://example.test/doc/1': { no: 99, key: 'k99' } },
+      preloadRememberedBlock: () => true,
+    });
+    assert.strictEqual(await h.api.preloadRememberedRowForBoot(), true,
+      'a deep remembered row starts its block preload at boot');
+    assert.deepStrictEqual(h.calls.find((call) => call[0] === 'preload'), ['preload', 99, 'k99']);
+  }
+
+  {
+    const h = makeHarness({
+      memory: { 'https://example.test/doc/1': { no: 2, key: 'k2' } },
+      preloadRememberedBlock: () => true,
+    });
+    assert.strictEqual(await h.api.preloadRememberedRowForBoot(), false,
+      'an already loaded remembered row skips the boot preload');
+    assert.ok(!h.calls.some((call) => call[0] === 'preload'));
+  }
+
+  {
+    const h = makeHarness({
+      segments: [makeSegment(1, { key: null, _virtual: true, _loading: true }), makeSegment(2)],
+      memory: { 'https://example.test/doc/1': { no: 1, key: 'k1' } },
+      preloadRememberedBlock: () => true,
+    });
+    assert.strictEqual(await h.api.preloadRememberedRowForBoot(), true);
+    assert.deepStrictEqual(h.calls.find((call) => call[0] === 'preload'), ['preload', 1, 'k1']);
+  }
+
+  {
+    const h = makeHarness({
+      remember: false,
+      memory: { 'https://example.test/doc/1': { no: 99, key: 'k99' } },
+      preloadRememberedBlock: () => true,
+    });
+    assert.strictEqual(await h.api.preloadRememberedRowForBoot(), false,
+      'the remember-last-document switch disables the boot preload');
+    assert.ok(!h.calls.some((call) => call[0] === 'preload'));
+  }
+
+  {
     const h = makeHarness({ switching: true });
     assert.strictEqual(h.api.selectSegment(2), false,
       'selection is ignored while a document switch transaction is active');
@@ -262,6 +308,8 @@ async function main() {
   const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
   const bootGlue = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'boot-glue.js'), 'utf8');
   const engineSync = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'engine-sync.js'), 'utf8');
+  const virtualBlock = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'virtual-block.js'), 'utf8');
+  const styles = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'styles.css'), 'utf8');
   const targetCaret = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'target-caret.js'), 'utf8');
   const html = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'index.html'), 'utf8');
   assert.ok(html.includes('记住上次打开的文档及所在段'),
@@ -290,6 +338,25 @@ async function main() {
     && app.includes('clearSegmentMemory: clearSegmentMemoryForDocument')
     && app.includes('storage: localStorage') && app.includes('getFilterHits: () => filterHits'),
     'workspace boot/document changes restore rows and honor the switch transaction');
+  const bootStart = bootGlue.indexOf('async function bootWorkspace()');
+  const bootBody = bootStart >= 0 ? bootGlue.slice(bootStart) : '';
+  assert.ok(segmentSelectSource.includes('async function preloadRememberedRowForBoot()')
+    && app.includes('preloadRememberedBlock: (rowNo, savedKey) => engineSync.preloadRememberedBlock(rowNo, savedKey)')
+    && engineSync.includes('async function preloadRememberedBlock(rowNo, expectedKey)')
+    && virtualBlock.includes('async function preload(rowNo, expectedKey)')
+    && bootBody.includes('preloadRememberedRowForBoot()')
+    && bootBody.includes('await bootMemoryPreload')
+    && app.includes('preloadRememberedRowForBoot: () => segSelect.preloadRememberedRowForBoot()')
+    && bootBody.indexOf('preloadRememberedRowForBoot()') > bootBody.indexOf('await loadWorkspaceSnapshot();')
+    && bootBody.indexOf('preloadRememberedRowForBoot()') < bootBody.indexOf('renderSegmentList();')
+    && bootBody.indexOf('await bootMemoryPreload') < bootBody.indexOf('restoreRememberedRow({ totalAuthoritative: false })')
+    && bootBody.indexOf('restoreRememberedRow({ totalAuthoritative: false })') < bootBody.indexOf('enterWorkspaceView();')
+    && bootBody.indexOf('document.body.classList.add("workspace-booting")') < bootBody.indexOf('renderSegmentList();')
+    && bootBody.indexOf('restoreRememberedRow({ totalAuthoritative: false })')
+      < bootBody.indexOf('document.body.classList.remove("workspace-booting")',
+        bootBody.indexOf('restoreRememberedRow({ totalAuthoritative: false })'))
+    && styles.includes('body.workspace-booting .workspace { opacity: 0; pointer-events: none; }'),
+    'boot starts the remembered block prefetch before first paint, hides the first window, and restores before revealing');
   assert.ok(app.includes('function focusTargetLine') && app.includes('target.closest(".b-target-editor")')
     && targetCaret.includes('el.closest && el.closest(".b-target-editor")')
     && segmentSelectSource.includes('const focusAfterRender = source === "auto-advance" || (source === "restore" && !chosen.locked)'),

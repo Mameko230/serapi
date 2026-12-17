@@ -7,6 +7,7 @@
 ## 待发版摘要
 
 - E306 真实 IME 上屏后收编与程序化编辑前 flush，修复真实 IME 吞字（B 类，P0-03 缺陷修复）
+- E307 深段启动首屏不闪前窗：boot 隐藏 + 目标块早期预取（B 类，无持久内容缓存）
 
 ## 条目
 
@@ -14,6 +15,7 @@
 |---|---|---|---|---|---|
 | — | — | （2.4.0 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.4.0.md，含 #199–#214 / E302–E305） | — | — | — |
 | 本 PR | B 类修复 | E306 真实 IME 上屏后收编 + 程序化编辑前 flush + Enter 建行 clean-text | #216 / 本 PR | agent | 离线 153/153、Electron 12/12、check_arch PASS；dev CDP 合成通过，物理 IME/安装版待 |
+| 本 PR | B 类修复/优化 | E307 深段启动首屏不闪前窗：隐藏至记忆段恢复 + 目标块早期预取（不等暂态 total） | #217 / 本 PR | agent | 离线 153/153、Electron 12/12、check_arch PASS；dev 3 次重载首次可见即记忆段，待真机/安装版 |
 
 ## 详细记录
 
@@ -27,6 +29,16 @@
 - 守卫：`tests/test_editor_input.js`（compositionend 上屏/空组合/归属）、`tests/test_editor_insert.js`（commit 顺序、干净文本、组合中拒绝）、`tests/test_target_edit.js`（merge 前 commit、组合中拒绝）、`tests/test_editor_actions.js`（组合状态守卫）、`tests/test_e283_write_guards.py`、`tests/test_e290_reconcile.py`。全量 153/153，`check_arch` PASS，Electron 12 契约 PASS。
 - dev 复现（2500 段测试文档第 2 段，CDP 合成 1 字，无服务端写回，测试行/草稿已恢复）：修复前 compositionend 后 model 57 不变、DOM 行 22→23、dirty=false，切到下一行按 Enter 后回 22 丢字；修复后 compositionend 即 model=58、dirty/userEdited=true、localEditSeq=1，Enter 后第 0 行保持 23、新行建立、localEditSeq=2。
 - 待真机：物理中文 IME + 安装版按 `docs/SMOKE.md` E306 复测 MTPE 填/改字→换行/续写/数秒回看、真实 Tag 行 Enter、组合中 Enter/Ctrl+S/Ctrl+Enter/切段/远端刷新。未真机前只写“已实现，待真机验证”。
+
+### 待合入：E307 深段启动首屏不闪现与目标块预取（B 类）
+
+- 背景：记忆深段启动时先画出首窗口再跳到记忆段；用户要求消除这段错误首屏闪烁，并尽量不等 `listRows` 的暂态 total 就准备目标窗口。
+- 根因：boot 在 `restoreRememberedRow` 之前先 `renderSegmentList/renderEditor`；`loadEngineSnapshot` 启用虚拟脚手架时也会提前渲染；E302 的恢复要等 total 权威后才加载目标块，期间浏览器已经绘制首窗口。
+- 方案：A（未采用）只隐藏首屏、仍等 total 权威后恢复；B（采用）隐藏首屏 + 目标 row 的 boot 预取。boot 在 `loadWorkspaceSnapshot` 后立刻并行发起目标块请求（`segment-select.preloadRememberedRowForBoot` → `engine-sync.preloadRememberedBlock` → `virtual-block.preload`），直接 `windowRows` + `workspace.normalize`，不等待 total；目标 key 校验通过后才扩展暂态脚手架并合并，失败回落 E302 pending restore。
+- 实现：boot 期间给 body 加 `workspace-booting`，CSS 隐藏 `.workspace`，直到恢复完成才移除；目标块复用既有内存虚拟块缓存，不新增持久内容缓存/localStorage key/网络目的地；不自动激活 Engine 行，不改写回/确认/草稿/记忆语义。
+- 守卫：`tests/test_segment_memory.js`（boot 顺序、隐藏、预取接线、已加载行跳过、虚拟目标、记住开关、CSS）、`tests/test_virtual_block_generation.js`（不等 total 扩脚手架、key 不符拒绝、代次丢弃）。全量 153/153、`check_arch` PASS、Electron 12 契约 PASS。
+- dev 探针（2500 段测试文档、记忆深段 1040、Engine 窗口回到首行后重载 3 次、禁用缓存）：改前首次可见是首窗口行 1..6（281/355/408ms），记忆段 427/440/510ms 才可见；改后首次 DOM 仍需绘制首窗口但被 `workspace-booting` 隐藏（147/280/335ms），首次可见即记忆段附近窗口（397–437ms），未再闪首窗口。小样本，目标可见时间与改前同量级，不宣称大幅提速；确定收益是消除错误首屏。
+- 待真机：安装版冷/热启动与工作区重载按 `docs/SMOKE.md` E307 复测；Engine 未就绪进入空分支的冷启动仍走既有 home/自动恢复路径，需一并复核。未真机前只写“已实现，待真机验证”。
 
 ### 待规划（持续有效，未排期）
 

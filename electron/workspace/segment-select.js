@@ -51,6 +51,7 @@ window.SerapiSegmentSelect = (() => {
     const getDocumentRowTotal = deps.getDocumentRowTotal;
     const getCurrentDocumentUrl = deps.getCurrentDocumentUrl;
     const loadVirtualBlock = deps.loadVirtualBlock;
+    const preloadRememberedBlock = deps.preloadRememberedBlock;
     const getFreshStatusAvailable = deps.getFreshStatusAvailable;
     const setFreshStatusAvailable = deps.setFreshStatusAvailable;
     const getHits = deps.getHits;
@@ -354,6 +355,31 @@ function retryPendingRestore() {
   restoreRememberedRow({ fromRetry: true, totalAuthoritative: false }).catch(() => {});
 }
 
+// E307: start the remembered row's block fetch before the first workspace
+// paint. This deliberately does not wait for listRows to publish an
+// authoritative total; engine-sync verifies the saved row key before expanding
+// the provisional scaffold. Failure falls back to restore's pending retry.
+async function preloadRememberedRowForBoot() {
+  if (!rememberDocumentEnabled()) return false;
+  const doc = String(getCurrentDocumentUrl() || "").trim();
+  if (!doc) return false;
+  const entry = readRememberedRows()[doc];
+  if (!entry || typeof entry !== "object") return false;
+  const no = Number(entry.no);
+  const key = String(entry.key || "").trim();
+  if (!Number.isFinite(no) || no < 1 || !key) return false;
+  const segments = getSegments();
+  if (!segments.length) return false;
+  const current = no <= segments.length ? segments[no - 1] : null;
+  if (current && !current._virtual && !current._loading && rowIdentity(current)) return false;
+  if (typeof preloadRememberedBlock !== "function") return false;
+  try {
+    return !!(await preloadRememberedBlock(no, key));
+  } catch (_) {
+    return false;
+  }
+}
+
 async function restoreRememberedRow(options = {}) {
   const fromRetry = !!(options && options.fromRetry);
   const totalAuthoritative = !fromRetry && !(options && options.totalAuthoritative === false);
@@ -530,6 +556,7 @@ function selectSegment(no, source) {
       syncRowStatuses,
       scheduleLoadedStatusRefresh,
       scheduleDetailSync,
+      preloadRememberedRowForBoot,
       restoreRememberedRow,
       hasPendingRestore: () => !!pendingRestore,
       clearRememberedRows,

@@ -9,6 +9,12 @@
     const getDocumentGeneration = typeof deps.getDocumentGeneration === "function"
       ? deps.getDocumentGeneration
       : () => 0;
+    const enableVirtualRows = typeof deps.enableVirtualRows === "function"
+      ? deps.enableVirtualRows
+      : () => false;
+    const getDocumentRowTotal = typeof deps.getDocumentRowTotal === "function"
+      ? deps.getDocumentRowTotal
+      : () => 0;
 async function loadVirtualBlockNow(rowNo, background) {
   if (!ctx.virtualRowsEnabled) return false;
   const host = window.serapiHost;
@@ -104,7 +110,59 @@ async function loadVirtualBlockNow(rowNo, background) {
   }
 }
 
-    return { loadNow: loadVirtualBlockNow };
+// E307: boot-time prefetch of the remembered row's block. Unlike loadNow this
+// runs before the virtual scaffold exists and does not wait for listRows to
+// publish an authoritative total. It expands the scaffold provisionally only
+// after the fetched block proves the saved row identity; failures fall back to
+// the existing pending-restore path.
+async function preload(rowNo, expectedKey) {
+  const host = window.serapiHost;
+  if (!host || !host.invokeEngineApi || !host.sidecar) return false;
+  const no = Number(rowNo);
+  const key = String(expectedKey || "").trim();
+  if (!Number.isFinite(no) || no < 1 || !key) return false;
+  const generation = getDocumentGeneration();
+  const blockStart = Math.max(0, Math.floor((no - 1) / deps.VIRTUAL_BLOCK_SIZE) * deps.VIRTUAL_BLOCK_SIZE);
+  const blockKey = blockStart + 1;
+  if (ctx.virtualLoadedBlocks.has(blockKey)) return true;
+  if (ctx.virtualLoadingBlocks.has(blockKey)) return false;
+  try {
+    const reply = await host.invokeEngineApi("windowRows", [blockStart, deps.VIRTUAL_BLOCK_SIZE]);
+    if (generation !== getDocumentGeneration()) return false;
+    if (!reply || !reply.ok || !reply.value || !reply.value.ok || !Array.isArray(reply.value.rows)
+        || !reply.value.rows.length) return false;
+    let normalized = await host.sidecar.call("workspace.normalize", {
+      rows: reply.value.rows,
+      project: { name: "memoQ", file: "", languages: "", progress: null },
+    });
+    if (generation !== getDocumentGeneration()) return false;
+    if (!normalized || !normalized.ok || !normalized.result) {
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      if (generation !== getDocumentGeneration()) return false;
+      normalized = await host.sidecar.call("workspace.normalize", {
+        rows: reply.value.rows,
+        project: { name: "memoQ", file: "", languages: "", progress: null },
+      }).catch(() => null);
+    }
+    if (generation !== getDocumentGeneration()) return false;
+    if (!normalized || !normalized.ok || !normalized.result) return false;
+    const rows = Array.isArray(normalized.result.segments) ? normalized.result.segments : [];
+    const target = rows.find((row) => row && Number(row.no) === no && String(row.key || "").trim() === key);
+    if (!target) return false;
+    let total = Math.max(Number(getDocumentRowTotal()) || 0, Number(reply.value.total) || 0, no);
+    for (const row of rows) total = Math.max(total, Number(row && row.no) || 0);
+    if (total > ctx.segments.length && !enableVirtualRows(total, ctx.segments)) return false;
+    deps.mergeVirtualRows(rows);
+    ctx.virtualLoadedBlocks.add(blockKey);
+    ctx.virtualBlockLoadedAt.set(blockKey, Date.now());
+    ctx.virtualBlockStale.delete(blockKey);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+    return { loadNow: loadVirtualBlockNow, preload };
   }
 
   window.SerapiVirtualBlock = { create };
