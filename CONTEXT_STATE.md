@@ -6,7 +6,7 @@
 - 更新时间：2026-12-17
 - 分支：`main`（以 `git log -1` 为准）
 - 最近主线：以 `git log -1` 为准（2026-12-17 #216–#219 E306–E309 修复）；当前发布 v2.4.1（latest，已由用户安装版复测/验收）
-- 当前目标：v2.4.1 latest 已完成；E306 用户安装版复测修复，E308/E309 未见问题。E307 启动时仍短暂显示前窗口（骨架未出现），用户已接受为已知问题，后续继续修复；更深 P0 后续核对仍按 P0_GUARD_INDEX 保留
+- 当前目标：v2.4.1 latest 已完成；下一项 inline assist v1 的开发计划已入仓（[docs/INLINE_ASSIST_PLAN.md](docs/INLINE_ASSIST_PLAN.md)），ADR-0016 为 proposed，待批准后按 T1→T2→S1→S2 实现；E306 用户安装版复测修复，E308/E309 未见问题。E307 启动时仍短暂显示前窗口（骨架未出现），用户已接受为已知问题，后续继续修复
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
 
 ## 验证状态
@@ -22,7 +22,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 - workspace 模块图：`electron/workspace/module-graph.json`（83 scripts）；`app.js` 4,381 行组合根；bridge 38/38 ESM 源 + 预构建 bundle。
 - 已抽 workspace 模块：autosave-manager/confirm-coordinator/status-authority/row-switch-orchestrator/hits-manager/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input/editor-actions/onboarding-tour/update-center/assets/settings/font/window-background/jump-dialog/home-view/concordance/punctuation/task-picker/target-caret/target-edit/document-switch/workspace-splitter/engine-events/ui-config/preferences/filter-native/hit-menu/filter-run/segment-detail/status-sync/page-meta/virtual-block/write-back/engine-sync/local-edit-state/segment-select 等；完整脚本与依赖顺序见 `electron/workspace/module-graph.json`，模块职责见 `docs/MODULE_GOVERNANCE.md`。
 - 模块治理：`docs/MODULE_GOVERNANCE.md` 定义 owner/公开面/状态所有权；`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记 19 个高风险模块；`tests/test_module_contract.py` 守卫 owner/测试/冒烟/依赖，`tests/test_architecture_limits.py` 与 `tests/test_module_contract.py` 共用唯一预算源 `tests/architecture_budget.py`（app.js 4,500 行）。
-- ADR：15 份；ADR-0014（文档切换事务）与 ADR-0015（切段不自动写回）accepted，ADR-0011 superseded（未实施自动写回）。
+- ADR：16 份；ADR-0016（inline assist 层）proposed；ADR-0014（文档切换事务）与 ADR-0015（切段不自动写回）accepted，ADR-0011 superseded（未实施自动写回）。
 - 状态：`state`、`segments`、`hits`、hits loading/error/epoch、`qaIssues`、filter 状态由 store 接管；异步 QA/detail/context 使用 generation gate，hits 使用 rowId 关联的请求 token；文档切换事务锁与 document generation 由 `engine-sync` 持有（ADR-0014），segment-select 只读消费。
 - 持久化：草稿 v2、Tag rules v2、sidecar config v2；用户数据目录为 `~/.serapi/`。
 - Bridge：旧编辑器适配已退役；生产包只带 `bridge/bundle.js`，由 `bridge-inject.js` 注入。
@@ -48,6 +48,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 - #216–#219：E306 IME 收编、E307 深段启动首屏、E308 标点分类、E309 全角拉丁字体；进入 v2.4.1（后提升 latest）。
 - #220：2.4.1 prerelease 发版准备、发布说明、证据与安装版复测入口。
 - #221：2.4.1 提升 latest：用户安装版验收记录、E307 已知残余、release evidence 更新。
+- #222：inline assist v1 开发计划与 ADR-0016（proposed）入仓；未实现。
 - #112：退役旧入口文档并清理现行引用。
 - #113：新增 ADR-0009 行会话模块化共识。
 - #114：修复 i18n loader 测试的多行 node eval 兼容性。
@@ -95,7 +96,7 @@ ARCHITECTURE.md
 CONTEXT_STATE.md
 AGENTS.md
 docs/README.md
-docs/adr/0001-0010
+docs/adr/0001-0016
 docs/MODULE_GOVERNANCE.md
 docs/PR_COLLABORATION.md
 scripts/check_arch.py
