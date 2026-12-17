@@ -6,7 +6,7 @@
 - 更新时间：2026-12-17
 - 分支：`main`（以 `git log -1` 为准）
 - 最近主线：以 `git log -1` 为准（2026-12-17 #216–#219 E306–E309 修复）；当前发布 v2.4.1（latest，已由用户安装版复测/验收）
-- 当前目标：用户确认 E313/E314 dev 测试通过（2026-12-17）。E315 #233（Q4 快速切段 TM/TB bridge 请求代数隔离 + 远端失效自愈）、E316 #235（未缓存段 loading 收尾 + 同文档 TM 跳转 source 优先匹配 + 按 Q1–Q4 去掉对比面板改为列表上方静态 `← 回到先前段 #N` 单按钮/无临时筛选/原行原列与滚动恢复）已合。用户复测 E316 仍不能 TM 跳转，E317 #237 修复真实留洞：懒加载 jump-dialog 的 factory.create 漏传 `focusTargetLine` / `applySegmentWindow`；runtime 已改走真实 ensureSelected 路径并由 test_tm_jump_virtual 校验 lazy deps。155/155、Electron 12/12、check_arch PASS；E315–E317 待 dev 复测。E313/E314 已 dev 通过但安装版证据仍待；inline assist v1 四片 #223/#225/#226/#227 离线已合（[docs/INLINE_ASSIST_PLAN.md](docs/INLINE_ASSIST_PLAN.md)，ADR-0016 accepted），E310–E312 待安装版；E307 已知前窗闪烁。
+- 当前目标：用户确认 E313/E314 dev 测试通过（2026-12-17）。E315 #233、E316 #235、E317 #237 已合（详见 #233/#235/#237 条目）。用户 E317 复测仍提示“同一文档内没有对应段”；E318 #239 再修真实文本选择：E183 已知可见 `hit.src`（segments.source.text/srcDisp）与 symbols 派生的 `hit.srcPlain` 可能不是同一行，旧匹配却优先用 srcPlain；现以 `[hit.src, hit.srcPlain]` 保序候选、loaded→corpus 先用可见 src，target `[hit.tgt, hit.tgtPlain]` 仅同分 tie-break，srcPlain 只低优先级回退。155/155、Electron 12/12、check_arch PASS；E315–E318 待 dev 复测。E313/E314 已 dev 通过但安装版证据仍待；inline assist v1 四片 #223/#225/#226/#227 离线已合（[docs/INLINE_ASSIST_PLAN.md](docs/INLINE_ASSIST_PLAN.md)，ADR-0016 accepted），E310–E312 待安装版；E307 已知前窗闪烁。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
 
 ## 验证状态
@@ -19,7 +19,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 
 ## 当前架构事实
 
-- workspace 模块图：`electron/workspace/module-graph.json`（87 scripts）；`app.js` 4,437 行组合根；bridge 38/38 ESM 源 + 预构建 bundle。
+- workspace 模块图：`electron/workspace/module-graph.json`（87 scripts）；`app.js` 4,447 行组合根；bridge 38/38 ESM 源 + 预构建 bundle。
 - 已抽 workspace 模块：autosave-manager/confirm-coordinator/status-authority/row-switch-orchestrator/hits-manager/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input/editor-actions/inline-assist/onboarding-tour/update-center/assets/settings/font/window-background/jump-dialog/home-view/concordance/punctuation/task-picker/target-caret/target-edit/document-switch/workspace-splitter/engine-events/ui-config/preferences/filter-native/hit-menu/filter-run/segment-detail/status-sync/page-meta/virtual-block/write-back/engine-sync/local-edit-state/segment-select 等；完整脚本与依赖顺序见 `electron/workspace/module-graph.json`，模块职责见 `docs/MODULE_GOVERNANCE.md`。
 - 模块治理：`docs/MODULE_GOVERNANCE.md` 定义 owner/公开面/状态所有权；`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记 20 个高风险模块；`tests/test_module_contract.py` 守卫 owner/测试/冒烟/依赖，`tests/test_architecture_limits.py` 与 `tests/test_module_contract.py` 共用唯一预算源 `tests/architecture_budget.py`（app.js 4,500 行）。
 - ADR：16 份；ADR-0016（inline assist 层）、ADR-0014（文档切换事务）与 ADR-0015（切段不自动写回）accepted，ADR-0011 superseded（未实施自动写回）。
@@ -58,6 +58,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 - #233：E315 快速切段 TM/TB 偶发漏读：同 rowId 请求代数隔离、旧代响应不写/不缓存/不 finish；远端 hits 全局失效后自动为当前行重开新 epoch 读取；离线守卫通过，待 dev 复测。
 - #235：E316 未缓存段 loading 收尾（接管 loading 的 background 失败/结束必须重绘）、同文档 TM 跳转 source 优先匹配与 target/rowNo tie-break、去对比面板改“回到先前段”按钮（原行原列/滚动恢复、切文档/新跳转生命周期）；离线守卫通过，待 dev 复测。
 - #237：E317 同文档 TM 跳转真实路径修复：懒加载 jump-dialog 的 factory.create 补 `focusTargetLine` 与 `applySegmentWindow`；runtime 改走真实 ensureSelected 并断言实际切段/返回按钮，lazy deps 静态守卫补洞；离线守卫通过，待 dev 复测。
+- #239：E318 同文档 TM 跳转文本源修正：候选数组保序；`[hit.src, hit.srcPlain]` 先可见 src 再 symbol plain，`[hit.tgt, hit.tgtPlain]` 仅 tie-break；runtime E183 形状、hits-core 守卫通过，待 dev 复测。
 - #112：退役旧入口文档并清理现行引用。
 - #113：新增 ADR-0009 行会话模块化共识。
 - #114：修复 i18n loader 测试的多行 node eval 兼容性。
