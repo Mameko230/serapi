@@ -1092,3 +1092,15 @@ dev/安装版复测（只用脱敏/合成测试文档）：
 1. 重启应用（目标 block 不预加载），在当前段找含换行、同文档 TM 指向远处未加载段的命中，点“跳转”应加载 block 并跳到对应段，不再提示未找到（可与 E318/E319 同轮）。
 2. 跳转成功后确认 `← 回到先前段 #N` 可见并点击，回原段原行原列（或按 E316 的回退规则）。
 3. 若仍有未找到，记录当前段号、所点命中序号/目标段号（若知道），以及该段是否含换行；不要让此环境日志留下真实正文/链接。
+
+## E321 命中 loading 收尾与未加载 TM 跳转 busy 反馈（2026-12-17，离线守卫 + dev 现场通过，待安装版）
+
+用户报告：未缓存段偶尔卡在「正在读取第 N 段记忆与术语…」，此时点 TM/TB 筛选显示「没有命中」，左栏重选才恢复；未加载段 TM「跳转」等待时没有反馈。grilling Q1–Q5 已确认：过滤切换不取消 loading、加载态优先于空态、按 `no+key` 认同一段、点击跳转后 spinner+「定位中…」并暂时禁用所有跳转、手动选段或切文档取消待定跳转、实际全文扫描性能另轮优化。
+
+根因/实现：同文档快照替换当前行 JS 对象，`loadHitsForSegment` 结果与 finally 仍用对象引用 `segments[index] === seg`，结果被丢弃、`hitsLoading` 被清却不 render；刷新定时器同身份检查。`app.js` 新增 `hitsRowStillCurrent(seg,index)` 按当前 index + no/key，用于成功/失败/finally/定时刷新；loading 收尾在当前段 render，筛选在 loading 时不画空态。`hits-view` 增加 pendingJump 与 `cancelPendingJump`，按钮双标签 spinner+「定位中…」，所有 `.hit-jump` 禁用/灰色、active `aria-busy`；`selectSegment`/documentChanged 清 pending；`jump-dialog.ensureSelected` 接收可选 stillWanted，`jumpToTmHit` 在等待全文 corpus 与块加载前后验证 origin no/key/doc generation，手动导航后迟到结果直接丢弃。
+
+守卫：`tests/test_filter_runtime.js`（同 no+key 对象替换 pending 后仍写 hitsCache、hitsLoading=false、hint 隐藏；等待 corpus 时手动切段不调用 ensureSelected）；`tests/test_hits_view.js`（跳转按钮 markup / cancel API）。全量 155/155、Electron 12/12、check_arch PASS。
+
+dev smoke（2500 段，current=798）：reload 恢复后正常 hits=5、loading=false、hint hidden；受控在 force 请求前克隆当前行并 `applySnapshot`（`replaced=true`）后等待，hits=5/loading=false/hint hidden；loading 中切 TB 时 hint 可见且列表不显示空态，恢复后原 hits 正常。延迟 corpus 点击 `[data-hit-jump=0]`：5 个按钮 disabled、1 个 active、`aria-busy=true`、idle label hidden、busy visible、spinner animation=`full-filter-spin`、文案「定位中…」；手动选 799 后 active/disabled=0且 2 秒后 current 仍 799（未迟到跳回）；回复 798、hits=5、loading=false。此测试是受控延迟，不表示实际未加载查找耗时已优化。
+
+安装版复测：未缓存段多选几次，loading 提示结束后结果应就位；loading 中点 TM/TB/全部筛选不出现假空；未加载段点跳转，所有跳转按钮暂时灰色、被点按钮显示 spinner+「定位中…」，成功替换到目标段，失败恢复；等待期间手动点左栏另一段或切文档后，旧跳转不得把用户拉走。仍需 Setup 与真实扫描耗时复测。

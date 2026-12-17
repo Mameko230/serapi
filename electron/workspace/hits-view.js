@@ -27,6 +27,32 @@
     const getCurrentNo = deps.getCurrentNo;
 
     let lastSignature = "";
+    let pendingJump = null;
+
+    function jumpButtonInnerHtml() {
+      return '<span class="hit-jump-label">跳转</span><span class="hit-jump-busy"><span class="hit-jump-spinner" aria-hidden="true"></span>定位中…</span>';
+    }
+
+    function jumpButtonHtml(index) {
+      return `<button class="hit-jump" type="button" data-hit-jump="${index}" title="跳到同一文档中的对应段">${jumpButtonInnerHtml()}</button>`;
+    }
+
+    function applyJumpButtonState() {
+      const buttons = document.querySelectorAll("#hitList [data-hit-jump]") || [];
+      Array.from(buttons).forEach((btn) => {
+        const active = !!pendingJump && String(btn.dataset.hitJump) === String(pendingJump.index);
+        btn.disabled = !!pendingJump;
+        btn.classList.toggle("is-loading", active);
+        if (active) btn.setAttribute("aria-busy", "true");
+        else btn.removeAttribute("aria-busy");
+      });
+    }
+
+    function cancelPendingJump() {
+      if (!pendingJump) return;
+      pendingJump = null;
+      applyJumpButtonState();
+    }
 
     function reset() { lastSignature = ""; }
 
@@ -38,7 +64,7 @@
       const inlineTag = stats.tags
         ? `<span class="hit-tag-inline" title="该命中带 Tag">Tag ×${stats.tags}</span>` : "";
       const jump = tmHitSameDocument(hit)
-        ? `<button class="hit-jump" type="button" data-hit-jump="${index}" title="跳到同一文档中的对应段">跳转</button>` : "";
+        ? jumpButtonHtml(index) : "";
       const key = hitDomKey(hit);
       return `<div class="hit ${typeClass} ${index === state.selectedHit ? "selected" : ""}" data-index="${index}" data-hit-key="${key}" tabindex="0" title="Ctrl+${position + 1} 插入">
         <div class="hit-no">${position + 1}</div>
@@ -73,9 +99,18 @@
       btn.dataset.bound = "1";
       btn.addEventListener("click", (event) => {
         event.stopPropagation();
-        if (isLoading()) return;
-        const next = selectHits()[Number(btn.dataset.hitJump)];
-        if (next) jumpToTmHit(next);
+        if (isLoading() || pendingJump) return;
+        const index = Number(btn.dataset.hitJump);
+        const next = selectHits()[index];
+        if (!next) return;
+        pendingJump = { index, hitKey: hitDomKey(next) };
+        applyJumpButtonState();
+        Promise.resolve(jumpToTmHit(next)).catch(() => {}).finally(() => {
+          if (pendingJump && pendingJump.index === index && pendingJump.hitKey === hitDomKey(next)) {
+            pendingJump = null;
+            applyJumpButtonState();
+          }
+        });
       });
     }
 
@@ -125,11 +160,9 @@
           const oldJump = el.querySelector("[data-hit-jump]");
           if (jump && !oldJump) {
             const btn = document.createElement("button");
-            btn.className = "hit-jump";
-            btn.type = "button";
-            btn.dataset.hitJump = String(index);
+            btn.innerHTML = jumpButtonInnerHtml();
+            btn.className = "hit-jump"; btn.type = "button"; btn.dataset.hitJump = String(index);
             btn.title = "跳到同一文档中的对应段";
-            btn.textContent = "跳转";
             bindJump(btn);
             tgt?.after(btn);
           } else if (!jump && oldJump) oldJump.remove();
@@ -221,6 +254,7 @@
         hitList.querySelectorAll("[data-hit-jump]").forEach(bindJump);
       }
       bindHitsEmptyActions();
+      applyJumpButtonState();
       renderHitDetail();
       scheduleTermHighlights();
       requestTermBaseNames();
@@ -330,7 +364,7 @@
       </div>`;
     }
 
-    return { rowHtml, bindHitRow, updateRows, renderHits, reset, tmDetailHtml };
+    return { rowHtml, bindHitRow, updateRows, renderHits, reset, tmDetailHtml, cancelPendingJump };
   }
 
   window.SerapiHitsView = { create };

@@ -379,7 +379,10 @@ function applySnapshot(snapshot, options) {
   // document's R1/R2/confirmed statuses onto rows with the same numeric key.
   const previousStatus = options && options.documentChanged
     ? new Map() : new Map(segments.map((seg) => [String(seg.key), seg.status]));
-  if (options && options.documentChanged) clearTmReturn();
+  if (options && options.documentChanged) {
+    clearTmReturn();
+    hitsView.cancelPendingJump();
+  }
   setSegments(snapshot.segments);
   let snapshotChanges = 0;
   for (const seg of segments) {
@@ -1819,13 +1822,29 @@ async function restoreTmReturn() {
   });
 }
 
-function ensureSegmentSelected(no, line) { const controller = getJumpDialogController(); return controller ? controller.ensureSelected(no, line) : false; }
+function ensureSegmentSelected(no, line, stillWanted) { const controller = getJumpDialogController(); return controller ? controller.ensureSelected(no, line, stillWanted) : false; }
 
 async function jumpToTmHit(hit) {
   if (!tmHitSameDocument(hit)) return;
   const current = segments[state.current];
   if (!current) return;
   const origin = tmReturnSnapshot(current, state.currentLine);
+  const originIndex = state.current;
+  const originKey = String(current.key || "");
+  const originNo = Number(current.no);
+  const originDocument = typeof currentDocumentUrl !== "undefined" ? String(currentDocumentUrl || "") : "";
+  const originGeneration = typeof engineSync !== "undefined" && engineSync.getDocumentGeneration
+    ? engineSync.getDocumentGeneration() : null;
+  // A jump can await a full-document source scan and then a virtual-block
+  // load. If the user has meanwhile selected another row or switched
+  // documents, this late intent must be dropped instead of pulling them back.
+  const originStillCurrent = () => {
+    if (state.current !== originIndex) return false;
+    const live = segments[originIndex];
+    if (!live || String(live.key || "") !== originKey || Number(live.no) !== originNo) return false;
+    if ((typeof currentDocumentUrl !== "undefined" ? String(currentDocumentUrl || "") : "") !== originDocument) return false;
+    return originGeneration === null || engineSync.getDocumentGeneration() === originGeneration;
+  };
   const hitsCore = window.SerapiHitsCore;
   // E183: src/srcPlain may describe different rows. The visible hit text
   // (src/srcDisp) is authoritative; symbol-derived srcPlain is only fallback.
@@ -1853,6 +1872,7 @@ async function jumpToTmHit(hit) {
     try { corpus = await loadFullTextCorpus(); } catch (_) {}
     target = corpus && corpus.rows ? pickFrom(corpus.rows) : null;
   }
+  if (!originStillCurrent()) return;
   let targetNo = target ? Number(target.no) : 0;
   // Only fall back to an explicit row number (when the Engine supplied one)
   // after source matching; do not trust an unknown 0-/1-based convention.
@@ -1865,8 +1885,9 @@ async function jumpToTmHit(hit) {
     toast("TM 结果就是当前段");
     return;
   }
-  const jumped = await ensureSegmentSelected(targetNo, 0);
+  const jumped = await ensureSegmentSelected(targetNo, 0, originStillCurrent);
   if (!jumped) {
+    if (!originStillCurrent()) return;
     toast(`TM 对应段 #${targetNo} 暂时无法定位`);
     return;
   }
@@ -2645,6 +2666,17 @@ function hitsCacheKeyFor(seg) {
   return String(seg && (seg.key || seg.no) || "") + ":" + hitsEpoch;
 }
 
+// A same-document snapshot refresh can replace the row object while a hit
+// request is in flight. The logical identity is its number + stable row key,
+// not the JS object reference. Keep identity checks aligned across request
+// completion, loading cleanup and scheduled refreshes.
+function hitsRowStillCurrent(seg, index) {
+  if (state.current !== index) return false;
+  const live = segments[index];
+  return !!(seg && live && String(live.key || "") === String(seg.key || "")
+    && Number(live.no) === Number(seg.no));
+}
+
 function scheduleHitsRefresh(seg, reason, delay) {
   if (!seg) return;
   const index = segments.indexOf(seg);
@@ -2653,11 +2685,11 @@ function scheduleHitsRefresh(seg, reason, delay) {
   clearTimeout(hitsRefreshTimers.get(timerKey));
   hitsRefreshTimers.set(timerKey, setTimeout(() => {
     hitsRefreshTimers.delete(timerKey);
-    if (segments[index] !== seg || state.current !== index) return;
+    if (!hitsRowStillCurrent(seg, index)) return;
     // Keep the old hits visible while the fresh request is in flight, but drop
     // the Engine's raw-hit cache for this row: external TB edits and memoQ's
     // recomputed TM rates must be visible on the next selection.
-    loadHitsForSegment(seg, index, { background: true, force: true, invalidate: true }).catch(() => {});
+    loadHitsForSegment(segments[index], index, { background: true, force: true, invalidate: true }).catch(() => {});
   }, Math.max(0, Number(delay) || 0)));
 }
 
@@ -2693,11 +2725,11 @@ function afterTermMutation() {
 function scheduleHitsAutoRefresh(seg, index, cacheKey) {
   clearTimeout(hitsAutoRefreshTimer);
   hitsAutoRefreshTimer = setTimeout(() => {
-    if (segments[index] !== seg || state.current !== index) return;
+    if (!hitsRowStillCurrent(seg, index)) return;
     const entry = hitsCache.get(cacheKey);
     if (!entry || entry.refreshing || hitsLoadingKey === cacheKey) return;
     entry.refreshing = true;
-    loadHitsForSegment(seg, index, { background: true }).catch(() => {
+    loadHitsForSegment(segments[index], index, { background: true }).catch(() => {
       const failed = hitsCache.get(cacheKey);
       if (failed) failed.refreshing = false;
     });
@@ -2809,14 +2841,15 @@ async function loadHitsForSegment(seg, index, options) {
     if (!normalized || !normalized.ok || !normalized.result || !normalized.result.ok) {
       throw new Error("记忆与术语格式无效");
     }
-    if (!hitsManager.isCurrent(request) || segments[index] !== seg || state.current !== index) return;
+    if (!hitsManager.isCurrent(request) || !hitsRowStillCurrent(seg, index)) return;
     const nextHits = normalized.result.hits || [];
-    const arHit = buildAutoreplaceHit(seg, nextHits);
+    const liveSeg = segments[state.current];
+    const arHit = buildAutoreplaceHit(liveSeg, nextHits);
     if (arHit) nextHits.unshift(arHit);
     while (hitsCache.size >= HITS_CACHE_LIMIT) hitsCache.delete(hitsCache.keys().next().value);
     hitsCache.set(cacheKey, { hits: nextHits, at: Date.now(), refreshing: false });
     hitsError = "";
-    if (segments[index] === seg && state.current === index) scheduleHitsAutoRefresh(seg, index, cacheKey);
+    if (hitsRowStillCurrent(seg, index)) scheduleHitsAutoRefresh(liveSeg, index, cacheKey);
     if (!background) {
       hits = nextHits;
       hitsLoading = false;
@@ -2824,7 +2857,7 @@ async function loadHitsForSegment(seg, index, options) {
       renderHits();
       scheduleTermHighlights();
       scheduleLiveQaLint(seg, 0);
-    } else if (segments[index] === seg && state.current === index) {
+    } else if (hitsRowStillCurrent(seg, index)) {
       hits = nextHits;
       hitsLoading = false;
       restoreSelectedHit(preserveSelectedKey);
@@ -2833,7 +2866,7 @@ async function loadHitsForSegment(seg, index, options) {
       scheduleLiveQaLint(seg, 0);
     }
   } catch (err) {
-    if (!hitsManager.isCurrent(request)) return;
+    if (!hitsManager.isCurrent(request) || !hitsRowStillCurrent(seg, index)) return;
     const entry = hitsCache.get(cacheKey); if (entry) entry.refreshing = false;
     // E282: 普通后台（同段自动刷新/写回后重校验）失败不打断面板：旧命中原位保留，
     // 不写全局错误条、不整面板重建，由后续 auto-refresh 自然重试。
@@ -2842,7 +2875,7 @@ async function loadHitsForSegment(seg, index, options) {
     if (!background || hitsLoading) {
       hitsError = String(err && err.message || err || "记忆与术语读取失败").slice(0, 160);
       hitsLoading = false;
-      if (segments[index] === seg && state.current === index) renderHits();
+      if (hitsRowStillCurrent(seg, index)) renderHits();
     }
   } finally {
     if (PERF_ON) perfAdd("hitsTotal", performance.now() - __hitsT0, { background: background ? 1 : 0 });
@@ -2850,7 +2883,7 @@ async function loadHitsForSegment(seg, index, options) {
       if (hitsLoadingKey === cacheKey) hitsLoadingKey = "";
       const wasLoading = hitsLoading;
       hitsLoading = false;
-      if (segments[index] === seg && state.current === index && (!background || wasLoading)) renderHits();
+      if (hitsRowStillCurrent(seg, index) && (!background || wasLoading)) renderHits();
     }
   }
 }
@@ -3609,7 +3642,10 @@ async function loadSegmentDetail(index) {
   return undefined;
 }
 
-function selectSegment(no, source) { return segSelect.selectSegment(no, source); }
+function selectSegment(no, source) {
+  if (hitsView) hitsView.cancelPendingJump();
+  return segSelect.selectSegment(no, source);
+}
 
 /* ---- 全文过滤：状态分类 + 原文/译文条件 ----
  *

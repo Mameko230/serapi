@@ -617,7 +617,7 @@ assert.ok(targetCaret.includes('const rows = Array.from(document.querySelectorAl
 assert.ok(html.includes('id="tmReturn"') && app.includes('function tmHitSameDocument')
   && hitsView.includes('data-hit-jump') && app.includes('function restoreTmReturn')
   && app.includes('← 回到先前段') && !html.includes('id="tmCompare"')
-  && app.includes('if (options && options.documentChanged) clearTmReturn();'),
+  && app.includes('if (options && options.documentChanged) {') && app.includes('hitsView.cancelPendingJump();'),
   'same-document TM hits expose a jump action and a single return-to-origin button');
 assert.ok(css.includes('.segments > .tm-return,'), 'return button must sit above the segments reading scrim');
 assert.ok(targetCaret.includes('candidate.classList.contains("source-only")')
