@@ -614,10 +614,11 @@ assert.ok(app.includes('syncTargetEditorLayout();'),
 assert.ok(pageMeta.includes('languageName(srcLang)') && pageMeta.includes('col-label.source'), 'source/target language labels follow page metadata');
 assert.ok(segmentDetail.includes('Plain selection/auto-advance must never focus') && segmentDetail.includes('detail = await readDetail();'), 'selecting/auto-advancing reads rows before any Engine activation');
 assert.ok(targetCaret.includes('const rows = Array.from(document.querySelectorAll("#codePane .code-row"))') && app.includes('moveTargetCaret'), 'Arrow keys move between paired code rows');
-assert.ok(html.includes('id="tmCompare"') && html.includes('id="tmCompareRestore"')
-  && app.includes('function tmHitSameDocument') && hitsView.includes('data-hit-jump')
-  && app.includes('function restoreTmCompare') && html.includes('TM 跳转对比'),
-  'same-document TM hits expose a jump action and a restorable compare pane');
+assert.ok(html.includes('id="tmReturn"') && app.includes('function tmHitSameDocument')
+  && hitsView.includes('data-hit-jump') && app.includes('function restoreTmReturn')
+  && app.includes('← 回到先前段') && !html.includes('id="tmCompare"')
+  && app.includes('if (options && options.documentChanged) clearTmReturn();'),
+  'same-document TM hits expose a jump action and a single return-to-origin button');
 assert.ok(targetCaret.includes('candidate.classList.contains("source-only")')
   && targetCaret.includes('for (let i = index + delta; i >= 0 && i < rows.length; i += delta)')
   && editorRenderMod.includes('const lastLine = targetRows.length'),

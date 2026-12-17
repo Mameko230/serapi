@@ -568,6 +568,32 @@ const TEST_CODE = `
   clearTimeout(afterTermMutation.timer);
   if (hitsError) fail("replacement hits failed: " + hitsError);
 
+  // E316: a background reload can take over after the foreground request
+  // was invalidated. If it fails while the pane is still loading, it must
+  // settle that loading UI (show the error), not leave the loading hint up.
+  hits = [];
+  hitsError = "";
+  hitsLoading = true;
+  hitsLoadingKey = "";
+  state.selectedHit = 0;
+  stats().hitsManual = false;
+  stats().deferNormalizeHits = true;
+  stats().normalizeHits = [];
+  renderHits();
+  const loadingHint = document.querySelector("#hitsLoadingHint");
+  if (!loadingHint || loadingHint.hidden !== false) fail("loading hint must be visible before the background reload");
+  const backgroundReload = loadHitsForSegment(hitSeg, 0, { background: true });
+  await waitFor("background reload normalize", () => stats().normalizeHits.length === 1);
+  stats().normalizeHits.shift().reject(new Error("synthetic background reload failure"));
+  await backgroundReload;
+  if (hitsLoading) fail("a failed background reload must not leave hitsLoading true");
+  if (document.querySelector("#hitsLoadingHint").hidden !== true)
+    fail("a failed background reload must clear the visible loading hint");
+  if (!hitsError) fail("a background reload that owned the loading pane must surface the failure");
+  stats().deferNormalizeHits = false;
+  hitsError = "";
+  renderHits();
+
   // E294/ADR-0013: the periodic listRows fast path must never overwrite the
   // model baseline with bridge plainText summaries (mq:ch loses its line
   // boundary there). It must update runs and re-project.
@@ -634,6 +660,92 @@ const TEST_CODE = `
   if (segments[1].tgt !== "A C" || segments[1].tgtLines.join("|") !== "A|C") {
     fail("applyRemoteSegment did not project mq:ch into the model baseline: " + JSON.stringify(segments[1]));
   }
+
+  // E316 same-document TM jump + single "回到先前段" return button.
+  projectInfo.file = "synthetic.docx";
+  state.current = 1;
+  state.currentLine = 1;
+  const originalEnsureSelected = ensureSegmentSelected;
+  const originalPlaceCaret = placeCaretInTarget;
+  const originalFocusTargetLine = focusTargetLine;
+  const tmCalls = [];
+  ensureSegmentSelected = async (no, line) => { tmCalls.push(["select", no, line]); return true; };
+  placeCaretInTarget = (el, offset) => { tmCalls.push(["caret", offset, el.textContent]); };
+  focusTargetLine = (line, atStart) => { tmCalls.push(["focus", line, atStart]); };
+  try {
+    // Same source as both rows; the memory target is an older translation, so
+    // the source-only fallback must pick a row instead of reporting not found.
+    await jumpToTmHit({ type: "TM", doc: "synthetic.docx", srcPlain: "S",
+      tgtPlain: "Old target no longer current", rowNo: null });
+    if (!tmReturnState || tmReturnState.origin.no !== 2)
+      fail("same-source TM jump did not preserve the origin row: " + JSON.stringify(tmReturnState));
+    if (!tmCalls.some((call) => call[0] === "select" && call[1] === 1))
+      fail("same-document TM jump did not select the source-matching row");
+    const tmReturnButton = document.querySelector("#tmReturn");
+    if (tmReturnButton.hidden || !tmReturnButton.textContent.includes("← 回到先前段 #2"))
+      fail("TM jump must show the single return button with the origin row number");
+    if (!tmReturnButton.textContent.includes("回到先前段") || tmReturnButton.textContent.includes("对比"))
+      fail("TM return button must replace the old compare panel wording");
+    const originalScrollTop = document.querySelector("#segList").scrollTop;
+    renderSegmentList();
+    if (tmReturnButton.hidden) fail("normal list rendering must not dismiss the TM return button");
+    const returnLine = document.querySelector('#codePane .b-target-line[data-line="1"]');
+    returnLine.textContent = "same line text";
+    tmReturnState.origin.offset = 4;
+    tmReturnState.origin.lineText = returnLine.textContent;
+    tmReturnState.origin.scrollTop = 123;
+    tmCalls.length = 0;
+    await restoreTmReturn();
+    await sleep(5);
+    if (!tmCalls.some((call) => call[0] === "select" && call[1] === 2 && call[2] === 1))
+      fail("return must select the saved origin row/line");
+    if (!tmCalls.some((call) => call[0] === "caret" && call[1] === 4))
+      fail("return must restore the saved caret offset when the line text is unchanged");
+    if (document.querySelector("#segList").scrollTop !== 123)
+      fail("return must restore the saved left-list scroll position");
+    if (!tmReturnButton.hidden || tmReturnState) fail("returning must consume the TM return anchor");
+    if (originalScrollTop !== 0) fail("synthetic scroll baseline changed unexpectedly");
+
+    const changedLine = document.querySelector('#codePane .b-target-line[data-line="2"]');
+    changedLine.textContent = "changed line text";
+    tmReturnState = { origin: { no: 2, line: 2, offset: 5, lineText: "old line text", scrollTop: 0 } };
+    renderTmReturn();
+    tmCalls.length = 0;
+    await restoreTmReturn();
+    await sleep(5);
+    if (!tmCalls.some((call) => call[0] === "caret" && call[1] === 0))
+      fail("return must fall back to the original line start when its text changed");
+  } finally {
+    ensureSegmentSelected = originalEnsureSelected;
+    placeCaretInTarget = originalPlaceCaret;
+    focusTargetLine = originalFocusTargetLine;
+    clearTmReturn();
+  }
+
+  // E315/E316: a global remote invalidation abandons the current foreground
+  // request; it must open a fresh-epoch request and settle the loading UI
+  // without requiring the user to re-select the row.
+  state.current = 0;
+  hits = [];
+  hitsError = "";
+  hitsLoadingKey = "";
+  hitsCache.clear();
+  stats().hitsManual = true;
+  stats().hitsRequests = [];
+  stats().hitsSlots = {};
+  hitsLoading = true;
+  renderHits();
+  const abandonedHits = loadHitsForSegment(segments[0], 0, { force: true });
+  await waitFor("abandoned foreground hits request", () => stats().hitsRequests.length === 1);
+  scheduleRemoteHitsInvalidation();
+  stats().hitsManual = false;
+  await waitFor("self-heal hits request", () => stats().hitsRequests.length >= 2, 5000);
+  await waitFor("self-heal hits completion", () => hitsLoading === false && hitsLoadingKey === "", 5000);
+  if (hitsError) fail("self-heal hits failed: " + hitsError);
+  if (document.querySelector("#hitsLoadingHint").hidden !== true)
+    fail("self-heal hits must clear the loading hint");
+  await abandonedHits;
+  stats().hitsManual = false;
 
   console.log("FILTER_RUNTIME_TEST: PASS (offline only)");
   process.exit(0);

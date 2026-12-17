@@ -33,7 +33,7 @@ let contextLines = [];
 let previewRows = {};
 let previewContextDoc = "";
 let quoteQaIssues = [];
-let tmCompareState = null;
+let tmReturnState = null;
 const HIT_DETAIL_EXPANDED_KEY = "serapi:hitDetailExpanded";
 let hitDetailSignature = "";
 let hitDetailExpanded = (() => {
@@ -349,7 +349,7 @@ function getPageMetaController() {
   if (!factory || typeof factory.create !== "function") return null;
   pageMetaController = factory.create({
     document, window, ctx: pageMetaContext,
-    clearTmCompare, applyFontSettings, renderNativeProgress, refreshNativeProgress, setConnectionState,
+    clearTmReturn, applyFontSettings, renderNativeProgress, refreshNativeProgress, setConnectionState,
   });
   return pageMetaController;
 }
@@ -379,6 +379,7 @@ function applySnapshot(snapshot, options) {
   // document's R1/R2/confirmed statuses onto rows with the same numeric key.
   const previousStatus = options && options.documentChanged
     ? new Map() : new Map(segments.map((seg) => [String(seg.key), seg.status]));
+  if (options && options.documentChanged) clearTmReturn();
   setSegments(snapshot.segments);
   let snapshotChanges = 0;
   for (const seg of segments) {
@@ -1732,67 +1733,89 @@ function tmHitSameDocument(hit) {
   return !!(hitDoc && currentDoc && hitDoc === currentDoc);
 }
 
-function tmCompareSnapshot(seg, line) {
-  if (!seg) return null;
-  const clip = (value) => {
-    const text = String(value || "").replace(/\s+/g, " ").trim();
-    return text.length > 68 ? text.slice(0, 68) + "…" : text;
+function tmReturnCaretState(seg, fallbackLine) {
+  const active = window.getSelection && window.getSelection();
+  let range = null;
+  if (active && active.rangeCount) {
+    const current = active.getRangeAt(0);
+    const currentTarget = targetElementOf(current.startContainer);
+    if (currentTarget && currentTarget.isConnected !== false) range = current.cloneRange();
+  }
+  if (!range && savedTargetRange) {
+    const savedTarget = targetElementOf(savedTargetRange.startContainer);
+    if (savedTarget && savedTarget.isConnected !== false) range = savedTargetRange.cloneRange();
+  }
+  let lineEl = null;
+  if (range) {
+    const target = targetElementOf(range.startContainer);
+    if (target) lineEl = target.closest(".b-target-line") || target;
+  }
+  const fallback = Math.max(0, Number(fallbackLine) || 0);
+  if (!lineEl) return { line: fallback, offset: 0, lineText: "" };
+  let offset = 0;
+  try {
+    const probe = document.createRange();
+    probe.selectNodeContents(lineEl);
+    probe.setEnd(range.startContainer, range.startOffset);
+    offset = probe.toString().length;
+  } catch (_) { offset = 0; }
+  const line = Number(lineEl.dataset.line);
+  return {
+    line: Number.isFinite(line) ? Math.max(0, line) : fallback,
+    offset,
+    lineText: String(lineEl.textContent || ""),
   };
+}
+
+function tmReturnSnapshot(seg, line) {
+  if (!seg) return null;
   return {
     no: Number(seg.no),
-    line: Math.max(0, Number(line) || 0),
-    src: clip(seg.src),
-    tgt: clip(seg.tgt),
+    ...tmReturnCaretState(seg, line),
     scrollTop: Math.max(0, Number(document.querySelector("#segList")?.scrollTop) || 0),
   };
 }
 
-function renderTmCompare() {
-  const box = document.querySelector("#tmCompare");
-  const rows = document.querySelector("#tmCompareRows");
-  if (!box || !rows) return;
-  if (!tmCompareState || !tmCompareState.origin || !tmCompareState.target) {
-    box.hidden = true;
-    rows.innerHTML = "";
+function renderTmReturn() {
+  const btn = document.querySelector("#tmReturn");
+  if (!btn) return;
+  const origin = tmReturnState && tmReturnState.origin;
+  if (!origin) { btn.hidden = true; return; }
+  btn.hidden = false;
+  btn.textContent = `← 回到先前段 #${origin.no}`;
+}
+
+function clearTmReturn() {
+  tmReturnState = null;
+  renderTmReturn();
+}
+
+async function restoreTmReturn() {
+  const saved = tmReturnState;
+  if (!saved || !saved.origin) return;
+  const origin = saved.origin;
+  tmReturnState = null;
+  renderTmReturn();
+  const jumped = await ensureSegmentSelected(origin.no, origin.line);
+  if (!jumped) {
+    if (!tmReturnState) {
+      tmReturnState = saved;
+      renderTmReturn();
+    }
     return;
   }
-  box.hidden = false;
-  const items = [
-    { key: "origin", label: "原", item: tmCompareState.origin },
-    { key: "target", label: "跳转", item: tmCompareState.target },
-  ];
-  rows.innerHTML = items.map(({ key, label, item }) => `<div class="tm-compare-row" data-tm-compare="${key}" role="button" tabindex="0" title="查看第 ${item.no} 段">
-    <span class="tm-compare-no">${label} #${item.no}</span>
-    <span class="tm-compare-text"><b>${esc(item.src || "（无原文）")}</b>${item.tgt ? " · " + esc(item.tgt) : ""}</span>
-  </div>`).join("");
-  rows.querySelectorAll("[data-tm-compare]").forEach((row) => {
-    const reveal = async () => {
-      const stateItem = row.dataset.tmCompare === "origin"
-        ? tmCompareState.origin : tmCompareState.target;
-      if (!stateItem) return;
-      await ensureSegmentSelected(stateItem.no, stateItem.line);
-    };
-    row.addEventListener("click", reveal);
-    row.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); reveal(); }
-    });
-  });
-}
-
-function clearTmCompare() {
-  tmCompareState = null;
-  renderTmCompare();
-}
-
-async function restoreTmCompare() {
-  const saved = tmCompareState;
-  if (!saved || !saved.origin) return;
-  tmCompareState = null;
-  renderTmCompare();
-  await ensureSegmentSelected(saved.origin.no, saved.origin.line);
   requestAnimationFrame(() => {
     const list = document.querySelector("#segList");
-    if (list) list.scrollTop = saved.origin.scrollTop || 0;
+    if (list) list.scrollTop = origin.scrollTop || 0;
+    const lineEl = document.querySelector(`#codePane .b-target-line[data-line="${origin.line}"]`);
+    if (!lineEl) {
+      focusTargetLine(0, true);
+      return;
+    }
+    // The offset belongs to the original line text. If the row changed while
+    // we were away, return to the start of that original line instead.
+    const sameLine = String(lineEl.textContent || "") === String(origin.lineText || "");
+    placeCaretInTarget(lineEl, sameLine ? origin.offset : 0);
   });
 }
 
@@ -1802,30 +1825,27 @@ async function jumpToTmHit(hit) {
   if (!tmHitSameDocument(hit)) return;
   const current = segments[state.current];
   if (!current) return;
-  const origin = tmCompareSnapshot(current, state.currentLine);
-  const wantedSrc = String(hit.srcPlain || hit.src || "").replace(/\s+/g, " ").trim();
-  const wantedTgt = String(hit.tgtPlain || hit.tgt || "").replace(/\s+/g, " ").trim();
-  const matches = (seg) => {
-    if (!seg || seg._virtual) return false;
-    const src = String(seg.src || "").replace(/\s+/g, " ").trim();
-    const tgt = String(seg.tgt || "").replace(/\s+/g, " ").trim();
-    if (wantedSrc && wantedTgt) return src === wantedSrc && tgt === wantedTgt;
-    return (wantedSrc && src === wantedSrc) || (wantedTgt && tgt === wantedTgt);
-  };
-  let targetNo = 0;
-  const loaded = segments.find(matches);
-  if (loaded) targetNo = Number(loaded.no);
-  if (!targetNo) {
+  const origin = tmReturnSnapshot(current, state.currentLine);
+  const hitsCore = window.SerapiHitsCore;
+  const wantedSrc = hitsCore.normalizeTmJumpText(hit.srcPlain || hit.src || "");
+  const wantedTgt = hitsCore.normalizeTmJumpText(hit.tgtPlain || hit.tgt || "");
+  if (!wantedSrc && !wantedTgt) {
+    toast("同一文档中未找到对应的 TM 段");
+    return;
+  }
+  const explicitNo = Number(hit.rowNo) > 0 ? Number(hit.rowNo) : 0;
+  let target = hitsCore.tmJumpPick(segments, wantedSrc, wantedTgt, explicitNo);
+  if (!target) {
     const status = document.querySelector("#statusNote");
     if (status) status.textContent = "正在同一文档中查找 TM 对应段…";
     let corpus = null;
     try { corpus = await loadFullTextCorpus(); } catch (_) {}
-    const candidate = corpus && corpus.rows ? corpus.rows.find(matches) : null;
-    if (candidate) targetNo = Number(candidate.no);
+    target = corpus && corpus.rows ? hitsCore.tmJumpPick(corpus.rows, wantedSrc, wantedTgt, explicitNo) : null;
   }
+  let targetNo = target ? Number(target.no) : 0;
   // Only fall back to an explicit row number (when the Engine supplied one)
-  // after text matching; do not trust an unknown 0-/1-based convention.
-  if (!targetNo && Number(hit.rowNo) > 0) targetNo = Number(hit.rowNo);
+  // after source matching; do not trust an unknown 0-/1-based convention.
+  if (!targetNo && explicitNo) targetNo = explicitNo;
   if (!targetNo) {
     toast("同一文档中未找到对应的 TM 段");
     return;
@@ -1834,26 +1854,14 @@ async function jumpToTmHit(hit) {
     toast("TM 结果就是当前段");
     return;
   }
-  const targetSeg = segments.find((seg) => Number(seg.no) === targetNo)
-    || (await (async () => {
-      try {
-        const corpus = await loadFullTextCorpus();
-        return corpus.byNo ? corpus.byNo.get(targetNo) : null;
-      } catch (_) { return null; }
-    })());
   const jumped = await ensureSegmentSelected(targetNo, 0);
   if (!jumped) {
     toast(`TM 对应段 #${targetNo} 暂时无法定位`);
     return;
   }
-  const liveTarget = segments.find((seg) => Number(seg.no) === targetNo) || targetSeg;
-  tmCompareState = {
-    origin,
-    target: tmCompareSnapshot(liveTarget, 0),
-    at: Date.now(),
-  };
-  renderTmCompare();
-  toast(`已跳到 TM 对应段 #${targetNo}；左栏可对比，点“恢复原左栏”返回`);
+  tmReturnState = { origin, at: Date.now() };
+  renderTmReturn();
+  toast(`已跳到 TM 对应段 #${targetNo}；点“回到先前段”可返回`);
 }
 
 function hitIdentity(hit) { return window.SerapiHitsCore.hitIdentity(hit); }
@@ -2814,10 +2822,11 @@ async function loadHitsForSegment(seg, index, options) {
   } catch (err) {
     if (!hitsManager.isCurrent(request)) return;
     const entry = hitsCache.get(cacheKey); if (entry) entry.refreshing = false;
-    // E282: 后台（同段自动刷新/写回后重校验）失败不打断面板：旧命中原位保留，
-    // 不写全局错误条、不整面板重建，由后续 auto-refresh 自然重试。只有前台
-    // （用户切段后的首次加载）失败才展示错误面板。
-    if (!background) {
+    // E282: 普通后台（同段自动刷新/写回后重校验）失败不打断面板：旧命中原位保留，
+    // 不写全局错误条、不整面板重建，由后续 auto-refresh 自然重试。
+    // E316: 但后台重开若接管的正是仍在 loading 的当前面板（如远端失效自愈），
+    // 它必须像前台失败一样收尾并显示错误，不能在 finally 只清状态却留着加载提示。
+    if (!background || hitsLoading) {
       hitsError = String(err && err.message || err || "记忆与术语读取失败").slice(0, 160);
       hitsLoading = false;
       if (segments[index] === seg && state.current === index) renderHits();
@@ -2825,8 +2834,10 @@ async function loadHitsForSegment(seg, index, options) {
   } finally {
     if (PERF_ON) perfAdd("hitsTotal", performance.now() - __hitsT0, { background: background ? 1 : 0 });
     if (hitsManager.isCurrent(request)) {
-      if (hitsLoadingKey === cacheKey) hitsLoadingKey = ""; hitsLoading = false;
-      if (!background && segments[index] === seg && state.current === index) renderHits();
+      if (hitsLoadingKey === cacheKey) hitsLoadingKey = "";
+      const wasLoading = hitsLoading;
+      hitsLoading = false;
+      if (segments[index] === seg && state.current === index && (!background || wasLoading)) renderHits();
     }
   }
 }
@@ -4172,7 +4183,7 @@ const panels = window.SerapiWorkspacePanels.create({
   adjacentVisibleSegment,
   applyWorkspaceCardVisibility,
   clearDraft,
-  clearTmCompare,
+  clearTmReturn,
   esc,
   focusTargetLine,
   getHomeConfig,
@@ -4290,7 +4301,7 @@ const bootGlue = window.SerapiBootGlue.create({
   renderSegmentList,
   renderSimilar,
   resetHeaderPlaceholder,
-  restoreTmCompare,
+  restoreTmReturn,
   saveCurrentSegment,
   scheduleEngineRefresh,
   schedulePunctuationView,
@@ -4419,6 +4430,6 @@ function restoreRememberedRowForDocument(options) { return segSelect.restoreReme
 function hasPendingRememberedRowRestoreForDocument() { return segSelect.hasPendingRestore(); }
 function clearSegmentMemoryForDocument() { return segSelect.clearRememberedRows(); }
 function bootWorkspace() { return bootGlue.bootWorkspace(); }
-document.querySelector("#tmCompareRestore")?.addEventListener("click", restoreTmCompare);
+document.querySelector("#tmReturn")?.addEventListener("click", restoreTmReturn);
 initHitMenu();
 bootWorkspace();

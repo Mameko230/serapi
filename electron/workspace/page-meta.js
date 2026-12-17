@@ -73,7 +73,7 @@ async function refreshPageMeta() {
     if (langEl) { langEl.textContent = lang; langEl.style.display = lang ? "" : "none"; }
     if (sep) sep.style.display = file ? "" : "none";
     if (previousFile && file && previousFile !== file) {
-      deps.clearTmCompare();
+      deps.clearTmReturn();
       ctx.nativeProgress = null;
       ctx.nativeCounts = null;
       ctx.termBaseNameByGuid = Object.create(null);

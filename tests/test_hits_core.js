@@ -30,4 +30,26 @@ assert.deepStrictEqual(
 );
 assert.strictEqual(H.hitTokenLabel({ display: { text: '${x}' } }), '${x}');
 assert.strictEqual(H.hitTokenLabel({ label: 'label' }), 'label');
+
+// E316 same-document TM jump: a memory's target may be an older translation.
+// Source text drives the match; target exactness and the explicit rowNo only
+// break ties. Do not fall through to an unrelated target-only match.
+const jumpRows = [
+  { no: 1, src: 'Alpha beta', tgt: 'Current old translation' },
+  { no: 2, src: 'Alpha beta', tgt: 'Another translation' },
+  { no: 3, src: 'Only target same', tgt: 'Different current target' },
+];
+const hitSrc = H.normalizeTmJumpText('  Alpha\u00a0 beta\u200b ');
+assert.strictEqual(hitSrc, 'Alpha beta');
+assert.strictEqual(H.tmJumpMatchScore(jumpRows[0], hitSrc, 'Memory target differs'), 2,
+  'same source must still match when the target translation has changed');
+assert.strictEqual(H.tmJumpPick(jumpRows, hitSrc, 'Memory target differs', 0).no, 1);
+assert.strictEqual(H.tmJumpPick(jumpRows, hitSrc, 'Memory target differs', 2).no, 2,
+  'explicit rowNo breaks a same-source tie');
+assert.strictEqual(H.tmJumpPick(jumpRows, hitSrc, 'Another translation', 0).no, 2,
+  'exact target outranks a source-only candidate');
+assert.strictEqual(H.tmJumpPick(jumpRows, hitSrc, 'Different current target', 0).no, 1,
+  'target-only equality must not match when a source text is present');
+assert.strictEqual(H.tmJumpPick(jumpRows, '', 'Different current target', 0).no, 3,
+  'target-only lookup remains available when the memory has no source text');
 console.log('HITS_CORE_TEST: PASS');
