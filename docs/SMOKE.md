@@ -1037,3 +1037,16 @@ dev/安装版冒烟（只用脱敏/合成测试文档；不记录 URL、GUID、�
 3. **新按钮**：跳转成功后左栏段列表上方出现静态 `← 回到先前段 #N`（N 为跳转前段号），旧的“TM 跳转对比”面板和“恢复原左栏”不再出现；段列表仍可自由筛选/滚动/选择/编辑，没有临时筛选限制。继续正常选择/编辑时按钮不消失；新一次成功 TM 跳转会以离开的段为新的先前段；切文档后隐藏。
 4. **回跳光标**：跳转前把光标放在原段某行某文字列（并滚左栏）。点“回到先前段”：回原段、原行、原列，左栏回到原滚动位置；只测一次点击，按钮用后隐藏。若离开期间原行文本已变，则回原行行首；原行不存在则到该段首行行首。原段锁定只切换不抢焦点。
 5. 记录构建号、段号、TM source/target 是否相等、按钮/光标结果；未完成 dev 复测前只写“已实现，待 dev 复测”，不写“已修复/安装版通过”。
+
+## E317 同文档 TM 跳转懒加载依赖漏接（2026-12-17，离线守卫通过，待 dev 复测）
+
+背景：E316 后用户复测“跳转依旧不能正常生效”，因此无法测到“回到先前段”。真实 `ensureSegmentSelected` 路径暴露 `getJumpDialogController()` 懒加载 `factory.create({...})` 漏传 `focusTargetLine` 与 `applySegmentWindow`：目标段已加载时选中后的 rAF 抛 `focusTargetLine is not a function`；目标不在已加载的非虚拟窗口时 `applySegmentWindow` 为 undefined，Promise 抛错不会跳转。此前 runtime 测试 stub 了 `ensureSegmentSelected`，module-wiring-contract 又只覆盖 `window.SerapiX.create({...})`、未覆盖 lazy factory，因此漏检。
+
+守卫：`tests/test_filter_runtime.js` 的 TM 跳转回归改走真实 `ensureSegmentSelected`/selectSegment 路径（不再 stub），断言当前段真实切到 source 匹配目标并出现返回按钮；`tests/test_tm_jump_virtual.js` 解析 jumpDialogController 懒加载 deps 块，断言含 `focusTargetLine` 与 `applySegmentWindow`（修复前失败）。离线 155/155、Electron 12/12、check_arch PASS。
+
+dev 复测（只用脱敏/合成测试文档；不记录真实链接/名称/正文）：
+
+1. 先按 E316 第 2 步：点同文档 TM 的“跳转”，当前编辑段必须真的切到 source 对应的目标段；不仅提示，也不得只出现按钮而不切段。分两种目标各试一次：当前窗口内的段、以及未加载窗口/虚拟占位段。不要只测同一屏内。
+2. 观察 console 不应再出现 `focusTargetLine`/`applySegmentWindow is not a function` 类错误；跳转后目标段主区域应正常渲染/聚焦（如段锁定按原规则不抢焦点）。
+3. 跳转成功后继续 E316 第 3–4 步验证 `← 回到先前段 #N`、无对比面板/筛选，以及原段原行原列/滚动返回。
+4. 记录构建号、目标是否在已加载窗口、跳转结果与 console；未完成 dev 复测前只写“已实现，待 dev 复测”。
