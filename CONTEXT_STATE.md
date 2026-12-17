@@ -48,6 +48,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 - #216–#219：E306 IME 收编、E307 深段启动首屏、E308 标点分类、E309 全角拉丁字体；进入 v2.4.1（后提升 latest）。
 - #220：2.4.1 prerelease 发版准备、发布说明、证据与安装版复测入口。
 - #221：2.4.1 提升 latest：用户安装版验收记录、E307 已知残余、release evidence 更新。
+- #222：inline assist v1 开发计划与 ADR-0016（proposed）入仓；未实现。
 - #112：退役旧入口文档并清理现行引用。
 - #113：新增 ADR-0009 行会话模块化共识。
 - #114：修复 i18n loader 测试的多行 node eval 兼容性。
