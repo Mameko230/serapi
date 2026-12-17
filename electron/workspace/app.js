@@ -585,6 +585,11 @@ function scheduleRemoteHitsInvalidation() {
   hitsManager.invalidate();
   hitsCache.clear();
   hitsBridgeDirty = true;
+  // The global invalidation abandons any in-flight request for the current
+  // row. Re-open one with the new epoch instead of leaving hitsLoading stuck
+  // until the user happens to re-select the row.
+  const current = segments[state.current];
+  if (current && current.key) scheduleHitsRefresh(current, "remote-invalidate", 180);
   clearTimeout(remoteHitsInvalidateTimer);
   remoteHitsInvalidateTimer = setTimeout(() => {
     try {

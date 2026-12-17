@@ -90,7 +90,7 @@ async function bridgeRowCorrelation() {
     push: () => {},
   });
   const tm = context.__mdTmHits.create({
-    fetchHits: (rowNo, onFail, rowId) => hitsApi.fetchHits(rowNo, onFail, rowId),
+    fetchHits: (rowNo, onFail, rowId, isCurrent) => hitsApi.fetchHits(rowNo, onFail, rowId, isCurrent),
     push: () => {},
   });
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -117,9 +117,76 @@ async function bridgeRowCorrelation() {
   assert.strictEqual(pending.size, requestCount, 'missing rowId must not fetch or use rowNo fallback');
 }
 
+async function bridgeSameRowStaleFailure() {
+  const pending = [];
+  const context = {
+    window: null, console, Promise, JSON, Array, Object, String, Number, Boolean,
+    Date, Map, Set, encodeURIComponent, setTimeout, clearTimeout,
+    location: { pathname: '/synthetic-doc' },
+    __md: {},
+    __mdHits: { map: () => ({ tm: [], tb: [], at: [] }) },
+  };
+  context.window = context;
+  vm.createContext(context);
+  installBridgeShim(context);
+  for (const name of ['hits_api.js', 'tm_hits.js']) {
+    vm.runInContext(readBridgeSource(name), context, { filename: name });
+  }
+  const hitsApi = context.__mdHitsApi.create({
+    docBase: () => '/api/editor/synthetic',
+    rowId: () => 'fallback-must-not-be-used',
+    fetch: () => new Promise((resolve) => { pending.push(resolve); }),
+    currentSourceTokens: () => [],
+    push: () => {},
+  });
+  const tm = context.__mdTmHits.create({
+    fetchHits: (rowNo, onFail, rowId, isCurrent) => hitsApi.fetchHits(rowNo, onFail, rowId, isCurrent),
+    push: () => {},
+  });
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+  assert.strictEqual(tm.tmHitsReq(1, 'A').ok, true);
+  assert.strictEqual(tm.tmHitsReq(1, 'A').ok, true,
+    're-selecting the row while its first request is still pending starts a fresh request');
+  assert.strictEqual(pending.length, 2);
+  pending[0]({ ok: false, status: 500 });
+  await flush();
+  const midway = JSON.parse(tm.tmHitsPoll(1, 'A'));
+  assert.strictEqual(midway.status, 'pending',
+    'a late failure from the abandoned request must not complete the newer same-row request');
+  pending[1]({ ok: true, json: async () => [] });
+  await flush();
+  const done = JSON.parse(tm.tmHitsPoll(1, 'A'));
+  assert.strictEqual(done.status, 'done');
+  assert.strictEqual(done.ok, true);
+
+  // A late success from an abandoned same-row request must not finish the
+  // newer request before its own response arrives (stale content race).
+  assert.strictEqual(tm.tmHitsReq(2, 'B').ok, true);
+  assert.strictEqual(tm.tmHitsReq(2, 'B').ok, true);
+  pending[2]({ ok: true, json: async () => [] });
+  await flush();
+  assert.strictEqual(JSON.parse(tm.tmHitsPoll(2, 'B')).status, 'pending');
+  pending[3]({ ok: true, json: async () => [] });
+  await flush();
+  assert.strictEqual(JSON.parse(tm.tmHitsPoll(2, 'B')).ok, true);
+
+  // A late failure after the new request already succeeded must not replace
+  // its good result with the abandoned request's error.
+  assert.strictEqual(tm.tmHitsReq(3, 'C').ok, true);
+  assert.strictEqual(tm.tmHitsReq(3, 'C').ok, true);
+  pending[5]({ ok: true, json: async () => [] });
+  await flush();
+  pending[4]({ ok: false, status: 500 });
+  await flush();
+  const latest = JSON.parse(tm.tmHitsPoll(3, 'C'));
+  assert.strictEqual(latest.status, 'done');
+  assert.strictEqual(latest.ok, true, 'late failure must not overwrite the latest success');
+}
+
 (async () => {
   managerLifecycle();
   await termMutationLocal();
   await bridgeRowCorrelation();
+  await bridgeSameRowStaleFailure();
   console.log('HITS_MANAGER_TEST: PASS');
 })().catch((err) => { console.error(err); process.exitCode = 1; });

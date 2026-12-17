@@ -12,6 +12,7 @@
 - E312 inline assist S2：进入译文即查句级复用、完整译文 token 插入与 Tag 跳过提示（C 类新功能）；inline assist v1 四片离线就绪，安装版待
 - E313 状态/详情同步声明、跨文档状态隔离与 Ctrl+S 已确认段状态刷新（B 类缺陷修复）
 - E314 确认自动前进后的 TMTB 原位加载、抑制状态收敛重绘与译文光标保持（B 类缺陷修复；grilling Q1–Q4 已确认）
+- E315 快速切段 TM/TB 偶发漏读修复（B 类缺陷修复/优化：同 row 请求代数隔离 + 远端失效自动重开读取）
 
 ## 条目
 
@@ -24,6 +25,7 @@
 | 本 PR | C 类新功能 | E312 inline assist S2：句级 ghost、进入触发与整句 token 插入；v1 四片离线就绪 | 本 PR | agent | 离线 core/controller 守卫、Chrome headless DOM smoke 通过；安装版待 |
 | 本 PR | B 类缺陷修复 | E313 恢复状态/详情同步绑定、跨文档状态隔离、保存后左栏状态刷新 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/安装版待 |
 | 本 PR | B 类缺陷修复 | E314 确认自动前进后抑制非文本状态 ack 的重绘、TMTB 原位 loading、保护译文光标 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/安装版待 |
+| 本 PR | B 类缺陷修复/优化 | E315 快速切段 TM/TB 偶发漏读：同 row 旧请求失败/成功迟到污染新请求；远端失效后在途加载无重启 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/待 |
 
 ## 详细记录
 
@@ -68,6 +70,13 @@
 - 根因：状态 ack 的 `row-action-result` 处理器直接 `renderEditor(seg)`；确认成功后 write-back 在 auto-advance 前又重建当前旧行编辑器；状态/详情同步恢复后，`rows-updated` 的 status-only 来源（`dom-status`/`row-refresh`）仍 schedule detail sync 与全工作区刷新，`applyRemoteSegment` 的纯状态变化也失效当前段 detail/再渲染；TM/TB 无缓存加载把整个 `#hitList` 以内联 loading 文本替换。这些与正常的新段命中拉取叠加成整体重绘/光标丢失。
 - 修复：ack 不再 `renderEditor`，只原位更新 `#targetState`/状态文本；确认成功且有下一段时不再预渲染旧行，只有无下一段且仍在当前行时才在 auto-advance 回调中刷新状态视图；status-only `rows-updated` 不 schedule detail sync/全量 engine refresh；`applyRemoteSegment` 仅文本真正变化才失效 detail/重绘（状态变化走原有列表 patch/状态视图）；`hits-view` 加载时保留旧列表与详情为淡化禁用状态，不调用 detail 重绘，新增独立 `#hitsLoadingHint`（含当前段号）并在响应后原位更新/解除；正常查询、缓存与后台 revalidate 语义未改。
 - 守卫：`tests/test_engine_events.js`（状态 ack 不重建 editor、status-only 不 schedule detail/全量刷新、非 status 路径保持）、`tests/test_engine_generation_guards.js`（纯状态远端更新不失效 detail/重绘，真实文本变化仍走原路径）、`tests/test_hits_view.js`（loading 不动旧列表与详情、段号提示/aria-busy、结束后解除）、`tests/test_write_flow_guards.js`（有下一段时确认不预渲染旧编辑器且仍 auto-advance）。全套 155/155、Electron 12/12、check_arch PASS；未做 dev/安装版实测。
+
+### 本 PR：E315 快速切段 TM/TB 偶发漏读修复（B 类缺陷修复/优化）
+
+- 根因（用新守卫复现）：快速切段或 A→B→A 时，旧行的 TM/TB 请求仍在途；同一 rowId 的新请求与旧请求共用 bridge 的 `_tmByRow[rowId]` 槽。旧请求迟到失败会把槽写成 `done/ok:false`（成功也会提前完成新请求），新请求的轮询于是拿到失败/被提前结束，表现为该段读不出/空态，需要再点一次同段才重新拉。App 侧 `tmHitsReq` 没有请求代数，bridge `tm_hits`/`hits_api` 也没有拒绝旧代回调。
+- 另修并发自愈：`scheduleRemoteHitsInvalidation` 会 `hitsManager.invalidate()` + `hitsCache.clear()` + `hitsEpoch++`，但若当前段命中正加载，旧 request 被弃后没有人重新拉取，`hitsLoading` 会停在旧加载上直到用户手动重选；现在失效后为当前行 schedule 新的 epoch 读取。
+- 修复：`tm_hits` 为每个 rowId 维护请求代数；每次 `tmHitsReq` 递增，只有当前代数的失败可写错误/发事件；`hits_api.fetchRawHits/fetchHits` 接受可选代数守卫，旧代成功不写 rawCache、不 finish 槽、不 `tm-hits`；bridge 的 `newFetchHitsApi` 转发守卫；重建 bridge bundle。正常 `prefetchHits`/首次请求无守卫时保持原行为。
+- 守卫：`tests/test_hits_manager.js` 新增 `bridgeSameRowStaleFailure`（旧失败早到保持 pending；旧成功晚到不完成新请求；最新成功后旧失败不回写）；`tests/test_hits_invalidate_policy.py` 断言远端全局失效给当前行重开读取。完整门禁：155/155、Electron 12/12、check_arch PASS（app 4424/4500）；未做 dev/安装版实测，`docs/SMOKE.md` E315 待 dev 复测。
 
 ### 待规划（持续有效，未排期）
 

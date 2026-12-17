@@ -190,3 +190,9 @@
 - 根因：状态 ack `row-action-result` 直接 `renderEditor`；确认成功在 auto-advance 前又重建旧行编辑器；状态/详情同步恢复后，status-only `rows-updated` 仍触发 detail/全量刷新，纯状态 `applyRemoteSegment` 也失效 detail；无缓存 TM/TB loading 用 `innerHTML` 替换整个列表。
 - 修复：ack 只原位更新 `#targetState`；有下一段时确认不预渲染旧行（无下一段时才刷新）；status-only `rows-updated` 不 schedule detail/全量刷新；`applyRemoteSegment` 仅真实文本变化才失效 detail/重绘；hits-view 保留旧列表/详情淡化禁用，独立 `#hitsLoadingHint` 显示当前段号，响应后原位更新。正常新段查询/缓存 revalidate 未改。
 - 守卫：`tests/test_engine_events.js`、`tests/test_engine_generation_guards.js`、`tests/test_hits_view.js`、`tests/test_write_flow_guards.js`；离线全量 155/155、Electron 12/12、check_arch PASS。按 `docs/SMOKE.md` E314 做 dev 复测。
+
+## E315 快速切段 TM/TB 偶发漏读（2026-12-17，离线守卫通过，待 dev 复测）
+
+- 现象：快速切段时偶发读不到 TM/TB，再点同一段列表恢复。复现：同 rowId 的旧请求迟到失败/成功会写共享槽或提前完成新请求；远端全局 hits 失效后当前在途加载被弃且无人重启。
+- 修复：`bridge/tm_hits.js` 每 rowId 请求代数隔离，只有最新代可写槽/发事件；`bridge/hits_api.js` 旧代成功不缓存/不 finish，bridge wrapper 转发守卫；`app.js` 远端 hits 全局失效后为当前行 schedule 新 epoch 读取。正常 prefetch/查询未改。
+- 守卫：`tests/test_hits_manager.js`（`bridgeSameRowStaleFailure`）、`tests/test_hits_invalidate_policy.py`；离线全量 155/155、Electron 12/12、check_arch PASS。按 `docs/SMOKE.md` E315 做 dev 复测。
