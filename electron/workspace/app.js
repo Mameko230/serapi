@@ -21,6 +21,7 @@ let segListUserScrollAt = 0;
 let segProgrammaticScrollUntil = 0;
 let virtualPriorityUntil = 0;
 const similarSeen = new Map();
+let inlineAssist = null;
 let similarCandidates = [];
 let similarFullCorpus = null;
 let similarScanInFlight = false;
@@ -1247,7 +1248,11 @@ function syncTargetEditorGeometry() { return editorRender.syncTargetEditorGeomet
 function syncTargetEditorLayout() { return editorRender.syncTargetEditorLayout(); }
 function renderVirtualEditor(seg) { return editorRender.renderVirtualEditor(seg); }
 function repairTargetTagIdentities(seg) { return editorRender.repairTargetTagIdentities(seg); }
-function renderEditor(seg) { return editorRender.renderEditor(seg); }
+function renderEditor(seg) {
+  const result = editorRender.renderEditor(seg);
+  if (inlineAssist) inlineAssist.invalidate();
+  return result;
+}
 
 document.addEventListener("click", (event) => {
   const chip = event.target && event.target.closest ? event.target.closest("#ctxTmList .ctx-tm") : null;
@@ -1917,7 +1922,10 @@ const hitsView = window.SerapiHitsView.create({
 
 function bindHitRow(el) { return hitsView.bindHitRow(el); }
 function updateHitRows(rows) { return hitsView.updateRows(rows); }
-function renderHits() { return hitsView.renderHits(); }
+function renderHits() {
+  if (inlineAssist) inlineAssist.invalidate();
+  return hitsView.renderHits();
+}
 function resetHitsRenderSignature() { return hitsView.reset(); }
 
 function bindHitsEmptyActions() {
@@ -2168,6 +2176,17 @@ const editorInput = window.SerapiEditorInput.create({
   isEditorRendering: () => editorRender.isEditorRendering(),
   perfAdd,
   perfOn: PERF_ON,
+});
+
+inlineAssist = window.SerapiInlineAssist.create({
+  document: window.document,
+  window,
+  getCurrentSegment: () => segments[state.current],
+  getHits: selectHits,
+  getHitsEpoch: () => hitsEpoch,
+  isComposing: () => editorInput.isComposing(),
+  rememberTargetSelection,
+  insertTextAtTarget,
 });
 
 function hitTagStats(hit) { return window.SerapiHitsCore.hitTagStats(hit, isNewlineTag); }

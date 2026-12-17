@@ -51,6 +51,7 @@
 
 | 功能 | 守卫 | 冒烟 |
 |---|---|---|
+| inline assist T1 术语前缀补全：只读 ghost 在 target 编辑根外，当前片段整体匹配当前段有效 TB tgt 的前缀；Tab 只补后缀，Esc 可选，继续输入/移动/失焦/滚动/切段/命中失效即关闭；IME 组合不显示不拦截；显示不置 dirty、不写回 | `tests/test_inline_assist_core.js`；`tests/test_inline_assist.js`；模块接线/模块契约 | E310 |
 | 标点分类不按整块（E308）：全角拉丁字母/数字、CJK 文字标记/非标点符号不算标点；实际 P 类别标点和既有转换符号仍高亮/转换；`punctReplacement` 不把误分类全角字母转半角 | `tests/test_punctuation_core.js`（`Ｐ．Ｓ．`/全角字母数字/`々`/`〆`/`〇`/杭州数字/组合记号/CJK 非标点符号/实际标点转换） | E308 |
 | 实时 QA 语义：换行 Tag 进入同一视觉行模型；置信度分层与同根因合并；本地单段忽略随正文变化失效；数字年份/URL/列表显式例外与术语大小写 | `tests/test_tag_core.js`、`tests/test_lint.js`、`tests/test_qa_view.js`、`electron/tests/workspace-contract.js` | E304 |
 | Tag 规则表单按分类隐藏无效字段；全局规则与旧同语义项目规则冲突检测并一键统一 | `tests/test_tag_profile.js`、`electron/tests/workspace-contract.js` | E305 |

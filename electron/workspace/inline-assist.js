@@ -1,0 +1,271 @@
+/* Inline assist controller: read-only ghost lifecycle for target suggestions.
+ * Ghost text never enters contenteditable/model; Tab uses the normal insert path. */
+(function () {
+  if (window.SerapiInlineAssist) return;
+
+  function create(deps) {
+    const document = deps.document;
+    const window = deps.window;
+    const core = window.SerapiInlineAssistCore;
+    let active = null;
+    let ghost = null;
+    let compositionTimer = 0;
+
+    function elementOf(node) {
+      if (!node) return null;
+      return node.nodeType === 3 ? node.parentElement : node;
+    }
+
+    function closest(node, selector) {
+      const el = elementOf(node);
+      return el && typeof el.closest === "function" ? el.closest(selector) : null;
+    }
+
+    function within(node, container) {
+      return node === container || !!(container && typeof container.contains === "function"
+        && container.contains(node));
+    }
+
+    function getSelection() {
+      return window && typeof window.getSelection === "function" ? window.getSelection() : null;
+    }
+
+    function targetContext(selection) {
+      if (!core || !selection || !selection.rangeCount || !selection.isCollapsed) return null;
+      const range = selection.getRangeAt(0);
+      if (!range || range.collapsed === false) return null;
+      const editor = closest(range.startContainer, ".b-target-editor");
+      if (!editor) return null;
+      const line = closest(range.startContainer, ".b-target-line")
+        || closest(range.startContainer, ".target-text");
+      if (!line || !within(line, editor)) return null;
+      if (editor.isConnected === false || line.isConnected === false) return null;
+      return { range, editor, line };
+    }
+
+    function validRect(rect) {
+      return !!(rect
+        && Number.isFinite(Number(rect.left)) && Number.isFinite(Number(rect.right))
+        && Number.isFinite(Number(rect.top)) && Number.isFinite(Number(rect.bottom)));
+    }
+
+    function caretRect(range, line) {
+      let rect = null;
+      try {
+        rect = range && typeof range.getBoundingClientRect === "function"
+          ? range.getBoundingClientRect() : null;
+      } catch (_) {}
+      if (validRect(rect)
+          && (Number(rect.width) > 0 || Number(rect.height) > 0 || rect.left || rect.top)) return rect;
+      try {
+        const rects = range && typeof range.getClientRects === "function" ? range.getClientRects() : null;
+        if (rects) {
+          for (const item of Array.from(rects)) {
+            if (validRect(item) && (Number(item.width) > 0 || Number(item.height) > 0)) return item;
+          }
+        }
+      } catch (_) {}
+      try {
+        rect = line && typeof line.getBoundingClientRect === "function"
+          ? line.getBoundingClientRect() : null;
+      } catch (_) {}
+      return validRect(rect) ? rect : null;
+    }
+
+    function ensureGhost() {
+      if (ghost && ghost.root && ghost.root.isConnected !== false) return ghost;
+      if (!document || typeof document.createElement !== "function" || !document.body) return null;
+      const root = document.createElement("div");
+      root.id = "inlineAssistGhost";
+      root.className = "inline-assist-ghost";
+      root.hidden = true;
+      root.setAttribute("aria-hidden", "true");
+      const text = document.createElement("span");
+      text.className = "inline-assist-text";
+      const meta = document.createElement("span");
+      meta.className = "inline-assist-meta";
+      root.appendChild(text);
+      root.appendChild(meta);
+      document.body.appendChild(root);
+      ghost = { root, text, meta };
+      return ghost;
+    }
+
+    function hide() {
+      if (compositionTimer) {
+        clearTimeout(compositionTimer);
+        compositionTimer = 0;
+      }
+      active = null;
+      if (ghost && ghost.root) {
+        ghost.root.hidden = true;
+        if (ghost.root.style) ghost.root.style.visibility = "";
+      }
+    }
+
+    function showGhost(candidate, rect) {
+      const g = ensureGhost();
+      if (!g) return false;
+      g.text.textContent = String(candidate.displayText || candidate.suffix || "");
+      g.meta.textContent = (candidate.label || "建议") + " · Tab 接受 · Esc 关闭";
+      g.root.hidden = false;
+      if (g.root.style) g.root.style.visibility = "hidden";
+      const width = Number(g.root.offsetWidth) || 0;
+      const height = Number(g.root.offsetHeight) || 0;
+      const viewW = Number(window.innerWidth) || 0;
+      const viewH = Number(window.innerHeight) || 0;
+      let left = Number(rect.right) + 6;
+      if (viewW && left + width > viewW - 8) left = Number(rect.left) - width - 6;
+      left = viewW ? Math.min(Math.max(8, left), Math.max(8, viewW - width - 8)) : Math.max(8, left);
+      let top = Number(rect.top) - 2;
+      if (viewH && top + height > viewH - 8) top = Number(rect.bottom) - height;
+      top = viewH ? Math.min(Math.max(8, top), Math.max(8, viewH - height - 8)) : Math.max(8, top);
+      if (g.root.style) {
+        g.root.style.left = Math.round(left) + "px";
+        g.root.style.top = Math.round(top) + "px";
+        g.root.style.visibility = "visible";
+      }
+      return true;
+    }
+
+    function evaluate() {
+      hide();
+      if (!core) return null;
+      if (deps.isComposing && deps.isComposing()) return null;
+      const seg = deps.getCurrentSegment ? deps.getCurrentSegment() : null;
+      if (!seg || seg.locked) return null;
+      const context = targetContext(getSelection());
+      if (!context) return null;
+      const fragment = core.fragmentBeforeCaret(context.range, context.line);
+      if (!fragment) return null;
+      const hits = deps.getHits ? deps.getHits() : [];
+      const candidate = core.termPrefixCandidate({ hits, source: seg.src, fragment });
+      if (!candidate) return null;
+      const rect = caretRect(context.range, context.line);
+      if (!rect) return null;
+      if (!showGhost(candidate, rect)) return null;
+      active = {
+        candidate,
+        segment: seg,
+        epoch: deps.getHitsEpoch ? deps.getHitsEpoch() : 0,
+        editor: context.editor,
+        line: context.line,
+        startContainer: context.range.startContainer,
+        startOffset: context.range.startOffset,
+      };
+      return candidate;
+    }
+
+    function sameCaret(selection) {
+      if (!active) return false;
+      if (!selection || !selection.rangeCount || !selection.isCollapsed) return false;
+      const range = selection.getRangeAt(0);
+      return !!range && range.startContainer === active.startContainer
+        && range.startOffset === active.startOffset;
+    }
+
+    function activeIsValid() {
+      if (!active || !core) return false;
+      if (deps.isComposing && deps.isComposing()) return false;
+      const seg = deps.getCurrentSegment ? deps.getCurrentSegment() : null;
+      if (!seg || seg !== active.segment || seg.locked) return false;
+      if (active.editor.isConnected === false || active.line.isConnected === false) return false;
+      const epoch = deps.getHitsEpoch ? deps.getHitsEpoch() : 0;
+      if (epoch !== active.epoch) return false;
+      const selection = getSelection();
+      if (!sameCaret(selection)) return false;
+      const range = selection.getRangeAt(0);
+      if (closest(range.startContainer, ".b-target-editor") !== active.editor) return false;
+      const fragment = core.fragmentBeforeCaret(range, active.line);
+      if (fragment !== active.candidate.fragment) return false;
+      const fresh = core.termPrefixCandidate({
+        hits: deps.getHits ? deps.getHits() : [],
+        source: seg.src,
+        fragment,
+      });
+      return !!fresh && fresh.kind === active.candidate.kind
+        && fresh.targetText === active.candidate.targetText
+        && fresh.suffix === active.candidate.suffix;
+    }
+
+    function handleKeydown(event) {
+      if (!active || !event) return;
+      if (event.isComposing || (deps.isComposing && deps.isComposing())) {
+        hide();
+        return;
+      }
+      const pure = !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey;
+      if (event.key === "Tab" && pure) {
+        if (!activeIsValid()) {
+          hide();
+          return;
+        }
+        const suffix = active.candidate.suffix;
+        if (event.preventDefault) event.preventDefault();
+        hide();
+        if (deps.rememberTargetSelection) deps.rememberTargetSelection();
+        if (deps.insertTextAtTarget) deps.insertTextAtTarget(suffix);
+        return;
+      }
+      if (event.key === "Escape") {
+        if (event.preventDefault) event.preventDefault();
+        if (event.stopPropagation) event.stopPropagation();
+        hide();
+        return;
+      }
+      hide();
+    }
+
+    function onInput(event) {
+      if (event && event.isComposing) {
+        hide();
+        return;
+      }
+      if (deps.isComposing && deps.isComposing()) {
+        hide();
+        return;
+      }
+      evaluate();
+    }
+
+    function onCompositionEnd() {
+      if (compositionTimer) clearTimeout(compositionTimer);
+      compositionTimer = setTimeout(function () {
+        compositionTimer = 0;
+        evaluate();
+      }, 0);
+    }
+
+    function onSelectionChange() {
+      if (!active) return;
+      if (!sameCaret(getSelection())) hide();
+    }
+
+    if (document && typeof document.addEventListener === "function") {
+      document.addEventListener("input", onInput);
+      document.addEventListener("compositionstart", hide, true);
+      document.addEventListener("compositionend", onCompositionEnd);
+      document.addEventListener("selectionchange", onSelectionChange);
+      document.addEventListener("keydown", handleKeydown);
+      document.addEventListener("pointerdown", hide, true);
+      document.addEventListener("focusout", hide, true);
+      document.addEventListener("scroll", hide, true);
+    }
+    if (window && typeof window.addEventListener === "function") {
+      window.addEventListener("scroll", hide, true);
+      window.addEventListener("resize", hide);
+      window.addEventListener("blur", hide);
+    }
+
+    return {
+      evaluate,
+      hide,
+      invalidate: hide,
+      handleKeydown,
+      getCandidate: () => active && active.candidate,
+      isVisible: () => !!(active && ghost && ghost.root && !ghost.root.hidden),
+    };
+  }
+
+  window.SerapiInlineAssist = { create };
+})();
