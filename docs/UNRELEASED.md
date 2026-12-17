@@ -21,6 +21,7 @@
 - E321 同 row 对象被快照替换导致命中 loading 失去收尾与空筛选；未加载 TM 跳转按钮增加 busy/旋转、禁用并发与手动切段取消（B 类缺陷修复/交互）
 - E322 单段 5000 字长文 TB 高亮/标点重绘 O(n×m) 卡顿：平面偏移区间索引 + 二分查找，保留 Range fallback（A 类性能优化）
 - E323 inline assist v2 开发计划与 ADR-0017：整句前缀续写、当前段 TM 精确候选、光标上下文、排序/来源说明；B/C 仅评测（C 类设计/规划；未实现）
+- E324 inline assist v2 合成评测集（60 条，日→中/中→日各 30）与 v1 基线：correct 40/60、正例覆盖 16/30、误报 6；离线运行器与结构守卫（C 类评测/守卫）
 
 ## 条目
 
@@ -42,6 +43,7 @@
 | 本 PR | B 类缺陷修复/交互 | E321 同 no+key 行对象替换仍收尾命中加载；筛选在 loading 中不假空/不断言 0；未加载 TM 跳转冒泡旋转与禁用、手动切换取消 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev 现场通过 |
 | 本 PR | A 类性能优化 | E322 5000 字单段长文：term-highlight 平面区间索引 + 二分 overlap，标点/术语重绘 26.1→3.3ms；输入事件中位 48→32ms | 本 PR | agent | 离线 156/156、Electron 12/12、check_arch PASS；隔离 fixture dev 基准；安装版待 |
 | 本 PR | C 类设计/规划 | E323 inline assist v2 计划与 ADR-0017：本地数据、单条 ghost、A+D 第一片；评测先行，未实现 | 本 PR | agent | docs-only；v1 E310–E312 安装版通过（2026-12-18 用户确认） |
+| 本 PR | C 类评测/守卫 | E324 inline assist v2 合成评测集 60 条 + 离线运行器；v1 基线 correct40/60、正例覆盖16/30、误报6；v2 尚未实现 | 本 PR | agent | 离线结构/基线守卫通过；docs-only 无运行时行为 |
 
 ## 详细记录
 
@@ -154,6 +156,12 @@
 - 第一片：整句前缀续写（当前目标句从句首到光标完整前缀；字面匹配、只插缺失后缀、未匹配不回退整句）；当前段已有 TM hit 的精确源句候选（非精确 TM 仅进评测）；光标上下文约束；术语（v1）> 句级续写 > 同文档旧段完全复用 > TM 精确 > 高相似（仅评测）固定排序；ghost 显示类型/来源/匹配原因，不显示伪置信度。带 Tag 候选第一片不参与前缀续写；旧“相似句”面板不动。
 - 仍归 `workspace-inline-assist` owner，v2 纯逻辑拆同 owner helper 文件（现有 435/504 行接近 600 上限），`app.js` 只接线，不新增 store/Tag 模型/API。60 条日→中/中→日合成评测先行：绝不提示集 0 误报、覆盖不回归 v1、主线程 p95 额外评估目标 ≤5ms；B/C（灵活对齐/模糊相似）仅离线评测。
 - 交付：先本计划 + [ADR-0017](adr/0017-inline-assist-v2-contextual-suggestions.md)，再评测运行器/基线，再单独 PR 实现第一片；v1 `docs/INLINE_ASSIST_PLAN.md` 状态与 E310–E312 只补验证回执，不改 v1 行为。`app.js` 不变；本轮 docs-only。
+
+### 本 PR：E324 inline assist v2 60 条合成评测集与 v1 基线（C 类评测/守卫，未实现 v2）
+
+- 新增 `tests/fixtures/inline-assist-v2/eval-cases.json`：`synthetic:true`，60 条（30 应提示/30 绝不能提示，日→中/中→日各 30），覆盖术语前缀/近形、句级完全复用、句级前缀续写、TM 精确命中、光标上下文、变量/句数不匹配、dirty 行、非精确 TM、Tag 候选不参与前缀续写。
+- 新增 `scripts/eval_inline_assist_v2.mjs`（仅 `--mode v1`）：真实调用 v1 `termPrefixCandidate`/`nearTermCandidate`/`sentenceReuseCandidate`；`trigger:typing` 走术语路径，`entry` 走句级入口路径。基线：correct 40/60、coverage 16/30=0.5333、precision 16/(16+6)=0.7273、falsePositives 6。14 条正例漏报来自 v2 前缀续写/TM/上下文；6 条误报全部来自 v1 不看光标上下文。
+- 基线记录与口径见 `docs/INLINE_ASSIST_V2_EVAL.md`；新增 `tests/test_inline_assist_v2_eval.js` 固定数据结构和 v1 基线（纳入全量），不改产品行为/旧测试/安装版状态。
 
 ### 待规划（持续有效，未排期）
 

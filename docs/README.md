@@ -21,7 +21,7 @@
 | 查当前 bug / 已知限制 | [BUGS.md](BUGS.md)、[LIMITATIONS.md](LIMITATIONS.md)、[SMOKE_RESULTS.md](SMOKE_RESULTS.md) |
 | 查历史 bug / 老的冒烟结果 | [archive/bugs/README.md](archive/bugs/README.md)、[archive/smoke/README.md](archive/smoke/README.md) |
 | 查某功能守卫 | [FEATURE_GUARD_INDEX.md](FEATURE_GUARD_INDEX.md) |
-| 查 inline assist 计划和边界 | [INLINE_ASSIST_PLAN.md](INLINE_ASSIST_PLAN.md)、[ADR-0016](adr/0016-inline-assist-layer.md)、[INLINE_ASSIST_V2_PLAN.md](INLINE_ASSIST_V2_PLAN.md)、[ADR-0017](adr/0017-inline-assist-v2-contextual-suggestions.md) |
+| 查 inline assist 计划和边界 | [INLINE_ASSIST_PLAN.md](INLINE_ASSIST_PLAN.md)、[ADR-0016](adr/0016-inline-assist-layer.md)、[INLINE_ASSIST_V2_PLAN.md](INLINE_ASSIST_V2_PLAN.md)、[INLINE_ASSIST_V2_EVAL.md](INLINE_ASSIST_V2_EVAL.md)、[ADR-0017](adr/0017-inline-assist-v2-contextual-suggestions.md) |
 | 发 Windows 版 | [RELEASE_2.4.1.md](RELEASE_2.4.1.md)、[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[RELEASE_WINDOWS_PRERELEASE.md](RELEASE_WINDOWS_PRERELEASE.md)、[RELEASE_EVIDENCE.example.json](RELEASE_EVIDENCE.example.json)、[历史 Release](archive/releases/README.md) |
 | 待发版变更 | [UNRELEASED.md](UNRELEASED.md) |
 | 更新策略/隐私 | [UPDATE_POLICY.md](UPDATE_POLICY.md)、[UPDATES.md](UPDATES.md) |
@@ -56,6 +56,6 @@ docs/archive/
 
 - 版本：`2.4.1`（latest）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
-- `main`：以 `git log -1` 为准；当前 `main` 基于 v2.4.1，离线守卫 `156/156`
-- 门禁：`check_arch PASS`、`full 156/156`、Electron contracts `12/12`
+- `main`：以 `git log -1` 为准；当前 `main` 基于 v2.4.1，离线守卫 `157/157`
+- 门禁：`check_arch PASS`、`full 157/157`、Electron contracts `12/12`
 - 文档治理：ADR 16 份；数据流向、验证矩阵、文档入口、账本归档已落地

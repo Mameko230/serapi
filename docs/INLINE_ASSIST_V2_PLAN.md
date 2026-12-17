@@ -1,6 +1,6 @@
 # Inline assist v2 开发计划
 
-> 状态：grilling 定稿（2026-12-18）。**本轮只确定方案，v2 尚未实现。**
+> 状态：grilling 定稿（2026-12-18）。**v2 尚未实现；评测集与 v1 基线已先行落地，见 [INLINE_ASSIST_V2_EVAL.md](INLINE_ASSIST_V2_EVAL.md)。**
 > v1 的 T1/T2/S1/S2 已实现，安装版 E310–E312 已由用户验证通过（2026-12-18）；v1 方案见 [INLINE_ASSIST_PLAN.md](INLINE_ASSIST_PLAN.md) / [ADR-0016](adr/0016-inline-assist-layer.md)。
 > 架构决策见 [ADR-0017](adr/0017-inline-assist-v2-contextual-suggestions.md)（accepted）。
 >
@@ -108,7 +108,7 @@ v1 的前缀补全/近形纠错/阈值/候选来源不变；它仍优先于句�
 ## 7. 交付顺序
 
 1. **本文件 + ADR-0017**（docs-only，无运行时代码）；
-2. 60 条合成评测集 + 离线运行器，先记录 v1 基线；
+2. 60 条合成评测集 + 离线运行器，先记录 v1 基线（已完成：60 条，v1 correct 40/60，正例覆盖 16/30，误报 6）；
 3. 第一片 A+D：句级上下文 + 整句前缀续写 + TM 精确候选 + 排序/来源说明，单独 PR、单独守卫；
 4. B/C 只以评测候选存在；通过第 5 节门槛后再单独评审启用；
 5. E310–E312 的安装版验证记录补入账本；v1 标为已实现。
