@@ -1050,3 +1050,18 @@ dev 复测（只用脱敏/合成测试文档；不记录真实链接/名称/正�
 2. 观察 console 不应再出现 `focusTargetLine`/`applySegmentWindow is not a function` 类错误；跳转后目标段主区域应正常渲染/聚焦（如段锁定按原规则不抢焦点）。
 3. 跳转成功后继续 E316 第 3–4 步验证 `← 回到先前段 #N`、无对比面板/筛选，以及原段原行原列/滚动返回。
 4. 记录构建号、目标是否在已加载窗口、跳转结果与 console；未完成 dev 复测前只写“已实现，待 dev 复测”。
+
+## E318 同文档 TM 跳转：命中可见原文优先（2026-12-17，离线守卫通过，待 dev 复测）
+
+背景：E317 后用户复测仍提示同文档内没有对应段。旧 `jumpToTmHit` 使用 `hit.srcPlain || hit.src`，优先取 symbol 派生的 `srcPlain`；E183 已验证 memoQ 的 `segments.source.text`（可见 `src`/srcDisp）与 `symbols` 可能不是同一行（symbols 可能是当前焦点行）。可见原文指向目标段而 srcPlain 指到当前焦点行时，旧匹配会选中当前段/找不到，无法真正跳转。
+
+修复：`hits-core` 候选数组保序去重与 `tmJumpMatchScore/tmJumpPick` 数组支持；app 的 source 候选 `[hit.src, hit.srcPlain]`、target 候选 `[hit.tgt, hit.tgtPlain]`。先尝试可见 `hit.src`，loaded 窗口无果再 corpus，仍无果才用低优先级 `srcPlain`；target 只做同分 tie-break；源文存在时不使用 target-only 误导。E316 返回按钮/光标、E315 loading 不改。
+
+守卫：`tests/test_filter_runtime.js`（E183 形状：hit.src 指向目标段，hit.srcPlain 等于当前焦点行 source；修复前失败在 tmReturnState null，修复后真实 ensureSelected 切到可见 src 对应段并出现返回按钮）、`tests/test_hits_core.js`（候选保序去重/数组匹配）。离线全量 155/155、Electron 12/12、check_arch PASS。
+
+dev 复测（只用脱敏/合成测试文档；不记录真实链接/名称/正文）：
+
+1. **优先用刚才报错的同一条同文档 TM**：点“跳转”后，当前编辑段必须切到命中卡片可见原文 source 对应的目标段（不是当前焦点行）；不再提示“同一文档中未找到对应的 TM 段”。若仍报错，记录当次构建号、是否同文档命中、是否有重复 source，并区分提示是“未找到”还是“暂时无法定位”。
+2. 再选至少一条同文档命中：可见原文相同但当前 target 已改（旧译文），仍应跳到 source 对应段；当前窗口内/未加载窗口各测一次。重复 source 时验证 target 完全一致优先、rowNo 同分 tie-break。
+3. 跳转成功后回到 E316/E317：确认目标段渲染/聚焦、左栏上方 `← 回到先前段 #N` 出现且无对比面板/临时筛选，再测原行原列/滚动返回。
+4. 记录构建号、段号、结果；未完成 dev 复测前只写“已实现，待 dev 复测”，不写“已修复/安装版通过”。

@@ -15,6 +15,7 @@
 - E315 快速切段 TM/TB 偶发漏读修复（B 类缺陷修复/优化：同 row 请求代数隔离 + 远端失效自动重开读取）
 - E316 未缓存段命中 loading 收尾、同文档 TM 跳转原文匹配与“回到先前段”单按钮（B 类缺陷修复/交互优化）
 - E317 同文档 TM 跳转落地补丁：jump-dialog 懒加载工厂漏传 `focusTargetLine` / `applySegmentWindow`（B 类缺陷修复）
+- E318 同文档 TM 跳转仍失败：命中可见原文 `src` 优先于 symbols-derived `srcPlain`（E183 同一事实，B 类缺陷修复）
 
 ## 条目
 
@@ -30,6 +31,7 @@
 | 本 PR | B 类缺陷修复/优化 | E315 快速切段 TM/TB 偶发漏读：同 row 旧请求失败/成功迟到污染新请求；远端失效后在途加载无重启 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/待 |
 | 本 PR | B 类缺陷修复/交互优化 | E316 命中自愈加载收尾、同文档 TM 跳转原文优先匹配、去对比面板改单“回到先前段”按钮与精确光标恢复 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/待 |
 | 本 PR | B 类缺陷修复 | E317 同文档 TM 跳转仍失败：懒加载 jump-dialog 工厂漏接真实导航依赖；改为真实 ensureSelected 路径回归 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/待 |
+| 本 PR | B 类缺陷修复 | E318 同文档 TM 跳转仍报未找到：可见 hit.src 与 srcPlain(symbols) 可能不是同一行，旧匹配优先用了 srcPlain；改为 src 优先、plain 回退，候选数组按目标/tie-break | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/待 |
 
 ## 详细记录
 
@@ -96,6 +98,12 @@
 - 根因：目标段在非虚拟、未加载窗口时 `ensureSelected` 调 `deps.applySegmentWindow(...)` 为 undefined → Promise 抛错、不会选中目标段；目标已加载时 selection 同步发生后，rAF 里 `deps.focusTargetLine` 为 undefined → 抛错。之前的 module-wiring-contract 只扫描 `window.SerapiX.create({...})`，没覆盖 `factory = window.SerapiX; factory.create(...)` 懒加载写法，所以 E316 的守卫和门禁未拦截。runtime 测试当时用 stub 替换了 `ensureSegmentSelected`，也掩盖了真实路径。
 - 修复：`getJumpDialogController` create 实参补上 `focusTargetLine` 和 `applySegmentWindow`；项目行为/UI 不变。`tests/test_filter_runtime.js` 的 TM jump 回归改用真实 `ensureSegmentSelected`/selectSegment 路径，不再 stub（仍 stub 聚焦/光标好记录），断言当前段真的切换到 source 匹配行且出现返回按钮。`tests/test_tm_jump_virtual.js` 增加解析 jumpDialogController 懒加载 deps 块的断言，缺任一依赖即失败（修复前会失败）。
 - 验证：全量 155/155、Electron 12/12、check_arch PASS；app 4435→4437 行（<4500）。未做 dev/安装版实测，待 `docs/SMOKE.md` E317。
+
+### 本 PR：E318 同文档 TM 跳转：可见命中原文优先（B 类缺陷修复）
+
+- 用户复测 E317 仍报“同一文档内没有对应段”。E316/E317 的 source 优先匹配仍用 `hit.srcPlain || hit.src`：优先取的是 **symbol 负载派生的 srcPlain**，不是命中卡片显示的原文 `src`。历史 E183 已确认 memoQ 命中可能让 `segments.source.text`（`srcDisp`→`hit.src`）与 `symbols` 描述不同的行（symbols 可能是当前焦点行）；因此当可见原文指向目标段、srcPlain 指到当前焦点行时，旧匹配找到 current（或找不到），失败 / 提示当前段，且不会进入真正跳转。
+- 修复：`hits-core` 新增 `tmJumpTextCandidates(...values)`（归一化、保序、去重）；`tmJumpMatchScore/tmJumpPick` 支持候选数组，source 命中优先级由调用方候选顺序决定，target 候选（可见 `hit.tgt` 优先，再看 `tgtPlain`）只做同分 tie-break。`app.js` 以 `[hit.src, hit.srcPlain]` 和 `[hit.tgt, hit.tgtPlain]` 为候选：先对每个候选 source 按顺序在 loaded 窗口找，再按同一顺序走全文 corpus；第一优先候选完全匹配即选它，只有都无果才使用 lower-priority `srcPlain`。源文存在时不启用 target-only，`rowNo` tie-break/兜底仍保留；E316 的返回按钮/光标 UX 和 E315 loading 修复不变。
+- 守卫：`tests/test_filter_runtime.js` 的 jump case 改成 E183 形状——当前段=焦点行 source，`hit.src`=另一个同文档目标的 source，`hit.srcPlain`=当前焦点行 source，target 为旧译文。修复前 runtime 失败在 `tmReturnState === null`（匹配到当前段后 toast 当前段）；修复后真实 ensureSelected 切到可见 src 对应段并出现返回按钮。`tests/test_hits_core.js` 新增保序候选去重与候选数组命中分数断言。全量 155/155、Electron 12/12、check_arch PASS；app 4437→4447（<4500）。未做 dev/安装版实测，待 `docs/SMOKE.md` E318。
 
 ### 待规划（持续有效，未排期）
 

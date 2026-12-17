@@ -64,14 +64,28 @@
     return String(value || "").replace(/[\u200B-\u200D\uFEFF]/g, "").replace(/\s+/g, " ").trim();
   }
 
+  function tmJumpTextCandidates(...values) {
+    const out = [];
+    for (const value of values) {
+      const list = Array.isArray(value) ? value : [value];
+      for (const item of list) {
+        const text = normalizeTmJumpText(item);
+        if (text && !out.includes(text)) out.push(text);
+      }
+    }
+    return out;
+  }
+
   // Same-document TM lookup is source-text driven. The target may legitimately
   // differ from the old translation in memory; require it only as a tie-break.
   function tmJumpMatchScore(seg, wantedSrc, wantedTgt) {
     if (!seg || seg._virtual) return 0;
     const src = normalizeTmJumpText(seg.src);
     const tgt = normalizeTmJumpText(seg.tgt);
-    if (wantedSrc) return src === wantedSrc ? (wantedTgt && tgt === wantedTgt ? 3 : 2) : 0;
-    return wantedTgt && tgt === wantedTgt ? 1 : 0;
+    const sources = tmJumpTextCandidates(wantedSrc);
+    const targets = tmJumpTextCandidates(wantedTgt);
+    if (sources.length) return sources.includes(src) ? (targets.includes(tgt) ? 3 : 2) : 0;
+    return targets.includes(tgt) ? 1 : 0;
   }
 
   function tmJumpPick(rows, wantedSrc, wantedTgt, explicitNo) {
@@ -93,6 +107,6 @@
 
   window.SerapiHitsCore = {
     visibleHits, hitIdentity, hitDomKey, hitTagStats, hitTokenLabel,
-    normalizeTmJumpText, tmJumpMatchScore, tmJumpPick,
+    normalizeTmJumpText, tmJumpTextCandidates, tmJumpMatchScore, tmJumpPick,
   };
 })();
