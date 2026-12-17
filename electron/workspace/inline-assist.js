@@ -49,14 +49,13 @@
         && Number.isFinite(Number(rect.top)) && Number.isFinite(Number(rect.bottom)));
     }
 
-    function caretRect(range, line) {
+    function rangeRect(range) {
       let rect = null;
       try {
         rect = range && typeof range.getBoundingClientRect === "function"
           ? range.getBoundingClientRect() : null;
       } catch (_) {}
-      if (validRect(rect)
-          && (Number(rect.width) > 0 || Number(rect.height) > 0 || rect.left || rect.top)) return rect;
+      if (validRect(rect) && (Number(rect.width) > 0 || Number(rect.height) > 0)) return rect;
       try {
         const rects = range && typeof range.getClientRects === "function" ? range.getClientRects() : null;
         if (rects) {
@@ -65,6 +64,43 @@
           }
         }
       } catch (_) {}
+      return null;
+    }
+
+    function caretRect(range, line) {
+      const direct = rangeRect(range);
+      if (direct) return direct;
+      // Collapsed ranges can report a 0×0 rect (notably at the edge of a
+      // contenteditable line). Probe the nearest character only for geometry;
+      // never insert a probe node into the editor DOM.
+      try {
+        const probe = range.cloneRange();
+        const node = probe.startContainer;
+        let leftIsAfter = false;
+        if (node && node.nodeType === 3) {
+          const at = Number(probe.startOffset) || 0;
+          if (at < node.nodeValue.length) probe.setEnd(node, at + 1);
+          else if (at > 0) {
+            probe.setStart(node, at - 1);
+            leftIsAfter = true;
+          }
+        } else if (node && node.nodeType === 1) {
+          const children = node.childNodes || [];
+          const at = Math.max(0, Math.min(Number(probe.startOffset) || 0, children.length));
+          const child = children[Math.min(at, children.length - 1)];
+          if (child) probe.selectNodeContents(child);
+          leftIsAfter = at >= children.length;
+        }
+        const probed = rangeRect(probe);
+        if (probed) {
+          const left = leftIsAfter ? probed.right : probed.left;
+          return {
+            left, right: left, top: probed.top, bottom: probed.bottom,
+            width: 0, height: probed.height,
+          };
+        }
+      } catch (_) {}
+      let rect = null;
       try {
         rect = line && typeof line.getBoundingClientRect === "function"
           ? line.getBoundingClientRect() : null;
