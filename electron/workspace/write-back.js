@@ -17,6 +17,7 @@ window.SerapiWriteBack = (() => {
     autosaveNote,
     buildTargetTokensFromDom,
     tokensToRuns,
+    normalizeStatus,
     patchSegmentListRow,
     refreshHitsAfterAction,
     refreshNativeProgress,
@@ -108,6 +109,7 @@ async function saveCurrentSegment(confirm) {
   }
   let statusOperation = null;
   let keepStatusPending = false;
+  let savedStatus = "";
   try {
     const stateReply = await host.invokeEngineApi("editorState", []);
     const flags = (stateReply && stateReply.ok && stateReply.value) || {};
@@ -152,6 +154,7 @@ async function saveCurrentSegment(confirm) {
         $("#statusNote").textContent = `写回译文失败：${reason} · 草稿已保留`;
         return;
       }
+      savedStatus = String(write.value.status || "");
       const returnedSymbols = write.value && write.value.targetSymbols;
       if (Array.isArray(returnedSymbols) && (returnedSymbols.length || write.value.direct === true)) {
         const verification = window.SerapiTagCore.verifySymbols(tokens, returnedSymbols, {
@@ -206,9 +209,12 @@ async function saveCurrentSegment(confirm) {
     // 一律拒绝覆盖——memoQ 原生 autosave 晚到的旧副本不得顶掉用户刚确认的内容。
     seg._localWrittenTgt = joined;
     seg._hasTags = tokens.some((token) => token && token.t === "tag");
-    // 保存不等于“已编辑”：状态以服务端 meta.status 为准。
+    // 保存不等于“已编辑”：状态以服务端 meta.status 为准。PUT 成功响应
+    // 带回了该行 meta.status，先据此更新本地投影；随后强制一次只读状态
+    // 刷新核对（不能被写入前已在途的旧轮询压住这一行）。
     // 确认先乐观 confirmed（pending 12s），等 row-action-result/只读刷新回填。
     if (confirm) seg.status = "confirmed";
+    else if (savedStatus) seg.status = normalizeStatus ? normalizeStatus(savedStatus) : savedStatus;
     // 全文过滤缓存同步：正文写回后补语料，状态补索引并在缓存上重算命中。
     patchFilterCorpusRow(seg);
     noteFilterStatusChange(seg.no, seg.status, true);
@@ -241,7 +247,7 @@ async function saveCurrentSegment(confirm) {
       // 旧版编辑器没有 rowStatuses：保留原来的“保存即 edited”语义；
       // 新版由只读状态刷新回填，不能用本地乐观值。
       if (!(await canUseFreshStatuses(host))) seg.status = "edited";
-      refreshVisibleStatuses().catch(() => {});
+      refreshVisibleStatuses(true).catch(() => {});
       scheduleStatusSync(300);
     } else {
       // 确认回执/服务端状态可能晚到；用只读状态刷新收敛左栏。

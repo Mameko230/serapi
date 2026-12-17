@@ -103,6 +103,7 @@ const statusSyncContext = {
   get workspaceSource() { return getWorkspaceSource(); },
   get segments() { return getSegments(); },
   get state() { return state; },
+  get documentGeneration() { return getDocumentGeneration(); },
   get statusVerifyTimers() { return statusVerifyTimers; },
   get statusVerifyInFlight() { return statusVerifyInFlight; },
   get statusDowngradeAllowed() { return statusDowngradeAllowed; },
@@ -141,7 +142,7 @@ function getStatusSyncController() {
 
 function scheduleStatusVerification(seg) { const c = getStatusSyncController(); if (c) c.scheduleStatusVerification(seg); }
 function scheduleStatusForRowIds(rowIds) { const c = getStatusSyncController(); if (c) c.scheduleStatusForRowIds(rowIds); }
-function refreshVisibleStatuses() { const c = getStatusSyncController(); return c ? c.refreshVisibleStatuses() : Promise.resolve(false); }
+function refreshVisibleStatuses(force) { const c = getStatusSyncController(); return c ? c.refreshVisibleStatuses(force) : Promise.resolve(false); }
 function syncRowStatuses() { const c = getStatusSyncController(); return c ? c.syncRowStatuses() : Promise.resolve(false); }
 function scheduleLoadedStatusRefresh(delay) { const c = getStatusSyncController(); if (c) c.scheduleLoadedStatusRefresh(delay); }
 /*__PRIV__let getDetailSyncTimer() = null;*/

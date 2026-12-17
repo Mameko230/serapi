@@ -177,3 +177,9 @@
 - 离线守卫：`tests/test_editor_input.js`（compositionend 收编/空组合/非当前段拒绝）、`tests/test_editor_insert.js`（commit 顺序、干净文本、组合中拒绝）、`tests/test_target_edit.js`（合并前 commit、组合中拒绝）、`tests/test_editor_actions.js`（组合状态守卫）、`tests/test_e283_write_guards.py`、`tests/test_e290_reconcile.py`。
 - dev 复现（2500 段测试文档第 2 段，CDP 合成 1 字；无服务端写回；草稿集合已恢复）：修复前 compositionend 后 model 57 字不变、DOM 第 0 行 22→23、`dirty=false`；切到第 1 行按 Enter 后第 0 行回 22 字。修复后 compositionend 即 `model=58`、`dirty/userEdited=true`、`localEditSeq=1`；切到第 1 行按 Enter 后第 0 行保持 23 字、新行建立、`localEditSeq=2`。
 - 待真机：物理中文 IME（用户当前输入法）+ 安装版按 `docs/SMOKE.md` E306 复测 MTPE 补/改字→换行/续写/几秒回看；真实 Tag 行的 Enter 分拆；组合中 Enter/Ctrl+S/Ctrl+Enter、远端刷新、切段、跨行等全路径。未真机前只写“已实现，待真机验证”。
+
+## E313 状态/详情同步声明、跨文档状态隔离与 Ctrl+S 保存后左栏状态（2026-12-17，离线守卫通过，待 dev 复测）
+
+- 现象（P0-05/P0-03 相邻）：切文档后左栏残留旧文档 R2/确认状态；编辑已确认段并 Ctrl+S 后内容写回但左栏仍是“确认”。根因是上次拆分漏声明 `statusSyncInFlight/statusRefreshSeq/detailSyncTimer/detailSyncInFlight`，状态与详情同步首次读取即 ReferenceError；另有 `applySnapshot` 跨文档按 row key 继承旧状态、旧文档在途状态响应无 generation 隔离、保存 PUT 返回状态未投影/写前 poll 压住写后刷新。
+- 修复：恢复 4 个 app 级绑定；`documentChanged` 不继承 previousStatus；状态 refresh ticket + document generation 丢弃迟到旧文档响应并允许新门票；普通保存采用 PUT status 并强制刷新状态。既有确认/写回/拒绝/状态保护窗语义不变；TBTM 重绘与光标问题另待 grilling。
+- 守卫：`tests/test_auto_advance_focus.js`、`tests/test_status_authority.js`、`tests/test_write_flow_guards.js`、`tests/test_e288_apply_snapshot_local_edits.py`；离线全量 155/155、Electron 12/12、check_arch PASS。按 `docs/SMOKE.md` E313 做 dev 复测后才可更新结果。

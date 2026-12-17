@@ -647,7 +647,7 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
         }
         // E288（P0-03 不丢译文）：整快照替换只保留 status，非活动行的未保存编辑会随之被抹掉；先按 key 捕获本地编辑态（并尽力落盘草稿），替换后恢复。
         const localEditStates = window.SerapiLocalEditState.capture(getSegments(), saveDraft, textProjection);
-        applySnapshot(normalized.result);
+        applySnapshot(normalized.result, { documentChanged: docChanged });
         if (docUrl) setCurrentDocumentUrl(docUrl);
         ensureVirtualScaffold();
         if (!getVirtualRowsEnabled() && getDocumentRowTotal() > getSegments().length) {

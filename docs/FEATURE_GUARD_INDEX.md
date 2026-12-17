@@ -23,6 +23,9 @@
 | 确认后状态不抖动（P0-05）：row-action-ack 只收敛不倒退（匹配未决 pin 状态或不低于当前等级才应用；迟到低等级 ack 不改状态、不动保护窗）；`statusAuthority.begin` 不缩短既有保护窗 | `tests/test_engine_events.js`；`tests/test_status_authority.js` | E285 |
 | 确认 watchdog 只读验证，未收敛可见且不自动二次确认；新编辑使旧验证失效 | `tests/test_confirm_coordinator.js`；`tests/test_status_watchdog.js`；workspace-contract | E250/E265 |
 | save/confirm pending 不被读取期间到达的非权威高低 rank 状态覆盖，过期恢复观察 | `tests/test_status_authority.js`；`tests/test_filter_runtime.js`；workspace-contract | E266 |
+| 状态/详情同步真实执行：app 级状态绑定存在；旧文档迟到的 status 响应不写入新文档，旧刷新票据不阻塞新文档刷新 | `tests/test_status_authority.js`；`tests/test_auto_advance_focus.js` | E313 |
+| 切换文档不按相同 row key 继承上一文档的 R1/R2/确认状态 | `tests/test_auto_advance_focus.js`（applySnapshot/documentChanged 断言）；`tests/test_status_authority.js`（跨文档迟到响应） | E313 |
+| 保存已确认段（Ctrl+S）后左栏立即采用服务端 PUT 返回状态并强制状态刷新；写前在途 poll 不能把状态压回确认 | `tests/test_write_flow_guards.js`；`tests/test_status_authority.js` | E313 |
 | A→B→A 必须重新读取；旧选择/请求不得完成行详情或污染缓存，切文档全部失效 | `tests/test_row_switch_orchestrator.js`；`tests/test_segment_detail.js`；`tests/test_filter_runtime.js`；workspace-contract | E267 |
 | 文档切换事务：旧列表在切换提交前不可选，旧选择/虚拟块响应不进入新文档；恢复目标直接落地 | `tests/test_document_switch.js`；`tests/test_segment_memory.js`；`tests/test_virtual_block_generation.js`；`tests/test_engine_generation_guards.js`；workspace-contract | E303 |
 | TM/TB 响应按显式 rowId 分槽；跨行响应不得互相满足，旧 error/finally 不得污染新请求 | `tests/test_hits_manager.js`；`tests/test_filter_runtime.js`；workspace-contract | E268 |
