@@ -669,7 +669,6 @@ const TEST_CODE = `
   const originalPlaceCaret = placeCaretInTarget;
   const originalFocusTargetLine = focusTargetLine;
   const tmCalls = [];
-  ensureSegmentSelected = async (no, line) => { tmCalls.push(["select", no, line]); return true; };
   placeCaretInTarget = (el, offset) => { tmCalls.push(["caret", offset, el.textContent]); };
   focusTargetLine = (line, atStart) => { tmCalls.push(["focus", line, atStart]); };
   try {
@@ -679,8 +678,9 @@ const TEST_CODE = `
       tgtPlain: "Old target no longer current", rowNo: null });
     if (!tmReturnState || tmReturnState.origin.no !== 2)
       fail("same-source TM jump did not preserve the origin row: " + JSON.stringify(tmReturnState));
-    if (!tmCalls.some((call) => call[0] === "select" && call[1] === 1))
-      fail("same-document TM jump did not select the source-matching row");
+    if (state.current !== 0 || Number(segments[state.current].no) !== 1)
+      fail("same-document TM jump did not select the source-matching row through the real jump dialog");
+    ensureSegmentSelected = async (no, line) => { tmCalls.push(["select", no, line]); return true; };
     const tmReturnButton = document.querySelector("#tmReturn");
     if (tmReturnButton.hidden || !tmReturnButton.textContent.includes("← 回到先前段 #2"))
       fail("TM jump must show the single return button with the origin row number");

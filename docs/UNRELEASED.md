@@ -14,6 +14,7 @@
 - E314 确认自动前进后的 TMTB 原位加载、抑制状态收敛重绘与译文光标保持（B 类缺陷修复；grilling Q1–Q4 已确认）
 - E315 快速切段 TM/TB 偶发漏读修复（B 类缺陷修复/优化：同 row 请求代数隔离 + 远端失效自动重开读取）
 - E316 未缓存段命中 loading 收尾、同文档 TM 跳转原文匹配与“回到先前段”单按钮（B 类缺陷修复/交互优化）
+- E317 同文档 TM 跳转落地补丁：jump-dialog 懒加载工厂漏传 `focusTargetLine` / `applySegmentWindow`（B 类缺陷修复）
 
 ## 条目
 
@@ -28,6 +29,7 @@
 | 本 PR | B 类缺陷修复 | E314 确认自动前进后抑制非文本状态 ack 的重绘、TMTB 原位 loading、保护译文光标 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/安装版待 |
 | 本 PR | B 类缺陷修复/优化 | E315 快速切段 TM/TB 偶发漏读：同 row 旧请求失败/成功迟到污染新请求；远端失效后在途加载无重启 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/待 |
 | 本 PR | B 类缺陷修复/交互优化 | E316 命中自愈加载收尾、同文档 TM 跳转原文优先匹配、去对比面板改单“回到先前段”按钮与精确光标恢复 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/待 |
+| 本 PR | B 类缺陷修复 | E317 同文档 TM 跳转仍失败：懒加载 jump-dialog 工厂漏接真实导航依赖；改为真实 ensureSelected 路径回归 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/待 |
 
 ## 详细记录
 
@@ -87,6 +89,13 @@
 - TM 跳转根因：旧逻辑在 hit source 与 target 同时存在时要求两段**同时**等于当前段文本。TM 记忆的 target 可以是从前版本的译文，当前 target 已改时永远匹配失败；Engine 未给 `rowNo` 时直接报“未找到”。修复：匹配 helper 移入 owner `hits-core`，source 归一化（空/零宽/空白）后优先；target 只做同分 tie-break，源文存在时不再用 target-only 误匹配，`rowNo` 也只做同分 tie-break/最后显式兜底；普通 loaded 窗口无果才走全文 corpus 原路径。
 - Return UX：移除 `#tmCompare/#tmCompareRestore/#tmCompareRows` 对比块与旧样式；在段列表上方原槽位放静态 `#tmReturn`（`← 回到先前段 #N`）。不新增/不启用任何临时筛选。按钮在普通选择、编辑、渲染时保留；点击回跳、切文档（page-meta / workspace unavailable 的 `clearTmReturn` 接线）或新一次成功 TM 跳转后更新/隐藏。跳转时记录来源段、行、caretTextOffset、该行 textContent 与左栏 scrollTop；回跳恢复原段/行/列/滚动，行文本变化退原行行首，行不存在退首行行首；锁定行只选中不抢焦点（沿用 ensureSelected）；失败回跳时保留按钮可重试。
 - 守卫：`tests/test_filter_runtime.js` 新增后台接管 loading 失败必须清提示并显示错误、同源 target 已改时仍跳转、返回按钮文案/状态/普通渲染不消失、原偏移与原 scrollTop 恢复、行文本变化回行首、远端失效自愈完成后 hint 隐藏；`tests/test_hits_core.js` 覆盖 source-first 匹配/target tie-break/显式 rowNo tie-break/不误 target-only；`tests/test_e282_hits_pane.py` 更新为“普通后台失败静默、接管 loading 失败必须收敛”；`electron/tests/workspace-contract.js` 更新新按钮/无对比面板/切文档清返回锚点断言。全量 155/155、Electron 12/12、check_arch PASS（app 4435/4500）；未做 dev/安装版实测，待 `docs/SMOKE.md` E316。
+
+### 本 PR：E317 同文档 TM 跳转懒加载依赖漏接（B 类缺陷修复）
+
+- 用户复测 E316 后反馈“跳转依旧不能正常生效”，因此无法测到“回到先前段”。E316 的 source 优先匹配本身通过，但真实点击路径在 `ensureSegmentSelected` 才暴露下一处漏接线：`getJumpDialogController()` 通过懒加载 `factory.create({...})` 创建 jump-dialog，实参漏了 `focusTargetLine` 与 `applySegmentWindow`。
+- 根因：目标段在非虚拟、未加载窗口时 `ensureSelected` 调 `deps.applySegmentWindow(...)` 为 undefined → Promise 抛错、不会选中目标段；目标已加载时 selection 同步发生后，rAF 里 `deps.focusTargetLine` 为 undefined → 抛错。之前的 module-wiring-contract 只扫描 `window.SerapiX.create({...})`，没覆盖 `factory = window.SerapiX; factory.create(...)` 懒加载写法，所以 E316 的守卫和门禁未拦截。runtime 测试当时用 stub 替换了 `ensureSegmentSelected`，也掩盖了真实路径。
+- 修复：`getJumpDialogController` create 实参补上 `focusTargetLine` 和 `applySegmentWindow`；项目行为/UI 不变。`tests/test_filter_runtime.js` 的 TM jump 回归改用真实 `ensureSegmentSelected`/selectSegment 路径，不再 stub（仍 stub 聚焦/光标好记录），断言当前段真的切换到 source 匹配行且出现返回按钮。`tests/test_tm_jump_virtual.js` 增加解析 jumpDialogController 懒加载 deps 块的断言，缺任一依赖即失败（修复前会失败）。
+- 验证：全量 155/155、Electron 12/12、check_arch PASS；app 4435→4437 行（<4500）。未做 dev/安装版实测，待 `docs/SMOKE.md` E317。
 
 ### 待规划（持续有效，未排期）
 

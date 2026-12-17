@@ -8,6 +8,15 @@ context.window = context;
 context.requestAnimationFrame = (fn) => { fn(); return 1; };
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'jump-dialog.js'), 'utf8'), context);
+const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
+const jumpDepsStart = app.indexOf('jumpDialogController = factory.create({');
+const jumpDepsEnd = app.indexOf('\n  });', jumpDepsStart);
+assert.ok(jumpDepsStart >= 0 && jumpDepsEnd > jumpDepsStart, 'jump dialog dependency block was not found');
+const jumpDeps = app.slice(jumpDepsStart, jumpDepsEnd);
+for (const dep of ['focusTargetLine', 'applySegmentWindow']) {
+  assert.ok(new RegExp(`\\b${dep}\\s*[:,]`).test(jumpDeps),
+    `jump dialog dependency ${dep} must be wired (lazy factory create is not covered by module-wiring-contract)`);
+}
 const segments = [{ no: 1 }, { no: 2, _virtual: true }];
 const state = { current: 0 };
 const events = [];

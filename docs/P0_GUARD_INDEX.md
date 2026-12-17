@@ -203,3 +203,9 @@
 - TM 跳转：旧逻辑要求 source+target 同时相等，旧 target 与当前 target 不同就报“未找到”；改为 source 归一化优先、target 同分 tie-break、显式 rowNo 同分 tie-break/最后兜底，不误用 target-only。纯 helper 归 `hits-core`。
 - 返回 UX（grilling Q1–Q4）：删除 `TM 跳转对比` 与“恢复原左栏”，左栏段列表上方静态 `← 回到先前段 #N`，无临时筛选；普通选择/编辑不隐藏，点击/切文档/新成功跳转才更新或隐藏；回跳优先恢复原段原行原 offset 与原滚动，行文本变化回原行行首，行不存在回首行；锁定不抢焦点。
 - 守卫：`tests/test_filter_runtime.js`、`tests/test_hits_core.js`、`tests/test_e282_hits_pane.py`、`electron/tests/workspace-contract.js`；离线全量 155/155、Electron 12/12、check_arch PASS。按 `docs/SMOKE.md` E316 做 dev 复测。
+
+## E317 同文档 TM 跳转懒加载依赖漏接（2026-12-17，离线守卫通过，待 dev 复测）
+
+- 用户复测 E316 后仍不能跳转，因而测不到“回到先前段”。真实 `ensureSegmentSelected` 暴露 `getJumpDialogController()` 的 lazy `factory.create({...})` 漏传 `focusTargetLine`（选中后 rAF 抛错）与 `applySegmentWindow`（未加载非虚拟窗口的 Promise 抛错不跳转）。
+- 修复：jump-dialog deps 补上两者；runtime TM jump 改走真实 ensureSelected/selectSegment（不再 stub），并断言当前段切换/返回按钮；`tests/test_tm_jump_virtual.js` 增加 lazy deps 块静态守卫。未改 E316 的按钮/光标/无筛选设计。
+- 守卫：`tests/test_filter_runtime.js`、`tests/test_tm_jump_virtual.js`；离线全量 155/155、Electron 12/12、check_arch PASS。按 `docs/SMOKE.md` E317 做 dev 复测。
