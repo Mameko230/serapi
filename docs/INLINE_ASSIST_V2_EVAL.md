@@ -1,6 +1,6 @@
-# Inline assist v2 评测集与 v1 基线（2026-12-18）
+# Inline assist v2 评测集、v1 基线与 v2 第一片结果（2026-12-18）
 
-> 范围：仅评测集、运行器与 v1 基线，不代表 v2 已实现。  
+> 范围：评测集、运行器、v1 基线及 v2 第一片离线结果；v2 安装版待复测。
 > 计划与门禁：[INLINE_ASSIST_V2_PLAN.md](INLINE_ASSIST_V2_PLAN.md)；架构：[ADR-0017](adr/0017-inline-assist-v2-contextual-suggestions.md)。
 
 ## 数据
@@ -16,6 +16,7 @@
 
 ```powershell
 node scripts/eval_inline_assist_v2.mjs --mode v1
+node scripts/eval_inline_assist_v2.mjs --mode v2
 ```
 
 运行器在 Node `vm` 中加载 `electron/workspace/inline-assist-core.js`，用 v1 真实的
@@ -64,5 +65,29 @@ precision          0.7273
 ## 守卫
 
 - `tests/test_inline_assist_v2_eval.js`：固定 60/30/30/30/30 结构、`synthetic:true`、字段完整性和 v1 基线分数；纳入 `tests/run_all.py --full`。
-- `scripts/eval_inline_assist_v2.mjs`：当前仅 `--mode v1`；v2 实现 PR 再加 `--mode v2` 并验证同一评测集。
+- `scripts/eval_inline_assist_v2.mjs`：`--mode v1` 保持基线；`--mode v2` 走 v2 core 的上下文/前缀/TM 候选。
 - 基线数据/运行器不改变产品行为，不改 inline assist 现有测试和 v1 安装版验证状态。
+
+## v2 第一片结果（E325，离线）
+
+同一 60 条评测集、同一 oracle，`--mode v2`：
+
+```text
+correct            60 / 60
+positiveHits       30 / 30   coverage 1.0000
+positiveMisses     0
+negativePasses     30 / 30
+falsePositives     0
+precision          1.0000
+```
+
+正例的 14 条新增覆盖全部回收（前缀续写 6、TM 精确 4、上下文复用 4）；v1 的 6 条上下文误报归零。
+这只是合成集结果，不外推为所有真实文本都零误报；安装版仍需按 `docs/SMOKE.md` E325 复测。
+
+### 性能切片
+
+在当前 Node 24.22.3 运行时的合成 800 行、每行 1 个单句旧译文的纯函数基准上：
+
+- 每次进入段/重建上下文索引 `buildSentenceIndex` p50 4.27ms、p95 4.53ms、max 7.37ms（一次）；
+- 使用该已建索引后的每次输入候选 `pickSentenceCandidate` p50 0.0006ms、p95 0.0008ms（输入时不重扫旧行）；
+- 真实 UI 另须做 source/target 投影与 DOM 事件；controller 只在新进入/编辑器重绘/命中失效时重建，输入中命中缓存，实际输入延迟以 dev/安装版目测为准。

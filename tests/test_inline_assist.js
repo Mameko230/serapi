@@ -11,6 +11,7 @@ const context = {
 context.window = context;
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'inline-assist-core.js'), 'utf8'), context);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'inline-assist-v2-core.js'), 'utf8'), context);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'inline-assist.js'), 'utf8'), context);
 
 function element(tag) {
@@ -135,6 +136,7 @@ const inserted = [];
 const insertedTokens = [];
 const toasts = [];
 let remembered = 0;
+let priorRunCalls = 0;
 function mapTestTokens(_row, tokens) {
   if (mapReturnsEmpty) return { tokens: [], dropped: (tokens || []).filter((token) => token.t === 'tag').length };
   const out = [];
@@ -157,6 +159,7 @@ const api = win.SerapiInlineAssist.create({
   getHits: () => hits,
   getHitsEpoch: () => epoch,
   getRuns: (row, side) => {
+    if (row !== seg) priorRunCalls += 1;
     if (row && row._testRuns) return row._testRuns[side] || [];
     return [[{ t: 'text', v: String(side === 'src' ? (row && row.src) || '' : (row && row.tgt) || '') }]];
   },
@@ -181,7 +184,7 @@ function key(keyName, extra) {
 }
 function ghost() { return body.childNodes.find((child) => child.id === "inlineAssistGhost") || null; }
 function reset() {
-  api.hide();
+  api.invalidate();
   inserted.length = 0;
   insertedTokens.length = 0;
   toasts.length = 0;
@@ -190,6 +193,7 @@ function reset() {
   mapReturnsEmpty = false;
   document.activeElement = editor;
   remembered = 0;
+  priorRunCalls = 0;
   composing = false;
   epoch = 3;
   seg = { key: 'row-1', src: '请确认质量检测结果', locked: false };
@@ -361,8 +365,8 @@ function show() {
 
   reset();
   hits = [];
-  typed.nodeValue = '当前译文';
-  setCaret(typed, 4, true);
+  typed.nodeValue = '前句译文。';
+  setCaret(typed, typed.nodeValue.length, true);
   seg = currentSentenceSeg('sentence-current', 5, '开头。重复句子。结尾。');
   priorRows = [
     sentenceRow(2, '开场。重复句子。收尾。', '旧译甲。旧译乙。结束。'),
@@ -390,8 +394,8 @@ function show() {
 
   reset();
   hits = [];
-  typed.nodeValue = '当前译文';
-  setCaret(typed, 4, true);
+  typed.nodeValue = '';
+  setCaret(typed, 0, true);
   const keepTag = { t: 'tag', name: 'keep', display: 'K' };
   const missingTag = { t: 'tag', name: 'missing', display: 'M' };
   seg = currentSentenceSeg('sentence-tag-current', 4, '原句。');
@@ -416,8 +420,8 @@ function show() {
 
   reset();
   hits = [];
-  typed.nodeValue = '当前译文';
-  setCaret(typed, 4, true);
+  typed.nodeValue = '';
+  setCaret(typed, 0, true);
   seg = currentSentenceSeg('sentence-empty-current', 4, '原句。');
   priorRows = [sentenceRow(1, '原句。', '译文。')];
   mapReturnsEmpty = true;
@@ -427,8 +431,8 @@ function show() {
 
   reset();
   hits = [];
-  typed.nodeValue = '入口测试';
-  setCaret(typed, 4, true);
+  typed.nodeValue = '';
+  setCaret(typed, 0, true);
   document.activeElement = editor;
   seg = currentSentenceSeg('entry-a', 4, '入口原句。');
   priorRows = [sentenceRow(1, '入口原句。', '入口译文。')];
@@ -454,6 +458,113 @@ function show() {
   fire('focusin', { target: editor });
   await tick();
   assert.strictEqual(api.isVisible(), true, 'leaving and re-entering the target can evaluate again');
+
+  // v2: term provider keeps priority, now with source/reason metadata.
+  reset();
+  hits = [{ type: 'TB', src: '质量检测', tgt: '质量检测', tbName: '合成术语库' }];
+  const enrichedTerm = show();
+  assert.strictEqual(enrichedTerm.kind, 'term-prefix');
+  assert.strictEqual(enrichedTerm.sourceLabel, '合成术语库');
+  assert.strictEqual(enrichedTerm.reasonLabel, '前缀匹配');
+  assert.ok(ghost().childNodes[1].textContent.includes('合成术语库'));
+
+  // v2: full target sentence prefix may be continued on input. The whole
+  // current target sentence (not just the last word) is the prefix.
+  reset();
+  hits = [];
+  typed.nodeValue = '打开';
+  setCaret(typed, 2, true);
+  seg = currentSentenceSeg('v2-prefix', 5, '設定画面を開きます。');
+  priorRows = [sentenceRow(3, '設定画面を開きます。', '打开设置界面。')];
+  const continuation = show();
+  assert.ok(continuation, 'typed sentence prefix must produce a sentence continuation');
+  assert.strictEqual(continuation.kind, 'sentence-continuation');
+  assert.strictEqual(continuation.targetText, '打开设置界面。');
+  assert.strictEqual(continuation.suffix, '设置界面。');
+  assert.ok(ghost().childNodes[1].textContent.includes('句级续写'));
+  assert.ok(ghost().childNodes[1].textContent.includes('同文档 #3'));
+  assert.ok(ghost().childNodes[1].textContent.includes('前缀匹配'));
+  e = key('Tab');
+  fire('keydown', e);
+  assert.strictEqual(e.prevented, true);
+  assert.deepStrictEqual(inserted, ['设置界面。']);
+  assert.strictEqual(insertedTokens.length, 0, 'plain-text continuation uses the normal text insert path');
+  assert.strictEqual(api.isVisible(), false);
+
+  // Typing re-evaluates the whole-sentence prefix; an unmatched prefix must
+  // not fall back to a proactive full-sentence suggestion.
+  reset();
+  hits = [];
+  typed.nodeValue = '打开';
+  setCaret(typed, 2, true);
+  seg = currentSentenceSeg('v2-reeval', 5, '設定画面を開きます。');
+  priorRows = [sentenceRow(3, '設定画面を開きます。', '打开设置界面。')];
+  assert.ok(show());
+  const projectedRowsAtFirstInput = priorRunCalls;
+  typed.nodeValue = '打开设置';
+  setCaret(typed, 4, true);
+  const shorter = show();
+  assert.ok(shorter && shorter.kind === 'sentence-continuation');
+  assert.strictEqual(shorter.suffix, '界面。');
+  typed.nodeValue = '关闭';
+  setCaret(typed, 2, true);
+  assert.strictEqual(show(), null, 'unmatched typed text must not fall back to whole-sentence reuse');
+  assert.strictEqual(api.isVisible(), false);
+  typed.nodeValue = '打开';
+  setCaret(typed, 2, true);
+  assert.ok(show(), 'backspacing back to a matching prefix can show the continuation again');
+  assert.strictEqual(priorRunCalls, projectedRowsAtFirstInput,
+    'typing re-evaluates from the cached per-entry sentence index without re-projecting old rows');
+
+  // v2: empty target with several source sentences is ambiguous; no guess.
+  reset();
+  hits = [];
+  typed.nodeValue = '';
+  setCaret(typed, 0, true);
+  seg = currentSentenceSeg('v2-ambiguous', 10, '設定画面を開きます。変更を保存します。');
+  priorRows = [
+    sentenceRow(8, '設定画面を開きます。', '打开设置界面。'),
+    sentenceRow(5, '変更を保存します。', '保存更改。'),
+  ];
+  assert.strictEqual(api.evaluateSentence(), null);
+  assert.strictEqual(api.isVisible(), false);
+  typed.nodeValue = '打开设置界面。';
+  setCaret(typed, typed.nodeValue.length, true);
+  assert.ok(api.evaluateSentence(), 'a completed prior sentence identifies the next source sentence');
+  assert.strictEqual(api.getCandidate().rowNo, 5);
+
+  // v2: an already returned TM hit with an exactly equal source can be a
+  // sentence candidate; the TM name and match rate are provenance only.
+  reset();
+  hits = [{ type: 'TM', src: '設定画面を開きます。', tgt: '打开设置界面。', res: '合成TM-A', rate: '99%' }];
+  typed.nodeValue = '';
+  setCaret(typed, 0, true);
+  seg = currentSentenceSeg('v2-tm', 7, '設定画面を開きます。');
+  priorRows = [];
+  const tmCandidate = api.evaluateSentence();
+  assert.ok(tmCandidate);
+  assert.strictEqual(tmCandidate.kind, 'tm-reuse');
+  assert.strictEqual(tmCandidate.targetText, '打开设置界面。');
+  assert.strictEqual(tmCandidate.sourceLabel, '合成TM-A');
+  assert.ok(tmCandidate.reasonLabel.includes('完全一致') && tmCandidate.reasonLabel.includes('99%'));
+  assert.ok(ghost().childNodes[1].textContent.includes('TM 精确命中'));
+  e = key('Tab');
+  fire('keydown', e);
+  assert.strictEqual(e.prevented, true);
+  assert.strictEqual(JSON.stringify(insertedTokens[0]), JSON.stringify([{ t: 'text', v: '打开设置界面。' }]));
+  assert.strictEqual(api.isVisible(), false);
+
+  // v2: a candidate carrying Tag tokens stays out of prefix continuation.
+  reset();
+  hits = [];
+  typed.nodeValue = '打开';
+  setCaret(typed, 2, true);
+  seg = currentSentenceSeg('v2-tag-prefix', 6, '設定画面を開きます。');
+  priorRows = [sentenceRow(3, '設定画面を開きます。', '打开设置界面。', [[
+    { t: 'text', v: '打开' }, { t: 'tag', name: 'keep', display: 'K' }, { t: 'text', v: '设置界面。' },
+  ]])];
+  assert.strictEqual(show(), null, 'Tag-bearing candidates must not use plain-text prefix continuation');
+  assert.strictEqual(api.isVisible(), false);
 
   console.log('INLINE_ASSIST_TEST: PASS');
 })().catch((error) => {

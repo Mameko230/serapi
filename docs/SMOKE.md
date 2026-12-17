@@ -1115,3 +1115,13 @@ dev smoke（2500 段，current=798）：reload 恢复后正常 hits=5、loading=
 守卫：`tests/test_term_overlap_index.js`（重叠/间隙/端点、兄弟前缀变长但 range 同 node/offset 的索引同步、回退不得被调用）、`tests/test_api_fixtures.py`（`synthetic`、单段、5000 字、无换行）、`scripts/bench_long_segment.mjs`；全量 156/156、Electron 12/12、check_arch PASS。
 
 安装版复测：打开或构造含 5000 字同段长文，且当前段 TB terms 在 src/tgt 多次出现（可人工粘贴合成数据；不要用真实正文），连续输入/替换一段，标点与术语虚线不应再造成明显卡顿；滚动、方向键、全选复制仍正常。若变慢，记录段号、src/tgt 字符数、TB 数量、是否可重复及本机配置；不要记录正文。此轮只做隔离 dev 基准，不冒称安装版通过。
+
+## E325 inline assist v2 第一片：句级上下文/续写、TM 精确命中与来源说明（2026-12-18，隔离 fixture dev smoke 通过，待安装版）
+
+范围：A+D 第一片，仍未启用 B/C（模糊/更灵活对齐）。上下文：仅当前光标所在目标句对应源句；句界沿用最小句切分（。！？.!?、硬换行）；句序不能唯一确定时（多句空目标等）不猜。前缀：从当前目标句句首到光标的完整字面文本，必须是候选 target 前缀；Tab 只补缺失后缀；非空不匹配不回退整句；退格回到可匹配前缀可重算；只有纯文本候选参与前缀续写。来源：同文档旧段 `#号 · 完全一致`、TM 精确 `TM名 · 完全一致 · 命中率`、术语 TB 来源。排序：术语 v1 > 句级续写 > 同文档旧段完全复用 > TM 精确命中。仍是一条只读 ghost，Tab/Esc 不变。
+
+守卫：`tests/test_inline_assist_v2_eval.js` 的 `--mode v2` 对 60 条合成集（日→中/中→日各30）结果 60/60、正例覆盖 30/30、误报0；`tests/test_inline_assist_core.js` 加 `textBeforeCaret`/sentencePrefixState/上下文/TM/前缀纯断言；`tests/test_inline_assist.js` 加 real controller 场景：完整句前缀续写、未匹配不回退、退格重算、空目标多句歧义不猜、完成后上下文选中、TM 精确命中接受、带 Tag 候选不参与前缀续写、来源/原因文案、每进入一次索引缓存（打字不重扫旧行）。全量 157/157、Electron 12/12、check_arch PASS。
+
+dev smoke（隔离 fixture Electron 9225，纯合成 2 段）：当前段 target 为空且源句与旧段完全一致，focus 后 ghost=`打开设置界面。`，meta=`句级复用 · 同文档 #1 · 完全一致 · Tab 接受 · Esc 关闭`；输入 `打开` 后 ghost 只显示 `设置界面。`，meta=`句级续写 · 同文档 #1 · 前缀匹配 · Tab 接受 · Esc 关闭`，ghost 在 BODY（编辑根外）；真实 Tab 后文本=`打开设置界面。`、dirty=true、ghost 隐藏，未重复前缀。此为隔离 fixture dev，不是安装版回执。
+
+安装版复测：用合成/脱敏的两条以上已保存旧段与一段当前空译文，按顺序检查：(1) 空目标/多句歧义不主动弹；(2) 当前句有唯一候选时显示 `句级复用` 和 `同文档 #N · 完全一致`，Tab 后整句 token/文本走普通编辑；(3) 打候选译文的完整前缀（从当前句首）→ `句级续写` 只补后缀，不重复已有输入；(4) 改到不匹配的输入→ghost 立即收起、无整句回退；退格回前缀→可再显示；(5) 带 Tag 候选前缀续写不出现；整句复用仍按 `将跳过 N 个 Tag`；(6) 当前段已有 TM hit 且源句完全相等→ `TM 精确命中 · TM名 · 完全一致 · 命中率`，Tab 后走同句级 token/映射；非精确 TM 不出建议；(7) 输入/接受期间 IME、Esc、移动光标、失焦、切段、旧 hits 失效仍立即收起，无新网络/正文日志。

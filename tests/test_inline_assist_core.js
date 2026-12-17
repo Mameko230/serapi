@@ -8,6 +8,8 @@ const context = { window: {}, console, JSON, Array, String, Object, Number, Math
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'inline-assist-core.js'), 'utf8'), context);
 const core = context.window.SerapiInlineAssistCore;
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'inline-assist-v2-core.js'), 'utf8'), context);
+const v2 = context.window.SerapiInlineAssistV2;
 
 function text(value) {
   return { nodeType: 3, nodeValue: value };
@@ -39,6 +41,8 @@ assert.strictEqual(core.fragmentBeforeCaret({ startContainer: afterTag, startOff
 assert.strictEqual(core.fragmentBeforeCaret({ startContainer: line, startOffset: 3 }, line), '检测');
 assert.strictEqual(core.fragmentBeforeCaret({ startContainer: line, startOffset: 1 }, line), '质量');
 assert.strictEqual(core.fragmentBeforeCaret({ startContainer: text('elsewhere'), startOffset: 0 }, line), '');
+assert.strictEqual(v2.textBeforeCaret({ startContainer: afterTag, startOffset: 2 }, line), '质量\uFFFC检测');
+assert.strictEqual(v2.textBeforeCaret({ startContainer: line, startOffset: 1 }, line), '质量');
 
 const br = element('br', []);
 const brLine = element('div', [text('前'), br, text('后')]);
@@ -208,4 +212,33 @@ const runLines = [
 ];
 assert.strictEqual(JSON.stringify(core.lineRunsToTokens(runLines).map((token) => token.t)), JSON.stringify(['text', 'tag', 'newline', 'text']));
 assert.strictEqual(JSON.stringify(core.sentenceUnitsFromTokens(core.lineRunsToTokens(runLines)).map((unit) => unit.text)), JSON.stringify(['One.', 'Two.']));
+
+// v2 pure context: a completed prior sentence identifies the next source
+// sentence; an empty multi-sentence target stays ambiguous.
+assert.strictEqual(JSON.stringify(v2.sentencePrefixState('第一句译文。').completed), '1');
+assert.strictEqual(v2.sentencePrefixState('第一句译文。').prefix, '');
+assert.strictEqual(v2.sentencePrefixState('第一句译文。打开').prefix, '打开');
+assert.strictEqual(v2.sentencePrefixState('第一句译文。打开\n').prefix, '');
+assert.strictEqual(v2.sentencePrefixState('Wait?! Next').completed, 1);
+assert.strictEqual(v2.sentencePrefixState('Wait?! Next').prefix, ' Next');
+const v2Rows = [
+  { no: 8, src: '設定画面を開きます。', tgt: '打开设置界面。' },
+  { no: 5, src: '変更を保存します。', tgt: '保存更改。' },
+];
+const ctxInput = { currentNo: 10, sourceUnits: ['設定画面を開きます。', '変更を保存します。'], rows: v2Rows, hits: [], targetBefore: '打开设置界面。' };
+assert.strictEqual(v2.pickSentenceCandidate(ctxInput).rowNo, 5);
+assert.strictEqual(v2.pickSentenceCandidate(ctxInput).targetText, '保存更改。');
+assert.strictEqual(v2.pickSentenceCandidate({ ...ctxInput, targetBefore: '' }), null,
+  'empty target with multiple source sentences must not guess a sentence');
+const prefixInput = { currentNo: 6, sourceUnits: ['設定画面を開きます。'], rows: [
+  { no: 3, src: '設定画面を開きます。', tgt: '打开设置界面。' },
+], hits: [], targetBefore: '打开' };
+const continuation = v2.pickSentenceCandidate(prefixInput);
+assert.strictEqual(continuation.kind, 'sentence-continuation');
+assert.strictEqual(continuation.suffix, '设置界面。');
+const tmInput = { currentNo: 6, sourceUnits: ['設定画面を開きます。'], rows: [], targetBefore: '',
+  hits: [{ type: 'TM', src: '設定画面を開きます。', tgt: '打开设置界面。', res: '合成TM' }] };
+assert.strictEqual(v2.pickSentenceCandidate(tmInput).kind, 'tm-reuse');
+assert.strictEqual(v2.pickSentenceCandidate(tmInput).targetText, '打开设置界面。');
+assert.strictEqual(v2.pickSentenceCandidate({ ...tmInput, hits: [{ type: 'TM', src: '設定画面を開く。', tgt: '错误候选。' }] }), null);
 console.log('INLINE_ASSIST_CORE_TEST: PASS');
