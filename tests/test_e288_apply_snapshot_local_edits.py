@@ -26,7 +26,7 @@ assert "const localEditStates = window.SerapiLocalEditState.capture(getSegments(
 assert "window.SerapiLocalEditState.restore(getSegments(), localEditStates);" in sync, \
     "applySnapshot 后未恢复本地编辑态"
 _cap = sync.index("const localEditStates = window.SerapiLocalEditState.capture(getSegments(), saveDraft, textProjection);")
-_apply = sync.index("applySnapshot(normalized.result);", _cap)
+_apply = sync.index("applySnapshot(normalized.result, { documentChanged: docChanged });", _cap)
 _restore = sync.index("window.SerapiLocalEditState.restore(getSegments(), localEditStates);", _apply)
 assert _cap < _apply < _restore, "捕获/替换/恢复顺序错误"
 

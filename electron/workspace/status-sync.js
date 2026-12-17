@@ -6,6 +6,8 @@
     const window = deps.window;
     const ctx = deps.ctx;
     const statusAuthority = deps.statusAuthority;
+    function currentGeneration() { return Number(ctx.documentGeneration) || 0; }
+    let statusRefreshTicket = null;
 const STATUS_CLASS = { confirmed: "confirmed", edited: "edited", reviewer1: "r1", reviewer2: "r2", rejected: "rejected", untranslated: "untranslated", draft: "edited" };
 function patchStatusRow(seg) {
   if (ctx.filterIsActive) { deps.renderSegmentList(); return; }
@@ -34,8 +36,10 @@ function applyVerifiedStatus(seg, status, source = "readback") {
 // value is wrong and must be corrected (e.g. a confirm that never reached the
 // server). If they disagree, keep the higher local status.
 async function verifyStatusWithTwoSources(key, expectedStatus) {
-  if (ctx.statusVerifyInFlight.has(key)) return;
-  ctx.statusVerifyInFlight.add(key);
+  const generation = currentGeneration();
+  const flightKey = generation + "|" + String(key);
+  if (ctx.statusVerifyInFlight.has(flightKey)) return;
+  ctx.statusVerifyInFlight.add(flightKey);
   try {
     const seg = ctx.segments.find((item) => String(item.key) === String(key));
     if (!seg || seg.status !== expectedStatus) return;
@@ -60,6 +64,7 @@ async function verifyStatusWithTwoSources(key, expectedStatus) {
       return { metaStatus, listStatus };
     };
     let { metaStatus, listStatus } = await readSources();
+    if (generation !== currentGeneration()) return;
     current = ctx.segments.find((item) => String(item.key) === String(key));
     if (!current || current.status !== expectedStatus) return;
     const lower = (status) => !!status && deps.statusRank(status) < deps.statusRank(current.status);
@@ -77,7 +82,9 @@ async function verifyStatusWithTwoSources(key, expectedStatus) {
     if (!accepted() && (lower(metaStatus) || lower(listStatus) || !metaStatus || !listStatus)) {
       await host.invokeEngineApi("refreshRowCacheByRow", [current.no]).catch(() => {});
       await new Promise((resolve) => setTimeout(resolve, 320));
+      if (generation !== currentGeneration()) return;
       const reread = await readSources();
+      if (generation !== currentGeneration()) return;
       metaStatus = reread.metaStatus;
       listStatus = reread.listStatus;
       current = ctx.segments.find((item) => String(item.key) === String(key));
@@ -97,7 +104,7 @@ async function verifyStatusWithTwoSources(key, expectedStatus) {
     }
   } catch (_) {
   } finally {
-    ctx.statusVerifyInFlight.delete(key);
+    ctx.statusVerifyInFlight.delete(flightKey);
   }
 }
 
@@ -106,8 +113,10 @@ function scheduleStatusVerification(seg) {
   const key = String(seg.key);
   if (ctx.statusVerifyTimers.has(key)) return;
   const expectedStatus = seg.status;
+  const generation = currentGeneration();
   const timer = setTimeout(() => {
     ctx.statusVerifyTimers.delete(key);
+    if (generation !== currentGeneration()) return;
     verifyStatusWithTwoSources(key, expectedStatus).catch(() => {});
   }, 2400);
   ctx.statusVerifyTimers.set(key, timer);
@@ -116,6 +125,8 @@ function scheduleStatusVerification(seg) {
 const pendingStatusEventIds = new Set();
 let statusEventTimer = null;
 let statusEventInFlight = false;
+let statusEventFlightGeneration = null;
+let pendingStatusEventGeneration = null;
 
 function applyEventStatus(seg, status, source = "status-event") {
   if (!seg || !status || seg.status === status) return false;
@@ -129,6 +140,11 @@ function applyEventStatus(seg, status, source = "status-event") {
 // Engine 的状态单元格变化会带 rowIds；只刷新这几行，不重新拉全文档。
 // 这是“实时同步”的主路径；metaOnly 批量刷新只做兜底。
 function scheduleStatusForRowIds(rowIds) {
+  const generation = currentGeneration();
+  if (pendingStatusEventGeneration !== generation) {
+    pendingStatusEventIds.clear();
+    pendingStatusEventGeneration = generation;
+  }
   const list = Array.isArray(rowIds) ? rowIds : [];
   for (const id of list) {
     if (id !== null && id !== undefined && String(id) !== "") pendingStatusEventIds.add(String(id));
@@ -138,23 +154,27 @@ function scheduleStatusForRowIds(rowIds) {
   statusEventTimer = setTimeout(() => {
     const ids = Array.from(pendingStatusEventIds);
     pendingStatusEventIds.clear();
-    refreshStatusesForRowIds(ids).catch(() => {});
+    refreshStatusesForRowIds(ids, generation).catch(() => {});
   }, 120);
 }
 
-async function refreshStatusesForRowIds(rowIds) {
+async function refreshStatusesForRowIds(rowIds, expectedGeneration) {
+  const generation = expectedGeneration === undefined ? currentGeneration() : (Number(expectedGeneration) || 0);
+  if (generation !== currentGeneration()) return false;
   const host = window.serapiHost;
   if (!host || !host.invokeEngineApi || !ctx.segments.length) return false;
-  if (statusEventInFlight) return false;
+  if (statusEventInFlight && statusEventFlightGeneration === generation) return false;
   const wanted = new Set((rowIds || []).map((id) => String(id)));
   const targets = ctx.segments.filter((seg) => wanted.has(String(deps.segmentRowId(seg))));
   if (!targets.length) return false;
   statusEventInFlight = true;
+  statusEventFlightGeneration = generation;
   try {
     const [metaReply, listReply] = await Promise.all([
       host.invokeEngineApi("rowStatuses", Array.from(wanted)),
       host.invokeEngineApi("listRows", []),
     ]);
+    if (generation !== currentGeneration()) return false;
     const value = metaReply && metaReply.ok ? metaReply.value : null;
     const fresh = new Map();
     if (value && value.ok && Array.isArray(value.rows)) {
@@ -187,7 +207,9 @@ async function refreshStatusesForRowIds(rowIds) {
         await host.invokeEngineApi("refreshRowCacheByRow", [seg.no]).catch(() => {});
       }
       await new Promise((resolve) => setTimeout(resolve, 280));
+      if (generation !== currentGeneration()) return false;
       const after = await host.invokeEngineApi("listRows", []);
+      if (generation !== currentGeneration()) return false;
       const rows = after && after.ok && after.value && after.value.rows;
       if (Array.isArray(rows)) {
         const resolved = new Map(rows.map((row) => [Number(row.rowNo), row.status]));
@@ -208,24 +230,38 @@ async function refreshStatusesForRowIds(rowIds) {
   } catch (_) {
     return false;
   } finally {
-    statusEventInFlight = false;
+    if (statusEventFlightGeneration === generation) {
+      statusEventInFlight = false;
+      statusEventFlightGeneration = null;
+    }
   }
 }
 
-async function refreshVisibleStatuses() {
+async function refreshVisibleStatuses(force) {
   const host = window.serapiHost;
   if (!host || !host.invokeEngineApi || !host.sidecar) return false;
   if (ctx.workspaceSource !== "engine-listRows" || !ctx.segments.length) return false;
-  if (ctx.statusSyncInFlight || ctx.segLoadMoreInFlight || ctx.jumpBusy) return false;
-  if (!(await deps.canUseFreshStatuses(host))) return deps.legacySyncRowStatuses(host);
-  const ids = ctx.segments.map(deps.segmentRowId).filter((id) => id !== null);
-  if (!ids.length) return false;
+  if (ctx.segLoadMoreInFlight || ctx.jumpBusy) return false;
+  const generation = currentGeneration();
+  if (statusRefreshTicket && statusRefreshTicket.generation === generation && !force) return false;
   const __perfT0 = deps.PERF_ON ? performance.now() : 0;
-  ctx.statusSyncInFlight = true;
   const seq = ++ctx.statusRefreshSeq;
+  const ticket = { generation, seq };
+  statusRefreshTicket = ticket;
+  ctx.statusSyncInFlight = true;
+  let ids = [];
+  const ticketIsCurrent = () => statusRefreshTicket === ticket
+    && ticket.seq === ctx.statusRefreshSeq && generation === currentGeneration();
   try {
+    if (!(await deps.canUseFreshStatuses(host))) {
+      if (!ticketIsCurrent()) return false;
+      return deps.legacySyncRowStatuses(host);
+    }
+    if (!ticketIsCurrent()) return false;
+    ids = ctx.segments.map(deps.segmentRowId).filter((id) => id !== null);
+    if (!ids.length) return false;
     const reply = await host.invokeEngineApi("rowStatuses", [ids]);
-    if (seq !== ctx.statusRefreshSeq) return false;
+    if (!ticketIsCurrent()) return false;
     const value = reply && reply.ok ? reply.value : null;
     if (!value || !value.ok || !Array.isArray(value.rows)) return false;
     const fresh = new Map();
@@ -273,7 +309,10 @@ async function refreshVisibleStatuses() {
   } catch (_) {
     return false;
   } finally {
-    ctx.statusSyncInFlight = false;
+    if (statusRefreshTicket === ticket) {
+      statusRefreshTicket = null;
+      ctx.statusSyncInFlight = false;
+    }
     if (deps.PERF_ON) deps.perfAdd("rowStatuses", performance.now() - __perfT0, { rows: ids.length });
   }
 }

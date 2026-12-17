@@ -34,6 +34,8 @@ function makeHarness(options) {
   const decisions = [];
   const downgrade = new Set();
   const detailCache = new Map();
+  const refreshCalls = [];
+  const patchedStatuses = [];
   const host = {
     invokeEngineApi: async (name, args) => {
       if (name === 'editorState') return { ok: true, value: { tracking: false, readOnly: false } };
@@ -68,12 +70,18 @@ function makeHarness(options) {
     clearDraft: (target) => clearedDrafts.push(target.key),
     autosaveNote: () => null,
     buildTargetTokensFromDom: () => [{ t: 'text', v: 'new' }],
-    tokensToRuns: (tokens) => tokens, patchSegmentListRow: () => {},
+    tokensToRuns: (tokens) => tokens,
+    patchSegmentListRow: (target) => { patchedStatuses.push([target.no, target.status]); },
+    normalizeStatus: (status) => {
+      const low = String(status || '').toLowerCase();
+      return low === 'reviewer2' ? 'reviewer2' : low === 'confirmed' ? 'confirmed' : low === 'edited' ? 'edited' : low;
+    },
     refreshHitsAfterAction: () => {}, refreshNativeProgress: async () => {},
     noteFilterStatusChange: () => {}, patchFilterCorpusRow: () => {},
-    nextVisibleSegmentFrom: () => null, refreshVisibleStatuses: async () => {},
+    nextVisibleSegmentFrom: () => null,
+    refreshVisibleStatuses: async (force) => { refreshCalls.push(!!force); },
     scheduleStatusSync: () => {}, armConfirmWatchdog: () => {},
-    traceStatusSources: () => {}, canUseFreshStatuses: async () => false,
+    traceStatusSources: () => {}, canUseFreshStatuses: async () => !!opts.freshStatuses,
     statusAuthority: { begin: () => 'status-op', clear: () => {} },
     tagWritePlan: { write: (tokens) => tokens },
     getEngineRefreshQuietUntil: () => 0, setEngineRefreshQuietUntil: () => {},
@@ -82,7 +90,7 @@ function makeHarness(options) {
     getStatusDowngradeAllowed: () => downgrade,
     getSegments: () => segments, cleanTargetLines: () => ['new'],
   });
-  return { api, seg, status, toasts, clearedDrafts, writes, confirms, decisions, downgrade };
+  return { api, seg, status, toasts, clearedDrafts, writes, confirms, decisions, downgrade, refreshCalls, patchedStatuses };
 }
 
 async function serverWriteFailureKeepsLocalEdit() {
@@ -141,11 +149,26 @@ async function successfulSaveClearsDirtyOnlyAfterServerOk() {
   assert.strictEqual(h.status.textContent.includes('已保存'), true);
 }
 
+async function savingConfirmedRowProjectsServerStatusAndForcesRefresh() {
+  const h = makeHarness({
+    freshStatuses: true,
+    segment: { status: 'confirmed' },
+    writeReply: { ok: true, value: { ok: true, targetSymbols: [], status: 'Edited' } },
+  });
+  await h.api.saveCurrentSegment(false);
+  assert.strictEqual(h.seg.status, 'edited', 'the server PUT status is projected immediately onto the left list');
+  assert.ok(h.patchedStatuses.some(([no, status]) => no === 7 && status === 'edited'),
+    'the row patch uses the post-save status instead of leaving 确认');
+  assert.strictEqual(h.refreshCalls.includes(true), true,
+    'the save path requests a forced readback so a pre-save status poll cannot pin 确认');
+}
+
 (async () => {
   await serverWriteFailureKeepsLocalEdit();
   await writePolicyBlockDoesNotCallWrite();
   await failedConfirmDoesNotClaimConfirmed();
   await successfulSaveClearsDirtyOnlyAfterServerOk();
+  await savingConfirmedRowProjectsServerStatusAndForcesRefresh();
   console.log('WRITE_FLOW_GUARDS_TEST: PASS');
 })().catch((error) => {
   console.error(error.stack || error);

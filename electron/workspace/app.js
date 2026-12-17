@@ -366,7 +366,7 @@ async function loadBuildInfo() {
   return undefined;
 }
 
-function applySnapshot(snapshot) {
+function applySnapshot(snapshot, options) {
   if (!snapshot || !Array.isArray(snapshot.segments) || !snapshot.segments.length) return false;
   tagRender.projectSegments(snapshot.segments);
   enterWorkspaceView();
@@ -375,7 +375,10 @@ function applySnapshot(snapshot) {
   // 段列表快照来自 Engine 行缓存，可能比服务端旧。已确认/已审校的行不能被
   // 一次旧快照批量降级成“已编辑”；真实降级由 refreshVisibleStatuses() 的
   // 服务端只读状态刷新来确认（它会绕过这里）。
-  const previousStatus = new Map(segments.map((seg) => [String(seg.key), seg.status]));
+  // Row keys are document-scoped. A document switch must never carry the old
+  // document's R1/R2/confirmed statuses onto rows with the same numeric key.
+  const previousStatus = options && options.documentChanged
+    ? new Map() : new Map(segments.map((seg) => [String(seg.key), seg.status]));
   setSegments(snapshot.segments);
   let snapshotChanges = 0;
   for (const seg of segments) {
@@ -3459,7 +3462,7 @@ async function legacySyncRowStatuses(host) {
 
 function scheduleStatusVerification(seg) { return segSelect.scheduleStatusVerification(seg); }
 function scheduleStatusForRowIds(rowIds) { return segSelect.scheduleStatusForRowIds(rowIds); }
-function refreshVisibleStatuses() { return segSelect.refreshVisibleStatuses(); }
+function refreshVisibleStatuses(force) { return segSelect.refreshVisibleStatuses(force); }
 function syncRowStatuses() { return segSelect.syncRowStatuses(); }
 function scheduleLoadedStatusRefresh(delay) { return segSelect.scheduleLoadedStatusRefresh(delay); }
 
@@ -4079,6 +4082,7 @@ const writeBack = window.SerapiWriteBack.create({
   buildTargetTokensFromDom,
   cleanTargetLines: () => window.SerapiEditorDom.cleanLines(),
   tokensToRuns,
+  normalizeStatus,
   patchSegmentListRow,
   refreshHitsAfterAction,
   refreshNativeProgress,
@@ -4312,6 +4316,13 @@ const bootGlue = window.SerapiBootGlue.create({
 
 
 let statusSyncTimer = null;
+// State formerly owned by app.js before the segment-select/status-sync split.
+// These lexical bindings are consumed by the get/set accessors above; without
+// them status/detail reconciliation throws before its first timer callback.
+let statusSyncInFlight = false;
+let statusRefreshSeq = 0;
+let detailSyncTimer = null;
+let detailSyncInFlight = false;
 
 
 function initSplitter() { return panels.initSplitter(); }

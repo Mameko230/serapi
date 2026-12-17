@@ -10,6 +10,7 @@
 - E311 inline assist T2：近形术语纠错（C 类新功能）
 - inline assist S1：句级纯核心（最小句切、标准化/变量保护、保守配对、最近保存选择；C 类）
 - E312 inline assist S2：进入译文即查句级复用、完整译文 token 插入与 Tag 跳过提示（C 类新功能）；inline assist v1 四片离线就绪，安装版待
+- E313 状态/详情同步声明、跨文档状态隔离与 Ctrl+S 已确认段状态刷新（B 类缺陷修复）
 
 ## 条目
 
@@ -20,6 +21,7 @@
 | 本 PR | C 类新功能 | E311 inline assist T2：当前段 TB 近形纠错 + 精确替换片段 | 本 PR | agent | 离线 core/controller 守卫通过；安装版待 |
 | 本 PR | C 类新功能增量 | inline assist S1：句级纯核心（切句/标准化/变量保护/保守配对/最近保存选择） | 本 PR | agent | 离线 core 守卫通过；无界面，待 S2 接线 |
 | 本 PR | C 类新功能 | E312 inline assist S2：句级 ghost、进入触发与整句 token 插入；v1 四片离线就绪 | 本 PR | agent | 离线 core/controller 守卫、Chrome headless DOM smoke 通过；安装版待 |
+| 本 PR | B 类缺陷修复 | E313 恢复状态/详情同步绑定、跨文档状态隔离、保存后左栏状态刷新 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/安装版待 |
 
 ## 详细记录
 
@@ -50,6 +52,13 @@
 - 数据源：每次进入时只用当前文档的 `getSegments()` 中已加载、非虚拟、未 dirty/未本地编辑、target 非空且 `_serverTgt` 若存在则与 `tgt` 一致的更小段号行；临时内存索引（不做持久化/不扫描全文档）随本次进入构建，切文档/离开不保留，不存储外部数据。未用 `similarSeen`（旧面板仍原样保留）。
 - 句级候选：复用 S1 最小切句/归一/变量保护/同序号配对/最近保存选择，要求完整 source 句标准化后完全相等；只显示一条句级复用 ghost（完整旧译文句）。接受 Tab 经现有 `insertTokenFragmentAtTarget` 插入当前 source 身份 token，非纯文本绕过；旧 Tag 经现有 `mapHitTokensToSource` 映射，映射不过的旧 Tag 不插入并在 ghost/接受 toast 显示数量；映射结果为空不出候选。无新网络/存储/日志，显示不置 dirty、不自动保存/确认/写回。
 - 触发/守卫：仅 focusin 或换段 `afterEditorRender` 触发（rAF 后评估，等选区/焦点稳定）；`onInput`/按键/滚动/失焦取消待评估并收起；IME 组合让路。`tests/test_inline_assist_core.js` 新增 token 句切/Tag 归属/多行/去边界空白断言；`tests/test_inline_assist.js` 新增加载已保存行选择、旧译文句、dirty 行排除、Tab token 插入、Tag 保留与跳过提示、空映射拒绝、focusin 不输入即出 ghost、同次进入不重弹与新段触发；Chrome headless DOM smoke 验证真实 DOM focusin/rAF/Tab 与 insertedTokens。`docs/SMOKE.md` E312 待安装版。未写整个 v1 “已实现”或安装版通过。
+
+### 本 PR：E313 状态/详情同步绑定、跨文档状态隔离与保存后左栏状态（B 类缺陷修复）
+
+- 范围：只处理用户报告的 (1) 从 R2 文档切到 TR/已编辑文档后段列表残留上一文档 R2 确认、(3) 编辑已确认段后 Ctrl+S 内容已写回但左栏仍显示确认。TBTM 面板重绘/光标问题仍在 grilling，未纳入本 PR。无新数据流、网络、日志、存储格式、IPC、canonical 模型或模块边界。
+- 根因：① 上一次模块拆分迁走状态/详情同步控制器时，`app.js` 漏了 `statusSyncInFlight`、`statusRefreshSeq`、`detailSyncTimer`、`detailSyncInFlight` 的声明，同步定时器首次读取即抛 ReferenceError，状态刷新与详情同步实际未执行；② `applySnapshot` 的 previousStatus 按 row key 保留旧状态，切文档同 key 时可继承上一文档的 R2/确认；③ 旧文档在途状态响应没有文档代次/票据隔离；④ 保存 PUT 返回的服务端 status 没投影到本地，写前在途状态轮询还会挡住写后刷新。
+- 修复：恢复 4 个 app 级状态绑定；`applySnapshot` 在 `documentChanged` 时不再继承上一文档状态；状态同步用 document generation + refresh ticket 丢弃旧文档响应并允许新文档/强制刷新新开一单；`write-back` 在普通保存成功时采用 PUT 响应 status（归一后）并调用强制状态刷新，随后仍走原有只读核对/周期同步。TBTM 的重绘与光标行为、正常新段命中拉取不在本修复内。
+- 守卫：`tests/test_auto_advance_focus.js`（4 个状态绑定必须有 app 级声明；切文档 applySnapshot 参数断言）、`tests/test_status_authority.js`（旧文档 R2 响应不写入新文档、新文档刷新不被旧票据阻塞、写后强制刷新压过写前在途 poll）、`tests/test_write_flow_guards.js`（已确认段保存后 PUT status 投影、行 patch 与新状态、强制刷新调用）、`tests/test_e288_apply_snapshot_local_edits.py`（applySnapshot 新参数下的捕获/替换/恢复顺序）。全套 155/155；另未做安装版/dev 实测，未写“已修复”结论；`docs/SMOKE.md` E313 待 dev 复测。
 
 ### 待规划（持续有效，未排期）
 
