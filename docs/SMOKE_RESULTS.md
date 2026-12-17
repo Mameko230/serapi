@@ -2,9 +2,16 @@
 
 > 这个文件回答：**最近版本的真机/冒烟结果是什么？还有哪些待真机？**
 > 历史结果：[`archive/smoke/SMOKE_RESULTS_2026-12-08.md`](archive/smoke/SMOKE_RESULTS_2026-12-08.md)。归档只移动，不删除。
-> 当前待办窗口：`v2.4.1` latest + 当前待办。v2.4.1 发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.4.1.md](RELEASE_2.4.1.md)；v2.4.0 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件下方保留 dev/安装版初验证据，不代替逐项 Setup 回执。
+> 当前待办窗口：`v2.5.0` prerelease + 当前待办。v2.5.0 发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.5.0.md](RELEASE_2.5.0.md)；v2.4.1 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件下方保留 dev/打包版初验证据，不代替逐项 Setup 回执。
 
-## 当前按 v2.4.1（latest）发布证据的状态
+## 当前按 v2.5.0（prerelease）发布证据的状态
+
+- v2.5.0 发布时点：`release-evidence.json` 为 `channel=prerelease`、`p0_latest_ready=false`；P0-08 为 `pass`，其余 P0 为 `partial`（v2.4.1 latest 安装版真机证据延续，本范围新增状态/确认/命中改动只有离线/dev 与打包目录抽测，v2.5.0 Setup 未做完整 P0 复测）。latest 仍为 v2.4.1。
+- 离线 157/157、Electron contracts 12/12、check_arch PASS；inline assist v2 合成评测 60/60、正例覆盖 30/30、误报 0。E310–E312 v1 已由用户确认安装版通过；E325 只做了隔离 fixture dev 与 `win-unpacked` 合成冒烟，**未跑 v2.5.0 Setup、未把打包目录抽测当 Setup 安装回执**。
+- 本版范围：inline assist v1（E310–E312）与 v2 第一片 A+D（E323–E325）、状态/确认/自动前进 E313/E314、命中请求/loading E315、同文档 TM 跳转 E316–E321、长段高亮 E322。B/C 仍仅评测，不启用。
+- **待真机清单**以 `docs/SMOKE.md`、`docs/P0_GUARD_INDEX.md`、`docs/BUGS.md` 为准；E307 启动首屏短暂前窗闪现仍为已知残余。
+
+## 上一发布：v2.4.1（latest）发布证据
 
 - v2.4.1 发布时点：`release-evidence.json` 为 `channel=latest`、`p0_latest_ready=true`；P0-01–P0-09 均为 pass（用户在安装版 v2.4.1 复核/验收，未改动路径沿用既有真机证据）。不得把 E307 残余已知问题写成已修复。
 - 离线 153/153、Electron 12/12、check_arch PASS；E304/E305 的 QA/Tag 规则 dev 抽测见 `docs/SMOKE.md`，E306/E307 的 dev 抽测见下节，E308/E309 离线与 dev 运行时分类探针通过；用户安装版复测见下节。

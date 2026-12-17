@@ -4,7 +4,7 @@
 > 本文件只保留入口，避免 [README.md](README.md) 与 [CONTRIBUTING.md](CONTRIBUTING.md) 的旧链接失效。
 
 - 当前事实与验证状态：[CONTEXT_STATE.md](CONTEXT_STATE.md)
-- 当前发布：`v2.4.1`（latest，见 [docs/RELEASE_2.4.1.md](docs/RELEASE_2.4.1.md)）
+- 当前发布：`v2.5.0`（prerelease，见 [docs/RELEASE_2.5.0.md](docs/RELEASE_2.5.0.md)）
 - 当前功能/性能/供应链待办：[docs/BACKLOG.md](docs/BACKLOG.md)
 - 当前 bug 与待真机：[docs/BUGS.md](docs/BUGS.md)、[docs/SMOKE.md](docs/SMOKE.md)
 - 发布门禁：[docs/P0_GUARD_INDEX.md](docs/P0_GUARD_INDEX.md)、[docs/SMOKE_RESULTS.md](docs/SMOKE_RESULTS.md)
