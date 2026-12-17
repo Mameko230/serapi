@@ -1078,3 +1078,17 @@ dev/安装版复测（只用脱敏/合成测试文档）：
 2. 点该按钮：按 E316 验证回原段原行原列/滚动和按钮隐藏；若仍看不到按钮，告知按下 F12 后 `document.querySelector('#tmReturn')` 的 hidden / textContent / computed z-index。
 3. **未加载目标**：选同文档 TM 使目标所在 block 未加载（可滚动到远处之后回来，或重启后先不要加载目标 block），点真实“跳转”按钮。预期自动加载目标 block 并跳到目标段。若仍提示“同一文档中未找到对应的 TM 段”，记录当时当前段号、所点命中的可见 source 对应的目标 rowNo（若知道）、是否等待到全文扫描结束；不要只写“跳不了”。
 4. 记录构建号与结果；未完成 dev 复测前只写“已实现/待复测”，不写“已修复/安装版通过”。
+
+## E320 同文档 TM 未加载段：换行空格差异第二遍匹配（2026-12-17，dev 现场通过）
+
+背景/现场复现：用户重开 dev，第 2 段已加载窗口 1–100（总数 2500、已加载块 [1]），5 条同文档 TM 都指未加载目标。点第 2 条（99%），等待约 4.7s 后仍 toast“同一文档中未找到对应的 TM 段”，当前段不变；filterTextCorpus.rows 从 0 变 2500。命中可见原文 `[0222] Excel 单元格内换行：第一行第二行第三行`（归一化长度29），语料段222 `src` 为 `[0222] ... 第一行 第二行 第三行`（长度31）：memoQ 命中显示省略源文换行（无空格拼），工作区 srcLines 用空格 join。`normalizeTmJumpText` 只压连续空白，不能把有/无空格归一。压缩全部空白后这 5 条各唯一命中 2（当前）、222、202、362、182。
+
+修复：hits-core `tmJumpMatchScore/tmJumpPick` 增加可选 `ignoreWhitespace`；app `pickFrom` 对每个 source 候选先 exact 再 ignoreWhitespace（仍先 `hit.src` 后 `srcPlain`、loaded→corpus、target/rowNo tie-break 保留），只影响匹配不改显示。
+
+守卫/现场验证：`tests/test_hits_core.js`（`第一行 第二行 第三行` vs `第一行第二行第三行` exact 不中/loose 命中 + pick）；`tests/test_filter_runtime.js`（可见 src 去空格，旧会回退匹配当前段失败）。dev reload 后点同一 `.hit-jump[1]`：toast「已跳到 TM 对应段 #222」，当前段 2→222，`← 回到先前段 #2` 可见；点击按钮回第 2 段并隐藏。全量 155/155、Electron 12/12、check_arch PASS；app 4448。
+
+安装版复测：
+
+1. 重启应用（目标 block 不预加载），在当前段找含换行、同文档 TM 指向远处未加载段的命中，点“跳转”应加载 block 并跳到对应段，不再提示未找到（可与 E318/E319 同轮）。
+2. 跳转成功后确认 `← 回到先前段 #N` 可见并点击，回原段原行原列（或按 E316 的回退规则）。
+3. 若仍有未找到，记录当前段号、所点命中序号/目标段号（若知道），以及该段是否含换行；不要让此环境日志留下真实正文/链接。

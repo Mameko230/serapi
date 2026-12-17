@@ -17,6 +17,7 @@
 - E317 同文档 TM 跳转落地补丁：jump-dialog 懒加载工厂漏传 `focusTargetLine` / `applySegmentWindow`（B 类缺陷修复）
 - E318 同文档 TM 跳转仍失败：命中可见原文 `src` 优先于 symbols-derived `srcPlain`（E183 同一事实，B 类缺陷修复）
 - E319 “回到先前段”按钮被左栏阅读遮罩 z-index 覆盖而几乎不可见（E316 交互修复，B 类缺陷修复）
+- E320 同文档 TM 未加载段仍提示未找到：换行被 memoQ 命中显示省略/工作区 `srcLines` 拼入空格，精确匹配失败；增加忽略空白第二遍匹配（B 类缺陷修复）
 
 ## 条目
 
@@ -34,6 +35,7 @@
 | 本 PR | B 类缺陷修复 | E317 同文档 TM 跳转仍失败：懒加载 jump-dialog 工厂漏接真实导航依赖；改为真实 ensureSelected 路径回归 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/待 |
 | 本 PR | B 类缺陷修复 | E318 同文档 TM 跳转仍报未找到：可见 hit.src 与 srcPlain(symbols) 可能不是同一行，旧匹配优先用了 srcPlain；改为 src 优先、plain 回退，候选数组按目标/tie-break | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/待 |
 | 本 PR | B 类缺陷修复 | E319 回到先前段按钮 DOM 已显示、文字却几乎不可见：未进入 `.segments` 阅读遮罩的 z-index 1 层；CSS 补 `.segments > .tm-return` | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/待 |
+| 本 PR | B 类缺陷修复 | E320 同文档 TM 未加载段未找到：hit 可见原文省略换行空格而工作区 `srcLines` join 加入空格；hits-core 增加可选 ignoreWhitespace 第二遍匹配，app 先精确后忽略空白，候选顺序/目标 tie-break 保留 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev现场通过 |
 
 ## 详细记录
 
@@ -113,6 +115,14 @@
 - 根因（在用户打开的 dev 实测）：`#tmReturn` 存在、`hidden=false`、textContent 正确、rect 288×25；但 `styles.css` 的 `.segments::before` 阅读遮罩 `position:absolute; z-index:0` 覆盖整个左栏，只有白名单 `.segments > .panel-head/.filters/.filter-info/.filter-bar/.filter-chips/.seg-list/.seg-foot` 被赋予 `position:relative; z-index:1`。新按钮不在白名单，被半透明 scrim 覆盖，文字几乎看不见，用户以为没有显示。旧 tm-compare 也不在白名单，但本次新功能必须补上。
 - 修复：在 `.segments > ... { position: relative; z-index: 1; }` 列表加入 `.segments > .tm-return,`。无 JS/状态逻辑改动。`electron/tests/workspace-contract.js` 加静态守卫要求该选择器与 `.segments > .tm-return` 的 z-index 层规则存在；`docs/FONT_AUDIT.md` 已重生成。
 - 用户 dev 实测记录：reload 后 computed style 为 `position:relative; z-index:1; display:block`，按钮文字 `← 回到先前段 #209` 实际可读（修复前同一 DOM 的截图肉眼几乎看不见）。同时直接测试：E318 已加载窗口内真实命中按钮可跳；把目标块移出虚拟缓存（target 行变占位）后点实际 `.hit-jump` 也能加载 block 并跳到目标；强制失效 full corpus cache 后触发真实 scanRows（约 3.8s）也成功跳到未加载 #999。E318 后“未加载段未找到”的报告在本轮 dev 上未复现，无对应代码改动；请按 SMOKE E319 再复测，若仍失败记录具体命中/提示区分匹配与加载。
+
+### 本 PR：E320 同文档 TM 未加载段：换行空格差异的第二遍匹配（B 类缺陷修复）
+
+- 用户重开 dev 后从 E319 现场继续复测：当前第 2 段（已加载窗口 1–100，满文档 2500）的 5 条同文档 TM 都指到未加载段；点第 2 个命中后等约 4.7s，提示仍是“同一文档中未找到对应的 TM 段”，当前段不变、`filterTextCorpus.rows` 已从 0 变 2500。**这是可稳定复现的 live 失败，不是数据缺失。**
+- 根因（live 数据实测）：命中可见原文为 `[0222] Excel 单元格内换行：第一行第二行第三行`（归一化长度 29）；全量语料第 222 段的 `src` 为 `[0222] ... 第一行 第二行 第三行`（长度 31）。memoQ 命中显示把源文的换行省略成无空格拼接，而工作区 `workspace.normalize` 把 `srcLines` 用 `" ".join` 投影，换行边界变成空格。我们的 `normalizeTmJumpText` 只把连续空白压成一个空格，不能把“有空格 vs 无空格”归一。E318 的可见 `hit.src` 候选本身正确，但精确匹配不到。按压缩空白（去掉所有 whitespace）搜索 5 条分别唯一命中段 2（当前）、222、202、362、182。
+- 修复：hits-core 的 `tmJumpMatchScore` / `tmJumpPick` 增加可选 `ignoreWhitespace` 参数（exact 调用完全保持）；第二遍把已归一化文本中的所有空白去掉再比较，target 候选同样享受该 fallback。app 的 `pickFrom` 对每个 source 候选先 exact、再 ignoreWhitespace 调一次，仍按 `[hit.src, hit.srcPlain]` 顺序、只在 loaded 无果后才走 corpus；target/rowNo tie-break 不变。只影响匹配，不改显示文本。
+- 守卫：`tests/test_hits_core.js` 增加 `第一行 第二行 第三行` ↔ `第一行第二行第三行` 的 exact 失败/loose 命中与 pick 断言；`tests/test_filter_runtime.js` 把可见 `hit.src` 改为无空格 `VisibleTMsource`、`srcPlain` 仍等于当前行 source，修复前会回退挑中当前段失败（tmReturnState null），修复后可见 src 忽略空白命中目标并走真实 ensureSelected 切段。**live dev 验证**：reload 最新代码后对刚失败的同一命中 `.hit-jump[1]` 点击，toast「已跳到 TM 对应段 #222」，当前段 2→222，显示 `← 回到先前段 #2`；点击按钮后回当前段 2、按钮隐藏。此前的按钮遮挡 E319 修复也随现场确认可见可点。
+- 验证：全量 155/155、Electron 12/12、check_arch PASS；app 4447→4448（<4500）。本次是 dev 现场实测（尚未安装版）。
 
 ### 待规划（持续有效，未排期）
 

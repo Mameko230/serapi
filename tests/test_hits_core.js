@@ -58,4 +58,10 @@ assert.deepStrictEqual(Array.from(H.tmJumpTextCandidates('Visible source', ' cur
 assert.strictEqual(H.tmJumpMatchScore({ src: 'Visible source', tgt: 'old' },
   H.tmJumpTextCandidates('Visible source', 'current focused source'), ['old', 'other']), 3,
   'candidate arrays may match by any supplied source/target variant');
+const lineBreakRow = { no: 4, src: '第一行 第二行 第三行', tgt: 'old' };
+assert.strictEqual(H.tmJumpMatchScore(lineBreakRow, '第一行第二行第三行', []), 0,
+  'line-break spaces inserted by srcLines joining must not defeat the normal exact pass');
+assert.strictEqual(H.tmJumpMatchScore(lineBreakRow, '第一行第二行第三行', [], true), 2,
+  'the compact pass ignores whitespace differences from memoQ hit display line breaks');
+assert.strictEqual(H.tmJumpPick([lineBreakRow], '第一行第二行第三行', [], 0, true).no, 4);
 console.log('HITS_CORE_TEST: PASS');

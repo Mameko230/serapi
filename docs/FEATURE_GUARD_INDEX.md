@@ -36,6 +36,7 @@
 | 同文档 TM 跳转真实路径可用：懒加载 `factory.create({...})` 的 jump-dialog 实参必须含 `focusTargetLine` 和 `applySegmentWindow`（module-wiring-contract 不覆盖 factory 形式）；runtime 不再 stub `ensureSegmentSelected`，真实 selectSegment 后当前段必须切换到 source 匹配目标并出现返回按钮 | `tests/test_tm_jump_virtual.js`；`tests/test_filter_runtime.js` | E317 |
 | 同文档 TM 跳转原文以命中可见 `hit.src` 优先，symbol 派生的 `srcPlain` 仅低优先级回退（E183 两源可能不同行）；候选保序去重、loaded→corpus 均先主后回退；target 多候选仅同分 tie-break、rowNo 同分/兜底；E183 形状 runtime case 真切换并出现按钮 | `tests/test_hits_core.js`；`tests/test_filter_runtime.js` | E318 |
 | TM 返回按钮可见：`.segments > .tm-return` 必须进入阅读遮罩之上的 `position:relative; z-index:1` 层（不再被 `.segments::before` 的 z-index:0 盖住）；CSS 静态守卫 | `electron/tests/workspace-contract.js` | E319 |
+| TM 源文换行空白差异不丢跳转：归一化 exact 失败时，对每个 source 候选（可见 `hit.src` 优先）再用 ignoreWhitespace 第二遍（去全部空白）匹配 loaded→corpus；target/rowNo tie-break 保留，原始显示文本不改 | `tests/test_hits_core.js`；`tests/test_filter_runtime.js` | E320 |
 | A→B→A 必须重新读取；旧选择/请求不得完成行详情或污染缓存，切文档全部失效 | `tests/test_row_switch_orchestrator.js`；`tests/test_segment_detail.js`；`tests/test_filter_runtime.js`；workspace-contract | E267 |
 | 文档切换事务：旧列表在切换提交前不可选，旧选择/虚拟块响应不进入新文档；恢复目标直接落地 | `tests/test_document_switch.js`；`tests/test_segment_memory.js`；`tests/test_virtual_block_generation.js`；`tests/test_engine_generation_guards.js`；workspace-contract | E303 |
 | TM/TB 响应按显式 rowId 分槽；跨行响应不得互相满足，旧 error/finally 不得污染新请求 | `tests/test_hits_manager.js`；`tests/test_filter_runtime.js`；workspace-contract | E268 |
