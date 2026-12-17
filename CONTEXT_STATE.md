@@ -6,7 +6,7 @@
 - 更新时间：2026-12-17
 - 分支：`main`（以 `git log -1` 为准）
 - 最近主线：以 `git log -1` 为准（2026-12-17 #216–#219 E306–E309 修复）；当前发布 v2.4.1（latest，已由用户安装版复测/验收）
-- 当前目标：修复用户报告的段状态/收敛 bug。E313（bug1 切文档状态串台 + bug3 Ctrl+S 已确认段左栏不更新）已离线合入 #229（155/155、Electron 12/12、check_arch PASS），待 dev 复测；bug2（确认后 TBTM 面板重绘/光标丢失）按用户要求先 grilling，Q1–Q4 待回答，未定稿。另记优化项：切段偶尔读不到术语、重点一次恢复（拟单独立项）。此前 inline assist v1 四片 #223/#225/#226/#227 离线已合（[docs/INLINE_ASSIST_PLAN.md](docs/INLINE_ASSIST_PLAN.md)，ADR-0016 accepted），E310–E312 待安装版；E307 已知前窗闪烁。
+- 当前目标：用户报告的三个段状态/收敛/光标 bug 已离线合入。E313（bug1 切文档状态串台 + bug3 Ctrl+S 已确认段左栏不更新）合入 #229；E314（bug2 确认后 TBTM 重绘/光标丢失，按 grilling Q1–Q4：保留下一段正常查询/缓存核验，原位缓存/无缓存 loading、不整块重建，状态 ack 不重绘 editor、status-only 收敛不触发 detail/全量刷新，光标优先）合入 #231。155/155、Electron 12/12、check_arch PASS；均待 dev 复测。切段偶尔读不到术语（重点一次恢复）记为独立优化项，未修。此前 inline assist v1 四片 #223/#225/#226/#227 离线已合（[docs/INLINE_ASSIST_PLAN.md](docs/INLINE_ASSIST_PLAN.md)，ADR-0016 accepted），E310–E312 待安装版；E307 已知前窗闪烁。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
 
 ## 验证状态
@@ -19,7 +19,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 
 ## 当前架构事实
 
-- workspace 模块图：`electron/workspace/module-graph.json`（87 scripts）；`app.js` 4,417 行组合根；bridge 38/38 ESM 源 + 预构建 bundle。
+- workspace 模块图：`electron/workspace/module-graph.json`（87 scripts）；`app.js` 4,419 行组合根；bridge 38/38 ESM 源 + 预构建 bundle。
 - 已抽 workspace 模块：autosave-manager/confirm-coordinator/status-authority/row-switch-orchestrator/hits-manager/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input/editor-actions/inline-assist/onboarding-tour/update-center/assets/settings/font/window-background/jump-dialog/home-view/concordance/punctuation/task-picker/target-caret/target-edit/document-switch/workspace-splitter/engine-events/ui-config/preferences/filter-native/hit-menu/filter-run/segment-detail/status-sync/page-meta/virtual-block/write-back/engine-sync/local-edit-state/segment-select 等；完整脚本与依赖顺序见 `electron/workspace/module-graph.json`，模块职责见 `docs/MODULE_GOVERNANCE.md`。
 - 模块治理：`docs/MODULE_GOVERNANCE.md` 定义 owner/公开面/状态所有权；`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记 20 个高风险模块；`tests/test_module_contract.py` 守卫 owner/测试/冒烟/依赖，`tests/test_architecture_limits.py` 与 `tests/test_module_contract.py` 共用唯一预算源 `tests/architecture_budget.py`（app.js 4,500 行）。
 - ADR：16 份；ADR-0016（inline assist 层）、ADR-0014（文档切换事务）与 ADR-0015（切段不自动写回）accepted，ADR-0011 superseded（未实施自动写回）。
@@ -54,6 +54,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 - #226：inline assist S1 句级纯核心（最小句切/标准化/变量保护/保守配对/最近保存选择）；离线 core 守卫通过，待 S2 接线。
 - #227：inline assist S2 句级 ghost、进入触发、整句 token 插入与 Tag 映射/跳过提示；四片离线实现，待安装版 E310–E312。
 - #229：E313 状态/详情同步绑定恢复、跨文档状态隔离、Ctrl+S 已确认段左栏状态刷新；离线守卫通过，待 dev 复测。
+- #231：E314 确认自动前进后抑制 status ack/status-only 收敛的 editor/detail 重绘，TMTB 无缓存加载保留旧列表与段号 loading，保护译文光标；离线守卫通过，待 dev 复测。
 - #112：退役旧入口文档并清理现行引用。
 - #113：新增 ADR-0009 行会话模块化共识。
 - #114：修复 i18n loader 测试的多行 node eval 兼容性。
