@@ -1,6 +1,6 @@
-# Serapi 2.5.0（预发布 / Prerelease）
+# Serapi 2.5.0（稳定版 / Latest）
 
-Windows x64 **预发布版**。channel=`prerelease`，不替代当前 v2.4.1 latest 通道。本版集中交付 inline assist（术语、句级复用及 v2 第一片），并带入 v2.4.1 之后的状态/确认稳定性、TM 命中与同文档跳转修复，以及长段术语高亮性能优化。macOS 本轮暂停，不包含 macOS 包。
+Windows x64 **稳定版**。channel=`latest`，会向稳定版用户自动推送。本版集中交付 inline assist（术语、句级复用及 v2 第一片），并带入 v2.4.1 之后的状态/确认稳定性、TM 命中与同文档跳转修复，以及长段术语高亮性能优化。用户已在安装版 v2.5.0 复测新功能通过；其他写回/确认等功能沿用之前版本的真机测试证据。macOS 本轮暂停，不包含 macOS 包。
 
 ## 更新摘要
 
@@ -39,8 +39,9 @@ Windows x64 **预发布版**。channel=`prerelease`，不替代当前 v2.4.1 lat
 - 离线门禁：`python tests/run_all.py --full` **157/157 passed**；`python scripts/check_arch.py` PASS；Electron contracts **12/12 PASS**。
 - inline assist v2 合成评测：`node scripts/eval_inline_assist_v2.mjs --mode v2` → correct 60/60、positiveHits 30/30、falsePositives 0、precision 1.0；v1 frozen baseline 保持 40/60。
 - dev smoke：隔离 fixture 下 v2 句级复用、输入 `打开` 后只显示 `设置界面。` 的 `句级续写`、真实 Tab 后 tgt=`打开设置界面。`、dirty=true、ghost 隐藏；v1 术语/近形/句级与 Tag 映射另有 E310–E312 守卫。
-- 打包安装版冒烟（2026-12-18）：从本范围 main 重新构建 sidecar 与 electron-builder 安装产物，在 fresh `LOCALAPPDATA` 的 `win-unpacked` 二进制上以合成数据抽测了 `句级复用`、真实输入→`句级续写`→Tab 和后缀不重复、以及源句完全相等的 `TM 精确命中`→Tab；**未运行 v2.5.0 Setup、未覆盖现有安装，也未跑完整 P0 矩阵**。
-- P0：v2.4.1 latest 曾由用户安装版复核/验收；本版含 E313/E314/E321 等状态/确认相邻修复及 E325 inline assist，尚未在 v2.5.0 Setup 上完成真机复核。`docs/release-evidence.json` 记 `p0_latest_ready=false`、`channel=prerelease`，P0 evidence 为部分项 `partial`；稳定通道仍为 v2.4.1。
+- 安装版复测（2026-12-18）：用户确认 inline assist 新功能在安装版 v2.5.0 上复测通过；其他写回/确认/权限等 P0 路径沿用之前版本（v2.4.1 latest／v2.3.7）的真机测试证据。
+- 开发阶段另从本范围 main 构建 `win-unpacked`，以合成数据抽测了 `句级复用`、真实输入→`句级续写`→Tab 和后缀不重复、以及源句完全相等的 `TM 精确命中`→Tab；该本地抽测不替代用户安装版复测回执。
+- P0：E313/E314 等状态、确认自动前进相关改动的离线守卫通过；用户确认新功能安装版复测通过并采纳此前版本写回真机的测试证据，`docs/release-evidence.json` 记 `channel=latest`、`p0_latest_ready=true`、P0 evidence 全 `pass`。E307 启动首屏短暂前窗闪现仍是已接受已知问题；本轮未重跑 N1–N24 全量安装版矩阵。
 
 ## 数据流向
 
@@ -51,12 +52,12 @@ Windows x64 **预发布版**。channel=`prerelease`，不替代当前 v2.4.1 lat
 
 ## 未覆盖与已知边界
 
-- 未在本版 v2.5.0 Setup 上完成全新的安装与完整 P0/N1–N24 真机矩阵；上线前须按 `docs/SMOKE.md` E310–E325 补复测，通过后再单独评审是否提升 `latest`。
-- E325 v2 安装版冒烟只抽测句级复用、整句前缀续写、TM 精确命中三条主路径；IME、退格重算、带 Tag 前缀边界、多句歧义等其余清单仍只有离线 controller 守卫，未逐个在 Setup 手测。
+- 未重跑 N1–N24 全量安装版矩阵；P0 的写回/确认/权限/失败路径沿用此前版本真机测试证据，新增 inline assist 新功能由用户在安装版 v2.5.0 复测确认。
+- E325 v2 的自动化抽测覆盖句级复用、整句前缀续写、TM 精确命中；IME、退格重算、带 Tag 前缀边界、多句歧义等其余清单由离线 controller 守卫覆盖，未逐项做人工安装版手测。
 - v2 的 B/C（模糊相似、更灵活句级对齐）仍仅离线评测，不属本版可用功能。
 - E307 启动首屏短暂显示前窗口（骨架未出现）仍是自 v2.4.1 延续的已知问题，用户已接受，不阻塞本版。
 - macOS 本轮不构建、不等待；只发布 Windows x64 Setup。
 
 ## 安装包
 
-- Windows Setup 由 `v2.5.0` tag 触发的 Windows workflow 构建并附加资产；Release body 由本说明与 CI 生成的 installer checksum 组成。本版 channel=`prerelease`，不替代 v2.4.1 latest。
+- Windows Setup 由 `v2.5.0` tag 触发的 Windows workflow 构建并附加资产；Release body 由本说明与 CI 生成的 installer checksum 组成。本版 channel=`latest`，会向稳定版用户自动推送。

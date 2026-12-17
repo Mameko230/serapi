@@ -5,8 +5,8 @@
 
 - 更新时间：2026-12-18
 - 分支：`main`（以 `git log -1` 为准）
-- 最近主线：以 `git log -1` 为准（2026-12-18 #247–#250 inline assist v2 计划/评测/实现/安装目录复测入账）；当前发布 v2.5.0（prerelease；latest 仍为 v2.4.1）
-- 当前目标：v2.5.0 prerelease 发布准备。inline assist v1（E310–E312）已由用户确认安装版通过；v2 第一片 A+D 评测 60/60，dev smoke 与打包目录（win-unpacked, 隔离 fixture）复测通过（E325）；v2.5.0 Setup 的完整 P0 安装版复测待用户，通过前 `p0_latest_ready=false`，B/C 只评测不启用。
+- 最近主线：以 `git log -1` 为准（2026-12-18 #247–#251 inline assist v2 计划/评测/实现/安装版复测与 2.5.0 发布）；当前发布 v2.5.0（latest）
+- 当前目标：v2.5.0 latest 已发布。用户确认 inline assist 新功能在安装版 v2.5.0 复测通过；其他写回/确认等功能沿用之前版本真机测试证据，`p0_latest_ready=true`。v1（E310–E312）已由用户确认安装版通过，v2 第一片 A+D 评测 60/60；B/C 只评测不启用，E307 启动首屏短前窗闪现仍为已接受已知问题。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
 
 ## 验证状态

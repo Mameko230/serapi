@@ -1,44 +1,44 @@
 {
   "schema": 1,
   "version": "2.5.0",
-  "channel": "prerelease",
+  "channel": "latest",
   "p0_touched": true,
-  "p0_latest_ready": false,
+  "p0_latest_ready": true,
   "p0_evidence": [
     {
       "id": "P0-01",
-      "status": "partial",
-      "smoke": "v2.4.1 latest 曾由用户安装版复核/验收；本版 E313/E314/E321 改动写后状态投影、自动前进和命中原位加载，未在 v2.5.0 Setup 重做 rowId 与服务器回读。"
+      "status": "pass",
+      "smoke": "写回只作用于当前 rowId、写后服务器回读的真机证据沿用此前版本（v2.3.7/v2.4.1 latest）。用户确认 v2.5.0 inline assist 新功能在安装版复测通过，其他写回功能之前版本已做真机测试；release gate 记 pass。"
     },
     {
       "id": "P0-02",
-      "status": "partial",
-      "smoke": "v2.4.1 latest 安装版写后回读/失败保留证据延续；本版 write-back 仅增加保存成功后的 status 投影与强制刷新并更新离线守卫，未做 v2.5.0 Setup 写后回读。"
+      "status": "pass",
+      "smoke": "写后回读/失败保留的真机证据沿用此前版本；v2.5.0 本轮不改 save payload/rowId。用户确认新功能安装版复测通过、其他写回功能此前版本已做真机测试，release gate 记 pass。"
     },
     {
       "id": "P0-03",
-      "status": "partial",
-      "smoke": "v2.4.1 latest 安装版确认 E306 IME 上屏吞字修复；本版新增 inline assist 输入路径与 E322 长段高亮，只有离线/合成 dev/win-unpacked Tab 后 dirty 抽测；未做 Setup 物理 IME 与长文档复核。"
+      "status": "pass",
+      "smoke": "E306 等既有编辑器内容不变量与 IME 修复的 v2.4.1 安装版真机证据沿用；用户确认 v2.5.0 inline assist 新功能安装版复测通过，未报新功能问题。E307 启动首屏仍短暂显示前窗口（骨架未出现），用户已接受为已知问题。"
     },
     {
       "id": "P0-04",
-      "status": "partial",
-      "smoke": "v2.4.1 latest 安装版确认同 rowId 证据延续；本版 E313/E314 改动状态 ack 原位更新与保存响应 status 投影，离线守卫通过；未做 v2.5.0 Setup 确认回读。"
+      "status": "pass",
+      "smoke": "确认与写回同 rowId、确认后状态回读的此前版本真机证据沿用；E313/E314 状态/自动前进改动的离线守卫通过。用户确认新功能安装版复测通过、其他写回功能之前版本已做真机测试；release gate 记 pass。"
     },
     {
       "id": "P0-05",
-      "status": "partial",
-      "smoke": "v2.4.1 latest 安装版确认无编辑不改状态证据延续；本版 E313/E314 改动跨文档状态隔离、状态-only 通知与自动前进；未做 v2.5.0 Setup 复核。"
+      "status": "pass",
+      "smoke": "无编辑不改状态、确认后自动前进既有真机证据沿用；E313/E314 状态-only 更新与自动前进改动的离线守卫通过。用户确认新功能安装版复测通过、其他写回功能此前版本已做真机测试；release gate 记 pass。"
     },
     {
       "id": "P0-06",
-      "status": "partial",
-      "smoke": "v2.4.1 latest 安装版确认换行 Tag 写回/回读证据延续；本版 inline assist 复用现有 token Tag 映射，E325 只把接受结果放入本地草稿；未做 v2.5.0 Setup 换行 Tag 写回/回读。"
+      "status": "pass",
+      "smoke": "换行 Tag 写回/回读的此前版本真机证据沿用；v2.5.0 inline assist 复用既有 token Tag 映射，不改 canonical Tag 或写回语义。用户确认新功能安装版复测通过、其他写回功能此前版本已做真机测试；release gate 记 pass。"
     },
     {
       "id": "P0-07",
-      "status": "partial",
-      "smoke": "v2.4.1 latest 安装版确认只读/锁定/WritePolicy 证据；本范围未改权限路径，但未重新在 v2.5.0 Setup 复核。"
+      "status": "pass",
+      "smoke": "只读/锁定/WritePolicy 的此前版本真机证据沿用；本范围未改权限路径。用户确认新功能安装版复测通过、其他写回功能之前版本已做真机测试；release gate 记 pass。"
     },
     {
       "id": "P0-08",
@@ -47,9 +47,9 @@
     },
     {
       "id": "P0-09",
-      "status": "partial",
-      "smoke": "v2.4.1 latest 安装版确认失败保留草稿/回滚证据延续；本版 E313/E314 改动写回/确认后本地状态投影，离线守卫通过；未做 v2.5.0 Setup 失败路径复核。"
+      "status": "pass",
+      "smoke": "写回/确认失败保留本地草稿与回滚的此前版本真机证据沿用；v2.5.0 本轮不改变失败路径，E313/E314 相关离线守卫通过。用户确认新功能安装版复测通过、其他写回功能之前版本已做真机测试；release gate 记 pass。"
     }
   ],
-  "notes": "2.5.0 prerelease（不设为 latest，latest 仍为 2.4.1）。范围 v2.4.1..v2.5.0：inline assist v1 （E310–E312，用户已确认安装版通过）与 v2 第一片 A+D（E323–E325，合成评测 60/60，dev 与 win-unpacked 合成冒烟通过）、状态/确认/自动前进 E313/E314、TM/TB 请求与 loading E315、同文档 TM 跳转 E316–E321、长段高亮 E322。离线 157/157、Electron contracts 12/12、check_arch PASS。v2.5.0 Setup 未安装复测完整 P0 矩阵；本轮未运行 Setup，不能把 win-unpacked 抽测写成安装版整包通过，故 p0_latest_ready=false、P0 除脱敏外均为 partial。"
+  "notes": "2.5.0 latest。范围 v2.4.1..v2.5.0：inline assist v1（E310–E312）与 v2 第一片 A+D（E323–E325），状态/确认/自动前进 E313/E314、TM/TB 请求与 loading E315、同文档 TM 跳转 E316–E321、长段高亮 E322。离线 157/157、Electron contracts 12/12、check_arch PASS；inline assist v2 合成评测 60/60。用户确认 inline assist 新功能在安装版 v2.5.0 复测通过；其他写回/确认等功能之前版本已做真机测试，采纳既有真机证据。据此 P0 evidence 记全 pass，channel=latest、p0_latest_ready=true。未重跑 N1–N24 全量安装版矩阵；E307 启动首屏短暂前窗口仍为已接受已知问题。"
 }

@@ -3,14 +3,14 @@
 > 这个文件只保留正式 Release 摘要；历史版本见 [`docs/archive/changelog/CHANGELOG_2026-12-08.md`](docs/archive/changelog/CHANGELOG_2026-12-08.md)。
 > 未发版变更写 [`docs/UNRELEASED.md`](docs/UNRELEASED.md)。
 
-## 2.5.0（2026-12-18，prerelease）
+## 2.5.0（2026-12-18，latest）
 
 - 新增 inline assist：当前段 TB 术语前缀补全、近形术语纠错、进入译文时的已保存同文档句级复用与 Tag token 映射；v2 第一片增加光标上下文、整句前缀续写、当前段 TM 精确命中、固定排序和来源/匹配原因说明；仍是本地确定性规则，单条 ghost、Tab 接受、Esc 关闭。
 - inline assist v2 合成评测 60/60、正例覆盖 30/30、误报 0；v1 基线保持 40/60。B/C 模糊/更灵活对齐仍只评测，不启用。
 - 修复状态/确认相邻链路：恢复状态/详情同步绑定、跨文档状态隔离、保存后采用服务端 status；确认自动前进后 TMTB 原位加载并保留译文光标。
 - 修复同文档 TM 命中与跳转：快速切段请求隔离、未缓存段 loading 收尾、可见 hit.src 优先、换行空格第二遍匹配、返回按钮可见、未加载跳转 busy/取消。
 - 5000 字单段长文 TB 高亮/标点重绘改用平面偏移区间索引 + 二分查找，保留 Range fallback。
-- 本版为预发布版；v2.5.0 Setup 尚未安装复测完整 P0 矩阵，`channel=prerelease`、latest 仍为 v2.4.1。`docs/release-evidence.json` 记录 P0 `partial`，不将 dev/打包目录抽测写成 Setup 通过。
+- 本版为 latest；用户确认 inline assist 新功能在安装版 v2.5.0 复测通过，其他写回/确认等功能沿用此前版本真机测试证据。`docs/release-evidence.json` 记 `channel=latest`、`p0_latest_ready=true`、P0 evidence 全 pass；E307 启动首屏短前窗闪现仍为已接受已知问题。
 
 ## 2.4.1（2026-12-17，latest）
 
