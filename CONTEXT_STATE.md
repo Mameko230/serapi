@@ -6,7 +6,7 @@
 - 更新时间：2026-12-17
 - 分支：`main`（以 `git log -1` 为准）
 - 最近主线：以 `git log -1` 为准（2026-12-17 #216–#219 E306–E309 修复）；当前发布 v2.4.1（latest，已由用户安装版复测/验收）
-- 当前目标：v2.4.1 latest 已完成；inline assist v1 按计划实施（[docs/INLINE_ASSIST_PLAN.md](docs/INLINE_ASSIST_PLAN.md)），ADR-0016 accepted；T1（只读 ghost 壳 + 当前段 TB 术语前缀补全）离线实现中，T2/S1/S2 未开始；E306 用户安装版复测修复，E308/E309 未见问题。E307 启动时仍短暂显示前窗口（骨架未出现），用户已接受为已知问题，后续继续修复
+- 当前目标：v2.4.1 latest 已完成；inline assist v1 按计划实施（[docs/INLINE_ASSIST_PLAN.md](docs/INLINE_ASSIST_PLAN.md)），ADR-0016 accepted；T1（只读 ghost 壳 + 当前段 TB 术语前缀补全）已合入 #223（离线 155/155、Chrome headless DOM smoke 通过），待安装版 E310；T2/S1/S2 未开始；E306 用户安装版复测修复，E308/E309 未见问题。E307 启动时仍短暂显示前窗口（骨架未出现），用户已接受为已知问题，后续继续修复
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
 
 ## 验证状态
@@ -49,6 +49,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 - #220：2.4.1 prerelease 发版准备、发布说明、证据与安装版复测入口。
 - #221：2.4.1 提升 latest：用户安装版验收记录、E307 已知残余、release evidence 更新。
 - #222：inline assist v1 开发计划与 ADR-0016（proposed）入仓；未实现。
+- #223：inline assist T1 只读 ghost 壳 + 当前段 TB 术语前缀补全；离线守卫 155/155，待安装版 E310。
 - #112：退役旧入口文档并清理现行引用。
 - #113：新增 ADR-0009 行会话模块化共识。
 - #114：修复 i18n loader 测试的多行 node eval 兼容性。
