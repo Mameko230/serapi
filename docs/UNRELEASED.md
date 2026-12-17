@@ -13,7 +13,7 @@
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
 | — | — | （2.4.0 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.4.0.md，含 #199–#214 / E302–E305） | — | — | — |
-| 本 PR | B 类修复 | E306 真实 IME 上屏后收编 + 程序化编辑前 flush + Enter 建行 clean-text | #PR / 本 PR | agent | 离线 153/153、Electron 12/12、check_arch PASS；dev CDP 合成通过，物理 IME/安装版待 |
+| 本 PR | B 类修复 | E306 真实 IME 上屏后收编 + 程序化编辑前 flush + Enter 建行 clean-text | #216 / 本 PR | agent | 离线 153/153、Electron 12/12、check_arch PASS；dev CDP 合成通过，物理 IME/安装版待 |
 
 ## 详细记录
 
