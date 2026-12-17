@@ -222,3 +222,9 @@
 - 修复：styles.css 的白名单加入 `.segments > .tm-return`；workspace-contract CSS 静态守卫。无 JS 状态逻辑改动。
 - 同轮未加载目标现场测试：E318 已加载真实 `.hit-jump` 成功；目标块移出虚拟缓存（行变 `_virtual`）后实际点击仍加载 block 并跳目标；corpus cache 失效后真 scanRows（约3.8s）也成功跳未加载 #999。E318 后“未加载段未找到”的报告本轮未复现，待 E319 复测；若复现记录具体命中/提示。
 - 守卫：`electron/tests/workspace-contract.js`；离线全量 155/155、Electron 12/12、check_arch PASS。按 `docs/SMOKE.md` E319 复测。
+
+## E320 同文档 TM 未加载段：换行空格差异第二遍匹配（2026-12-17，dev 现场通过）
+
+- 用户重开 dev、第2段窗口1–100（总2500、块[1]）5条同文档命中都指未加载段；点第2条等约4.7s仍提示“同一文档中未找到”，filterTextCorpus.rows由0→2500。命中可见源 `[0222] ... 第一行第二行第三行`（归一化长度29），语料段222 src `[0222] ... 第一行 第二行 第三行`（长度31）：memoQ 命中显示省略换行空格、工作区 srcLines join 加入空格；normalizeTmJumpText 只压连续空白，不能归一有/无空格。压缩全部空白后5条各唯一命中2/222/202/362/182。
+- 修复：hits-core `tmJumpMatchScore/tmJumpPick` 加可选 ignoreWhitespace（去全部空白的第二遍）；app `pickFrom` 每个 source 候选先 exact 再 ignoreWhitespace，仍先 hit.src→srcPlain、loaded→corpus、target/rowNo tie-break 保留。不改显示文本。
+- 守卫：`tests/test_hits_core.js`（换行空格 case）、`tests/test_filter_runtime.js`（可见源去空格后走真实 ensureSelected）；**live dev**：reload 后点同一 `.hit-jump[1]` → toast 已跳到 #222，当前段2→222，出现 `← 回到先前段 #2`，点击回2并隐藏。离线全量155/155、Electron12/12、check_arch PASS；待安装版复测。

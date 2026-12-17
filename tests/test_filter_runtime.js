@@ -675,11 +675,12 @@ const TEST_CODE = `
     // E183: memoQ can expose the selected hit's visible source (src) while
     // srcPlain (symbol payload) describes another focused row. Jump matching
     // must try the visible hit text first, then fall back to the plain symbols;
-    // the memory target may also be an older translation.
+    // the memory target may also be an older translation. memoQ's display text
+    // may also elide line-break spaces that srcLines joining inserts in the row.
     segments[0].src = "Visible TM source";
     segments[1].src = "Current focused source";
     await jumpToTmHit({ type: "TM", doc: "synthetic.docx",
-      src: "Visible TM source", srcPlain: "Current focused source",
+      src: "VisibleTMsource", srcPlain: "Current focused source",
       tgt: "Old target display", tgtPlain: "Old target no longer current", rowNo: null });
     if (!tmReturnState || tmReturnState.origin.no !== 2)
       fail("same-source TM jump did not preserve the origin row: " + JSON.stringify(tmReturnState));

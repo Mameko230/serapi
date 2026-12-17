@@ -78,22 +78,26 @@
 
   // Same-document TM lookup is source-text driven. The target may legitimately
   // differ from the old translation in memory; require it only as a tie-break.
-  function tmJumpMatchScore(seg, wantedSrc, wantedTgt) {
+  // `ignoreWhitespace` is the second chance for line-break projection: memoQ's
+  // hit display may elide spaces that the workspace's srcLines join inserts.
+  function tmJumpMatchScore(seg, wantedSrc, wantedTgt, ignoreWhitespace) {
     if (!seg || seg._virtual) return 0;
-    const src = normalizeTmJumpText(seg.src);
-    const tgt = normalizeTmJumpText(seg.tgt);
-    const sources = tmJumpTextCandidates(wantedSrc);
-    const targets = tmJumpTextCandidates(wantedTgt);
+    const compact = ignoreWhitespace === true;
+    const key = (value) => compact ? value.replace(/\s+/g, "") : value;
+    const src = key(normalizeTmJumpText(seg.src));
+    const tgt = key(normalizeTmJumpText(seg.tgt));
+    const sources = tmJumpTextCandidates(wantedSrc).map(key);
+    const targets = tmJumpTextCandidates(wantedTgt).map(key);
     if (sources.length) return sources.includes(src) ? (targets.includes(tgt) ? 3 : 2) : 0;
     return targets.includes(tgt) ? 1 : 0;
   }
 
-  function tmJumpPick(rows, wantedSrc, wantedTgt, explicitNo) {
+  function tmJumpPick(rows, wantedSrc, wantedTgt, explicitNo, ignoreWhitespace) {
     let best = null;
     let bestScore = 0;
     let bestExplicit = false;
     for (const seg of rows || []) {
-      const score = tmJumpMatchScore(seg, wantedSrc, wantedTgt);
+      const score = tmJumpMatchScore(seg, wantedSrc, wantedTgt, ignoreWhitespace);
       if (!score) continue;
       const explicit = !!explicitNo && Number(seg.no) === explicitNo;
       if (score > bestScore || (score === bestScore && explicit && !bestExplicit)) {

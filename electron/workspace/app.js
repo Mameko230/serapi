@@ -1839,7 +1839,8 @@ async function jumpToTmHit(hit) {
   const pickFrom = (rows) => {
     const trySources = sourceTexts.length ? sourceTexts : [""];
     for (const wantedSrc of trySources) {
-      const picked = hitsCore.tmJumpPick(rows, wantedSrc, targetTexts, explicitNo);
+      const picked = hitsCore.tmJumpPick(rows, wantedSrc, targetTexts, explicitNo)
+        || hitsCore.tmJumpPick(rows, wantedSrc, targetTexts, explicitNo, true);
       if (picked) return picked;
     }
     return null;
