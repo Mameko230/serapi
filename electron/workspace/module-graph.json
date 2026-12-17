@@ -86,6 +86,7 @@
         "editor-input.js",
         "editor-actions.js",
         "inline-assist-core.js",
+        "inline-assist-v2-core.js",
         "inline-assist.js",
         "onboarding-tour.js",
         "update-center.js",
@@ -260,6 +261,10 @@
     "editor-actions.js": [],
     "inline-assist-core.js": [],
     "inline-assist.js": [
+      "inline-assist-core.js",
+      "inline-assist-v2-core.js"
+    ],
+    "inline-assist-v2-core.js": [
       "inline-assist-core.js"
     ],
     "onboarding-tour.js": [],

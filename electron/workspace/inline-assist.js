@@ -7,12 +7,14 @@
     const document = deps.document;
     const window = deps.window;
     const core = window.SerapiInlineAssistCore;
+    const v2 = window.SerapiInlineAssistV2;
     let active = null;
     let ghost = null;
     let compositionTimer = 0;
     let sentenceSchedule = 0;
     let sentenceScheduleIsFrame = false;
     let sentenceEntryKey = null;
+    let sentenceIndexCache = null;
 
     function elementOf(node) {
       if (!node) return null;
@@ -147,7 +149,10 @@
       const g = ensureGhost();
       if (!g) return false;
       g.text.textContent = String(candidate.displayText || candidate.suffix || "");
-      let meta = (candidate.label || "建议") + " · Tab 接受 · Esc 关闭";
+      let meta = candidate.label || "建议";
+      if (candidate.sourceLabel) meta += " · " + candidate.sourceLabel;
+      if (candidate.reasonLabel) meta += " · " + candidate.reasonLabel;
+      meta += " · Tab 接受 · Esc 关闭";
       if (candidate.droppedTags) meta += " · 将跳过 " + candidate.droppedTags + " 个 Tag";
       g.meta.textContent = meta;
       g.root.hidden = false;
@@ -172,7 +177,17 @@
 
     function candidateFor(hits, source, fragment) {
       const prefix = core.termPrefixCandidate({ hits, source, fragment });
-      return prefix || core.nearTermCandidate({ hits, source, fragment });
+      const candidate = prefix || core.nearTermCandidate({ hits, source, fragment });
+      if (!candidate) return null;
+      const hit = (hits || []).find((item) => item && item.type === "TB"
+        && String(item.tgt || "").replace(/\u200b/g, "") === String(candidate.targetText || ""));
+      if (hit) {
+        const name = String(hit.tbName || "").trim();
+        if (name) candidate.sourceLabel = name;
+      }
+      candidate.reasonLabel = candidate.kind === "term-prefix"
+        ? "前缀匹配" : "编辑距离 " + core.editDistance(candidate.targetText, candidate.fragment);
+      return candidate;
     }
 
     function sentenceUnitsFor(seg, side) {
@@ -194,55 +209,72 @@
     // Build an ephemeral, in-memory index from the rows already loaded in the
     // current document. It is never persisted and is rebuilt only for a new
     // entry into the target editor, not on every keystroke.
-    function sentenceCandidateFor(seg) {
-      if (!core || !deps.getSegments || !deps.getRuns) return null;
+    function sentenceCandidateFor(seg, targetBefore, allowFull) {
+      if (!core || !v2 || !deps.getSegments || !deps.getRuns) return null;
       const currentNo = Number(seg && seg.no);
       if (!Number.isFinite(currentNo)) return null;
       const currentSourceUnits = sentenceUnitsFor(seg, "src");
       if (!currentSourceUnits.length) return null;
-      const rows = [];
-      const liveRows = deps.getSegments() || [];
-      for (const row of liveRows) {
-        if (!row || row._virtual || row._loading) continue;
-        const rowNo = Number(row.no);
-        if (!Number.isFinite(rowNo) || rowNo >= currentNo) continue;
-        if (!savedTargetText(row)) continue;
-        const sourceUnits = sentenceUnitsFor(row, "src");
-        const targetUnits = sentenceUnitsFor(row, "tgt");
-        if (!sourceUnits.length || sourceUnits.length !== targetUnits.length) continue;
-        rows.push({
-          no: rowNo,
-          src: sourceUnits.map((unit) => unit.text).join("\n"),
-          tgt: targetUnits.map((unit) => unit.text).join("\n"),
-          targetUnits,
-        });
+      const sourceTexts = currentSourceUnits.map((unit) => unit.text);
+      const cacheKey = `${segmentEntryKey(seg)}|${deps.getHitsEpoch ? deps.getHitsEpoch() : 0}|${sourceTexts.join("\u0001")}`;
+      if (!sentenceIndexCache || sentenceIndexCache.key !== cacheKey) {
+        const rows = [];
+        const liveRows = deps.getSegments() || [];
+        for (const row of liveRows) {
+          if (!row || row._virtual || row._loading) continue;
+          const rowNo = Number(row.no);
+          if (!Number.isFinite(rowNo) || rowNo >= currentNo) continue;
+          if (!savedTargetText(row)) continue;
+          const sourceUnits = sentenceUnitsFor(row, "src");
+          const targetUnits = sentenceUnitsFor(row, "tgt");
+          if (!sourceUnits.length || sourceUnits.length !== targetUnits.length) continue;
+          rows.push({
+            no: rowNo,
+            src: sourceUnits.map((unit) => unit.text).join("\n"),
+            tgt: targetUnits.map((unit) => unit.text).join("\n"),
+            targetUnits,
+          });
+        }
+        sentenceIndexCache = {
+          key: cacheKey,
+          entries: v2.buildSentenceIndex({
+            currentNo,
+            sourceUnits: sourceTexts,
+            rows,
+            hits: deps.getHits ? deps.getHits() : [],
+          }),
+        };
       }
-      const candidate = core.sentenceReuseCandidate({
+      const candidate = v2.pickSentenceCandidate({
         currentNo,
-        currentSource: currentSourceUnits.map((unit) => unit.text).join("\n"),
-        rows,
-      });
+        sourceUnits: sourceTexts,
+        targetBefore: String(targetBefore || ""),
+        allowFull: allowFull !== false,
+      }, sentenceIndexCache.entries);
       if (!candidate) return null;
-      const targetUnit = candidate.row && candidate.row.targetUnits
-        ? candidate.row.targetUnits[candidate.targetIndex] : null;
-      if (!targetUnit || !Array.isArray(targetUnit.tokens) || !targetUnit.tokens.length) return null;
+      if (candidate.kind === "sentence-continuation") return candidate;
+      let sourceTokens = null;
+      if (candidate.kind === "sentence-reuse") {
+        const targetUnit = candidate.row && candidate.row.targetUnits
+          ? candidate.row.targetUnits[candidate.targetIndex] : null;
+        sourceTokens = targetUnit && Array.isArray(targetUnit.tokens) ? targetUnit.tokens : null;
+      } else if (candidate.kind === "tm-reuse" && candidate.hit) {
+        const hit = candidate.hit;
+        sourceTokens = Array.isArray(hit.tgtTokens) && hit.tgtTokens.length
+          ? hit.tgtTokens
+          : (Array.isArray(hit.tgtDetailTokens) && hit.tgtDetailTokens.length
+            ? hit.tgtDetailTokens : [{ t: "text", v: String(hit.tgt || "") }]);
+      }
+      if (!Array.isArray(sourceTokens) || !sourceTokens.length) return null;
       let mapped = null;
       if (deps.mapTokensToSource) {
-        try { mapped = deps.mapTokensToSource(seg, targetUnit.tokens); } catch (_) { mapped = null; }
+        try { mapped = deps.mapTokensToSource(seg, sourceTokens); } catch (_) { mapped = null; }
       }
       if (!mapped || !Array.isArray(mapped.tokens) || !mapped.tokens.length) return null;
       return {
-        kind: "sentence-reuse",
-        label: "句级复用",
-        sourceText: candidate.sourceText,
-        targetText: candidate.targetText,
-        displayText: candidate.targetText,
-        suffix: candidate.targetText,
+        ...candidate,
         tokens: mapped.tokens,
         droppedTags: Number(mapped.dropped) || 0,
-        rowNo: candidate.rowNo,
-        sourceIndex: candidate.sourceIndex,
-        targetIndex: candidate.targetIndex,
       };
     }
 
@@ -285,7 +317,8 @@
       const context = targetContext(getSelection());
       if (!context) return null;
       if (!document || !document.activeElement || !within(document.activeElement, context.editor)) return null;
-      const candidate = sentenceCandidateFor(seg);
+      const targetBefore = v2 ? v2.textBeforeCaret(context.range, context.line) : "";
+      const candidate = sentenceCandidateFor(seg, targetBefore, true);
       if (!candidate) return null;
       const rect = caretRect(context.range, context.line);
       if (!rect) return null;
@@ -293,7 +326,7 @@
       active = {
         candidate,
         segment: seg,
-        epoch: null,
+        epoch: deps.getHitsEpoch ? deps.getHitsEpoch() : 0,
         editor: context.editor,
         line: context.line,
         startContainer: context.range.startContainer,
@@ -303,6 +336,7 @@
     }
 
     function afterEditorRender() {
+      sentenceIndexCache = null;
       hide();
       const seg = deps.getCurrentSegment ? deps.getCurrentSegment() : null;
       const key = segmentEntryKey(seg);
@@ -314,6 +348,7 @@
 
     function onFocusIn(event) {
       if (!event || !closest(event.target, ".b-target-editor")) return;
+      sentenceIndexCache = null;
       hide();
       sentenceEntryKey = segmentEntryKey(deps.getCurrentSegment ? deps.getCurrentSegment() : null);
       scheduleSentenceEvaluation();
@@ -330,7 +365,11 @@
       const fragment = core.fragmentBeforeCaret(context.range, context.line);
       if (!fragment) return null;
       const hits = deps.getHits ? deps.getHits() : [];
-      const candidate = candidateFor(hits, seg.src, fragment);
+      let candidate = candidateFor(hits, seg.src, fragment);
+      if (!candidate && v2) {
+        const targetBefore = v2.textBeforeCaret(context.range, context.line);
+        candidate = sentenceCandidateFor(seg, targetBefore, false);
+      }
       if (!candidate) return null;
       const rect = caretRect(context.range, context.line);
       if (!rect) return null;
@@ -365,17 +404,21 @@
       if (!sameCaret(selection)) return false;
       const range = selection.getRangeAt(0);
       if (closest(range.startContainer, ".b-target-editor") !== active.editor) return false;
-      if (active.candidate.kind === "sentence-reuse") {
-        const fresh = sentenceCandidateFor(seg);
-        return !!fresh && fresh.kind === active.candidate.kind
-          && fresh.targetText === active.candidate.targetText
-          && fresh.rowNo === active.candidate.rowNo
-          && fresh.targetIndex === active.candidate.targetIndex
-          && fresh.droppedTags === active.candidate.droppedTags
-          && JSON.stringify(fresh.tokens) === JSON.stringify(active.candidate.tokens);
-      }
       const epoch = deps.getHitsEpoch ? deps.getHitsEpoch() : 0;
       if (epoch !== active.epoch) return false;
+      if (["sentence-reuse", "sentence-continuation", "tm-reuse"].includes(active.candidate.kind)) {
+        const targetBefore = v2 ? v2.textBeforeCaret(range, active.line) : "";
+        const fresh = sentenceCandidateFor(seg, targetBefore, true);
+        return !!fresh && fresh.kind === active.candidate.kind
+          && fresh.targetText === active.candidate.targetText
+          && fresh.suffix === active.candidate.suffix
+          && fresh.rowNo === active.candidate.rowNo
+          && fresh.sourceIndex === active.candidate.sourceIndex
+          && fresh.targetIndex === active.candidate.targetIndex
+          && fresh.hitIndex === active.candidate.hitIndex
+          && fresh.droppedTags === active.candidate.droppedTags
+          && JSON.stringify(fresh.tokens || null) === JSON.stringify(active.candidate.tokens || null);
+      }
       const fragment = core.fragmentBeforeCaret(range, active.line);
       if (fragment !== active.candidate.fragment) return false;
       const fresh = candidateFor(deps.getHits ? deps.getHits() : [], seg.src, fragment);
@@ -400,14 +443,15 @@
           return;
         }
         const candidate = active.candidate;
-        if (candidate.kind === "sentence-reuse") {
+        if (candidate.kind === "sentence-reuse" || candidate.kind === "tm-reuse") {
           if (event.preventDefault) event.preventDefault();
           hide();
           if (deps.rememberTargetSelection) deps.rememberTargetSelection();
           const inserted = deps.insertTokenFragmentAtTarget
             ? deps.insertTokenFragmentAtTarget(candidate.tokens) : false;
           if (inserted && candidate.droppedTags && deps.toast) {
-            deps.toast("已插入句级复用，跳过 " + candidate.droppedTags + " 个无法映射的 Tag");
+            deps.toast("已插入" + (candidate.label || "句级复用") + "，跳过 "
+              + candidate.droppedTags + " 个无法映射的 Tag");
           }
           return;
         }
@@ -471,6 +515,11 @@
       if (!sameCaret(getSelection())) hide();
     }
 
+    function invalidate() {
+      sentenceIndexCache = null;
+      hide();
+    }
+
     if (document && typeof document.addEventListener === "function") {
       document.addEventListener("input", onInput);
       document.addEventListener("compositionstart", hide, true);
@@ -492,7 +541,7 @@
       evaluate,
       evaluateSentence,
       hide,
-      invalidate: hide,
+      invalidate,
       afterEditorRender,
       handleKeydown,
       getCandidate: () => active && active.candidate,

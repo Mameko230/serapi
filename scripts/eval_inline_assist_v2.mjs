@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Offline evaluator for the synthetic inline assist v2 dataset.
-// Usage: node scripts/eval_inline_assist_v2.mjs [--mode v1]
-// Default is v1 baseline until a v2 evaluator is wired in the implementation PR.
+// Usage: node scripts/eval_inline_assist_v2.mjs [--mode v1|v2]
+// v1 is the frozen baseline; v2 is the candidate-aware implementation.
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -11,7 +11,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dataset = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'inline-assist-v2', 'eval-cases.json'), 'utf8'));
 const modeArg = process.argv.indexOf('--mode');
 const mode = modeArg >= 0 ? String(process.argv[modeArg + 1] || '') : 'v1';
-if (mode !== 'v1') throw new Error('this baseline revision only supports --mode v1');
+if (!['v1', 'v2'].includes(mode)) throw new Error('unsupported mode: ' + mode);
 
 if (dataset.synthetic !== true) throw new Error('dataset must be synthetic:true');
 if (!Array.isArray(dataset.cases) || dataset.cases.length !== 60) throw new Error('expected 60 cases');
@@ -38,6 +38,8 @@ const context = { window: {}, console, JSON, Array, String, Object, Number, Map,
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'electron', 'workspace', 'inline-assist-core.js'), 'utf8'), context);
 const core = context.window.SerapiInlineAssistCore;
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'electron', 'workspace', 'inline-assist-v2-core.js'), 'utf8'), context);
+const v2 = context.window.SerapiInlineAssistV2;
 
 function eligibleRows(c) {
   // The controller already filters unsaved/dirty rows before its v1 index;
@@ -62,6 +64,26 @@ function v1Baseline(c) {
   return { kind: 'sentence-reuse', targetText: candidate.targetText, suffix: candidate.targetText, rowNo: candidate.rowNo };
 }
 
+function v2Candidate(c) {
+  if (c.trigger === 'typing') {
+    const fragment = core.currentFragment(c.targetBefore);
+    const input = { hits: c.hits || [], source: c.source, fragment };
+    const term = core.termPrefixCandidate(input) || core.nearTermCandidate(input);
+    if (term) return { kind: term.kind, targetText: term.targetText, suffix: term.suffix };
+  }
+  const candidate = v2.pickSentenceCandidate({
+    sourceUnits: core.splitSentences(c.source),
+    targetBefore: c.targetBefore,
+    currentNo: c.currentNo,
+    rows: eligibleRows(c),
+    hits: c.hits || [],
+    allowFull: c.trigger === 'entry',
+  });
+  if (!candidate) return null;
+  return { kind: candidate.kind, targetText: candidate.targetText, suffix: candidate.suffix,
+    ...(candidate.rowNo === undefined ? {} : { rowNo: candidate.rowNo }) };
+}
+
 function score(candidate, expected) {
   if (!expected) return !candidate;
   if (!candidate) return false;
@@ -72,12 +94,15 @@ function score(candidate, expected) {
 }
 
 const outcomes = dataset.cases.map((c) => {
-  const candidate = v1Baseline(c);
+  const candidate = mode === 'v1' ? v1Baseline(c) : v2Candidate(c);
   const ok = score(candidate, c.expected);
+  if (!ok && mode === 'v2' && c.expect === 'suggest') {
+    return { id: c.id, direction: c.direction, category: c.category, expect: c.expect, ok,
+      result: candidate ? 'wrong-suggestion' : 'none' };
+  }
   return {
     id: c.id, direction: c.direction, category: c.category, expect: c.expect, ok,
     result: candidate ? 'suggested' : 'none',
-    got: candidate ? { kind: candidate.kind, targetText: candidate.targetText, suffix: candidate.suffix, rowNo: candidate.rowNo } : null,
   };
 });
 

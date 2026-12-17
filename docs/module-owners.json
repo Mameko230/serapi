@@ -145,11 +145,12 @@
       "owner": "workspace-inline-assist",
       "files": [
         "electron/workspace/inline-assist-core.js",
+        "electron/workspace/inline-assist-v2-core.js",
         "electron/workspace/inline-assist.js"
       ],
       "public": ["create(deps): evaluate/evaluateSentence/afterEditorRender/hide/invalidate/handleKeydown/getCandidate/isVisible"],
-      "state": "transient read-only inline-assist ghost, term prefix/near candidate and ephemeral in-memory sentence-reuse candidate; no canonical Segment/Tag/store",
-      "deps": ["inline-assist-core.js"],
+      "state": "transient read-only inline-assist ghost, term prefix/near candidate and context-aware ephemeral sentence-reuse/prefix/TM candidate; no canonical Segment/Tag/store",
+      "deps": ["inline-assist-core.js", "inline-assist-v2-core.js"],
       "tests": ["tests/test_inline_assist_core.js", "tests/test_inline_assist.js"],
       "smoke": ["E310", "E311", "E312"],
       "p0": true

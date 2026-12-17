@@ -77,6 +77,7 @@
 | 未缓存段命中 loading 收尾（同 no+key 行对象替换仍落结果）；loading 中筛选不假空；TM 跳转按钮 busy/禁用/取消 | `tests/test_filter_runtime.js`、`tests/test_hits_view.js` | E321 |
 | 单段 5000 字长文 TB 高亮/标点重绘（O(标点×ranges) 的 Range 比较） | `tests/test_term_overlap_index.js`、`tests/test_api_fixtures.py`、`scripts/bench_long_segment.mjs` | E322（隔离 fixture dev 基准） |
 | inline assist v2 合成评测集（60 条日→中/中→日）与 v1 基线：30 正例/30 负例结构、v1 16/30 覆盖与 6 误报 | `tests/test_inline_assist_v2_eval.js`、`scripts/eval_inline_assist_v2.mjs` | E324（v1 基线） |
+| inline assist v2 第一片 A+D：上下文句级复用/整句前缀续写/TM 精确/来源说明/索引缓存 | `tests/test_inline_assist_v2_eval.js`、`tests/test_inline_assist_core.js`、`tests/test_inline_assist.js` | E325（隔离 fixture dev smoke 通过；安装版待） |
 | 全文过滤 | `tests/test_filter_runtime.js`；`tests/test_full_document_ops.py` | E104/E105 |
 | Hits/TM/TB | `tests/test_hits_core.js`；`tests/test_hits_view.js`；`tests/test_hits.js` | E192/E256 |
 | TM 详情内联 diff | `tests/test_hits_detail.js` | E256 |
