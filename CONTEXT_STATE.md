@@ -6,7 +6,7 @@
 - 更新时间：2026-12-17
 - 分支：`main`（以 `git log -1` 为准）
 - 最近主线：以 `git log -1` 为准（2026-12-17 #216–#219 E306–E309 修复）；当前发布 v2.4.1（latest，已由用户安装版复测/验收）
-- 当前目标：v2.4.1 latest 已完成；inline assist v1 按计划实施（[docs/INLINE_ASSIST_PLAN.md](docs/INLINE_ASSIST_PLAN.md)），ADR-0016 accepted；T1（只读 ghost 壳 + 当前段 TB 术语前缀补全）已合入 #223（离线 155/155、Chrome headless DOM smoke 通过），待安装版 E310；T2/S1/S2 未开始；E306 用户安装版复测修复，E308/E309 未见问题。E307 启动时仍短暂显示前窗口（骨架未出现），用户已接受为已知问题，后续继续修复
+- 当前目标：v2.4.1 latest 已完成；inline assist v1 四片 T1/T2/S1/S2 已按 #223/#225/#226/#227 离线合入（[docs/INLINE_ASSIST_PLAN.md](docs/INLINE_ASSIST_PLAN.md)，ADR-0016 accepted）：155/155、Electron 12/12、check_arch PASS、Chrome headless DOM smoke 通过；E310–E312 待安装版真机验证，整个 v1 仍未标“已实现”。E306/E308/E309 未见问题；E307 启动时仍短暂显示前窗口（骨架未出现），用户已接受为已知问题，后续继续修复
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
 
 ## 验证状态
@@ -19,7 +19,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 
 ## 当前架构事实
 
-- workspace 模块图：`electron/workspace/module-graph.json`（87 scripts）；`app.js` 4,400 行组合根；bridge 38/38 ESM 源 + 预构建 bundle。
+- workspace 模块图：`electron/workspace/module-graph.json`（87 scripts）；`app.js` 4,406 行组合根；bridge 38/38 ESM 源 + 预构建 bundle。
 - 已抽 workspace 模块：autosave-manager/confirm-coordinator/status-authority/row-switch-orchestrator/hits-manager/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input/editor-actions/inline-assist/onboarding-tour/update-center/assets/settings/font/window-background/jump-dialog/home-view/concordance/punctuation/task-picker/target-caret/target-edit/document-switch/workspace-splitter/engine-events/ui-config/preferences/filter-native/hit-menu/filter-run/segment-detail/status-sync/page-meta/virtual-block/write-back/engine-sync/local-edit-state/segment-select 等；完整脚本与依赖顺序见 `electron/workspace/module-graph.json`，模块职责见 `docs/MODULE_GOVERNANCE.md`。
 - 模块治理：`docs/MODULE_GOVERNANCE.md` 定义 owner/公开面/状态所有权；`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记 20 个高风险模块；`tests/test_module_contract.py` 守卫 owner/测试/冒烟/依赖，`tests/test_architecture_limits.py` 与 `tests/test_module_contract.py` 共用唯一预算源 `tests/architecture_budget.py`（app.js 4,500 行）。
 - ADR：16 份；ADR-0016（inline assist 层）、ADR-0014（文档切换事务）与 ADR-0015（切段不自动写回）accepted，ADR-0011 superseded（未实施自动写回）。
@@ -50,6 +50,9 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 - #221：2.4.1 提升 latest：用户安装版验收记录、E307 已知残余、release evidence 更新。
 - #222：inline assist v1 开发计划与 ADR-0016（proposed）入仓；未实现。
 - #223：inline assist T1 只读 ghost 壳 + 当前段 TB 术语前缀补全；离线守卫 155/155，待安装版 E310。
+- #225：inline assist T2 近形术语纠错（4–6 字 ≤1、≥7 字 ≤2、≤3 字不纠）+ 精确片段替换；离线守卫通过，待安装版 E311。
+- #226：inline assist S1 句级纯核心（最小句切/标准化/变量保护/保守配对/最近保存选择）；离线 core 守卫通过，待 S2 接线。
+- #227：inline assist S2 句级 ghost、进入触发、整句 token 插入与 Tag 映射/跳过提示；四片离线实现，待安装版 E310–E312。
 - #112：退役旧入口文档并清理现行引用。
 - #113：新增 ADR-0009 行会话模块化共识。
 - #114：修复 i18n loader 测试的多行 node eval 兼容性。
