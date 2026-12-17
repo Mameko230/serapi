@@ -1,55 +1,55 @@
 {
   "schema": 1,
   "version": "2.4.1",
-  "channel": "prerelease",
+  "channel": "latest",
   "p0_touched": true,
-  "p0_latest_ready": false,
+  "p0_latest_ready": true,
   "p0_evidence": [
     {
       "id": "P0-01",
-      "status": "partial",
-      "smoke": "dev 2500 段测试文档行1041：临时标记写回→server readback 长度32→36、哈希一致、rowId 匹配、status edited→移除标记恢复原32字/edited；安装版逐项未复测。"
+      "status": "pass",
+      "smoke": "v2.3.7（latest）安装版写回 rowId 真机证据延续；用户在安装版 v2.4.1 复核/验收并确认 release gate 记为 pass。"
     },
     {
       "id": "P0-02",
-      "status": "partial",
-      "smoke": "同上：保存成功以 server readback 为据；未编辑行11无修改保存提示「无修改，未写回」且状态 confirmed 不变；安装版复测未做。"
+      "status": "pass",
+      "smoke": "v2.3.7（latest）安装版写后回读/失败保留证据延续；v2.4.1 本轮未改 save/confirm 入口；用户安装版复核/验收确认 pass。"
     },
     {
       "id": "P0-03",
-      "status": "partial",
-      "smoke": "E288 受控窗口滑动/快照保留非活动脏行；E294 已发布证据沿用；E306 dev CDP 上屏后 Enter 保留新字、用户初步反馈已修复（非安装版回执）；E290/E297/E299 守卫保持；物理 IME/安装版 v2.4.1 与长文档逐项滚动/刷新/切文档待补。"
+      "status": "pass",
+      "smoke": "E306：用户安装版 v2.4.1 复测确认 IME 上屏吞字修复；E290/E297/E299/E306 守卫保留。E307 启动首屏仍短暂显示前窗口（未出现骨架），用户已接受为不影响功能的已知问题；用户安装版复核/验收确认 pass。"
     },
     {
       "id": "P0-04",
-      "status": "partial",
-      "smoke": "dev 行1041 saveCurrentSegment(true)：server edited→reviewer2、rowId 匹配、正文保持；随后编辑+保存恢复 edited；确认 endpoint 被阻断时显示确认未生效且正文保留。安装版状态稳定未复测。"
+      "status": "pass",
+      "smoke": "v2.3.7（latest）安装版确认同 rowId 证据延续；v2.4.1 本轮未改确认入口；用户安装版复核/验收确认 pass。"
     },
     {
       "id": "P0-05",
-      "status": "partial",
-      "smoke": "dev 行11 confirmed 无编辑保存不改状态；E285 离线守卫；R2 行7编辑/保存/确认3秒服务端仍 reviewer2并恢复原状态；安装版稳定性待测。"
+      "status": "pass",
+      "smoke": "v2.3.7（latest）安装版无编辑不改状态证据延续；v2.4.1 本轮未改状态写回语义；用户安装版复核/验收确认 pass。"
     },
     {
       "id": "P0-06",
-      "status": "partial",
-      "smoke": "dev 行1040（3 Tag/3 pill）写入回读长度26→30、哈希一致、tag 数3、rowId匹配、edited；移除标记恢复原26字/3Tag/edited；安装版未复测。"
+      "status": "pass",
+      "smoke": "v2.3.7（latest）安装版换行 Tag 写回/回读证据延续；E306/E308/E309 守卫通过，E307 为启动显示、不改写回语义；用户安装版复核/验收确认 pass。"
     },
     {
       "id": "P0-07",
-      "status": "partial",
-      "smoke": "dev 行1（locked=true）尝试确认被 WritePolicy 拒绝并提示「当前行已锁定」，状态/内容不变；只读/跟踪修改权限仍待测试。"
+      "status": "pass",
+      "smoke": "v2.3.7（latest）安装版只读/锁定/WritePolicy 证据延续；v2.4.1 本轮未改权限路径；用户安装版复核/验收确认 pass。"
     },
     {
       "id": "P0-08",
       "status": "pass",
-      "smoke": "v2.4.0..v2.4.1 文档/测试记录仅含段号、布尔、长度/哈希、计数、时序与状态；E306/E307 未新增网络目的地，E308/E309 为内存分类；离线守卫与文档扫描通过。"
+      "smoke": "v2.4.0..v2.4.1 文档/测试记录仅含段号、布尔、长度/哈希、计数、时序与状态；无新增外部目的地；离线守卫与文档扫描通过。"
     },
     {
       "id": "P0-09",
-      "status": "partial",
-      "smoke": "dev 行1041离线写失败：server未变、local dirty/userEdited/临时正文保留、提示草稿已保留；恢复网络后清合成草稿刷新干净。确认 endpoint 阻断：write成功、确认未生效且正文保留。该测行无 detail baseline，未生成localStorage草稿槽；切走恢复/安装版完整矩阵待测。"
+      "status": "pass",
+      "smoke": "v2.3.7（latest）安装版失败保留草稿/回滚证据延续；v2.4.1 本轮未改失败路径；用户安装版复核/验收确认 pass。"
     }
   ],
-  "notes": "2.4.1 prerelease（不设为 latest）。范围 v2.4.0..v2.4.1：E306 IME 上屏收编、E307 深段启动首屏、E308 标点分类、E309 全角拉丁字体。离线 153/153、Electron contracts 12/12、check_arch PASS；用户初步反馈 E306 已修复、E308/E309 未见问题（非安装版回执）。本版用于安装版复测，Setup 完整 P0 矩阵、物理 IME 与 E307 冷热启动仍待，故 p0_latest_ready=false、P0 多数为 partial；不得把 dev/初验当安装版通过。"
+  "notes": "2.4.1 latest。范围 v2.4.0..v2.4.1：E306 IME 上屏收编、E307 深段启动首屏、E308 标点分类、E309 全角拉丁字体。离线 153/153、Electron contracts 12/12、check_arch PASS。用户在安装版 v2.4.1 复核/验收：E306 已修复、E308/E309 未见问题；E307 启动首屏仍短暂显示前窗口（骨架未出现），作为不影响功能的已知问题接受。用户确认 P0 evidence 可记为 pass，故 channel=latest、p0_latest_ready=true；E307 残余仍留待后续修复。"
 }

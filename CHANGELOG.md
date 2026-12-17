@@ -3,13 +3,13 @@
 > 这个文件只保留正式 Release 摘要；历史版本见 [`docs/archive/changelog/CHANGELOG_2026-12-08.md`](docs/archive/changelog/CHANGELOG_2026-12-08.md)。
 > 未发版变更写 [`docs/UNRELEASED.md`](docs/UNRELEASED.md)。
 
-## 2.4.1（2026-12-17，prerelease）
+## 2.4.1（2026-12-17，latest）
 
 - 修复真实 IME 上屏后 model 未收编导致的吞字：compositionend 先收编，Enter/合并/删除前同步，Enter 建行使用干净 token 文本。
-- 修复深段记忆启动时先闪出首窗口：boot 恢复记忆段前隐藏工作区，并提前预取目标块，不等暂态 total。
+- 深段启动首屏加入隐藏工作区与目标块提前预取（不等暂态 total）；安装版 v2.4.1 复测仍短暂显示前窗口（骨架未出现），已接受为已知问题。
 - 修复标点分类整块误判：全角拉丁字母/数字、CJK 文字标记和非标点符号不再当标点，也不再把全角字母/数字转半角。
 - 全角拉丁字母/数字归入 Latin 字体 run；全角标点与半角片假名仍归 CJK。
-- 本版为预发布，安装版物理 IME、启动首屏与标点/字体目检待复测。
+- 本版为 latest；用户安装版复核/验收确认 P0 可发布，E306/E308/E309 未报问题；E307 残余短闪现记为已知问题，不阻塞本版。
 
 ## 2.4.0（2026-12-17，prerelease）
 

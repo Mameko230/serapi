@@ -5,7 +5,7 @@
 
 ## 当前 / 历史
 
-- 当前：`docs/RELEASE_2.4.1.md`（保留在 `docs/` 根目录，prerelease）
+- 当前：`docs/RELEASE_2.4.1.md`（保留在 `docs/` 根目录，latest）
 - 历史：本目录 `RELEASE_2.0.0.md` ～ `RELEASE_2.4.0.md`
 
 ## 规则
