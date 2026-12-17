@@ -17,7 +17,7 @@
 | — | — | （2.4.0 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.4.0.md，含 #199–#214 / E302–E305） | — | — | — |
 | 本 PR | B 类修复 | E306 真实 IME 上屏后收编 + 程序化编辑前 flush + Enter 建行 clean-text | #216 / 本 PR | agent | 离线 153/153、Electron 12/12、check_arch PASS；dev CDP 合成通过，物理 IME/安装版待 |
 | 本 PR | B 类修复/优化 | E307 深段启动首屏不闪前窗：隐藏至记忆段恢复 + 目标块早期预取（不等暂态 total） | #217 / 本 PR | agent | 离线 153/153、Electron 12/12、check_arch PASS；dev 3 次重载首次可见即记忆段，待真机/安装版 |
-| 本 PR | A 类修复 | E308 标点分类移除全角/CJK 整块误判；全角字母不再当标点/转半角 | #PR / 本 PR | agent | 离线 153/153、Electron 12/12、check_arch PASS；安装版目检待 |
+| 本 PR | A 类修复 | E308 标点分类移除全角/CJK 整块误判；全角字母不再当标点/转半角 | #218 / 本 PR | agent | 离线 153/153、Electron 12/12、check_arch PASS；安装版目检待 |
 
 ## 详细记录
 
