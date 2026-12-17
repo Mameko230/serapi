@@ -74,6 +74,7 @@
 | Release evidence/channel | `tests/test_release_channel.py`；`tests/test_release_workflow.py` | 发布流程 |
 | 发版/安装包 | `electron/tests/packaging-contract.js`；`tests/test_release_ready.py` | 发布 checklist |
 | 字体/样式 token | `tests/test_style_modules.py`；workspace-contract | E224 |
+| 全角拉丁字母/数字使用 Latin 字体 run（E309）：全角标点、半角片假名仍 CJK | `tests/test_font_settings.js` | E309 |
 
 ## 历史
 

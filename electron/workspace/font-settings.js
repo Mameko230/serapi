@@ -104,7 +104,7 @@ function cssFontFamily(value, fallback) {
 }
 
 const CJK_SCRIPT_CHAR = /[\u2e80-\u2fff\u3000-\u303f\u3040-\u30ff\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef\uac00-\ud7af]/;
-const LATIN_SCRIPT_CHAR = /[A-Za-z0-9\u00c0-\u024f]/;
+const LATIN_SCRIPT_CHAR = /[A-Za-z0-9\u00c0-\u024f\uff10-\uff19\uff21-\uff3a\uff41-\uff5a]/;
 const CONTEXT_QUOTE_CHARS = new Set("“”‘’");
 const CJK_QUOTE_CHARS = new Set("「」『』");
 
@@ -116,8 +116,10 @@ function fontScriptFallback(side) {
 function splitScriptRuns(text, fallback) {
   const chars = Array.from(String(text || ""));
   const classes = chars.map((ch) => {
-    if (CJK_SCRIPT_CHAR.test(ch)) return "cjk";
+    // Fullwidth ASCII letters/digits are Latin even though the broad CJK block
+    // also contains fullwidth punctuation and halfwidth katakana.
     if (LATIN_SCRIPT_CHAR.test(ch)) return "latin";
+    if (CJK_SCRIPT_CHAR.test(ch)) return "cjk";
     if (ch === '"' || ch === "'") return "latin";
     if (CJK_QUOTE_CHARS.has(ch)) return "cjk";
     // Curly quotes and neutral punctuation inherit the nearest script. This

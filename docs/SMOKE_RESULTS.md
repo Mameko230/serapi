@@ -7,10 +7,10 @@
 ## 当前按 v2.4.0（prerelease）发布证据的状态
 
 - v2.4.0 发布时点：`release-evidence.json` 为 `channel=prerelease`、`p0_latest_ready=false`；P0-01–P0-07/P0-09 为 `partial`（有 dev 抽测，安装版未复测），P0-08 为 `pass`。不得把 dev 结果外推为 Setup 通过。
-- 离线 153/153、Electron 12/12、check_arch PASS；E304/E305 的 QA/Tag 规则 dev 抽测见 `docs/SMOKE.md`，E306/E307 的 dev 抽测见下节，E308 离线分类/转换测试见 PR；P0 两轮 dev 抽测见下节。
+- 离线 153/153、Electron 12/12、check_arch PASS；E304/E305 的 QA/Tag 规则 dev 抽测见 `docs/SMOKE.md`，E306/E307 的 dev 抽测见下节，E308/E309 离线分类测试见 PR；P0 两轮 dev 抽测见下节。
 - v2.3.7 发布时点的 P0-01–P0-09 pass 证据记录在 [archive/releases/RELEASE_2.3.7.md](archive/releases/RELEASE_2.3.7.md)；Setup 逐项 P0 本轮未重跑。
 - `docs/P0_GUARD_INDEX.md` 当前改动面仍按 🧪 保留，不以发布时点的记录覆盖新改动；**待真机清单**以 `docs/SMOKE.md`、`docs/P0_GUARD_INDEX.md`、`docs/BUGS.md` 为准。
-- E294–E308 的逐项安装包回执未在本文件完整收口；安装版复测按用户要求最后做。
+- E294–E309 的逐项安装包回执未在本文件完整收口；安装版复测按用户要求最后做。
 
 ### 2026-12-16 · dev 冒烟复测（E302/E303/E284/E288；非安装版回执）
 
