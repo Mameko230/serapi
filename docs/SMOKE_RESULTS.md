@@ -12,6 +12,13 @@
 - `docs/P0_GUARD_INDEX.md` 的逐项守卫生效范围与后续待办仍保留 🧪；latest 通道依据为 `release-evidence.json` 的 pass 记录，细节以 `docs/SMOKE.md`、`docs/P0_GUARD_INDEX.md`、`docs/BUGS.md` 为准。
 - E294–E309 的逐项安装版回执以用户 v2.4.1 复核/验收、Release notes 与本文件为准；E307 首屏残余仍待后续修复。
 
+### 2026-12-18 · E325 inline assist v2 打包安装版复测（win-unpacked，通过；未跑 Setup）
+
+- 构建：`main` `8f58265` package 2.4.1；PyInstaller 重建 sidecar；electron-builder 26.18.0 生成 `Serapi-Setup-2.4.1.exe`（130,045,822 bytes）与同资源 `win-unpacked`；`verify-clean-package.cjs` = 无本地 profile/user data。用干净 Electron runtime 副本绕过运行中 dev 的锁定 `SerapiSession`，不打包用户配置。
+- 环境：`electron/dist/win-unpacked/Serapi.exe`（app.asar 含 v2 helper，2,710,321 bytes），fresh 隔离 `LOCALAPPDATA`，fixture 模式，CDP 9226；合成 2 段，无真实项目/正文/URL/GUID。**未运行 NSIS Setup 覆盖现有安装，因此不是 Setup 安装回执。**
+- 通过证据：旧段同源句为空目标显示 `句级复用 · 同文档 #1 · 完全一致 · Tab 接受 · Esc 关闭`；真实 CDP `Input.insertText("打开")` → ghost 只显示 `设置界面。`，meta `句级续写 · 同文档 #1 · 前缀匹配 · Tab 接受 · Esc 关闭`，ghost 父节点 BODY/编辑根外；真实 Tab 后 target/tgt=`打开设置界面。`、dirty=true、ghost hidden/candidate null。注入一条源句完全相等、rate=99% 的合成 TM hit 并清空旧段同句目标后 → `TM 精确命中 · 合成TM-A · 完全一致 · 命中率 99% · Tab 接受 · Esc 关闭`，kind=`tm-reuse`；真实 Tab 后同样新值、dirty=true、ghost hidden。
+- 产物指纹：`win-unpacked/Serapi.exe` SHA-256 `A16E1EE1553951C170ADD0B18B787322FBD561977D2A85BC86A59D0BEEB25948`；`Serapi-Setup-2.4.1.exe` SHA-256 `F5D73C00C5A2E8F55BF9E0B5AEF6BF5F994FACD83A4A1E4DB41D269C7BC8FE89`。
+- 未覆盖/边界：Setup 安装向导及默认安装目录实装；IME/退格/带 Tag/多句歧义等其余 E325 清单由离线 controller 守卫覆盖，本轮安装版二进制只抽测了复用、前缀续写和 TM 精确三条。自动化窗口 rAF 未 tick，首条复用候选在焦点/选区就绪后由 `evaluateSentence()` 触发；focusin→rAF 定时由离线测试守卫。
 ### 2026-12-17 · v2.4.1 安装版用户复测/验收（latest 提升依据）
 
 - E306：用户在安装版 v2.4.1 反馈已修复；E308/E309：用户反馈未见问题。

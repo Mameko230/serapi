@@ -6,7 +6,7 @@
 - 更新时间：2026-12-18
 - 分支：`main`（以 `git log -1` 为准）
 - 最近主线：以 `git log -1` 为准（2026-12-18 #246 E322 长段 term overlap 性能；#245 E321 命中 loading 与 TM 跳转反馈）；当前发布 v2.4.1（latest，已由用户安装版复测/验收）
-- 当前目标：v1 inline assist（E310–E312）已由用户确认安装版通过；inline assist v2 第一片 A+D 已离线实现并隔离 fixture dev smoke 通过（E325）：上下文/整句前缀续写/TM 精确命中/排序来源说明，v2 评测 60/60。下一步安装版复测 E325 并补结果；B/C 只评测，不启用。
+- 当前目标：v1 inline assist（E310–E312）已由用户确认安装版通过；inline assist v2 第一片 A+D 已离线实现，v2 评测 60/60，dev smoke 与 2026-12-18 打包安装版（win-unpacked，隔离 fixture）复测通过（E325）：上下文/整句前缀续写/TM 精确命中/排序来源说明。未跑 NSIS Setup 覆盖现有安装；B/C 只评测，不启用。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
 
 ## 验证状态
