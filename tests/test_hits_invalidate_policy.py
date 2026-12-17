@@ -22,5 +22,7 @@ assert "function scheduleRemoteHitsInvalidation()" in app \
     "远端内容变化的全量命中失效必须保留"
 assert "hitsBridgeDirty" in app, \
     "术语变更后的 Engine raw 缓存失效门必须保留"
+assert 'scheduleHitsRefresh(current, "remote-invalidate", 180);' in app, \
+    "远端全局失效必须为当前行重开新 epoch 的命中读取，不能把 hitsLoading 留在旧请求上"
 
 print("HITS_INVALIDATE_POLICY_TEST: PASS")

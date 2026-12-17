@@ -13,6 +13,9 @@ export function create(deps) {
       window.__md._tm = value;
       return value;
     }
+    function generations() {
+      return window.__md._tmReqGen || (window.__md._tmReqGen = {});
+    }
     function tmHitsReq(rowNo, rowId) {
       var id = rowKey(rowId);
       if (!id) {
@@ -20,7 +23,12 @@ export function create(deps) {
         try { deps.push('tm-err', { row: rowNo, err: err }); } catch (e) {}
         return { ok: false, err: err };
       }
+      var sequence = generations();
+      var generation = (Number(sequence[id]) || 0) + 1;
+      sequence[id] = generation;
+      var isCurrent = function () { return sequence[id] === generation; };
       var fail = function (err) {
+        if (!isCurrent()) return;
         write(id, { status: 'done', ok: false, err: String(err) });
         try { deps.push('tm-err', { row: rowNo, rowId: id, err: String(err).slice(0, 200) }); } catch (e) {}
       };
@@ -33,7 +41,7 @@ export function create(deps) {
       } catch (e) {}
       write(id, { status: 'pending', t: Date.now() });
       try {
-        deps.fetchHits(rowNo, fail, id);
+        deps.fetchHits(rowNo, fail, id, isCurrent);
         return { ok: true, rowId: id };
       } catch (e) {
         fail(e.message);

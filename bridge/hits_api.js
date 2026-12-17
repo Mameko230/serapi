@@ -34,7 +34,7 @@ export function create(deps) {
 
     // Fetch raw hits by rowId only. This does not depend on the active editor
     // row and therefore can warm adjacent rows before the user selects them.
-    function fetchRawHits(rowNo, onDone, onFail, rowId) {
+    function fetchRawHits(rowNo, onDone, onFail, rowId, isCurrent) {
       var packed = hitsForRow(rowNo, rowId);
       if (packed.err) return onFail(packed.err);
       var rowId = packed.rowId;
@@ -46,6 +46,7 @@ export function create(deps) {
         })
         .then(function (entries) {
           if (!Array.isArray(entries)) throw new Error('命中返回不是数组');
+          if (typeof isCurrent === 'function' && !isCurrent()) return;
           cacheRaw(String(rowId), entries);
           onDone(entries, rowId);
         })
@@ -70,20 +71,23 @@ export function create(deps) {
       return true;
     }
 
-    function fetchHits(rowNo, onFail, rowId) {
+    function fetchHits(rowNo, onFail, rowId, isCurrent) {
       ensureDoc();
+      var current = typeof isCurrent === 'function' ? isCurrent : function () { return true; };
       var packed = hitsForRow(rowNo, rowId);
       if (packed.err) return onFail(packed.err);
       rowId = packed.rowId;
       var cached = rowId !== null && rowId !== undefined ? rawCache[String(rowId)] : null;
       if (cached && Date.now() - cached.at < 60000) {
+        if (!current()) return;
         if (finishHits(rowNo, rowId, cached.entries)) return;
       }
       fetchRawHits(rowNo, function (entries, id) {
+        if (!current()) return;
         if (!finishHits(rowNo, id, entries)) {
           onFail('行已切走');
         }
-      }, onFail, rowId);
+      }, onFail, rowId, current);
     }
 
     function prefetchHits(rowNo, rowId) {

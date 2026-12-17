@@ -134,7 +134,7 @@ export function startBridge() {
       }
       return __hitsApi;
     }
-    function newFetchHitsApi(rowNo, onFail, rowId) { return newHitsApi().fetchHits(rowNo, onFail, rowId); } function newPrefetchHitsApi(rowNo, rowId) { return newHitsApi().prefetchHits(rowNo, rowId); }
+    function newFetchHitsApi(rowNo, onFail, rowId, isCurrent) { return newHitsApi().fetchHits(rowNo, onFail, rowId, isCurrent); } function newPrefetchHitsApi(rowNo, rowId) { return newHitsApi().prefetchHits(rowNo, rowId); }
     var __newRows = null;
     function newNewRows() {
       if (!__newRows) {
@@ -630,4 +630,3 @@ export function startBridge() {
 }
 
 startBridge();
-

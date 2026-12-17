@@ -28,6 +28,8 @@
 | 保存已确认段（Ctrl+S）后左栏立即采用服务端 PUT 返回状态并强制状态刷新；写前在途 poll 不能把状态压回确认 | `tests/test_write_flow_guards.js`；`tests/test_status_authority.js` | E313 |
 | 确认后自动前进 / 状态收敛期间不重建当前 editor：状态 ack 只原位更新状态文本；status-only `rows-updated` 不触发 detail/全工作区刷新；纯状态远端更新不重绘；确认但将自动前进时旧行不被预渲染 | `tests/test_engine_events.js`；`tests/test_engine_generation_guards.js`；`tests/test_write_flow_guards.js` | E314 |
 | 自动前进/切段加载 TM/TB：无缓存时保留旧列表与详情为淡化禁用，显示含当前段号的 `#hitsLoadingHint`，不整块替换成 skeleton，结果原位更新；加载结束解除状态；有缓存仍先原位显示/后台核验 | `tests/test_hits_view.js`；`tests/test_auto_advance_focus.js`；`tests/test_engine_generation_guards.js` | E314 |
+| 快速切段 TM/TB 不丢读：同 rowId 的旧请求失败/成功迟到不得写入 done/error、提前完成新请求、写 rawCache；只有最新请求代数可写槽/发事件；A→B→A 后当前请求正常完成 | `tests/test_hits_manager.js`（bridgeSameRowStaleFailure） | E315 |
+| 远端 hits 全局失效后自动为当前行重开新 epoch 读取，不把 hitsLoading 留在旧 request；正常 prefetch/请求无守卫时行为不变 | `tests/test_hits_invalidate_policy.py`；`tests/test_hits_manager.js` | E315 |
 | A→B→A 必须重新读取；旧选择/请求不得完成行详情或污染缓存，切文档全部失效 | `tests/test_row_switch_orchestrator.js`；`tests/test_segment_detail.js`；`tests/test_filter_runtime.js`；workspace-contract | E267 |
 | 文档切换事务：旧列表在切换提交前不可选，旧选择/虚拟块响应不进入新文档；恢复目标直接落地 | `tests/test_document_switch.js`；`tests/test_segment_memory.js`；`tests/test_virtual_block_generation.js`；`tests/test_engine_generation_guards.js`；workspace-contract | E303 |
 | TM/TB 响应按显式 rowId 分槽；跨行响应不得互相满足，旧 error/finally 不得污染新请求 | `tests/test_hits_manager.js`；`tests/test_filter_runtime.js`；workspace-contract | E268 |
