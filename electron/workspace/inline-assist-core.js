@@ -218,6 +218,105 @@
     return null;
   }
 
+  const SENTENCE_END = new Set(["。", "！", "？", ".", "!", "?"]);
+  const PUNCT_NORMALIZE = Object.freeze({
+    "。": ".", "、": ",", "“": "\"", "”": "\"", "‘": "'", "’": "'",
+    "「": "\"", "」": "\"", "『": "\"", "』": "\"",
+    "《": "<", "》": ">", "〈": "<", "〉": ">",
+    "—": "-", "–": "-", "…": "...",
+  });
+  const VARIABLE_PATTERN = /\$\{[^{}\r\n]+\}|\{\{[^{}\r\n]+\}\}|\{[^{}\r\n]+\}|%\([^)\r\n]{1,64}\)[sdif]|%\d+\$[sdif]|%[sdif]|\$\d+/g;
+
+  function splitSentences(value) {
+    const chars = Array.from(clean(value));
+    const out = [];
+    let buffer = "";
+    function flush() {
+      const sentence = buffer.trim();
+      if (sentence) out.push(sentence);
+      buffer = "";
+    }
+    for (let i = 0; i < chars.length; i += 1) {
+      const ch = chars[i];
+      if (ch === "\r" || ch === "\n") {
+        flush();
+        continue;
+      }
+      buffer += ch;
+      if (!SENTENCE_END.has(ch)) continue;
+      while (i + 1 < chars.length && SENTENCE_END.has(chars[i + 1])) {
+        i += 1;
+        buffer += chars[i];
+      }
+      flush();
+    }
+    flush();
+    return out;
+  }
+
+  function normalizeSentence(value) {
+    const variables = [];
+    let protectedText = clean(value).replace(VARIABLE_PATTERN, (match) => {
+      const token = "\uE000" + variables.length + "\uE001";
+      variables.push(match);
+      return token;
+    });
+    protectedText = protectedText.normalize("NFKC");
+    let out = "";
+    for (const ch of Array.from(protectedText)) out += PUNCT_NORMALIZE[ch] || ch;
+    out = out.replace(/\s+/g, "");
+    return out.replace(/\uE000(\d+)\uE001/g, (_match, index) => variables[Number(index)] || "");
+  }
+
+  function pairSentenceUnits(sourceText, targetText) {
+    const source = splitSentences(sourceText);
+    const target = splitSentences(targetText);
+    if (!source.length || source.length !== target.length) return null;
+    return { source, target };
+  }
+
+  // Rows are passed in by the integration layer; this pure check still
+  // enforces the v1 scope (earlier row number, non-empty paired target).
+  function sentenceReuseCandidate(input) {
+    const currentNo = Number(input && input.currentNo);
+    if (!Number.isFinite(currentNo)) return null;
+    const currentSource = splitSentences(input && input.currentSource);
+    if (!currentSource.length) return null;
+    const rows = Array.isArray(input && input.rows) ? input.rows : [];
+    let best = null;
+    for (const row of rows) {
+      if (!row) continue;
+      const rowNo = Number(row.no);
+      if (!Number.isFinite(rowNo) || rowNo >= currentNo) continue;
+      if (!String(row.tgt || "").trim()) continue;
+      const paired = pairSentenceUnits(row.src, row.tgt);
+      if (!paired) continue;
+      for (let i = 0; i < currentSource.length; i += 1) {
+        const currentKey = normalizeSentence(currentSource[i]);
+        if (!currentKey) continue;
+        for (let j = 0; j < paired.source.length; j += 1) {
+          if (normalizeSentence(paired.source[j]) !== currentKey) continue;
+          const candidate = {
+            kind: "sentence-reuse",
+            label: "句级复用",
+            sourceText: currentSource[i],
+            targetText: paired.target[j],
+            sourceIndex: i,
+            targetIndex: j,
+            rowNo,
+            row,
+            suffix: paired.target[j],
+            displayText: paired.target[j],
+          };
+          if (!best || rowNo > best.rowNo
+              || (rowNo === best.rowNo && (j < best.targetIndex
+                || (j === best.targetIndex && i < best.sourceIndex)))) best = candidate;
+        }
+      }
+    }
+    return best;
+  }
+
   window.SerapiInlineAssistCore = {
     currentFragment,
     fragmentBeforeCaret,
@@ -225,6 +324,10 @@
     termPrefixCandidate,
     nearTermCandidate,
     editDistance,
+    splitSentences,
+    normalizeSentence,
+    pairSentenceUnits,
+    sentenceReuseCandidate,
     sourceHasTerm,
   };
 })();
