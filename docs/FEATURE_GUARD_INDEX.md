@@ -26,6 +26,8 @@
 | 状态/详情同步真实执行：app 级状态绑定存在；旧文档迟到的 status 响应不写入新文档，旧刷新票据不阻塞新文档刷新 | `tests/test_status_authority.js`；`tests/test_auto_advance_focus.js` | E313 |
 | 切换文档不按相同 row key 继承上一文档的 R1/R2/确认状态 | `tests/test_auto_advance_focus.js`（applySnapshot/documentChanged 断言）；`tests/test_status_authority.js`（跨文档迟到响应） | E313 |
 | 保存已确认段（Ctrl+S）后左栏立即采用服务端 PUT 返回状态并强制状态刷新；写前在途 poll 不能把状态压回确认 | `tests/test_write_flow_guards.js`；`tests/test_status_authority.js` | E313 |
+| 确认后自动前进 / 状态收敛期间不重建当前 editor：状态 ack 只原位更新状态文本；status-only `rows-updated` 不触发 detail/全工作区刷新；纯状态远端更新不重绘；确认但将自动前进时旧行不被预渲染 | `tests/test_engine_events.js`；`tests/test_engine_generation_guards.js`；`tests/test_write_flow_guards.js` | E314 |
+| 自动前进/切段加载 TM/TB：无缓存时保留旧列表与详情为淡化禁用，显示含当前段号的 `#hitsLoadingHint`，不整块替换成 skeleton，结果原位更新；加载结束解除状态；有缓存仍先原位显示/后台核验 | `tests/test_hits_view.js`；`tests/test_auto_advance_focus.js`；`tests/test_engine_generation_guards.js` | E314 |
 | A→B→A 必须重新读取；旧选择/请求不得完成行详情或污染缓存，切文档全部失效 | `tests/test_row_switch_orchestrator.js`；`tests/test_segment_detail.js`；`tests/test_filter_runtime.js`；workspace-contract | E267 |
 | 文档切换事务：旧列表在切换提交前不可选，旧选择/虚拟块响应不进入新文档；恢复目标直接落地 | `tests/test_document_switch.js`；`tests/test_segment_memory.js`；`tests/test_virtual_block_generation.js`；`tests/test_engine_generation_guards.js`；workspace-contract | E303 |
 | TM/TB 响应按显式 rowId 分槽；跨行响应不得互相满足，旧 error/finally 不得污染新请求 | `tests/test_hits_manager.js`；`tests/test_filter_runtime.js`；workspace-contract | E268 |

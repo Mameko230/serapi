@@ -761,6 +761,13 @@ body.dark .similar-placeholder { color: #e0a179; }
   padding-bottom: 12px; overflow: hidden;
 }
 .hits-section .section-head { flex: 0 0 auto; }
+.hits-loading-hint {
+  flex: 0 0 auto; margin: 0 2px; padding: 4px 6px; border: 1px solid var(--jade-soft);
+  border-radius: 6px; background: var(--jade-soft); color: var(--jade);
+  font: 600 10px/1.4 var(--font-ui);
+}
+.hits-section.is-loading .hits-scroll, .hits-section.is-loading .hit-detail { opacity: .5; pointer-events: none; }
+.hits-section.is-loading .hit { pointer-events: none; }
 .mini-filter { border: 0; border-radius: 6px; background: transparent; color: var(--faint); font-size: 8px; padding: 1px 5px; cursor: pointer; }
 .mini-filter:hover { background: var(--row-hover); }
 .mini-filter.active { background: var(--jade-soft); color: var(--jade); font-weight: 700; }

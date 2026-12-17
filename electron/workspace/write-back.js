@@ -235,7 +235,7 @@ async function saveCurrentSegment(confirm) {
     // flight. Never push the completed row's content back into a different
     // editor; only update the editor if it still belongs to this row.
     const live = getSegments()[state.current];
-    if (live && String(live.key) === String(seg.key)) renderEditor(seg);
+    if (!confirm && live && String(live.key) === String(seg.key)) renderEditor(seg);
     $("#statusNote").textContent = confirm
       ? `第 ${seg.no} 段 · 已保存并确认`
       : `第 ${seg.no} 段 · 已保存`;
@@ -268,6 +268,8 @@ async function saveCurrentSegment(confirm) {
         if (next) {
           selectSegment(next.no, "auto-advance");
           toast(`已提交第 ${confirmedNo} 段确认，跳到第 ${next.no} 段`);
+        } else if (current && String(current.key) === String(seg.key)) {
+          renderEditor(seg);
         }
       }, 0);
     }

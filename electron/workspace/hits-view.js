@@ -24,6 +24,7 @@
     const requestTermBaseNames = deps.requestTermBaseNames;
     const isLoading = deps.isLoading;
     const getError = deps.getError;
+    const getCurrentNo = deps.getCurrentNo;
 
     let lastSignature = "";
 
@@ -51,15 +52,17 @@
     function bindHitRow(el) {
       if (!el || el.dataset.bound === "1") return;
       el.dataset.bound = "1";
-      const choose = () => selectHit(Number(el.dataset.index));
+      const choose = () => { if (isLoading()) return; selectHit(Number(el.dataset.index)); };
       el.addEventListener("click", choose);
       el.addEventListener("dblclick", (event) => {
         event.preventDefault();
+        if (isLoading()) return;
         insertHit(Number(el.dataset.index));
       });
       el.addEventListener("keydown", (event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
+          if (isLoading()) return;
           choose();
         }
       });
@@ -70,6 +73,7 @@
       btn.dataset.bound = "1";
       btn.addEventListener("click", (event) => {
         event.stopPropagation();
+        if (isLoading()) return;
         const next = selectHits()[Number(btn.dataset.hitJump)];
         if (next) jumpToTmHit(next);
       });
@@ -151,6 +155,25 @@
     function renderHits() {
       const hits = selectHits();
       const list = visibleHits();
+      const loading = !!isLoading();
+      const hitList = $("#hitList");
+      const section = hitList && hitList.closest ? hitList.closest(".hits-section") : null;
+      if (section && section.classList) section.classList.toggle("is-loading", loading);
+      if (hitList && hitList.classList) hitList.classList.toggle("hits-stale", loading);
+      if (hitList && typeof hitList.setAttribute === "function") {
+        hitList.setAttribute("aria-busy", loading ? "true" : "false");
+      }
+      const loadingHint = $("#hitsLoadingHint");
+      if (loadingHint) {
+        loadingHint.hidden = !loading;
+        if (loading) {
+          const no = Number(getCurrentNo && getCurrentNo()) || 0;
+          loadingHint.textContent = no ? `正在读取第 ${no} 段记忆与术语…` : "正在读取记忆与术语…";
+        }
+      }
+      // A new row's read may reuse the previous list as dimmed context until
+      // data arrives. Never replace it with a skeleton or rebuild the pane.
+      if (loading && !list.length) return;
       const hitCountEl = $("#hitCount");
       if (hitCountEl && hitCountEl.textContent !== String(list.length)) hitCountEl.textContent = String(list.length);
       const counts = {
@@ -168,11 +191,6 @@
         btn.innerHTML = `${label}<span class="hit-filter-count">${value}</span>`;
       });
       const rows = visibleHitRows();
-      if (!list.length && isLoading()) {
-        $("#hitList").innerHTML = '<div class="rail-empty">正在读取记忆与术语…</div>';
-        renderHitDetail();
-        return;
-      }
       const error = getError();
       if (!list.length && error) {
         $("#hitList").innerHTML = `<div class="empty-state compact">
@@ -190,7 +208,6 @@
         ? `<div class="empty-state compact"><b>当前筛选没有命中</b><span>当前段有 ${hits.length} 条命中，但都不属于这个类型。</span><div class="empty-actions"><button class="ghost-btn" type="button" data-hits-clear-filter>查看全部</button></div></div>`
         : `<div class="empty-state compact"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg><b>当前段没有记忆或术语命中</b><span>可以继续翻译，或打开 memoQ 选择其他段。</span><div class="empty-actions"><button class="ghost-btn" type="button" data-hits-open>打开 memoQ</button></div></div>`;
       const signature = hitsRenderSignature(rows);
-      const hitList = $("#hitList");
       if (!inlineError && rows.length && signature === lastSignature
           && hitList.querySelector(".hit")) return;
       lastSignature = signature;

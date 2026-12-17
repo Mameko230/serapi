@@ -78,4 +78,43 @@ h = ackHarness('confirmed', 'rejected');
 h.fire('rejected');
 assert.strictEqual(h.seg.status, 'rejected', 'ack matching the pending pin status must apply (reject path)');
 
+// E314: status-only convergence must not rebuild the editor or re-read detail
+// for the auto-advanced row.
+let detailSyncCalls = 0;
+let engineRefreshCalls = 0;
+let statusSyncCalls = 0;
+const quietSyncDeps = Object.assign({}, deps, {
+  scheduleDetailSync: () => { detailSyncCalls += 1; },
+  scheduleEngineRefresh: () => { engineRefreshCalls += 1; },
+  scheduleStatusSync: () => { statusSyncCalls += 1; },
+});
+context.window.SerapiEngineEvents.create(quietSyncDeps).init();
+context.handler({ type: 'rows-updated', data: { source: 'dom-status', rowIds: ['7'] } });
+assert.strictEqual(detailSyncCalls, 0, 'dom-status rows-updated must not schedule a detail reload');
+assert.strictEqual(engineRefreshCalls, 0, 'dom-status rows-updated must not schedule a full workspace refresh');
+assert.ok(statusSyncCalls > 0, 'status-only notification still refreshes status');
+context.handler({ type: 'rows-updated', data: { source: 'row-refresh', rowIds: ['7'] } });
+assert.strictEqual(detailSyncCalls, 0, 'row-refresh status-only notification must not schedule detail');
+assert.strictEqual(engineRefreshCalls, 0, 'row-refresh status-only notification must not schedule a full refresh');
+context.handler({ type: 'rows-updated', data: { source: 'rows-api' } });
+assert.strictEqual(detailSyncCalls, 1, 'non-status rows-updated keeps the existing detail sync path');
+assert.strictEqual(engineRefreshCalls, 1, 'non-status rows-updated keeps the existing workspace refresh path');
+
+let editedRenders = 0;
+let targetState = { textContent: '' };
+const ackSeg = { no: 7, key: 'row-7', status: 'edited' };
+const quietAckApi = context.window.SerapiEngineEvents.create(Object.assign({}, deps, {
+  getSegments: () => [ackSeg], getState: () => ({ current: 0 }),
+  renderEditor: () => { editedRenders += 1; },
+  renderSegmentList: noop,
+  targetStateText: (seg) => seg.status === 'confirmed' ? '已确认' : seg.status,
+  $: (selector) => selector === '#targetState' ? targetState : { textContent: '' },
+  statusAuthority: { get: () => null, begin: () => ({}), clear: noop },
+}));
+quietAckApi.init();
+context.handler({ type: 'row-action-result', data: { ok: true, rowNo: 7, mappedStatus: 'confirmed' } });
+assert.strictEqual(ackSeg.status, 'confirmed');
+assert.strictEqual(editedRenders, 0, 'a status ack must not rebuild the target editor');
+assert.strictEqual(targetState.textContent, '已确认', 'the status header is updated without a full editor render');
+
 console.log('ENGINE_EVENTS_TEST: PASS');

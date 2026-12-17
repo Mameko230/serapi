@@ -186,11 +186,9 @@ function applyRemoteSegment(remote) {
   if (statusChanged && getFilterIsActive()) scheduleSegmentListRender(60);
   patchSegmentListRow(target);
   if (state.current === no - 1) {
-    if (textChanged || statusChanged) {
+    if (textChanged) {
       target._detailLoaded = false;
       scheduleDetailSync(320);
-    }
-    if (textChanged) {
       renderEditor(target);
       scheduleLiveQaLint(target, 320);
     }

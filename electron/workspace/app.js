@@ -1921,6 +1921,7 @@ const hitsView = window.SerapiHitsView.create({
   requestTermBaseNames: () => requestTermBaseNames(),
   isLoading: () => hitsLoading,
   getError: () => hitsError,
+  getCurrentNo: () => (segments[state.current] && segments[state.current].no) || 0,
 });
 
 function bindHitRow(el) { return hitsView.bindHitRow(el); }
@@ -3490,6 +3491,7 @@ function getEngineEventsController() {
     clearDraft,
     renderSegmentList,
     renderEditor,
+    targetStateText,
     refreshVisibleStatuses,
     statusLabel,
     $,

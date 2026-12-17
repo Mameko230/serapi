@@ -45,6 +45,7 @@ function makeHarness(options) {
     listRows: () => listRowsCalls,
     sidecar: () => sidecarCalls,
   };
+  const activity = { detailSync: 0, renderEditor: 0 };
   const toasts = [];
   const setSegments = (next) => { segments = next; };
   const noop = () => {};
@@ -67,7 +68,7 @@ function makeHarness(options) {
     hitsCache: new Map(), hitsManager: { invalidate: noop },
     writeDivergedNotified: new Set(), remoteConflictNotified: new Set(),
     remoteContentRows: new Map(),
-    REMOTE_CONTENT_FIELDS: ['tgt', 'tgtLines', 'tgtRuns', 'src', 'srcLines', 'srcRuns'],
+    REMOTE_CONTENT_FIELDS: ['tgt', 'tgtLines', 'tgtRuns', 'src', 'srcLines', 'srcRuns', 'status'],
     virtualLoadedBlocks: new Set(), virtualLoadingBlocks: new Set(), virtualBlockPromises: new Map(),
     virtualBlockLoadedAt: new Map(), virtualBlockStale: new Set(),
     VIRTUAL_BLOCK_SIZE: 100, VIRTUAL_BLOCK_TTL_MS: 60000,
@@ -76,7 +77,7 @@ function makeHarness(options) {
     markVirtualBlockStaleForRowNo: noop,
     segRowHeight: () => 64,
     renderSegmentList: noop, mergeVirtualRows: noop, makeVirtualPlaceholder: noop,
-    patchSegmentListRow: noop, renderEditor: noop,
+    patchSegmentListRow: noop, renderEditor: () => { activity.renderEditor += 1; },
     restoreRememberedRow: async () => false,
     loadSegmentDetail: noop, saveDraftNow: noop, saveDraft: noop,
     applySnapshot: (snapshot) => { segments = snapshot.segments; return true; },
@@ -86,7 +87,7 @@ function makeHarness(options) {
     scheduleSimilarRefresh: noop, clearNativeStatusFilter: async () => {},
     i18nText: (key, params, fallback) => fallback || key, toast: (message) => toasts.push(String(message)),
     normalizeStatus: (value) => String(value || ''), noteFilterStatusChange: noop,
-    scheduleSegmentListRender: noop, scheduleDetailSync: noop, scheduleLiveQaLint: noop,
+    scheduleSegmentListRender: noop, scheduleDetailSync: () => { activity.detailSync += 1; }, scheduleLiveQaLint: noop,
     targetStateText: () => '', refreshHitsAfterAction: noop, refreshNativeProgress: noop,
     statusLabel: () => '', getCurrentDocumentUrl: () => docUrl,
     setCurrentDocumentUrl: (value) => { docUrl = String(value || ''); },
@@ -142,7 +143,7 @@ function makeHarness(options) {
   };
   const api = context.window.SerapiEngineSync.create(deps);
   return {
-    api, context, counters, toasts,
+    api, context, counters, activity, toasts,
     getSegments: () => segments,
     getDocumentUrl: () => docUrl,
     setSegments,
@@ -201,10 +202,36 @@ async function sameDocumentReselectForcesOneRefresh() {
   h.api.endDocumentSwitch();
 }
 
+function statusOnlyRemoteUpdateDoesNotRebuildEditor() {
+  const h = makeHarness({ initialTarget: 'old-tgt' });
+  const segment = h.getSegments()[0];
+  const detailSyncAtStart = h.activity.detailSync;
+  h.api.applyRemoteSegment({
+    no: 1, status: 'confirmed', src: 'old-src', tgt: 'old-tgt',
+    srcLines: ['old-src'], tgtLines: ['old-tgt'],
+  });
+  assert.strictEqual(segment.status, 'confirmed');
+  assert.strictEqual(h.activity.detailSync, detailSyncAtStart,
+    'a status-only remote convergence must not force a detail reload for the current row');
+  assert.strictEqual(h.activity.renderEditor, 0,
+    'a status-only remote convergence must not rebuild the editor');
+
+  const text = makeHarness({ initialTarget: 'old-tgt' });
+  text.api.applyRemoteSegment({
+    no: 1, status: 'edited', src: 'old-src', tgt: 'new-tgt',
+    srcLines: ['old-src'], tgtLines: ['new-tgt'],
+  });
+  assert.strictEqual(text.activity.detailSync, 1,
+    'a real text change still reloads detail through the existing path');
+  assert.strictEqual(text.activity.renderEditor, 1,
+    'a real text change still refreshes the editor');
+}
+
 (async () => {
   await staleRemoteContentRowsAreDiscarded();
   await freshRemoteContentRowsAreApplied();
   await sameDocumentReselectForcesOneRefresh();
+  statusOnlyRemoteUpdateDoesNotRebuildEditor();
   console.log('ENGINE_GENERATION_GUARDS_TEST: PASS');
 })().catch((error) => {
   console.error(error.stack || error);
