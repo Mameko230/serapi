@@ -22,7 +22,7 @@
 | 查历史 bug / 老的冒烟结果 | [archive/bugs/README.md](archive/bugs/README.md)、[archive/smoke/README.md](archive/smoke/README.md) |
 | 查某功能守卫 | [FEATURE_GUARD_INDEX.md](FEATURE_GUARD_INDEX.md) |
 | 查 inline assist 计划和边界 | [INLINE_ASSIST_PLAN.md](INLINE_ASSIST_PLAN.md)、[ADR-0016](adr/0016-inline-assist-layer.md)、[INLINE_ASSIST_V2_PLAN.md](INLINE_ASSIST_V2_PLAN.md)、[INLINE_ASSIST_V2_EVAL.md](INLINE_ASSIST_V2_EVAL.md)、[ADR-0017](adr/0017-inline-assist-v2-contextual-suggestions.md) |
-| 发 Windows 版 | [RELEASE_2.4.1.md](RELEASE_2.4.1.md)、[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[RELEASE_WINDOWS_PRERELEASE.md](RELEASE_WINDOWS_PRERELEASE.md)、[RELEASE_EVIDENCE.example.json](RELEASE_EVIDENCE.example.json)、[历史 Release](archive/releases/README.md) |
+| 发 Windows 版 | [RELEASE_2.5.0.md](RELEASE_2.5.0.md)、[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[RELEASE_WINDOWS_PRERELEASE.md](RELEASE_WINDOWS_PRERELEASE.md)、[RELEASE_EVIDENCE.example.json](RELEASE_EVIDENCE.example.json)、[历史 Release](archive/releases/README.md) |
 | 待发版变更 | [UNRELEASED.md](UNRELEASED.md) |
 | 更新策略/隐私 | [UPDATE_POLICY.md](UPDATE_POLICY.md)、[UPDATES.md](UPDATES.md) |
 | 跨平台路径/打包 | [ELECTRON_PARITY.md](ELECTRON_PARITY.md)、[SIGNING_SIGNPATH.md](SIGNING_SIGNPATH.md) |
@@ -50,12 +50,12 @@ docs/archive/
   legacy-entry/ # 已退役的 HANDOFF、模块化交接与迁移审查
 ```
 
-2026-12-08 第一批归档已完成（2.3.1 窗口）；后续每发一版滚动迁移上一版说明/结果。2026-12-13 旧 HANDOFF、模块化交接与迁移审查已归入 `legacy-entry/`，不再作为入口。2026-12-16：2.3.3–2.3.6 Release 归入 `archive/releases/`；旧 `ROADMAP_2.0.4`、历史审计/调研文档归入 `archive/legacy-entry/`，根目录 `ROADMAP.md` 改为当前入口。2026-12-17：2.3.7、2.4.0 Release 归入 `archive/releases/`。迁移前先保证入口文档和当前账本已指向新的 Source-of-truth。
+2026-12-08 第一批归档已完成（2.3.1 窗口）；后续每发一版滚动迁移上一版说明/结果。2026-12-13 旧 HANDOFF、模块化交接与迁移审查已归入 `legacy-entry/`，不再作为入口。2026-12-16：2.3.3–2.3.6 Release 归入 `archive/releases/`；旧 `ROADMAP_2.0.4`、历史审计/调研文档归入 `archive/legacy-entry/`，根目录 `ROADMAP.md` 改为当前入口。2026-12-17：2.3.7、2.4.0 Release 归入 `archive/releases/`。2026-12-18：2.4.1 Release 归入 `archive/releases/`。迁移前先保证入口文档和当前账本已指向新的 Source-of-truth。
 
-## 当前事实（2026-12-17）
+## 当前事实（2026-12-18）
 
-- 版本：`2.4.1`（latest）
+- 版本：`2.5.0`（prerelease；latest 仍为 `2.4.1`）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
-- `main`：以 `git log -1` 为准；当前 `main` 基于 v2.4.1，离线守卫 `157/157`
+- `main`：以 `git log -1` 为准；当前 `main` 基于 v2.5.0，离线守卫 `157/157`
 - 门禁：`check_arch PASS`、`full 157/157`、Electron contracts `12/12`
-- 文档治理：ADR 16 份；数据流向、验证矩阵、文档入口、账本归档已落地
+- 文档治理：ADR 17 份；数据流向、验证矩阵、文档入口、账本归档已落地

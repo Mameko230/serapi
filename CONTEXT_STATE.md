@@ -5,8 +5,8 @@
 
 - 更新时间：2026-12-18
 - 分支：`main`（以 `git log -1` 为准）
-- 最近主线：以 `git log -1` 为准（2026-12-18 #246 E322 长段 term overlap 性能；#245 E321 命中 loading 与 TM 跳转反馈）；当前发布 v2.4.1（latest，已由用户安装版复测/验收）
-- 当前目标：v1 inline assist（E310–E312）已由用户确认安装版通过；inline assist v2 第一片 A+D 已离线实现，v2 评测 60/60，dev smoke 与 2026-12-18 打包安装版（win-unpacked，隔离 fixture）复测通过（E325）：上下文/整句前缀续写/TM 精确命中/排序来源说明。未跑 NSIS Setup 覆盖现有安装；B/C 只评测，不启用。
+- 最近主线：以 `git log -1` 为准（2026-12-18 #247–#250 inline assist v2 计划/评测/实现/安装目录复测入账）；当前发布 v2.5.0（prerelease；latest 仍为 v2.4.1）
+- 当前目标：v2.5.0 prerelease 发布准备。inline assist v1（E310–E312）已由用户确认安装版通过；v2 第一片 A+D 评测 60/60，dev smoke 与打包目录（win-unpacked, 隔离 fixture）复测通过（E325）；v2.5.0 Setup 的完整 P0 安装版复测待用户，通过前 `p0_latest_ready=false`，B/C 只评测不启用。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
 
 ## 验证状态
@@ -32,6 +32,7 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 
 - #245：E321 命中 loading 同 no+key 收尾、未加载 TM 跳转 spinner/禁用与手动切段取消。
 - #246：E322 5000 字单段长文 term overlap 平面区间索引 + 二分；离线 156/156。
+- #247–#250：inline assist v2 计划/ADR、60 条合成评测与 v1 基线、A+D 第一片实现与打包目录复测入账；离线 157/157、v2 评测 60/60。
 - #201：ADR-0015 accepted，ADR-0011 superseded（E298 切段仅保留本地草稿）。
 - #202：P0 守卫索引替换失效的 PyQt 引用 + write-flow 失败/策略拒绝行为守卫。
 - #203：E284 IME `compositionstart` 目标改为 `.b-target-editor` 编辑器范围，覆盖 contenteditable 根。
