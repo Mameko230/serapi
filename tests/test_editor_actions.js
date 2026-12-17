@@ -22,6 +22,7 @@ const target = {
 };
 const inputTarget = { tagName: 'INPUT', isTarget: false, closest: () => null };
 let allSelected = false;
+let composingFlag = false;
 let visible = [{ id: 1 }, { id: 2 }];
 let selected = visible;
 
@@ -34,6 +35,7 @@ const deps = {
   window: {}, esc: (s) => String(s),
   perfOn: false,
   perfAdd: () => calls.push('perf'),
+  isComposing: () => composingFlag,
   selectionCoversAllTargets: () => allSelected,
   targetElementOf: (el) => (el && el.isTarget ? el : null),
   selectAllTargetText: () => calls.push('selectAll'),
@@ -231,6 +233,16 @@ api.handleKeydown(e);
 assert.strictEqual(e.prevented, false, 'composition Enter is left to the IME');
 assert.deepStrictEqual(calls, []);
 
+// E306: the app-level IME flag may be armed before the browser marks the
+// keydown as composing; Enter must still be left to the IME.
+reset();
+composingFlag = true;
+e = event({ key: 'Enter', target: editorRoot });
+api.handleKeydown(e);
+assert.strictEqual(e.prevented, false, 'armed IME flag leaves Enter to the IME');
+assert.deepStrictEqual(calls, []);
+composingFlag = false;
+
 // A stale editor selection must not hijack Enter in dialogs etc.
 reset();
 const dialogEl = { tagName: 'DIV', closest: () => null };
@@ -284,6 +296,16 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
   docListeners.compositionend({ type: 'compositionend' });
   await tick();
   assert.deepStrictEqual(calls, [], 'Escape aborts the composition and drops the pending write');
+
+  reset();
+  composingFlag = true;
+  e = event({ key: 'Enter', ctrlKey: true });
+  api.handleKeydown(e);
+  assert.deepStrictEqual(calls, [], 'armed IME flag defers Ctrl+Enter write-back');
+  composingFlag = false;
+  docListeners.compositionend({ type: 'compositionend' });
+  await tick();
+  assert.deepStrictEqual(calls, ['saveConfirm'], 'compositionend flushes the flag-deferred confirm');
 
   console.log('EDITOR_ACTIONS_TEST: PASS');
 })().catch((err) => { console.error(err); process.exit(1); });

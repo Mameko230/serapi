@@ -30,8 +30,11 @@
     const renderSegmentList = deps.renderSegmentList;
     const focusTargetLine = deps.focusTargetLine;
     const revealCodeRow = deps.revealCodeRow;
+    const commitPendingTarget = deps.commitPendingTarget;
+    const isComposing = typeof deps.isComposing === "function" ? deps.isComposing : () => false;
 
     function insertText(text) {
+      if (isComposing()) return false;
       let el = activeTargetText();
       if (!el) return false;
       const seg = getSegments()[state.current];
@@ -81,6 +84,7 @@
     }
 
 function insertHtmlAtTarget(html) {
+  if (isComposing()) return false;
   let el = activeTargetText();
   if (!el) return false;
   const seg = getSegments()[state.current];
@@ -147,6 +151,7 @@ function insertHtmlAtTarget(html) {
 }
 
 function insertTokenFragmentAtTarget(tokens) {
+  if (isComposing()) return false;
   if (!Array.isArray(tokens) || !tokens.length) return false;
   if (!targetTextElements().length) return false;
   if (selectionCoversAllTargets()) {
@@ -171,6 +176,7 @@ function insertTokenFragmentAtTarget(tokens) {
 }
 
 function insertLineBreak(target) {
+  if (isComposing()) return false;
   if ((getSegments()[state.current] || {}).locked) return false;
   if (!target) return;
   // E281: keep Chromium's focus-scroll out; focusTargetLine reveals the new
@@ -179,6 +185,9 @@ function insertLineBreak(target) {
   const seg = getSegments()[state.current];
   const row = target.closest("#codePane .code-row") || target.closest(".b-target-line");
   if (!seg || !row) return;
+  // E306: a structural edit must not rebuild other lines from a stale model.
+  // Flush any DOM-only user text (IME composition / last input) first.
+  if (typeof commitPendingTarget === "function") commitPendingTarget(seg);
   const lineIndex = Math.max(0, Number(row.dataset.line) || 0);
   const sel = window.getSelection();
   let range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
@@ -197,14 +206,20 @@ function insertLineBreak(target) {
     const fragment = after.extractContents();
     const holder = document.createElement("div");
     holder.appendChild(fragment);
-    const beforeText = String(target.textContent || "").replace(/\u200b/g, "");
-    const afterText = String(holder.textContent || "").replace(/\u200b/g, "");
     const beforeTokens = targetLineTokens(target);
     const afterTokens = targetLineTokens(holder);
     // targetLineTokens returns flat canonical tokens; tgtRuns stores editor
     // runs. Reuse the single projection so a split cannot hide nativeRef.
     const beforeRuns = tokensToRuns(beforeTokens);
     const afterRuns = tokensToRuns(afterTokens);
+    // E306: derive the split line's text from the same clean run projection;
+    // raw textContent includes Tag pill labels and would pollute seg.tgtLines.
+    const firstCleanLine = (runs) => {
+      const projected = projectLines({ tgtRuns: runs }, "tgt");
+      return projected.length ? String(projected[0].text || "") : "";
+    };
+    const beforeText = firstCleanLine(beforeRuns);
+    const afterText = firstCleanLine(afterRuns);
     let lineRuns = runsFor(seg, "tgt");
     if (!Array.isArray(lineRuns) || !lineRuns.length) lineRuns = [[]];
     lineRuns = lineRuns.slice();

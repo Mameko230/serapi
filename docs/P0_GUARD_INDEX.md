@@ -31,7 +31,8 @@
 - P0-04/P0-05 R2 行：行7（reviewer2）编辑保存→server edited→确认→reviewer2（3 秒仍 reviewer2）→移除编辑保存→edited→再次确认→reviewer2，最终原正文/状态恢复，自动前进到行8。
 - P0-09 写入失败：行1041 编辑后 Engine 离线保存 → server 未变、local dirty/userEdited/临时文本保留、提示草稿已保留；恢复网络并清合成草稿刷新后干净。本次行无 detail 基线，未生成 localStorage 草稿槽；切走恢复与草稿持久化仍待。
 - P0-09 确认失败：行1041 仅阻断 confirm endpoint → write 成功（server 36 字/edited/rowId 匹配），toast「确认未生效」，local 正文保留、current 自动前进到1042；解除阻断后移除临时编辑并保存 → server 原32字/edited。
-- 以上是 dev 抽测，不改变 P0 行 🧪 状态；安装版/完整矩阵（只读/跟踪修改、写入失败后的切走恢复/草稿持久化、安装版确认状态稳定等）仍待。详见 `docs/SMOKE_RESULTS.md` 2026-12-17 节。
+- E306 真实 IME 上屏：2500 段测试文档第 2 段 CDP 合成 1 字；修复前 compositionend 后 DOM 行 22→23、model 仍 57、dirty=false，切到下一行 Enter 后回 22 丢字；修复后 compositionend 即 model=58、dirty/userEdited=true、localEditSeq=1，Enter 后第 0 行保持 23、新行建立。无服务端写回，草稿集合已恢复；非物理 IME。
+- 以上是 dev 抽测，不改变 P0 行 🧪 状态；安装版/完整矩阵（只读/跟踪修改、写入失败后的切走恢复/草稿持久化、安装版确认状态稳定、物理中文 IME/E306 等）仍待。详见 `docs/SMOKE_RESULTS.md` 2026-12-17 节。
 
 ## Tag 原子选区补充（2026-12-04，已实现待真机）
 
@@ -161,3 +162,13 @@
 - 离线守卫：`tests/test_document_switch.js`（先登记事务、期望 total、picker 提交前不关闭、失败保持可重试、目标已安装时不重复 listRows）、`tests/test_segment_memory.js`（暂态 total 保留/重试、恢复闸门、切换期间旧选择被拒绝）、`tests/test_jump_dialog.js`（跳转入口尊重闸门且不残留锁）、`tests/test_virtual_block_generation.js`（跨代虚拟块丢弃）。
 - dev 复测（2026-12-16，脱敏结构/时序）：冷启动深段记忆重载后恢复；A→B 任务切换时 `switching=true`、picker 仍打开，事务中调用 `selectSegment` 被拒且旧记忆不变；settle 后目标 current=1040/1061 且 pending=false；切换约 0.55s–1.4s（不同缓存/首次加载状态）。未修改安装版。
 - 真机/构建：按 `docs/SMOKE.md` E303 在真实文档冷、热缓存各跑一次；切换后 0.5s–2s 内点旧段列表、键盘上下、程序化选择，核对 current 段号/内容身份/记忆目标；重载深段恢复；修复前/后结果和构建版本记录在 E303。未真机前不写“已修复”。
+
+## E306 真实 IME 上屏后收编与程序化编辑前 flush（2026-12-17，dev CDP 合成通过，待物理 IME/安装版）
+
+- 现象：用户 MTPE 中补或改一个字后继续往下编辑，几秒后回看该字被吞（真实 IME 报障；P0-03）。此前 E284/E290/E297/E299 守卫均未覆盖这条组合事件链。
+- 根因：Chromium 最后一次 composition `input` 在 `compositionend` 之前且 `isComposing=true`，`editor-input.handle` 按组合早退；`compositionend` 只清除组合标志，不把 DOM 中已上屏文本收编进 model。之后 Enter 建行、行合并等程序化编辑先改 model 并触发 render，E299 的 model 权威守卫跳过 DOM 收编，整段按陈旧 model 重建，DOM-only 的新字被覆盖。`insertLineBreak` 还用原始 `textContent` 生成 `tgtLines`，Tag 徽章会混入文本。
+- 修复：`editor-input.commit` 复用 handle 的收编与置脏路径；`compositionend` 捕获阶段在 deferred render/remote 之前调用 commit；Enter 建行、行合并、删除前注入 commit；editor-actions/workspace-panels 在编辑器组合状态中把编辑操作让给 IME；`insertLineBreak` 的 before/after 文本改由干净 token→runs 投影派生。写回、确认和草稿三态语义不变。
+- 不变式：已上屏的 IME 文本必须在任何 model 权威重建之前进入 `seg.tgtRuns/tgtLines/tgt` 并置 `_dirty/_userEdited/_localEditSeq`；任何结构性编辑不得让 DOM 中未收编的文本被沉默丢弃；Tag 徽章永不进入文本基线。
+- 离线守卫：`tests/test_editor_input.js`（compositionend 收编/空组合/非当前段拒绝）、`tests/test_editor_insert.js`（commit 顺序、干净文本、组合中拒绝）、`tests/test_target_edit.js`（合并前 commit、组合中拒绝）、`tests/test_editor_actions.js`（组合状态守卫）、`tests/test_e283_write_guards.py`、`tests/test_e290_reconcile.py`。
+- dev 复现（2500 段测试文档第 2 段，CDP 合成 1 字；无服务端写回；草稿集合已恢复）：修复前 compositionend 后 model 57 字不变、DOM 第 0 行 22→23、`dirty=false`；切到第 1 行按 Enter 后第 0 行回 22 字。修复后 compositionend 即 `model=58`、`dirty/userEdited=true`、`localEditSeq=1`；切到第 1 行按 Enter 后第 0 行保持 23 字、新行建立、`localEditSeq=2`。
+- 待真机：物理中文 IME（用户当前输入法）+ 安装版按 `docs/SMOKE.md` E306 复测 MTPE 补/改字→换行/续写/几秒回看；真实 Tag 行的 Enter 分拆；组合中 Enter/Ctrl+S/Ctrl+Enter、远端刷新、切段、跨行等全路径。未真机前只写“已实现，待真机验证”。

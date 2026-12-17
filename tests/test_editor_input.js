@@ -8,6 +8,7 @@ vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'editor-input.js'), 'utf8'), context);
 const touched = [];
 const targetRows = [{ textContent: 'synthetic draft text' }];
+const editorKeyEl = { textContent: '' };
 const calls = {
   hits: 0,
   highlights: [],
@@ -29,7 +30,7 @@ const V = context.window.SerapiEditorInput.create({
     addEventListener(type, cb) { listeners[type] = cb; },
   },
   state: { current: 0, currentLine: 0 },
-  $: () => ({ textContent: '' }),
+  $: (selector) => (selector === '#editorKey' ? editorKeyEl : { textContent: '' }),
   targetElementOf: (t) => (t && t.isEditor ? t : null),
   targetEditorLines: () => targetRows,
   // E293: pill-aware clean text — in the app this skips tag badge text; the
@@ -109,6 +110,42 @@ listeners.compositionstart({ target: compositionRoot });
 assert.strictEqual(V.isComposing(), true, 'compositionstart on the contenteditable root arms the IME guard');
 listeners.compositionend({ target: compositionRoot });
 assert.strictEqual(V.isComposing(), false, 'compositionend on the root clears the guard');
+
+// E306: Chrome sends the final composition input with isComposing=true before
+// compositionend. The committed DOM text must be reconciled before any model
+// authoritative edit can rebuild other lines from a stale model.
+assert.strictEqual(typeof V.commit, 'function', 'editor-input exposes a DOM→model commit for structural edits');
+targetRows[0].textContent = 'synthetic draft text';
+focusoutSeg = { locked: false, key: 'row-ime', tgt: 'synthetic draft text', _localEditSeq: 0 };
+const draftsBeforeCommit = calls.drafts.length;
+listeners.compositionstart({ target: compositionRoot });
+targetRows[0].textContent = 'synthetic draft textx';
+listeners.compositionend({ target: compositionRoot });
+assert.strictEqual(focusoutSeg.tgt, 'synthetic draft textx', 'compositionend adopts the committed DOM text');
+assert.deepStrictEqual(focusoutSeg.tgtLines, ['synthetic draft textx']);
+assert.strictEqual(focusoutSeg._dirty, true);
+assert.strictEqual(focusoutSeg._userEdited, true);
+assert.strictEqual(focusoutSeg._localEditSeq, 1);
+assert.strictEqual(calls.drafts.length, draftsBeforeCommit + 1, 'compositionend schedules a draft save');
+assert.strictEqual(V.isComposing(), false);
+// An aborted/empty composition must not dirty the row.
+focusoutSeg = { locked: false, key: 'row-ime-empty', tgt: 'abc', _localEditSeq: 0 };
+targetRows[0].textContent = 'abc';
+listeners.compositionstart({ target: compositionRoot });
+listeners.compositionend({ target: compositionRoot });
+assert.strictEqual(focusoutSeg.tgt, 'abc');
+assert.strictEqual(focusoutSeg._dirty, undefined, 'empty composition does not mark the row dirty');
+assert.strictEqual(focusoutSeg._localEditSeq, 0);
+// DOM from another segment must not be committed into the current model.
+focusoutSeg = { locked: false, key: 'row-ime-other', tgt: 'abc', _localEditSeq: 0 };
+targetRows[0].textContent = 'foreign-dom';
+editorKeyEl.textContent = 'other-key';
+assert.strictEqual(V.commit(focusoutSeg), false,
+  'commit refuses when the rendered editor key belongs to another segment');
+editorKeyEl.textContent = 'row-ime-other';
+assert.strictEqual(V.commit(focusoutSeg), true, 'commit adopts the current segment DOM');
+assert.strictEqual(focusoutSeg.tgt, 'foreign-dom');
+editorKeyEl.textContent = '';
 
 // E290：reconcile（切走前收编 DOM 未同步文本，含 IME preedit）。
 assert.strictEqual(typeof V.reconcile, 'function');

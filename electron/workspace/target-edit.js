@@ -5,12 +5,16 @@
   function create(deps) {
     const document = deps.document;
     const window = deps.window;
+    const isComposing = typeof deps.isComposing === "function" ? deps.isComposing : () => false;
     let targetUndoState = null;
 function mergeTargetLineIntoPrevious(target) {
+  if (isComposing()) return false;
   const seg = deps.getSegments()[deps.getState().current];
   const row = target && (target.closest("#codePane .code-row") || target.closest(".b-target-line"));
   const rowIndex = row ? Number(row.dataset.line) : -1;
   if (!seg || rowIndex <= 0) return false;
+  // E306: merging rebuilds lines from model; flush DOM-only input first.
+  if (typeof deps.commitPendingTarget === "function") deps.commitPendingTarget(seg);
   let lineRuns = deps.runsFor(seg, "tgt");
   if (!Array.isArray(lineRuns) || !lineRuns.length) lineRuns = [[]];
   lineRuns = lineRuns.slice();
@@ -52,6 +56,7 @@ function captureTargetUndo() {
 }
 
 function restoreTargetUndo() {
+  if (isComposing()) return false;
   const saved = targetUndoState;
   const seg = deps.getSegments()[deps.getState().current];
   if (!saved || !seg || seg.locked || String(seg.key || seg.no) !== saved.key) return false;
@@ -74,6 +79,10 @@ function restoreTargetUndo() {
 // 内容，中间行整体移除；末行残余并入首行。全选删除不再特判：全选 = 删全部
 // 内容 + 所有边界合并，自然坍缩成一行空行（与 E279 结果一致，少一条路径）。
 function deleteTargetRangePreservingLines(range) {
+  if (isComposing()) return false;
+  const current = deps.getSegments()[deps.getState().current];
+  // E306: include any DOM-only text in the undo snapshot before deleting.
+  if (current && typeof deps.commitPendingTarget === "function") deps.commitPendingTarget(current);
   captureTargetUndo();
   const target = deps.targetElementOf(range.startContainer);
   // E279: the browser-default Ctrl+A range has the contenteditable ROOT as
