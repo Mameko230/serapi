@@ -56,6 +56,6 @@ docs/archive/
 
 - 版本：`2.4.1`（latest）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
-- `main`：以 `git log -1` 为准；当前 `main` 基于 v2.4.1，离线守卫 `153/153`
-- 门禁：`check_arch PASS`、`full 153/153`、Electron contracts `12/12`
-- 文档治理：ADR 16 份（含 proposed 0016）；数据流向、验证矩阵、文档入口、账本归档已落地
+- `main`：以 `git log -1` 为准；当前 `main` 基于 v2.4.1，离线守卫 `155/155`
+- 门禁：`check_arch PASS`、`full 155/155`、Electron contracts `12/12`
+- 文档治理：ADR 16 份；数据流向、验证矩阵、文档入口、账本归档已落地

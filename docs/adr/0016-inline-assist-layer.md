@@ -1,8 +1,9 @@
 # ADR-0016: Inline assist 层与临时建议状态
 
-- Status: proposed
+- Status: accepted
 - Owner: maintainer
 - Date: 2026-12-17
+- Approved: 2026-12-17（用户确认接受，开做）
 - Supersedes: none
 - Related: [Inline assist v1 开发计划](../INLINE_ASSIST_PLAN.md)、ADR-0013（干净文本行投影）、ADR-0015（切段仅保留本地草稿）
 

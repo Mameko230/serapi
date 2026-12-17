@@ -20,6 +20,7 @@ workspace-term-editor 术语编辑请求与新增/编辑/快速新增/删除结�
 workspace-document 文档打开/切换、fallback rows 与草稿选择
 workspace-tag      canonical Tag 身份与 token 转换
 workspace-editor   target 输入、本地编辑反馈、光标、行编辑、插入
+workspace-inline-assist 只读 inline assist 的幽灵提示与临时候选状态
 workspace-autosave 草稿快照、逐行防抖计时器、立即保存与取消
 workspace-confirm  确认 watchdog 生命周期与只读验证
 workspace-update   更新检查、弹层、下载进度
@@ -47,6 +48,7 @@ bridge             bridge registry 与页面读/写契约
 | document-switch | workspace-document | `document-switch.js` | 文档打开/切换事务入口、fallback rows 与未保存草稿选择 | `create(deps)` | `test_document_switch.js`, `test_segment_memory.js` | E269/E303 | 是 |
 | tag | workspace-tag | `tag-core.js`, `tag-write-plan.js`, `tag-profile.js`, `tag-projection.js`, `tag-render.js` | canonical Tag 身份、项目规则、有序原生写回计划、局部视觉投影、长标签显示限长与唯一干净文本行投影（ADR-0013） | canonical helpers / write plan / project profile / projection / clean-text line projection | `test_tag_core.js`, `test_tag_write_plan.js`, `test_tag_identity.js`, `test_tag_profile.js`, `test_tag_projection.js`, `test_clean_text_projection.js`, `test_tag_label_limit.js` | E218/E223/E274/E294/E300 | 是 |
 | target-editor | workspace-editor | `target-edit.js`, `target-caret.js`, `editor-insert.js`, `editor-input.js`, `editor-render.js` | target 输入规范化、本地编辑反馈、光标/行编辑/token 插入、渲染前 DOM→model 收编域判定、折行行内原生上下键 + 跨行 DOM hit-test 落点 | `create(deps)` | `test_target_edit.js`, `test_target_caret.js`, `test_editor_insert.js`, `test_editor_input.js`, `test_editor_render_guard.js`, `test_e301_arrow_caret.py` | E224/E225/E270/E299/E301 | 是 |
+| inline-assist | workspace-inline-assist | `inline-assist-core.js`, `inline-assist.js` | 只读 ghost、临时候选和术语前缀匹配；不拥有 canonical Segment/Tag/store | `create(deps): evaluate/hide/invalidate/handleKeydown/getCandidate/isVisible` | `test_inline_assist_core.js`, `test_inline_assist.js` | E310 | 是 |
 | autosave-manager | workspace-autosave | `autosave-manager.js` | 输入时草稿快照、逐行防抖计时器、立即保存与取消 | `create(deps): saveSoon/saveNow/cancel` | `test_autosave_manager.js` | E264 | 是 |
 | confirm-coordinator | workspace-confirm | `confirm-coordinator.js` | 确认 watchdog timer 生命周期、只读状态/文本验证 | `create(deps): arm/clear/watchdogDecision` | `test_confirm_coordinator.js`, `test_status_watchdog.js` | E250/E265 | 是 |
 | update | workspace-update | `update-center.js` | 更新检查/弹层/下载进度 | `create(deps)` | `test_update_center.js`, `test_update_overlay.js` | E246 | 否 |

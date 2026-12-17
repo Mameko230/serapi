@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-16",
+  "updated": "2026-12-17",
   "note": "High-risk module ownership map. The readable version is docs/MODULE_OWNERSHIP.md. Add modules here before changing their public surface or state ownership.",
   "modules": [
     {
@@ -138,6 +138,20 @@
       "deps": ["tag-core.js", "store-core.js"],
       "tests": ["tests/test_target_edit.js", "tests/test_target_caret.js", "tests/test_editor_insert.js", "tests/test_editor_input.js", "tests/test_editor_render_guard.js", "tests/test_e301_arrow_caret.py"],
       "smoke": ["E224", "E225", "E270", "E299", "E301"],
+      "p0": true
+    },
+    {
+      "module": "inline-assist",
+      "owner": "workspace-inline-assist",
+      "files": [
+        "electron/workspace/inline-assist-core.js",
+        "electron/workspace/inline-assist.js"
+      ],
+      "public": ["create(deps): evaluate/hide/invalidate/handleKeydown/getCandidate/isVisible"],
+      "state": "transient read-only inline-assist ghost and current-segment term-prefix candidate; no canonical Segment/Tag/store",
+      "deps": ["inline-assist-core.js"],
+      "tests": ["tests/test_inline_assist_core.js", "tests/test_inline_assist.js"],
+      "smoke": ["E310"],
       "p0": true
     },
     {
