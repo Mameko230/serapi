@@ -1,6 +1,6 @@
 # 段列表与 Engine 写回性能方案
 
-更新时间：2026-11-30（2.0.4）
+更新时间：2026-12-17（2.4.1 / E322）
 
 ## 目标
 
@@ -59,6 +59,26 @@
 - 未加载行 skeleton + 行号常驻；
 - 写回/确认按显式 rowId 兜底，bridge 行缓存跨窗口保留；
 - 刷新后完整骨架重新激活，不退回短窗口。
+
+## E322 单段 5000 字长文：term overlap 平面偏移索引（2026-12-17）
+
+- **合成数据**：`tests/fixtures/long-segment-5000.json`，`synthetic: true`，单段、单行，`src` 与 `tgt` 各 5000 UTF-16 code unit（BMP，即 5000 code point）；原文 108 次 `攻撃力`、译文 122 次 `攻击力`，正好驱动 230 个 TB CSS Highlight range。基准脚本只把它注入隔离的 fixture-API Engine，不读取真实文档。
+- **复现**：隔离 dev Electron 带 `SERAPI_ENGINE_FIXTURE_API=1 SERAPI_WORKSPACE_ONLY=1` 与 `--remote-debugging-port=9225` 启动；运行 `node scripts/bench_long_segment.mjs --port=9225`。脚本临时注入 fixture row、reload workspace、注入一条合成 TB hit，记录 3 次标点/术语高亮重绘、12 次连续单字符输入、方向键与 Ctrl+A 的 `PerformanceEventTiming.duration`、120 帧滚动 rAF 间隔、全选后替换为 5000 字无标点串的单次 input event。输出只有时长/次数/段数，没有正文或 URL。
+- **根因**：`punctuation-view` 每输入一帧会对全篇标点逐个 `rangeOverlapsTerm(range)`；旧 `term-highlight.overlapsTerm` 对 `allRanges` 逐条 `range.compareBoundaryPoints`，5000 字 + 230 TB ranges 时是 O(标点数 × ranges)。CPU profile 里 `compareBoundaryPoints` 自耗时约 23.7ms，`renderPunctuationView` 实耗 26–28ms；输入事件长 48–56ms。
+- **优化**：`term-highlight` 在既有 TreeWalker 展平文本的同时记录每个文本节点的 root/平面起止（`rangePositions`），将匹配到的 term 平面区间排序合并为 `termIntervals`；`overlapsTerm(range)` 若起止节点均有索引就做二分查找，否则保留旧 `compareBoundaryPoints` fallback（跨节点/Element boundary 兼容）。`updateRoot` 即使 term range 节点/offset 未变、只是前面的兄弟文本变长，也会同步平面 index。公开接口与高亮显示不变。
+- **同机同 fixture 前后（隔离 Electron dev Chromium，单次脚本样本；时间会随调度波动）**：
+
+| 指标 | 优化前 | 优化后 | 说明 |
+|---|---:|---:|---|
+| 标点/术语高亮重绘（3 次中位） | 26.1ms | 3.3ms | `punctuationRepaintMs` |
+| 连续 12 个单字符 input event 中位 | 48ms | 32ms | 优化后重复采样在 24–32ms；旧版稳定 48ms |
+| 全选替换为 5000 字单次 input event | 48ms | 32–40ms | 无标点压力串；一次性 input 仍含浏览器重排 |
+| 方向键 keydown | 40ms | 32–48ms | 单次抖动，未见明确收益 |
+| Ctrl+A keydown | 24ms | 24ms | 未见收益 |
+| 120 帧滚动 rAF p50 / p95 / max | 8.3 / 14.5 / 14.6ms | 同量级（p50 6.3–8.4 / p95 12.5–14.6） | 噪声内，无明确收益/无回归 |
+| CSS Highlight range 数 | src108 / tgt122 | src108 / tgt122 | 覆盖数量保持 |
+
+结论：输入卡顿的最大主线程热点是 term overlap 的 O(n×m) Range 边界比较，改为按文本平面区间二分后，标点重绘约降 87%，单键输入约降 33%（后续重复中位 24ms）。无 TB 高亮时同机 input event 约 24ms，仍有浏览器长文本重排成本；本轮不引入视口虚拟行/分片 DOM，不改变单行/换行语义，也不把 24ms 说成 16ms。安装版与更多硬件待 `docs/SMOKE.md` E322 复测。
 
 ## 尚未完成 / 已知瓶颈
 

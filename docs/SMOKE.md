@@ -1104,3 +1104,14 @@ dev/安装版复测（只用脱敏/合成测试文档）：
 dev smoke（2500 段，current=798）：reload 恢复后正常 hits=5、loading=false、hint hidden；受控在 force 请求前克隆当前行并 `applySnapshot`（`replaced=true`）后等待，hits=5/loading=false/hint hidden；loading 中切 TB 时 hint 可见且列表不显示空态，恢复后原 hits 正常。延迟 corpus 点击 `[data-hit-jump=0]`：5 个按钮 disabled、1 个 active、`aria-busy=true`、idle label hidden、busy visible、spinner animation=`full-filter-spin`、文案「定位中…」；手动选 799 后 active/disabled=0且 2 秒后 current 仍 799（未迟到跳回）；回复 798、hits=5、loading=false。此测试是受控延迟，不表示实际未加载查找耗时已优化。
 
 安装版复测：未缓存段多选几次，loading 提示结束后结果应就位；loading 中点 TM/TB/全部筛选不出现假空；未加载段点跳转，所有跳转按钮暂时灰色、被点按钮显示 spinner+「定位中…」，成功替换到目标段，失败恢复；等待期间手动点左栏另一段或切文档后，旧跳转不得把用户拉走。仍需 Setup 与真实扫描耗时复测。
+## E322 5000 字单段长文：TB 高亮/标点重绘性能（2026-12-17，隔离 fixture dev 基准通过，待安装版复测）
+
+现状：`tests/fixtures/long-segment-5000.json` 是 `synthetic:true` 的单段单行数据，`src`/`tgt` 各 5000 UTF-16 code unit（5000 code point）；原文 `攻撃力` 108 次、译文 `攻击力` 122 次。旧 `term-highlight.overlapsTerm` 对全部 range 调 `compareBoundaryPoints`，每次输入后的标点/术语重绘在 230 个 TB range 下走 O(标点数×ranges)，CPU profile 热点自耗时约 23.7ms，输入事件 48–56ms。
+
+修复：`term-highlight` 展平文本时用 `WeakMap` 记录每个文本节点在 root 内的平面起止（`rangePositions`），把匹配区间排序合并成 `termIntervals`；`overlapsTerm(range)` 两端节点有索引时按 flat offset 二分，跨节点/无索引 fallback 仍走原 `compareBoundaryPoints`；`updateRoot` 在 range 位置相同但兄弟文本长度变化时同步索引。不改 CSS/高亮结果/公开 API。
+
+可复现基准：隔离启动 Electron（例如 `SERAPI_ENGINE_FIXTURE_API=1 SERAPI_WORKSPACE_ONLY=1 electron . --remote-debugging-port=9225 --no-sandbox`），再运行 `node scripts/bench_long_segment.mjs --port=9225`。脚本只向该 fixture Engine 注入合成行和一条合成 TB hit；输出只有时长/次数，无文档正文/URL。当前同机前后样本：标点重绘 3 次中位 26.1→3.3ms，12 次连续单字符 input event 中位 48→32ms（后测重复中位 24ms；调度波动），全选替换 5000 字单次 input 48→32ms，Ctrl+A 24→24ms，滚动 rAF p95 14.5→12.6ms（噪声内）；范围数 src108/tgt122 不变。无 TB 高亮输入约 24ms，剩余是浏览器长文本重排。
+
+守卫：`tests/test_term_overlap_index.js`（重叠/间隙/端点、兄弟前缀变长但 range 同 node/offset 的索引同步、回退不得被调用）、`tests/test_api_fixtures.py`（`synthetic`、单段、5000 字、无换行）、`scripts/bench_long_segment.mjs`；全量 156/156、Electron 12/12、check_arch PASS。
+
+安装版复测：打开或构造含 5000 字同段长文，且当前段 TB terms 在 src/tgt 多次出现（可人工粘贴合成数据；不要用真实正文），连续输入/替换一段，标点与术语虚线不应再造成明显卡顿；滚动、方向键、全选复制仍正常。若变慢，记录段号、src/tgt 字符数、TB 数量、是否可重复及本机配置；不要记录正文。此轮只做隔离 dev 基准，不冒称安装版通过。

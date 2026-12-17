@@ -49,6 +49,15 @@ entry = json.loads((API / "term_entry.json").read_text(encoding="utf-8"))
 assert set(entry["response"]["languages"]) == {"jpn", "zho-CN"}
 assert entry["response"]["languages"]["jpn"]["definition"]
 
+# 单段 5000 字性能夹具：合成、确定、只有一行，供离线性能基准注入使用。
+long_text = json.loads((ROOT / "tests" / "fixtures" / "long-segment-5000.json").read_text(encoding="utf-8"))
+assert long_text.get("synthetic") is True
+assert long_text.get("rowNo") == 1 and long_text.get("rowId") == "fixture-long-5000"
+assert len(long_text["src"]) == 5000 and len(long_text["tgt"]) == 5000
+assert len(long_text["src"].encode("utf-32-le")) // 4 == 5000
+assert len(long_text["tgt"].encode("utf-32-le")) // 4 == 5000
+assert "\n" not in long_text["src"] and "\n" not in long_text["tgt"]
+
 # 原生状态过滤：filterSet.status 数组 + rangesByRowIds.key 是 0 基 rowId。
 filter_status = json.loads((API / "filter_status.json").read_text(encoding="utf-8"))
 filter_req = filter_status["request"]
