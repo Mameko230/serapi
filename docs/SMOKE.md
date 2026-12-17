@@ -1065,3 +1065,16 @@ dev 复测（只用脱敏/合成测试文档；不记录真实链接/名称/正�
 2. 再选至少一条同文档命中：可见原文相同但当前 target 已改（旧译文），仍应跳到 source 对应段；当前窗口内/未加载窗口各测一次。重复 source 时验证 target 完全一致优先、rowNo 同分 tie-break。
 3. 跳转成功后回到 E316/E317：确认目标段渲染/聚焦、左栏上方 `← 回到先前段 #N` 出现且无对比面板/临时筛选，再测原行原列/滚动返回。
 4. 记录构建号、段号、结果；未完成 dev 复测前只写“已实现，待 dev 复测”，不写“已修复/安装版通过”。
+
+## E319 “回到先前段”按钮被阅读遮罩覆盖（2026-12-17，离线/用户 dev 现场核查，待复测）
+
+背景：E318 后已加载窗口可跳转，但用户看不到新加的 `← 回到先前段 #N`（确认不是旧滚动按钮）。dev 现场查实 `#tmReturn` 存在、hidden=false、textContent 正确、rect 288×25，却在截图里几乎不可见：`.segments::before` 阅读遮罩 `position:absolute; z-index:0` 覆盖左栏，只有白名单 child 被赋予 `position:relative; z-index:1`，新按钮漏掉。修复为在 `styles.css` 的白名单中加入 `.segments > .tm-return`。`electron/tests/workspace-contract.js` 增加 CSS z-index 守卫。
+
+同轮现场核查（无可归因代码改动）：在用户 dev 上 reload 后，computed style 为 `position:relative; z-index:1`；直接点击 E318 已加载窗口的真实 `.hit-jump` 成功；把目标块移出虚拟缓存（目标行变 `_virtual`）后点实际 `.hit-jump` 仍能加载 block 并跳到目标；把 `filterTextCorpus` cache 失效后触发真实 scanRows（约3.8s）也成功跳到未加载 #999。E318 后“未加载段未找到”的单次报告本轮未复现。
+
+dev/安装版复测（只用脱敏/合成测试文档）：
+
+1. reload 最新 dev；点同文档 TM 的跳转成功后，看左栏段列表上方应清晰显示 `← 回到先前段 #N`（亮色按钮，位于搜索/筛选栏与段列表之间，不再近透明近乎不可见）。旧 `#segReturn` 的“回到当前段”行为不变。
+2. 点该按钮：按 E316 验证回原段原行原列/滚动和按钮隐藏；若仍看不到按钮，告知按下 F12 后 `document.querySelector('#tmReturn')` 的 hidden / textContent / computed z-index。
+3. **未加载目标**：选同文档 TM 使目标所在 block 未加载（可滚动到远处之后回来，或重启后先不要加载目标 block），点真实“跳转”按钮。预期自动加载目标 block 并跳到目标段。若仍提示“同一文档中未找到对应的 TM 段”，记录当时当前段号、所点命中的可见 source 对应的目标 rowNo（若知道）、是否等待到全文扫描结束；不要只写“跳不了”。
+4. 记录构建号与结果；未完成 dev 复测前只写“已实现/待复测”，不写“已修复/安装版通过”。

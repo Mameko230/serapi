@@ -619,6 +619,7 @@ assert.ok(html.includes('id="tmReturn"') && app.includes('function tmHitSameDocu
   && app.includes('← 回到先前段') && !html.includes('id="tmCompare"')
   && app.includes('if (options && options.documentChanged) clearTmReturn();'),
   'same-document TM hits expose a jump action and a single return-to-origin button');
+assert.ok(css.includes('.segments > .tm-return,'), 'return button must sit above the segments reading scrim');
 assert.ok(targetCaret.includes('candidate.classList.contains("source-only")')
   && targetCaret.includes('for (let i = index + delta; i >= 0 && i < rows.length; i += delta)')
   && editorRenderMod.includes('const lastLine = targetRows.length'),

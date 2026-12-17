@@ -2357,6 +2357,7 @@ body.perf-lite .editor::before { backdrop-filter: none; }
 .segments > .filter-info,
 .segments > .filter-bar,
 .segments > .filter-chips,
+.segments > .tm-return,
 .segments > .seg-list,
 .segments > .seg-foot,
 .editor > .editor-head,
