@@ -30,19 +30,35 @@
     // 被 handle 早退，_dirty 保持 false，远端更新闸（_dirty/_userEdited）拦不住——
     // 需要独立的组合中标记让 applyRemoteSegment/detail 合并推迟重放。
     let composing = false;
-    function compositionStartsInTarget(event) {
+    let compositionEditor = null;
+    function compositionEditorOf(event) {
       const target = event && event.target;
-      if (targetElementOf(target)) return true;
-      // 真实打字焦点在 contenteditable 根（.b-target-editor）上；行 div 不可
-      // 聚焦，所以 compositionstart 的 target 可能就是根而不是 .target-text。
-      // targetElementOf 只认行元素，会把真实路径挡掉（与 E290 focusout 同根因）。
       const node = target && target.nodeType === 3 ? target.parentElement : target;
-      return !!(node && node.closest && node.closest(".b-target-editor"));
+      return node && node.closest ? node.closest(".b-target-editor") : null;
+    }
+    function compositionStartsInTarget(event) {
+      return !!(targetElementOf(event && event.target) || compositionEditorOf(event));
     }
     document.addEventListener("compositionstart", (event) => {
-      if (compositionStartsInTarget(event)) composing = true;
+      if (!compositionStartsInTarget(event)) return;
+      composing = true;
+      compositionEditor = compositionEditorOf(event);
     }, true);
-    document.addEventListener("compositionend", () => { composing = false; }, true);
+    function currentTargetEditor(editor) {
+      if (!editor) return true;
+      if (editor.isConnected === false) return false;
+      const current = document.querySelector ? document.querySelector("#codePane .b-target-editor") : null;
+      return !current || current === editor;
+    }
+    document.addEventListener("compositionend", () => {
+      const editor = compositionEditor;
+      const wasComposing = composing;
+      composing = false;
+      compositionEditor = null;
+      if (!wasComposing || !currentTargetEditor(editor)) return;
+      const seg = typeof deps.getCurrentSegment === "function" ? deps.getCurrentSegment() : null;
+      if (seg) commit(seg);
+    }, true);
     // E290：失焦瞬间（点击切走的路径）DOM 仍持有 preedit，但浏览器在 focusout
     // 之后、click 之前就会丢弃组合文本——selectSegment 里的 reconcile 来不及。
     // 必须在 focusout 捕获阶段立刻收编进 model。
@@ -70,7 +86,7 @@
       // currentLine。只回退 currentLine 会在其失步时把视口稳定逻辑钉到
       // 错误的行（markTargetLine 依赖 $$ 的历史事故即由此放大成跳顶）。
       const selection = document.getSelection ? document.getSelection() : null;
-      const el = targetElementOf(event.target)
+      const el = (event && targetElementOf(event.target))
         || (selection && selection.rangeCount ? targetElementOf(selection.anchorNode) : null)
         || fallbackLine
         || targetEditorLines()[state.currentLine];
@@ -133,7 +149,20 @@
       return true;
     }
 
-    return { handle, reconcile, isComposing: () => composing };
+    // E306: Chromium sends the final composition input before compositionend
+    // with isComposing=true, so handle() skips it. Commit the live DOM once on
+    // compositionend; structural edits (Enter / line merge) also call this
+    // before rebuilding from model.
+    function commit(seg) {
+      if (!seg || seg.locked || composing) return false;
+      const keyEl = typeof $ === "function" ? $("#editorKey") : null;
+      if (keyEl && keyEl.textContent && String(seg.key || "") !== String(keyEl.textContent)) return false;
+      if (cleanTargetLines().join(" ") === String(seg.tgt || "")) return false;
+      handle(null, null, seg);
+      return true;
+    }
+
+    return { handle, reconcile, commit, isComposing: () => composing };
   }
 
   window.SerapiEditorInput = { create };

@@ -46,6 +46,9 @@ assert "delete seg._localWrittenTgt;" in detail, "回看收敛后未解除权威
 assert "pendingAfterComposition" in actions, "缺组合期写回意图暂存"
 assert 'doc.addEventListener("compositionend"' in actions, "缺 compositionend 补执行监听"
 assert 'if (event.key === "Escape") pendingAfterComposition = null;' in actions, "Escape 未清除残留意图"
-assert actions.count("event.isComposing") >= 2, "Ctrl+S/Ctrl+Enter 均需 isComposing 守卫"
+assert "const composing = !!(event.isComposing" in actions, "Ctrl+S/Ctrl+Enter 需合并事件与编辑器组合状态"
+assert "deps.isComposing" in actions, "缺少 editorInput 组合状态依赖"
+assert 'else if (composing) pendingAfterComposition = "save";' in actions, "Ctrl+S 组合期需暂存意图"
+assert 'if (composing) pendingAfterComposition = "confirm";' in actions, "Ctrl+Enter 组合期需暂存意图"
 
 print("E283_WRITE_GUARDS_TEST: PASS")

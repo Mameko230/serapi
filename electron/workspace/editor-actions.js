@@ -115,11 +115,13 @@
         ? event.target.parentElement : event.target;
       if (entry && typeof entry.closest === "function"
           && entry.closest("input, textarea, select")) return;
-      if (deps.perfOn && event.isComposing) {
+      const composing = !!(event.isComposing
+        || (typeof deps.isComposing === "function" && deps.isComposing()));
+      if (deps.perfOn && composing) {
         deps.perfAdd("keydownComposing", 0, { enter: event.key === "Enter" });
       }
       if (event.key === "Enter" && !event.shiftKey && !event.ctrlKey && !event.metaKey
-          && !event.isComposing) {
+          && !composing) {
         // contenteditable lives on .b-target-editor, so a real keydown targets
         // the root rather than a .target-text line; resolve the line from the
         // selection like the Backspace handler does. Without this, Enter fell
@@ -141,12 +143,14 @@
         return;
       }
       if (event.key === "Backspace" && !event.ctrlKey && !event.metaKey
+          && !composing
           && deps.targetElementOf(event.target) && deps.selectionCoversAllTargets()) {
         event.preventDefault();
         deps.clearAllTargetText();
         return;
       }
       const ctrlSelectAll = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a"
+        && !composing
         && (deps.targetElementOf(event.target)
           // E279: a real Ctrl+A keydown targets the contenteditable root, not
           // a .target-text line — resolve from the selection anchor like the
@@ -157,13 +161,13 @@
         deps.selectAllTargetText();
         return;
       }
-      if (event.key === "Enter" && event.shiftKey && !event.ctrlKey && !event.metaKey) {
+      if (event.key === "Enter" && event.shiftKey && !event.ctrlKey && !event.metaKey && !composing) {
         if (!event.target || !event.target.closest || !event.target.closest("#codePane")) return;
         event.preventDefault();
         deps.rejectCurrentSegment();
         return;
       }
-      if (event.key === "F9") {
+      if (event.key === "F9" && !composing) {
         event.preventDefault();
         deps.insertNextTag();
         return;
@@ -207,7 +211,7 @@
         deps.openJumpDialog();
         return;
       }
-      if (/^[1-9]$/.test(event.key)) {
+      if (/^[1-9]$/.test(event.key) && !composing) {
         event.preventDefault();
         const visible = deps.visibleHits()[Number(event.key) - 1];
         deps.insertHit(visible ? deps.selectHits().indexOf(visible) : -1);
@@ -218,12 +222,12 @@
         deps.refreshWorkspaceFromEngine();
       } else if (key === "s") {
         event.preventDefault();
-        if (event.shiftKey) deps.copySourceToTarget();
-        else if (event.isComposing) pendingAfterComposition = "save";
+        if (event.shiftKey) { if (!composing) deps.copySourceToTarget(); }
+        else if (composing) pendingAfterComposition = "save";
         else deps.saveCurrentSegment(false);
       } else if (event.key === "Enter") {
         event.preventDefault();
-        if (event.isComposing) pendingAfterComposition = "confirm";
+        if (composing) pendingAfterComposition = "confirm";
         else deps.saveCurrentSegment(true);
       }
     }

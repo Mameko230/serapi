@@ -34,8 +34,8 @@ assert 'if (lines.join(" ") === String(seg.tgt || "")) return false;' in module,
     "reconcile 未做 DOM/model 一致性短路"
 assert "seg._dirty = true;" in module and "seg._userEdited = true;" in module, \
     "reconcile 收编后未置保护标记"
-assert "return { handle, reconcile, isComposing: () => composing };" in module, \
-    "reconcile 未导出"
+assert "return { handle, reconcile, commit, isComposing: () => composing };" in module, \
+    "reconcile / commit 未导出"
 
 # 3. focusout 捕获收编（第二版）：失焦瞬间是组合被浏览器丢弃前的最后时机
 _fo = module.index('document.addEventListener("focusout"')

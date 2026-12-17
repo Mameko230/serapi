@@ -6,17 +6,27 @@
 
 ## 待发版摘要
 
-（无）
+- E306 真实 IME 上屏后收编与程序化编辑前 flush，修复真实 IME 吞字（B 类，P0-03 缺陷修复）
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
 | — | — | （2.4.0 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.4.0.md，含 #199–#214 / E302–E305） | — | — | — |
+| 本 PR | B 类修复 | E306 真实 IME 上屏后收编 + 程序化编辑前 flush + Enter 建行 clean-text | #PR / 本 PR | agent | 离线 153/153、Electron 12/12、check_arch PASS；dev CDP 合成通过，物理 IME/安装版待 |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### 待合入：E306 真实 IME 上屏后收编与吞字（B 类，P0-03）
+
+- 背景：用户 MTPE 中补或改一个字后继续往下编辑，几秒后回看发现该字被吞（真实中文输入法，严重）。E284/E290/E297/E299 的守卫没有覆盖真实 composition 事件链。
+- 根因：Chromium 最终 composition `input` 在 `compositionend` 前且 `isComposing=true`，`editor-input.handle` 早退；`compositionend` 只清状态，未把已上屏 DOM 收编进 model；E299 在 Enter 建行/行合并等程序化编辑触发 model 权威重绘时，跳过 DOM 收编并用陈旧 model 覆盖已上屏文本；`insertLineBreak` 仍用 raw `textContent`，Tag 徽章可能进入 `tgtLines/tgt`。
+- 实现：`editor-input.commit` 复用 handle 的收编/置脏/草稿/高亮路径，compositionend 捕获阶段先收编；Enter 建行、行合并、结构化删除前 commit；editor-actions/workspace-panels 用编辑器组合状态让给 IME；Enter 建行的 before/after 文本改用干净 token→runs 投影。保持写回、确认与草稿三态语义，不改 IPC/存储/网络。
+- 守卫：`tests/test_editor_input.js`（compositionend 上屏/空组合/归属）、`tests/test_editor_insert.js`（commit 顺序、干净文本、组合中拒绝）、`tests/test_target_edit.js`（merge 前 commit、组合中拒绝）、`tests/test_editor_actions.js`（组合状态守卫）、`tests/test_e283_write_guards.py`、`tests/test_e290_reconcile.py`。全量 153/153，`check_arch` PASS，Electron 12 契约 PASS。
+- dev 复现（2500 段测试文档第 2 段，CDP 合成 1 字，无服务端写回，测试行/草稿已恢复）：修复前 compositionend 后 model 57 不变、DOM 行 22→23、dirty=false，切到下一行按 Enter 后回 22 丢字；修复后 compositionend 即 model=58、dirty/userEdited=true、localEditSeq=1，Enter 后第 0 行保持 23、新行建立、localEditSeq=2。
+- 待真机：物理中文 IME + 安装版按 `docs/SMOKE.md` E306 复测 MTPE 填/改字→换行/续写/数秒回看、真实 Tag 行 Enter、组合中 Enter/Ctrl+S/Ctrl+Enter/切段/远端刷新。未真机前只写“已实现，待真机验证”。
 
 ### 待规划（持续有效，未排期）
 

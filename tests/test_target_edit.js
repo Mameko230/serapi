@@ -39,6 +39,7 @@ const mergeApi = context.window.SerapiTargetEdit.create({
   document: {}, window: context.window,
   getSegments: () => mergeSegments, getState: () => mergeState,
   runsFor: () => mergeSegments[0].tgtRuns, renderEditor: () => mergeCalls.push('render'),
+  commitPendingTarget: () => mergeCalls.push('commit'),
   renderSegmentList: () => mergeCalls.push('list'), saveDraftSoon: () => mergeCalls.push('draft'),
   $: () => ({ textContent: '' }), focusTargetLine: (idx, atStart) => mergeCalls.push('focus:' + idx + ':' + atStart),
   targetElementOf: () => null, targetEditorLines: () => [], markTargetLine: noop,
@@ -46,6 +47,7 @@ const mergeApi = context.window.SerapiTargetEdit.create({
 });
 const target = { closest: (sel) => (sel === '#codePane .code-row' ? { dataset: { line: '1' } } : null) };
 assert.strictEqual(mergeApi.mergeLine(target), true);
+assert.strictEqual(mergeCalls[0], 'commit', 'merge flushes DOM-only input before reading model runs');
 assert.strictEqual(JSON.stringify(mergeSegments[0].tgtLines), '["ab"]');
 assert.strictEqual(mergeSegments[0].tgt, 'ab');
 assert.strictEqual(mergeSegments[0]._dirty, true);
@@ -54,6 +56,19 @@ assert.ok(mergeCalls.includes('draft') && mergeCalls.includes('render'));
 // E291：行首退格合并后光标落在合并行行首（atStart），连续退格可直接删
 // 前一个换行 Tag——落行尾则下一次退格删的是字符，用户还得手动移回行首。
 assert.ok(mergeCalls.includes('focus:0:true'), 'merge caret lands at line head');
+
+// A target edit must not run while an IME composition owns the editor DOM.
+let blockedDuringComposition = false;
+const composingApi = context.window.SerapiTargetEdit.create({
+  document: {}, window: context.window,
+  getSegments: () => mergeSegments, getState: () => mergeState,
+  runsFor: () => mergeSegments[0].tgtRuns, renderEditor: () => { blockedDuringComposition = true; },
+  renderSegmentList: noop, saveDraftSoon: noop, $: () => ({ textContent: '' }), focusTargetLine: noop,
+  targetElementOf: () => null, targetEditorLines: () => [], markTargetLine: noop,
+  setSavedTargetRange: noop, isComposing: () => true,
+});
+assert.strictEqual(composingApi.mergeLine(target), false);
+assert.strictEqual(blockedDuringComposition, false, 'composition blocks merge before model changes');
 
 // Structured delete: caret stays at the original selection start, not line head.
 // FakeRange 模拟真实 DOM 的 deleteContents（文本截断 / 行内子节点移除），

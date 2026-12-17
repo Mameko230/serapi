@@ -862,3 +862,30 @@ dev 自测（2026-12-16，只读结构/布尔/选区位置）：无记忆冷启�
 实现：`tag-profile.js` 增加 `findGlobalRuleConflicts` / `removeGlobalRuleConflicts`（排除同 id 的项目覆盖与项目 deleted）；`tag-profile-ui` 保存全局规则时检测旧同语义项目规则，弹确认并可一键统一到全局（取消则保留并显示「仍优先」）；`styles.css` 给 `.tag-profile-editor` 及其子树补 `[hidden] { display:none !important }`。
 
 守卫：`tests/test_tag_profile.js`（旧项目规则遮蔽→冲突1→清理→global 生效；同 id 覆盖与 deleted 不误报）、workspace-contract。dev：pre conflicts=1；保存全局弹出「统一到全局 Tag 规则？」并显示1条旧项目级规则；确认后 conflicts=0、状态「已保存，已统一1条旧项目规则」、另一项目 effectiveSource=global；分类换行 hidden 字段计算样式均为 none（icon/color/close/count/maxChars/maxLines）。提醒：实际用户在 dev 删除了旧的同语义项目规则，保留其他项目规则；需安装版复核。
+
+## E306 真实 IME 上屏后收编与吞字（2026-12-17，dev CDP 合成复现通过，物理 IME/安装版待）
+
+背景（用户 MTPE 实测，严重）：补一个字或改一个字后继续往下编辑，几秒后回看发现前面那个字被吞。用户使用真实中文输入法；此前 dev 只验证过 compositionstart 根目标，未覆盖上屏后的 model 同步。
+
+根因：CDP 在 Electron 当前 Chromium 中复现真实事件顺序——最终 `input` 在 `compositionend` 之前且 `isComposing=true`；`editor-input.handle` 因组合早退，`compositionend` 只清状态、不把已上屏 DOM 收编进 model。随后 Enter 建行/行合并等程序化编辑先改 model，E299 的 model 权威守卫跳过收编并按陈旧 model 重建整段，刚上屏的字被覆盖。另 `insertLineBreak` 仍用原始 `textContent` 取 before/after 文本，会把 Tag 徽章带进 `tgtLines/tgt`。
+
+实现：
+
+- `editor-input` 增加 `commit`（复用 handle 的 DOM→model、置脏、草稿、高亮/QA 路径）；`compositionend` 捕获阶段先 commit 再允许 deferred render/remote 重放；空组合不置脏；非当前段/编辑键不归属时拒绝收编。
+- Enter 建行、行合并、结构化删除先注入 commit；`editor-actions`/`workspace-panels` 用编辑器组合状态把编辑操作让给 IME；`insertLineBreak` 的 before/after 文本改由干净 token/runs 投影派生，不再使用 raw `textContent`。
+- 不改写回、确认 rowId 或草稿三态语义；不新增网络、存储 key 或本地文件。
+
+守卫：`tests/test_editor_input.js`（compositionend 收编/取消/归属与 `commit`）、`tests/test_editor_insert.js`（line break 前 commit 顺序、Tag 徽章不进文本、组合中拒绝）、`tests/test_target_edit.js`（merge 前 commit、组合中拒绝）、`tests/test_editor_actions.js`（事件/编辑器组合状态守卫）、`tests/test_e283_write_guards.py`、`tests/test_e290_reconcile.py`。全量离线门禁及 Electron 契约见 PR。
+
+dev CDP 复现（2500 段测试文档第 2 段，1 个合成字符，无服务端写回，测试行与草稿集合已恢复）：
+
+- 修复前：compositionend 后目标行 DOM 22→23 字，model 仍 57 字，`dirty/userEdited=false`；切到下一行按 Enter 后目标行回 22 字，字丢失。
+- 修复后：compositionend 后 `model=58`、`dirty/userEdited=true`、`localEditSeq=1`、composition 清除；切到下一行按 Enter 后第 0 行保持 23 字、新行建立、`localEditSeq=2`。修复前 FAIL / 修复后 PASS。
+- 事件顺序探针：`compositionstart → compositionupdate → beforeinput(isComposing=true) → input(isComposing=true) → … → compositionend`；最终 input 早于 compositionend。CDP 合成只作为同管线回归，不冒充物理输入法通过。
+
+真机步骤（物理中文 IME + 安装版）：
+
+1. 在测试文档的多行段里用真实 IME 补/改一个字（不切段），用 Enter 或方向键往下编辑，等 3–5 秒后回看该字仍在；Ctrl+S 后服务器回读同一字。
+2. 在含 Tag/换行 Tag 的段做同样操作，确认 Enter 建行后的 DOM、model 与保存结果无 Tag 徽章文本。
+3. IME 候选窗未提交时按 Enter、Ctrl+S、Ctrl+Enter、Backspace 与点/切换段，确认不提前写回、不丢 preedit、不吞字；取消合成不置脏、不产生草稿。
+4. 记录构建号、是否安装版、是否真实 IME、结果与段号；不得记录真实 URL、GUID、项目名、正文或注释。未在物理输入法/安装版通过前只写“已实现，待真机验证”。

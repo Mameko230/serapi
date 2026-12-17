@@ -47,6 +47,19 @@
 
 边界：以上都是 dev/CDP 结果，不是 Setup 安装版通过。已补 dev 抽测：Tag 行写入回读、R2 行编辑/保存/确认与 3 秒状态稳定、写入网络失败保留内存编辑、确认 endpoint 失败时写回成功但确认未生效且正文保留（未验证草稿槽/切走恢复）。仍需安装版/用户复测：只读/跟踪修改权限、写入失败后的切走恢复/草稿持久化、安装版确认状态稳定、E284 物理系统 IME、E288 自然非虚拟文档。P0 行状态继续 🧪。
 
+### 2026-12-17 · E306 IME 上屏后收编 dev 探针（CDP 合成，非物理 IME/安装版）
+
+测试文档 A 第 2 段（2500 段测试文档），仅记录布尔、长度、段号、计数；未输出正文。无服务端写回；测试行经 reload 恢复，草稿集合恢复原值。
+
+| 项 | 结果 | 脱敏证据 |
+|---|---|---|
+| E306 修复前 | 复现吞字 | CDP `imeSetComposition` 1 个合成字符：compositionend 后 DOM 第 0 行 22→23、model 仍 57、`dirty/userEdited=false`；切到第 1 行按 Enter 后第 0 行回 22 字。 |
+| E306 修复后 | dev CDP 通过 | compositionend 后 `model=58`、DOM 第 0 行 23、`dirty/userEdited=true`、`localEditSeq=1`、composing=false；切到第 1 行按 Enter 后第 0 行仍 23、新行建立、`localEditSeq=2`。 |
+| 事件顺序 | 证实缺口 | CDP 事件顺序探针确认 Chromium 最终 `input` 早于 `compositionend` 且 `isComposing=true`；dev 真实编辑器上复现了对应的上屏后 model 未更新。 |
+| 回归 | 通过 | 离线 153/153、Electron 12/12、check_arch PASS；compositionend 空组合不置脏、非当前段拒绝收编、Tag 徽章不进 Enter 后文本、组合中拒绝行合并/插入。 |
+
+边界：这是 dev CDP 合成输入验证，不等同于物理输入法或 Setup 安装版通过。用户当前物理中文 IME 的 MTPE 填字/改字→换行/续写/数秒后回看，以及真实 Tag 行的 Enter 拆分仍需按 `docs/SMOKE.md` E306 复测。P0-03 状态继续 🧪。
+
 ## 2.3.3（历史 prerelease；保留 dev 证据）
 
 - 2.3.2 遗留 dev 人工观察：E256/E257/E258/E259/E260 均未再复现；E260 冷启动/频繁切段 loading 已退出。
