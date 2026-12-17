@@ -34,6 +34,11 @@
 - E306 真实 IME 上屏：2500 段测试文档第 2 段 CDP 合成 1 字；修复前 compositionend 后 DOM 行 22→23、model 仍 57、dirty=false，切到下一行 Enter 后回 22 丢字；修复后 compositionend 即 model=58、dirty/userEdited=true、localEditSeq=1，Enter 后第 0 行保持 23、新行建立。无服务端写回，草稿集合已恢复；非物理 IME。
 - 以上是 dev 抽测，不改变 P0 行 🧪 状态；安装版/完整矩阵（只读/跟踪修改、写入失败后的切走恢复/草稿持久化、安装版确认状态稳定、物理中文 IME/E306 等）仍待。详见 `docs/SMOKE_RESULTS.md` 2026-12-17 节。
 
+## 2026-12-17 v2.4.1 安装版用户复核/验收（latest 依据）
+
+- 用户安装版 v2.4.1 复核/验收：E306 已修复；E307 启动仍短暂显示前窗（骨架未出现），用户接受为已知问题；E308/E309 未见问题。
+- 用户确认 release-evidence 的 P0 evidence 可记为 pass、channel=latest。本表逐项行与更细待办仍保留 🧪，不把发布验收写成所有后续核对完成。
+
 ## Tag 原子选区补充（2026-12-04，已实现待真机）
 
 `P0-06` 目前守的是换行 Tag 不丢/不多；用户进一步要求 Tag 插入遵守原子选区和原文校验：
