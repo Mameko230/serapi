@@ -51,6 +51,7 @@
 
 | 功能 | 守卫 | 冒烟 |
 |---|---|---|
+| 标点分类不按整块（E308）：全角拉丁字母/数字、CJK 文字标记/非标点符号不算标点；实际 P 类别标点和既有转换符号仍高亮/转换；`punctReplacement` 不把误分类全角字母转半角 | `tests/test_punctuation_core.js`（`Ｐ．Ｓ．`/全角字母数字/`々`/`〆`/`〇`/杭州数字/组合记号/CJK 非标点符号/实际标点转换） | E308 |
 | 实时 QA 语义：换行 Tag 进入同一视觉行模型；置信度分层与同根因合并；本地单段忽略随正文变化失效；数字年份/URL/列表显式例外与术语大小写 | `tests/test_tag_core.js`、`tests/test_lint.js`、`tests/test_qa_view.js`、`electron/tests/workspace-contract.js` | E304 |
 | Tag 规则表单按分类隐藏无效字段；全局规则与旧同语义项目规则冲突检测并一键统一 | `tests/test_tag_profile.js`、`electron/tests/workspace-contract.js` | E305 |
 | 深段记忆启动首屏不闪前窗（E307）：boot 在 `restoreRememberedRow` 完成前隐藏工作区；目标块按记忆 row 身份提前预取，不等 `listRows` 暂态 total，key 校验后才扩脚手架；失败回落 E302 pending | `tests/test_segment_memory.js`（boot 预取接线/加载行跳过/虚拟目标/开关/隐藏顺序/CSS）、`tests/test_virtual_block_generation.js`（预取扩脚手架/key 不符/代次丢弃）、workspace-contract | E307 |
