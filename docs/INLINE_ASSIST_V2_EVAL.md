@@ -1,6 +1,6 @@
 # Inline assist v2 评测集、v1 基线与 v2 第一片结果（2026-12-18）
 
-> 范围：评测集、运行器、v1 基线及 v2 第一片离线结果；v2 打包安装版（win-unpacked）E325 已复测通过（未跑 Setup）。
+> 范围：评测集、运行器、v1 基线及 v2 第一片离线结果；E325 此前已通过 dev 与打包目录（win-unpacked）合成抽测，用户确认安装版 v2.5.0 新功能复测通过。
 > 计划与门禁：[INLINE_ASSIST_V2_PLAN.md](INLINE_ASSIST_V2_PLAN.md)；架构：[ADR-0017](adr/0017-inline-assist-v2-contextual-suggestions.md)。
 
 ## 数据
@@ -82,7 +82,7 @@ precision          1.0000
 ```
 
 正例的 14 条新增覆盖全部回收（前缀续写 6、TM 精确 4、上下文复用 4）；v1 的 6 条上下文误报归零。
-这只是合成集结果，不外推为所有真实文本都零误报；打包安装版 E325 已用合成数据抽测复用、前缀续写与 TM 精确命中的 ghost/Tab，详见 `docs/SMOKE_RESULTS.md`；未跑 NSIS Setup。
+这只是合成集结果，不外推为所有真实文本都零误报；E325 已用合成数据抽测复用、前缀续写与 TM 精确命中的 ghost/Tab，随后用户确认安装版 v2.5.0 新功能复测通过；详见 `docs/SMOKE_RESULTS.md`。
 
 ### 性能切片
 

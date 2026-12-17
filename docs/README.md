@@ -54,7 +54,7 @@ docs/archive/
 
 ## 当前事实（2026-12-18）
 
-- 版本：`2.5.0`（prerelease；latest 仍为 `2.4.1`）
+- 版本：`2.5.0`（latest）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
 - `main`：以 `git log -1` 为准；当前 `main` 基于 v2.5.0，离线守卫 `157/157`
 - 门禁：`check_arch PASS`、`full 157/157`、Electron contracts `12/12`

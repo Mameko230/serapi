@@ -1116,7 +1116,7 @@ dev smoke（2500 段，current=798）：reload 恢复后正常 hits=5、loading=
 
 安装版复测：打开或构造含 5000 字同段长文，且当前段 TB terms 在 src/tgt 多次出现（可人工粘贴合成数据；不要用真实正文），连续输入/替换一段，标点与术语虚线不应再造成明显卡顿；滚动、方向键、全选复制仍正常。若变慢，记录段号、src/tgt 字符数、TB 数量、是否可重复及本机配置；不要记录正文。此轮只做隔离 dev 基准，不冒称安装版通过。
 
-## E325 inline assist v2 第一片：句级上下文/续写、TM 精确命中与来源说明（2026-12-18，隔离 fixture dev smoke + 打包安装版复测通过）
+## E325 inline assist v2 第一片：句级上下文/续写、TM 精确命中与来源说明（2026-12-18，隔离 fixture dev smoke + 打包目录抽测 + 用户确认安装版 v2.5.0 新功能复测通过）
 
 范围：A+D 第一片，仍未启用 B/C（模糊/更灵活对齐）。上下文：仅当前光标所在目标句对应源句；句界沿用最小句切分（。！？.!?、硬换行）；句序不能唯一确定时（多句空目标等）不猜。前缀：从当前目标句句首到光标的完整字面文本，必须是候选 target 前缀；Tab 只补缺失后缀；非空不匹配不回退整句；退格回到可匹配前缀可重算；只有纯文本候选参与前缀续写。来源：同文档旧段 `#号 · 完全一致`、TM 精确 `TM名 · 完全一致 · 命中率`、术语 TB 来源。排序：术语 v1 > 句级续写 > 同文档旧段完全复用 > TM 精确命中。仍是一条只读 ghost，Tab/Esc 不变。
 
@@ -1133,3 +1133,5 @@ dev smoke（隔离 fixture Electron 9225，纯合成 2 段）：当前段 target
 - 真实 Tab：target 文本从 `打开` 变 `打开设置界面。`（只补后缀），tgt=`打开设置界面。`、dirty=true、ghost hidden=true、candidate=null。
 - TM 对照（内存清空旧段同句译文后注入一条合成 TM hit `src=当前源句`/`rate=99%`）：ghost 文本=`打开设置界面。`、meta=`TM 精确命中 · 合成TM-A · 完全一致 · 命中率 99% · Tab 接受 · Esc 关闭`，kind=`tm-reuse`；真实 Tab 后 tgt=`打开设置界面。`、dirty=true、ghost hidden。
 - 构建产物：`Serapi.exe` SHA-256 `A16E1EE1553951C170ADD0B18B787322FBD561977D2A85BC86A59D0BEEB25948`；`Serapi-Setup-2.4.1.exe` SHA-256 `F5D73C00C5A2E8F55BF9E0B5AEF6BF5F994FACD83A4A1E4DB41D269C7BC8FE89`；app.asar 2,710,321 bytes。未跑 Setup 安装向导，发布前如需 Setup 实装请另在可覆盖安装环境复核。
+
+**用户安装版复测（2026-12-18，通过）**：用户确认安装版 v2.5.0 的 inline assist 新功能复测通过；v1 E310–E312 与 v2 第一片 E325 进入可发布证据。此前 win-unpacked 抽测仍保留为开发记录；其他写回/确认等功能沿用之前版本真机测试证据。
