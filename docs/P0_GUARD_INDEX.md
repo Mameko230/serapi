@@ -196,3 +196,10 @@
 - 现象：快速切段时偶发读不到 TM/TB，再点同一段列表恢复。复现：同 rowId 的旧请求迟到失败/成功会写共享槽或提前完成新请求；远端全局 hits 失效后当前在途加载被弃且无人重启。
 - 修复：`bridge/tm_hits.js` 每 rowId 请求代数隔离，只有最新代可写槽/发事件；`bridge/hits_api.js` 旧代成功不缓存/不 finish，bridge wrapper 转发守卫；`app.js` 远端 hits 全局失效后为当前行 schedule 新 epoch 读取。正常 prefetch/查询未改。
 - 守卫：`tests/test_hits_manager.js`（`bridgeSameRowStaleFailure`）、`tests/test_hits_invalidate_policy.py`；离线全量 155/155、Electron 12/12、check_arch PASS。按 `docs/SMOKE.md` E315 做 dev 复测。
+
+## E316 未缓存段 loading 收尾、同文档 TM 跳转与“回到先前段”（2026-12-17，离线守卫通过，待 dev 复测）
+
+- 加载：远端失效自愈的 background 请求可能接管仍在前台的 loading；其失败/提前 return 原先只清 `hitsLoading` 不重绘，DOM 停在“正在读取第 N 段…”。修复为后台接管 loading 时按可见失败收尾；finally 以 `wasLoading` 决定是否重绘；普通后台失败仍静默保留旧命中。
+- TM 跳转：旧逻辑要求 source+target 同时相等，旧 target 与当前 target 不同就报“未找到”；改为 source 归一化优先、target 同分 tie-break、显式 rowNo 同分 tie-break/最后兜底，不误用 target-only。纯 helper 归 `hits-core`。
+- 返回 UX（grilling Q1–Q4）：删除 `TM 跳转对比` 与“恢复原左栏”，左栏段列表上方静态 `← 回到先前段 #N`，无临时筛选；普通选择/编辑不隐藏，点击/切文档/新成功跳转才更新或隐藏；回跳优先恢复原段原行原 offset 与原滚动，行文本变化回原行行首，行不存在回首行；锁定不抢焦点。
+- 守卫：`tests/test_filter_runtime.js`、`tests/test_hits_core.js`、`tests/test_e282_hits_pane.py`、`electron/tests/workspace-contract.js`；离线全量 155/155、Electron 12/12、check_arch PASS。按 `docs/SMOKE.md` E316 做 dev 复测。

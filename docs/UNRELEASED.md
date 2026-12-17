@@ -13,6 +13,7 @@
 - E313 状态/详情同步声明、跨文档状态隔离与 Ctrl+S 已确认段状态刷新（B 类缺陷修复）
 - E314 确认自动前进后的 TMTB 原位加载、抑制状态收敛重绘与译文光标保持（B 类缺陷修复；grilling Q1–Q4 已确认）
 - E315 快速切段 TM/TB 偶发漏读修复（B 类缺陷修复/优化：同 row 请求代数隔离 + 远端失效自动重开读取）
+- E316 未缓存段命中 loading 收尾、同文档 TM 跳转原文匹配与“回到先前段”单按钮（B 类缺陷修复/交互优化）
 
 ## 条目
 
@@ -26,6 +27,7 @@
 | 本 PR | B 类缺陷修复 | E313 恢复状态/详情同步绑定、跨文档状态隔离、保存后左栏状态刷新 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/安装版待 |
 | 本 PR | B 类缺陷修复 | E314 确认自动前进后抑制非文本状态 ack 的重绘、TMTB 原位 loading、保护译文光标 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/安装版待 |
 | 本 PR | B 类缺陷修复/优化 | E315 快速切段 TM/TB 偶发漏读：同 row 旧请求失败/成功迟到污染新请求；远端失效后在途加载无重启 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/待 |
+| 本 PR | B 类缺陷修复/交互优化 | E316 命中自愈加载收尾、同文档 TM 跳转原文优先匹配、去对比面板改单“回到先前段”按钮与精确光标恢复 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/待 |
 
 ## 详细记录
 
@@ -77,6 +79,14 @@
 - 另修并发自愈：`scheduleRemoteHitsInvalidation` 会 `hitsManager.invalidate()` + `hitsCache.clear()` + `hitsEpoch++`，但若当前段命中正加载，旧 request 被弃后没有人重新拉取，`hitsLoading` 会停在旧加载上直到用户手动重选；现在失效后为当前行 schedule 新的 epoch 读取。
 - 修复：`tm_hits` 为每个 rowId 维护请求代数；每次 `tmHitsReq` 递增，只有当前代数的失败可写错误/发事件；`hits_api.fetchRawHits/fetchHits` 接受可选代数守卫，旧代成功不写 rawCache、不 finish 槽、不 `tm-hits`；bridge 的 `newFetchHitsApi` 转发守卫；重建 bridge bundle。正常 `prefetchHits`/首次请求无守卫时保持原行为。
 - 守卫：`tests/test_hits_manager.js` 新增 `bridgeSameRowStaleFailure`（旧失败早到保持 pending；旧成功晚到不完成新请求；最新成功后旧失败不回写）；`tests/test_hits_invalidate_policy.py` 断言远端全局失效给当前行重开读取。完整门禁：155/155、Electron 12/12、check_arch PASS（app 4424/4500）；未做 dev/安装版实测，`docs/SMOKE.md` E315 待 dev 复测。
+
+### 本 PR：E316 未缓存段 loading 收尾、同文档 TM 跳转与“回到先前段”（B 类缺陷修复/交互优化）
+
+- Scope：用户新报的两条——(1) 点未缓存段仍可能一直显示“正在读取第 N 段…”；(2) 同文档 TM 跳转误报“同一文档中未找到对应的 TM 段”，并按 grilling 把跳转后的 `TM 跳转对比` + `恢复原左栏` 替换为单个静态 `← 回到先前段 #N` 按钮（无临时筛选）；Q1–Q4 已确认同一 PR。
+- Loading 根因：E315 的远端全局失效自愈会用 `background:true` 重开当前行请求，接管仍在前台的 loading。旧前台请求被 invalidate 后不会清 loading；后台重开若失败/提前 return 时 catch/finally 只清 `hitsLoading`，不会 `renderHits()`，所以内部 loading=false 但提示仍留在 DOM。修复：后台失败若此时 `hitsLoading` 仍为 true（即它接管了 loading 面板）按可见失败收尾并展示错误；finally 记录 `wasLoading`，后台请求结束 loading 后也重绘收尾。普通后台刷新在 hitsLoading=false 时仍静默保留旧命中。新增 E315 自愈路径的 runtime 实测：前台请求在途→全局失效→新 epoch 自愈请求→loading 清空/hint 隐藏。
+- TM 跳转根因：旧逻辑在 hit source 与 target 同时存在时要求两段**同时**等于当前段文本。TM 记忆的 target 可以是从前版本的译文，当前 target 已改时永远匹配失败；Engine 未给 `rowNo` 时直接报“未找到”。修复：匹配 helper 移入 owner `hits-core`，source 归一化（空/零宽/空白）后优先；target 只做同分 tie-break，源文存在时不再用 target-only 误匹配，`rowNo` 也只做同分 tie-break/最后显式兜底；普通 loaded 窗口无果才走全文 corpus 原路径。
+- Return UX：移除 `#tmCompare/#tmCompareRestore/#tmCompareRows` 对比块与旧样式；在段列表上方原槽位放静态 `#tmReturn`（`← 回到先前段 #N`）。不新增/不启用任何临时筛选。按钮在普通选择、编辑、渲染时保留；点击回跳、切文档（page-meta / workspace unavailable 的 `clearTmReturn` 接线）或新一次成功 TM 跳转后更新/隐藏。跳转时记录来源段、行、caretTextOffset、该行 textContent 与左栏 scrollTop；回跳恢复原段/行/列/滚动，行文本变化退原行行首，行不存在退首行行首；锁定行只选中不抢焦点（沿用 ensureSelected）；失败回跳时保留按钮可重试。
+- 守卫：`tests/test_filter_runtime.js` 新增后台接管 loading 失败必须清提示并显示错误、同源 target 已改时仍跳转、返回按钮文案/状态/普通渲染不消失、原偏移与原 scrollTop 恢复、行文本变化回行首、远端失效自愈完成后 hint 隐藏；`tests/test_hits_core.js` 覆盖 source-first 匹配/target tie-break/显式 rowNo tie-break/不误 target-only；`tests/test_e282_hits_pane.py` 更新为“普通后台失败静默、接管 loading 失败必须收敛”；`electron/tests/workspace-contract.js` 更新新按钮/无对比面板/切文档清返回锚点断言。全量 155/155、Electron 12/12、check_arch PASS（app 4435/4500）；未做 dev/安装版实测，待 `docs/SMOKE.md` E316。
 
 ### 待规划（持续有效，未排期）
 

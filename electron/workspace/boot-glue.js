@@ -65,7 +65,7 @@ window.SerapiBootGlue = (() => {
     renderSegmentList,
     renderSimilar,
     resetHeaderPlaceholder,
-    restoreTmCompare,
+    restoreTmReturn,
     saveCurrentSegment,
     scheduleEngineRefresh,
     schedulePunctuationView,

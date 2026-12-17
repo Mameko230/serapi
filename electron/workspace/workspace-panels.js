@@ -8,7 +8,7 @@ window.SerapiWorkspacePanels = (() => {
     adjacentVisibleSegment,
     applyWorkspaceCardVisibility,
     clearDraft,
-    clearTmCompare,
+    clearTmReturn,
     esc,
     focusTargetLine,
     getHomeConfig,
@@ -234,7 +234,7 @@ function taskStatusLabel(status) {
 
 
 function clearWorkspaceForUnavailableDocument(message) {
-  clearTmCompare();
+  clearTmReturn();
   setSegments([]);
   state.current = 0; rowSwitch.invalidate();
   state.currentLine = 0;

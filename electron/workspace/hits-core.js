@@ -60,5 +60,39 @@
       || token.label || token.name || (token.attrs && token.attrs.name) || "tag");
   }
 
-  window.SerapiHitsCore = { visibleHits, hitIdentity, hitDomKey, hitTagStats, hitTokenLabel };
+  function normalizeTmJumpText(value) {
+    return String(value || "").replace(/[\u200B-\u200D\uFEFF]/g, "").replace(/\s+/g, " ").trim();
+  }
+
+  // Same-document TM lookup is source-text driven. The target may legitimately
+  // differ from the old translation in memory; require it only as a tie-break.
+  function tmJumpMatchScore(seg, wantedSrc, wantedTgt) {
+    if (!seg || seg._virtual) return 0;
+    const src = normalizeTmJumpText(seg.src);
+    const tgt = normalizeTmJumpText(seg.tgt);
+    if (wantedSrc) return src === wantedSrc ? (wantedTgt && tgt === wantedTgt ? 3 : 2) : 0;
+    return wantedTgt && tgt === wantedTgt ? 1 : 0;
+  }
+
+  function tmJumpPick(rows, wantedSrc, wantedTgt, explicitNo) {
+    let best = null;
+    let bestScore = 0;
+    let bestExplicit = false;
+    for (const seg of rows || []) {
+      const score = tmJumpMatchScore(seg, wantedSrc, wantedTgt);
+      if (!score) continue;
+      const explicit = !!explicitNo && Number(seg.no) === explicitNo;
+      if (score > bestScore || (score === bestScore && explicit && !bestExplicit)) {
+        best = seg;
+        bestScore = score;
+        bestExplicit = explicit;
+      }
+    }
+    return best;
+  }
+
+  window.SerapiHitsCore = {
+    visibleHits, hitIdentity, hitDomKey, hitTagStats, hitTokenLabel,
+    normalizeTmJumpText, tmJumpMatchScore, tmJumpPick,
+  };
 })();

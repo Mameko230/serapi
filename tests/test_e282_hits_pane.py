@@ -40,9 +40,12 @@ assert "E282: 同 applySegmentWindow" in seg, "loadMoreSegments 缺少命中重�
 assert seg.count('setHitsLoadingKey("");') >= 2 and seg.count("loadHitsForSegment(getSegments()[state.current], state.current).catch") >= 2, \
     "窗口滑动路径缺少命中重置与重载"
 
-# 5. 后台刷新失败不写全局错误条、不重建面板
-assert "if (!background) {\n      hitsError =" in app, \
-    "后台失败必须保持面板原位（不写 hitsError）"
+# 5. 普通后台刷新失败不写全局错误条、不重建面板；但若它接管的正是
+#    仍在前台的 loading（hitsLoading=true），必须收尾显示错误，不能停在加载。
+assert "if (!background || hitsLoading) {\n      hitsError =" in app, \
+    "只有普通后台失败才能保持面板原位；接管 loading 的后台失败必须写 hitsError"
+assert "(!background || wasLoading)) renderHits();" in app, \
+    "后台请求结束 loading 后必须重新渲染以隐藏 loading 提示"
 
 # 6. AR 行身份不含 tgt
 assert 'if (hit.type !== "AR") parts.push(String(hit.tgt || ""));' in core, \
