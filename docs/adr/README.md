@@ -34,5 +34,6 @@ superseded   被更新的 ADR 取代
 | 0014 | 文档切换事务与旧选择隔离 | accepted |
 | 0015 | 切段仅保留本地草稿，不自动写回 memoQ（E298） | accepted |
 | 0016 | Inline assist 层与临时建议状态 | accepted |
+| 0017 | Inline assist v2 的上下文句级续写与 TM 精确候选 | accepted |
 
 > 这 4 个是追溯记录（retro-ADR），用于固定已经落地但此前只存在于 commit/roadmap 的决定。

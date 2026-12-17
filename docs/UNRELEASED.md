@@ -1,7 +1,7 @@
 # 未发版变更
 
 > 基线：`v2.4.1`
-> 最后更新：2026-12-17
+> 最后更新：2026-12-18
 > 维护规则：**每个合入 `main` 的功能或修复，作者在同一个 PR 里加一条**。`CHANGELOG.md` 和 `docs/RELEASE_$ver.md` 只在发版时由 release manager 从本文件整理，不在这里写发布历史。
 
 ## 待发版摘要
@@ -9,7 +9,7 @@
 - E310 inline assist T1：只读 ghost 壳 + 当前段 TB 术语前缀补全（C 类新功能）
 - E311 inline assist T2：近形术语纠错（C 类新功能）
 - inline assist S1：句级纯核心（最小句切、标准化/变量保护、保守配对、最近保存选择；C 类）
-- E312 inline assist S2：进入译文即查句级复用、完整译文 token 插入与 Tag 跳过提示（C 类新功能）；inline assist v1 四片离线就绪，安装版待
+- E312 inline assist S2：进入译文即查句级复用、完整译文 token 插入与 Tag 跳过提示（C 类新功能）；inline assist v1 四片离线就绪，安装版 E310–E312 已由用户验证通过（2026-12-18）
 - E313 状态/详情同步声明、跨文档状态隔离与 Ctrl+S 已确认段状态刷新（B 类缺陷修复）
 - E314 确认自动前进后的 TMTB 原位加载、抑制状态收敛重绘与译文光标保持（B 类缺陷修复；grilling Q1–Q4 已确认）
 - E315 快速切段 TM/TB 偶发漏读修复（B 类缺陷修复/优化：同 row 请求代数隔离 + 远端失效自动重开读取）
@@ -20,16 +20,17 @@
 - E320 同文档 TM 未加载段仍提示未找到：换行被 memoQ 命中显示省略/工作区 `srcLines` 拼入空格，精确匹配失败；增加忽略空白第二遍匹配（B 类缺陷修复）
 - E321 同 row 对象被快照替换导致命中 loading 失去收尾与空筛选；未加载 TM 跳转按钮增加 busy/旋转、禁用并发与手动切段取消（B 类缺陷修复/交互）
 - E322 单段 5000 字长文 TB 高亮/标点重绘 O(n×m) 卡顿：平面偏移区间索引 + 二分查找，保留 Range fallback（A 类性能优化）
+- E323 inline assist v2 开发计划与 ADR-0017：整句前缀续写、当前段 TM 精确候选、光标上下文、排序/来源说明；B/C 仅评测（C 类设计/规划；未实现）
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
 | — | — | （2.4.1 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.4.1.md，含 #216–#219 / E306–E309） | — | — | — |
-| 本 PR | C 类新功能 | E310 inline assist T1：只读 ghost 壳 + 当前段 TB 术语前缀补全 | 本 PR | agent | 离线 core/controller 守卫通过；安装版待 |
-| 本 PR | C 类新功能 | E311 inline assist T2：当前段 TB 近形纠错 + 精确替换片段 | 本 PR | agent | 离线 core/controller 守卫通过；安装版待 |
+| 本 PR | C 类新功能 | E310 inline assist T1：只读 ghost 壳 + 当前段 TB 术语前缀补全 | 本 PR | agent | 离线 core/controller 守卫通过；安装版通过（2026-12-18 用户确认） |
+| 本 PR | C 类新功能 | E311 inline assist T2：当前段 TB 近形纠错 + 精确替换片段 | 本 PR | agent | 离线 core/controller 守卫通过；安装版通过（2026-12-18 用户确认） |
 | 本 PR | C 类新功能增量 | inline assist S1：句级纯核心（切句/标准化/变量保护/保守配对/最近保存选择） | 本 PR | agent | 离线 core 守卫通过；无界面，待 S2 接线 |
-| 本 PR | C 类新功能 | E312 inline assist S2：句级 ghost、进入触发与整句 token 插入；v1 四片离线就绪 | 本 PR | agent | 离线 core/controller 守卫、Chrome headless DOM smoke 通过；安装版待 |
+| 本 PR | C 类新功能 | E312 inline assist S2：句级 ghost、进入触发与整句 token 插入；v1 四片离线就绪 | 本 PR | agent | 离线 core/controller 守卫、Chrome headless DOM smoke 通过；安装版通过（2026-12-18 用户确认） |
 | 本 PR | B 类缺陷修复 | E313 恢复状态/详情同步绑定、跨文档状态隔离、保存后左栏状态刷新 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/安装版待 |
 | 本 PR | B 类缺陷修复 | E314 确认自动前进后抑制非文本状态 ack 的重绘、TMTB 原位 loading、保护译文光标 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/安装版待 |
 | 本 PR | B 类缺陷修复/优化 | E315 快速切段 TM/TB 偶发漏读：同 row 旧请求失败/成功迟到污染新请求；远端失效后在途加载无重启 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev/待 |
@@ -40,6 +41,7 @@
 | 本 PR | B 类缺陷修复 | E320 同文档 TM 未加载段未找到：hit 可见原文省略换行空格而工作区 `srcLines` join 加入空格；hits-core 增加可选 ignoreWhitespace 第二遍匹配，app 先精确后忽略空白，候选顺序/目标 tie-break 保留 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev现场通过 |
 | 本 PR | B 类缺陷修复/交互 | E321 同 no+key 行对象替换仍收尾命中加载；筛选在 loading 中不假空/不断言 0；未加载 TM 跳转冒泡旋转与禁用、手动切换取消 | 本 PR | agent | 离线 155/155、Electron 12/12、check_arch PASS；dev 现场通过 |
 | 本 PR | A 类性能优化 | E322 5000 字单段长文：term-highlight 平面区间索引 + 二分 overlap，标点/术语重绘 26.1→3.3ms；输入事件中位 48→32ms | 本 PR | agent | 离线 156/156、Electron 12/12、check_arch PASS；隔离 fixture dev 基准；安装版待 |
+| 本 PR | C 类设计/规划 | E323 inline assist v2 计划与 ADR-0017：本地数据、单条 ghost、A+D 第一片；评测先行，未实现 | 本 PR | agent | docs-only；v1 E310–E312 安装版通过（2026-12-18 用户确认） |
 
 ## 详细记录
 
@@ -137,7 +139,7 @@
 - 守卫：`tests/test_filter_runtime.js` 新增同 no+key 行对象替换期间 pending request 的收尾/缓存写入/loading hint 隐藏回归，以及 jump waiting 时手动切段不调用 ensureSelected 的取消回归；`tests/test_hits_view.js` 断言新按钮 markup 与 `cancelPendingJump` API。`electron/workspace/styles.css` 新增 disabled/spinner/双标签样式。全量 155/155、Electron 12/12、check_arch PASS。
 - dev smoke（2500 段，current=798）：先 reload 后正常收尾 hits=5/loading=false/hint hidden；受控在 force request 前克隆当前行并 `applySnapshot`（`replaced=true`）后等待，hits=5/loading=false/hint hidden（旧代码会在该路径卡住）；loading 中把筛选切 TB 时 hint 可见、列表不显示空态，恢复后原 hits 正常。延迟 corpus 点击 `[data-hit-jump=0]`：5 个 jump 全 disabled、1 个 active、`aria-busy=true`、idle label hidden、busy visible、spinner animation=`full-filter-spin`；手动选 799 后 active/disabled=0，2 秒后 current 仍 799，没有迟到跳段；回复到 798、hits=5。未做实际扫描性能优化、未做安装版复测。
 
-### 本 PR：E322 5000 字单段长文 TB 高亮/标点重绘性能（B 类性能优化）
+### 本 PR：E322 5000 字单段长文 TB 高亮/标点重绘性能（A 类性能优化）
 
 - 用户要求：最后做单段长文性能，生成 5000 字单段合成数据，测各种行为卡顿并顺带优化其他性能。本轮先做基线再改：生成 `tests/fixtures/long-segment-5000.json`（`synthetic: true`，单段单行，src/tgt 各 5000 字，包含 108 次 `攻撃力` / 122 次 `攻击力`），以隔离的 fixture-API Electron + 合成 TB hit 实测；不改写回/确认状态或换行语义。
 - 根因：长段带 TB 术语时，每次输入后 `punctuation-view` 逐标点调用 `rangeOverlapsTerm`，旧 `term-highlight.overlapsTerm` 又逐条对 `allRanges` 做 `range.compareBoundaryPoints` → O(标点数 × term ranges)；5000 字样本约 230 个 range，CPU profile 中 `compareBoundaryPoints` 自耗时约 23.7ms，`renderPunctuationView` 单次 26–28ms；实际连续输入 PerformanceEventTiming.duration 稳定 48–56ms。
@@ -145,6 +147,13 @@
 - 守卫：新增 `tests/test_term_overlap_index.js`（索引命中、重叠/间隙/端点、兄弟文本增长导致 flat offset 平移而 range 未变、范围重建后重索引；候选 range 的 compareBoundaryPoints 一旦被调用就抛错，确保走快路径）；`tests/test_api_fixtures.py` 校验合成夹具 `synthetic` 标记、单段/5000 字/无换行；新增可复现 `scripts/bench_long_segment.mjs`（只注入合成 fixture + 合成 TB hit，仅输出次数与时长，不输出正文/URL）。全量 156/156、Electron 12/12、check_arch PASS；term-highlight 216→295 行（<600），app 4448 不变。
 - 实测（同机隔离 Electron dev Chromium、同一 fixture；旧 term overlap（0b593bd），after=本 PR；脚本原始 JSON 保留在未入库 working files）：标点/术语重绘 3 次中位 **26.1→3.3ms**；12 次连续单字符 input event 中位 **48→32ms**（后续重复后测中位 24ms，系统调度有波动；旧版重复稳定 48ms）；全选替换 5000 字单次 input **48→32–40ms**；方向键 keydown 40→32–48ms、Ctrl+A 24→24ms、滚动 rAF 前后同量级（噪声内，无明确收益/无回归）；CSS Highlight range 数保持 src108/tgt122。无 TB 高亮输入约 24ms，剩余是浏览器长文本重排，不宣称已压到 16ms 以下。
 - Scope/Out of scope：只优化 term overlap 查询 index + 补长段合成数据/基准/文档；不改变高亮外观、标点规则、inline assist/QA、列表虚拟化或写回语义；不做安装版实测。
+
+### 本 PR：E323 inline assist v2 开发计划与 ADR-0017（C 类设计/规划，未实现）
+
+- grilling 定稿（2026-12-18）：v1 安装版 E310–E312 已由用户验证通过；v2 目标 A（覆盖更广）+D（更准/可解释），仍仅本地确定性规则、无模型/网络/新持久化。
+- 第一片：整句前缀续写（当前目标句从句首到光标完整前缀；字面匹配、只插缺失后缀、未匹配不回退整句）；当前段已有 TM hit 的精确源句候选（非精确 TM 仅进评测）；光标上下文约束；术语（v1）> 句级续写 > 同文档旧段完全复用 > TM 精确 > 高相似（仅评测）固定排序；ghost 显示类型/来源/匹配原因，不显示伪置信度。带 Tag 候选第一片不参与前缀续写；旧“相似句”面板不动。
+- 仍归 `workspace-inline-assist` owner，v2 纯逻辑拆同 owner helper 文件（现有 435/504 行接近 600 上限），`app.js` 只接线，不新增 store/Tag 模型/API。60 条日→中/中→日合成评测先行：绝不提示集 0 误报、覆盖不回归 v1、主线程 p95 额外评估目标 ≤5ms；B/C（灵活对齐/模糊相似）仅离线评测。
+- 交付：先本计划 + [ADR-0017](adr/0017-inline-assist-v2-contextual-suggestions.md)，再评测运行器/基线，再单独 PR 实现第一片；v1 `docs/INLINE_ASSIST_PLAN.md` 状态与 E310–E312 只补验证回执，不改 v1 行为。`app.js` 不变；本轮 docs-only。
 
 ### 待规划（持续有效，未排期）
 

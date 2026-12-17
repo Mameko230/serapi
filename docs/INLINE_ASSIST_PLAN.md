@@ -1,6 +1,6 @@
 # Inline assist v1 开发计划
 
-> 状态：grilling 定稿（2026-12-17）；**T1/T2/S1/S2 离线实现完成，待安装版 E310–E312 验证；v1 暂不标“已实现”。**
+> 状态：grilling 定稿（2026-12-17）；**T1/T2/S1/S2 已实现，安装版 E310–E312 已由用户验证通过（2026-12-18）；下一版见 [INLINE_ASSIST_V2_PLAN.md](INLINE_ASSIST_V2_PLAN.md) / ADR-0017。**
 > 架构边界见 [ADR-0016](adr/0016-inline-assist-layer.md)（accepted，2026-12-17）。
 > 一句话：一个不占布局、只出现在光标附近、只用键盘确认的只读 ghost 层，统一承载“术语补全/近形纠错”和“跨行句级复用”两个独立 provider。先术语，后句级。
 
