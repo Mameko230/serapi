@@ -324,7 +324,7 @@ export function refresh(deps, rowId) {
 
   // Explicit full-document scan for pattern search. It fetches pages into a
   // private array and never replaces the visible workspace window.
-export function scan(deps, count) {
+  export function scan(deps, count) {
     return new Promise(function (resolve) {
       var base = deps.docBase();
       if (!base) { resolve({ ok: false, err: '文档 API 路径未找到' }); return; }
@@ -369,6 +369,53 @@ export function scan(deps, count) {
         });
       }
       next();
+    });
+  }
+
+  // Bounded-memory variant of scan(): one page per request, no accumulated
+  // array and no changes to the visible workspace window/cache. The caller
+  // owns pacing/cancellation and stops on a short page.
+export function scanPage(deps, count, start) {
+    return new Promise(function (resolve) {
+      var base = deps.docBase();
+      if (!base) { resolve({ ok: false, err: '文档 API 路径未找到' }); return; }
+      var pageStart = Math.max(0, Math.floor(Number(start) || 0));
+      var pageSize = Math.max(50, Math.min(500, Number(count) || 250));
+      var total = Number(deps.rowTotal && deps.rowTotal()) || 0;
+      if (!total) {
+        try { total = Number(deps.state().total) || 0; } catch (_) { total = 0; }
+      }
+      if (total && pageStart >= total) {
+        resolve({ ok: true, rows: [], start: pageStart, next: pageStart, total: total, done: true });
+        return;
+      }
+      var end = total ? Math.min(total, pageStart + pageSize) : pageStart + pageSize;
+      var ids = [];
+      for (var i = pageStart; i < end; i += 1) ids.push(i);
+      var headers = deps.headers();
+      headers['Content-Type'] = 'application/json';
+      deps.fetch(base + '/rows', {
+        method: 'POST', credentials: 'same-origin', headers: headers,
+        body: JSON.stringify({ rowIds: ids, scope: 'entireRow' }),
+      }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).then(function (rows) {
+        var out = [];
+        if (Array.isArray(rows)) {
+          for (var j = 0; j < rows.length; j += 1) {
+            var entry = entryOf(deps, rows[j]);
+            if (entry) out.push(entry);
+          }
+        }
+        resolve({
+          ok: true, rows: out, start: pageStart, next: end,
+          total: total || (Array.isArray(rows) ? rows.length : 0),
+          done: total ? end >= total : (!Array.isArray(rows) || rows.length < ids.length),
+        });
+      }).catch(function (e) {
+        resolve({ ok: false, err: String(e && e.message || e).slice(0, 160), rows: [], start: pageStart });
+      });
     });
   }
 
@@ -437,4 +484,4 @@ export function windowRows(deps, startNo, count) {
     });
   }
 
-window.__mdRowsApi = { start: start, jump: jump, prev: prev, refresh: refresh, statuses: statuses, meta: rowMeta, scan: scan, windowRows: windowRows };
+window.__mdRowsApi = { start: start, jump: jump, prev: prev, refresh: refresh, statuses: statuses, meta: rowMeta, scan: scan, scanPage: scanPage, windowRows: windowRows };

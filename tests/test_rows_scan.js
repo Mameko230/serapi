@@ -24,6 +24,9 @@ const deps = {
   fetch: async (url, init) => {
     fetchCalls += 1;
     const ids = JSON.parse(init.body).rowIds;
+    // memoQ returns HTTP 500 when a page asks past the last row; enforce the
+    // same boundary in the fake so a missing total clamp fails loudly.
+    if (ids.some((id) => id >= 120)) return { ok: false, status: 500 };
     return { ok: true, json: async () => ids.map((id) => ({ id, source: 'src' + id, target: 'tgt' + id })) };
   },
   push: () => { pushCalls += 1; },
@@ -38,6 +41,26 @@ const deps = {
   assert.strictEqual(pushCalls, 0, 'scan does not replace/notify the visible window');
   assert.strictEqual(reply.rows[0].rowNo, 1);
   assert.strictEqual(reply.rows[119].src, 'src119');
+  // Paged scan returns one bounded page without accumulating earlier pages.
+  const callsBeforePages = fetchCalls;
+  const page = await context.window.__mdRowsApi.scanPage(deps, 50, 50);
+  assert.strictEqual(page.ok, true, page);
+  assert.strictEqual(page.rows.length, 50);
+  assert.strictEqual(page.rows[0].rowNo, 51);
+  assert.strictEqual(page.rows[49].rowNo, 100);
+  assert.strictEqual(page.done, false);
+  assert.strictEqual(fetchCalls, callsBeforePages + 1, 'a paged request fetches exactly one page');
+  const lastPage = await context.window.__mdRowsApi.scanPage(deps, 50, 100);
+  assert.strictEqual(lastPage.rows.length, 20, 'the short final page is returned as-is');
+  assert.strictEqual(lastPage.done, true, 'a short page tells the caller to stop');
+  const exactEnd = await context.window.__mdRowsApi.scanPage({ ...deps, rowTotal: () => 100, state: () => ({ total: 100 }) }, 50, 50);
+  assert.strictEqual(exactEnd.rows.length, 50);
+  assert.strictEqual(exactEnd.done, true, 'a full page ending exactly at total also stops');
+  const pastEnd = await context.window.__mdRowsApi.scanPage(deps, 50, 120);
+  assert.strictEqual(pastEnd.ok, true, pastEnd);
+  assert.strictEqual(pastEnd.rows.length, 0);
+  assert.strictEqual(pastEnd.done, true);
+  assert.strictEqual(pushCalls, 0, 'paged scan also never touches the visible window');
   const windowReply = await context.window.__mdRowsApi.windowRows(deps, 50, 20);
   assert.strictEqual(windowReply.ok, true, windowReply);
   assert.strictEqual(windowReply.rows.length, 20);

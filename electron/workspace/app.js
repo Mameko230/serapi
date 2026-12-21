@@ -2233,6 +2233,33 @@ inlineAssist = window.SerapiInlineAssist.create({
   getCurrentSegment: () => segments[state.current],
   getSegments: () => segments,
   getDocumentGeneration: () => engineSync.getDocumentGeneration(),
+  scanDocumentPage: async (start, count) => {
+    try {
+      const host = window.serapiHost;
+      if (!host || !host.invokeEngineApi) return null;
+      const reply = await host.invokeEngineApi("scanRows", [count, start]);
+      if (!reply || !reply.ok || !reply.value || !reply.value.ok || !Array.isArray(reply.value.rows)) return null;
+      const rows = reply.value.rows;
+      for (let i = 0; i < rows.length; i += 1) {
+        const row = rows[i];
+        rows[i] = { rowNo: row.rowNo, rowId: row.rowId, status: row.status,
+          srcRuns: runsFor(row, "src"), tgtRuns: runsFor(row, "tgt") };
+      }
+      return { rows, done: !!reply.value.done };
+    } catch (_) { return null; }
+  },
+  verifyRow: async (rowNo, rowKey) => {
+    const host = window.serapiHost;
+    if (!host || !host.invokeEngineApi) return null;
+    const reply = await host.invokeEngineApi("windowRows", [Math.max(0, Number(rowNo) - 1), 1]);
+    const rows = reply && reply.ok && reply.value && Array.isArray(reply.value.rows) ? reply.value.rows : [];
+    const row = rows.find((item) => Number(item && item.rowNo) === Number(rowNo)
+      && String(item && item.rowId) === String(rowKey));
+    if (!row) return null;
+    row.srcRuns = runsFor(row, "src");
+    row.tgtRuns = runsFor(row, "tgt");
+    return { ok: true, row };
+  },
   getHits: selectHits,
   getHitsEpoch: () => hitsEpoch,
   getRuns: runsFor,

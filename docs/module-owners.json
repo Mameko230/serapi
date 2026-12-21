@@ -146,13 +146,15 @@
       "files": [
         "electron/workspace/inline-assist-core.js",
         "electron/workspace/inline-assist-v2-core.js",
+        "electron/workspace/inline-assist-v3-core.js",
+        "electron/workspace/inline-assist-v3.js",
         "electron/workspace/inline-assist.js"
       ],
       "public": ["create(deps): evaluate/evaluateSentence/afterEditorRender/hide/invalidate/handleKeydown/getCandidate/isVisible"],
-      "state": "transient read-only inline-assist ghost, term prefix/near candidate and context-aware ephemeral sentence-reuse/prefix/TM candidate; no canonical Segment/Tag/store",
-      "deps": ["inline-assist-core.js", "inline-assist-v2-core.js"],
-      "tests": ["tests/test_inline_assist_core.js", "tests/test_inline_assist.js"],
-      "smoke": ["E310", "E311", "E312"],
+      "state": "transient read-only inline-assist ghost, term prefix/near and sentence candidates; V3-lite session full-document snapshot/alignment/fuzzy candidate plus on-demand row verification (ADR-0018); no canonical Segment/Tag/store",
+      "deps": ["inline-assist-core.js", "inline-assist-v2-core.js", "inline-assist-v3-core.js", "inline-assist-v3.js"],
+      "tests": ["tests/test_inline_assist_core.js", "tests/test_inline_assist.js", "tests/test_inline_assist_v3_core.js", "tests/test_inline_assist_v3.js"],
+      "smoke": ["E310", "E311", "E312", "E325", "E328"],
       "p0": true
     },
     {

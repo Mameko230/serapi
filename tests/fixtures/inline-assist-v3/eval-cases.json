@@ -1,0 +1,114 @@
+{
+  "synthetic": true,
+  "schema": 1,
+  "cases": [
+    {
+      "name": "exact-reuse-unloaded-old-row",
+      "currentNo": 200,
+      "sourceUnits": ["Open the settings window."],
+      "targetBefore": "",
+      "rows": [{"no": 3, "key": "2", "status": "confirmed", "srcUnits": ["Open the settings window."], "tgtUnits": ["打开设置界面。"]}],
+      "expect": {"kind": "sentence-v3-reuse", "targetText": "打开设置界面。", "rowNo": 3}
+    },
+    {
+      "name": "exact-prefix-continuation",
+      "currentNo": 200,
+      "sourceUnits": ["Open the settings window."],
+      "targetBefore": "打开",
+      "rows": [{"no": 3, "key": "2", "srcUnits": ["Open the settings window."], "tgtUnits": ["打开设置界面。"]}],
+      "expect": {"kind": "sentence-v3-continuation", "suffix": "设置界面。"}
+    },
+    {
+      "name": "fuzzy-only-with-typed-prefix",
+      "currentNo": 200,
+      "sourceUnits": ["Open the settings window now."],
+      "targetBefore": "打开",
+      "rows": [{"no": 3, "key": "2", "srcUnits": ["Open the setings window now."], "tgtUnits": ["打开设置界面。"]}],
+      "expect": {"kind": "sentence-v3-continuation", "suffix": "设置界面。", "fuzzy": true}
+    },
+    {
+      "name": "fuzzy-never-proactive",
+      "currentNo": 200,
+      "sourceUnits": ["Open the settings window now."],
+      "targetBefore": "",
+      "rows": [{"no": 3, "key": "2", "srcUnits": ["Open the setings window now."], "tgtUnits": ["打开设置界面。"]}],
+      "expect": null
+    },
+    {
+      "name": "later-row-needs-prefix",
+      "currentNo": 200,
+      "sourceUnits": ["Open the settings window."],
+      "targetBefore": "",
+      "rows": [{"no": 250, "key": "249", "status": "edited", "srcUnits": ["Open the settings window."], "tgtUnits": ["后续译文。"]}],
+      "expect": null
+    },
+    {
+      "name": "later-row-prefix-labelled",
+      "currentNo": 200,
+      "sourceUnits": ["Open the settings window."],
+      "targetBefore": "后续",
+      "rows": [{"no": 250, "key": "249", "status": "edited", "srcUnits": ["Open the settings window."], "tgtUnits": ["后续译文。"]}],
+      "expect": {"kind": "sentence-v3-continuation", "suffix": "译文。", "later": true, "sourceLabel": "后续段 #250 · edited"}
+    },
+    {
+      "name": "merged-source-whole-group",
+      "currentNo": 200,
+      "sourceUnits": ["A part one.", "B part two."],
+      "targetBefore": "",
+      "rows": [{"no": 2, "key": "1", "srcUnits": ["A part one.", "B part two."], "tgtUnits": ["合在一起。"]}],
+      "expect": {"kind": "sentence-v3-reuse", "targetText": "合在一起。", "inferred": true}
+    },
+    {
+      "name": "merged-group-not-from-single-member",
+      "currentNo": 200,
+      "sourceUnits": ["B part two."],
+      "targetBefore": "合",
+      "rows": [{"no": 2, "key": "1", "srcUnits": ["A part one.", "B part two."], "tgtUnits": ["合在一起。"]}],
+      "expect": null
+    },
+    {
+      "name": "fuzzy-rejects-number-change",
+      "currentNo": 200,
+      "sourceUnits": ["Order 3 widgets now please."],
+      "targetBefore": "订购",
+      "rows": [{"no": 3, "key": "2", "srcUnits": ["Order 2 widgets now please."], "tgtUnits": ["订购两个部件。"]}],
+      "expect": null
+    },
+    {
+      "name": "fuzzy-rejects-variable-change",
+      "currentNo": 200,
+      "sourceUnits": ["Hello {other}, welcome back now."],
+      "targetBefore": "你好",
+      "rows": [{"no": 3, "key": "2", "srcUnits": ["Hello {name}, welcome back now."], "tgtUnits": ["你好 {name}，欢迎回来。"]}],
+      "expect": null
+    },
+    {
+      "name": "fuzzy-rejects-short",
+      "currentNo": 200,
+      "sourceUnits": ["Do it now?"],
+      "targetBefore": "现在",
+      "rows": [{"no": 3, "key": "2", "srcUnits": ["Do it now!"], "tgtUnits": ["现在就做！"]}],
+      "expect": null
+    },
+    {
+      "name": "tm-exact-beats-inferred-alignment",
+      "currentNo": 200,
+      "sourceUnits": ["A part one.", "B part two."],
+      "targetBefore": "",
+      "hits": [{"type": "TM", "src": "A part one.", "tgt": "TM 单独译文。", "res": "合成记忆"}],
+      "rows": [{"no": 2, "key": "1", "srcUnits": ["A part one.", "B part two."], "tgtUnits": ["合在一起。"]}],
+      "expect": {"kind": "tm-reuse", "targetText": "TM 单独译文。"}
+    },
+    {
+      "name": "earlier-beats-later-same-tier",
+      "currentNo": 200,
+      "sourceUnits": ["Open the settings window."],
+      "targetBefore": "",
+      "rows": [
+        {"no": 3, "key": "2", "srcUnits": ["Open the settings window."], "tgtUnits": ["前段译文。"]},
+        {"no": 250, "key": "249", "srcUnits": ["Open the settings window."], "tgtUnits": ["后段译文。"]}
+      ],
+      "expect": {"kind": "sentence-v3-reuse", "targetText": "前段译文。", "rowNo": 3}
+    }
+  ]
+}
