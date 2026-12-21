@@ -138,21 +138,22 @@ function syncTargetEditorLayout() {
   // previously forced height feeds back into the next measurement.
   rows.forEach((row) => { row.style.height = "auto"; });
   lines.forEach((line) => { line.style.height = "auto"; });
-  rows.forEach((row, index) => {
-    const line = lines[index];
-    if (!line) return;
-    const h = Math.max(36, Math.round(Math.max(row.getBoundingClientRect().height,
-      line.getBoundingClientRect().height)));
-    row.style.height = h + "px";
-    line.style.height = h + "px";
-  });
-  const editorHeight = lines.reduce((sum, line) => sum + line.getBoundingClientRect().height, 0);
+  // Batch all reads before any height writes. The old per-row read→write loop
+  // forced a synchronous layout for every target line; a long segment could
+  // therefore block the renderer for hundreds of milliseconds on its own.
+  const lineHeights = lines.map((line) => line.getBoundingClientRect().height);
+  const rowHeights = rows.map((row) => row.getBoundingClientRect().height);
+  const heights = lines.map((line, index) => index < rows.length
+    ? Math.max(36, Math.round(Math.max(rowHeights[index], lineHeights[index])))
+    : lineHeights[index]);
+  rows.forEach((row, index) => { if (lines[index]) row.style.height = heights[index] + "px"; });
+  lines.forEach((line, index) => { if (index < rows.length) line.style.height = heights[index] + "px"; });
+  const editorHeight = heights.reduce((sum, height) => sum + height, 0);
   editor.style.height = `${editorHeight}px`;
   if (numberStack) {
     const numbers = Array.from(numberStack.children);
     numbers.forEach((number, index) => {
-      const line = lines[index];
-      if (line) number.style.height = `${Math.round(line.getBoundingClientRect().height)}px`;
+      if (lines[index]) number.style.height = `${Math.round(heights[index])}px`;
     });
   }
   // Absolute target rows do not contribute scroll height; the source stack must

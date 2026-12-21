@@ -16,6 +16,7 @@
 | 待发版 | P0 修复（C 类） | E326/E327（ADR-0019）：保存后拒绝事务、显式 rowId/真实回执、确认 watchdog 作废 | 本分支 | agent | 离线守卫通过，待真机 |
 | 待发版 | 新功能（C 类） | E328/ADR-0018：inline assist V3-lite 会话全文快照、句级对齐组（含合拆句）、字面相似、后段二级来源与纯文本替换式续写 | 本分支 | agent | 离线守卫/合成评测通过，待真机 |
 | 待发版 | Bug 修复（A 类） | E329/E330/E331：V3-lite 全文快照改分页加载/逐页释放，修正真实 `scanRows`/`windowRows` 扁平 runs 与末页边界 | 本分支 | agent | dev 真机 MTPE 切换/续写通过，待安装版 |
+| 待发版 | 性能优化（B 类） | E332 整体文档切换内存/性能：虚拟列表切换期间不整表重建、强制高度测量有界化、预览上下文 O(N) 与紧凑存储、目标编辑器布局批读批写 | 本分支 | agent | dev 单实例切换显著改善；反向切换仍偶有 ~0.3s 间隔，待安装版 |
 
 ## 详细记录
 
@@ -49,3 +50,14 @@
 - 真实业务行通过只读元数据校验：仍复测到 `sentence-v3-continuation`（同文档 #1 · 完全一致 · suffix 2字），分页后 Tab 经 `verifyRow` rowId/内容校验仅补2字（7→9 dirty），Ctrl+Z 恢复文本/runs，清 draft后服务端回读与备份一致、状态 reviewer2；当前段回到996，dirtyCount0。另曾临时关闭 #255 后经此优化复测再恢复；最终保留本分支。
 - 守卫：`tests/test_inline_assist_v3_memory.js`、`tests/test_rows_scan.js`、`tests/test_inline_assist_v3.js`、`tests/test_inline_assist_v3_core.js`、`tests/test_inline_assist_v3_eval.js` 全部通过；docs/SMOKE E329/E330/E331。
 - 数据流向：只在 renderer 内存处理本机 memoQ 返回原始行；不新增网络目的地/持久化/正文日志；验证仅输出计数、段号、候选类型/来源、长度与状态等元数据。
+
+### 本分支：E332 整体文档切换内存/性能（Q1–Q4 已确认）
+
+- 范围（2026-12-21 用户确认 Q1–Q4）：先治文档切换主线程卡顿和瞬态内存峰值，再追 GC 后常驻内存；保留现有虚拟列表架构，不换第三方库/不加常驻 worker/不手动 GC/不改 Electron 底层参数。行为契约、写回/状态权限不变。
+- 问题证据（单实例、同口径；之前有多实例残留造成绝对数偏高，已清掉后重测）：修复前 V2+V3 main 单实例 GC 后约 WS951MB/private446MB；3618→2500 切换未 GC 峰值 WS1529MB/private997MB、8秒后1439/962；采样确认 `virtualRowsEnabled` 曾为 false、最多同时挂载 **3618** 个 `.seg`、DOM 节点峰值 **34,898**（稳定后约9行/数千节点）。CPU profile：首次切换 READY约6.0s，50ms timer最大间隔约1037ms；`renderSegmentList` self约606ms，`getBoundingClientRect` 多次合计>700ms，`applyPreviewContext`+`segments.find` 回调约250–300ms；反向切回也复现 `applyPreviewContext`/大量 rect 测量。
+- 修复1（虚拟切换）：`engine-sync` 在 `docChanged` 时不再先关虚拟列表；保持旧虚拟窗口直到替换 snapshot 安装后才重设虚拟状态并建立新骨架，因此过渡期间任何渲染都只画可视窗口，不再重建整份3618/2500行 HTML。`segment-list` 的高度测量合并到有界rAF：同一帧多个 render 只排一次；`measureSegmentWindow` 先批量收集 reading、再统一写高度，最多一次修正重画，修正重画不再排下一轮 measure；缓存高度无变化零重画。
+- 修复2（预览上下文）：`applyPreviewContext` 首次使用时建一次 `rowNo→seg` Map，替换每行 linear `segments.find`（O(行×段)）；`previewRows[no]` 只保留 `maxLen`/`previewTextLines` 两个下游读取字段，丢弃 extras/speaker/src/tgt 等重复对象；`maxLen/previewTextLines/speaker` 对当前 seg 的投影结果保持原语义并保留render once。
+- 修复3（目标编辑器布局）：`syncTargetEditorLayout` 原来每行读取 row/line rect 后立刻写 height，造成 70+ 次 read→write layout thrash（trace 显示一次切换内约900次 rect 调用/229ms JS耗时）。改为先全部设 auto、批量读 natural heights、计算合并高度后一次写 row/line/number/editor height，编辑器高度用已算的 heights 求和无第二轮读取。布局错误/null/缺行行为保持。未保留无效的 rAF 合并试验（无实测收益）。
+- 修复后实测（单实例，业务3618↔合成2500，仅元数据）：主方向 `READY≈393ms`（前约6.0s）、50ms timer最大间隔159ms（前约1037ms），`renderSegmentList` 606→约6ms、`applyPreviewContext`约250–300→3ms、rect总计约700→<100ms量级；虚拟化全过程保持有效，最多挂载 **14** 个 `.seg`，DOM节点峰值 **2811**（前34898）。无profiler的切换内存：GC后前置950/436→峰值1212/650→等10秒1132/643；加布局批处理后一次clean run为前961/465→峰值1145/598→强制GC后1043/552（finalGC含新文档缓存/V3索引，绝对值未明显低于初始，整体常驻优化仍需后续）。反向切回：READY约0.44s，最大间隔仍有约322–340ms（前约488ms，未稳定达≤250ms目标），需继续作为已知残余优化项；核心卡顿/大量DOM峰值已消除。
+- 守卫：`tests/test_segment_list_perf.js`（rAF合并/批量读→写/最多一次修正/缓存无变化零重写）、`tests/test_workspace_perf_guards.js`（docChanged虚拟延迟关闭、preview Map/紧凑字段/O(N)行为提取测试、editor batch read→write静态守卫）、`tests/test_filter_runtime.js`补加载生产 `local-edit-state.js`依赖；既有 virtual-block/document-switch/editor/punctuation 测试和全量门禁保持。`docs/SMOKE.md` E332。
+- 回滚：本轮改动分在 `engine-sync.js`/`segment-list.js`（虚拟切换+测量）、`app.js`（预览索引）与`editor-render.js`（布局批处理）三组，可独立回退；不涉及持久化 schema/写回/状态权限。真机结果仍为 dev，安装版待复测。

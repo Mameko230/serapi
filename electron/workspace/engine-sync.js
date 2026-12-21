@@ -491,8 +491,6 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
       similarSeen.clear();
       setSimilarFullCorpus(null);
       setSimilarCandidates([]);
-      setVirtualRowsEnabled(false);
-      setVirtualTotal(0);
       setVirtualDocumentUrl("");
       virtualLoadedBlocks.clear();
       virtualLoadingBlocks.clear();
@@ -647,6 +645,14 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
         const localEditStates = window.SerapiLocalEditState.capture(getSegments(), saveDraft, textProjection);
         applySnapshot(normalized.result, { documentChanged: docChanged });
         if (docUrl) setCurrentDocumentUrl(docUrl);
+        if (docChanged) {
+          // Keep the old virtual window active until its replacement snapshot is
+          // installed. Disabling it at the top of docChanged made any interim
+          // renderSegmentList fall into the full-list path and build thousands
+          // of row nodes/strings for a document that is about to disappear.
+          setVirtualRowsEnabled(false);
+          setVirtualTotal(0);
+        }
         ensureVirtualScaffold();
         if (!getVirtualRowsEnabled() && getDocumentRowTotal() > getSegments().length) {
           enableVirtualRows(getDocumentRowTotal(), getSegments());

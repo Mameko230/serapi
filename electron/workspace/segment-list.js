@@ -16,6 +16,7 @@
     const SEG_WINDOW_THRESHOLD = deps.segWindowThreshold;
     const SEG_WINDOW_OVERSCAN = deps.segWindowOverscan;
     const segRowHeights = deps.segRowHeights;
+    let segMeasureFrame = 0;
     const statusClassOf = deps.statusClassOf;
     const statusLabel = deps.statusLabel;
     const normalizeStatus = deps.normalizeStatus;
@@ -283,7 +284,15 @@ function segWindowRange(layout, scrollTop, clientHeight) {
   return { start, end: Math.min(layout.rows.length, Math.max(start, end)) };
 }
 
-function renderSegmentWindow(rows, followScroll) {
+function scheduleSegmentWindowMeasure() {
+  if (segMeasureFrame) return;
+  segMeasureFrame = requestAnimationFrame(() => {
+    segMeasureFrame = 0;
+    measureSegmentWindow();
+  });
+}
+
+function renderSegmentWindow(rows, followScroll, skipMeasure) {
   const listEl = document.querySelector("#segList");
   if (!listEl) return;
   const layout = segLayoutMetrics(rows);
@@ -316,26 +325,32 @@ function renderSegmentWindow(rows, followScroll) {
     listEl.scrollTop = scrollTop;
   }
   setSegWindowState({ ...layout, start: range.start, end: range.end });
-  requestAnimationFrame(() => measureSegmentWindow());
+  if (!skipMeasure) scheduleSegmentWindowMeasure();
 }
 
 function measureSegmentWindow() {
   const listEl = document.querySelector("#segList");
-  if (!listEl || !getSegWindowState()) return;
+  const windowState = getSegWindowState();
+  if (!listEl || !windowState) return;
   let changed = false;
+  const updates = [];
   for (const node of listEl.querySelectorAll(".seg")) {
     const no = Number(node.dataset.no);
     if (!no) continue;
     const h = Math.round(node.getBoundingClientRect().height);
     if (h > 0 && Math.abs((segRowHeights.get(no) || SEG_ROW_ESTIMATE) - h) > 1) {
-      segRowHeights.set(no, h);
+      updates.push([no, h]);
       changed = true;
     }
   }
   if (changed) {
-    const rows = getSegWindowState().rows;
+    // Batch all writes after the read loop, then allow at most one corrective
+    // render. That render deliberately skips scheduling another measurement,
+    // so a stubborn fractional-height row cannot spin render→measure forever.
+    for (const [no, h] of updates) segRowHeights.set(no, h);
+    const rows = windowState.rows;
     const scrollTop = listEl.scrollTop;
-    renderSegmentWindow(rows);
+    renderSegmentWindow(rows, false, true);
     listEl.scrollTop = scrollTop;
   }
 }

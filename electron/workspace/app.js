@@ -2917,11 +2917,24 @@ async function loadHitsForSegment(seg, index, options) {
 
 function applyPreviewContext(rows) {
   if (!Array.isArray(rows)) return;
+  let segmentByNo = null;
   for (const row of rows) {
-    if (!row || !Number.isFinite(Number(row.rowNo))) continue;
-    if (Number(row.rowNo) > segments.length) continue;
-    previewRows[Number(row.rowNo)] = row;
-    const seg = segments.find((item) => Number(item.no) === Number(row.rowNo));
+    const rowNo = Number(row && row.rowNo);
+    if (!row || !Number.isFinite(rowNo) || rowNo > segments.length) continue;
+    // Keep only the fields read by the workspace. Dropping source/target-like
+    // extras and per-row helper arrays cuts retained preview objects by rows.
+    previewRows[rowNo] = {
+      maxLen: Number(row.maxLen) || 0,
+      previewTextLines: Array.isArray(row.previewTextLines) ? row.previewTextLines : undefined,
+    };
+    if (!segmentByNo) {
+      segmentByNo = new Map();
+      for (const item of segments) {
+        const no = Number(item && item.no);
+        if (Number.isFinite(no) && !segmentByNo.has(no)) segmentByNo.set(no, item);
+      }
+    }
+    const seg = segmentByNo.get(rowNo);
     if (!seg) continue;
     if (row.maxLen) seg.maxLen = Number(row.maxLen) || 0;
     if (row.speaker) seg.speaker = String(row.speaker);
