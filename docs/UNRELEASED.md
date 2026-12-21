@@ -18,6 +18,7 @@
 | 待发版 | Bug 修复（A 类） | E329/E330/E331：V3-lite 全文快照改分页加载/逐页释放，修正真实 `scanRows`/`windowRows` 扁平 runs 与末页边界 | 本分支 | agent | dev 真机 MTPE 切换/续写通过，待安装版 |
 | 待发版 | 性能优化（B 类） | E332 整体文档切换内存/性能：虚拟列表切换期间不整表重建、强制高度测量有界化、预览上下文 O(N) 与紧凑存储、目标编辑器布局批读批写 | #256 / f876646 | agent | dev 单实例切换显著改善；反向切换仍偶有 ~0.3s 间隔，待安装版 |
 | 待发版 | 文档整理（无行为变更） | 文档根目录分层：无代码硬引用的文档/旧计划/原型归档到 design/release/archive，合并性能记录，刷新 README/CONTEXT_STATE 当前事实 | 文档分支 | agent | 链接检查无活跃文档断链；check_arch + full 164/164 + Electron 12/12 |
+| 待发版 | Bug 修复（A 类） | E333 Mac 冷构建在打包前生成 Engine Bridge，避免干净树 `.app` 缺少 `bridge/bundle.js` | 本分支 | agent | 最新 main 复现退出0但缺资源；arm64 包与只读握手待本机验收 |
 
 ## 详细记录
 

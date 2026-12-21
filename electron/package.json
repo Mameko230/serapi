@@ -13,8 +13,8 @@
     "dist": "node scripts/prepare-app-build.cjs && electron-builder --win nsis && node scripts/verify-clean-package.cjs",
     "dist:zip": "electron-builder --win zip",
     "dist:installer": "node scripts/prepare-app-build.cjs && electron-builder --win nsis && node scripts/verify-clean-package.cjs",
-    "dist:mac:dir": "npm run build:sidecar && electron-builder --mac --dir",
-    "dist:mac": "npm run build:sidecar && electron-builder --mac dmg zip",
+    "dist:mac:dir": "npm run build:bridge && npm run build:sidecar && electron-builder --mac --dir",
+    "dist:mac": "npm run build:bridge && npm run build:sidecar && electron-builder --mac dmg zip",
     "smoke:source": "node tests/source-smoke.js",
     "build:bridge": "node scripts/build-bridge-bundle.cjs"
   },

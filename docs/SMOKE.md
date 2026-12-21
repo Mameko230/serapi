@@ -1211,3 +1211,12 @@ dev 真机记录（真实 MTPE 文档，无空译段，使用已有局部前缀�
 dev 单实例前后对比（同机、同口径；先清掉之前残留的另一个 Electron 实例。仅元数据，不记录正文/名称/GUID）：修复前 GC 后约 WS951MB/private446MB；3618→2500 切换未GC峰值 WS1529/private997，8秒后1439/962；采样曾 virtualRowsEnabled=false、最多挂载 `.seg` 3618、DOM峰值34898。CPU profile 首次切换 READY约6.0s、50ms timer最大间隔约1037ms，`renderSegmentList` self约606ms、`applyPreviewContext`+find约250–300ms、getBoundingClientRect多次合计>700ms。修复后主方向：READY约0.39s、timer最大间隔159ms（无profiler run 115ms）；全程 virtual=true，最多 `.seg` 14、DOM峰值2811；renderSegmentList约6ms、applyPreviewContext约3ms；无probe内存运行 GC前950/436 → 峰值1212/650（加布局批处理后的clean run：961/465→1145/598→final GC1043/552，final GC含新文档缓存/V3索引，绝对值未明显低于初始）。反向切回3618段：READY约0.44s，timer最大间隔约322–340ms（修复前约488ms），尚未稳定≤250ms目标，列为残余优化项；核心整表重建与DOM/private峰值已消除。
 
 安装版复测清单：真实长文档（≥3000段，含多行/Tag、深段记得位置）与另一文档来回切3次，观察任务管理器总内存峰值、鼠标/滚动/键盘是否持续响应、无白屏闪烁/选中段错位/跳回旧位置；切回后当前段、译文、dirty/草稿、状态、过滤、QA、TM/TB、预览信息、行高与“回到当前段”保持；编辑后未保存/已保存两态验证。未安装版前只写 dev 结果。
+
+## E333 Mac 冷构建生成 Engine Bridge（2026-12-21，arm64 本机包待真实 memoQ）
+
+1. 在干净工作树确认没有 `bridge/bundle.js`，先执行 `node electron/tests/packaging-contract.js`；两个 Mac 入口都必须在 `electron-builder` 前执行 `npm run build:bridge`。
+2. 用本机架构执行 `CSC_IDENTITY_AUTO_DISCOVERY=false npm --prefix electron run dist:mac:dir -- --arm64`，并另外执行 `CSC_IDENTITY_AUTO_DISCOVERY=false npm --prefix electron run dist:mac -- --arm64` 生成目录包、DMG 和 ZIP；不打开现有安装，不使用真实 memoQ 项目/TM/TB。
+3. 检查 `.app/Contents/Resources/bridge/bundle.js` 非空且与本次 `bridge/bundle.js` 逐字节一致，记录 SHA-256；DMG 用 `hdiutil verify`，ZIP 用 `unzip -tq` 和解包资源比对。
+4. 从本次生成的目录包和 ZIP 解包副本分别启动，使用独立 profile/home 与合成 Engine 页。宿主日志必须出现 `engine bridge ready` / `engine bridge injected`；renderer 必须观察到 `__md.ready`、`listRows`，并经正常 IPC 成功调用只读 `capabilities`。文件存在、sidecar ping 或 mock Bridge 不单独算通过。
+
+结果口径：最新 main 的未修复入口实测 `dist:mac:dir` 退出 0 但包内缺 Bridge；代码修复后的目录包/DMG/ZIP、同包 Bridge 加载和 inline assist/长文档合成路径分别记录。物理中文 IME、真实 memoQ 登录/项目、签名/公证/Gatekeeper、实际更新仍为 `☐ 未验证`。
