@@ -1,8 +1,9 @@
 # ADR-0018: Inline assist V3-lite——同文档句级对齐、字面相似与替换式续写
 
-- Status: proposed
+- Status: accepted
 - Owner: maintainer
 - Date: 2026-12-21
+- Approved: 2026-12-21（用户批准 V3-lite 方案与条款）
 - Supersedes: none（扩展 ADR-0016/0017，不改变其术语 provider 与 v1/v2 已验收行为）
 - Related: [Inline assist v2 计划](../INLINE_ASSIST_V2_PLAN.md)、ADR-0016、ADR-0017、ADR-0015
 

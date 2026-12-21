@@ -1,8 +1,9 @@
 # ADR-0019: 保存后拒绝的事务边界与确认 watchdog 生命周期
 
-- Status: proposed
+- Status: accepted
 - Owner: maintainer
 - Date: 2026-12-21
+- Approved: 2026-12-21（用户批准保存后拒绝与 watchdog 条款）
 - Supersedes: none
 - Related: ADR-0009、ADR-0015、`serapi_shared/write_policy.py`、confirm-coordinator、write-back
 
