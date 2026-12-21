@@ -2,7 +2,7 @@
 
 > 适用范围：`electron/main.js` 的 update checker / downloader、GitHub Release 资产、应用内更新弹窗。
 >
-> 关联：[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[DEV_PITFALLS_AND_TASTE.md](DEV_PITFALLS_AND_TASTE.md)。
+> 关联：[RELEASE_CHECKLIST.md](../RELEASE_CHECKLIST.md)、[DEV_PITFALLS_AND_TASTE.md](../design/DEV_PITFALLS_AND_TASTE.md)。
 
 ---
 

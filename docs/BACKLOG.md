@@ -39,7 +39,7 @@
 ### 5. 长文档性能
 
 - 状态：`已实现分块行模型，待更大文档测量`
-- 依据：`docs/PERFORMANCE.md`
+- 依据：`docs/design/PERFORMANCE.md`
 - 先做：500/1000/2500 段下的列表加载、滚动、选段、保存/确认耗时基线；不要先猜优化。
 - 可能方向：增量列表、轻量状态接口、窗口化、状态轮询进一步降频。
 - 验收：滚动/选段不卡死，选段/保存延迟有基线对比；不牺牲 P0 写回正确性。
@@ -76,7 +76,7 @@
   列表；清除过滤恢复完整骨架/滚动。过滤状态下跳行只允许命中段。
 - 目标（已实现）：不再静默显示不完整结果；扫不全时明确报错并保留上次结果。
 - 剩余：真实长文档分类命中/原生返回行/状态枚举/耗时待真机（SMOKE E104/E105）。
-- 依据：`docs/FULL_DOCUMENT_OPS.md`、`docs/PERFORMANCE.md`。
+- 依据：`docs/FULL_DOCUMENT_OPS.md`、`docs/design/PERFORMANCE.md`。
 
 
 ### 13. 自定义 QA 规则构建器（B 项，后续）
@@ -139,7 +139,7 @@
 - 状态：`待外部条件`
 - 现状：arm64/x64 dmg/zip 未 Developer ID 签名、未公证；Gatekeeper 需手动放行。
 - 目标：签名 + 公证 + 首次打开流程文档化；真实登录/写回/菜单栏/托盘真机验证。
-- 相关：`docs/RELEASE_MACOS.md`、`docs/SIGNING_SIGNPATH.md`。
+- 相关：`docs/release/RELEASE_MACOS.md`、`docs/release/SIGNING_SIGNPATH.md`。
 
 ### 9. 文档与社区
 

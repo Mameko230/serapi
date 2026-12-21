@@ -5,7 +5,7 @@
 - Date: 2026-12-17
 - Approved: 2026-12-17（用户确认接受，开做）
 - Supersedes: none
-- Related: [Inline assist v1 开发计划](../INLINE_ASSIST_PLAN.md)、ADR-0013（干净文本行投影）、ADR-0015（切段仅保留本地草稿）
+- Related: [Inline assist v1 开发计划](../archive/inline-assist/INLINE_ASSIST_PLAN.md)、ADR-0013（干净文本行投影）、ADR-0015（切段仅保留本地草稿）
 
 ## Context
 
@@ -43,4 +43,4 @@
 - 计划中的控制器守卫：`tests/test_inline_assist.js`（overlay 不进 contenteditable、显示不置 dirty、Tab/Esc 仅 ghost 可见时拦截、补后缀/替换/整句插入、输入/选区/失焦/滚动/切段收起、IME 不显示不拦截、rowId/命中代次失效关闭、部分 Tag 映射跳过）。
 - 现有相关守卫必须保持：`tests/test_editor_input.js`、`tests/test_editor_actions.js`、`tests/test_editor_insert.js`、`tests/test_target_edit.js`、`tests/test_e283_write_guards.py`、`tests/test_e290_reconcile.py`、`tests/test_clean_text_projection.js`、`tests/test_newline_runs.js`、`tests/test_tag_write_plan.js`。
 - 实现时登记 `docs/FEATURE_GUARD_INDEX.md`、`docs/UNRELEASED.md`、`docs/SMOKE.md`（新增 inline assist 编号）；按需登记 `docs/BUGS.md`/`docs/SMOKE_RESULTS.md`。`docs/P0_GUARD_INDEX.md` 按碰到的 P0-03/P0-06/P0-05/P0-09/P0-08 更新，失败路径不冒充通过。
-- 相关设计边界见 [Inline assist v1 开发计划](../INLINE_ASSIST_PLAN.md)。
+- 相关设计边界见 [Inline assist v1 开发计划](../archive/inline-assist/INLINE_ASSIST_PLAN.md)。

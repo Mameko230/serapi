@@ -2,7 +2,7 @@
 
 > 日期：2026-12-04  
 > 范围：本项目开发过程中用户明确提出的产品/交互/审美/发布要求，与仓库现有 MD 流程文档的对照。  
-> 依据：[AGENTS.md](../AGENTS.md)、[AGENT_CHECKLIST.md](AGENT_CHECKLIST.md)、[MUST_DO.md](MUST_DO.md)、[P0_GUARD_INDEX.md](P0_GUARD_INDEX.md)、[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[TESTING.md](../TESTING.md)、[桌面端UI规范.md](../桌面端UI规范.md)、[DEV_PITFALLS_AND_TASTE.md](DEV_PITFALLS_AND_TASTE.md)、[UI_TAG_SPEC.md](UI_TAG_SPEC.md)、[UPDATE_POLICY.md](UPDATE_POLICY.md)。
+> 依据：[AGENTS.md](../../AGENTS.md)、[AGENT_CHECKLIST.md](../AGENT_CHECKLIST.md)、[MUST_DO.md](../MUST_DO.md)、[P0_GUARD_INDEX.md](../P0_GUARD_INDEX.md)、[RELEASE_CHECKLIST.md](../RELEASE_CHECKLIST.md)、[TESTING.md](../../TESTING.md)、[桌面端UI规范.md](../../桌面端UI规范.md)、[DEV_PITFALLS_AND_TASTE.md](DEV_PITFALLS_AND_TASTE.md)、[UI_TAG_SPEC.md](UI_TAG_SPEC.md)、[UPDATE_POLICY.md](../release/UPDATE_POLICY.md)。
 >
 > **2026-12-04 文档补齐状态**：`UI_TAG_SPEC.md`、`UPDATE_POLICY.md` 已新增；`AGENT_CHECKLIST.md`、`MUST_DO.md`、`P0_GUARD_INDEX.md`、`RELEASE_CHECKLIST.md` 和 UI 规范指针已同步。下表的“文档缺口”已收敛，剩余主要是**实现与真机验证**。
 
@@ -203,11 +203,11 @@
 这些原先主要存在于对话或 [DEV_PITFALLS_AND_TASTE.md](DEV_PITFALLS_AND_TASTE.md)；**2026-12-04 已补成正式规范**：
 
 1. [UI_TAG_SPEC.md](UI_TAG_SPEC.md)：原子 Tag、选区、片段/整句、原文校验、F3-B、编辑框 compact；
-2. [UPDATE_POLICY.md](UPDATE_POLICY.md)：Atom/API 边界、缓存/ETag、镜像、断点续传暂不做；
-3. [AGENT_CHECKLIST.md](AGENT_CHECKLIST.md) 第 12 节：评估 → 预览 → 实现、skill 使用、玻璃/性能边界；
-4. [MUST_DO.md](MUST_DO.md)：Tag 原子选区交互不变量；
-5. [P0_GUARD_INDEX.md](P0_GUARD_INDEX.md)：P0-06 的 Tag 原子选区补充；
-6. [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)：UTF-8、force tag hash 同步、Setup-only/无词典。
+2. [UPDATE_POLICY.md](../release/UPDATE_POLICY.md)：Atom/API 边界、缓存/ETag、镜像、断点续传暂不做；
+3. [AGENT_CHECKLIST.md](../AGENT_CHECKLIST.md) 第 12 节：评估 → 预览 → 实现、skill 使用、玻璃/性能边界；
+4. [MUST_DO.md](../MUST_DO.md)：Tag 原子选区交互不变量；
+5. [P0_GUARD_INDEX.md](../P0_GUARD_INDEX.md)：P0-06 的 Tag 原子选区补充；
+6. [RELEASE_CHECKLIST.md](../RELEASE_CHECKLIST.md)：UTF-8、force tag hash 同步、Setup-only/无词典。
 
 ### 4.3 文档缺口（已收敛）
 
@@ -256,30 +256,30 @@
    - F3-B 视觉 token；
    - 编辑框 compact 模式；
    - 玻璃/性能边界。
-2. 更新 [AGENT_CHECKLIST.md](AGENT_CHECKLIST.md)：
+2. 更新 [AGENT_CHECKLIST.md](../AGENT_CHECKLIST.md)：
    - 明确当前 Electron 主线与文档入口；
    - 10 个 contracts；
    - Windows Setup-only 正式 Release；
    - 评估/预览流程；
    - skill 使用约定；
    - 玻璃/性能与 Tag 纪律。
-3. 更新 [MUST_DO.md](MUST_DO.md)：
+3. 更新 [MUST_DO.md](../MUST_DO.md)：
    - contract 数量；
    - 增加 Tag 原子选区交互不变量；
    - 指向 P0-06/UI_TAG_SPEC。
-4. 更新 [P0_GUARD_INDEX.md](P0_GUARD_INDEX.md)：
+4. 更新 [P0_GUARD_INDEX.md](../P0_GUARD_INDEX.md)：
    - 增加“Tag 原子选区补充（待实现）”；
    - 明确现有 `insertHit`/`insertConcordance` 尚未满足。
-5. 更新 [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)：
+5. 更新 [RELEASE_CHECKLIST.md](../RELEASE_CHECKLIST.md)：
    - force tag 后重新核对 size/SHA256；
    - Release body UTF-8 + `installer:` 行；
    - Setup-only / 无词典；
    - N1–N24 统一。
-6. 新增 [UPDATE_POLICY.md](UPDATE_POLICY.md)：
+6. 新增 [UPDATE_POLICY.md](../release/UPDATE_POLICY.md)：
    - Atom 优先、API 缓存/ETag；
    - 镜像只下载；
    - 断点续传暂不做。
-7. 更新 [桌面端UI规范.md](../桌面端UI规范.md)：
+7. 更新 [桌面端UI规范.md](../../桌面端UI规范.md)：
    - 标注 PyQt6 历史基线；
    - Electron Tag 以 UI_TAG_SPEC 为准。
 

@@ -2,7 +2,7 @@
 
 > 这份文档总结本仓库开发过程中真实踩过、且容易再次踩到的坑，以及用户偏好的视觉与交互方向。
 >
-> 它不替代 [MUST_DO.md](MUST_DO.md)、[P0_GUARD_INDEX.md](P0_GUARD_INDEX.md)、[桌面端UI规范.md](../桌面端UI规范.md) 和 [AGENT_CHECKLIST.md](AGENT_CHECKLIST.md)，而是给接手者一份“先知道哪里会翻车”的索引。
+> 它不替代 [MUST_DO.md](../MUST_DO.md)、[P0_GUARD_INDEX.md](../P0_GUARD_INDEX.md)、[桌面端UI规范.md](../../桌面端UI规范.md) 和 [AGENT_CHECKLIST.md](../AGENT_CHECKLIST.md)，而是给接手者一份“先知道哪里会翻车”的索引。
 >
 > 真实 URL、项目/文档 GUID、账号、正文、注释和客户信息一律不得写入本文档、截图或测试 fixture。
 
@@ -115,8 +115,8 @@ Serapi 的难点通常不在“功能能不能写出来”，而在：
 **规则**
 
 - 没有在干净 Windows 环境安装过 Setup，就只能写“已构建，待真机验证”；
-- 发布前检查可参考 [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)；
-- 真机冒烟结果必须写进 [SMOKE_RESULTS.md](SMOKE_RESULTS.md)。
+- 发布前检查可参考 [RELEASE_CHECKLIST.md](../RELEASE_CHECKLIST.md)；
+- 真机冒烟结果必须写进 [SMOKE_RESULTS.md](../SMOKE_RESULTS.md)。
 
 ---
 
@@ -149,7 +149,7 @@ Serapi 的难点通常不在“功能能不能写出来”，而在：
 
 - 对齐原文的空目标行不得生成尾部换行 Tag；
 - 插入、拆分、覆盖都要保持“不丢不多”；
-- 涉及换行 Tag 的改动必须补离线 token 守卫，并在 [SMOKE.md](SMOKE.md) 留真机步骤。
+- 涉及换行 Tag 的改动必须补离线 token 守卫，并在 [SMOKE.md](../SMOKE.md) 留真机步骤。
 
 ### 2.4 术语高亮必须分侧
 
@@ -308,7 +308,7 @@ Serapi 的难点通常不在“功能能不能写出来”，而在：
 至少留一个：
 
 - 离线测试或 Electron contract；
-- 不能离线验证的，写进 [SMOKE.md](SMOKE.md) 并登记 [BUGS.md](BUGS.md) / [FEATURE_GUARD_INDEX.md](FEATURE_GUARD_INDEX.md)。
+- 不能离线验证的，写进 [SMOKE.md](../SMOKE.md) 并登记 [BUGS.md](../BUGS.md) / [FEATURE_GUARD_INDEX.md](../FEATURE_GUARD_INDEX.md)。
 
 没有真机结果时只能写“已实现，待真机验证”，不能写“已修复”。
 
@@ -404,9 +404,9 @@ python tests/run_all.py --full
 ## 7. 当前设计状态（2026-12-03）
 
 - F3-B 最终预览：
-  - [option-f3-scrim-only.html](tag-design-options/option-f3-scrim-only.html)
-  - [option-f3-scrim-only.png](tag-design-options/option-f3-scrim-only.png)
-  - [纸底 vs scrim 对比](tag-design-options/option-f3-scrim-comparison.png)
+  - [option-f3-scrim-only.html](../archive/design-iterations/tag-design-options/option-f3-scrim-only.html)
+  - [option-f3-scrim-only.png](../archive/design-iterations/tag-design-options/option-f3-scrim-only.png)
+  - [纸底 vs scrim 对比](../archive/design-iterations/tag-design-options/option-f3-scrim-comparison.png)
 - F3-B 展示已接入编辑器和 TM 详情；片段插入仍是旧路径，待做。规范见 [UI_TAG_SPEC.md](UI_TAG_SPEC.md)。
 - UI UX Pro Max skill 已安装到仓库的 `.agents/skills/`，当前会话可加载；是否提交该目录由用户决定。
 - 下一步实现时应先做统一 token renderer，再接 TM 详情和编辑框，不要直接把预览 HTML 塞进应用。
@@ -415,15 +415,15 @@ python tests/run_all.py --full
 
 ## 8. 相关文档
 
-- [MUST_DO.md](MUST_DO.md)
-- [P0_GUARD_INDEX.md](P0_GUARD_INDEX.md)
-- [AGENT_CHECKLIST.md](AGENT_CHECKLIST.md)
-- [桌面端UI规范.md](../桌面端UI规范.md)
-- [BUGS.md](BUGS.md)
-- [FEATURE_GUARD_INDEX.md](FEATURE_GUARD_INDEX.md)
-- [SMOKE.md](SMOKE.md)
-- [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)
-- [LIMITATIONS.md](LIMITATIONS.md)
+- [MUST_DO.md](../MUST_DO.md)
+- [P0_GUARD_INDEX.md](../P0_GUARD_INDEX.md)
+- [AGENT_CHECKLIST.md](../AGENT_CHECKLIST.md)
+- [桌面端UI规范.md](../../桌面端UI规范.md)
+- [BUGS.md](../BUGS.md)
+- [FEATURE_GUARD_INDEX.md](../FEATURE_GUARD_INDEX.md)
+- [SMOKE.md](../SMOKE.md)
+- [RELEASE_CHECKLIST.md](../RELEASE_CHECKLIST.md)
+- [LIMITATIONS.md](../LIMITATIONS.md)
 - [UI_TAG_SPEC.md](UI_TAG_SPEC.md)
-- [UPDATE_POLICY.md](UPDATE_POLICY.md)
+- [UPDATE_POLICY.md](../release/UPDATE_POLICY.md)
 - [REQUIREMENTS_AND_PROCESS_COMPARISON.md](REQUIREMENTS_AND_PROCESS_COMPARISON.md)

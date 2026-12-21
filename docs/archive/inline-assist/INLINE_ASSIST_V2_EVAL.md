@@ -1,7 +1,7 @@
 # Inline assist v2 评测集、v1 基线与 v2 第一片结果（2026-12-18）
 
 > 范围：评测集、运行器、v1 基线及 v2 第一片离线结果；E325 此前已通过 dev 与打包目录（win-unpacked）合成抽测，用户确认安装版 v2.5.0 新功能复测通过。
-> 计划与门禁：[INLINE_ASSIST_V2_PLAN.md](INLINE_ASSIST_V2_PLAN.md)；架构：[ADR-0017](adr/0017-inline-assist-v2-contextual-suggestions.md)。
+> 计划与门禁：[INLINE_ASSIST_V2_PLAN.md](INLINE_ASSIST_V2_PLAN.md)；架构：[ADR-0017](../../adr/0017-inline-assist-v2-contextual-suggestions.md)。
 
 ## 数据
 

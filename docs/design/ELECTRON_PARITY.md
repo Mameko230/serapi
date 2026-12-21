@@ -58,7 +58,7 @@
 | 项目/文件/语言真实头部 | 完成（实现） | `pageMeta` 从 Engine 标题/DOM 提取；待真机验收 |
 | 更新检查 | 完成 | GitHub latest release 对比；tray 与更多菜单入口 |
 | NSIS 安装器 | 完成（本机可构建，未签名） | `dist/Serapi Setup 2.0.0.exe` |
-| SignPath 代码签名 | 接入文档完成，外部审批待办 | [SIGNING_SIGNPATH.md](SIGNING_SIGNPATH.md) |
+| SignPath 代码签名 | 接入文档完成，外部审批待办 | [SIGNING_SIGNPATH.md](../release/SIGNING_SIGNPATH.md) |
 
 | 最终 F9/本地词库 | 已通过 |
 

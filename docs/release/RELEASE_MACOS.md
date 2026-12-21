@@ -32,7 +32,7 @@ python tests/run_all.py --full
 python scripts/check_i18n.py
 ```
 
-然后在 macOS 上打开构建出的 dmg/zip，按 [docs/SMOKE.md](SMOKE.md) 的 macOS 项（M1–M8）做最少冒烟：
+然后在 macOS 上打开构建出的 dmg/zip，按 [docs/SMOKE.md](../SMOKE.md) 的 macOS 项（M1–M8）做最少冒烟：
 
 - 启动、单实例、托盘/菜单栏；
 - 登录、打开文档、读取段；
