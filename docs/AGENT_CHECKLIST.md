@@ -158,7 +158,7 @@
 
 - 涉及 UI 结构、视觉、交互、可访问性的任务，先加载并遵循 `ui-ux-pro-max` skill；
 - 同时遵守仓库 [桌面端UI规范.md](../桌面端UI规范.md) 的通用原则；
-- Tag 的视觉与插入交互以 [UI_TAG_SPEC.md](UI_TAG_SPEC.md) 为准；
+- Tag 的视觉与插入交互以 [UI_TAG_SPEC.md](design/UI_TAG_SPEC.md) 为准；
 - skill 的建议不能覆盖 P0、性能边界和隐私红线。
 
 ### 12.3 Tag 原子性
@@ -183,7 +183,7 @@
 
 - 检查更新优先 Atom，API 只在缺资产/digest 时回退；
 - 镜像只服务安装包下载；
-- 当前不做断点续传；详见 [UPDATE_POLICY.md](UPDATE_POLICY.md)；
+- 当前不做断点续传；详见 [UPDATE_POLICY.md](release/UPDATE_POLICY.md)；
 - Release body 必须保留 `installer:` 机器行，禁止乱码。
 
 ## 13. PR 范围与最小验证（2026-12-07 起）

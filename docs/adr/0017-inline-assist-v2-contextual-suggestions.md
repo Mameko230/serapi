@@ -5,7 +5,7 @@
 - Date: 2026-12-18
 - Approved: 2026-12-18（用户 grilling 确认）
 - Supersedes: none
-- Related: [Inline assist v2 计划](../INLINE_ASSIST_V2_PLAN.md)、[ADR-0016](0016-inline-assist-layer.md)、[ADR-0013](0013-clean-text-line-projection.md)
+- Related: [Inline assist v2 计划](../archive/inline-assist/INLINE_ASSIST_V2_PLAN.md)、[ADR-0016](0016-inline-assist-layer.md)、[ADR-0013](0013-clean-text-line-projection.md)
 
 ## Context
 

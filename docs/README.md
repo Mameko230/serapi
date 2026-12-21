@@ -1,6 +1,6 @@
 # Serapi 文档入口
 
-> 这个文件回答：**现在该读哪份文档？** 不重复具体规则，只做入口和归档策略。
+> 这个文件回答：**现在该读哪份文档？** 只做入口、当前事实和归档策略，不重复具体规则。
 
 ## 先看这四份
 
@@ -19,13 +19,36 @@
 | 接触 P0 写回/确认/状态/TM/TB 行关联 | [MUST_DO.md](MUST_DO.md)、[P0_GUARD_INDEX.md](P0_GUARD_INDEX.md)、[SMOKE.md](SMOKE.md) |
 | 接 memoQ API | [BRIDGE_CONTRACT.md](BRIDGE_CONTRACT.md)、`tests/fixtures/api/`、[SMOKE.md](SMOKE.md) |
 | 查当前 bug / 已知限制 | [BUGS.md](BUGS.md)、[LIMITATIONS.md](LIMITATIONS.md)、[SMOKE_RESULTS.md](SMOKE_RESULTS.md) |
-| 查历史 bug / 老的冒烟结果 | [archive/bugs/README.md](archive/bugs/README.md)、[archive/smoke/README.md](archive/smoke/README.md) |
 | 查某功能守卫 | [FEATURE_GUARD_INDEX.md](FEATURE_GUARD_INDEX.md) |
-| 查 inline assist 计划和边界 | [INLINE_ASSIST_PLAN.md](INLINE_ASSIST_PLAN.md)、[ADR-0016](adr/0016-inline-assist-layer.md)、[INLINE_ASSIST_V2_PLAN.md](INLINE_ASSIST_V2_PLAN.md)、[INLINE_ASSIST_V2_EVAL.md](INLINE_ASSIST_V2_EVAL.md)、[ADR-0017](adr/0017-inline-assist-v2-contextual-suggestions.md) |
-| 发 Windows 版 | [RELEASE_2.5.0.md](RELEASE_2.5.0.md)、[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[RELEASE_WINDOWS_PRERELEASE.md](RELEASE_WINDOWS_PRERELEASE.md)、[RELEASE_EVIDENCE.example.json](RELEASE_EVIDENCE.example.json)、[历史 Release](archive/releases/README.md) |
+| 查 inline assist 当前边界 | [ADR-0018](adr/0018-inline-assist-v3-lite-document-alignment.md)、[ADR-0016](adr/0016-inline-assist-layer.md)、[ADR-0017](adr/0017-inline-assist-v2-contextual-suggestions.md)；历史计划在 `archive/inline-assist/` |
+| 性能方案、实测与已知瓶颈 | [PERFORMANCE.md](design/PERFORMANCE.md) |
+| UI / Tag / i18n / 开发规范 | [UI_TAG_SPEC.md](design/UI_TAG_SPEC.md)、[TAG_PROFILE_DESIGN.md](design/TAG_PROFILE_DESIGN.md)、[i18n.md](design/i18n.md)、[MOTION.md](MOTION.md)、[DEV_PITFALLS_AND_TASTE.md](design/DEV_PITFALLS_AND_TASTE.md) |
+| 发 Windows 版 | [RELEASE_2.5.0.md](release/RELEASE_2.5.0.md)、[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[RELEASE_WINDOWS_PRERELEASE.md](RELEASE_WINDOWS_PRERELEASE.md)、[RELEASE_EVIDENCE.example.json](RELEASE_EVIDENCE.example.json)、[历史 Release](archive/releases/README.md) |
 | 待发版变更 | [UNRELEASED.md](UNRELEASED.md) |
-| 更新策略/隐私 | [UPDATE_POLICY.md](UPDATE_POLICY.md)、[UPDATES.md](UPDATES.md) |
-| 跨平台路径/打包 | [ELECTRON_PARITY.md](ELECTRON_PARITY.md)、[SIGNING_SIGNPATH.md](SIGNING_SIGNPATH.md) |
+| 更新策略/隐私 | [UPDATE_POLICY.md](release/UPDATE_POLICY.md)、[UPDATES.md](release/UPDATES.md) |
+| 跨平台路径/打包/签名 | [ELECTRON_PARITY.md](design/ELECTRON_PARITY.md)、[SIGNING_SIGNPATH.md](release/SIGNING_SIGNPATH.md) |
+| 查历史 bug / 老的冒烟结果 / 旧设计计划 | [archive/bugs/README.md](archive/bugs/README.md)、[archive/smoke/README.md](archive/smoke/README.md)、`archive/` 下方各子目录 |
+
+## 目录分层（2026-12-21）
+
+根目录保留 **按路径被 AGENTS、脚本或测试直接引用的活文档**（如 `BUGS.md`、`UNRELEASED.md`、`SMOKE.md`、`P0_GUARD_INDEX.md`、`FEATURE_GUARD_INDEX.md`、`MODULE_GOVERNANCE.md`、`FONT_AUDIT.md`、`MOTION.md`，以及 `module-owners.json`、`release-evidence.json`、`RELEASE_CHECKLIST.md` 等发布契约）；移动它们需同步改代码/测试，故本轮不搬。
+
+没有代码/测试硬引用的文档按用途归入子目录：
+
+```text
+docs/
+  README.md                 # 唯一导航入口（本文件）
+  adr/                      # ADR 决策
+  design/                   # 设计规范、开发坑位与性能/评测记录
+  release/                  # 发布窗口说明、更新/签名/分发资料
+  archive/
+    inline-assist/          # V1/V2 计划与评测（V3 已实现，历史归档）
+    performance/            # 已并入 DESIGN/PERFORMANCE 的旧专项原件
+    design-iterations/      # 已退役的设计原型与对比图
+    releases/ bugs/ smoke/ feature-guard/ changelog/ 1.x-pyqt/ legacy-entry/
+```
+
+已并入/废弃的重复入口不保留第二份正文：`CTRL_ENTER_PERFORMANCE.md` 有效结论并入 [PERFORMANCE.md](design/PERFORMANCE.md)，原件归档说明历史来源；旧 `docs/archive/inline-assist/INLINE_ASSIST_PLAN.md` 等入口改由归档目录保管。
 
 ## 文档账本规则
 
@@ -36,26 +59,19 @@
 5. **入口文档必须与现实一致**：README、`electron/README.md`、`CONTEXT_STATE.md` 每轮发版/架构变更后同步。
 6. **数据流向**：新增网络目的地、日志含正文、写入新本地文件时，按 [AGENTS.md](../AGENTS.md#数据流向) 声明；离开本机默认 C 类。
 7. **归档不删除**：历史文档只移动路径，不移出仓库；入口文档不引用归档内部实现细节。
+8. **新文档先归位**：专题说明放 `design/`/`release/`，已完成的计划放 `archive/`；不要继续往根目录堆新文件，路径契约文件除外。
 
-## 归档目录
-
-```text
-docs/archive/
-  releases/     # 已发布版本的 RELEASE_$ver.md 快照
-  bugs/         # 已闭环且超过保留窗口的 BUGS 条目
-  smoke/        # 已过期的 SMOKE_RESULTS 记录
-  feature-guard/# 历史功能守卫索引
-  changelog/    # 历史 CHANGELOG
-  1.x-pyqt/     # 1.x PyQt 历史交接（main 不再开发）
-  legacy-entry/ # 已退役的 HANDOFF、模块化交接与迁移审查
-```
+## 归档记录
 
 2026-12-08 第一批归档已完成（2.3.1 窗口）；后续每发一版滚动迁移上一版说明/结果。2026-12-13 旧 HANDOFF、模块化交接与迁移审查已归入 `legacy-entry/`，不再作为入口。2026-12-16：2.3.3–2.3.6 Release 归入 `archive/releases/`；旧 `ROADMAP_2.0.4`、历史审计/调研文档归入 `archive/legacy-entry/`，根目录 `ROADMAP.md` 改为当前入口。2026-12-17：2.3.7、2.4.0 Release 归入 `archive/releases/`。2026-12-18：2.4.1 Release 归入 `archive/releases/`。迁移前先保证入口文档和当前账本已指向新的 Source-of-truth。
 
-## 当前事实（2026-12-18）
+2026-12-21（Q1–Q4 确认后的保守整理）：20 个无代码/测试硬引用的根文档移入 `design/`、`release/`、`archive/inline-assist/`、`archive/performance/`；旧设计原型目录与预览 HTML 移入 `archive/design-iterations/`；`CTRL_ENTER_PERFORMANCE.md` 有效结论并入 [PERFORMANCE.md](design/PERFORMANCE.md)；本入口与 `CONTEXT_STATE.md` 刷新为当前事实。只移动文档并修内链，不改代码/测试路径契约。
+
+## 当前事实（2026-12-21）
 
 - 版本：`2.5.0`（latest）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
-- `main`：以 `git log -1` 为准；当前 `main` 基于 v2.5.0，离线守卫 `157/157`
-- 门禁：`check_arch PASS`、`full 157/157`、Electron contracts `12/12`
-- 文档治理：ADR 17 份；数据流向、验证矩阵、文档入口、账本归档已落地
+- `main`：以 `git log -1` 为准；截至 2026-12-21 已含 #253–#256（V3-lite、E329–E332）
+- 门禁：`check_arch PASS`、`full 164/164`、Electron contracts `12/12`
+- ADR：19 份；P0/写回语义未变
+- 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md) E329–E332；当前未发版变更见 [UNRELEASED.md](UNRELEASED.md)

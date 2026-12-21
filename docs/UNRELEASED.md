@@ -12,11 +12,12 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
-| — | — | （2.5.0 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.5.0.md，含 #222–#250 / E310–E325） | — | — | — |
+| — | — | （2.5.0 条目已折入 CHANGELOG.md 与 docs/release/RELEASE_2.5.0.md，含 #222–#250 / E310–E325） | — | — | — |
 | 待发版 | P0 修复（C 类） | E326/E327（ADR-0019）：保存后拒绝事务、显式 rowId/真实回执、确认 watchdog 作废 | 本分支 | agent | 离线守卫通过，待真机 |
 | 待发版 | 新功能（C 类） | E328/ADR-0018：inline assist V3-lite 会话全文快照、句级对齐组（含合拆句）、字面相似、后段二级来源与纯文本替换式续写 | 本分支 | agent | 离线守卫/合成评测通过，待真机 |
 | 待发版 | Bug 修复（A 类） | E329/E330/E331：V3-lite 全文快照改分页加载/逐页释放，修正真实 `scanRows`/`windowRows` 扁平 runs 与末页边界 | 本分支 | agent | dev 真机 MTPE 切换/续写通过，待安装版 |
-| 待发版 | 性能优化（B 类） | E332 整体文档切换内存/性能：虚拟列表切换期间不整表重建、强制高度测量有界化、预览上下文 O(N) 与紧凑存储、目标编辑器布局批读批写 | 本分支 | agent | dev 单实例切换显著改善；反向切换仍偶有 ~0.3s 间隔，待安装版 |
+| 待发版 | 性能优化（B 类） | E332 整体文档切换内存/性能：虚拟列表切换期间不整表重建、强制高度测量有界化、预览上下文 O(N) 与紧凑存储、目标编辑器布局批读批写 | #256 / f876646 | agent | dev 单实例切换显著改善；反向切换仍偶有 ~0.3s 间隔，待安装版 |
+| 待发版 | 文档整理（无行为变更） | 文档根目录分层：无代码硬引用的文档/旧计划/原型归档到 design/release/archive，合并性能记录，刷新 README/CONTEXT_STATE 当前事实 | 文档分支 | agent | 链接检查无活跃文档断链；check_arch + full 164/164 + Electron 12/12 |
 
 ## 详细记录
 
@@ -61,3 +62,11 @@
 - 修复后实测（单实例，业务3618↔合成2500，仅元数据）：主方向 `READY≈393ms`（前约6.0s）、50ms timer最大间隔159ms（前约1037ms），`renderSegmentList` 606→约6ms、`applyPreviewContext`约250–300→3ms、rect总计约700→<100ms量级；虚拟化全过程保持有效，最多挂载 **14** 个 `.seg`，DOM节点峰值 **2811**（前34898）。无profiler的切换内存：GC后前置950/436→峰值1212/650→等10秒1132/643；加布局批处理后一次clean run为前961/465→峰值1145/598→强制GC后1043/552（finalGC含新文档缓存/V3索引，绝对值未明显低于初始，整体常驻优化仍需后续）。反向切回：READY约0.44s，最大间隔仍有约322–340ms（前约488ms，未稳定达≤250ms目标），需继续作为已知残余优化项；核心卡顿/大量DOM峰值已消除。
 - 守卫：`tests/test_segment_list_perf.js`（rAF合并/批量读→写/最多一次修正/缓存无变化零重写）、`tests/test_workspace_perf_guards.js`（docChanged虚拟延迟关闭、preview Map/紧凑字段/O(N)行为提取测试、editor batch read→write静态守卫）、`tests/test_filter_runtime.js`补加载生产 `local-edit-state.js`依赖；既有 virtual-block/document-switch/editor/punctuation 测试和全量门禁保持。`docs/SMOKE.md` E332。
 - 回滚：本轮改动分在 `engine-sync.js`/`segment-list.js`（虚拟切换+测量）、`app.js`（预览索引）与`editor-render.js`（布局批处理）三组，可独立回退；不涉及持久化 schema/写回/状态权限。真机结果仍为 dev，安装版待复测。
+
+### 本分支：文档分层与入口刷新（2026-12-21，无代码行为变更）
+
+- Q1–Q4 用户确认后执行保守整理：根目录保留被 AGENTS、脚本、测试或发布流程按路径引用的活文档（BUGS/UNRELEASED/SMOKE/P0/FEATURE_GUARD/MODULE_GOVERNANCE/FONT_AUDIT/MOTION、module-owners.json、release-evidence.json、RELEASE_CHECKLIST/RELEASE_WINDOWS 等）；只移动无代码/测试硬引用的文档。
+- 移动 20 份根文档：8 份到 `docs/design/`（UI_TAG_SPEC、TAG_PROFILE_DESIGN、i18n、ELECTRON_PARITY、DEV_PITFALLS_AND_TASTE、PERFORMANCE、REQUIREMENTS_AND_PROCESS_COMPARISON、TASK_LIST_API）；8 份到 `docs/release/`（RELEASE_2.5.0、RELEASE_MACOS、RELEASE_TEMPLATE、SIGNING_SIGNPATH、UPDATE_POLICY、UPDATES、COMMUNITY、THIRD_PARTY_DICTIONARIES）；3 份 inline assist v1/v2 计划/评测到 `docs/archive/inline-assist/`；旧 Ctrl+Enter 性能专项归档到 `docs/archive/performance/`。
+- 旧设计原型目录（tag-design-options、quote-design、selection-design）与 tag-display-preview.html 移入 `docs/archive/design-iterations/`；FONT_AUDIT 因脚本/测试按路径读取而留根目录。相对 Markdown 链接已按移动后的新旧位置批量重算并校验：活跃文档 0 断链；归档目录既有历史断链保留不改写历史正文。
+- `CTRL_ENTER_PERFORMANCE.md` 旧结论并入 `docs/design/PERFORMANCE.md` 的 2.0.6–2.0.7 历史专项，同时补当前虚拟列表架构与 E329–E332 结论/残余；`docs/README.md` 重写为唯一导航和目录分层规则，`CONTEXT_STATE.md` 去掉 157/157、ADR17、旧 #247–#251 等过期事实流水，改为当前 main 164/164、Electron12/12、ADR19、V3-lite/E329–E332 与残余项。历史变更仍只在账本/ADR/归档查。
+- 守卫/验证：`python scripts/check_arch.py` PASS（19 ADR）、`python tests/run_all.py --full` 164/164、`electron npm test` 12/12；临时链接检查活跃 docs 0 断链。无代码/测试行为变更，无数据流向变化。

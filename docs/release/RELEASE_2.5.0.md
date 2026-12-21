@@ -32,7 +32,7 @@ Windows x64 **稳定版**。channel=`latest`，会向稳定版用户自动推送
 - E313：恢复 `statusSyncInFlight` / `statusRefreshSeq` / `detailSyncTimer` / `detailSyncInFlight` 声明；文档切换不继承上一文档状态，在途状态响应按文档代次隔离，保存成功采用 PUT 返回的 status 并强制刷新左栏。
 - E314：确认自动前进后不再重建旧段编辑器；状态-only ack 原位更新状态文本，TMTB 命中加载保留旧列表并显示原位 loading，不再整块重建/抢焦点/覆盖已输入内容。
 - E315：同 row 的旧 TM/TB 请求按代数隔离，迟到响应不污染新请求；远端失效后在途加载自动重启。
-- E322：5000 字单段长文 TB 高亮/标点重绘采用平面偏移区间索引 + 二分查找，保留 Range fallback；合成基准与守卫见 `docs/PERFORMANCE.md`、`tests/test_term_overlap_index.js`。
+- E322：5000 字单段长文 TB 高亮/标点重绘采用平面偏移区间索引 + 二分查找，保留 Range fallback；合成基准与守卫见 `docs/design/PERFORMANCE.md`、`tests/test_term_overlap_index.js`。
 
 ## 验证
 

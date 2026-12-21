@@ -1,8 +1,8 @@
 # Inline assist v2 开发计划
 
 > 状态：grilling 定稿（2026-12-18）。**v2 第一片 A+D 已离线实现，v2 评测 60/60、dev smoke 与打包目录（win-unpacked，fixture）抽测通过，用户确认安装版 v2.5.0 新功能复测通过（E325）。** 评测集、v1 基线与 v2 结果见 [INLINE_ASSIST_V2_EVAL.md](INLINE_ASSIST_V2_EVAL.md)。
-> v1 的 T1/T2/S1/S2 已实现，安装版 E310–E312 已由用户验证通过（2026-12-18）；v1 方案见 [INLINE_ASSIST_PLAN.md](INLINE_ASSIST_PLAN.md) / [ADR-0016](adr/0016-inline-assist-layer.md)。
-> 架构决策见 [ADR-0017](adr/0017-inline-assist-v2-contextual-suggestions.md)（accepted）。
+> v1 的 T1/T2/S1/S2 已实现，安装版 E310–E312 已由用户验证通过（2026-12-18）；v1 方案见 [INLINE_ASSIST_PLAN.md](INLINE_ASSIST_PLAN.md) / [ADR-0016](../../adr/0016-inline-assist-layer.md)。
+> 架构决策见 [ADR-0017](../../adr/0017-inline-assist-v2-contextual-suggestions.md)（accepted）。
 >
 > 一句话：沿用 v1 的单条只读 ghost 和本地确定性规则，先用**整句前缀续写、已有 TM 命中、光标上下文、来源/原因说明**把现有数据用得更准；模糊/更灵活对齐只进离线评测。
 

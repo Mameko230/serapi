@@ -59,7 +59,7 @@
 - P0-06 行数/tag 数回归仍待补；
 - E164 真机冒烟。
 
-规范见 [UI_TAG_SPEC.md](UI_TAG_SPEC.md)。真机通过前只能写“已实现，待真机验证”。
+规范见 [UI_TAG_SPEC.md](design/UI_TAG_SPEC.md)。真机通过前只能写“已实现，待真机验证”。
 
 ## 运行时守卫要求（P0 完成前必须补）
 

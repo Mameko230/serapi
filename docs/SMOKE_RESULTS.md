@@ -2,7 +2,7 @@
 
 > 这个文件回答：**最近版本的真机/冒烟结果是什么？还有哪些待真机？**
 > 历史结果：[`archive/smoke/SMOKE_RESULTS_2026-12-08.md`](archive/smoke/SMOKE_RESULTS_2026-12-08.md)。归档只移动，不删除。
-> 当前待办窗口：`v2.5.0` latest + 当前待办。v2.5.0 发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.5.0.md](RELEASE_2.5.0.md)；v2.4.1 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件下方保留 dev/打包版初验证据，不代替逐项 Setup 回执。
+> 当前待办窗口：`v2.5.0` latest + 当前待办。v2.5.0 发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.5.0.md](release/RELEASE_2.5.0.md)；v2.4.1 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件下方保留 dev/打包版初验证据，不代替逐项 Setup 回执。
 
 ## 当前按 v2.5.0（latest）发布证据的状态
 

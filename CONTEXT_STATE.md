@@ -1,108 +1,39 @@
 # Context State
 
 > 换 agent / 压缩上下文时先读这里，再看 `ARCHITECTURE.md`、`AGENTS.md` 和 `docs/README.md`。
-> 这是事实快照，不是路线图；最近变更见 `docs/UNRELEASED.md`。
+> 这是当前事实快照，不是路线图；逐次变更只查 `docs/UNRELEASED.md`、`docs/SMOKE.md` 和 `docs/adr/`，不在本文件堆历史流水账。
 
-- 更新时间：2026-12-18
+- 更新时间：2026-12-21
 - 分支：`main`（以 `git log -1` 为准）
-- 最近主线：以 `git log -1` 为准（2026-12-18 #247–#251 inline assist v2 计划/评测/实现/安装版复测与 2.5.0 发布）；当前发布 v2.5.0（latest）
-- 当前目标：v2.5.0 latest 已发布。用户确认 inline assist 新功能在安装版 v2.5.0 复测通过；其他写回/确认等功能沿用之前版本真机测试证据，`p0_latest_ready=true`。v1（E310–E312）已由用户确认安装版通过，v2 第一片 A+D 评测 60/60；B/C 只评测不启用，E307 启动首屏短前窗闪现仍为已接受已知问题。
-- 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`
+- 发布：`v2.5.0`（latest）。既有 P0 写回/确认真机证据沿用安装版记录；本轮 #253–#256 未改 P0 语义，安装版复测见 `docs/SMOKE.md` E329–E332。
+- 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`。
 
-## 验证状态
+## 验证状态（2026-12-21，本轮最终 main）
 
 ```text
-python tests/run_all.py --full    157/157 passed
-Electron contracts                12/12 passed（逐个执行 electron/package.json 的 npm test 脚本；本机无系统 npm）
-python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
+python tests/run_all.py --full    164/164 passed
+Electron contracts                12/12 passed（electron/package.json 的 npm test）
+python scripts/check_arch.py      PASS（19 ADR；governance/arch limits/workspace graph/bridge/platform/packaging）
 ```
 
 ## 当前架构事实
 
-- workspace 模块图：`electron/workspace/module-graph.json`（87 scripts）；`app.js` 4,484 行组合根；bridge 38/38 ESM 源 + 预构建 bundle。
-- 已抽 workspace 模块：autosave-manager/confirm-coordinator/status-authority/row-switch-orchestrator/hits-manager/hits/filter/qa/term/similar/settings/confirm/editor-insert/f9/hit-insert/editor-input/editor-actions/inline-assist/onboarding-tour/update-center/assets/settings/font/window-background/jump-dialog/home-view/concordance/punctuation/task-picker/target-caret/target-edit/document-switch/workspace-splitter/engine-events/ui-config/preferences/filter-native/hit-menu/filter-run/segment-detail/status-sync/page-meta/virtual-block/write-back/engine-sync/local-edit-state/segment-select 等；完整脚本与依赖顺序见 `electron/workspace/module-graph.json`，模块职责见 `docs/MODULE_GOVERNANCE.md`。
-- 模块治理：`docs/MODULE_GOVERNANCE.md` 定义 owner/公开面/状态所有权；`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记 20 个高风险模块；`tests/test_module_contract.py` 守卫 owner/测试/冒烟/依赖，`tests/test_architecture_limits.py` 与 `tests/test_module_contract.py` 共用唯一预算源 `tests/architecture_budget.py`（app.js 4,500 行）。
-- ADR：17 份；ADR-0016（inline assist 层）、ADR-0017（inline assist v2）、ADR-0014（文档切换事务）与 ADR-0015（切段不自动写回）accepted，ADR-0011 superseded（未实施自动写回）。
-- 状态：`state`、`segments`、`hits`、hits loading/error/epoch、`qaIssues`、filter 状态由 store 接管；异步 QA/detail/context 使用 generation gate，hits 使用 rowId 关联的请求 token；文档切换事务锁与 document generation 由 `engine-sync` 持有（ADR-0014），segment-select 只读消费。
-- 持久化：草稿 v2、Tag rules v2、sidecar config v2；用户数据目录为 `~/.serapi/`。
+- workspace：`electron/workspace/module-graph.json` 登记 90 scripts；`app.js` 4,487 行组合根（预算 4,500）；bridge 38/38 ESM 源 + 预构建 bundle。模块职责与依赖顺序以 module graph 与 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md` 为准。
+- 模块治理：`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记高风险 owner；`tests/test_module_contract.py`、`tests/test_architecture_limits.py` 共用 `tests/architecture_budget.py` 预算源；新业务逻辑必须落 owner module，`app.js` 只做组合根/wiring。
+- ADR：19 份（`docs/adr/0001`–`0019`）。V3-lite 当前决策是 ADR-0018；E332 性能实现登记在 `docs/UNRELEASED.md`、`docs/BUGS.md`、`docs/SMOKE.md` 与 `docs/design/PERFORMANCE.md`。
+- 文档切换与状态：`documentGeneration`、切换锁和 `engine-sync` 负责快照/切换事务；`local-edit-state` 捕获/恢复本地编辑；`segment-select` 只读消费门闩。虚拟块/详情/hits 请求按代次或 rowId 请求 token 丢弃迟到响应。
+- 虚拟列表：E332 后只有视口附近 `.seg` DOM；高度测量 rAF 合并、批量读→写并缓存。进一步合并编辑区布局/滚动调度等未验证试验未保留。切换回深段仍有约 0.3s 残余间隔，GC 后常驻内存未明显下降，详见 `docs/design/PERFORMANCE.md` E329–E332 与 `docs/SMOKE.md` E332。
+- 持久化：草稿 v2、Tag rules v2、sidecar config v2；用户数据目录 `~/.serapi/`。P0 状态与写回规则以 `ARCHITECTURE.md`、`docs/MUST_DO.md`、`docs/P0_GUARD_INDEX.md` 为准。
 - Bridge：旧编辑器适配已退役；生产包只带 `bridge/bundle.js`，由 `bridge-inject.js` 注入。
-- P0：离线守卫齐全；真实写回/确认以 `docs/SMOKE_RESULTS.md` 为准，未真机结果只能写“待真机”。
 
-## 最近合入
+## 最近合入 main（当前主线节点）
 
-- #245：E321 命中 loading 同 no+key 收尾、未加载 TM 跳转 spinner/禁用与手动切段取消。
-- #246：E322 5000 字单段长文 term overlap 平面区间索引 + 二分；离线 156/156。
-- #247–#250：inline assist v2 计划/ADR、60 条合成评测与 v1 基线、A+D 第一片实现与打包目录复测入账；离线 157/157、v2 评测 60/60。
-- #201：ADR-0015 accepted，ADR-0011 superseded（E298 切段仅保留本地草稿）。
-- #202：P0 守卫索引替换失效的 PyQt 引用 + write-flow 失败/策略拒绝行为守卫。
-- #203：E284 IME `compositionstart` 目标改为 `.b-target-editor` 编辑器范围，覆盖 contenteditable 根。
-- #204：E288 非虚拟窗口滑动保留非活动脏行本地编辑。
-- #205：`test_filter_runtime` 局部状态断言与后台轮询隔离。
-- #206：E303 残余 generation 丢弃与同文档重选强制刷新守卫。
-- #207：tag-projection 属性转义疑点核对（非 bug，补特殊字符测试）。
-- #208：文档事实同步、旧 Release/历史文档归档与根 ROADMAP 重定向。
-- #209：E288 窗口滑动按真实 `workspace.normalize` 结果形状判定（真实 result 无 `ok` 字段）。
-- #210：E302/E303/E284/E288 dev 冒烟结果入账。
-- #211：P0-01/P0-02/P0-04/P0-05/P0-07 受控 dev 抽测入账。
-- #212：P0 二轮 dev 账本与 2.4.0 目标登记。
-- #213：确认失败 dev 证据入账。
-- #214：QA 语义换行/置信度/忽略、Tag 规则显隐与全局同义冲突一键统一。
-- #215：2.4.0 prerelease 发版准备。
-- #216–#219：E306 IME 收编、E307 深段启动首屏、E308 标点分类、E309 全角拉丁字体；进入 v2.4.1（后提升 latest）。
-- #220：2.4.1 prerelease 发版准备、发布说明、证据与安装版复测入口。
-- #221：2.4.1 提升 latest：用户安装版验收记录、E307 已知残余、release evidence 更新。
-- #222：inline assist v1 开发计划与 ADR-0016（proposed）入仓；未实现。
-- #223：inline assist T1 只读 ghost 壳 + 当前段 TB 术语前缀补全；离线守卫 155/155，安装版通过（2026-12-18 用户确认）。
-- #225：inline assist T2 近形术语纠错（4–6 字 ≤1、≥7 字 ≤2、≤3 字不纠）+ 精确片段替换；离线守卫通过，安装版通过（2026-12-18 用户确认）。
-- #226：inline assist S1 句级纯核心（最小句切/标准化/变量保护/保守配对/最近保存选择）；离线 core 守卫通过，待 S2 接线。
-- #227：inline assist S2 句级 ghost、进入触发、整句 token 插入与 Tag 映射/跳过提示；四片离线实现，安装版 E310–E312 通过（2026-12-18 用户确认），v1 已实现。
-- #229：E313 状态/详情同步绑定恢复、跨文档状态隔离、Ctrl+S 已确认段左栏状态刷新；离线守卫通过，待 dev 复测。
-- #231：E314 确认自动前进后抑制 status ack/status-only 收敛的 editor/detail 重绘，TMTB 无缓存加载保留旧列表与段号 loading，保护译文光标；离线守卫通过，待 dev 复测。
-- #233：E315 快速切段 TM/TB 偶发漏读：同 rowId 请求代数隔离、旧代响应不写/不缓存/不 finish；远端 hits 全局失效后自动为当前行重开新 epoch 读取；离线守卫通过，待 dev 复测。
-- #235：E316 未缓存段 loading 收尾（接管 loading 的 background 失败/结束必须重绘）、同文档 TM 跳转 source 优先匹配与 target/rowNo tie-break、去对比面板改“回到先前段”按钮（原行原列/滚动恢复、切文档/新跳转生命周期）；离线守卫通过，待 dev 复测。
-- #237：E317 同文档 TM 跳转真实路径修复：懒加载 jump-dialog 的 factory.create 补 `focusTargetLine` 与 `applySegmentWindow`；runtime 改走真实 ensureSelected 并断言实际切段/返回按钮，lazy deps 静态守卫补洞；离线守卫通过，待 dev 复测。
-- #239：E318 同文档 TM 跳转文本源修正：候选数组保序；`[hit.src, hit.srcPlain]` 先可见 src 再 symbol plain，`[hit.tgt, hit.tgtPlain]` 仅 tie-break；runtime E183 形状、hits-core 守卫通过，待 dev 复测。
-- #241：E319 “回到先前段”按钮实际被 `.segments::before` 阅读遮罩压住（z-index:0）；CSS 把 `.segments > .tm-return` 加进 z-index:1 白名单，workspace-contract 加 CSS 守卫；用户 dev 现场实测已加载/未加载目标跳转与 z-index 修复验证，待 dev 复测。
-- #243：E320 同文档 TM 未加载段换行空格差异：hits-core 增加 `ignoreWhitespace` 第二遍匹配（去全部空白），app 每个 source 候选先 exact 后 loose；E318/E319 已补齐 visible-src 与按钮可见；dev 现场验证未加载跳转成功并回到先前段，待安装版复测。
-- #112：退役旧入口文档并清理现行引用。
-- #113：新增 ADR-0009 行会话模块化共识。
-- #114：修复 i18n loader 测试的多行 node eval 兼容性。
-- #115：接受 ADR-0009 并更新 ADR-0006/0008 关系。
-- #116：同步当前代码、测试与真机账本。
-- #117：完成 Phase A 只读审计并登记 G1–G8 缺口。
-- #118：合入 autosave-manager 薄接口与 G1 草稿快照守卫。
-- #119：合入 confirm-coordinator 薄接口与 G8 只读 watchdog。
-- #120：合入 status-authority 薄接口与 G4 pending 投影闸门。
-- #121：合入 row-switch-orchestrator 薄接口与 G3 切行详情会话。
-- #122：合入 hits-manager 薄接口与 G2 命中行关联。
-- #124：合入 document-switch 的 G5 fallback rows 复用。
-- #126：合入 target-editor 的 G6 输入触发矩阵。
-- #128：合入术语修改的当前行局部失效。
-- #131/#132/#134/#136：合入 Tag 原生 occurrence、单一写回计划、TM/F9/项目换行与弱快照身份保护。
-- #199：E302 深段记忆暂态 total 修复（B 类）。
-- 2.3.6（latest）：Tag 徽章文本污染修复（E293，P0 相邻）；dev CDP 实测修复前未编辑行 reconcile 误收编置脏、修复后不再置脏。
-- 2.3.5（latest）：换行 Tag 写回被拒修复（E286）、草稿卡死（E280）、滚动/光标（E281）、TMTB 假空态（E282）、写回保护（E283）、IME 跳行尾（E284）、状态抖动（E285）、写回与编辑稳定（E287–E292，#157–#166）、dev 双实例（#153/#154）；真机冒烟 17/17 + 9/9。
-- 2.3.4（prerelease）：Tag 规则两层模型、写回不阻塞语义（E275–E278）、emoji 写回与 Ctrl+A 全选删除（E279）、更新弹窗进度不倒退（#110）。
-- 2.3.3（prerelease）：编辑会话、TM/TB 行关联与 Tag 原生身份修复；P0 真机矩阵仍待复测。
-- 2.3.2（prerelease）：右栏可读性、跨节点术语高亮、TM/TB loading 稳定性；P0 真机矩阵仍待复测。
-- 2.3.1：TDZ 修复、工作区自动打开提速。
-- #69：TM 同文件跳转先加载虚拟 block。
-- #70：R2 watchdog 不再重新确认旧内容（ADR-0006）。
-- #71：筛选结果草稿行加徽标，说明服务端数据源。
-- #72：术语添加 500 增加 endpoint/status/body 诊断。
-- #75：确认后自动跳转焦点稳定。
-- #77：段列表/TM 面板加载完成后不再重复重绘；hover 预加载只 patch 占位行。
+- #253：V3-lite 计划/评测/文档合入（E328）。
+- #254：保存后拒绝事务、watchdog 生命周期修复（E326/E327，ADR-0019）；待真机项仍见 `docs/BUGS.md`。
+- #255：V3-lite 实现及分页快照/逐页释放修复（E329–E331）；V3 索引额外瞬态约 50MB 级。
+- #256：E332 整体切换内存/性能（虚拟列表切换期保留、批量测量、preview Map/紧凑字段、编辑器布局批读批写）；主方向 READY 约 6s→0.4s、峰值 private 997→约600MB、最多挂载3618→14行；反向残余 ~0.3s。
 
-## 已知未完成
-
-- Phase A 只读审计已完成；G1–G8 已按各自模块 PR 合入并有离线守卫。E264–E274 的已覆盖 dev 真机结果见 `docs/SMOKE_RESULTS.md`；真实 R2、实际 AR 插入、术语删除、不同 output/NumID、direct:true、确认收敛与 Setup 复核仍未闭环。ADR-0009 其余目标行为仍待各自模块 PR，不得写成当前实现。
-- E303/ADR-0014：离线守卫与 dev 已通过；2026-12-16 本轮 dev A↔B/同文档重选/重启恢复通过（见 `SMOKE_RESULTS`），待安装版/构建按 `docs/SMOKE.md` E303 复测；E302 深段记忆 B 类修复已在 #199 独立合入。
-- #65/#66/#68：修复已合入并 dev 验证，待安装包正式复测。
-- #74：自动跳转 dev 真机通过，待安装包复测 E253。
-- #67：术语添加 HTTP 500 未能复现；诊断已合入，等待具体术语库/日志。
-- Release channel 已改为 `docs/release-evidence.json` 驱动；P0 未真机复测只能 prerelease（ADR-0007）。
-- 文档账本第一批归档已完成：BUGS/SMOKE_RESULTS/FEATURE_GUARD_INDEX/CHANGELOG/release notes 已迁移，后续按版本滚动。
-- `app.js` 只降不升；新业务逻辑必须进 owner module。
+历史 PR 流水请查 `docs/UNRELEASED.md`、`docs/SMOKE.md`、`docs/archive/`，不在本入口复述。
 
 ## 当前治理文件
 
@@ -110,11 +41,31 @@ python scripts/check_arch.py      PASS（治理文件 + 快速门禁）
 ARCHITECTURE.md
 CONTEXT_STATE.md
 AGENTS.md
+README.md
 docs/README.md
-docs/adr/0001-0016
+docs/adr/0001-0019
 docs/MODULE_GOVERNANCE.md
 docs/PR_COLLABORATION.md
+docs/P0_GUARD_INDEX.md
+docs/MUST_DO.md
+docs/UNRELEASED.md
+docs/BUGS.md
+docs/SMOKE.md
+docs/FEATURE_GUARD_INDEX.md
 scripts/check_arch.py
 .github/pull_request_template.md
 .github/CODEOWNERS
 ```
+
+## 文档目录（2026-12-21 整理后）
+
+- 根目录只保留入口、当前账本与路径契约文件；不要移动 `BUGS.md`、`UNRELEASED.md`、`SMOKE.md`、`P0_GUARD_INDEX.md`、`FEATURE_GUARD_INDEX.md`、`MODULE_GOVERNANCE.md`、`MODULE_OWNERSHIP.md`、`FONT_AUDIT.md`、`MOTION.md`、`module-owners.json`、`release-evidence.json`、`RELEASE_*` 等被脚本/测试引用文件。
+- 新专题文档放 `docs/design/`（设计规范、性能、评测）；发布/更新/签名/分发资料放 `docs/release/`；已完成计划与旧原型放 `docs/archive/`。
+- 历史 Inline assist v1/v2 计划与评测已移入 `docs/archive/inline-assist/`；旧 Ctrl+Enter 性能专项已并入 `docs/design/PERFORMANCE.md` 后归档；旧设计原型/预览移入 `docs/archive/design-iterations/`。
+- 新文档先遵守 `docs/README.md` 的目录分层和账本规则；已完成计划不再占入口，历史归档只移动不删除。
+
+## 当前未完成 / 后续
+
+- E332 反向切回深段仍有约 0.3s 最大间隔（>250ms 目标），GC 后常驻内存也没有明显低于初始；用户已接受当前改善并合入 PR #256，残余作为后续专项，不在本轮继续堆未验证补丁。
+- E329–E332 的真机结果目前仍是 dev/离线证据；安装版复测清单见 `docs/SMOKE.md` E329–E332，未完成项不得写成已修复。
+- P0 写回/确认、状态与发布证据的未闭环项以 `docs/BUGS.md`、`docs/SMOKE_RESULTS.md`、`docs/release-evidence.json` 为准；本文件只保留当前事实与入口，不复述历史流水。

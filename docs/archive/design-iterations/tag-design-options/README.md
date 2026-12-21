@@ -4,7 +4,7 @@
 >
 > 第一批是 A/B/C；第二批 D/E/F 更明确地脱离了玻璃、Figma、Apple 语汇，分别走朱印索引、制图标注、荧光批注。
 >
-> 预览只用于比较视觉，不代表应用已接入。规范见 [../UI_TAG_SPEC.md](../UI_TAG_SPEC.md)。
+> 预览只用于比较视觉，不代表应用已接入。规范见 [../UI_TAG_SPEC.md](../../../design/UI_TAG_SPEC.md)。
 
 ## A · Quiet Glass
 
