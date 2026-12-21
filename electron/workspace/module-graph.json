@@ -87,6 +87,8 @@
         "editor-actions.js",
         "inline-assist-core.js",
         "inline-assist-v2-core.js",
+        "inline-assist-v3-core.js",
+        "inline-assist-v3.js",
         "inline-assist.js",
         "onboarding-tour.js",
         "update-center.js",
@@ -262,10 +264,19 @@
     "inline-assist-core.js": [],
     "inline-assist.js": [
       "inline-assist-core.js",
-      "inline-assist-v2-core.js"
+      "inline-assist-v2-core.js",
+      "inline-assist-v3-core.js",
+      "inline-assist-v3.js"
     ],
     "inline-assist-v2-core.js": [
       "inline-assist-core.js"
+    ],
+    "inline-assist-v3-core.js": [
+      "inline-assist-core.js"
+    ],
+    "inline-assist-v3.js": [
+      "inline-assist-core.js",
+      "inline-assist-v3-core.js"
     ],
     "onboarding-tour.js": [],
     "update-center.js": [],

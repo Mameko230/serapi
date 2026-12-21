@@ -8,6 +8,8 @@
     const window = deps.window;
     const core = window.SerapiInlineAssistCore;
     const v2 = window.SerapiInlineAssistV2;
+    const v3Layer = window.SerapiInlineAssistV3 && deps.scanDocumentPage
+      ? window.SerapiInlineAssistV3.create(deps) : null;
     let active = null;
     let ghost = null;
     let compositionTimer = 0;
@@ -128,7 +130,12 @@
       root.appendChild(text);
       root.appendChild(meta);
       document.body.appendChild(root);
-      ghost = { root, text, meta };
+      let preview = null;
+      try {
+        const bar = typeof document.querySelector === "function" ? document.querySelector(".statusbar") : null;
+        preview = bar ? document.createElement("div") : null; if (preview) { preview.className = "inline-assist-preview"; preview.hidden = true; bar.appendChild(preview); }
+      } catch (_) {}
+      ghost = { root, text, meta, preview };
       return ghost;
     }
 
@@ -143,33 +150,42 @@
         ghost.root.hidden = true;
         if (ghost.root.style) ghost.root.style.visibility = "";
       }
+      if (ghost && ghost.preview) { ghost.preview.hidden = true; ghost.preview.textContent = ""; }
     }
 
     function showGhost(candidate, rect) {
       const g = ensureGhost();
       if (!g) return false;
-      g.text.textContent = String(candidate.displayText || candidate.suffix || "");
+      const fullText = String(candidate.displayText || candidate.suffix || "");
+      g.text.textContent = fullText;
       let meta = candidate.label || "建议";
       if (candidate.sourceLabel) meta += " · " + candidate.sourceLabel;
       if (candidate.reasonLabel) meta += " · " + candidate.reasonLabel;
-      meta += " · Tab 接受 · Esc 关闭";
+      meta += (candidate.overwrite ? " · Tab 替换句尾 · Esc 关闭" : " · Tab 接受 · Esc 关闭");
       if (candidate.droppedTags) meta += " · 将跳过 " + candidate.droppedTags + " 个 Tag";
       g.meta.textContent = meta;
+      g.root.className = "inline-assist-ghost";
       g.root.hidden = false;
       if (g.root.style) g.root.style.visibility = "hidden";
-      const width = Number(g.root.offsetWidth) || 0;
-      const height = Number(g.root.offsetHeight) || 0;
-      const viewW = Number(window.innerWidth) || 0;
-      const viewH = Number(window.innerHeight) || 0;
-      let left = Number(rect.right) + 6;
-      if (viewW && left + width > viewW - 8) left = Number(rect.left) - width - 6;
-      left = viewW ? Math.min(Math.max(8, left), Math.max(8, viewW - width - 8)) : Math.max(8, left);
-      let top = Number(rect.top) - 2;
-      if (viewH && top + height > viewH - 8) top = Number(rect.bottom) - height;
-      top = viewH ? Math.min(Math.max(8, top), Math.max(8, viewH - height - 8)) : Math.max(8, top);
+      let width = Number(g.root.offsetWidth) || 0;
+      let height = Number(g.root.offsetHeight) || 0;
+      const layout = window.SerapiInlineAssistV3Core;
+      let pos = layout.placeGhost(rect, width, height, Number(window.innerWidth) || 0, Number(window.innerHeight) || 0);
+      if (candidate.overwrite || layout.overlapsEditorText(document, pos.left, pos.top, width, height)) {
+        if (g.preview) { g.preview.textContent = (candidate.overwrite ? "将替换句尾：" : "") + fullText; g.preview.hidden = false; }
+        g.root.className = "inline-assist-ghost compact";
+        g.text.textContent = "Tab 续写 · " + Array.from(fullText).length + " 字";
+        width = Number(g.root.offsetWidth) || 0; height = Number(g.root.offsetHeight) || 0;
+        pos = layout.placeGhost(rect, width, height, Number(window.innerWidth) || 0, Number(window.innerHeight) || 0);
+        if (layout.overlapsEditorText(document, pos.left, pos.top, width, height)) {
+          g.root.hidden = true; return true;
+        }
+      } else if (g.preview) {
+        g.preview.hidden = true; g.preview.textContent = "";
+      }
       if (g.root.style) {
-        g.root.style.left = Math.round(left) + "px";
-        g.root.style.top = Math.round(top) + "px";
+        g.root.style.left = Math.round(pos.left) + "px";
+        g.root.style.top = Math.round(pos.top) + "px";
         g.root.style.visibility = "visible";
       }
       return true;
@@ -209,8 +225,29 @@
     // Build an ephemeral, in-memory index from the rows already loaded in the
     // current document. It is never persisted and is rebuilt only for a new
     // entry into the target editor, not on every keystroke.
-    function sentenceCandidateFor(seg, targetBefore, allowFull) {
+    function sentenceCandidateFor(seg, targetBefore, allowFull, tailInfo) {
       if (!core || !v2 || !deps.getSegments || !deps.getRuns) return null;
+      if (v3Layer) {
+        v3Layer.prepare();
+        const v3candidate = v3Layer.candidateFor(seg, targetBefore, allowFull);
+        if (v3candidate) {
+          if (v3candidate.kind && v3candidate.kind.endsWith("continuation")
+              && (v3candidate.hasTags || v3candidate.hasNewlines)) return null;
+          if (v3candidate.kind === "sentence-v3-continuation") {
+            const tail = tailInfo || { text: "", pure: true, range: null };
+            if (tail.text) {
+              const canReplace = v3candidate.targetCount === 1 && !v3candidate.hasTags
+                && !v3candidate.hasNewlines && tail.pure && tail.range;
+              if (!canReplace || tail.text === v3candidate.suffix) return null;
+              v3candidate.overwrite = true;
+              v3candidate.overwriteRange = tail.range;
+              v3candidate.reasonLabel = (v3candidate.reasonLabel || "") + " · 替换句尾";
+            }
+          }
+          return v3candidate;
+        }
+        if (v3Layer.getSnapshot()) return null;
+      }
       const currentNo = Number(seg && seg.no);
       if (!Number.isFinite(currentNo)) return null;
       const currentSourceUnits = sentenceUnitsFor(seg, "src");
@@ -318,7 +355,8 @@
       if (!context) return null;
       if (!document || !document.activeElement || !within(document.activeElement, context.editor)) return null;
       const targetBefore = v2 ? v2.textBeforeCaret(context.range, context.line) : "";
-      const candidate = sentenceCandidateFor(seg, targetBefore, true);
+      const tailInfo = v3Layer ? window.SerapiInlineAssistV3Core.sentenceTail(context.range, context.line, document) : null;
+      const candidate = sentenceCandidateFor(seg, targetBefore, true, tailInfo);
       if (!candidate) return null;
       const rect = caretRect(context.range, context.line);
       if (!rect) return null;
@@ -331,6 +369,7 @@
         line: context.line,
         startContainer: context.range.startContainer,
         startOffset: context.range.startOffset,
+        overwriteRange: candidate.overwriteRange || null,
       };
       return candidate;
     }
@@ -339,6 +378,7 @@
       sentenceIndexCache = null;
       hide();
       const seg = deps.getCurrentSegment ? deps.getCurrentSegment() : null;
+      if (v3Layer && seg) v3Layer.refreshRow(seg);
       const key = segmentEntryKey(seg);
       if (key !== sentenceEntryKey) {
         sentenceEntryKey = key;
@@ -368,7 +408,8 @@
       let candidate = candidateFor(hits, seg.src, fragment);
       if (!candidate && v2) {
         const targetBefore = v2.textBeforeCaret(context.range, context.line);
-        candidate = sentenceCandidateFor(seg, targetBefore, false);
+        const tailInfo = v3Layer ? window.SerapiInlineAssistV3Core.sentenceTail(context.range, context.line, document) : null;
+        candidate = sentenceCandidateFor(seg, targetBefore, false, tailInfo);
       }
       if (!candidate) return null;
       const rect = caretRect(context.range, context.line);
@@ -382,6 +423,7 @@
         line: context.line,
         startContainer: context.range.startContainer,
         startOffset: context.range.startOffset,
+        overwriteRange: candidate.overwriteRange || null,
       };
       return candidate;
     }
@@ -406,13 +448,18 @@
       if (closest(range.startContainer, ".b-target-editor") !== active.editor) return false;
       const epoch = deps.getHitsEpoch ? deps.getHitsEpoch() : 0;
       if (epoch !== active.epoch) return false;
-      if (["sentence-reuse", "sentence-continuation", "tm-reuse"].includes(active.candidate.kind)) {
+      if (["sentence-reuse", "sentence-continuation", "tm-reuse", "tm-continuation",
+        "sentence-v3-reuse", "sentence-v3-continuation"].includes(active.candidate.kind)) {
         const targetBefore = v2 ? v2.textBeforeCaret(range, active.line) : "";
-        const fresh = sentenceCandidateFor(seg, targetBefore, true);
+        const tailInfo = v3Layer ? window.SerapiInlineAssistV3Core.sentenceTail(range, active.line, document) : null;
+        const fresh = sentenceCandidateFor(seg, targetBefore, true, tailInfo);
         return !!fresh && fresh.kind === active.candidate.kind
           && fresh.targetText === active.candidate.targetText
           && fresh.suffix === active.candidate.suffix
           && fresh.rowNo === active.candidate.rowNo
+          && fresh.rowKey === active.candidate.rowKey
+          && fresh.entryKey === active.candidate.entryKey
+          && !!fresh.overwrite === !!active.candidate.overwrite
           && fresh.sourceIndex === active.candidate.sourceIndex
           && fresh.targetIndex === active.candidate.targetIndex
           && fresh.hitIndex === active.candidate.hitIndex
@@ -428,7 +475,7 @@
         && fresh.suffix === active.candidate.suffix;
     }
 
-    function handleKeydown(event) {
+    async function handleKeydown(event) {
       if (!event) return;
       cancelSentenceSchedule();
       if (!active) return;
@@ -443,7 +490,29 @@
           return;
         }
         const candidate = active.candidate;
-        if (candidate.kind === "sentence-reuse" || candidate.kind === "tm-reuse") {
+        const overwriteRange = active.overwriteRange || candidate.overwriteRange || null;
+        const expectedSegment = active.segment;
+        const expectedContainer = active.startContainer;
+        const expectedOffset = active.startOffset;
+        if (candidate.requiresVerify && v3Layer) {
+          if (event.preventDefault) event.preventDefault();
+          hide();
+          const verified = await v3Layer.verifyCandidate(candidate);
+          if (!verified || !verified.ok) {
+            if (deps.toast && verified && (verified.changed || verified.stale)) {
+              deps.toast("句级候选来源已变化，已取消建议");
+            }
+            return;
+          }
+          const nowSeg = deps.getCurrentSegment ? deps.getCurrentSegment() : null;
+          const nowSelection = getSelection();
+          if (nowSeg !== expectedSegment || !nowSelection || !nowSelection.rangeCount
+              || !nowSelection.isCollapsed) return;
+          const nowRange = nowSelection.getRangeAt(0);
+          if (nowRange.startContainer !== expectedContainer || nowRange.startOffset !== expectedOffset) return;
+        }
+        if (candidate.kind === "sentence-reuse" || candidate.kind === "tm-reuse"
+            || candidate.kind === "sentence-v3-reuse") {
           if (event.preventDefault) event.preventDefault();
           hide();
           if (deps.rememberTargetSelection) deps.rememberTargetSelection();
@@ -472,6 +541,17 @@
           selection.addRange(replacement);
           if (deps.rememberTargetSelection) deps.rememberTargetSelection();
           if (deps.insertTextAtTarget) deps.insertTextAtTarget(candidate.targetText);
+          return;
+        }
+        if (candidate.overwrite && overwriteRange) {
+          if (event.preventDefault) event.preventDefault();
+          hide();
+          const selection = getSelection();
+          if (!selection) return;
+          selection.removeAllRanges();
+          selection.addRange(overwriteRange);
+          if (deps.rememberTargetSelection) deps.rememberTargetSelection();
+          if (deps.insertTextAtTarget) deps.insertTextAtTarget(candidate.suffix);
           return;
         }
         const suffix = candidate.suffix;

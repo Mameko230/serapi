@@ -1164,3 +1164,40 @@ dev smoke（隔离 fixture Electron 9225，纯合成 2 段）：当前段 target
 1. 对一行 Ctrl+Enter 确认后立即 Shift+Enter 拒绝（包括慢网与确认 pending 时），等待 3–10 秒与后续状态轮询；确认不出现“确认状态未收敛” toast/状态提示，最终按真实回执显示 rejected。
 2. 再做确认后立即 Ctrl+S、确认后再编辑、确认后再次确认；旧 watchdog 不得误报，未获服务端确认的新确认仍按现有规则收敛或告警。
 3. 对照：确认后不再有用户动作但服务端一直 edited/内容不一致时，仍应看到未收敛/内容变化提示，不把告警整个关掉。记录构建号、操作顺序、状态与结果；未安装版验证前不写“已修复”。
+
+## E328 inline assist V3-lite：会话全文快照、对齐组、字面相似与替换式续写（2026-12-21，离线守卫 + 合成评测通过，待真机）
+
+范围（ADR-0018）：当前文档会话内全文快照（复用只读 `scanRows`+归一化，仅内存，按文档代次丢弃旧快照）；句元以句末标点切分、换行/缩进为软空白；同一行内保序对齐组 `1:1/1:N/N:1/N:M`，`1:1` 直接对齐可信、其余为“对齐推断”，置信不足不出；合句组必须整组源句在当前段连续出现；候选排序 `1:1 精确 > TM 精确 > 推断精确 > 模糊 1:1 > 模糊推断`，同档前段优先、近前段/近后段优先；后段只前缀续写且标“后续段 #N · 状态”；模糊只做字面相似且只在已有非空目标前缀匹配时出现，数字/变量字面相等，最短句长/阈值由合成评测校准；Tab 前只读重取来源行校验，变化/缺失/超时失败关闭；纯文本单句目标组才启用替换到当前目标句末（含标点）的“Tab 替换句尾”，带 Tag/换行/多句目标组不自动删；ghost 在会遮住编辑区正文或替换旧尾时降级为紧凑徽标，完整候选放底部状态栏预览；不新增远端同步、定时重扫、实时写回、持久化/模型/网络目的地。
+
+守卫：`tests/test_inline_assist_v3_core.js`（软换行句元/token、1:1/1:N/N:1/混合组、合句组绑定、精确/前缀、模糊仅输入前缀/数字变量/最短长度、后段标签/仅前缀/排序、TM 优先于推断、Tag 归属）；`tests/test_inline_assist_v3.js`（首次进入才后台扫一次全文、未加载全文旧段候选、Tab 前按 rowId 校验/失配不插入、纯文本替换范围与一次普通编辑、尾部已一致不出、后段空目标不弹、同代打字不重扫、代次切换重建）；`tests/test_inline_assist_v3_eval.js` + `scripts/eval_inline_assist_v3.mjs` 13 条合成（7 正/6 绝不能提示，0 误报）；既有 `tests/test_inline_assist_core.js`、`tests/test_inline_assist.js`、`tests/test_inline_assist_v2_eval.js` 不回退。
+
+真机/安装版复测（仅合成/脱敏数据；不记录真实正文、URL、GUID）：
+
+1. 当前文档放一条未加载远段（已保存译文），当前段源句与它逐字相同：进入当前段译文，后台扫描完成后应出现同文档候选（未输入不脏）；Tab 后经校验再走普通插入/草稿/QA，不自动保存/确认/写回。源句因空格/换行/全半角/标点归一后相同也命中；旧段源/目标句数不等但能推断成组时 ghost 明示“对齐推断”。
+2. 合句/拆句：旧段多句合译为一句/一句拆成多句，验证整组源句才出整组译文；当前段只出现组内一句不得弹整组。带 Tag 的句对只走既有 occurrence 映射，映射不过的 Tag 不插入；模糊候选必须零 Tag 跳过。
+3. 模糊：空目标不弹；输入旧译文前缀后才出现，ghost 显示“相似”和来源；改一个数字/变量或短句不应误提示；修改来源旧段后（不刷新本页）再 Tab 应取消并提示候选已变化，不能插入旧译文。
+4. 后段：空译文不主动给后段；输入前缀匹配时显示“后续段 #N · 服务端状态”，同档前段候选优先。
+5. 长句修改：在句中已有旧尾处输入前缀，ghost 应降级为紧凑徽标（不盖住正文/旧尾），完整候选在底部状态栏预览；Tab 显示“替换句尾”语义，只把光标到当前目标句末（含标点）的纯文本旧尾替换为缺失后缀，后续句不动；Ctrl+Z 一次恢复旧尾。含 Tag/换行或目标组为多句时不得自动删；旧尾已等于后缀不出建议。
+6. 等待校验期间继续输入/移动光标/切段/切文档：不得在错误位置插入；文档切换后旧快照候选不出现，不持续定时扫全文；IME 组合/非折叠选区/锁定仍失败关闭。记录安装版构建号、段号、候选类型/来源、是否校验取消、替换句数、结果与耗时；未安装版验证前只写“已实现，待真机验证”。
+
+## E329 V3-lite 全文快照切文档内存峰值/卡顿（2026-12-21，dev 复测改善，待安装版）
+
+根因有两层：① 初版 `loadFullDocument` 复用过滤用 `loadFullTextCorpus()`（`workspace.normalize` 整文归一化并常驻），又保留整份 `rows` 副本并一次性同步 `buildIndex`；切文档时旧快照保留到新扫完，峰值叠加。② 改直接 raw scan 后仍让一次 `scanRows` 把整份3618行 IPC进 renderer、由接线层一次遍历适配，峰值/长任务依然明显，未达到“不拖慢其他程序”的底线。
+
+最终修复：`scanRows(count,start)` 增加可选分页（`rows_api.scanPage`，每次最多256行；不写可见窗口/cache，不触发 filter 归一化缓存）。renderer 的 `scanDocumentPage` 每页经 `runsFor` 适配后按96行块建索引，逐块清空旧页引用并主动 yield；页间再让出事件循环。`prepare` 在代次变化时立即丢旧 snapshot、取消旧页循环；只留紧凑 `entries/byRow`（不保 raw rows/重复 source 字段），`refreshRow` 用 byRow 单行替换。`getSnapshot().rows` 不再存在。不新增网络、持久化或正文日志。
+
+守卫：`tests/test_inline_assist_v3_memory.js`（有界256行页、逐页释放、停页、代次立即释放旧索引、refreshRow 单行、app 两处 `runsFor` 接线、无 `loadFullTextCorpus`）、`tests/test_rows_scan.js`（分页只取一页/短末页/越界500拒绝）、`tests/test_inline_assist_v3.js`、core、`eval_inline_assist_v3.mjs`。
+
+dev 对比实测（同机、同一口径，仅元数据；真实 MTPE 3618段 ↔ 合成2500段）：V2+bugfix baseline 切换：Electron总WS峰值约1386MB/private842MB，主线程50ms timer最大间隔约524ms，静置强制GC后WS981MB/private494MB。paged V3 切换+聚焦触发索引：峰值1293MB/private765MB（前一轮含更强GC噪声最高约1398，与V2基线同量级），主线程切换阶段最大397ms、索引构建阶段172ms；强制GC静置后WS970–1035MB/private492–539MB；V3索引阶段瞬态约+50MB，静置后额外常驻≈个位数~十余MB（JS heap约22–28MB）。结论：paged V3 不再造成 V3独有的大量峰值/秒级阻塞；绝对约1GB WS是 Electron+文档基线的既有成本（V2也~981MB WS/494MB私有；WS求和会重复计入共享页，不等于实际私有物理内存），需整体性能项目另治。安装版仍需复测深段大文档的鼠标响应/内存回落/切回后文本状态不变。
+
+## E330 V3-lite 真实 scanRows/windowRows runs 适配（2026-12-21，dev 真机通过，待安装版）
+
+根因：真实 bridge `scanRows` / `windowRows` 的 `srcRuns`/`tgtRuns` 是单行扁平的 token 数组；工作区 `getRuns` 是按行二维 runs。旧 V3 直接把原始行喂给 `buildIndex` 导致0条索引（不出候选）；Tab 校验重取的 `windowRows` 回包也没适配，合法候选被 `verifyCandidate` 误判来源变化并取消。合成测试都用了二维行结构，未覆盖 bridge 实际形状。
+
+修复：`scanDocumentPage` 与 `verifyRow` 接线处均用 `runsFor(row, "src"/"tgt")` 做轻量适配（处理换行/换行 Tag）后才进 core；`inline-assist` 的 V3 启用 gate 改为 `deps.scanDocumentPage`。core 的匹配/排序/映射语义不变。守卫：`tests/test_inline_assist_v3_memory.js` 检查两处 `runsFor` 接线与无 raw 数组保留；`tests/test_inline_assist_v3.js`、core、eval 全部通过。
+
+dev 真机记录（真实 MTPE 文档，无空译段，使用已有局部前缀的 reviewer2 段）：V3 候选类型 `sentence-v3-continuation`，label `句级续写`，来源 `同文档 #1`，reason `完全一致`，缺失后缀2字；ghost 因会遮正文降级为 `inline-assist-ghost compact`（root hidden）且状态栏 `.inline-assist-preview` 可见（textLen=2）。Tab：经 `windowRows` rowId/源句/目标校验通过后仅补缺失2字，目标7→9、dirty/userEdited=true、未保存；随后 undo 后文本与 `tgtRuns` 与测试前备份完全一致（长度7），清掉本地草稿并把 dirty/userEdited 复位后服务端回读与备份一致、状态仍 reviewer2；未发生写回。验证用的候选/正文均未进入回复、日志或提交。安装版仍需复测完整 E328 的合拆句/推断/模糊/后段/替换句尾条目；未安装版前只写 dev 通过。
+
+## E331 paged V3 末页越界 HTTP 500（2026-12-21，dev 发现并修复，待安装版）
+
+根因：`scanPage` 初版只用 `start+256` 发 id、未按 total 夹紧。3618行文档在 start=3584 的最后一页请求3584..3839，memoQ 返回 HTTP 500；layer 判 invalid→`failedGeneration`，前14页虽成功但V3索引0条，回到v2。修复：`scanPage` 读取 `deps.rowTotal()`/`state.total`，`end = Math.min(total, start+size)`，`done = total ? end>=total : short-page`；`start>=total` 直接返回空 done；`scanRows` 不传 start 的旧整文调用保持原样供过滤复用。守卫 `tests/test_rows_scan.js`（fake 对越界id返回HTTP500，覆盖分页单页/短末页/总页恰好到total/超过末尾/不改可见窗口）；`tests/test_inline_assist_v3_memory.js` 覆盖逐页256调用的读取释放路径。

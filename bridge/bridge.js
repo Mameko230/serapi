@@ -315,7 +315,7 @@ export function startBridge() {
     window.__md.api.refreshRowCacheByRow = function () { return newRowOps().api_refreshRowCacheByRow.apply(null, arguments); };
     window.__md.api.jumpToRow = function () { return newRowOps().api_jumpToRow.apply(null, arguments); };
     window.__md.api.jumpToRows = function () { return newRowsApiJumpAndWait.apply(null, arguments); };
-    window.__md.api.scanRows = function (count) { return newRowsRuntime().newRowsApiScan(count); }; window.__md.api.windowRows = function (startNo, count) { return newRowsRuntime().newRowsApiWindow(startNo, count); };
+    window.__md.api.scanRows = function (count, start) { return newRowsRuntime().newRowsApiScan(count, start); }; window.__md.api.windowRows = function (startNo, count) { return newRowsRuntime().newRowsApiWindow(startNo, count); };
     window.__md.api.openFindReplace = function () { return newRowOps().api_openFindReplace.apply(null, arguments); };
     var __segmentApi = null;
     function newSegmentApi() {

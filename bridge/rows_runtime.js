@@ -99,8 +99,10 @@ export function create(deps) {
     function newRowsApiMeta() {
       return bridgeModuleApi('rows_api.js', '__mdRowsApi').meta(newRowsDeps());
     }
-    function newRowsApiScan(count) {
-      return bridgeModuleApi('rows_api.js', '__mdRowsApi').scan(newRowsDeps(), count);
+    function newRowsApiScan(count, start) {
+      var api = bridgeModuleApi('rows_api.js', '__mdRowsApi');
+      if (start !== undefined && start !== null) return api.scanPage(newRowsDeps(), count, start);
+      return api.scan(newRowsDeps(), count);
     }
     function newRowsApiWindow(startNo, count) {
       return bridgeModuleApi('rows_api.js', '__mdRowsApi').windowRows(newRowsDeps(), startNo, count);
