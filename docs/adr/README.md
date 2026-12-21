@@ -35,5 +35,7 @@ superseded   被更新的 ADR 取代
 | 0015 | 切段仅保留本地草稿，不自动写回 memoQ（E298） | accepted |
 | 0016 | Inline assist 层与临时建议状态 | accepted |
 | 0017 | Inline assist v2 的上下文句级续写与 TM 精确候选 | accepted |
+| 0018 | Inline assist V3-lite：同文档句级对齐、字面相似与替换式续写 | accepted |
+| 0019 | 保存后拒绝的事务边界与确认 watchdog 生命周期 | accepted |
 
 > 这 4 个是追溯记录（retro-ADR），用于固定已经落地但此前只存在于 commit/roadmap 的决定。
