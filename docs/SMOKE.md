@@ -1201,3 +1201,13 @@ dev 真机记录（真实 MTPE 文档，无空译段，使用已有局部前缀�
 ## E331 paged V3 末页越界 HTTP 500（2026-12-21，dev 发现并修复，待安装版）
 
 根因：`scanPage` 初版只用 `start+256` 发 id、未按 total 夹紧。3618行文档在 start=3584 的最后一页请求3584..3839，memoQ 返回 HTTP 500；layer 判 invalid→`failedGeneration`，前14页虽成功但V3索引0条，回到v2。修复：`scanPage` 读取 `deps.rowTotal()`/`state.total`，`end = Math.min(total, start+size)`，`done = total ? end>=total : short-page`；`start>=total` 直接返回空 done；`scanRows` 不传 start 的旧整文调用保持原样供过滤复用。守卫 `tests/test_rows_scan.js`（fake 对越界id返回HTTP500，覆盖分页单页/短末页/总页恰好到total/超过末尾/不改可见窗口）；`tests/test_inline_assist_v3_memory.js` 覆盖逐页256调用的读取释放路径。
+
+## E332 整体文档切换内存/性能（2026-12-21，dev 单实例对比改善；反向切换残余 ~0.3s，待安装版）
+
+范围（用户 Q1–Q4 已确认）：先解决切换主线程卡顿与瞬态峰值，再追 GC 后常驻内存；保留现有虚拟列表，不换第三方库、不加常驻 worker、不手动 GC、不改 Electron 底层参数、不触碰写回/状态权限。
+
+修复：① `engine-sync` 在 `docChanged` 时保持旧虚拟窗口直到替换 snapshot 安装后才重设虚拟状态和建立新骨架，过渡期间任何重绘都只画可视窗口，不再整表3618/2500行 HTML；② `segment-list` 的 rAF 高度测量合并（同帧多 render 只有一帧），`measureSegmentWindow` 批量读→批量写，最多一次修正，修正渲染不排下一轮 measure，缓存命中零重写；③ `applyPreviewContext` 一次建 rowNo→seg Map（去掉逐行 `segments.find` O(N×M)），`previewRows[no]` 仅存 maxLen/previewTextLines；④ `editor-render.syncTargetEditorLayout` natural heights 全批读后再统一写 row/line/number/editor height，去掉每行 rect读→写强制布局。
+
+dev 单实例前后对比（同机、同口径；先清掉之前残留的另一个 Electron 实例。仅元数据，不记录正文/名称/GUID）：修复前 GC 后约 WS951MB/private446MB；3618→2500 切换未GC峰值 WS1529/private997，8秒后1439/962；采样曾 virtualRowsEnabled=false、最多挂载 `.seg` 3618、DOM峰值34898。CPU profile 首次切换 READY约6.0s、50ms timer最大间隔约1037ms，`renderSegmentList` self约606ms、`applyPreviewContext`+find约250–300ms、getBoundingClientRect多次合计>700ms。修复后主方向：READY约0.39s、timer最大间隔159ms（无profiler run 115ms）；全程 virtual=true，最多 `.seg` 14、DOM峰值2811；renderSegmentList约6ms、applyPreviewContext约3ms；无probe内存运行 GC前950/436 → 峰值1212/650（加布局批处理后的clean run：961/465→1145/598→final GC1043/552，final GC含新文档缓存/V3索引，绝对值未明显低于初始）。反向切回3618段：READY约0.44s，timer最大间隔约322–340ms（修复前约488ms），尚未稳定≤250ms目标，列为残余优化项；核心整表重建与DOM/private峰值已消除。
+
+安装版复测清单：真实长文档（≥3000段，含多行/Tag、深段记得位置）与另一文档来回切3次，观察任务管理器总内存峰值、鼠标/滚动/键盘是否持续响应、无白屏闪烁/选中段错位/跳回旧位置；切回后当前段、译文、dirty/草稿、状态、过滤、QA、TM/TB、预览信息、行高与“回到当前段”保持；编辑后未保存/已保存两态验证。未安装版前只写 dev 结果。
