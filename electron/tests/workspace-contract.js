@@ -325,7 +325,7 @@ assert.ok(app.includes('moveTargetCaret'), 'arrow keys only navigate editor line
 assert.ok(app.includes('data-setting') || fs.readFileSync(path.join(root, 'workspace', 'index.html'), 'utf8').includes('data-setting'), 'more menu items point at settings rows');
 assert.ok(allow.methods.includes('activateRow'), 'hits activate the memoQ row first');
 assert.ok(allow.methods.includes('refreshRowCacheByRow'), 'status refresh can bypass row cache');
-assert.ok(writeBackMod.includes('已提交第') && app.includes('auto-advance')
+assert.ok(writeBackMod.includes('已提交第') && writeBackMod.includes('selectSegment(next.no, "auto-advance")')
   && !app.includes('}, 1100);'),
   'Ctrl+Enter confirm advances immediately without the old 1100ms delay');
 assert.ok(hitsView.includes('hit-filter-count'), 'TM/TB/AR filter counts rendered');
@@ -374,7 +374,7 @@ assert.ok(filterNative.includes('"filterState"') && app.includes('filterNativeSt
   'native filter results are polled through filterState and kept for local status patches');
 assert.ok(app.includes('function noteFilterStatusChange(no, status, authoritative)')
   && filterRun.includes('authoritative === true')
-  && app.includes('noteFilterStatusChange(seg.no, "rejected", true)')
+  && writeBackMod.includes('noteFilterStatusChange(live.no, "rejected", true)')
   && engineEvents.includes('noteFilterStatusChange(seg.no, mapped, true)'),
   'only authoritative local confirm/reject may prune the complete native filter hit set');
 assert.ok(app.includes('clearNativeStatusFilter') && app.includes('filterNativeStatusActive'),
@@ -781,7 +781,7 @@ assert.ok(html.includes('assetsExport') && html.includes('assetsImportFile'), 'a
 assert.ok(app.includes('targetInlineHtml'), 'segment list renders target tags inline');
 assert.ok(app.includes('rememberTargetSelection'), 'hit insertion reuses the target caret');
 assert.ok(qaIntelligence.includes('tagLabel'), 'QA carries human-readable tag labels');
-assert.ok(app.includes('activateRow'), 'workspace activates rows before tmHits');
+assert.ok(writeBackMod.includes('activateRow'), 'workspace activates rows after reject before tmHits refresh');
 assert.ok(app.includes('function openTermEdit('), 'existing term edit wiring');
 assert.ok(app.includes('function applyWindowBackground('), 'custom window background wired');
 assert.ok(app.includes('function rememberAssetQuery('), 'asset query history wired');
@@ -1029,8 +1029,7 @@ assert.ok(qaIntelligence.includes('const source = TagCore.canonicalizeForQa(sour
 assert.ok(targetSel.includes('markSelectionTags') && targetSel.includes('selection-covered')
   && css.includes('.tag-pill.selection-covered'),
   'cross-line selections visibly mark covered Tag pills');
-assert.ok(app.includes('nextAfterReject') && app.includes('selectSegment(nextAfterReject.no, "auto-advance")'),
-  'successful reject advances to the next visible segment');
+assert.ok(writeBackMod.includes('nextAfterReject') && writeBackMod.includes('selectSegment(nextAfterReject.no, "auto-advance")'), 'successful reject advances to the next visible segment');
 const overlayBlockStart = css.indexOf('.overlay {');
 const overlayBlockEnd = css.indexOf('.overlay[hidden]');
 const overlayBlock = overlayBlockStart >= 0 && overlayBlockEnd > overlayBlockStart

@@ -87,6 +87,9 @@ if (event.type === "row-action-result") {
     }
     if (event.type === "row-action-result") {
       const d = event.data || {};
+      // The reject transaction owns its real ack: it must not be treated as an
+      // optimistic immediate status flip before the save did succeed.
+      if (typeof deps.handleRowActionResult === "function" && deps.handleRowActionResult(d)) return;
       const rowNo = Number(d.rowNo);
       const seg = deps.getSegments().find((s2) => Number(s2.no) === rowNo);
       if (!seg) return;

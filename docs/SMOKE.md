@@ -1135,3 +1135,32 @@ dev smoke（隔离 fixture Electron 9225，纯合成 2 段）：当前段 target
 - 构建产物：`Serapi.exe` SHA-256 `A16E1EE1553951C170ADD0B18B787322FBD561977D2A85BC86A59D0BEEB25948`；`Serapi-Setup-2.4.1.exe` SHA-256 `F5D73C00C5A2E8F55BF9E0B5AEF6BF5F994FACD83A4A1E4DB41D269C7BC8FE89`；app.asar 2,710,321 bytes。未跑 Setup 安装向导，发布前如需 Setup 实装请另在可覆盖安装环境复核。
 
 **用户安装版复测（2026-12-18，通过）**：用户确认安装版 v2.5.0 的 inline assist 新功能复测通过；v1 E310–E312 与 v2 第一片 E325 进入可发布证据。此前 win-unpacked 抽测仍保留为开发记录；其他写回/确认等功能沿用之前版本真机测试证据。
+
+## E326 保存后拒绝事务：保存失败零拒绝、显式 rowId、真实回执（2026-12-21，离线守卫通过，待真机）
+
+背景（ADR-0019）：用户在 2.5.0 报告已确认/R1/R2 或 edited 段编辑后 Shift+Enter，服务端状态 rejected 但正文未同步；后一轮 Ctrl+S/确认段拒绝/edited 段拒绝均正常，未复现具体根因。代码上仍存在：save 失败无返回值、拒绝不看结果、只按段号重解析 rowId、只等 bridge 受理不等真实 `row-action-result`。
+
+修复：`write-back.saveCurrentSegment` 返回显式 `{ok,wrote,stage,reason,rowId,status}`；`rejectCurrentSegment` 固定行身份，dirty/异文先写且保存成功才发拒绝，保存失败/策略阻止零拒绝；拒绝走 intent=reject 的 WritePolicy；桥接 `rejectSegment(rowNo,rowIdOverride,requestId)` 使用写回同一 rowId 并回传 token；workspace 等匹配 reject 的真实回执（mappedStatus=rejected）才置 rejected/清 dirty/自动前进；提交中防重复快捷键、其他行可操作，迟到/旧 token 不结算新事务；拒绝失败保留已保存正文、不冒充拒绝；较新本地编辑保留。`app.js` 的拒绝业务逻辑移入 write-back owner，仅留一行 wiring（app.js 行数下降）。
+
+守卫：`tests/test_reject_transaction.js`（写失败/保存策略/拒绝策略零 reject、写回+拒绝同 rowId+token、真实回执前不置 rejected、失败不自动前进、较新编辑保留、save 显式结果、watchdog 被作废）；`tests/test_new_editor_actions.js`（显式覆盖 rowId 不按 rowNo 重解析、requestId 回传）；`tests/test_write_flow_guards.js`、`tests/test_editor_actions.js`、`tests/test_engine_events.js`、`electron/tests/workspace-contract.js`。
+
+真机/安装版冒烟（仅合成/脱敏数据）：
+
+1. 分别对 confirmed、R1、R2、edited 行做小修改后 Shift+Enter；慢网下观察该行先显示“保存并拒绝中…”，其他行仍可操作；最终服务端正文为新内容且状态 rejected；若在结果到达前手动去别的行，原行结算不拉回、不误拒绝别行。
+2. 构造保存失败（只读/锁定/跟踪修改/策略阻止/断网）后 Shift+Enter：确认不发拒绝、状态不变、内容与草稿保留、原因可见；构造保存成功但拒绝失败：确认不显示 rejected、正文已保存、不自动前进、可重试。
+3. 用测试钩子或延迟回执确认：只收到 bridge 受理时仍显示提交中、不提前清 dirty/不置 rejected；旧 rowId/旧 token 的迟到回执不改当前行；较新本地输入不被结算清掉。
+4. 记录构建号、段状态、服务端回读文本/状态、耗时与是否复现；未安装版验证前只写“离线实现，待真机验证”，不写“已修复”。
+
+## E327 确认 watchdog 被后续动作作废（2026-12-21，离线守卫通过，待真机）
+
+背景（ADR-0019）：Ctrl+Enter 确认后立刻 Shift+Enter 拒绝，watchdog 3 秒后仍按“必须 confirmed”检查，合法 rejected 被报“确认状态未收敛”。用户最新复测未再报，但旧确认事务未被保存/拒绝作废仍是代码缺陷。
+
+修复：显式 save 与 reject 入口先 `clearConfirmWatchdog(同 key)` 作废旧确认事务；后续编辑仍走既有 clear；迟到/已清事务的轮询回执不判失败；只有无后续用户动作仍未 confirmed/内容不一致才告警。确认后拒绝不再报未收敛；“保存/拒绝失败”与“确认未收敛”文案分开。
+
+守卫：`tests/test_reject_transaction.js`（拒绝/保存路径作废 watchdog 调用、拒绝失败不告警路径）；既有 `tests/test_confirm_coordinator.js`（clear 后迟到回执不误报、仅读不写）、`tests/test_write_flow_guards.js`、`tests/test_engine_events.js`。
+
+真机/安装版冒烟（仅合成/脱敏数据）：
+
+1. 对一行 Ctrl+Enter 确认后立即 Shift+Enter 拒绝（包括慢网与确认 pending 时），等待 3–10 秒与后续状态轮询；确认不出现“确认状态未收敛” toast/状态提示，最终按真实回执显示 rejected。
+2. 再做确认后立即 Ctrl+S、确认后再编辑、确认后再次确认；旧 watchdog 不得误报，未获服务端确认的新确认仍按现有规则收敛或告警。
+3. 对照：确认后不再有用户动作但服务端一直 edited/内容不一致时，仍应看到未收敛/内容变化提示，不把告警整个关掉。记录构建号、操作顺序、状态与结果；未安装版验证前不写“已修复”。

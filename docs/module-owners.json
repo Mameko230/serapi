@@ -206,11 +206,11 @@
       "module": "write-back",
       "owner": "workspace-write-back",
       "files": ["electron/workspace/write-back.js"],
-      "public": ["hydrateTargetTagTokens(tokens,seg)", "missingTagAttrs(tokens)", "writeFailureText(failure)", "saveCurrentSegment(confirm)"],
-      "state": "写回决策链、Tag attrs 预检、写后 symbol 校验与确认分阶段失败处理",
+      "public": ["hydrateTargetTagTokens(tokens,seg)", "missingTagAttrs(tokens)", "writeFailureText(failure)", "saveCurrentSegment(confirm,options?)", "rejectCurrentSegment()", "handleRowActionResult(data)"],
+      "state": "写回决策链、Tag attrs 预检、写后 symbol 校验、确认分阶段失败处理，以及保存-拒绝事务的 pending/计数/回执匹配（ADR-0019）",
       "deps": ["tag-core.js", "error-core.js"],
-      "tests": ["tests/test_direct_write.js", "tests/test_e283_write_guards.py", "tests/test_newline_write_attrs.js", "tests/test_tag_write_plan.js", "tests/test_write_flow_guards.js"],
-      "smoke": ["E286", "E293"],
+      "tests": ["tests/test_direct_write.js", "tests/test_e283_write_guards.py", "tests/test_newline_write_attrs.js", "tests/test_tag_write_plan.js", "tests/test_write_flow_guards.js", "tests/test_reject_transaction.js"],
+      "smoke": ["E286", "E293", "E326", "E327"],
       "p0": true
     },
     {
