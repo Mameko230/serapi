@@ -1,10 +1,11 @@
 /* 行操作：confirm/reject/lock/split/join，刷新/跳行/查找替换入口。 */
 export function create(deps) {
-    function newRowAction(rowNo, action, rowIdOverride) {
+    function newRowAction(rowNo, action, rowIdOverride, requestId) {
       var base = deps.docBase();
       if (!base) return { ok: false, err: '新版文档 API 未就绪' };
       var target = parseInt(rowNo, 10);
       if (!isFinite(target) || target < 1) return { ok: false, err: '行号无效' };
+      var reqId = (requestId === undefined || requestId === null) ? '' : String(requestId);
       // The workspace already has the exact rowId used for writeSegment. Do not
       // resolve it again from a long document's row-number cache: a stale window
       // can confirm a different row than the one just written.
@@ -56,7 +57,7 @@ export function create(deps) {
             try { deps.refreshRow(rowId); } catch (e) {}
             deps.push('row-action-result', {
               ok: true, action: action, rowNo: target, rowId: rowId,
-              status: st, mappedStatus: mappedStatus,
+              status: st, mappedStatus: mappedStatus, requestId: reqId,
             });
                       }
           // 以服务端重新读取的状态为准，而不是只信动作响应；这样左栏变红
@@ -78,7 +79,7 @@ export function create(deps) {
         if (batch) {
           deps.push('row-action-accepted', {
             action: action, rowNo: target, rowId: rowId,
-            jobId: (res.body && res.body.jobId) || '',
+            jobId: (res.body && res.body.jobId) || '', requestId: reqId,
           });
         }
         // 原生批量 job 返回 jobId；轮询目标行拿到真实 meta.status（TR/R1/R2 阶段不同）
@@ -113,6 +114,7 @@ export function create(deps) {
               deps.push('row-action-result', {
                 ok: false, pending: true, action: action, rowNo: target, rowId: rowId,
                 status: st, err: '确认处理中（服务器状态: ' + (st || '未知') + '）',
+                requestId: reqId,
               });
                             return;
             }
@@ -130,13 +132,13 @@ export function create(deps) {
             try { deps.refreshRow(rowId); } catch (e) {}
             deps.push('row-action-result', {
               ok: true, action: action, rowNo: target, rowId: rowId,
-              status: st, mappedStatus: mapped,
+              status: st, mappedStatus: mapped, requestId: reqId,
             });
                       }).catch(function (e) {
             if (tries < 12) { setTimeout(poll, 400); return; }
             deps.push('row-action-result', {
               ok: false, action: action, rowNo: target, rowId: rowId,
-              err: String(e.message || e).slice(0, 200),
+              err: String(e.message || e).slice(0, 200), requestId: reqId,
             });
           });
         }
@@ -144,7 +146,7 @@ export function create(deps) {
       }).catch(function (e) {
         deps.push('row-action-result', {
           ok: false, action: action, rowNo: target, rowId: rowId,
-          err: String(e.message || e).slice(0, 200),
+          err: String(e.message || e).slice(0, 200), requestId: reqId,
         });
               });
       return { ok: true, pending: true, rowNo: target, rowId: rowId };
@@ -209,8 +211,8 @@ export function create(deps) {
       return newRowAction(rowNo, 'confirm', rowIdOverride);
     }
 
-    function api_rejectSegment(rowNo) {
-      return newRowAction(rowNo, 'reject');
+    function api_rejectSegment(rowNo, rowIdOverride, requestId) {
+      return newRowAction(rowNo, 'reject', rowIdOverride, requestId);
     }
 
     function api_refreshRowCache(rowId) {

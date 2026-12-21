@@ -24,9 +24,11 @@ window.SerapiWriteBack = (() => {
     noteFilterStatusChange,
     patchFilterCorpusRow,
     nextVisibleSegmentFrom,
+    adjacentVisibleSegment,
     refreshVisibleStatuses,
     scheduleStatusSync,
     armConfirmWatchdog,
+    clearConfirmWatchdog,
     traceStatusSources,
     canUseFreshStatuses,
     statusAuthority,
@@ -62,6 +64,7 @@ function missingTagAttrs(tokens) {
 }
 
 function writeFailureText(failure) {
+  if (typeof failure === "string") failure = { err: failure };
   const normalized = (typeof window !== "undefined" && window.SerapiErrorCore)
     ? window.SerapiErrorCore.normalize(failure, "write-failed")
     : { message: String(failure && (failure.err || failure.error || failure.detail || failure.message) || "") };
@@ -73,14 +76,22 @@ function writeFailureText(failure) {
   return raw.slice(0, 180);
 }
 
-async function saveCurrentSegment(confirm) {
+async function saveCurrentSegment(confirm, options) {
+  const opts = options || {};
   if (getWorkspaceSource() !== "engine-listRows") {
     toast("当前是合成快照，不能写回 memoQ");
-    return;
+    return { ok: false, wrote: false, stage: "source", reason: "synthetic-snapshot" };
   }
   const host = window.serapiHost;
   const seg = getSegments()[state.current];
-  if (!host || !seg || !seg.key) return;
+  if (!host || !seg || !seg.key) {
+    return { ok: false, wrote: false, stage: "target", reason: "no-target" };
+  }
+  if (seg._rejecting && !opts.fromReject) {
+    toast("该段正在保存并拒绝，请稍候");
+    return { ok: false, wrote: false, stage: "busy", reason: "reject-pending" };
+  }
+  if (typeof clearConfirmWatchdog === "function") clearConfirmWatchdog(seg.key);
   getSegmentDetailCache().delete(String(seg.key));
   // E293: pill badges are decoration — compare/store clean text runs only,
   // otherwise every tag row reads as "changed" and the written baseline can
@@ -105,7 +116,7 @@ async function saveCurrentSegment(confirm) {
     $("#statusNote").textContent = `第 ${seg.no} 段 · 无修改，未写回`;
     toast("无修改，未写回");
     refreshVisibleStatuses().catch(() => {});
-    return;
+    return { ok: true, wrote: false, unchanged: true, rowId: String(seg.key), status: String(seg.status || "") };
   }
   let statusOperation = null;
   let keepStatusPending = false;
@@ -125,9 +136,10 @@ async function saveCurrentSegment(confirm) {
     });
     const decision = decisionReply && decisionReply.ok ? decisionReply.result : null;
     if (!decision || !decision.ok || !decision.allowed) {
-      toast((decision && (decision.reason || toastError(decision.error)))
-        || i18nText("workspace.toast.write_blocked", null, "写入被策略阻止"));
-      return;
+      const reason = (decision && (decision.reason || toastError(decision.error)))
+        || i18nText("workspace.toast.write_blocked", null, "写入被策略阻止");
+      toast(reason);
+      return { ok: false, wrote: false, stage: "policy", reason: String(reason) };
     }
     statusOperation = statusAuthority.begin(seg.key,
       confirm ? "confirmed" : String(seg.status || "edited"), confirm ? 20000 : 12000,
@@ -141,7 +153,7 @@ async function saveCurrentSegment(confirm) {
         const reason = invalidTag.nativeError || "Tag 缺少可写回的原生引用，请等段详情加载后重试";
         toast(`写回译文失败：${reason}（草稿已保留）`);
         $("#statusNote").textContent = `写回未发送 · ${reason} · 草稿已保留`;
-        return;
+        return { ok: false, wrote: false, stage: "tag-precheck", reason };
       }
       // P0-01: write by the selected rowId. If the Engine view is stale or
       // unmounted, bridge/segment_api fetches just that row and uses a direct
@@ -152,7 +164,7 @@ async function saveCurrentSegment(confirm) {
         const reason = writeFailureText(failure);
         toast(i18nText("workspace.toast.write_failed", { reason }, reason));
         $("#statusNote").textContent = `写回译文失败：${reason} · 草稿已保留`;
-        return;
+        return { ok: false, wrote: false, stage: "write", reason };
       }
       savedStatus = String(write.value.status || "");
       const returnedSymbols = write.value && write.value.targetSymbols;
@@ -164,7 +176,7 @@ async function saveCurrentSegment(confirm) {
         if (!verification.ok) {
           toast(`写回后的 Tag 校验失败：${verification.err}（草稿已保留，请重试）`);
           $("#statusNote").textContent = `写回后 Tag 校验失败 · ${verification.err} · 草稿已保留`;
-          return;
+          return { ok: false, wrote: true, stage: "verify", reason: String(verification.err || "tag-verification-failed") };
         }
       }
     }
@@ -179,14 +191,15 @@ async function saveCurrentSegment(confirm) {
       const confirmed = await host.invokeEngineApi("confirmSegment", [seg.no, seg.key]);
       if (!confirmed || !confirmed.ok || !confirmed.value || !confirmed.value.ok) {
         const failure = confirmed && (confirmed.value && confirmed.value.err || confirmed.error);
-        toast(`译文已保存，但确认句段失败：${writeFailureText(failure)}（草稿已保留）`);
+        const reason = writeFailureText(failure);
+        toast(`译文已保存，但确认句段失败：${reason}（草稿已保留）`);
         $("#statusNote").textContent = "译文已保存 · 确认句段失败 · 草稿已保留";
-        return;
+        return { ok: false, wrote: true, stage: "confirm", reason };
       }
       const confirmedRowId = String(confirmed.value.rowId || "");
       if (confirmedRowId && confirmedRowId !== String(seg.key)) {
         toast(`确认行不一致（写入 ${seg.key}，确认 ${confirmedRowId}），请重试`);
-        return;
+        return { ok: false, wrote: true, stage: "confirm-row-mismatch", reason: "confirm-row-mismatch" };
       }
       // The Engine row cache can still hold the pre-confirm meta status even
       // after the action result. Refresh this exact row (rowNo, not rowId) so
@@ -273,17 +286,249 @@ async function saveCurrentSegment(confirm) {
         }
       }, 0);
     }
+    return {
+      ok: true,
+      wrote: !!shouldWrite,
+      rowId: String(seg.key),
+      status: String(seg.status || ""),
+      confirmed: !!confirm,
+    };
   } catch (err) {
-    toast(i18nText("workspace.toast.write_error", { reason: toastError(err) }, toastError(err)));
+    const reason = toastError(err);
+    toast(i18nText("workspace.toast.write_error", { reason }, reason));
+    return { ok: false, wrote: false, stage: "exception", reason };
   } finally {
     if (statusOperation && !keepStatusPending) statusAuthority.clear(seg.key, statusOperation);
+  }
+}
+
+const rejectWaiters = new Map();
+const REJECT_RESULT_TIMEOUT_MS = 30000;
+let rejectAttemptSeq = 0;
+
+function settleRejectAttempt(attempt, result) {
+  if (!attempt || attempt.settled) return;
+  attempt.settled = true;
+  if (attempt.timer) clearTimeout(attempt.timer);
+  rejectWaiters.delete(attempt.key);
+  attempt.resolve(result);
+}
+
+function clearRejectPending(seg, seq) {
+  if (!seg || seg._rejecting !== seq) return;
+  delete seg._rejecting;
+  delete seg._rejectAttempt;
+}
+
+// Called by engine-events before the generic optimistic ack handling. A
+// row-action-result for reject is matched by the explicit rowId and the attempt
+// token sent with the request; an old attempt for the same row can never
+// settle a newer one.
+function handleRowActionResult(data) {
+  const d = data || {};
+  if (d.action !== "reject") return false;
+  const key = (d.rowId === undefined || d.rowId === null) ? "" : String(d.rowId);
+  if (!key) return false;
+  const attempt = rejectWaiters.get(key);
+  if (!attempt) return false;
+  if (d.requestId && String(d.requestId) !== String(attempt.seq)) return true;
+  const mapped = normalizeStatus ? normalizeStatus(d.mappedStatus || d.status || "") : String(d.mappedStatus || d.status || "");
+  settleRejectAttempt(attempt, {
+    ok: !!d.ok && !d.pending && mapped === "rejected",
+    mappedStatus: mapped,
+    rawStatus: String(d.status || ""),
+    error: String(d.err || d.error || ""),
+    timeout: false,
+  });
+  return true;
+}
+
+async function rejectAllowed(host, seg) {
+  try {
+    const stateReply = await host.invokeEngineApi("editorState", []);
+    const flags = (stateReply && stateReply.ok && stateReply.value) || {};
+    const decisionReply = await host.sidecar.call("write.decide", {
+      intent: "reject",
+      state: {
+        tracking: !!(flags.tracking || (flags.editFlags && flags.editFlags.tracking)),
+        read_only: !!(flags.readOnly || flags.read_only || (flags.editFlags && flags.editFlags.readOnly)),
+        locked: !!seg.locked,
+        has_row_id: true,
+        author: String(flags.author || ""),
+      },
+    });
+    const decision = decisionReply && decisionReply.ok ? decisionReply.result : null;
+    if (!decision || !decision.ok || !decision.allowed) {
+      return {
+        ok: false,
+        reason: (decision && (decision.reason || toastError(decision.error)))
+          || i18nText("workspace.toast.write_blocked", null, "写入被策略阻止"),
+      };
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, reason: toastError(err) || String(err && err.message || err) };
+  }
+}
+
+async function rejectCurrentSegment() {
+  if (getWorkspaceSource() !== "engine-listRows") {
+    return { ok: false, rejected: false, stage: "source", reason: "synthetic-snapshot" };
+  }
+  const host = window.serapiHost;
+  const seg = getSegments()[state.current];
+  if (!host || !seg || !seg.key) {
+    return { ok: false, rejected: false, stage: "target", reason: "no-target" };
+  }
+  if (seg._rejecting) {
+    return { ok: false, rejected: false, pending: true, stage: "busy", reason: "reject-pending" };
+  }
+  const key = String(seg.key);
+  const rowNo = Number(seg.no);
+  const startIndex = state.current;
+  const seq = ++rejectAttemptSeq;
+  seg._rejecting = seq;
+  seg._rejectAttempt = seq;
+  // A newer explicit user action supersedes a pending confirmation's watchdog.
+  if (typeof clearConfirmWatchdog === "function") clearConfirmWatchdog(key);
+  if (getSegments()[state.current] === seg) {
+    $("#statusNote").textContent = `第 ${seg.no} 段 · 保存并拒绝中…`;
+  }
+  let afterSaveSeq = 0;
+  try {
+    // Never reject content that was not written. saveCurrentSegment returns a
+    // structured result on every branch; unchanged clean rows are ok too.
+    const saved = await saveCurrentSegment(false, { fromReject: true });
+    if (!saved || !saved.ok) {
+      clearRejectPending(seg, seq);
+      return {
+        ok: false, rejected: false, saved: !!(saved && saved.wrote),
+        stage: (saved && saved.stage) || "save", reason: (saved && saved.reason) || "save-failed",
+      };
+    }
+    let live = getSegments().find((item) => item && String(item.key) === key && Number(item.no) === rowNo);
+    if (!live) {
+      clearRejectPending(seg, seq);
+      return { ok: false, rejected: false, saved: true, stage: "target-gone", reason: "row-gone" };
+    }
+    // The user typed again while the save request was in flight. The server
+    // has the older snapshot; never reject over newer unsaved local edits.
+    if (live._dirty || live._userEdited) {
+      clearRejectPending(live, seq);
+      if (getSegments()[state.current] === live) {
+        $("#statusNote").textContent = `第 ${live.no} 段 · 有更新的未保存修改 · 已取消拒绝`;
+      }
+      toast("该段有更新的未保存修改，已取消拒绝，请保存后再拒绝");
+      return { ok: false, rejected: false, saved: true, stage: "changed", reason: "newer-local-edits" };
+    }
+    afterSaveSeq = Number(live._localEditSeq) || 0;
+    const allowed = await rejectAllowed(host, live);
+    if (!allowed.ok) {
+      clearRejectPending(live, seq);
+      toast(`拒绝未发送：${allowed.reason}`);
+      if (getSegments()[state.current] === live) {
+        $("#statusNote").textContent = `第 ${live.no} 段 · 拒绝未发送 · 已保存译文`;
+      }
+      return { ok: false, rejected: false, saved: true, stage: "policy", reason: String(allowed.reason || "") };
+    }
+    if (live._dirty || live._userEdited || (Number(live._localEditSeq) || 0) !== afterSaveSeq) {
+      clearRejectPending(live, seq);
+      toast("该段有更新的未保存修改，已取消拒绝，请保存后再拒绝");
+      return { ok: false, rejected: false, saved: true, stage: "changed", reason: "newer-local-edits" };
+    }
+    const attempt = {
+      key, seq, rowNo, timer: 0, settled: false, resolve: null,
+    };
+    rejectWaiters.set(key, attempt);
+    const resultPromise = new Promise((resolve) => { attempt.resolve = resolve; });
+    attempt.timer = setTimeout(() => {
+      settleRejectAttempt(attempt, { ok: false, timeout: true, error: "reject-result-timeout" });
+    }, REJECT_RESULT_TIMEOUT_MS);
+    let accepted = null;
+    try {
+      accepted = await host.invokeEngineApi("rejectSegment", [rowNo, key, seq]);
+    } catch (err) {
+      settleRejectAttempt(attempt, { ok: false, error: String(err && err.message || err) });
+    }
+    if (!accepted || !accepted.ok || !accepted.value || !accepted.value.ok) {
+      settleRejectAttempt(attempt, {
+        ok: false,
+        error: String((accepted && (accepted.value && accepted.value.err || accepted.error)) || "reject-not-accepted"),
+      });
+    }
+    const result = await resultPromise;
+    live = getSegments().find((item) => item && String(item.key) === key && Number(item.no) === rowNo);
+    if (!live) return { ok: false, rejected: false, saved: true, stage: "target-gone", reason: "row-gone" };
+    if (!result.ok) {
+      clearRejectPending(live, seq);
+      const reason = result.timeout
+        ? "等待拒绝结果超时，请检查该段状态后重试"
+        : (result.error || (result.mappedStatus ? `服务端状态为 ${result.mappedStatus}` : "服务端未返回 rejected"));
+      toast(`正文已保存，但拒绝未成功：${reason}`);
+      if (getSegments()[state.current] === live) {
+        $("#statusNote").textContent = `第 ${live.no} 段 · 正文已保存 · 拒绝未成功 · ${reason}`;
+      }
+      return { ok: false, rejected: false, saved: true, stage: "reject", reason };
+    }
+    clearRejectPending(live, seq);
+    statusAuthority.begin(live.key, "rejected", 8000, "reject");
+    live.status = "rejected";
+    live._hasUnsaved = false;
+    noteFilterStatusChange(live.no, "rejected", true);
+    refreshHitsAfterAction(live, "reject", 120);
+    const currentAfter = getSegments()[state.current];
+    const newerEdits = !!live._dirty || !!live._userEdited
+      || (Number(live._localEditSeq) || 0) !== afterSaveSeq;
+    if (!newerEdits) {
+      live._dirty = false;
+      live._userEdited = false;
+      live._draftRestored = false;
+    }
+    patchSegmentListRow(live);
+    if (newerEdits) {
+      // The server rejected the saved snapshot. Keep newer local edits and
+      // their draft, never auto-advance or rebuild over them.
+      if (currentAfter === live) {
+        $("#statusNote").textContent = `第 ${live.no} 段 · 已拒绝已保存版本 · 新修改仍未保存`;
+      }
+      toast("已拒绝已保存的版本；之后的修改尚未保存，已保留草稿");
+      refreshNativeProgress(true).catch(() => {});
+      return { ok: true, rejected: true, keptNewerEdits: true, rowId: key, status: "rejected" };
+    }
+    if (currentAfter && String(currentAfter.key) === key) renderEditor(live);
+    if (getSegments()[state.current] === live) {
+      $("#statusNote").textContent = `第 ${live.no} 段 · 已拒绝`;
+    }
+    toast("已拒绝当前段");
+    refreshNativeProgress(true).catch(() => {});
+    const stillCurrent = getSegments()[state.current];
+    if (stillCurrent && String(stillCurrent.key) === key && Number(stillCurrent.no) === rowNo) {
+      const nextAfterReject = (typeof adjacentVisibleSegment === "function")
+        ? adjacentVisibleSegment(1)
+        : nextVisibleSegmentFrom(startIndex);
+      if (nextAfterReject) selectSegment(nextAfterReject.no, "auto-advance");
+    }
+    setTimeout(() => {
+      try {
+        host.invokeEngineApi("refreshRowCacheByRow", [rowNo]).catch(() => {});
+        host.invokeEngineApi("activateRow", [rowNo]).catch(() => {});
+      } catch (_) {}
+    }, 260);
+    return { ok: true, rejected: true, rowId: key, status: "rejected" };
+  } catch (err) {
+    const live = getSegments().find((item) => item && String(item.key) === key);
+    if (live) clearRejectPending(live, seq);
+    toast("拒绝失败：" + String(err && err.message || err));
+    return { ok: false, rejected: false, stage: "exception", reason: String(err && err.message || err) };
   }
 }
     return {
       hydrateTargetTagTokens,
       missingTagAttrs,
       writeFailureText,
-      saveCurrentSegment
+      saveCurrentSegment,
+      rejectCurrentSegment,
+      handleRowActionResult
     };
   }
   return { create };

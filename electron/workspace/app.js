@@ -3041,48 +3041,8 @@ async function lookupSelectedWord(word) {
   }
 }
 
-async function rejectCurrentSegment() {
-  if (workspaceSource !== "engine-listRows") return;
-  const host = window.serapiHost;
-  const seg = segments[state.current];
-  if (!host || !seg) return;
-  // Only save when there are actual edits. An unconditional write first made
-  // memoQ emit an "edited" row update and could leave the Engine status stale
-  // after the following reject.
-  if (seg._dirty) await saveCurrentSegment(false);
-  segmentDetailCache.delete(String(seg.key));
-  try {
-    const rejected = await host.invokeEngineApi("rejectSegment", [seg.no]);
-    if (!rejected || !rejected.ok || !rejected.value || !rejected.value.ok) {
-      toast("拒绝失败：" + ((rejected && (rejected.value && rejected.value.err || rejected.error)) || "unknown"));
-      return;
-    }
-    statusAuthority.begin(seg.key, "rejected", 8000, "reject");
-    seg.status = "rejected";
-    noteFilterStatusChange(seg.no, "rejected", true);
-    refreshHitsAfterAction(seg, "reject", 120);
-    seg._dirty = false;
-    seg._userEdited = false;
-    patchSegmentListRow(seg);
-    const live = segments[state.current];
-    if (live && String(live.key) === String(seg.key)) renderEditor(seg);
-    $("#statusNote").textContent = `第 ${seg.no} 段 · 已拒绝`;
-    toast("已拒绝当前段");
-    refreshNativeProgress(true).catch(() => {});
-    // memoQ WebTrans advances after a successful reject; mirror that behavior.
-    const nextAfterReject = adjacentVisibleSegment(1);
-    if (nextAfterReject) selectSegment(nextAfterReject.no, "auto-advance");
-    // Nudge the native row so its badge/state is re-read after the server action.
-    setTimeout(() => {
-      try {
-        host.invokeEngineApi("refreshRowCacheByRow", [seg.no]).catch(() => {});
-        host.invokeEngineApi("activateRow", [seg.no]).catch(() => {});
-      } catch (_) {}
-    }, 260);
-  } catch (err) {
-    toast("拒绝失败：" + String(err && err.message || err));
-  }
-}
+async function rejectCurrentSegment() { return writeBack.rejectCurrentSegment(); }
+function handleRowActionResult(data) { return writeBack.handleRowActionResult(data); }
 
 function initEditorActions() {
   const controller = getEditorActionController();
@@ -3571,6 +3531,7 @@ function getEngineEventsController() {
     handleTermEvent,
     applySegmentInfo,
     applyPreviewContext,
+    handleRowActionResult,
     setFreshStatusAvailable: (value) => { freshStatusAvailable = value; },
     setEngineRefreshTries: (value) => { engineRefreshTries = value; },
     setFilterNativeFilterAvailable: (value) => { filterNativeFilterAvailable = value; },
@@ -4156,9 +4117,11 @@ const writeBack = window.SerapiWriteBack.create({
   noteFilterStatusChange,
   patchFilterCorpusRow,
   nextVisibleSegmentFrom,
+  adjacentVisibleSegment,
   refreshVisibleStatuses,
   scheduleStatusSync,
   armConfirmWatchdog,
+  clearConfirmWatchdog,
   traceStatusSources,
   canUseFreshStatuses,
   statusAuthority,

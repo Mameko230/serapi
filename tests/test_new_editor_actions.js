@@ -214,6 +214,24 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   assert.strictEqual(rejectPush.data.status, 'rejected');
   assert.strictEqual(rejectPush.data.mappedStatus, 'rejected');
 
+  // 2b) 拒绝必须接受写回时的显式 rowId 覆盖，并回传请求 token 供事务关联。
+  //     这里故意让 rowNo=5（默认解析会是 rowId=4）但显式写 rowId=2。
+  ctx.__fetches.length = 0;
+  ctx.__pushes.length = 0;
+  ret = api.rejectSegment(5, '2', 77);
+  assert.strictEqual(ret.ok, true);
+  assert.strictEqual(String(ret.rowId), '2');
+  await delay(300);
+  const explicitRejectReq = ctx.__fetches.find((f) => f.url.endsWith('/rows/2/reject'));
+  assert.ok(explicitRejectReq, ctx.__fetches.map((f) => f.url));
+  assert.ok(!ctx.__fetches.some((f) => f.url.endsWith('/rows/4/reject')),
+    'explicit rowId must not be re-resolved from rowNo');
+  const explicitRejectPush = ctx.__pushes.map((p) => JSON.parse(p))
+    .find((p) => p.type === 'row-action-result' && p.data && p.data.action === 'reject');
+  assert.ok(explicitRejectPush, ctx.__pushes);
+  assert.strictEqual(explicitRejectPush.data.rowId, '2');
+  assert.strictEqual(String(explicitRejectPush.data.requestId), '77');
+
   // 3) 结构操作走显式 rowId，不走整段 PUT。
   ctx.__fetches.length = 0;
   ctx.__pushes.length = 0;
