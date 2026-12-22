@@ -34,13 +34,13 @@ const planned = planner.write(
   [{ t: 'text', v: '源' }, token(br), token(ch)],
 );
 const plannedTags = planned.filter((item) => item.t === 'tag');
-assert.deepStrictEqual(plannedTags.map((item) => item.name), ['mq:rxt', 'mq:ch', 'mq:rxt']);
-assert.deepStrictEqual(plannedTags.map((item) => String(item.nativeRef.sourceIndex)), ['0', '1', '0']);
+assert.deepStrictEqual(plannedTags.map((item) => item.name), ['mq:rxt', 'mq:ch', 'mq:ch']);
+assert.deepStrictEqual(plannedTags.map((item) => String(item.nativeRef.sourceIndex)), ['0', '1', '1']);
 assert.strictEqual(plannedTags[0].nativeRef.copyOfSource, undefined);
 assert.strictEqual(plannedTags[1].nativeRef.copyOfSource, undefined);
 assert.strictEqual(plannedTags[2].nativeRef.copyOfSource, true);
-assert.strictEqual(T.verifySymbols(planned, [br, ch, br]).ok, true,
-  'ordered mixed newlines and the explicit excess copy survive strict readback');
+assert.strictEqual(T.verifySymbols(planned, [br, ch, ch]).ok, true,
+  'ordered mixed newlines and the last effective source template for excess copy survive strict readback');
 
 // E286（写回被拒事故）回归：引擎 listRows 把原文 mq:ch 折叠成裸
 // {t:'newline'} run，源 token 里不存在任何换行模板——这与“原文真的没有
