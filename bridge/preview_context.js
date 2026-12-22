@@ -61,10 +61,17 @@
         }
       }
       if (!label && !value) continue;
-      var kind = classify(label);
+      // Prefer a language-neutral field hint when the template provides one;
+      // localized labels remain the fallback for existing memoQ templates.
+      var declaredKind = "";
+      try {
+        declaredKind = String(tr.getAttribute("data-kind") || tr.getAttribute("data-field-kind") || "").toLowerCase();
+      } catch (_) {}
+      var kind = ["speaker", "comment", "context", "maxLen", "other"].indexOf(declaredKind) >= 0
+        ? declaredKind : classify(label);
       // Source/translation table cells are intentionally not parsed into the
       // workspace. Other columns such as ID remain available as compact info.
-      if (/原文|翻译|source|target/i.test(label)) continue;
+      if (declaredKind === "source" || declaredKind === "target" || /原文|翻译|source|target/i.test(label)) continue;
       var entry = { label: label, value: value, kind: kind,
                     maxLen: kind === 'maxLen' ? firstNumber(value) : 0 };
       extras.push(entry);

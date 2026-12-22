@@ -28,6 +28,7 @@
 | 待发版 | Bug 修复（B 类） | E339 V3 freshness：空译行写回后可补 index entry、清空移除、成功写回/远端 row update 刷新、换文档立即释放旧 snapshot | 本分支 | agent | 离线通过 |
 | 待发版 | Bug 修复（B 类） | E340 confirm 轮询接受 r1Confirmed/r2Confirmed，与 row_status reviewer 别名统一 | 本分支 | agent | 离线通过 |
 | 待发版 | 适配加固（B 类） | E341 preview namespace 统一用 translationBase、done cache 5 分钟 TTL | 本分支 | agent | 离线通过 |
+| 待发版 | 适配加固（B 类） | E342 native filter 显式不完整/无效 rowId fail-closed；preview data-kind 语言中立字段优先 | 本分支 | agent | 真机只读取样 + 离线通过 |
 
 ## 详细记录
 
@@ -149,3 +150,11 @@
 
 - A-07 部分：preview_context 使用 api_client translationBase 生成 /preview namespace（旧字符串替换作 fallback）；done cache 增加 5 分钟 TTL，过期强制重新取 preview meta/html；pending/done/error 都记录 at。
 - 仍保留的 A-07 后续：本地化 label 关键词与硬编码 td.left/right/cellheader/data-labIdx；真实版本 HTML 新结构仍需 fixture/ADR 范围。
+
+
+### 本分支：E342 真机取样驱动收窄（2026-12-22）
+
+- 真机只读（dev 打开测试文档 2500 行）：rowStatuses 返回 edited2274/reviewer2 132/confirmed77/reviewer1 16/rejected1，无未知状态；native 编辑器过滤“编辑”2274、“确认”77，与状态扫描计数一致，未复现 ranges 缺失。当前真实 preview 2500 行全部解析，每行2条 metadata（表格位置、ID注释），maxLen=0、无 speaker；未复现本地化/class 缺口。
+- A-06：`filter_api.post` 检查 SessionExpired/Success:false；若响应显式 `isComplete:false`/`complete:false`/`truncated:true` 则 error（workspace 回退全文状态扫描）；无效/负 rowId 也 error，不再静默丢行。真实 mocks 更新 `isComplete:true`，新增不完整结果 error 用例。
+- A-07：`parseExtras` 优先 `data-kind`/`data-field-kind`（speaker/comment/context/maxLen/other；source/target 跳过），本地化关键词继续 fallback；E341 已用 translationBase + 5min TTL。当前真实文档解析覆盖全 2500 行。
+- A-04：E340 别名对齐 + 本次真实状态分布确认当前支持版本只出现5种已知归一化状态；未知状态 fail-open 仍未改语义，留待状态模型决定。
