@@ -1,6 +1,6 @@
 # ADR-0024: Version/schema 契约与真实 capabilities
 
-- Status: proposed
+- Status: accepted
 - Owner: maintainer
 - Date: 2026-12-22
 - Supersedes: none
@@ -29,4 +29,4 @@ memoQ 13.0 尚未发布，用户决定 A-09 真实版本 fixtures 暂缓到 13.0
 ## Guards
 
 - 未知 schema fail-closed；version空仍可凭已验证 schema运行；伪造 feature=true 无 probe 不通过；capabilities/status/rowIdentity 声明一致性；SMOKE 记录脱敏 schema/contract 值。
-- 本 ADR proposed 不得先改运行时代码。
+- 本 ADR 已获用户批准（2026-12-22）；实现 PR 必须补齐上述守卫。
