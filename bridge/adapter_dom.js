@@ -137,7 +137,11 @@ export function writeView(view, tokens, sourceNewlineAttrs) {
       nodes.push(schema.text(tk.v, mk.length ? mk : undefined));
     } else if (tk.t === "tag") {
       if (!tk.attrs) return { ok: false, err: "tag attrs missing" };
-      nodes.push(schema.nodes.tag.create(viewAttrsMap(tk.attrs)));
+      const tagAttrs = viewAttrsMap(tk.attrs);
+      // memoQ tag node toDOM renders [span, attrs.output]; null/undefined output
+      // makes DOMSerializer.renderSpec dereference null during dispatch.
+      if (tagAttrs.output === undefined || tagAttrs.output === null) tagAttrs.output = "";
+      nodes.push(schema.nodes.tag.create(tagAttrs));
     } else if (tk.t === "newline") {
       let attrs = null;
       if (sourceAttrs.length) attrs = sourceAttrs[Math.min(newlineCursor, sourceAttrs.length - 1)];
