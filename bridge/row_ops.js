@@ -38,7 +38,7 @@ export function create(deps) {
       var batch = !!(deps.batchRowActions && action === 'confirm');
       var url = batch ? (base + '/rows/' + action)
                       : (base + '/rows/' + rowId + '/' + action);
-      var body = batch ? { rowIds: [Number(rowId)],
+      var body = batch ? { rowIds: [String(rowId)],
                            saveToTranslationMemory: action === 'confirm',
                            autoOptions: {} }
                        : { AutoOptions: {} };
@@ -76,7 +76,7 @@ export function create(deps) {
           headers2['Content-Type'] = 'application/json';
           deps.fetch(base + '/rows', {
             method: 'POST', credentials: 'same-origin', headers: headers2,
-            body: JSON.stringify({ rowIds: [Number(rowId)], scope: 'entireRow' }),
+            body: JSON.stringify({ rowIds: [String(rowId)], scope: 'entireRow' }),
           }).then(function (r2) { return r2.json(); }).then(function (rows) {
             var actual = (rows && rows[0] && rows[0].meta && rows[0].meta.status)
               ? String(rows[0].meta.status) : status;
@@ -104,7 +104,7 @@ export function create(deps) {
           h2['Content-Type'] = 'application/json';
           deps.fetch(base + '/rows', {
             method: 'POST', credentials: 'same-origin', headers: h2,
-            body: JSON.stringify({ rowIds: [Number(rowId)], scope: 'entireRow' }),
+            body: JSON.stringify({ rowIds: [String(rowId)], scope: 'entireRow' }),
           }).then(function (r2) { return r2.json(); }).then(function (rows) {
             var row = (rows && rows[0]) || {};
             var st = (row.meta && row.meta.status) ? String(row.meta.status) : '';

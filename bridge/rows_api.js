@@ -195,8 +195,9 @@ export function prev(deps, count) {
 export function statuses(deps, rowIds) {
     var ids = [];
     for (var i = 0; i < (rowIds || []).length; i++) {
-      var n = Number(rowIds[i]);
-      if (isFinite(n) && n >= 0 && ids.indexOf(n) < 0) ids.push(n);
+      var raw = rowIds[i];
+      var id = typeof raw === 'string' ? raw : (typeof raw === 'number' && Number.isFinite(raw) ? String(raw) : '');
+      if (id && ids.indexOf(id) < 0) ids.push(id);
     }
     if (!ids.length) return Promise.resolve({ ok: true, rows: [] });
     var base = deps.docBase();

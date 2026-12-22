@@ -183,7 +183,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     (f) => f.url.endsWith('/rows/confirm'));
   assert.ok(confirmReq, ctx.__fetches.map((f) => f.url));
   assert.deepStrictEqual(confirmReq.body,
-    { rowIds: [4], saveToTranslationMemory: true, autoOptions: {} });
+    { rowIds: ['4'], saveToTranslationMemory: true, autoOptions: {} });
   const acceptPush = ctx.__pushes.map((p) => JSON.parse(p))
     .find((p) => p.type === 'row-action-accepted');
   assert.ok(acceptPush, ctx.__pushes);

@@ -1298,4 +1298,5 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 
 - 重启 ADR-0022 分支 dev：2500 行加载正常，previewRows=2500，状态自动收敛 canonical（edited2274/reviewer2 132/confirmed77/reviewer1 16/rejected1）。
 - 对当前行 rowNo10/rowId"9" 调 refreshRowCacheByRow("9")：bridge ok，服务端 row 回读成功，workspace 缓存更新，证明当前 dense memoQ 接受 string rowIds 的 rows refresh 请求。
+- 第3阶段：对 rowNo10/rowId"9" 真实 confirm（saveCurrentSegment(true)）发送 string rowIds；返回 pendingConfirm，约1秒后本地状态变 reviewer2、dirty false，自动前进到 row11；服务端确认接受 string rowIds 批量 confirm 并到达终态。
 - 仍缺真实 opaque/sparse 服务端；该部分只能 synthetic contract，不能称真机通过。
