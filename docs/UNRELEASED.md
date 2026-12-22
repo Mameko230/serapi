@@ -233,4 +233,4 @@
 - main injectTimeout：bundle execute 12s、ready probe 2s、__md probe 800ms；超时返回 handshake-timeout/probe-timeout，不把 pending Promise 当 ready。
 - term-editor 普通新增/编辑、quick-add 入口接 bridgeHealth gate，failed/timeout/degraded 拒绝写并 toast。
 - engine-events 失败时显示可点击 Reload Engine 按钮；preload reloadEngine -> main engine:reload IPC 重置 flags/重试预算并 reload Engine。
-- 全量 serapi 169/169、Electron contracts 通过、check_arch PASS。
+- IPC bridge-ready 只接受已由 main handshake 校验（validated + injectId/buildId 匹配）的事件；main 校验成功后自己向 workspace 转发脱敏 bridge-ready。真机重启正常：8秒时仍在加载，再等待后 bridge ok=true/2500行/preview2500。全量 serapi 169/169、Electron contracts 通过、check_arch PASS。
