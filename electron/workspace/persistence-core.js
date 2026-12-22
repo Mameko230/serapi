@@ -33,9 +33,69 @@
   // restore one document's unsaved text into another. The legacy unscoped
   // keys are intentionally not auto-adopted (their origin cannot be proven).
   function draftStorageKey(seg, documentKey) {
-    const scope = encodeURIComponent(String(documentKey || ""));
+    const canonical = canonicalDocumentKey(documentKey);
+    if (!canonical) return "";
+    const scope = documentKeyHash(canonical);
     const rowKey = seg && seg.key !== undefined && seg.key !== null ? seg.key : (seg && seg.no) || "";
-    return "serapi:draft:v2:" + scope + ":" + String(rowKey) + ":" + draftSourceLength(seg);
+    return "serapi:draft:v3:" + scope + ":" + String(rowKey) + ":" + draftSourceLength(seg);
+  }
+
+  function canonicalDocumentKey(value) {
+    try {
+      const u = new URL(String(value || ""));
+      if (!/^https?:$/.test(u.protocol)) return "";
+      let path = u.pathname.replace(/\/+$/, "");
+      if (!path) path = "/";
+      return u.origin + path;
+    } catch (_) { return ""; }
+  }
+
+  function documentKeyHash(canonical) {
+    const text = String(canonical || "");
+    let a = 0x811c9dc5, b = 0x9e3779b9;
+    for (let i = 0; i < text.length; i += 1) {
+      const c = text.charCodeAt(i);
+      a = Math.imul(a ^ c, 0x01000193);
+      b = Math.imul(b ^ c, 0x85ebca6b);
+    }
+    return (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0");
+  }
+
+  function legacyDraftKeyMatches(key, seg, canonical) {
+    const k = String(key || "");
+    if (!k.startsWith("serapi:draft:v2:")) return false;
+    const rest = k.slice("serapi:draft:v2:".length);
+    const sep = rest.indexOf(":");
+    if (sep < 1) return false;
+    let raw;
+    try { raw = decodeURIComponent(rest.slice(0, sep)); } catch (_) { return false; }
+    if (canonicalDocumentKey(raw) !== canonical) return false;
+    const suffix = ":" + String(seg && seg.key !== undefined && seg.key !== null ? seg.key : (seg && seg.no) || "") + ":" + draftSourceLength(seg);
+    return rest.slice(sep) === suffix;
+  }
+
+  // Read-through v2 -> v3 migration. Caller supplies Storage; only after v3 is
+  // durably written do we remove the old key. Ambiguous/unscoped keys stay.
+  function resolveDraftStorageKey(seg, documentKey, storage) {
+    const canonical = canonicalDocumentKey(documentKey);
+    if (!canonical) return "";
+    const next = draftStorageKey(seg, canonical);
+    try {
+      if (storage.getItem(next) !== null) return next;
+      const matches = [];
+      for (let i = 0; i < Number(storage.length || 0); i += 1) {
+        const candidate = storage.key(i);
+        if (legacyDraftKeyMatches(candidate, seg, canonical)) matches.push(candidate);
+      }
+      for (const oldKey of matches) {
+        const value = storage.getItem(oldKey);
+        if (value === null) continue;
+        storage.setItem(next, value);
+        if (storage.getItem(next) === value) storage.removeItem(oldKey);
+        return next;
+      }
+    } catch (_) {}
+    return next;
   }
 
   function serializeDraft(seg, lines, tokens) {
@@ -114,6 +174,9 @@
     serializeDraft,
     planDraftRestore,
     draftStorageKey,
+    canonicalDocumentKey,
+    documentKeyHash,
+    resolveDraftStorageKey,
     normalizeTagRules,
     serializeTagRules,
   };

@@ -1,7 +1,12 @@
 // engine-sync.js —— app.js 拆分第五批a：远端补丁 + 虚拟块加载 + 引擎刷新路径（纯移动，零行为变化）
 window.SerapiEngineSync = (() => {
   'use strict';
-  function create(deps) {
+function create(deps) {
+  function canonicalDocumentKey(value) {
+    const core = deps.window && deps.window.SerapiPersistenceCore || (typeof window !== "undefined" ? window.SerapiPersistenceCore : null);
+    if (core && typeof core.canonicalDocumentKey === "function") return core.canonicalDocumentKey(value);
+    try { const u = new URL(String(value || "")); let p = u.pathname.replace(/\/+$/, "") || "/"; return u.origin + p; } catch (_) { return ""; }
+  }
     const {
     document,
     window,
@@ -412,6 +417,12 @@ function isDocumentSwitching() {
 function getDocumentGeneration() {
   return documentGeneration;
 }
+function getDocumentKey() {
+  return canonicalDocumentKey(getCurrentDocumentUrl());
+}
+function getDocumentIdentity() {
+  return { docKey: getDocumentKey(), generation: getDocumentGeneration() };
+}
 
 function beginDocumentSwitch(targetDocUrl, expectedTotal = 0) {
   const url = String(targetDocUrl || "").trim();
@@ -486,7 +497,9 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
       try { info = await host.info(); } catch (_) {}
     }
     const docUrl = String((info && info.engineUrl) || "");
-    const docChanged = !!docUrl && docUrl !== getCurrentDocumentUrl();
+    const nextDocumentKey = canonicalDocumentKey(docUrl);
+    const currentDocumentKey = canonicalDocumentKey(getCurrentDocumentUrl());
+    const docChanged = !!nextDocumentKey && nextDocumentKey !== currentDocumentKey;
     const activeSwitch = activeDocumentSwitch(docUrl);
     const expectedTotal = activeSwitch ? activeSwitch.expectedTotal : 0;
     // A dirty row belongs to the previous document. Once the Engine has
@@ -777,6 +790,8 @@ async function pollEngineForRealRows() {
       endDocumentSwitch,
       isDocumentSwitching,
       getDocumentGeneration,
+      getDocumentKey,
+      getDocumentIdentity,
       refreshWorkspaceForDocumentSwitch
     };
   }
