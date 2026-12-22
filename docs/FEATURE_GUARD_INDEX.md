@@ -148,3 +148,4 @@
 | E340 confirm 状态别名：r1Confirmed/r2Confirmed 与 reviewer1/2 映射一致 | `tests/test_status_vocabulary.js`、`tests/test_new_editor_actions.js` | E340（离线通过） |
 | E341 preview namespace/TTL：translationBase helper；done cache 5 分钟失效 | `tests/test_preview_context.js`、bridge contracts | E341（离线通过） |
 | E342 filter 显式完整性/非法 rowId fail-closed；preview data-kind hint；真机 dev 2500行状态/过滤/preview取数 | `tests/test_new_editor_filter.js`、`tests/test_preview_context.js`、SMOKE E342 | E342（真机只读取样+离线通过） |
+| E343 uiConfig 原地更新保持 owner 引用（TM replace 模式）；applyRemoteSegment 禁止 stale DOM status 降级 canonical server status | `tests/test_ui_config.js`、`tests/test_engine_generation_guards.js`、`tests/test_hit_insert.js`、SMOKE E343 | E343（根因真机 + 离线通过） |
