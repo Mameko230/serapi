@@ -469,6 +469,18 @@ function scrollSegmentListTo(no, block) {
   renderSegmentList();
 }
 
+// A new document starts at its first visible row, not at the previous
+// document's scroll offset. Clear both the live scrollport and the cached
+// virtual-window anchor so the first render cannot resume the old document's
+// deep viewport (E333).
+function resetSegmentListForDocumentChange() {
+  const listEl = document.querySelector("#segList");
+  if (listEl) listEl.scrollTop = 0;
+  setSegWindowState(null);
+  setSegListUserScrollAt(0);
+  setSegProgrammaticScrollUntil(0);
+}
+
 function bindSegmentListDelegation() {
   if (segListDelegationBound) return;
   segListDelegationBound = true;
@@ -561,6 +573,7 @@ function renderSegmentList(options) {
       scrollSegmentListTo,
       bindSegmentListDelegation,
       renderSegmentList,
+      resetSegmentListForDocumentChange,
       getLoadMoreInFlight() { return segLoadMoreInFlight; }
     };
   }

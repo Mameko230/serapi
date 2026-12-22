@@ -34,6 +34,7 @@ window.SerapiEngineSync = (() => {
     markVirtualBlockStaleForRowNo,
     segRowHeight,
     renderSegmentList,
+    resetSegmentListForDocumentChange,
     mergeVirtualRows,
     makeVirtualPlaceholder,
     patchSegmentListRow,
@@ -63,6 +64,7 @@ window.SerapiEngineSync = (() => {
     targetStateText,
     refreshHitsAfterAction,
     refreshNativeProgress,
+    refreshPageMeta,
     statusLabel,
     } = deps;
     const getCurrentDocumentUrl = deps.getCurrentDocumentUrl;
@@ -652,6 +654,17 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
           // of row nodes/strings for a document that is about to disappear.
           setVirtualRowsEnabled(false);
           setVirtualTotal(0);
+          // A fallback to the first row (or a document with no remembered row)
+          // does not call selectSegment, so it must not inherit the previous
+          // document's deep list scroll/anchor. Start the new document at top;
+          // a remembered-row restore will scroll to its own target afterwards.
+          if (typeof resetSegmentListForDocumentChange === "function") resetSegmentListForDocumentChange();
+          // Refresh header/progress for the new document without waiting for
+          // the 5s page-meta poll. refreshPageMeta clears the old native
+          // progress and forces a fresh rowMeta request after the file change.
+          if (typeof refreshPageMeta === "function") {
+            try { Promise.resolve(refreshPageMeta()).catch(() => {}); } catch (_) {}
+          }
         }
         ensureVirtualScaffold();
         if (!getVirtualRowsEnabled() && getDocumentRowTotal() > getSegments().length) {

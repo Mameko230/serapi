@@ -6,11 +6,14 @@
     const document = deps.document;
     const window = deps.window;
     const ctx = deps.ctx;
+    let lastMetaDocument = "";
 async function refreshPageMeta() {
   const host = window.serapiHost;
   if (!host || !host.invokeEngineApi) return;
   try {
+    const requestDocument = String(ctx.currentDocumentUrl || "").trim();
     const reply = await host.invokeEngineApi("pageMeta", []);
+    if (String(ctx.currentDocumentUrl || "").trim() !== requestDocument) return;
     const meta = reply && reply.ok && reply.value && reply.value.ok ? reply.value : null;
     if (!meta) return;
     const previousFile = String(ctx.projectInfo.file || "");
@@ -28,6 +31,7 @@ async function refreshPageMeta() {
         }
       } catch (_) {}
     }
+    if (String(ctx.currentDocumentUrl || "").trim() !== requestDocument) return;
     let srcLang = "";
     let tgtLang = "";
     const pair = Array.isArray(meta.languages) && meta.languages.length ? String(meta.languages[0]) : "";
@@ -72,15 +76,17 @@ async function refreshPageMeta() {
     if (fileEl) { fileEl.textContent = file; fileEl.style.display = file ? "" : "none"; }
     if (langEl) { langEl.textContent = lang; langEl.style.display = lang ? "" : "none"; }
     if (sep) sep.style.display = file ? "" : "none";
-    if (previousFile && file && previousFile !== file) {
+    const documentChanged = !!((lastMetaDocument && requestDocument && lastMetaDocument !== requestDocument)
+      || (previousFile && file && previousFile !== file));
+    if (documentChanged) {
       deps.clearTmReturn();
       ctx.nativeProgress = null;
       ctx.nativeCounts = null;
       ctx.termBaseNameByGuid = Object.create(null);
       ctx.termBaseLookupPending = false;
       ctx.termBaseLookupDone = false;
-      ctx.ctx.nativeProgressAt = 0;
-      ctx.ctx.ctx.nativeProgressAttemptAt = 0;
+      ctx.nativeProgressAt = 0;
+      ctx.nativeProgressAttemptAt = 0;
     }
     ctx.projectInfo = Object.assign({}, ctx.projectInfo, {
       name: project || ctx.projectInfo.name || "memoQ",
@@ -88,9 +94,12 @@ async function refreshPageMeta() {
       sourceLang: srcLang || ctx.projectInfo.sourceLang || "",
       targetLang: tgtLang || ctx.projectInfo.targetLang || "",
     });
+    lastMetaDocument = requestDocument;
     deps.applyFontSettings();
     deps.renderNativeProgress();
-    deps.refreshNativeProgress().catch(() => {});
+    // A changed document must bypass the 8s rowMeta throttle (and queue
+    // behind an old in-flight request instead of reusing its stale result).
+    deps.refreshNativeProgress(documentChanged).catch(() => {});
   } catch (_) {}
 }
 

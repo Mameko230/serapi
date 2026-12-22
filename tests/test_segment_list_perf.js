@@ -24,6 +24,8 @@ function makeHarness() {
   let current = 0;
   let windowState = null;
   let total = segs.length;
+  let userScrollAt = 0;
+  let programmaticUntil = 0;
   let innerHTML = '';
   let renderWrites = 0;
   const list = {
@@ -56,12 +58,14 @@ function makeHarness() {
     getHits: () => [], setHits: () => {}, getHitsLoading: () => false, setHitsLoading: () => {},
     getHitsLoadingKey: () => '', setHitsLoadingKey: () => {}, getVirtualRowsEnabled: () => true,
     getSegWindowState: () => windowState, setSegWindowState: (value) => { windowState = value; },
-    getVirtualTotal: () => total, getSegListUserScrollAt: () => 0, setSegListUserScrollAt: () => {},
-    getSegProgrammaticScrollUntil: () => 0, setSegProgrammaticScrollUntil: () => {},
+    getVirtualTotal: () => total, getSegListUserScrollAt: () => userScrollAt, setSegListUserScrollAt: (value) => { userScrollAt = value; },
+    getSegProgrammaticScrollUntil: () => programmaticUntil, setSegProgrammaticScrollUntil: (value) => { programmaticUntil = value; },
     getVirtualPriorityUntil: () => 0, setVirtualPriorityUntil: () => {},
     getDocumentRowTotal: () => total, setDocumentRowTotal: (value) => { total = Number(value) || 0; },
   });
-  return { api, list, raf, events, heights, getWindowState: () => windowState, segs };
+  return { api, list, raf, events, heights, getWindowState: () => windowState, segs,
+    getUserScrollAt: () => userScrollAt, getProgrammaticUntil: () => programmaticUntil,
+    setScrollFlags(user, programmatic) { userScrollAt = user; programmaticUntil = programmatic; } };
 }
 
 function measureNodes(h, height) {
@@ -102,5 +106,19 @@ function measureNodes(h, height) {
   assert.strictEqual(h.raf.length, 0);
   assert.strictEqual(h.events.filter((name) => name.startsWith('write:')).length, 0,
     'cached heights require no corrective write/render loop');
+
+  // E333: after switching to an unremembered document, reset must discard the
+  // previous document's deep scroll offset AND cached virtual-window anchor.
+  h.api.renderSegmentWindow(h.segs, false);
+  assert.ok(h.getWindowState(), 'virtual window state exists before document switch');
+  h.list.scrollTop = 777;
+  h.setScrollFlags(123456, 123999);
+  const oldState = h.getWindowState();
+  h.api.resetSegmentListForDocumentChange();
+  assert.strictEqual(h.list.scrollTop, 0, 'new document starts at the top, not old deep scrollTop');
+  assert.strictEqual(h.getWindowState(), null, 'old virtual-window anchor is cleared');
+  assert.notStrictEqual(h.getWindowState(), oldState);
+  assert.strictEqual(h.getUserScrollAt(), 0, 'old user scroll stamp cannot suppress reveal');
+  assert.strictEqual(h.getProgrammaticUntil(), 0, 'old programmatic scroll window cannot block reveal');
   console.log('SEGMENT_LIST_PERF_TEST: PASS');
 })();

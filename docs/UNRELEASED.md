@@ -18,7 +18,8 @@
 | 待发版 | Bug 修复（A 类） | E329/E330/E331：V3-lite 全文快照改分页加载/逐页释放，修正真实 `scanRows`/`windowRows` 扁平 runs 与末页边界 | 本分支 | agent | dev 真机 MTPE 切换/续写通过，待安装版 |
 | 待发版 | 性能优化（B 类） | E332 整体文档切换内存/性能：虚拟列表切换期间不整表重建、强制高度测量有界化、预览上下文 O(N) 与紧凑存储、目标编辑器布局批读批写 | #256 / f876646 | agent | dev 单实例切换显著改善；反向切换仍偶有 ~0.3s 间隔，待安装版 |
 | 待发版 | 文档整理（无行为变更） | 文档根目录分层：无代码硬引用的文档/旧计划/原型归档到 design/release/archive，合并性能记录，刷新 README/CONTEXT_STATE 当前事实 | 文档分支 | agent | 链接检查无活跃文档断链；check_arch + full 164/164 + Electron 12/12 |
-| 待发版 | Bug 修复（A 类） | E333 Mac 冷构建在打包前生成 Engine Bridge，避免干净树 `.app` 缺少 `bridge/bundle.js` | 本分支 | agent | 最新 main 复现退出0但缺资源；arm64 包与只读握手待本机验收 |
+| 待发版 | Bug 修复（A 类） | E333-Mac 冷构建在打包前生成 Engine Bridge，避免干净树 `.app` 缺少 `bridge/bundle.js` | 本分支 | agent | 最新 main 复现退出0但缺资源；arm64 包与只读握手待本机验收 |
+| 待发版 | Bug 修复（B 类） | E333 文档切换回退定位与字数进度：无记忆新文档回到首段顶部，已翻译统计随当前文档更新，迟到 rowMeta 不覆盖新文档 | 本分支 | agent | dev 通过（实际无记忆文档切换验证）；安装版待复测 |
 
 ## 详细记录
 
@@ -71,3 +72,12 @@
 - 旧设计原型目录（tag-design-options、quote-design、selection-design）与 tag-display-preview.html 移入 `docs/archive/design-iterations/`；FONT_AUDIT 因脚本/测试按路径读取而留根目录。相对 Markdown 链接已按移动后的新旧位置批量重算并校验：活跃文档 0 断链；归档目录既有历史断链保留不改写历史正文。
 - `CTRL_ENTER_PERFORMANCE.md` 旧结论并入 `docs/design/PERFORMANCE.md` 的 2.0.6–2.0.7 历史专项，同时补当前虚拟列表架构与 E329–E332 结论/残余；`docs/README.md` 重写为唯一导航和目录分层规则，`CONTEXT_STATE.md` 去掉 157/157、ADR17、旧 #247–#251 等过期事实流水，改为当前 main 164/164、Electron12/12、ADR19、V3-lite/E329–E332 与残余项。历史变更仍只在账本/ADR/归档查。
 - 守卫/验证：`python scripts/check_arch.py` PASS（19 ADR）、`python tests/run_all.py --full` 164/164、`electron npm test` 12/12；临时链接检查活跃 docs 0 断链。无代码/测试行为变更，无数据流向变化。
+
+
+### 本分支：E333 无记忆文档切换视图回退与底部字数更新（2026-12-21）
+
+- 用户截图报告：从 A 文档1000多段切到没有选中段记忆的新文档，选中段已第1段，但列表仍停在1000+加载位置；底部已翻译字数不更新。
+- 根因：`restoreRememberedRow` 无记忆直接 false，未经过 `selectSegment` 滚动；`applySnapshot` 换文档后仍保留旧 `#segList.scrollTop`/`segWindowState`，虚拟窗口从旧深处开始。进度 `page-meta.refreshPageMeta` 在文件变化分支写错 `ctx.ctx.nativeProgressAt/AttemptAt` 抛错，后续 projectInfo/清空进度/渲染/刷新未执行；旧 rowMeta 在途响应无文档身份校验。
+- 修复：`segment-list.resetSegmentListForDocumentChange` 清 scrollTop=0/虚拟锚点/用户及程序化滚动时间戳；`engine-sync` 在 docChanged snapshot 安装后、`ensureVirtualScaffold` 前调用，并主动 `refreshPageMeta()`；`page-meta` 修为 `ctx.nativeProgressAt/AttemptAt`，按 `currentDocumentUrl`（兼容文件变化）判切文档、清旧 nativeProgress/nativeCounts、强制刷新、丢弃迟到 pageMeta；`app.refreshNativeProgress` 校验请求文档，旧响应不写新文档，强制刷新排队到在途结束后。
+- dev 验证（只读元数据，先备份后原样恢复 synthetic 行的选中记忆；不记录正文/URL/GUID）：从业务文档996（底部126,363 / 199,076字）切到临时无记忆2500段目标，1秒与4秒均为 `current=1, scrollTop=0, firstRow=1, lastRow=14, rows=14`，底部 `2,999 / 56,855 字`；恢复备份切回业务文档 `current=996, scrollTop=63358, firstRow=988, lastRow=1001, rows=14, dirty=0`，底部126,479 / 199,076字。
+- 守卫：新增 `tests/test_page_meta_progress.js`；扩充 `tests/test_segment_list_perf.js`（reset清 scroll/window anchor/stamps）与 `tests/test_workspace_perf_guards.js`（reset在 scaffold 前、主动 refreshPageMeta）。`app.js`最终4,498行（≤4,500）。P0 写回/确认/状态权限未触及；dev 结果待安装版按 `docs/SMOKE.md` E333 复测。

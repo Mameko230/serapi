@@ -1212,7 +1212,7 @@ dev 单实例前后对比（同机、同口径；先清掉之前残留的另一�
 
 安装版复测清单：真实长文档（≥3000段，含多行/Tag、深段记得位置）与另一文档来回切3次，观察任务管理器总内存峰值、鼠标/滚动/键盘是否持续响应、无白屏闪烁/选中段错位/跳回旧位置；切回后当前段、译文、dirty/草稿、状态、过滤、QA、TM/TB、预览信息、行高与“回到当前段”保持；编辑后未保存/已保存两态验证。未安装版前只写 dev 结果。
 
-## E333 Mac 冷构建生成 Engine Bridge（2026-12-21，arm64 本机包待真实 memoQ）
+## E333-Mac 冷构建生成 Engine Bridge（2026-12-21，arm64 本机包待真实 memoQ）
 
 1. 在干净工作树确认没有 `bridge/bundle.js`，先执行 `node electron/tests/packaging-contract.js`；两个 Mac 入口都必须在 `electron-builder` 前执行 `npm run build:bridge`。
 2. 用本机架构执行 `CSC_IDENTITY_AUTO_DISCOVERY=false npm --prefix electron run dist:mac:dir -- --arm64`，并另外执行 `CSC_IDENTITY_AUTO_DISCOVERY=false npm --prefix electron run dist:mac -- --arm64` 生成目录包、DMG 和 ZIP；不打开现有安装，不使用真实 memoQ 项目/TM/TB。
@@ -1220,3 +1220,14 @@ dev 单实例前后对比（同机、同口径；先清掉之前残留的另一�
 4. 从本次生成的目录包和 ZIP 解包副本分别启动，使用独立 profile/home 与合成 Engine 页。宿主日志必须出现 `engine bridge ready` / `engine bridge injected`；renderer 必须观察到 `__md.ready`、`listRows`，并经正常 IPC 成功调用只读 `capabilities`。文件存在、sidecar ping 或 mock Bridge 不单独算通过。
 
 结果口径：最新 main 的未修复入口实测 `dist:mac:dir` 退出 0 但包内缺 Bridge；代码修复后的目录包/DMG/ZIP、同包 Bridge 加载和 inline assist/长文档合成路径分别记录。物理中文 IME、真实 memoQ 登录/项目、签名/公证/Gatekeeper、实际更新仍为 `☐ 未验证`。
+## E333 无选中记忆文档切换仍停在旧深处 / 已翻译字数不更新（2026-12-21，用户截图报告，dev 通过，待测试与安装版）
+
+现象：从 A 文档1000多段位置跳到**没有选中段记忆**的新文档；选中段已是第1段，但虚拟列表仍显示1000多段附近的“加载中”，底部已翻译字数仍是旧文档数据。
+
+根因：无记忆时 `restoreRememberedRow` 直接返回 false；`applySnapshot` 换新文档后没有清 `#segList.scrollTop` 与 `segWindowState`，当前行已等于第1段也不经过 `selectSegment` 的滚动，于是虚拟窗口按旧偏移继续挂载。进度侧 `page-meta.refreshPageMeta` 在文件变化时把重置写到不存在的 `ctx.ctx.*` 抛错，后面的新 projectInfo/清进度/渲染/刷新均未执行；旧 rowMeta 在途响应也缺少文档身份校验。
+
+修复：① `segment-list.resetSegmentListForDocumentChange` 清 scrollTop=0、虚拟窗口锚点、用户滚动时间和程序化滚动时间；`engine-sync` 在 docChanged 的 replacement snapshot 安装后、`ensureVirtualScaffold` 前调用，因此无记忆 fallback 从第1段顶部开始，有记忆的 restore 再按要求滚到深段。② `page-meta` 修正为 `ctx.nativeProgressAt/AttemptAt`，按 `currentDocumentUrl`（并兼容文件变化）判定切文档，清旧 nativeProgress/nativeCounts、强制 refreshNativeProgress，并丢弃切换期间迟到的 pageMeta 响应。③ `app.refreshNativeProgress` 记录请求所属文档，旧文档响应不写新文档；若切文档时旧 rowMeta 仍在途，强制刷新排队，结束后立即发新请求。`engine-sync` 在新文档装入时主动 `refreshPageMeta`，不等5s轮询。
+
+dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正文、URL、GUID）：先备份并临时删除目标2500段合成文档的 `serapi:lastSegmentByDocument` 条目，保留其他条目；从业务文档996（切换前底部为旧文档126,363 / 199,076字）切换后1秒与4秒均为 `current=1, scrollTop=0, firstRow=1, lastRow=14, rows=14`，底部`2,999 / 56,855 字`，与旧文档明显不同，不再显示1000+加载行。随后原样恢复备份（4条记忆都在），切回业务文档 `current=996, scrollTop=63358, firstRow=988, lastRow=1001, rows=14, dirty=0`，底部为业务文档当前统计126,479 / 199,076字。说明无记忆回退与有记忆恢复两条路径都正确。未编辑任何业务正文/草稿。
+
+守卫：`tests/test_page_meta_progress.js`（A→B清理、同文件名不同URL也清、强制刷新、迟到 pageMeta丢弃）；`tests/test_segment_list_perf.js`（reset清scrollTop/windowState/scroll stamps）；`tests/test_workspace_perf_guards.js`（docChanged reset 在 scaffold 渲染前且刷新pageMeta）。安装版待复测：真实有/无记忆两篇文档双向切换，核对第1段或原深段定位、列表可见行、底部字数、翻页后虚拟窗口与「回到当前段」按钮。
