@@ -1287,3 +1287,9 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 ## E346 大文档状态全量收敛（2026-12-22，真机验证）
 
 - 切回2500行文档，force refresh 后 workspace 状态应等于 canonical：edited2274/rejected1/reviewer2 132/confirmed77/reviewer1 16。
+
+## E349 文档身份/草稿迁移（2026-12-22，真机 dev）
+
+- 重启分支 dev：getDocumentIdentity 返回 canonical docKey + generation；真实 2500 行文档 previewRows=2500，约18秒内状态自动收敛到 canonical（edited2274/reviewer2 132/confirmed77/reviewer1 16/rejected1）。
+- 合成同文档 v2 旧键（raw URL 带尾斜杠/query/hash）：resolveDraftStorageKey 迁移到 v3 hash key，v3 有值且 v2 已删除；临时键已清理。
+- 现有其他文档 v2 草稿保持未认领（v2=1），6 个旧 unscoped 键保持不动。
