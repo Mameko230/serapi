@@ -27,6 +27,7 @@
 | 待发版 | Bug/安全修复（B 类） | E338 status-sync 在途不丢新 rowIds；术语 REST 统一 HTTP/Success/Value.Result envelope 校验并移除 raw body 日志 | 本分支 | agent | 离线通过 |
 | 待发版 | Bug 修复（B 类） | E339 V3 freshness：空译行写回后可补 index entry、清空移除、成功写回/远端 row update 刷新、换文档立即释放旧 snapshot | 本分支 | agent | 离线通过 |
 | 待发版 | Bug 修复（B 类） | E340 confirm 轮询接受 r1Confirmed/r2Confirmed，与 row_status reviewer 别名统一 | 本分支 | agent | 离线通过 |
+| 待发版 | 适配加固（B 类） | E341 preview namespace 统一用 translationBase、done cache 5 分钟 TTL | 本分支 | agent | 离线通过 |
 
 ## 详细记录
 
@@ -142,3 +143,9 @@
 ### 本分支：E340 status 词表别名对齐（2026-12-22）
 
 - A-04 部分：确认轮询成功白名单补 r1Confirmed/r2Confirmed（row_status 早已映射 reviewer1/2）；新增 test_status_vocabulary 防止再次分叉。未知状态 fail-open 的更大语义改动仍未做，继续保留在 BACKLOG/ADR 后续。
+
+
+### 本分支：E341 preview cache/namespace hardening（2026-12-22）
+
+- A-07 部分：preview_context 使用 api_client translationBase 生成 /preview namespace（旧字符串替换作 fallback）；done cache 增加 5 分钟 TTL，过期强制重新取 preview meta/html；pending/done/error 都记录 at。
+- 仍保留的 A-07 后续：本地化 label 关键词与硬编码 td.left/right/cellheader/data-labIdx；真实版本 HTML 新结构仍需 fixture/ADR 范围。

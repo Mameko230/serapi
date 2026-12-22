@@ -93,6 +93,7 @@
   }
 
 export function create(deps) {
+  var CACHE_TTL_MS = 5 * 60 * 1000;
 function load(force, clientToken) {
       var docKey = location.pathname;
       var old = window.__md._previewCtx;
@@ -103,21 +104,21 @@ function load(force, clientToken) {
       function requestStillCurrent() {
         return location.pathname === docKey && window.__md._previewCtxToken === requestToken;
       }
-      if (!force && old && old.doc === docKey && old.status === 'done') {
+      if (!force && old && old.doc === docKey && old.status === 'done' && Date.now() - Number(old.at || 0) < CACHE_TTL_MS) {
         deps.push('preview-context', { ok: true, doc: docKey, token: requestToken, cached: true, rows: old.rows });
         return { ok: true, cached: true, rows: old.rows };
       }
       if (!force && old && old.doc === docKey && old.status === 'pending') {
         return { ok: true, pending: true };
       }
-      window.__md._previewCtx = { doc: docKey, status: 'pending', rows: [] };
+      window.__md._previewCtx = { doc: docKey, status: 'pending', rows: [], at: Date.now() };
       var editorBase = deps.docBase && deps.docBase();
       if (!editorBase) {
         window.__md._previewCtx.status = 'error';
         deps.push('preview-context', { ok: false, rows: [], err: '文档 API 路径未找到' });
         return { ok: false, err: '文档 API 路径未找到' };
       }
-      var transBase = editorBase.replace('/api/editor/', '/api/translation/');
+      var transBase = (deps.translationBase && deps.translationBase()) || editorBase.replace('/api/editor/', '/api/translation/');
       var headers = deps.headers ? deps.headers() : {};
       headers['Content-Type'] = 'application/json';
       var metaUrl = transBase + '/preview/meta';
@@ -213,12 +214,12 @@ function load(force, clientToken) {
         // Do not carry a speaker across rows. A blank speaker cell is a real
         // “no speaker” value in many client files; forwarding the previous name
         // would silently misattribute dialogue.
-        window.__md._previewCtx = { doc: docKey, status: 'done', rows: rows };
+        window.__md._previewCtx = { doc: docKey, status: 'done', rows: rows, at: Date.now() };
         var firstRow = rows[0];
                 deps.push('preview-context', { ok: true, doc: docKey, token: requestToken, rows: rows });
       }).catch(function (e) {
         if (!requestStillCurrent()) return;
-        window.__md._previewCtx = { doc: docKey, status: 'error', rows: [] };
+        window.__md._previewCtx = { doc: docKey, status: 'error', rows: [], at: Date.now() };
                 deps.push('preview-context', {
           ok: false, doc: docKey, token: requestToken, rows: [], err: String(e && e.message ? e.message : e).slice(0, 180),
         });
