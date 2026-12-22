@@ -1,6 +1,6 @@
 # ADR-0025: memoQ DOM/ProseMirror/React 适配器隔离（A-03）
 
-- Status: proposed
+- Status: accepted
 - Owner: maintainer
 - Date: 2026-12-22
 - Supersedes: none
@@ -50,4 +50,4 @@
 - 合约：adapter snapshot/command schema 测试；异常/缺失结构 fail-closed；fiber cycle/depth bounded。
 - 回归：真实当前版本 detect/read rows/read-write target/confirm/reject/status 与现有 E343-E354 守卫全部通过；迁移阶段每步保留旧路径可回滚。
 - 性能上界：DOM/fiber 只读快照不得引入全文档 O(N) 额外扫描超过既有基线；记录脱敏计数。
-- 本 ADR proposed 不得先改运行时代码。
+- 本 ADR 已获用户批准（2026-12-22）；实现 PR 按阶段补齐上述守卫。
