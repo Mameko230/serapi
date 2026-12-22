@@ -854,7 +854,12 @@ function createViews() {
       setEngineVisible(false);
     }
   });
-  engine.webContents.on('did-start-navigation', () => { engineInjected = false; engineBridgeReady = false; engine.__serapiInjected = false; engine.__serapiBridgeReady = false; engine.__serapiNavigationEpoch = Number(engine.__serapiNavigationEpoch || 0) + 1; engine.__serapiInjectAttempts = 0; });
+  engine.webContents.on('did-start-navigation', (_event, _url, _isInPlace, isMainFrame) => {
+    if (isMainFrame === false) return;
+    engineInjected = false; engineBridgeReady = false; engine.__serapiInjected = false; engine.__serapiBridgeReady = false;
+    engine.__serapiNavigationEpoch = Number(engine.__serapiNavigationEpoch || 0) + 1;
+    engine.__serapiInjectAttempts = 0;
+  });
   engine.webContents.on('page-title-updated', (_event, title) => {
     const tab = activeEngineTab();
     if (tab && title) { tab.title = String(title).slice(0, 80); broadcastTabs(); }
