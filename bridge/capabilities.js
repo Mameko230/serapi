@@ -78,7 +78,10 @@ export function create(deps) {
       if (!f.findReplace) reasons.findReplace = '需要新版编辑器（原生查找替换）';
       if (!f.confirm) reasons.confirm = '新版编辑器：确认接口尚未就绪';
       if (!f.readSegment) reasons.readSegment = '当前段编辑器尚未就绪';
-      return { ok: !!kind, editor: kind, features: f, reasons: reasons,
+      var evidence = {};
+      Object.keys(f).forEach(function (key) { if (typeof f[key] === 'boolean') evidence[key] = f[key] ? 'probe' : 'unavailable'; });
+      evidence.endpoints = f.endpoints ? 'probe' : 'unavailable';
+      return { ok: !!kind, editor: kind, features: f, reasons: reasons, capabilityEvidence: evidence,
                fingerprint: pageFingerprint(),
                adapter: {
                  id: "memoq-webtrans-new", schemaVersion: 1,
@@ -87,6 +90,8 @@ export function create(deps) {
                  contract: "capabilities-v1",
                  capabilitiesSource: (kind === "new" ? "probe" : "unavailable"),
                  schemaSupported: kind === "new",
+                 minProtocolVersion: 1, maxProtocolVersion: 1,
+                 statusVocabulary: ["untranslated", "edited", "reviewer1", "reviewer2", "confirmed", "rejected"],
                  rowIdentity: { schema: "opaque-rowid-v1", mode: "dense-positional" },
                } };
     }

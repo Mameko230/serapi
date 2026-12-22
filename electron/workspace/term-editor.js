@@ -33,7 +33,8 @@
     function termBridgeBlocked() {
       const get = deps.getBridgeStatus;
       const bh = typeof get === "function" ? get() : null;
-      if (bh && ["failed", "timeout", "degraded"].includes(String(bh.state || ""))) {
+      if (bh && (["failed", "timeout", "degraded"].includes(String(bh.state || ""))
+          || (Number(bh.adapterSchema || 0) > 0 && Number(bh.adapterSchema) !== 1))) {
         toast("Bridge 未就绪：已禁用术语写入，请刷新或重载 Engine Tab");
         return true;
       }

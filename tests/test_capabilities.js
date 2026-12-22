@@ -73,5 +73,11 @@ assert.strictEqual(nc.adapter.contractVersion, 1);
 assert.strictEqual(nc.adapter.protocolVersion, 1);
 assert.strictEqual(nc.adapter.capabilitiesSource, 'probe');
 assert.strictEqual(nc.adapter.schemaSupported, true);
+assert.strictEqual(nc.adapter.minProtocolVersion, 1);
+assert.strictEqual(nc.adapter.maxProtocolVersion, 1);
+assert.ok(Array.isArray(nc.adapter.statusVocabulary) && nc.adapter.statusVocabulary.includes('confirmed'));
+assert.strictEqual(nc.capabilityEvidence.listRows, nc.features.listRows ? 'probe' : 'unavailable');
+assert.strictEqual(nc.capabilityEvidence.confirm, 'probe');
+assert.strictEqual(nc.capabilityEvidence.endpoints, 'probe');
 
 console.log('CAPABILITIES_TEST: PASS');

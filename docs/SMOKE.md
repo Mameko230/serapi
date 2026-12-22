@@ -1344,3 +1344,9 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 - 点击 Reload：仍为坏 bundle 时 injectId 变 inj-2、继续 failed/timeout，按钮仍在。
 - 恢复 good bundle 后点击 Reload：main 清缓存重读 bundle，injectId=inj-2 后 bridgeHealth=ready、errorCode空、buildId匹配当前good、按钮自动移除、segments2500。
 - term editor 真机 failed 状态点击：设置 bridgeHealth=term-smoke 后点击 #actQuickTerm，toast “Bridge 未就绪：已禁用术语写入，请刷新或重载 Engine Tab”；打开术语对话框填入唯一测试术语并点击 #termSubmit，同样只出现禁用 toast、不进入写请求，未新增术语；已关闭对话框并恢复 ready health。
+
+## E354 A-01 contract/schema（2026-12-22，真机当前版）
+
+- capabilities.adapter：contractVersion=1/protocolVersion=1/editorVersion=unknown/capabilitiesSource=probe/schemaSupported=true/min-maxProtocol=1/statusVocabulary present/rowIdentity dense-positional；capabilityEvidence listRows=probe、confirm=probe。
+- 模拟 ready 但 adapterSchema=2：saveCurrentSegment(true) 返回 ok=false/stage=bridge/reason=bridge-not-ready:unknown（原因码待细化 schema-unsupported）；quick-add 点击显示 Bridge 禁用术语 toast；随后恢复原 health ready。
+- 仍待：real 13.0 fixtures A09 暂缓；feature evidence当前为统一 probe来源而非每feature单独探测函数。
