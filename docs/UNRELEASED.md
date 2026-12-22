@@ -307,3 +307,7 @@
 
 - 真机网络离线写回失败时 toast/reason 暴露完整 memoQ URL、项目和文档 GUID/API 路径。新增 segment_api.safeWriteError：网络类异常统一 network-error；其他错误移除 URL/GUID并截断，仅返回 write ERR + 安全文本。
 - 静态守卫在 test_bridge_ready_handshake。原 P0-09 失败保留 dirty/userEdited/draft 行为不变。
+
+### 本分支 E365 P0-06 extra newline nodeType null
+
+- 根因 memoQ tag toDOM 渲染 attrs.output=null。adapter writeView 缺失 output 归一为空串；真机 row19 额外 Enter 保存 wrote=true，服务端 4 个换行 Tag [mq:rxt br, mq:ch, mq:rxt newline, mq:rxt newline] 顺序符合 last-effective copy。

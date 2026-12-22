@@ -44,3 +44,5 @@ for (const f of consumers) {
   }
 }
 console.log('ADAPTER_CONTRACT_TEST: PASS');
+
+assert.ok(src.includes("tagAttrs.output = \"\""), "adaptor normalizes missing tag output");
