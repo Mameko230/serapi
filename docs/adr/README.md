@@ -41,5 +41,6 @@ superseded   被更新的 ADR 取代
 | 0021 | Canonical 文档身份、单一代次与草稿键迁移 | accepted |
 | 0022 | Opaque rowId 身份与适配器边界 | accepted |
 | 0023 | Bridge 注入 ready 握手、失败诊断与有界重试 | accepted |
+| 0024 | Version/schema 契约与真实 capabilities | accepted |
 
 > 这 4 个是追溯记录（retro-ADR），用于固定已经落地但此前只存在于 commit/roadmap 的决定。
