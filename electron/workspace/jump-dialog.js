@@ -128,16 +128,22 @@ async function performJumpToSegment() {
     // virtual scaffold; otherwise an out-of-range segment can be fabricated.
     let total = Number(getDocumentRowTotal()) || 0;
     if (total && target > total) {
-      const probe = await withTimeout(host.invokeEngineApi("windowRows", [0, 1]), 8000)
+      // Probe the requested position itself. Asking for [0,1] can only return
+      // the stale 100-row initial total and never lets the bridge advance past
+      // it; a request at target-1 either returns that real row or proves the
+      // requested segment does not exist.
+      const probe = await withTimeout(host.invokeEngineApi("windowRows", [target - 1, 1]), 8000)
         .catch(() => null);
       const probed = probe && probe.ok && probe.value && probe.value.ok
         ? Number(probe.value.total) || 0 : 0;
-      if (probed > 0) {
-        total = probed;
-        setDocumentRowTotal(probed);
-      }
-      if (total && target > total) {
-        deps.toast(`文档只有 ${total} 段，不能跳到第 ${target} 段`);
+      const rows = probe && probe.ok && probe.value && probe.value.ok && Array.isArray(probe.value.rows)
+        ? probe.value.rows : [];
+      const found = rows.some((row) => Number(row && row.rowNo) === target);
+      if (found) {
+        total = Math.max(total, target, Math.min(probed, target));
+        setDocumentRowTotal(total);
+      } else {
+        deps.toast(`文档中没有第 ${target} 段，不能跳转`);
         return;
       }
     }

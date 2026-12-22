@@ -1354,3 +1354,7 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 ## E361 第19段三换行tag写回误报 locked（2026-12-22 真机）
 
 - 真机 row19 source view locked=true、target view locked=false。确认 writeSegment 在 requestedRid 未命中时可能回退 activeView(source) 并先报 locked 的不安全路径；已限制 requestedRid 只能使用同 rowId target view 或 directWrite。真实 insertTextAtTarget X + saveCurrentSegment(false) -> ok,wrote=true,已保存当前段。另提 Fiber预算(depth60/hooks80/total4000)作为鲁棒性，不作为已证实根因。
+
+## E362 跳转旧 total100（2026-12-22 真机）
+
+- 强制 documentRowTotal=100 后 set #jumpInput=1500 调 performJumpToSegment：返回 total=2500、cur=1500、toast 已定位到第1500段。新探测目标行成功扩张，不再误报只有100段。

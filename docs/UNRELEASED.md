@@ -291,3 +291,9 @@
 - 修复：requestedRid 写回只在 findViewByRow 命中，或 activeView 的 rowId 相同且 segmentType=target 时使用；否则走 rowId-scoped directWrite，绝不以 source/别的行代替。
 - 同时将 findView bounded 预算调为 depth60/hooks80/total4000（仍防cycle/爆炸）作为复杂真实 Fiber 的鲁棒性，新增 deep-fiber 回归；没有证据证明400是本次根因。
 - 真机 showEngine 后 row19 target view found/locked=false；真实 focusTargetLine+insertTextAtTarget X+saveCurrentSegment(false) 返回 ok/wrote=true/已保存当前段；源/目标值成功写回。
+
+### 本分支：E362 筛选取消后跳转只有100段（2026-12-22 真机）
+
+- 原因：首次文档仅100行未滚动时 documentRowTotal/桥 total 可停在100；跳转超已知总数时原探测 windowRows[0,1] 只能验证旧100窗口，永远不能扩张，错误 toast 文档只有100段。
+- 修复：jump-dialog 探测 windowRows[target-1,1]，以返回行是否包含 target 判断存在；存在才推进 total，至少保留 target，不把 fake probed total当上限；不存在提示文档没有第N段且不伪造总数。
+- 真机：设置 documentRowTotal=100 后跳1500 -> total=2500、current=1500、toast已定位到第1500段；test_jump_dialog 更新通过。
