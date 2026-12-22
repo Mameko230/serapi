@@ -341,6 +341,7 @@ export function startBridge() {
         __previewContext = newBridgeModuleApi('preview_context.js', '__mdPreviewContext').create({
           fetch: newApiFetch, headers: newApiHeaders, docBase: newDocApiBase, translationBase: function () { return window.__mdApiClient ? window.__mdApiClient.translationBase() : null; },
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
+          rowsState: newRowsApiState,
         });
       }
       return __previewContext;

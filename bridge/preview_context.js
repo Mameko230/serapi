@@ -225,12 +225,24 @@ function load(force, clientToken) {
             }
             var parsed = parseExtras(t);
             for (var k = 0; k < rowIds.length; k++) {
-              var rowNo = Number(rowIds[k]) + 1;
-              if (!isFinite(rowNo) || rowNo <= 0) continue;
+              var rawRid = rowIds[k];
+              var rowId = typeof rawRid === 'string' ? rawRid : (typeof rawRid === 'number' && Number.isFinite(rawRid) ? String(rawRid) : '');
+              if (!rowId) continue;
+              var rowNo = null;
+              var rs = null;
+              try { rs = deps.rowsState ? deps.rowsState().rows : null; } catch (eRs) {}
+              for (var ridk in (rs || {})) {
+                if (Object.prototype.hasOwnProperty.call(rs, ridk) && rs[ridk] && String(rs[ridk].rowId) === rowId) { rowNo = rs[ridk].rowNo; break; }
+              }
+              // Legacy dense adapter only; opaque rows require adapter supplied rowNo.
+              if (rowNo === null && /^(0|[1-9][0-9]*)$/.test(rowId)) rowNo = Number(rowId) + 1;
+              if (!Number.isFinite(Number(rowNo)) || Number(rowNo) <= 0) continue;
+              rowNo = Number(rowNo);
               var row = byNo[rowNo];
               if (!row) {
                 row = byNo[rowNo] = {
                   rowNo: rowNo,
+                  rowId: rowId,
                   labIdx: labIdx,
                   sourcecell: span ? String(span.getAttribute('sourcecell') || '') : '',
                   extras: [],
