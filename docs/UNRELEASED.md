@@ -260,3 +260,8 @@
 - adapter_dom 新增 findView（原 segment_view React Fiber hook/state/props 查找全部移入，depth50/hook40/总budget400 防 cycle/爆炸）、activeProseMirror、viewRow。
 - segment_view newFindView/newActiveView/newViewRow 只调用 adapter；业务模块不再遍历 Fiber。
 - 全量170/170、Electron contracts/check_arch PASS；真机重启 bridge ready、md=true、2500行、preview2500、gen2。
+
+### 本分支：E357 ADR-0025 规范化 View snapshot/写命令（2026-12-22）
+
+- adapter_dom 新增 anyView/viewAttrs/viewTokens/writeView：React/PM view 选择、attrs/tokens 读取、schema/tr/replaceWith/dispatch 写入全部留在 adapter；业务 segment_view 的 newAnyView/newReadSegment/newWriteSegment/newSegmentTokens 只做依赖包装。
+- 写入返回稳定错误 tag attrs missing；newline_write_attrs/preview/editor tests 注入 adapter；全量170/170、Electron contracts、check_arch PASS。真机重启 ready/md/2500/preview2500。仍待写回真实 confirm 回归、row-ops DOM 命令层收尾与去 require 耦合。
