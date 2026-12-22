@@ -1350,3 +1350,7 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 - capabilities.adapter：contractVersion=1/protocolVersion=1/editorVersion=unknown/capabilitiesSource=probe/schemaSupported=true/min-maxProtocol=1/statusVocabulary present/rowIdentity dense-positional；capabilityEvidence listRows=probe、confirm=probe。
 - 模拟 ready 但 adapterSchema=2：saveCurrentSegment(true) 返回 ok=false/stage=bridge/reason=bridge-not-ready:unknown（原因码待细化 schema-unsupported）；quick-add 点击显示 Bridge 禁用术语 toast；随后恢复原 health ready。
 - 仍待：real 13.0 fixtures A09 暂缓；feature evidence当前为统一 probe来源而非每feature单独探测函数。
+
+## E361 第19段三换行tag写回误报 locked（2026-12-22 真机）
+
+- 真机 row19 source view locked=true、target view locked=false。确认 writeSegment 在 requestedRid 未命中时可能回退 activeView(source) 并先报 locked 的不安全路径；已限制 requestedRid 只能使用同 rowId target view 或 directWrite。真实 insertTextAtTarget X + saveCurrentSegment(false) -> ok,wrote=true,已保存当前段。另提 Fiber预算(depth60/hooks80/total4000)作为鲁棒性，不作为已证实根因。
