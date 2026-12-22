@@ -122,6 +122,27 @@ export function create(deps) {
       });
     });
   }
+  function timedBody(promise, label) {
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        reject(new Error(label + ' timeout'));
+      }, PREVIEW_REQUEST_TIMEOUT_MS);
+      Promise.resolve(promise).then(function (value) {
+        if (settled) return;
+        settled = true;
+        if (typeof clearTimeout === "function") clearTimeout(timer);
+        resolve(value);
+      }, function (error) {
+        if (settled) return;
+        settled = true;
+        if (typeof clearTimeout === "function") clearTimeout(timer);
+        reject(error);
+      });
+    });
+  }
   var CACHE_TTL_MS = 5 * 60 * 1000;
 function load(force, clientToken) {
       var docKey = location.pathname;
@@ -129,7 +150,6 @@ function load(force, clientToken) {
       var requestToken = clientToken !== undefined && clientToken !== null
         ? String(clientToken)
         : String(window.__md._previewCtxSeq = (window.__md._previewCtxSeq || 0) + 1);
-      window.__md._previewCtxToken = requestToken;
       function requestStillCurrent() {
         return location.pathname === docKey && window.__md._previewCtxToken === requestToken;
       }
@@ -140,6 +160,10 @@ function load(force, clientToken) {
       if (!force && old && old.doc === docKey && old.status === 'pending') {
         return { ok: true, pending: true };
       }
+      // Only a request that actually starts may own the pending slot. A cached
+      // pending reply with a new workspace retry token must not overwrite the
+      // original request token, otherwise its timeout/retry becomes invisible.
+      window.__md._previewCtxToken = requestToken;
       window.__md._previewCtx = { doc: docKey, status: 'pending', rows: [], at: Date.now() };
       var editorBase = deps.docBase && deps.docBase();
       if (!editorBase) {
@@ -153,7 +177,7 @@ function load(force, clientToken) {
       var metaUrl = transBase + '/preview/meta';
       timedFetch(metaUrl, { headers: headers }).then(function (r) {
         if (!r.ok) throw new Error('preview/meta HTTP ' + r.status);
-        return r.json();
+        return timedBody(r.json(), 'preview/meta body');
       }).then(function (meta) {
         var metaRow = Array.isArray(meta) ? meta[0] : (meta || {});
         var files = (metaRow && metaRow.files) || [];
@@ -164,7 +188,7 @@ function load(force, clientToken) {
           return timedFetch(transBase + '/preview/html/' + encodeURIComponent(name), { headers: headers })
             .then(function (resp) {
               if (!resp.ok) throw new Error('preview/html HTTP ' + resp.status);
-              return resp.text();
+              return timedBody(resp.text(), 'preview/html body');
             }).then(function (html) {
               return { file: file, html: html };
             }).catch(function () {
