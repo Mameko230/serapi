@@ -6,16 +6,7 @@ export function create(deps) {
     }
     // 无焦点兜底：按 DOM 扫描所有段，优先取未锁定的译文段（自动化测试用）
     function newAnyView() {
-      var pms = deps.pagePmList();
-      var fallback = null;
-      for (var i = 0; i < pms.length; i++) {
-        var v = newFindView(pms[i]);
-        if (v && v.state.doc.attrs.segmentType === 'target') {
-          if (!v.state.doc.attrs.locked) return v;
-          if (!fallback) fallback = v;
-        }
-      }
-      return fallback;
+      return window.__serapiBridge.require('adapter_dom.js').anyView(deps.pagePmList());
     }
     function newActiveView() {
       var sel = window.getSelection();
@@ -25,36 +16,20 @@ export function create(deps) {
       return pm ? newFindView(pm) : null;
     }
     function newSegmentTokens(view) {
-      var doc = view.state.doc;
-      var tokens = [];
-      doc.forEach(function (node) {
-        if (node.isText) {
-          var marks = node.marks.map(function (m) { return m.type.name; });
-          tokens.push({ t: 'text', v: node.text, marks: marks });
-        } else if (node.type.name === 'tag') {
-          tokens.push({
-            t: 'tag',
-            name: node.attrs.name || '',
-            display: node.attrs.displayText || '',
-            tagType: node.attrs.type || '',
-            attrs: node.attrs,
-          });
-        }
-      });
-      return tokens;
+      return window.__serapiBridge.require('adapter_dom.js').viewTokens(view);
     }
     function newViewRow(view) {
       var dom = view && view.dom;
       return window.__serapiBridge.require('adapter_dom.js').viewRow(dom);
     }
     function newReadSegment(view) {
-      var doc = view.state.doc;
+      var docAttrs = window.__serapiBridge.require('adapter_dom.js').viewAttrs(view);
       var row = newViewRow(view);
       var rowId = row ? deps.rowIdOf(row) : null;
       var res = {
-        rowId: (rowId !== null && rowId !== undefined) ? rowId : doc.attrs.rowId,
+        rowId: (rowId !== null && rowId !== undefined) ? rowId : docAttrs.rowId,
         rowNo: row ? deps.rowIndexOf(row) : null,
-        locked: !!doc.attrs.locked,
+        locked: !!docAttrs.locked,
         tokens: newSegmentTokens(view),
       };
       // 同行原文 tokens（桌面端左原文栏对照用）
@@ -165,49 +140,7 @@ export function create(deps) {
       return out;
     }
     function newWriteSegment(view, tokens, sourceNewlineAttrs) {
-      var schema = view.state.schema;
-      // 目标段已有 mq:ch 时克隆它的 attrs 作为兜底；优先用同段原文的
-      // mq:ch 节点 attrs，否则 memoQ 会把它当成一颗全新的 tag，编号从 2 开始。
-      var brAttrs = null;
-      view.state.doc.forEach(function (node) {
-        if (!brAttrs && node.type.name === 'tag' && node.attrs.name === 'mq:ch') {
-          brAttrs = JSON.parse(JSON.stringify(node.attrs));
-        }
-      });
-      var sourceAttrs = Array.isArray(sourceNewlineAttrs) ? sourceNewlineAttrs : [];
-      var newlineCursor = 0;
-      var nodes = [];
-      for (var i = 0; i < tokens.length; i++) {
-        var tk = tokens[i];
-        if (tk.t === 'text') {
-          var mk = (tk.marks || []).map(function (n) { return schema.marks[n]; }).filter(Boolean);
-          nodes.push(schema.text(tk.v, mk.length ? mk : undefined));
-        } else if (tk.t === 'tag') {
-          if (!tk.attrs) return { ok: false, err: 'tag 缺少 attrs，无法重建' };
-          nodes.push(schema.nodes.tag.create(newViewAttrs(tk.attrs)));
-        } else if (tk.t === 'newline') {
-          // 第一个换行对应原文第一个 mq:ch；多出的换行复用最后一颗原文 attrs
-          // （memoQ 对同型特殊 tag 会共用编号，不会凭空多出 tag）。
-          var attrs = null;
-          if (sourceAttrs.length) {
-            attrs = sourceAttrs[Math.min(newlineCursor, sourceAttrs.length - 1)];
-          } else if (brAttrs) {
-            attrs = brAttrs;
-          }
-          newlineCursor += 1;
-          if (attrs) {
-            nodes.push(schema.nodes.tag.create(newViewAttrs(attrs)));
-            continue;
-          }
-          nodes.push(schema.nodes.tag.create({
-            type: 'inline-self-closed', name: 'mq:ch', output: '',
-            isSpecial: true, displayText: 'br',
-            attributes: { val: { type: 1, value: '\r\n', name: 'val' } },
-          }));
-        }
-      }
-      view.dispatch(view.state.tr.replaceWith(0, view.state.doc.content.size, nodes));
-      return { ok: true };
+      return window.__serapiBridge.require('adapter_dom.js').writeView(view, tokens, sourceNewlineAttrs);
     }
 
     function newReadbackSymbols(view, symbols) {
