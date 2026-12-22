@@ -1,0 +1,31 @@
+{
+  "id": "memoq-webtrans-dom",
+  "contractVersion": 1,
+  "protocolVersion": 1,
+  "owner": "adapter_dom.js",
+  "description": "ADR-0025 normalized memoQ DOM/React/ProseMirror boundary. Private implementation access is allowed only in owner; consumers bind the adapter once per module through the bridge registry.",
+  "privateAccessPatterns": ["__reactFiber$", "__reactProps$", "pmViewDesc", "div.ProseMirror", "querySelector(", "querySelectorAll("],
+  "methods": [
+    "reactFiberKey",
+    "isReactFiberKey",
+    "proseMirrorSelector",
+    "queryProseMirror",
+    "closestProseMirror",
+    "query",
+    "queryAll",
+    "findView",
+    "activeProseMirror",
+    "viewRow",
+    "anyView",
+    "viewAttrs",
+    "viewTokens",
+    "writeView",
+    "openFindReplaceShortcut"
+  ],
+  "normalizedModels": {
+    "viewAttrs": ["rowId", "locked", "segmentType"],
+    "viewTokens": ["text", "tag"],
+    "findView": "bounded React Fiber traversal: depth <= 50, hooks <= 40, total budget <= 400",
+    "writeView": "accepts normalized tokens; owns ProseMirror schema/tr/dispatch"
+  }
+}

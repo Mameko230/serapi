@@ -1,3 +1,4 @@
+var __adapterDom = window.__serapiBridge.require('adapter_dom.js');
 /* 行操作：confirm/reject/lock/split/join，刷新/跳行/查找替换入口。 */
 export function create(deps) {
     function adapterSupportsWrites() {
@@ -241,7 +242,7 @@ export function create(deps) {
     function api_openFindReplace() {
       try {
         if (deps.detect() !== 'new') return { ok: false, err: 'find/replace new editor only' };
-        window.__serapiBridge.require('adapter_dom.js').openFindReplaceShortcut(document, window);
+        __adapterDom.openFindReplaceShortcut(document, window);
         return { ok: true };
       } catch (e) { return { ok: false, err: 'openFindReplace ERR ' + e.message }; }
     }

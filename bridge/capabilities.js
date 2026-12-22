@@ -1,3 +1,4 @@
+var __adapterDom = window.__serapiBridge.require('adapter_dom.js');
 /* 能力探测与结构指纹。 */
 export function create(deps) {
     function capabilities() {
@@ -114,7 +115,7 @@ export function create(deps) {
           for (var i = 0; i < pms.length; i++) {
             var host = pms[i].parentElement;
             if (host && Object.keys(host).some(function (k) {
-              return window.__serapiBridge.require('adapter_dom.js').isReactFiberKey(k);
+              return __adapterDom.isReactFiberKey(k);
             })) markers.reactFiber++;
           }
           markers.active = false;

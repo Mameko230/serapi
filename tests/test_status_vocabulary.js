@@ -9,6 +9,7 @@ assert.ok(rowOps.includes('r1Confirmed|r2Confirmed'), 'confirm success allowlist
 const context = { window: {} };
 context.window = context;
 vm.createContext(context);
+context.__serapiBridge = { require: (id) => id === 'adapter_dom.js' ? { query: () => null, queryAll: () => [] } : null };
 vm.runInContext(fs.readFileSync(path.join(root, 'bridge', 'row_status.js'), 'utf8').replace(/^export /gm, ''), context);
 for (const raw of ['r1Confirmed', 'reviewer1Confirmed', 'reviewer1', 'r1 confirmed']) {
   assert.strictEqual(context.__mdRowStatus.fromMeta({ status: raw }, true), 'reviewer1', raw);

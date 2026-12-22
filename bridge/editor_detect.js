@@ -1,3 +1,4 @@
+var __adapterDom = window.__serapiBridge.require('adapter_dom.js');
 /* 编辑器类型/版本识别与编辑状态 flags。 */
 var newEditorStateApi = (window.__serapiBridge && window.__serapiBridge.require('editor_state.js')) || newEditorStateApi;
 export function fingerprintHash(value) {
@@ -40,7 +41,7 @@ export function newEditFlags(view) {
     /* 从 Version-12.5-*.js 资源名提取编辑器版本；找不到返回空串。 */
 export function newEditorVersion() {
       try {
-        var ss = window.__serapiBridge.require('adapter_dom.js').queryAll(document, 'script[src]');
+        var ss = __adapterDom.queryAll(document, 'script[src]');
         for (var i = 0; i < ss.length; i++) {
           var src = String(ss[i].getAttribute('src') || ss[i].src || '');
           var m = /Version-([0-9.]+)-/.exec(src);

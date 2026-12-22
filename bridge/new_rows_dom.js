@@ -1,13 +1,14 @@
+var __adapterDom = window.__serapiBridge.require('adapter_dom.js');
 /* 新版段网格 DOM 读取辅助。 */
 export function create(deps) {
     function newRowsTable() {
       var p = deps.page();
-      return (p && p.rowsTable) ? window.__serapiBridge.require('adapter_dom.js').query(document, p.rowsTable) : null;
+      return (p && p.rowsTable) ? __adapterDom.query(document, p.rowsTable) : null;
     }
     function newRowElements() {
       var p = deps.page();
       if (!p || !p.row) return [];
-      return window.__serapiBridge.require('adapter_dom.js').queryAll(document, p.row);
+      return __adapterDom.queryAll(document, p.row);
     }
     function newRowRoleOf(row) {
       try { return row.closest((deps.page() && deps.page().rowRole) || '[role="row"]'); }
@@ -45,21 +46,21 @@ export function create(deps) {
       var sel = (p && side === 'target' && p.targetSegment)
         || (p && side === 'source' && p.sourceSegment)
         || '[data-segment-type="' + side + '"]';
-      return window.__serapiBridge.require('adapter_dom.js').query(row, sel);
+      return __adapterDom.query(row, sel);
     }
     function newCleanText(value) {
       return String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, 60);
     }
     function newSegmentText(seg) {
       if (!seg) return '';
-      var pm = window.__serapiBridge.require('adapter_dom.js').queryProseMirror(seg) || seg;
+      var pm = __adapterDom.queryProseMirror(seg) || seg;
       return newCleanText(pm.textContent);
     }
     function newRowBadges(row) {
       // 只收集状态徽标与匹配率（短文本），绝不读取原文/译文。
       var scope = newRowRoleOf(row) || row;
       var badge = null, rate = null;
-      var els = window.__serapiBridge.require('adapter_dom.js').queryAll(scope, '*');
+      var els = __adapterDom.queryAll(scope, '*');
       for (var i = 0; i < els.length; i++) {
         if (els[i].children.length) continue;
         var t = String(els[i].textContent || '').trim();
@@ -82,7 +83,7 @@ export function create(deps) {
        不走面板 React 状态：引擎页停放时面板不会随程序切行刷新。 */
     function newHitsPanel() {
       return document.getElementById('translationResultsListInner')
-        || window.__serapiBridge.require('adapter_dom.js').query(document, '[data-testid="translationResultsContainer"]');
+        || __adapterDom.query(document, '[data-testid="translationResultsContainer"]');
     }
 
     return { newRowsTable, newRowElements, newRowRoleOf, newRowIndexOf, newRowIdOf,
