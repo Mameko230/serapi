@@ -1,6 +1,6 @@
 # ADR-0021: Canonical 文档身份、单一代次与草稿键迁移
 
-- Status: proposed
+- Status: accepted
 - Owner: maintainer
 - Date: 2026-12-22
 - Supersedes: none
@@ -77,4 +77,4 @@ engine-sync 暴露只读 `documentIdentity`：`{ docKey, generation }`。
 - A→B→A：旧 A 的 progress/pageMeta/preview/ack/filter/virtual/detail 等响应到达时，即使 docKey 又等于 A，generation 不同也必须丢弃。
 - 草稿迁移：v2 当前文档键可迁 v3；v2 其他文档/不可证明归属键不认领；v3 写失败保留 v2；迁移成功后重复打开无重复迁移。
 - 回归：E334/E337/E341/E344/E346/E347 的现有守卫与 SMOKE 全部保留；新增 v2→v3 草稿恢复真机检查。
-- 本 ADR proposed 时不得按此改运行时代码；获批 accepted 后才开始实现 PR。
+- 本 ADR 已获用户批准（2026-12-22）；实现 PR 必须逐项补齐上述守卫。
