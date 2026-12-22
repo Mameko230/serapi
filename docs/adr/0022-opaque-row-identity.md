@@ -1,6 +1,6 @@
 # ADR-0022: Opaque rowId 身份与适配器边界
 
-- Status: proposed
+- Status: accepted
 - Owner: maintainer
 - Date: 2026-12-22
 - Supersedes: none
@@ -78,4 +78,4 @@
 - 状态/filter/preview：string key 对齐；无 `rowNo - 1`、`Number(rowId)` 残留；native/scan 结果一致。
 - 草稿：v3 key 中 opaque rowId 可编码且能恢复；不同 rowId 同 rowNo 不共享草稿。
 - 现有 ADR-0020/0021 guards 与 SMOKE 全部保持；新增 opaque-id synthetic contract fixture 与真实 dense 回归。
-- 本 ADR proposed 时不得按此改运行时代码。
+- 本 ADR 已获用户批准（2026-12-22）；实现 PR 必须按阶段补齐上述守卫。
