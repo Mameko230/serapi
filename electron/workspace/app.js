@@ -3769,7 +3769,7 @@ const engineSync = window.SerapiEngineSync.create({
   targetStateText,
   refreshHitsAfterAction,
   refreshNativeProgress,
-  resetNativeProgressForDocumentChange,
+  resetNativeProgressForDocumentChange, notifyInlineAssistDocumentChanged: () => inlineAssist && inlineAssist.invalidateDocument(), notifyInlineAssistRow: (seg) => inlineAssist && inlineAssist.refreshRow(seg),
   refreshPageMeta,
   statusLabel,
   getSegments: () => segments,
@@ -4002,7 +4002,7 @@ const writeBack = window.SerapiWriteBack.create({
   getSegmentDetailCache: () => segmentDetailCache,
   getStatusDowngradeAllowed: () => statusDowngradeAllowed,
   getSegments: () => segments,
-  getDocumentGeneration: () => engineSync.getDocumentGeneration(),
+  getDocumentGeneration: () => engineSync.getDocumentGeneration(), refreshInlineAssistRow: (seg) => inlineAssist && inlineAssist.refreshRow(seg),
 });
 const filterGlue = window.SerapiFilterGlue.create({
   document: window.document,

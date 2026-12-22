@@ -614,6 +614,16 @@
       hide();
     }
 
+    function refreshRow(seg) {
+      return v3Layer ? v3Layer.refreshRow(seg) : false;
+    }
+
+    function invalidateDocument() {
+      if (v3Layer) v3Layer.invalidate();
+      sentenceIndexCache = null;
+      hide();
+    }
+
     if (document && typeof document.addEventListener === "function") {
       document.addEventListener("input", onInput);
       document.addEventListener("compositionstart", hide, true);
@@ -636,6 +646,8 @@
       evaluateSentence,
       hide,
       invalidate,
+      invalidateDocument,
+      refreshRow,
       afterEditorRender,
       handleKeydown,
       getCandidate: () => active && active.candidate,

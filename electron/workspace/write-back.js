@@ -40,6 +40,7 @@ window.SerapiWriteBack = (() => {
     getStatusDowngradeAllowed,
     getSegments,
     getDocumentGeneration,
+    refreshInlineAssistRow,
     cleanTargetLines,
     } = deps;
 let saveAttemptSeq = 0;
@@ -265,6 +266,7 @@ async function saveCurrentSegmentInner(confirm, options) {
     refreshHitsAfterAction(seg, "write", 120);
     seg._dirty = false;
     seg._userEdited = false;
+    if (typeof refreshInlineAssistRow === "function") refreshInlineAssistRow(seg);
     seg._localEditSeq = (seg._localEditSeq || 0) + 1;
     seg._draftRestored = false;
     seg._detailLoaded = false;

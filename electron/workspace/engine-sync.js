@@ -65,6 +65,8 @@ window.SerapiEngineSync = (() => {
     refreshHitsAfterAction,
     refreshNativeProgress,
     resetNativeProgressForDocumentChange,
+    notifyInlineAssistDocumentChanged,
+    notifyInlineAssistRow,
     refreshPageMeta,
     statusLabel,
     } = deps;
@@ -185,6 +187,7 @@ function applyRemoteSegment(remote) {
   }
   if (remote.key) target.key = remote.key;
   target._remoteUpdatedAt = Date.now();
+  if (typeof notifyInlineAssistRow === "function") notifyInlineAssistRow(target);
   if (statusChanged) noteFilterStatusChange(target.no, nextStatus, false);
   if (statusChanged && getFilterIsActive()) scheduleSegmentListRender(60);
   patchSegmentListRow(target);
@@ -669,6 +672,7 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
           // a remembered-row restore will scroll to its own target afterwards.
           if (typeof resetSegmentListForDocumentChange === "function") resetSegmentListForDocumentChange();
           if (typeof resetNativeProgressForDocumentChange === "function") resetNativeProgressForDocumentChange();
+          if (typeof notifyInlineAssistDocumentChanged === "function") notifyInlineAssistDocumentChanged();
           // Refresh header/progress for the new document without waiting for
           // the 5s page-meta poll. refreshPageMeta clears the old native
           // progress and forces a fresh rowMeta request after the file change.

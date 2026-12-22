@@ -106,15 +106,15 @@
       if (seg._dirty || seg._userEdited || seg._writeDiverged) return false;
       const no = Number(seg.no);
       const old = snapshot.byRow.get(no);
-      if (!old) return false;
       const nextEntries = v3.buildIndex([{
         no, key: String(seg.key !== undefined && seg.key !== null ? seg.key : no),
         status: seg.status,
         srcRuns: deps.getRuns ? deps.getRuns(seg, "src") : seg.srcRuns,
         tgtRuns: deps.getRuns ? deps.getRuns(seg, "tgt") : seg.tgtRuns,
       }]);
-      if (JSON.stringify(old) === JSON.stringify(nextEntries)) return false;
-      snapshot.byRow.set(no, nextEntries);
+      if (JSON.stringify(old || []) === JSON.stringify(nextEntries)) return false;
+      if (nextEntries.length) snapshot.byRow.set(no, nextEntries);
+      else snapshot.byRow.delete(no);
       snapshot.entries = Array.from(snapshot.byRow.values()).flat();
       return true;
     }
