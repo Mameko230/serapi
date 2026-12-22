@@ -29,6 +29,7 @@ function makeHarness(options) {
   const status = { textContent: '' };
   const toasts = [];
   const clearedDrafts = [];
+  const savedDrafts = [];
   const writes = [];
   const confirms = [];
   const decisions = [];
@@ -70,6 +71,7 @@ function makeHarness(options) {
     isProjectNewlineToken: () => false, renderEditor: (target) => renders.push(target),
     selectSegment: (no, sourceName) => selected.push([no, sourceName]), sourceTokensFromRuns: () => [],
     clearDraft: (target) => clearedDrafts.push(target.key),
+    saveDraft: (target, lines, tokens) => { savedDrafts.push({ key: target.key, lines: lines.slice(), tokens }); return true; },
     autosaveNote: () => null,
     buildTargetTokensFromDom: () => [{ t: 'text', v: 'new' }],
     tokensToRuns: (tokens) => tokens,
@@ -92,7 +94,7 @@ function makeHarness(options) {
     getStatusDowngradeAllowed: () => downgrade,
     getSegments: () => segments, cleanTargetLines: () => ['new'],
   });
-  return { api, seg, status, toasts, clearedDrafts, writes, confirms, decisions, downgrade, refreshCalls, patchedStatuses, renders, selected };
+  return { api, seg, status, toasts, clearedDrafts, savedDrafts, writes, confirms, decisions, downgrade, refreshCalls, patchedStatuses, renders, selected };
 }
 
 async function serverWriteFailureKeepsLocalEdit() {
@@ -219,6 +221,7 @@ async function confirmPendingRetainsDraftUntilTerminal() {
   assert.strictEqual(res.pendingConfirm, true);
   assert.strictEqual(h.seg._dirty, true, 'pending confirm keeps draft-protective dirty state');
   assert.deepStrictEqual(h.clearedDrafts, [], 'pending confirm must not delete draft');
+  assert.ok(h.savedDrafts.some((d) => d.key === '6' && d.lines[0] === 'new'), 'pending confirm persists the new draft snapshot');
   assert.ok(h.toasts.every((m) => !m.includes('confirmed-current') && !m.includes('已确认当前段')), 'pending is not reported as success');
   const req = h.confirms[0][2];
   assert.strictEqual(h.api.handleRowActionResult({ action: 'confirm', ok: false, rowId: '6', requestId: req, err: 'failed' }), true);

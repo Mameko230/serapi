@@ -195,6 +195,6 @@
 
 ### 本分支：E348 ADR-0020 Confirm 回滚事务（2026-12-22）
 
-- confirm pending：保留 dirty/草稿，状态保持确认前，toast/status 只报“已提交确认，处理中”，仍可自动前进。
+- confirm pending：保留 dirty/草稿并显式 saveDraft 新快照，状态保持确认前，toast/status 只报“已提交确认，处理中”，仍可自动前进；终态 ack 更新 targetState/statusNote。
 - confirmTransactions(owner map by requestId)：成功终态才清 dirty/draft；若 localSeq 已变化则不清新编辑/新草稿。失败终态恢复原状态、dirty/userEdited、`_confirmFailed` 标记，不抢焦点、不强制写回；toast/状态提示草稿保留可在原行重试。
 - 测试 test_write_flow_guards 新增 pending 不删草稿、失败保留、成功清一次。

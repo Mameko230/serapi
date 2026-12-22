@@ -14,6 +14,10 @@ window.SerapiWriteBack = (() => {
     selectSegment,
     sourceTokensFromRuns,
     clearDraft,
+    saveDraft,
+    renderSegmentList,
+    statusLabel,
+    targetStateText,
     autosaveNote,
     buildTargetTokensFromDom,
     tokensToRuns,
@@ -257,6 +261,7 @@ async function saveCurrentSegmentInner(confirm, options) {
     // 一律拒绝覆盖——memoQ 原生 autosave 晚到的旧副本不得顶掉用户刚确认的内容。
     seg._localWrittenTgt = joined;
     seg._hasTags = tokens.some((token) => token && token.t === "tag");
+    if (confirm && typeof saveDraft === "function") saveDraft(seg, tgtLines, tokens);
     // 保存不等于“已编辑”：状态以服务端 meta.status 为准。PUT 成功响应
     // 带回了该行 meta.status，先据此更新本地投影；随后强制一次只读状态
     // 刷新核对（不能被写入前已在途的旧轮询压住这一行）。
@@ -407,7 +412,7 @@ function handleRowActionResult(data) {
       noteFilterStatusChange(seg.no, mapped, true);
       patchSegmentListRow(seg);
       if (getSegments()[state.current] === seg) {
-        
+        if (typeof targetStateText === "function") $("#targetState").textContent = targetStateText(seg);
         $("#statusNote").textContent = `第 ${seg.no} 段 · ${mapped}`;
       }
       toast(newer ? `第 ${seg.no} 段旧版本已确认，新编辑仍保留` : `第 ${seg.no} 段 · ${mapped}`);
@@ -420,7 +425,7 @@ function handleRowActionResult(data) {
     statusAuthority.clear(seg.key);
     patchSegmentListRow(seg);
     if (getSegments()[state.current] === seg) {
-      
+        if (typeof targetStateText === "function") $("#targetState").textContent = targetStateText(seg);
       $("#statusNote").textContent = `第 ${seg.no} 段 · 确认未生效 · 草稿已保留，可在该行重试`;
     }
     toast(`第 ${seg.no} 段确认未生效，草稿已保留；回到该行可恢复`);
