@@ -1303,3 +1303,10 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 - 阶段6 重启 dev：capabilities.adapter.rowIdentity 返回 schema opaque-rowid-v1/mode dense-positional；2500 行与 preview2500 正常。
 - 阶段7 重启 dev：capabilities dense-positional 下强制 refreshVisibleStatuses(true) 返回 true，2500 行状态收敛；读取/显示 rowId 为 string，preview2500。
 - 仍缺真实 opaque/sparse 服务端；该部分只能 synthetic contract，不能称真机通过。
+
+## E351 ADR-0023 Bridge handshake（2026-12-22，真机正常路径）
+
+- 重启 dev：engine `__serapiBridgeReady` ok=true、injectId=inj-1、buildId 与当前 bundle hash 匹配、modules loaded37 failed[]、`__md.ready=true`。
+- 启动稳定后 workspace：2500行，previewRows=2500，状态 canonical（edited2273/rejected1/reviewer2 133/confirmed77/reviewer1 16），说明正常握手无回归。
+- 新离线守卫 test_bridge_ready_handshake：registry failed只记录模块名/固定code不含异常原文，main 有 handshake injectId/buildId校验、导航epoch与重试常量。
+- 未完成：坏bundle/缺模块/超时/导航竞态的故障注入真机，workspace bridge-status fail-closed尚未接线。

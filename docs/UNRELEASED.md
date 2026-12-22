@@ -222,5 +222,5 @@
 
 - registry 加 fail/status 记录模块失败；build wrapper catch 调 fail；bridge ready 前校验核心 API + failed 空，发布 window.__serapiBridgeReady（injectId/buildId/protocolVersion/adapterSchema/modules/errorCode），成功才 md.ready/push bridge-ready，无 URL。
 - main injectBridge 生成 injectId + bundle hash buildId；executeJavaScript resolve 后必须校验 handshake injectId/buildId/ok；失败发脱敏 bridge-status 并按300/1000/3000ms同导航最多3次重试；导航 epoch 失效旧；保留 SERAPI_ENGINE_INVOKE smoke hook。
-- 真机正常启动：__serapiBridgeReady.ok=true, injectId=inj-1, modules loaded37 failed[], buildId匹配当前bundle；md.ready=true。
+- 真机正常启动：__serapiBridgeReady.ok=true, injectId=inj-1, modules loaded37 failed[], buildId匹配当前bundle；md.ready=true；启动稳定后2500行/preview2500/状态canonical。新增 test_bridge_ready_handshake 离线守卫；全量169/169。
 - 待做：workspace bridge-status consumer + write fail-closed UI/入口、故障注入测试（坏bundle/缺模块/超时/导航竞态）、ready 后的 A-01 schema。
