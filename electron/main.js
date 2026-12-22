@@ -1060,6 +1060,12 @@ function loadBridgeBundle() {
 
 let injectSequence = 0;
 const INJECT_RETRY_DELAYS = [300, 1000, 3000];
+function injectTimeout(promise, ms, code) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(code)), ms);
+    Promise.resolve(promise).then((value) => { clearTimeout(timer); resolve(value); }, (err) => { clearTimeout(timer); reject(err); });
+  });
+}
 async function injectBridge(targetView) {
   const target = targetView || engine;
   if (!target || target.__serapiInjected || target.__serapiInjecting) return;
@@ -1076,7 +1082,7 @@ async function injectBridge(targetView) {
     // whole bundle on top of it; only failures before bootstrap are safe to
     // retry. Post-bootstrap failures stay failed until the user reloads.
     let bridgeBootstrapped = true;
-    try { bridgeBootstrapped = !!(await target.webContents.executeJavaScript('!!window.__md', true)); } catch (_) {}
+    try { bridgeBootstrapped = !!(await injectTimeout(target.webContents.executeJavaScript('!!window.__md', true), 800, 'probe-timeout')); } catch (_) {}
     const attempts = Number(target.__serapiInjectRetries || 0);
     const retryInMs = !bridgeBootstrapped && attempts < INJECT_RETRY_DELAYS.length ? INJECT_RETRY_DELAYS[attempts] : 0;
     target.__serapiInjectRetries = attempts + 1;
@@ -1092,8 +1098,8 @@ async function injectBridge(targetView) {
     const buildId = crypto.createHash('sha256').update(bridgeBundle).digest('hex').slice(0, 16);
     const boot = { injectId, buildId, protocolVersion: 1 };
     if (navEpoch !== Number(target.__serapiNavigationEpoch || 0)) throw new Error('handshake-navigation-changed');
-    await target.webContents.executeJavaScript('window.__SERAPI_BOOTSTRAP = ' + JSON.stringify(boot) + '; window.__serapiBridgeReady = null;\n' + bridgeBundle, true);
-    const ready = await target.webContents.executeJavaScript('window.__serapiBridgeReady || null', true);
+    await injectTimeout(target.webContents.executeJavaScript('window.__SERAPI_BOOTSTRAP = ' + JSON.stringify(boot) + '; window.__serapiBridgeReady = null;\n' + bridgeBundle, true), 12000, 'handshake-timeout');
+    const ready = await injectTimeout(target.webContents.executeJavaScript('window.__serapiBridgeReady || null', true), 2000, 'handshake-timeout');
     if (!ready || String(ready.injectId) !== injectId || String(ready.buildId) !== buildId) throw new Error('handshake-mismatch');
     if (!ready.ok) throw new Error(String(ready.errorCode || 'bridge-not-ready'));
     if (navEpoch !== Number(target.__serapiNavigationEpoch || 0)) throw new Error('handshake-navigation-changed');
