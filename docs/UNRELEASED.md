@@ -31,6 +31,7 @@
 | 待发版 | 适配加固（B 类） | E342 native filter 显式不完整/无效 rowId fail-closed；preview data-kind 语言中立字段优先 | 本分支 | agent | 真机只读取样 + 离线通过 |
 | 待发版 | Bug 修复（B 类） | E343 dev 回归：uiConfig 更新原地保持引用（TM 覆盖整段恢复）；远端旧行状态不再降级 canonical status（第4段去抖动） | 本分支 | agent | 真机复现根因 + 离线通过 |
 | 待发版 | Bug 修复（B 类） | E344 定向 row-status event 的 stale DOM 降级不再压过 canonical server status，先走验证 | 本分支 | agent | 真机复现并验证稳定 |
+| 待发版 | Bug 修复（B 类） | E345 preview fetch 12s 超时 + 一次自动重试，避免 bridge pending 永久卡住段信息 | 本分支 | agent | 离线通过 |
 
 ## 详细记录
 
@@ -174,3 +175,9 @@
 - E343 后真机 stack 复查：`applyRemoteSegment` 已不再写状态；剩余抖动来自 `refreshStatusesForRowIds` 的 `applyEventStatus` 把 Engine DOM 定向事件 untranslated 直接覆盖 canonical edited，随后 `refreshVisibleStatuses` 又写回 edited。
 - `applyEventStatus` 对非本地授权（ctx.statusDowngradeAllowed）降级调用现有 `scheduleStatusVerification` 只读重核，不直接写入；升级仍即时应用。
 - 真机重启后 5 秒×250ms 轮询 5 段状态 changes=[]；wholeInsertMode()=replace；行4 mq:rxt tagRuleFor=normal（当前 resolved 仅 mq:ch newline，未复现所有 tag 当换行）。
+
+
+### 本分支：E345 preview 请求超时/重试（2026-12-22）
+
+- 实机：切到2500行文档后 `_previewCtx` pending>31s，meta/doc0等已返回但 Promise.all 被某个 preview html/fetch 挂住，段信息长期为空。
+- preview_context：meta/html 统一 `timedFetch` 12s 超时，超时进入 error；error 后同一 requestToken 自动重试一次（600ms），保留 token 代次校验，旧/新文档不串。workspace 的唯一 retry 仍存在，可在 bridge 自动重试后消费结果。
