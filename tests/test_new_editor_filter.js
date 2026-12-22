@@ -193,7 +193,7 @@ pushes.length = 0;
   assert.strictEqual(filterBody.filterSet.content.source.matchType, 'any');
   assert.strictEqual(filterBody.filterSet.content.shouldIncludeSegments, true);
   assert.strictEqual(ctx.__md._filter.active, true);
-  assert.strictEqual(JSON.stringify(ctx.__md._filter.rowIds), '[2]');
+  assert.strictEqual(JSON.stringify(ctx.__md._filter.rowIds), '["2"]');
 
   // 3) 过滤后段列表只按命中 rowId 取行；total = 命中数，行号保留原始编号。
   api.listRows();   // 触发过滤后的行数据分页
@@ -206,7 +206,7 @@ pushes.length = 0;
   assert.strictEqual(res.rows[0].rowNo, 3);
   const rowsReq = fetches[fetches.length - 1];
   assert.ok(rowsReq.url.endsWith('/rows'), rowsReq.url);
-  assert.strictEqual(JSON.stringify(JSON.parse(rowsReq.opts.body).rowIds), '[2]');
+  assert.strictEqual(JSON.stringify(JSON.parse(rowsReq.opts.body).rowIds), '["2"]');
   assert.strictEqual(api.expandRows(), false, '命中行已取完');
 
   // 4) 清除过滤：POST /filter 空 filterSet；恢复全量段列表。
@@ -257,7 +257,7 @@ pushes.length = 0;
   assert.strictEqual(snapshot.status, 'done');
   assert.strictEqual(snapshot.active, true);
   assert.strictEqual(snapshot.req, ret.req);
-  assert.strictEqual(JSON.stringify(Array.from(snapshot.rowIds)), '[2]', 'rowIds 保留 0 基 rowId');
+  assert.strictEqual(JSON.stringify(Array.from(snapshot.rowIds)), '["2"]', 'rowIds 保留 0 基 rowId');
   assert.strictEqual(JSON.stringify(Array.from(snapshot.rowNos)), '[3]', '段号 = 0 基 rowId + 1');
 
   // E342: explicit incomplete native result must error (workspace falls back to scan).
@@ -290,7 +290,7 @@ pushes.length = 0;
   snapshot = api.filterState();
   assert.strictEqual(snapshot.req, newest.req, 'filterState 必须停留在最新请求');
   assert.strictEqual(snapshot.status, 'done');
-  assert.strictEqual(JSON.stringify(Array.from(snapshot.rowIds)), '[3]',
+  assert.strictEqual(JSON.stringify(Array.from(snapshot.rowIds)), '["3"]',
     '旧分类（r1 → rowId 0）的迟到响应不能覆盖新分类（rejected → rowId 3）');
   assert.strictEqual(JSON.stringify(Array.from(snapshot.rowNos)), '[4]');
   assert.strictEqual(pushes.map((p) => JSON.parse(p)).some((p) => p.type === 'filter-error'), false);

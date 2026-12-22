@@ -216,7 +216,7 @@ export function startBridge() {
       if (!__filterWorkflow) {
         __filterWorkflow = newBridgeModuleApi('filter_workflow.js', '__mdFilterWorkflow').create({
           filterState: newFilterState, filterSet: newFilterSet,
-          filterPost: newFilterPost, rowsReset: newRowsApiReset,
+          filterPost: newFilterPost, rowsReset: newRowsApiReset, rowsState: newRowsApiState,
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
         });
       }
