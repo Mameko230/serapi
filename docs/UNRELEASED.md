@@ -265,3 +265,10 @@
 
 - adapter_dom 新增 anyView/viewAttrs/viewTokens/writeView：React/PM view 选择、attrs/tokens 读取、schema/tr/replaceWith/dispatch 写入全部留在 adapter；业务 segment_view 的 newAnyView/newReadSegment/newWriteSegment/newSegmentTokens 只做依赖包装。
 - 写入返回稳定错误 tag attrs missing；newline_write_attrs/preview/editor tests 注入 adapter；全量170/170、Electron contracts、check_arch PASS。真机重启 ready/md/2500/preview2500。仍待写回真实 confirm 回归、row-ops DOM 命令层收尾与去 require 耦合。
+
+### 本分支：E358 ADR-0025 native command 与依赖声明（2026-12-22）
+
+- row_ops.api_openFindReplace 的 Ctrl+F 原生 keyboard dispatch 移入 adapter_dom.openFindReplaceShortcut(document,window)；row_ops 只调用 adapter。
+- module-graph requires 为所有 adapter_dom 消费者声明依赖（bridge/capabilities/segment_view/row_ops/row_status/new_rows_dom/page_helpers/page_info/preview_context/editor_detect/new_rows）。
+- 真机 adapter 提取后回归：row6 select+saveCurrentSegment(true) 返回 pendingConfirm=true，等待约6秒后 local 变 reviewer2、dirty=false、confirm token清、自动前进row7，服务端 rowStatuses reviewer2。
+- 全量170/170、Electron contracts/check_arch PASS。

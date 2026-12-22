@@ -152,5 +152,21 @@ export function writeView(view, tokens, sourceNewlineAttrs) {
   return { ok: true };
 }
 
+export function openFindReplaceShortcut(doc, win) {
+  let el = null;
+  try {
+    const active = doc && doc.activeElement;
+    if (active && closestProseMirror(active)) el = active;
+  } catch (_) {}
+  if (!el) el = queryProseMirror(doc);
+  if (!el) el = doc && doc.body;
+  const init = { key: "f", code: "KeyF", keyCode: 70, which: 70,
+    ctrlKey: true, bubbles: true, cancelable: true, composed: true };
+  for (const type of ["keydown", "keypress", "keyup"]) {
+    try { el.dispatchEvent(new win.KeyboardEvent(type, init)); } catch (_) {}
+  }
+  return !!el;
+}
+
 window.__mdAdapterDom = { reactFiberKey, isReactFiberKey, proseMirrorSelector, queryProseMirror, closestProseMirror, query, queryAll,
-  findView, activeProseMirror, viewRow, anyView, viewAttrs, viewTokens, writeView };
+  findView, activeProseMirror, viewRow, anyView, viewAttrs, viewTokens, writeView, openFindReplaceShortcut };

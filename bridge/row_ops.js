@@ -240,23 +240,8 @@ export function create(deps) {
     // 新版原生查找替换：Qt 先打开引擎浮层，再调这里合成 Ctrl+F 打开 memoQ 自己的面板。
     function api_openFindReplace() {
       try {
-        if (deps.detect() !== 'new') return { ok: false, err: '查找替换仅新版支持' };
-        var el = null;
-        try {
-          var active = document.activeElement;
-          if (active && window.__serapiBridge.require('adapter_dom.js').closestProseMirror(active)) el = active;
-        } catch (e) {}
-        if (!el) {
-          try { el = window.__serapiBridge.require('adapter_dom.js').queryProseMirror(document); } catch (e) {}
-        }
-        if (!el) el = document.body;
-        var init = {
-          key: 'f', code: 'KeyF', keyCode: 70, which: 70,
-          ctrlKey: true, bubbles: true, cancelable: true, composed: true,
-        };
-        ['keydown', 'keypress', 'keyup'].forEach(function (type) {
-          try { el.dispatchEvent(new KeyboardEvent(type, init)); } catch (e) {}
-        });
+        if (deps.detect() !== 'new') return { ok: false, err: 'find/replace new editor only' };
+        window.__serapiBridge.require('adapter_dom.js').openFindReplaceShortcut(document, window);
         return { ok: true };
       } catch (e) { return { ok: false, err: 'openFindReplace ERR ' + e.message }; }
     }

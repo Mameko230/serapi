@@ -64,13 +64,15 @@
   "requires": {
     "tag_identity.js": [],
     "segment_view.js": [
-      "tag_identity.js"
+      "tag_identity.js",
+      "adapter_dom.js"
     ],
     "segment_api.js": [
       "symbols.js"
     ],
     "row_ops.js": [
-      "symbols.js"
+      "symbols.js",
+      "adapter_dom.js"
     ],
     "hits.js": [
       "symbols.js"
@@ -115,19 +117,42 @@
       "terms_api.js",
       "preview_context.js",
       "row_fetch.js",
-      "task_list_api.js"
+      "task_list_api.js",
+      "adapter_dom.js"
     ],
     "hits_api.js": [
       "hits.js"
     ],
     "editor_detect.js": [
-      "editor_state.js"
+      "editor_state.js",
+      "adapter_dom.js"
     ],
     "page_api.js": [
       "editor_state.js"
     ],
     "rows_runtime.js": [
       "row_status.js"
+    ],
+    "capabilities.js": [
+      "adapter_dom.js"
+    ],
+    "row_status.js": [
+      "adapter_dom.js"
+    ],
+    "new_rows_dom.js": [
+      "adapter_dom.js"
+    ],
+    "page_helpers.js": [
+      "adapter_dom.js"
+    ],
+    "page_info.js": [
+      "adapter_dom.js"
+    ],
+    "preview_context.js": [
+      "adapter_dom.js"
+    ],
+    "new_rows.js": [
+      "adapter_dom.js"
     ]
   },
   "exports": {
