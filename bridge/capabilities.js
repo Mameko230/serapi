@@ -84,6 +84,7 @@ export function create(deps) {
                  id: "memoq-webtrans-new", schemaVersion: 1,
                  editorVersion: String(f.version || ""),
                  contract: "capabilities-v1",
+                 rowIdentity: { schema: "opaque-rowid-v1", mode: "dense-positional" },
                } };
     }
 

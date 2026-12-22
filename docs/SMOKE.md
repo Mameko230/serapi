@@ -1300,4 +1300,5 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 - 对当前行 rowNo10/rowId"9" 调 refreshRowCacheByRow("9")：bridge ok，服务端 row 回读成功，workspace 缓存更新，证明当前 dense memoQ 接受 string rowIds 的 rows refresh 请求。
 - 第3阶段：对 rowNo10/rowId"9" 真实 confirm（saveCurrentSegment(true)）发送 string rowIds；返回 pendingConfirm，约1秒后本地状态变 reviewer2、dirty false，自动前进到 row11；服务端确认接受 string rowIds 批量 confirm 并到达终态。
 - 阶段5 preview rowId string 映射重启 dev：2500 行文档 previewRows=2500，dense 当前版通过。
+- 阶段6 重启 dev：capabilities.adapter.rowIdentity 返回 schema opaque-rowid-v1/mode dense-positional；2500 行与 preview2500 正常。
 - 仍缺真实 opaque/sparse 服务端；该部分只能 synthetic contract，不能称真机通过。

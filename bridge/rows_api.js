@@ -3,6 +3,27 @@ export function entryOf(deps, raw) {
     return deps.entry(raw);
   }
 
+export function rowIdentityMode(deps) {
+    try {
+      var api = deps.api || (window.__md && window.__md.api);
+      var caps = api && typeof api.capabilities === 'function' ? api.capabilities() : null;
+      var ri = caps && caps.adapter && caps.adapter.rowIdentity;
+      return ri && ri.schema === 'opaque-rowid-v1' ? String(ri.mode || '') : '';
+    } catch (_) { return ''; }
+  }
+
+export function idsForPositions(deps, st, startAt, end) {
+    if (Array.isArray(st.rowIdCatalog)) {
+      return st.rowIdCatalog.slice(startAt, end).map(function (id) {
+        return typeof id === 'string' ? id : (typeof id === 'number' && Number.isFinite(id) ? String(id) : '');
+      }).filter(function (id) { return !!id; });
+    }
+    if (rowIdentityMode(deps) !== 'dense-positional') return null;
+    var ids = [];
+    for (var i = startAt; i < end; i++) ids.push(i);
+    return ids;
+  }
+
 export function start(deps, count) {
     var st = deps.state();
     if (st.fetching || st.done) return false;
@@ -17,7 +38,8 @@ export function start(deps, count) {
     } else {
       var end = startAt + (count || st.chunk);
       if (total) end = Math.min(total, end);
-      for (var i = startAt; i < end; i++) ids.push(i);
+      ids = idsForPositions(deps, st, startAt, end);
+      if (ids === null) { st.error = 'opaque rowId requires adapter rowId catalog/cursor'; return false; }
     }
     if (!ids.length) { st.done = true; return false; }
     var base = deps.docBase();
@@ -87,9 +109,8 @@ export function jump(deps, rowNo) {
       startAt = Math.max(0, end - chunk);
     }
     if (!total) total = end;
-    var ids = [];
-    for (var i = startAt; i < end; i++) ids.push(i);
-    if (!ids.length) return { ok: false, err: '行号超出范围' };
+    var ids = idsForPositions(deps, st, startAt, end);
+    if (ids === null || !ids.length) return { ok: false, err: '行号超出范围' };
     var headers = deps.headers();
     headers['Content-Type'] = 'application/json';
     var docKey = deps.path();
@@ -146,9 +167,8 @@ export function prev(deps, count) {
     if (startAt <= 0) return false;
     var end = startAt;
     startAt = Math.max(0, startAt - (count || st.chunk || 100));
-    var ids = [];
-    for (var i = startAt; i < end; i++) ids.push(i);
-    if (!ids.length) return false;
+    var ids = idsForPositions(deps, st, startAt, end);
+    if (ids === null || !ids.length) return false;
     var base = deps.docBase();
     if (!base) return false;
     var headers = deps.headers();
