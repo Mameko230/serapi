@@ -1,6 +1,6 @@
 # ADR-0020: Confirm 事务的 pending 草稿保留与终态失败回滚
 
-- Status: proposed
+- Status: accepted
 - Owner: maintainer
 - Date: 2026-12-22
 - Supersedes: none
@@ -76,4 +76,4 @@ confirm 前服务端文本基线（已写入的 target/tokens）
 - 草稿测试：pending 期间草稿仍在；success 且无新编辑才删；success 遇到新编辑不覆盖；failure 后草稿可恢复。
 - 焦点测试：失败不改变当前行/光标；用户已在新行输入时新行草稿保留；用户已重新编辑旧行时旧快照不覆盖。
 - 真机 SMOKE：慢确认/失败确认下不显示成功、不丢草稿、不自动前进后强行拉回；pending 超时保持待核对且不二次确认。
-- 本 ADR 为 proposed 时不得按本 ADR 改运行时代码；获批并改为 accepted 后才可实施。
+- 本 ADR 已获用户批准（2026-12-22）；实现 PR 必须逐项补齐上述守卫。

@@ -37,6 +37,6 @@ superseded   被更新的 ADR 取代
 | 0017 | Inline assist v2 的上下文句级续写与 TM 精确候选 | accepted |
 | 0018 | Inline assist V3-lite：同文档句级对齐、字面相似与替换式续写 | accepted |
 | 0019 | 保存后拒绝的事务边界与确认 watchdog 生命周期 | accepted |
-| 0020 | Confirm 事务的 pending 草稿保留与终态失败回滚 | proposed |
+| 0020 | Confirm 事务的 pending 草稿保留与终态失败回滚 | accepted |
 
 > 这 4 个是追溯记录（retro-ADR），用于固定已经落地但此前只存在于 commit/roadmap 的决定。
