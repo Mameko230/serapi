@@ -357,9 +357,43 @@ function closeTagProfile() {
   if (overlay) overlay.hidden = true;
 }
 
+function openTagProfileFromPill(pill) {
+  if (!pill || !window.SerapiTagProfile) return;
+  const token = tagRender.domTagToken(pill.dataset.tagId);
+  if (!token) return;
+  const name = String(token.name || (token.attrs && token.attrs.name) || "");
+  const display = String(token.display && (token.display.text || token.display) || "");
+  if (!name && !display) return;
+  const action = tagProfileUi.getTagProfileResolved()
+    ? window.SerapiTagProfile.pillRuleAction(token, tagProfileUi.getTagProfileResolved())
+    : { mode: "new", pattern: name, display, label: "" };
+  openTagProfile();
+  if (action.mode === "edit" && action.rule) {
+    openTagProfileEditor(action.rule);
+    setTagProfileStatus(action.rule.source === "global" ? "命中全局规则，编辑后保存回全局" : "命中项目规则，编辑后保存回本项目");
+  } else {
+    openTagProfileEditor({
+      id: "", category: "variable", pattern: action.pattern || name,
+      display: action.display || display,
+      label: deps.TagCore.suggestRuleLabel(token, tagRender.tagValueOf(token)),
+      icon: "", color: "", close: "", qaExempt: true, countForLimit: false,
+      limits: { maxChars: null, maxLines: null },
+    });
+    setTagProfileStatus("未命中规则：按这个 Tag 的具体身份新增，选择分类与保存位置");
+  }
+}
+
+
 function initTagProfileUi() {
   if (window.__tagProfileUiBound) return;
   window.__tagProfileUiBound = true;
+  document.addEventListener("click", (event) => {
+    const pill = event.target && event.target.closest ? event.target.closest("#codePane .source-text .tag-pill") : null;
+    if (!pill) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openTagProfileFromPill(pill);
+  });
   document.querySelector("#tagProfileClose")?.addEventListener("click", closeTagProfile);
   document.querySelector("#tagProfileOverlay")?.addEventListener("click", (event) => {
     if (event.target === event.currentTarget) closeTagProfile();
@@ -500,7 +534,8 @@ function tagRuleFor(token) {
       tagRuleFor,
       getTagProfileResolved: () => tagProfileResolved,
       getTagProfileProjectKey: () => tagProfileProjectKey,
-      getTagProfileSettings: () => tagProfileSettings
+      getTagProfileSettings: () => tagProfileSettings,
+      openTagProfileFromPill
     };
   }
   return { create };

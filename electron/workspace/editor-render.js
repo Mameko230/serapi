@@ -16,10 +16,12 @@ window.SerapiEditorRender = (() => {
     runsFor,
     sourceTokensFromRuns,
     renderRuns,
-    applyLimitSnapshot,
+    projectLines,
+    weightedLength,
+    getLimitSettings,
+    getUiConfig,
     applyQaFocus,
     caretTextOffset,
-    computeLimitSnapshot,
     focusTargetLine,
     focusTargetLineAtX,
     isProjectNewlineToken,
@@ -35,6 +37,147 @@ window.SerapiEditorRender = (() => {
     getQaFocus,
     getDocumentRowTotal,
     } = deps;
+function limitNumber(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+function formatLimit(value) {
+  const n = Number(value) || 0;
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
+
+function limitSettings() {
+  return getLimitSettings() || {};
+}
+
+// 轻量实时限制：只算行数/逐行加权长度/整段长度，不跑全量 QA。
+function computeLimitSnapshot(seg) {
+  const limits = limitSettings();
+  const projectedTarget = seg ? projectLines(seg, "tgt") : [];
+  const projectedSource = seg ? projectLines(seg, "src") : [];
+  const lengths = projectedTarget.map((line) => line.length);
+  const sourceLengths = projectedSource.map((line) => line.length);
+  const rowLength = lengths.reduce((sum, n) => sum + n, 0);
+  const lineLimit = limitNumber(limits.lineLimit);
+  const rowLimit = limitNumber(limits.rowLimit);
+  const maxLines = limitNumber(limits.maxLines);
+  const overLines = new Set();
+  if (lineLimit) lengths.forEach((len, i) => { if (len > lineLimit) overLines.add(i); });
+  if (limits.compareSourceLines) {
+    lengths.forEach((len, i) => {
+      if (sourceLengths[i] !== undefined && len > sourceLengths[i]) overLines.add(i);
+    });
+  }
+  if (limits.compareSourceMaxLine && sourceLengths.length) {
+    const sourceMax = Math.max(...sourceLengths);
+    lengths.forEach((len, i) => { if (len > sourceMax) overLines.add(i); });
+  }
+  if (maxLines && lengths.length > maxLines) {
+    for (let i = maxLines; i < lengths.length; i++) overLines.add(i);
+  }
+  const rowOver = !!(rowLimit && rowLength > rowLimit);
+  const maxOver = !!(maxLines && lengths.length > maxLines);
+  return {
+    lineCount: lengths.length,
+    lengths,
+    sourceLengths,
+    rowLength,
+    maxLine: lengths.length ? Math.max(...lengths) : 0,
+    sourceMaxLine: sourceLengths.length ? Math.max(...sourceLengths) : 0,
+    overLines,
+    rowOver,
+    maxOver,
+    lineLimit,
+    rowLimit,
+    maxLines,
+    compareSourceLines: !!limits.compareSourceLines,
+    compareSourceMaxLine: !!limits.compareSourceMaxLine,
+  };
+}
+
+function limitChipText(snapshot) {
+  if (!snapshot) return "限制 —";
+  const bits = [];
+  if (snapshot.lineLimit) bits.push(String(snapshot.lineLimit));
+  if (snapshot.rowLimit) bits.push(String(snapshot.rowLimit));
+  if (snapshot.maxLines) bits.push(`${snapshot.maxLines} 行`);
+  return bits.length ? `限制 ${bits.join(" / ")}` : "限制 —";
+}
+
+function applyLimitSnapshot(seg, snapshot) {
+  if (!seg || !snapshot) return;
+  const pane = document.querySelector("#codePane");
+  if (!pane) return;
+  const rows = Array.from(pane.querySelectorAll(".code-row"));
+  const showAllCounts = ((getUiConfig() || {}).line_count_mode || "all") !== "over";
+  rows.forEach((row, i) => {
+    const len = snapshot.lengths[i];
+    const over = snapshot.overLines.has(i);
+    const sourceOnly = row.classList.contains("source-only");
+    const rowOver = snapshot.rowOver && i === rows.length - 1 && !over;
+    row.classList.toggle("over-limit", !sourceOnly && (over || rowOver));
+    const badge = row.querySelector(".line-limit");
+    if (!badge) return;
+    if (sourceOnly) {
+      badge.textContent = "";
+      badge.classList.remove("over", "row-over");
+      badge.removeAttribute("title");
+      return;
+    }
+    // 全部行是默认；简化模式只保留真正超限/整段超限的行。普通行只显示
+    // 本行字数，超限行才带 /上限 与 +超出量，避免每行都像警告。
+    if (!showAllCounts && !over && !rowOver) {
+      badge.textContent = "";
+      badge.classList.remove("over", "row-over");
+      badge.removeAttribute("title");
+      return;
+    }
+    const extra = snapshot.lineLimit && len > snapshot.lineLimit
+      ? ` +${formatLimit(len - snapshot.lineLimit)}` : "";
+    badge.textContent = over && snapshot.lineLimit
+      ? `${formatLimit(len)}/${snapshot.lineLimit}${extra}` : formatLimit(len);
+    badge.classList.toggle("over", !!over);
+    badge.classList.toggle("row-over", !!rowOver && !over);
+    badge.title = [
+      `本行 ${formatLimit(len)} 字`,
+      snapshot.lineLimit ? `每行上限 ${formatLimit(snapshot.lineLimit)}` : "",
+      over ? "已超限" : (rowOver ? "整段超限" : ""),
+      "全角1/半角0.5，Tag不计",
+    ].filter(Boolean).join("；");
+  });
+  const overCount = snapshot.overLines.size + (snapshot.rowOver ? 1 : 0);
+  const stat = document.querySelector("#editorStat");
+  if (stat) {
+    const srcTotal = snapshot.sourceLengths.reduce((sum, n) => sum + n, 0);
+    stat.textContent = `${snapshot.lineCount} 行 · ${formatLimit(srcTotal)} / ${formatLimit(snapshot.rowLength)} 字`
+      + (overCount ? ` · ${overCount} 行超限` : "");
+  }
+  const chip = document.querySelector("#limitChip");
+  if (chip) {
+    chip.textContent = limitChipText(snapshot);
+    chip.classList.toggle("over", !!overCount);
+  }
+  updateEditorLimitHint(seg, snapshot.overLines, snapshot);
+}
+
+function updateEditorLimitHint(seg, overLines, snapshot) {
+  const el = document.querySelector("#editorLimitHint");
+  if (!el) return;
+  const limits = limitSettings();
+  const parts = [];
+  if (limits.lineLimit) parts.push(`每行≤${limits.lineLimit}`);
+  if (limits.rowLimit) parts.push(`整段≤${limits.rowLimit}`);
+  if (limits.maxLines) parts.push(`≤${limits.maxLines}行`);
+  const targetLines = snapshot ? snapshot.lineCount : (seg && seg.tgtLines ? seg.tgtLines.length : 0);
+  const targetChars = snapshot ? snapshot.rowLength : weightedLength(seg && seg.tgt);
+  const over = overLines && overLines.size ? overLines.size : 0;
+  el.textContent = over
+    ? `本段 ${targetLines} 行/${formatLimit(targetChars)} 字 · ${over} 行超限`
+    : (parts.length ? `本段 ${targetLines} 行/${formatLimit(targetChars)} 字 · 限制 ${parts.join(" / ")}` : `本段 ${targetLines} 行/${formatLimit(targetChars)} 字 · 未设限制`);
+  el.classList.toggle("over", !!over);
+}
+
 function codeRows(seg, qaLine = -1) {
   const srcLineRuns = tagWritePlan.locateSourceRuns(runsFor(seg, "src"), sourceTokensFromRuns(seg));
   const tgtLineRuns = runsFor(seg, "tgt");
@@ -344,6 +487,11 @@ function renderEditor(seg) {
 }
     return {
       codeRows,
+      computeLimitSnapshot,
+      applyLimitSnapshot,
+      limitNumber,
+      limitChipText,
+      updateEditorLimitHint,
       targetEditorLines,
       normalizeTargetEditorLines,
       normalizeTargetEditorDom,

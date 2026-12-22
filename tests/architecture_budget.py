@@ -7,5 +7,5 @@ down over time; raising them requires an explicit architecture decision.
 """
 
 BRIDGE_MAX_LINES = 650
-APP_MAX_LINES = 4500  # composition-root budget: only lower, never raise for feature work
+APP_MAX_LINES = 4318  # E335: lower after moving limits + tag-pill entry; only lower, never raise
 WORKSPACE_CONTRACT_MAX_LINES = 1200

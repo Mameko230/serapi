@@ -21,6 +21,7 @@
 | 待发版 | Bug 修复（A 类） | E333-Mac 冷构建在打包前生成 Engine Bridge，避免干净树 `.app` 缺少 `bridge/bundle.js` | 本分支 | agent | 最新 main 复现退出0但缺资源；arm64 包与只读握手待本机验收 |
 | 待发版 | Bug 修复（B 类） | E333 文档切换回退定位与字数进度：无记忆新文档回到首段顶部，已翻译统计随当前文档更新，迟到 rowMeta 不覆盖新文档 | 本分支 | agent | dev 通过（实际无记忆文档切换验证）；安装版待复测 |
 | 待发版 | Bug/设计加固（B 类，P0 相邻） | E334 跨文档状态/草稿隔离、save/confirm/ack 迟到覆盖防护、筛选/虚拟块/preview 切换竞态、统一 generation 与版本化 adapter 契约 | 本分支 | agent | 离线守卫通过；待 dev/安装版复测 |
+| 待发版 | 行为保持重构（B 类） | E335 app.js 只接线第一刀：限制快照/hint 归 editor-render，Tag pill 入口归 tag-profile-ui；降低 app 预算并加 shrink-only legacy allowlist 守卫 | 本分支 | agent | 离线通过 |
 
 ## 详细记录
 
@@ -93,3 +94,11 @@
 - 版本化 adapter 契约：`capabilities()` 加法暴露 `adapter:{id:"memoq-webtrans-new",schemaVersion:1,contract:"capabilities-v1",editorVersion}`；bridge `writeSegment`/行操作在 capabilities 可用时要求 schemaVersion=1 且 writePolicy truthy，否则 fail-closed `memoQ adapter schema unsupported`。未改变旧 capabilities 原有字段；mapping/状态词表/opaque rowId 等更大改造列入 BACKLOG 后续。
 - 守卫：`test_persistence_core`（草稿 key 文档隔离）、`test_write_flow_guards`（single-flight/stale response保留新编辑）、`test_engine_events`（rowId/requestId/dirty ack）、`test_confirm_coordinator`（generation/localSeq watchdog）、`test_workspace_perf_guards`（localEdit restore / virtual gate / filter preflight / preview token）、`test_capabilities`（adapter contract）及既有过滤/虚拟/页面进度测试。
 - 范围说明：E332/E333 的残余性能/非本组 inline-assist/乐观确认回滚等语义项未在 E334 冒进改变，登记于 `docs/BACKLOG.md` 后续审查清单；真机安装版待复测。
+
+
+### 本分支：E335 app.js 只接线第一刀（2026-12-22）
+
+- 行为保持：将 app.js 的 `weightedLength/limitNumber/formatLimit/limitSettings/computeLimitSnapshot/limitChipText/applyLimitSnapshot/updateEditorLimitHint` 移入既有 `editor-render.js`（limit 函数与 UI 反馈归渲染 owner），`weightedLength` 归 `tag-render.js` 并通过 deps 注入 editor-render；`openTagProfileFromPill` 与 source pill 点击监听移入既有 `tag-profile-ui.js`，Tag token/TagCore 经 deps 传入。app.js 只保留 deps 注入与一行委托。
+- app.js：**4,499 → 4,318 行**；`tests/architecture_budget.py` 的 APP_MAX_LINES 同步降至 **4,318**（只降不升）。
+- 新门禁 `tests/test_app_wiring_only.py` + `tests/app_wiring_allowlist.json`：登记 470 个 legacy app 顶层函数并冻结各自最大行数（只许缩短/移除），任何新顶层函数只有一行 delegate 才可通过；新业务逻辑必须落 owner module。提取函数需同步缩短 allowlist。
+- 守卫：`test_editor_render_guard.js` 直接验证 limit 快照/超限行/chip；`test_tag_label_limit.js` 验证 weightedLength；Electron `workspace-contract.js` 改为检查 editor-render/tag-profile-ui owner 与 app 一行接线；`test_app_wiring_only.py`、`test_architecture_limits.py`。
