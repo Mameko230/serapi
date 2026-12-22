@@ -30,17 +30,17 @@
     // previous row: an empty speaker cell may mean "no speaker", and guessing
     // would be worse than showing “—”. Only explicit label/value rows are
     // exposed as raw preview lines.
-    var trs = table.querySelectorAll('tr');
+    var trs = window.__serapiBridge.require('adapter_dom.js').queryAll(table, 'tr');
     for (var i = 0; i < trs.length; i++) {
       var tr = trs[i];
-      var leftEl = tr.querySelector('td.left');
-      var rightEl = tr.querySelector('td.right');
+      var leftEl = window.__serapiBridge.require('adapter_dom.js').query(tr, 'td.left');
+      var rightEl = window.__serapiBridge.require('adapter_dom.js').query(tr, 'td.right');
       var label = textOf(leftEl);
       var value = textOf(rightEl);
       // Mulidelimited previews put the sheet/cell location in a single
       // cellheader row. It is metadata, not source text, and is the only
       // segment info available in some client documents.
-      var headerEl = !leftEl && !rightEl ? tr.querySelector('td.cellheader') : null;
+      var headerEl = !leftEl && !rightEl ? window.__serapiBridge.require('adapter_dom.js').query(tr, 'td.cellheader') : null;
       if (headerEl) {
         var header = textOf(headerEl);
         if (header && !seenEntries['表格位置|' + header]) {
@@ -54,7 +54,7 @@
       if ((!leftEl || !rightEl)) {
         // Some client tables (notably the ID row) do not carry the old
         // left/right cell classes. Use the first/last cells as a fallback.
-        var cells = tr.querySelectorAll('th,td');
+        var cells = window.__serapiBridge.require('adapter_dom.js').queryAll(tr, 'th,td');
         if (cells && cells.length >= 2) {
           if (!label) label = textOf(cells[0]);
           if (!value) value = textOf(cells[cells.length - 1]);
@@ -82,10 +82,10 @@
     // Fallback for a grid-like preview: a header cell names the speaker column,
     // and later rows leave the header cell blank but carry values in that column.
     if (!speaker.length) {
-      var rows = table.querySelectorAll('tr');
+      var rows = window.__serapiBridge.require('adapter_dom.js').queryAll(table, 'tr');
       var speakerCol = -1;
       for (var r = 0; r < rows.length; r++) {
-        var cells = rows[r].querySelectorAll('th,td');
+        var cells = window.__serapiBridge.require('adapter_dom.js').queryAll(rows[r], 'th,td');
         if (speakerCol < 0) {
           for (var c = 0; c < cells.length; c++) {
             if (classify(textOf(cells[c])) === 'speaker') { speakerCol = c; break; }
@@ -209,11 +209,11 @@ function load(force, clientToken) {
           if (!firstFile) firstFile = file;
           if (!pack.html) continue;
           var doc = new DOMParser().parseFromString(pack.html, 'text/html');
-          var tables = doc.querySelectorAll('table');
+          var tables = window.__serapiBridge.require('adapter_dom.js').queryAll(doc, 'table');
           htmlTables += tables.length;
           for (var i = 0; i < tables.length; i++) {
             var t = tables[i];
-            var span = t.querySelector('span[data-labIdx]');
+            var span = window.__serapiBridge.require('adapter_dom.js').query(t, 'span[data-labIdx]');
             var labIdx = span ? parseInt(span.getAttribute('data-labIdx'), 10) : i;
             if (!isFinite(labIdx)) labIdx = i;
             var rowIds = map[String(labIdx)];

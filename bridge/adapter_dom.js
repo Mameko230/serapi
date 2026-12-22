@@ -22,4 +22,12 @@ export function closestProseMirror(el) {
   try { return !!(el && typeof el.closest === "function" && el.closest("div.ProseMirror")); } catch (_) { return false; }
 }
 
-window.__mdAdapterDom = { reactFiberKey, isReactFiberKey, proseMirrorSelector, queryProseMirror, closestProseMirror };
+export function query(root, selector) {
+  try { return root && root.querySelector ? root.querySelector(selector) : null; } catch (_) { return null; }
+}
+
+export function queryAll(root, selector) {
+  try { return root && root.querySelectorAll ? root.querySelectorAll(selector) : []; } catch (_) { return []; }
+}
+
+window.__mdAdapterDom = { reactFiberKey, isReactFiberKey, proseMirrorSelector, queryProseMirror, closestProseMirror, query, queryAll };

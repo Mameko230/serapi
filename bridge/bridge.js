@@ -449,7 +449,7 @@ export function startBridge() {
       for (var j = 0; j < roots.length && !(out.src && out.tgt); j++) {
         scanLangFields(roots[j], 0, out, seen);
       }
-      if (!out.src || !out.tgt) try { var sEl = document.querySelector('[data-segment-type="source"][lang]'), tEl = document.querySelector('[data-segment-type="target"][lang]');
+      if (!out.src || !out.tgt) try { var sEl = window.__serapiBridge.require('adapter_dom.js').query(document, '[data-segment-type="source"][lang]'), tEl = window.__serapiBridge.require('adapter_dom.js').query(document, '[data-segment-type="target"][lang]');
         if (!out.src && sEl) { out.src = String(sEl.getAttribute('lang') || ''); out.fromDom = true; }
         if (!out.tgt && tEl) { out.tgt = String(tEl.getAttribute('lang') || ''); out.fromDom = true; }
       } catch (e) {}

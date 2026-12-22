@@ -20,7 +20,7 @@ function rowIdFromElement(el) {
     if (!el || !el.closest) return '';
     var roleRow = el.closest('[role="row"]');
     if (roleRow) {
-      var tr = roleRow.querySelector('.translation-row');
+      var tr = window.__serapiBridge.require('adapter_dom.js').query(roleRow, '.translation-row');
       var rid = tr && tr.getAttribute('data-row-id');
       if (rid !== null && rid !== undefined && rid !== '') return String(rid);
     }
@@ -41,7 +41,7 @@ function activeRowId() {
     // A native confirm/status cell can take focus away from the editor. Fall
     // back to the selected grid row so the same remote-content refresh still
     // runs when the Engine only reports a mutation outside role="row".
-    var selected = document.querySelector('[role="row"][aria-selected="true"] .translation-row[data-row-id]');
+    var selected = window.__serapiBridge.require('adapter_dom.js').query(document, '[role="row"][aria-selected="true"] .translation-row[data-row-id]');
     if (selected) {
       var value = selected.getAttribute('data-row-id');
       if (value !== null && value !== undefined && value !== '') return String(value);

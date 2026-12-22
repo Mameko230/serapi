@@ -95,6 +95,8 @@ const context = {
 context.window = context;
 context.__md = {};
 vm.createContext(context);
+vm.runInContext(readBridgeSource('adapter_dom.js'), context, { filename: 'adapter_dom.js' });
+context.__serapiBridge = { require: (id) => id === 'adapter_dom.js' ? context.__mdAdapterDom : null };
 vm.runInContext(previewSrc, context, { filename: 'preview_context.js' });
 vm.runInContext(tagIdentitySrc, context, { filename: 'tag_identity.js' });
 vm.runInContext(segmentSrc, context, { filename: 'segment_view.js' });

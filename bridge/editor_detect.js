@@ -40,7 +40,7 @@ export function newEditFlags(view) {
     /* 从 Version-12.5-*.js 资源名提取编辑器版本；找不到返回空串。 */
 export function newEditorVersion() {
       try {
-        var ss = document.querySelectorAll('script[src]');
+        var ss = window.__serapiBridge.require('adapter_dom.js').queryAll(document, 'script[src]');
         for (var i = 0; i < ss.length; i++) {
           var src = String(ss[i].getAttribute('src') || ss[i].src || '');
           var m = /Version-([0-9.]+)-/.exec(src);

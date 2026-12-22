@@ -8,6 +8,8 @@ const { readBridgeSource } = require('./_bridge_source');
 const ctx = { window: null };
 ctx.window = ctx;
 vm.createContext(ctx);
+vm.runInContext(readBridgeSource('adapter_dom.js'), ctx, { filename: 'adapter_dom.js' });
+ctx.__serapiBridge = { require: (id) => id === 'adapter_dom.js' ? ctx.__mdAdapterDom : null };
 vm.runInContext(readBridgeSource('row_status.js'),
   ctx, { filename: 'row_status.js' });
 
