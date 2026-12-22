@@ -1675,6 +1675,14 @@ ipcMain.handle('config:update-ui', (_event, patch) => {
   }
 });
 ipcMain.handle('engine:show', () => { autoReturnArmed = false; setEngineVisible(true); return true; });
+ipcMain.handle('engine:reload', () => {
+  if (!engine || engine.webContents.isDestroyed()) return false;
+  engineInjected = false; engineBridgeReady = false;
+  engine.__serapiInjected = false; engine.__serapiBridgeReady = false;
+  engine.__serapiInjectRetries = 0;
+  engine.webContents.reload();
+  return true;
+});
 ipcMain.handle('tabs:list', () => tabPayload());
 ipcMain.handle('tabs:create', () => {
   const tab = addEngineTab(engine ? engine.webContents.getURL() : '', 'memoQ', false);
