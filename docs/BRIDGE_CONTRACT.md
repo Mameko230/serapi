@@ -33,3 +33,9 @@ python tests/run_all.py --full
 
 - fixture 只能有结构；测试会拒绝 URL、GUID、CJK 正文。
 - 不提交真实 HTML 快照；如必须录制，先脱敏并人工复核。
+
+## 5. 版本化 adapter 契约（E334）
+
+- `capabilities()` 仍保留原有 `ok/editor/features/reasons/fingerprint`，新增加法字段 `adapter: { id: "memoq-webtrans-new", schemaVersion: 1, contract: "capabilities-v1", editorVersion }`。
+- bridge 的写回（`writeSegment`）与行操作（confirm/reject/lock/split/join）在正式实现里必须看到 `adapter.schemaVersion === 1` 且 `features.writePolicy` truthy；schema 不匹配/探测异常返回 `memoQ adapter schema unsupported` 并 fail-closed，不继续乐观写回。
+- 该契约是后续 memoQ 升级的版本边界：新增不兼容 DOM/响应形状需提升 `schemaVersion` 并在同一 PR 更新 workspace 消费与脱敏 fixture；不依赖文件名猜版本或放宽到未知。

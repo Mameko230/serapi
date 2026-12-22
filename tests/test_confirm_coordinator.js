@@ -29,7 +29,8 @@ const RANK = { untranslated: 0, draft: 0, edited: 1, rejected: 1, confirmed: 2, 
 
 function setup(options = {}) {
   timers.clear();
-  const seg = { no: 1, key: 'row-a', tgt: 'A final', _userEdited: false };
+  const seg = { no: 1, key: 'row-a', tgt: 'A final', _userEdited: false, _localEditSeq: 1 };
+  let generation = 0;
   const state = { current: 0 };
   const statusAuthority = context.window.SerapiStatusAuthority.create({ now: () => Date.now() });
   const failures = [];
@@ -56,6 +57,7 @@ function setup(options = {}) {
     getSegments: () => [seg],
     getState: () => state,
     getWorkspaceSource: () => 'engine-listRows',
+    getDocumentGeneration: () => generation,
     statusAuthority,
     statusRank: (value) => RANK[String(value)] ?? 0,
     readLines: () => ['A final'],
@@ -63,7 +65,8 @@ function setup(options = {}) {
     clearTimeout: clearTimeoutFake,
     onFailure: (failure) => failures.push(failure),
   });
-  return { api, seg, statusAuthority, failures, calls, confirmCalls: () => confirmCalls };
+  return { api, seg, statusAuthority, failures, calls, confirmCalls: () => confirmCalls,
+    setGeneration: (value) => { generation = Number(value) || 0; } };
 }
 
 (async () => {
@@ -91,12 +94,28 @@ function setup(options = {}) {
   env.api.arm(env.seg, 'A final', 1);
   const running = runNextTimer();
   env.api.clear(env.seg.key);
+
   env.seg._userEdited = true;
   resolveRead({ ok: true, value: { rows: [{ rowId: 'row-a', status: 'edited' }] } });
   await running;
   assert.strictEqual(env.confirmCalls(), 0);
   assert.strictEqual(env.failures.length, 0);
   assert.strictEqual(timers.size, 0);
+
+  // A document switch or newer local edit invalidates an armed watchdog even
+  // when a same-rowId row exists in the new document.
+  env = setup({ status: 'edited' });
+  env.api.arm(env.seg, 'A final', 1);
+  env.setGeneration(1);
+  await runNextTimer();
+  assert.deepStrictEqual(env.calls, [], 'old-generation watchdog must not read the new document');
+  assert.strictEqual(env.failures.length, 0);
+  env = setup({ status: 'edited' });
+  env.api.arm(env.seg, 'A final', 1);
+  env.seg._localEditSeq = 2;
+  await runNextTimer();
+  assert.deepStrictEqual(env.calls, [], 'newer local edit invalidates the old watchdog');
+  assert.strictEqual(env.failures.length, 0);
 
   // Pending confirmation delays verification without issuing engine reads.
   env = setup({ status: 'edited' });

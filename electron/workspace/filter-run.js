@@ -299,7 +299,10 @@ function mergeFilterCorpusRowsForHits() {
     if (!seg._virtual && !seg._loading) continue;
     const row = corpus.byNo.get(no);
     if (!row) continue;
-    ctx.segments[no - 1] = row;
+    // Never alias a mutable corpus cache row into the live workspace: user
+    // edits/status patches must not rewrite the saved memoQ corpus used for
+    // subsequent filtering within its TTL.
+    ctx.segments[no - 1] = Object.assign({}, row);
   }
 }
 
@@ -514,6 +517,13 @@ function recomputeDocumentFilter() {
 async function runDocumentFilter(reason) {
   const mod = window.SerapiFullFilter;
   if (!mod) return;
+  // Reserve a ticket before any preflight await. A later input/clear/document
+  // reset increments/cancels the same seq; this older invocation must not call
+  // mod.run afterwards (which would mint a fresh seq and revive stale state).
+  const runState = deps.filterRunState;
+  const preflightSeq = Number(runState.seq || 0) + 1;
+  runState.seq = preflightSeq;
+  const preflightCurrent = () => Number(runState.seq) === preflightSeq;
   const category = String(ctx.state.statusFilter || "all");
   const query = String(ctx.state.filterText || "").trim();
   const conditions = mod.normalizeConditions(ctx.state.filterConditions);
@@ -535,13 +545,15 @@ async function runDocumentFilter(reason) {
   // 分类切回“全部”（或只留文本条件）、或原生能力不可用时，先清掉引擎里的
   // 原生状态过滤（否则 memoQ 视图仍过滤，listRows 的 total 不是文档总段数）。
   const nativeStatus = needsStatus && await deps.canUseNativeStatusFilter(window.serapiHost);
+  if (!preflightCurrent()) return false;
   if (!nativeStatus && (ctx.filterNativeStatusActive || filterNativeStatusBusy)) {
     await deps.clearNativeStatusFilter();
+    if (!preflightCurrent()) return false;
   }
   const needsScan = (!nativeStatus && needsStatus && !filterStatusIndexFresh())
     || (needsText && !filterTextCorpusFresh());
   const showBusy = nativeStatus || needsScan;
-  await mod.run(deps.filterRunState, {
+  await mod.run(runState, {
     requirements: () => ({
       nativeStatus,
       status: needsStatus && !nativeStatus,

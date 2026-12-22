@@ -1,6 +1,16 @@
 /* 行操作：confirm/reject/lock/split/join，刷新/跳行/查找替换入口。 */
 export function create(deps) {
+    function adapterSupportsWrites() {
+      try {
+        var api = window.__md && window.__md.api;
+        if (!api || typeof api.capabilities !== 'function') return true;
+        var caps = api.capabilities();
+        return !!(caps && caps.adapter && caps.adapter.schemaVersion === 1
+          && caps.features && caps.features.writePolicy);
+      } catch (_) { return false; }
+    }
     function newRowAction(rowNo, action, rowIdOverride, requestId) {
+      if (!adapterSupportsWrites()) return { ok: false, err: 'memoQ adapter schema unsupported' };
       var base = deps.docBase();
       if (!base) return { ok: false, err: '新版文档 API 未就绪' };
       var target = parseInt(rowNo, 10);
@@ -207,8 +217,8 @@ export function create(deps) {
         { rowCount: Math.max(1, parseInt(rowCount, 10) || 1) }, req);
     }
 
-    function api_confirmSegment(rowNo, rowIdOverride) {
-      return newRowAction(rowNo, 'confirm', rowIdOverride);
+    function api_confirmSegment(rowNo, rowIdOverride, requestId) {
+      return newRowAction(rowNo, 'confirm', rowIdOverride, requestId);
     }
 
     function api_rejectSegment(rowNo, rowIdOverride, requestId) {

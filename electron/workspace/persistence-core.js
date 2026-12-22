@@ -28,6 +28,16 @@
     return String((seg && seg.src) || "").length;
   }
 
+  // E334/P0-03: draft keys include the document identity. rowId is only
+  // document-scoped, so key+srcLen alone can collide across two documents and
+  // restore one document's unsaved text into another. The legacy unscoped
+  // keys are intentionally not auto-adopted (their origin cannot be proven).
+  function draftStorageKey(seg, documentKey) {
+    const scope = encodeURIComponent(String(documentKey || ""));
+    const rowKey = seg && seg.key !== undefined && seg.key !== null ? seg.key : (seg && seg.no) || "";
+    return "serapi:draft:v2:" + scope + ":" + String(rowKey) + ":" + draftSourceLength(seg);
+  }
+
   function serializeDraft(seg, lines, tokens) {
     // E280: without a loaded server baseline (_serverTgt) the fallback would
     // store the user's own first keystroke as baseTgt, which guarantees a false
@@ -103,6 +113,7 @@
     draftSourceLength,
     serializeDraft,
     planDraftRestore,
+    draftStorageKey,
     normalizeTagRules,
     serializeTagRules,
   };

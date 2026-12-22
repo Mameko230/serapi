@@ -813,9 +813,9 @@ assert.ok(writeBackMod.includes('if (current._userEdited) return;'),
   'auto-advance is cancelled if the translator starts typing');
 assert.ok(writeBackMod.includes('seg._serverTgt === ""'),
   'an empty private baseline cannot turn Ctrl+Enter into a spurious write');
-assert.ok(writeBackMod.includes('confirmSegment", [seg.no, seg.key]')
+assert.ok(writeBackMod.includes('confirmSegment", [seg.no, seg.key, confirmRequestId]')
   && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'row_ops.js'), 'utf8')
-    .includes('rowIdOverride'),
+    .includes('rowIdOverride') && writeBackMod.includes('seg._confirmRequestId = confirmRequestId'),
   'confirm uses the same rowId as write instead of re-resolving a long-document row number');
 assert.ok(engineEvents.includes('d.action === "confirm" && d.pending')
   && engineEvents.includes('确认处理中')

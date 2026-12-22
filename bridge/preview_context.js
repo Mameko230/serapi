@@ -93,11 +93,18 @@
   }
 
 export function create(deps) {
-function load(force) {
+function load(force, clientToken) {
       var docKey = location.pathname;
       var old = window.__md._previewCtx;
+      var requestToken = clientToken !== undefined && clientToken !== null
+        ? String(clientToken)
+        : String(window.__md._previewCtxSeq = (window.__md._previewCtxSeq || 0) + 1);
+      window.__md._previewCtxToken = requestToken;
+      function requestStillCurrent() {
+        return location.pathname === docKey && window.__md._previewCtxToken === requestToken;
+      }
       if (!force && old && old.doc === docKey && old.status === 'done') {
-        deps.push('preview-context', { ok: true, cached: true, rows: old.rows });
+        deps.push('preview-context', { ok: true, doc: docKey, token: requestToken, cached: true, rows: old.rows });
         return { ok: true, cached: true, rows: old.rows };
       }
       if (!force && old && old.doc === docKey && old.status === 'pending') {
@@ -135,6 +142,7 @@ function load(force) {
             });
         }));
       }).then(function (docs) {
+        if (!requestStillCurrent()) return;
         var byNo = {};
         var htmlTables = 0;
         var mapCount = 0;
@@ -207,17 +215,18 @@ function load(force) {
         // would silently misattribute dialogue.
         window.__md._previewCtx = { doc: docKey, status: 'done', rows: rows };
         var firstRow = rows[0];
-                deps.push('preview-context', { ok: true, rows: rows });
+                deps.push('preview-context', { ok: true, doc: docKey, token: requestToken, rows: rows });
       }).catch(function (e) {
+        if (!requestStillCurrent()) return;
         window.__md._previewCtx = { doc: docKey, status: 'error', rows: [] };
                 deps.push('preview-context', {
-          ok: false, rows: [], err: String(e && e.message ? e.message : e).slice(0, 180),
+          ok: false, doc: docKey, token: requestToken, rows: [], err: String(e && e.message ? e.message : e).slice(0, 180),
         });
       });
       return { ok: true, pending: true };
     }
 
-    return { previewContextReq: function (force) { return load(!!force); } };
+    return { previewContextReq: function (force, token) { return load(!!force, token); } };
   }
 
 window.__mdPreviewContext = { create: create };
