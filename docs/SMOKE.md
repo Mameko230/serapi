@@ -1332,5 +1332,7 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 
 ### E351 预启动异常重试（2026-12-22）
 
-- 将生成 bundle 开头加顶层 throw（在 __md/registry 建立前失败），重启 dev；约10秒后 engine 仍 `__SERAPI_BOOTSTRAP.injectId=inj-1`、`window.__md=false`、`registry=false`、ready=null。预期应有 inj2/inj3/inj4 有界重试，但未观察到；说明新策略的“__md 未建立可重试”分支也未实际触发/被执行卡住，待查（重点 fail() 内 executeJavaScript probe/timer/navEpoch），不能写通过。
+- 将生成 bundle 开头加顶层 throw（在 __md/registry 建立前失败）。修正重试定时器不再被导航 epoch 增代取消后，真机观察到 inj1→inj2→inj3→inj4，随后稳定在 inj4，不再增加；所有尝试 md=false、ready=false，证明纯注入失败最多3次重试后有界停止。
+- 首次修正后曾出现 inj5（重试预算被 did-start-navigation 清0导致超限）；改为目标级 __serapiInjectRetries 计数、仅成功清零后复测 final inj4，满足最多3次重试。
+- 已恢复 good bundle 并重启 normal dev。
 - 已恢复 good bundle 重启 normal dev。
