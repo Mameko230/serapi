@@ -1262,3 +1262,9 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 
 - 原空译行成功保存/确认后，切到其他已有译文行应能立即将其作为同文复用候选，无需重新打开文档。
 - 远端 row-content-updated 修改已加载行后，候选应反映新译文；不可用旧 entry。切文档后旧 snapshot 应释放并重新扫描新文档（观察内存/扫描次数）。
+
+## E342 filter/preview 真机取样（2026-12-22）
+
+- dev 登录后打开 2500 行测试文档，只读 rowStatuses 统计：edited 2274 / reviewer2 132 / confirmed 77 / reviewer1 16 / rejected 1，无未知状态；native filter 编辑 2274、确认 77 与扫描一致（当前版本/当前文档未发现 ranges 漏行）。
+- previewContext 解析 previewRows=2500，每行2条 metadata（表格位置、ID注释）；maxLen全0、无 speaker，当前版本未复现本地化/class 缺口。
+- 所有探测后过滤器恢复“全部”，未编辑正文，DevTools已关闭。

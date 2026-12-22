@@ -93,7 +93,7 @@ function load(setup) {
   };
   const pushes = [];
   const fetches = [];
-  const state = { failFilter: false, filterDelay: 0 };
+  const state = { failFilter: false, filterDelay: 0, incompleteFilter: false };
   const context = {
     console, URL, JSON, Date, Promise, Object, Array, String, Number, Boolean, Math,
     parseInt, isFinite, encodeURIComponent, decodeURIComponent,
@@ -132,7 +132,7 @@ function load(setup) {
         }
         const ranges = keys.map((id) => ({ key: id, value: [{}] }));
         const respond = () => ({ ok: true, status: 200,
-                                 json: () => Promise.resolve({ rangesByRowIds: ranges }) });
+                                 json: () => Promise.resolve({ rangesByRowIds: ranges, isComplete: !state.incompleteFilter }) });
         const delay = Array.isArray(state.filterDelay)
           ? (state.filterDelay.shift() || 0) : state.filterDelay;
         if (delay) return new Promise((resolve) => setTimeout(() => resolve(respond()), delay));
@@ -259,6 +259,16 @@ pushes.length = 0;
   assert.strictEqual(snapshot.req, ret.req);
   assert.strictEqual(JSON.stringify(Array.from(snapshot.rowIds)), '[2]', 'rowIds 保留 0 基 rowId');
   assert.strictEqual(JSON.stringify(Array.from(snapshot.rowNos)), '[3]', '段号 = 0 基 rowId + 1');
+
+  // E342: explicit incomplete native result must error (workspace falls back to scan).
+  state.incompleteFilter = true;
+  ret = api.filterReq('source', '', '', false, ['trConfirmed']);
+  await tick();
+  snapshot = api.filterState();
+  assert.strictEqual(snapshot.status, 'error');
+  assert.ok(snapshot.error.includes('不完整'));
+  state.incompleteFilter = false;
+  pushes.length = 0;
 
   // 7) 清除过滤：空 filterSet，rowIds/rowNos 清空。
   ret = api.clearFilterReq();

@@ -147,3 +147,4 @@
 | E339 V3 freshness：首次写回补 empty-row entry，清空移除，成功写/远端更新刷新，切文档立即丢 snapshot | `tests/test_inline_assist_v3.js`、inline-assist runtime/contract | E339（离线通过） |
 | E340 confirm 状态别名：r1Confirmed/r2Confirmed 与 reviewer1/2 映射一致 | `tests/test_status_vocabulary.js`、`tests/test_new_editor_actions.js` | E340（离线通过） |
 | E341 preview namespace/TTL：translationBase helper；done cache 5 分钟失效 | `tests/test_preview_context.js`、bridge contracts | E341（离线通过） |
+| E342 filter 显式完整性/非法 rowId fail-closed；preview data-kind hint；真机 dev 2500行状态/过滤/preview取数 | `tests/test_new_editor_filter.js`、`tests/test_preview_context.js`、SMOKE E342 | E342（真机只读取样+离线通过） |
