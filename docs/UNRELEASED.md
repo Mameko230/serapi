@@ -34,6 +34,7 @@
 | 待发版 | Bug 修复（B 类） | E345 preview fetch 12s 超时 + 一次自动重试，避免 bridge pending 永久卡住段信息 | 本分支 | agent | 离线通过 |
 | 待发版 | P0 事务改造（C 类，ADR-0020） | E348 confirm pending 不报成功、不删草稿；终态成功才清；失败保留草稿并提供恢复 | 本分支 | agent | 离线守卫通过，待真机 |
 | 待发版 | 架构改造（C 类，ADR-0021） | E349 canonical docKey + generation 身份；draft v3 hash 键与 v2 读迁移；docChanged 规范化 URL 别名 | 本分支 | agent | 离线通过，待真机 |
+| 待发版 | 架构改造（C 类，ADR-0022，阶段1） | E350 rows_store 引入 opaque string rowId normalize/denseRowNo，entry 不再 Number(id) 丢 opaque，保留前导零与 adapter rowNo | 本分支 | agent | 离线通过，后续阶段待做 |
 | 待发版 | Bug 修复（B 类） | E346 大文档虚拟占位行缺 rowId 导致批量状态只刷新100行；按 rowNo-1 补 dense id 后全量收敛 | 本分支 | agent | 真机验证 |
 
 ## 详细记录
@@ -207,3 +208,10 @@
 - app draftKey 走 resolve；saveDraft 需要有效 key；当前 draft key 变为 v3。
 - engine-sync：docChanged 改 canonical docKey 比较，URL 尾斜杠/query/hash 不再触发生成代次；新增 getDocumentKey/getDocumentIdentity；app previewContextDoc 改用 canonical key。
 - 测试：persistence-core 增加 canonical alias、非法 URL、v3 key、v2 迁移/其他文档不认领；既有 engine generation/filter/draft 守卫通过。
+
+
+### 本分支：E350 ADR-0022 阶段1（2026-12-22）
+
+- rows_store：normalizeRowId 保留 string/有限数字字符串，不接受空/NaN；denseRowNo 优先 adapter supplied rowNo，仅 legacy dense canonical decimal 才 id+1；entry 用 string id，opaque/前导零不再 Number 丢行，rowNo 可用 adapter 提供；rowId 原样保留。
+- 新增 rows_store 测试：opaque `row-a:β`、`007` 前导零、adapter rowNo=7、空 id 拒绝；numeric 既有测试通过。
+- 阶段范围：仅 rows_store；rows_api/filter/preview/row_ops 与虚拟 placeholder 的 dense fallback 尚未替换，本 PR 为 staged A02 第一阶段，保持 Draft。

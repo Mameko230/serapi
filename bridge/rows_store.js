@@ -42,6 +42,23 @@ export function symbolText(value) {
     return String(value == null ? '' : value);
   }
 
+// ADR-0022: server row identity is an opaque string. Only a value the server
+// actually supplied may become a rowId; positions/rowNo are never converted
+// into identity here.
+export function normalizeRowId(value) {
+  if (typeof value === "string") return value;
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return "";
+}
+
+export function denseRowNo(rowId, suppliedRowNo) {
+  var supplied = Number(suppliedRowNo);
+  if (Number.isFinite(supplied) && supplied > 0) return supplied;
+  var id = normalizeRowId(rowId);
+  // Legacy dense adapter only: canonical decimal strings without leading zero.
+  if (/^(0|[1-9][0-9]*)$/.test(id)) return Number(id) + 1;
+  return null;
+}
 export function sourceRuns(seg) {
     var symbols = segmentSymbols(seg);
     var out = [];
@@ -81,13 +98,14 @@ export function sourceRuns(seg) {
   }
 
 export function entry(raw, plainText, rowStatus) {
-    var id = Number(raw && raw.id);
-    if (!isFinite(id) || id < 0) return null;
+    var id = normalizeRowId(raw && raw.id);
+    if (!id || (typeof (raw && raw.id) === "number" && (!isFinite(Number(raw.id)) || Number(raw.id) < 0))) return null;
+    var rowNo = denseRowNo(id, raw && raw.rowNo);
     var meta = (raw && raw.meta) || {};
     var src = plainText(raw && raw.source);
     var tgt = plainText(raw && raw.target);
     return {
-      rowNo: id + 1, rowId: String(id), src: src, tgt: tgt,
+      rowNo: rowNo, rowId: id, src: src, tgt: tgt,
       locked: !!meta.isLocked, maxLen: 0,
       status: rowStatus(meta, !!tgt),
       tmRate: Number(meta.matchRate || 0) || 0,
@@ -116,4 +134,4 @@ export function list(st, filteredTotal, rowTotal) {
     };
   }
 
-window.__mdRowsStore = { state: state, reset: reset, entry: entry, list: list };
+window.__mdRowsStore = { state: state, reset: reset, entry: entry, list: list, normalizeRowId: normalizeRowId, denseRowNo: denseRowNo };

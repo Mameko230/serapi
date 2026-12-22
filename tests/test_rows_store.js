@@ -57,6 +57,17 @@ const symbols = view.newTokenSymbols(bound, null, [color, amount]);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(symbols)), [amount, color],
   'same-name placeholders must retain their own attrs when saved in the new order');
 
+// ADR-0022: opaque ids stay strings; positions never derived unless legacy dense.
+assert.strictEqual(R.normalizeRowId('007'), '007');
+assert.strictEqual(R.normalizeRowId('row-a:β'), 'row-a:β');
+assert.strictEqual(R.denseRowNo('007'), null);
+const opaque = R.entry({ id: 'row-a:β', rowNo: 7, meta: {}, source: {}, target: {} }, () => '', () => '', () => '');
+assert.strictEqual(opaque.rowId, 'row-a:β');
+assert.strictEqual(opaque.rowNo, 7, 'rowNo comes from adapter supplied display position');
+const sparse = R.entry({ id: '007', rowNo: 2, meta: {}, source: {}, target: {} }, () => '', () => '', () => '');
+assert.strictEqual(sparse.rowId, '007', 'leading zero preserved');
+assert.strictEqual(sparse.rowNo, 2);
+assert.strictEqual(R.entry({ id: '', rowNo: 1 }, () => '', () => '', () => ''), null);
 R.reset();
 assert.notStrictEqual(R.state(), st);
 assert.strictEqual(R.state().doc, '/p/docs/d');
