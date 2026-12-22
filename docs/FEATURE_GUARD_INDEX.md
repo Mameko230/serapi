@@ -153,3 +153,4 @@
 | E345 preview fetch 12s 超时 + 同 token 自动重试一次，防 pending 永久卡段信息 | `tests/test_preview_context.js`、bridge contracts、SMOKE E345 | E345（离线通过，待复测） |
 | E346 虚拟占位行用 dense rowNo-1 参与 status 批量刷新与匹配，大文档2500行可收敛 | `tests/test_filter_runtime.js`、`tests/test_engine_generation_guards.js`、SMOKE E346 | E346（真机验证） |
 | E348 ADR-0020 confirm pending 不成功/不删草稿；终态成功才清；失败保留可恢复草稿 | `tests/test_write_flow_guards.js`、SMOKE E348（待） | E348（离线通过，待真机） |
+| E349 canonical docKey/generation；URL 别名不升代；draft v3 hash + v2 读迁移 | `tests/test_persistence_core.js`、`tests/test_engine_generation_guards.js`、`tests/test_filter_runtime.js`、SMOKE E349（待） | E349（离线通过，待真机） |

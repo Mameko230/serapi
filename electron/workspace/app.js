@@ -781,7 +781,7 @@ if (PERF_ON) {
 }
 
 function draftKey(seg) {
-  return window.SerapiPersistenceCore.draftStorageKey(seg, currentDocumentUrl);
+  return window.SerapiPersistenceCore.resolveDraftStorageKey(seg, currentDocumentUrl, localStorage);
 }
 
 function draftLinesFromDom() { return window.SerapiEditorDom.cleanLines(); }
@@ -796,7 +796,7 @@ function saveDraft(seg, lines, tokens) {
   let stored = false;
   try {
     const payload = window.SerapiPersistenceCore.serializeDraft(seg, lines, tokens);
-    if (payload) { localStorage.setItem(draftKey(seg), payload); stored = true; }
+    const key = draftKey(seg); if (payload && key) { localStorage.setItem(key, payload); stored = true; }
   } catch (_) {}
   if (PERF_ON) perfAdd("draft", performance.now() - __perfT0, { chars: lines.join(" ").length });
   return stored;
@@ -2773,7 +2773,7 @@ async function loadContextForSegment(seg, index) {
   if (!host || !host.invokeEngineApi) return;
   const generation = contextGate.begin("context");
   try {
-    const docKey = String(currentDocumentUrl || "current-document");
+    const docKey = engineSync.getDocumentKey() || String(currentDocumentUrl || "current-document");
     const force = !previewContextDoc || previewContextDoc !== docKey;
     if (force) {
       previewContextDoc = docKey;

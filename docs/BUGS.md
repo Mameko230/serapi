@@ -136,3 +136,4 @@
 | 未加载段 TM 跳转等待全文匹配/加载块时按钮无反馈、可连续点；用户手感像没响应 | `jumpToTmHit` 两段 await 没有跳转级 busy；只改 statusNote 文字，按钮/其他跳转未禁用，也没有隔离手动切段后的迟到意图 | `tests/test_filter_runtime.js`（取消回归）、`tests/test_hits_view.js`（busy 标记/取消 API）；E321 dev 受控：5 个 hit-jump disabled、1 个 is-loading/aria-busy/spinner「定位中…」，手动选 799 后不迟到跳回；安装版待 |
 
 | E348 confirm pending 假成功/删草稿（ADR-0020） | 见 ADR-0020 | E348 实现中 |
+| E349 文档身份原始 URL 不一致/草稿键分裂（ADR-0021） | docChanged raw compare；v2 key raw URL；E333 A→B→A | E349：canonical docKey、getDocumentIdentity、v3 hash draft key、v2 读迁移；测试 persistence_core、engine guards、filter runtime |
