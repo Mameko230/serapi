@@ -234,3 +234,7 @@
 - term-editor 普通新增/编辑、quick-add 入口接 bridgeHealth gate，failed/timeout/degraded 拒绝写并 toast。
 - engine-events 失败时显示可点击 Reload Engine 按钮；preload reloadEngine -> main engine:reload IPC 重置 flags/重试预算并 reload Engine。
 - IPC bridge-ready 只接受已由 main handshake 校验（validated + injectId/buildId 匹配）的事件；main 校验成功后自己向 workspace 转发脱敏 bridge-ready。真机重启正常：8秒时仍在加载，再等待后 bridge ok=true/2500行/preview2500。全量 serapi 169/169、Electron contracts 通过、check_arch PASS。
+
+### E353 reload 缓存修复
+
+- engine:reload 清 bridgeBundle 缓存，恢复 good bundle 后无需重启 app，点击按钮可重新读取 bundle 并恢复 ready。

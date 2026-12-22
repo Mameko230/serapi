@@ -1336,3 +1336,11 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 - 首次修正后曾出现 inj5（重试预算被 did-start-navigation 清0导致超限）；改为目标级 __serapiInjectRetries 计数、仅成功清零后复测 final inj4，满足最多3次重试。
 - 已恢复 good bundle 并重启 normal dev。
 - 已恢复 good bundle 重启 normal dev。
+
+## E352 bridge timeout / write gate / Reload（2026-12-22，真机故障注入）
+
+- bundle 末尾加 pending Promise 使 executeJavaScript 悬挂：15秒后 workspace bridgeHealth state=failed/errorCode=handshake-timeout/injectId=inj-1；页面内 bridge ready 对象存在但 main 未接受为 ready。
+- UI toast Bridge 未就绪并出现 Reload Engine 按钮；调用 saveCurrentSegment(true) 返回 ok=false/stage=bridge/reason=bridge-not-ready:handshake-timeout，未写回。
+- 点击 Reload：仍为坏 bundle 时 injectId 变 inj-2、继续 failed/timeout，按钮仍在。
+- 恢复 good bundle 后点击 Reload：main 清缓存重读 bundle，injectId=inj-2 后 bridgeHealth=ready、errorCode空、buildId匹配当前good、按钮自动移除、segments2500。
+- 未单独测 term editor UI 在 failed 下点击（代码 gate + 静态守卫已加），save gate与按钮恢复已真机。

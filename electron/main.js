@@ -1685,6 +1685,7 @@ ipcMain.handle('engine:reload', () => {
   engineInjected = false; engineBridgeReady = false;
   engine.__serapiInjected = false; engine.__serapiBridgeReady = false;
   engine.__serapiInjectRetries = 0;
+  bridgeBundle = null;
   engine.webContents.reload();
   return true;
 });
