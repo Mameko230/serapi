@@ -1246,3 +1246,8 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 - V3 同文段候选：Tab 触发验证后暂停 verifyRow（慢网络/延迟），期间移动 caret 或改 prefix；恢复后不得插入，ghost 应保持/关闭而不是用旧上下文接受。
 - V3 同可见文本只改 Tag 名称/结构/位置：Tab 验证应失败并取消，不得插入旧 cached nativeRef tokens。
 - 离线：hidden-overlap ghost case、deferred verify + prefix change、same-text changed-tag identity 均有回归；真实几何命中频率与真实 verifyRow 延迟待安装版冒烟。
+
+## E337 autosave 模型快照（2026-12-22，离线通过）
+
+- 对已有 _serverTgt 基线的段执行：Ctrl+A 清空、整段插入含换行 Tag 的 TM、采用相似句/模板、copySourceToTarget；在 280ms 内刷新/崩溃应恢复刚改的新内容，不是旧 DOM。
+- copySourceToTarget 未继续输入也应生成新草稿。离线守卫覆盖 manager explicit snapshot 与四个调用点。

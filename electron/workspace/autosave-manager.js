@@ -47,11 +47,13 @@
       noteStored(persist(capture(seg, lines, tokens)));
     }
 
-    function saveSoon(seg) {
+    function saveSoon(seg, lines, tokens) {
       if (!seg) return;
       // Capture before yielding: the timer may run after another row/document
       // has replaced the editor DOM. Later snapshots for the same row win.
-      const snapshot = capture(seg);
+      // Callers that just changed the model programmatically must pass that
+      // new snapshot explicitly; the DOM has not rendered it yet.
+      const snapshot = capture(seg, lines, tokens);
       const key = rowKey(seg);
       note("草稿保存中…");
       cancel(seg);

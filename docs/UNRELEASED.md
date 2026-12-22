@@ -23,6 +23,7 @@
 | 待发版 | Bug/设计加固（B 类，P0 相邻） | E334 跨文档状态/草稿隔离、save/confirm/ack 迟到覆盖防护、筛选/虚拟块/preview 切换竞态、统一 generation 与版本化 adapter 契约 | 本分支 | agent | 离线守卫通过；待 dev/安装版复测 |
 | 待发版 | 行为保持重构（B 类） | E335 app.js 只接线第一刀：限制快照/hint 归 editor-render，Tag pill 入口归 tag-profile-ui；降低 app 预算并加 shrink-only legacy allowlist 守卫 | 本分支 | agent | 离线通过 |
 | 待发版 | Bug/安全修复（B 类） | E336 inline-assist 失败即关闭：隐藏 ghost 不再 active/吃 Tab；异步 verify 后重查完整接受上下文；V3 校验 Tag token 签名 | 本分支 | agent | 离线通过，待真实 Electron 几何/慢验证冒烟 |
+| 待发版 | Bug 修复（B 类） | E337 autosave 程序化改写按新 model 快照排草稿：清空、多行插入、相似句采用、copySource 不再读重绘前旧 DOM | 本分支 | agent | 离线通过 |
 
 ## 详细记录
 
@@ -111,3 +112,10 @@
 - B-15：Tab 的 `verifyCandidate` await 后重新执行完整 `activeIsValid`（caret/container/offset、prefix/tail、hits epoch、segment/lock/composing、重新计算的 candidate/tokens），并拒绝已有新 active 的状态；旧候选不再因仅 caret 位置相同窗口而插入。
 - B-17：V3 entries 增加 source/target token signature；verify 除归一化可见文本外也比 token 结构，Tag-only 增删/移动/改名（可见文字相同）会使缓存候选失效并取消 Tab，不插入旧 nativeRef tokens。
 - 守卫：`test_inline_assist.js`（重叠隐藏 ghost 不显示/不消费 Tab）、`test_inline_assist_v3.js`（deferred verify 期间前缀变化；同文本不同 Tag 身份失败）。已通过既有 V3 eval/core/memory 与 inline core 测试。真实 Electron 下几何布局和慢网络 verify 体验待安装版冒烟。
+
+
+### 本分支：E337 autosave 模型快照（2026-12-22）
+
+- `autosave-manager.saveSoon(seg, lines, tokens)` 接受调用点传入的新 model 快照；`local-edit-state` 导出 `tokensFromRuns` 供 model runs → tokens。
+- `target-selection.clearAllTargetText` / 多行 `insertTokensAtTarget`、app `setCurrentTargetFromTokens`（相似句采用/模板）、`copySourceToTarget` 都在修改 model 后以新 `seg.tgtLines`/`tokensFromRuns(seg.tgtRuns)` 排草稿，不再让 280ms 定时器读重绘前 DOM。copySource 补排草稿。
+- 守卫：`test_autosave_manager.js` 明确 model snapshot 胜过 stale DOM；`workspace-contract` 锁四个调用点传显式快照。

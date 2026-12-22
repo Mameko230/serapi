@@ -65,6 +65,18 @@ api.saveNow(rowA, ['A flushed'], tokensA);
 runAllTimers();
 assert.deepStrictEqual(saves, [{ key: 'row-a', lines: ['A flushed'], tokens: tokensA }]);
 
+// E337: programmatic model mutations pass the new snapshot explicitly; the
+// delayed draft must not fall back to the pre-render editor DOM.
+saves.length = 0;
+dom.lines = ['old rendered DOM']; dom.tokens = [{ type: 'old' }];
+api.saveSoon(rowA, ['new model line'], [{ t: 'text', v: 'new model line' }]);
+dom.lines = ['even newer DOM']; dom.tokens = [{ type: 'newer-dom' }];
+runAllTimers();
+assert.deepStrictEqual(saves, [{
+  key: 'row-a', lines: ['new model line'], tokens: [{ t: 'text', v: 'new model line' }],
+}], 'explicit model snapshot wins over stale DOM');
+dom.tokens = [];
+
 // Rows have independent timer slots and cancellation never touches storage.
 saves.length = 0;
 dom.lines = ['A pending']; api.saveSoon(rowA);
