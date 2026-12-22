@@ -30,6 +30,7 @@
 | 待发版 | 适配加固（B 类） | E341 preview namespace 统一用 translationBase、done cache 5 分钟 TTL | 本分支 | agent | 离线通过 |
 | 待发版 | 适配加固（B 类） | E342 native filter 显式不完整/无效 rowId fail-closed；preview data-kind 语言中立字段优先 | 本分支 | agent | 真机只读取样 + 离线通过 |
 | 待发版 | Bug 修复（B 类） | E343 dev 回归：uiConfig 更新原地保持引用（TM 覆盖整段恢复）；远端旧行状态不再降级 canonical status（第4段去抖动） | 本分支 | agent | 真机复现根因 + 离线通过 |
+| 待发版 | Bug 修复（B 类） | E344 定向 row-status event 的 stale DOM 降级不再压过 canonical server status，先走验证 | 本分支 | agent | 真机复现并验证稳定 |
 
 ## 详细记录
 
@@ -166,3 +167,10 @@
 - TM 覆盖整段却光标插入：`ui-config.apply` 生成新对象，app 旧 setUiConfigState 直接替换；`target-selection` 在 create 时捕获旧 uiConfig 引用（hit_insert_mode 仍是启动时 caret）。改为 app 原地清空+Object.assign 保留对象 identity，target-selection/tag-render/segment-list 等已捕获引用同步更新；test_ui_config 验证 captured.hit_insert_mode/outer_theme 更新。
 - 第4段状态抖动：真机 CDP 捕获状态 setter stack，`edited→untranslated` 来自 `applyRemoteSegment`（Engine DOM 行事件），`untranslated→edited` 来自 `refreshVisibleStatuses`（rowStatuses/listRows）。真机 rowStatuses/listRows 对 row4 返回 edited，windowRows 原始 Engine 缓存返回 untranslated，二者冲突；每约400ms 循环。engine-sync applyRemoteSegment 现在用 statusRank 禁止远端镜像降级 canonical server status（仍允许升级及文本更新），并在 downgrade 时跳过 status 字段/状态通知。test_engine_generation_guards 增 stale untranslated 不覆盖 edited 用例。
 - 段信息不显示：当前 dev 重启后 CDP 查 previewCount5、currentPreview maxLen10+previewTextLines2、infoBody hidden:false、text3条，未复现；同一版本旧窗口探测也可见。暂未改 preview，继续等待复现步骤/或用户确认是否旧进程症状。
+
+
+### 本分支：E344 status 定向事件去抖动（2026-12-22）
+
+- E343 后真机 stack 复查：`applyRemoteSegment` 已不再写状态；剩余抖动来自 `refreshStatusesForRowIds` 的 `applyEventStatus` 把 Engine DOM 定向事件 untranslated 直接覆盖 canonical edited，随后 `refreshVisibleStatuses` 又写回 edited。
+- `applyEventStatus` 对非本地授权（ctx.statusDowngradeAllowed）降级调用现有 `scheduleStatusVerification` 只读重核，不直接写入；升级仍即时应用。
+- 真机重启后 5 秒×250ms 轮询 5 段状态 changes=[]；wholeInsertMode()=replace；行4 mq:rxt tagRuleFor=normal（当前 resolved 仅 mq:ch newline，未复现所有 tag 当换行）。
