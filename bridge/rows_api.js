@@ -216,16 +216,20 @@ export function statuses(deps, rowIds) {
       var out = [];
       for (var j = 0; j < rows.length; j++) {
         var row = rows[j] || {};
-        var id = Number(row.id);
-        if (!isFinite(id) || id < 0) id = Number(row.rowId);
-        if (!isFinite(id) || id < 0) id = ids[j];
-        if (!isFinite(id) || id < 0) continue;
+        var id = typeof row.id === 'string' ? row.id : (typeof row.id === 'number' && Number.isFinite(row.id) ? String(row.id) : '');
+        if (!id && typeof row.rowId === 'string') id = row.rowId;
+        if (!id) id = String(ids[j] == null ? '' : ids[j]);
+        if (!id) continue;
         // metaOnly 缺 status 时绝不能猜成 edited；跳过并保留当前状态。
         if (!String((row.meta && row.meta.status) || '')) continue;
         var status = deps.rowStatus(row.meta || {}, true);
-        var entry = st.rows && st.rows[id + 1];
+        var entry = null;
+        for (var rk in (st.rows || {})) {
+          if (Object.prototype.hasOwnProperty.call(st.rows, rk) && st.rows[rk] && String(st.rows[rk].rowId) === id) { entry = st.rows[rk]; break; }
+        }
         if (entry) entry.status = status;
-        out.push({ rowId: String(id), rowNo: id + 1, status: status });
+        var rowNo = entry && entry.rowNo != null ? entry.rowNo : (/^(0|[1-9][0-9]*)$/.test(id) ? Number(id) + 1 : null);
+        out.push({ rowId: id, rowNo: rowNo, status: status });
       }
       return { ok: true, rows: out };
     }).catch(function (e) {
@@ -270,8 +274,8 @@ export function rowMeta(deps) {
   }
 
 export function refresh(deps, rowId) {
-    var rid = parseInt(rowId, 10);
-    if (!isFinite(rid) || rid < 0) return false;
+    var rid = typeof rowId === 'string' ? rowId : (typeof rowId === 'number' && Number.isFinite(rowId) ? String(rowId) : '');
+    if (!rid) return false;
     var base = deps.docBase();
     if (!base) return false;
     var st = deps.state();
@@ -292,7 +296,10 @@ export function refresh(deps, rowId) {
         for (var i = 0; i < rows.length; i++) {
           var entry = entryOf(deps, rows[i]);
           if (!entry) continue;
-          var previous = st.rows[entry.rowNo] || null;
+          var previous = null, previousKey = null;
+          for (var pk in (st.rows || {})) {
+            if (Object.prototype.hasOwnProperty.call(st.rows, pk) && st.rows[pk] && String(st.rows[pk].rowId) === String(entry.rowId)) { previous = st.rows[pk]; previousKey = pk; break; }
+          }
           var payload = {
             rowId: entry.rowId, rowNo: entry.rowNo,
             src: entry.src, tgt: entry.tgt, status: entry.status,
@@ -303,7 +310,7 @@ export function refresh(deps, rowId) {
           // Never invent a cache hole for a row outside the current block;
           // the workspace can still patch an already-loaded row from the event.
           if (!previous) { contentRows.push(payload); continue; }
-          st.rows[entry.rowNo] = entry;
+          st.rows[previousKey !== null ? previousKey : entry.rowNo] = entry;
           refreshedIds.push(entry.rowId);
           if (previous.src === entry.src && previous.tgt === entry.tgt
               && previous.status === entry.status) continue;
