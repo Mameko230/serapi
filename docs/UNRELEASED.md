@@ -223,5 +223,5 @@
 - registry 加 fail/status 记录模块失败；build wrapper catch 调 fail；bridge ready 前校验核心 API + failed 空，发布 window.__serapiBridgeReady（injectId/buildId/protocolVersion/adapterSchema/modules/errorCode），成功才 md.ready/push bridge-ready，无 URL。
 - main injectBridge 生成 injectId + bundle hash buildId；executeJavaScript resolve 后必须校验 handshake injectId/buildId/ok；失败发脱敏 bridge-status 并按300/1000/3000ms同导航最多3次重试；导航 epoch 失效旧；保留 SERAPI_ENGINE_INVOKE smoke hook。
 - 真机正常启动：__serapiBridgeReady.ok=true, injectId=inj-1, modules loaded37 failed[], buildId匹配当前bundle；md.ready=true；启动稳定后2500行/preview2500/状态canonical。新增 test_bridge_ready_handshake 离线守卫；全量169/169。
-- 负向半就绪 bundle 真机：handshake ok=false failed bridge.js md.ready=false；但观察9秒仍inj-1；代码审查发现 did-start-navigation 对子 frame 也清空 attempts/increment epoch，导致重试被取消；已改为仅主 frame 重置，待重新故障注入确认，另有重复定义/半初始化状态问题待解。
+- 负向半就绪 bundle 真机：handshake ok=false failed bridge.js md.ready=false；但观察9秒仍inj-1；代码审查发现 did-start-navigation 对子 frame 也清空 attempts/increment epoch，导致重试被取消；已改为仅主 frame 重置；重新故障注入确认 boot.injectId 从 inj-1→inj-2，重试触发有效；但 inj-2 重执行已定义模块 duplicate module 顶层抛错，ready=null/md.ready=false，未达 inj3/4，仍待实现幂等重置/清理或降级策略。
 - 待做：workspace bridge-status consumer + write fail-closed UI/入口、故障注入测试（坏bundle/缺模块/超时/导航竞态）、ready 后的 A-01 schema。

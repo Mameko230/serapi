@@ -1317,3 +1317,9 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 - engine handshake：ok=false、modules.loaded=37、failed=["bridge.js"]、errorCode="module-init-failed"、__md.ready=false；registry 只记录 id+固定code，不含错误原文/private-url。表明 executeJavaScript resolve 不再被当 ready。
 - 观察3秒/再6秒仍为 injectId=inj-1（只看到第一次失败 handshake），未观察到第二次尝试/新 injectId；有界重试真相需继续查，不能写“重试通过”。
 - 已恢复原 bundle 并重启正常 dev；临时备份在系统 TEMP，不在仓库。
+
+### E351 重试复测（2026-12-22）
+
+- 修正子 frame did-start-navigation 重置后，再次注入半就绪 bundle：3秒窗口内已观察到 boot.injectId 从 inj-1 变 inj-2，证明重试已触发、上次未触发根因修复有效。
+- inj-2 重新执行已定义的 bundle 在顶层 duplicate module 抛错，window.__serapiBridgeReady=null、window.__md.ready=false；等约7秒未见 inj-3/inj-4，也未误报 ready。现状是重试尝试到第2次就因非幂等重复注册失败，未满足“最多3次有界重试/可恢复”。
+- 已恢复原 bundle 并重启正常 dev。
