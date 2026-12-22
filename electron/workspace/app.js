@@ -3402,7 +3402,7 @@ function getEngineEventsController() {
     setFilterNativeStatusBusy: (value) => { filterNativeStatusBusy = value; },
     setFilterNativeStatusHits: (value) => { filterNativeStatusHits = value; },
     setFilterNativeFallbackNotified: (value) => { filterNativeFallbackNotified = value; },
-    setFilterNativeLastError: (value) => { filterNativeLastError = value; },
+    setFilterNativeLastError: (value) => { filterNativeLastError = value; }, setBridgeStatus: (value) => engineSync.setBridgeStatus(value),
   });
   return engineEventsController;
 }
@@ -4002,7 +4002,7 @@ const writeBack = window.SerapiWriteBack.create({
   getSegmentDetailCache: () => segmentDetailCache,
   getStatusDowngradeAllowed: () => statusDowngradeAllowed,
   getSegments: () => segments,
-  getDocumentGeneration: () => engineSync.getDocumentGeneration(), refreshInlineAssistRow: (seg) => inlineAssist && inlineAssist.refreshRow(seg), saveDraft, renderSegmentList, statusLabel, targetStateText,
+  getDocumentGeneration: () => engineSync.getDocumentGeneration(), getBridgeStatus: () => engineSync.getBridgeStatus(), refreshInlineAssistRow: (seg) => inlineAssist && inlineAssist.refreshRow(seg), saveDraft, renderSegmentList, statusLabel, targetStateText,
 });
 const filterGlue = window.SerapiFilterGlue.create({
   document: window.document,

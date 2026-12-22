@@ -29,4 +29,10 @@ assert.ok(bridge.includes('window.__serapiBridgeReady ='));
 assert.ok(bridge.includes("type: 'bridge-status'") || bridge.includes("'bridge-status'"));
 assert.ok(bridge.includes('url: null'));
 assert.ok(!bridge.includes("'bridge-ready', { url: location.href"));
+const writeBack = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'write-back.js'), 'utf8');
+const events = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'engine-events.js'), 'utf8');
+assert.ok(writeBack.includes('bridge-not-ready:') && writeBack.includes('["failed", "timeout", "degraded"]'),
+  'save/confirm/reject must fail closed when bridge status is not ready');
+assert.ok(events.includes('event.type === "bridge-status"') && events.includes('setBridgeStatus'),
+  'workspace must consume sanitized bridge-status');
 console.log('BRIDGE_READY_HANDSHAKE_TEST: PASS (offline only)');
