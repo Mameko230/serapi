@@ -1274,3 +1274,8 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 - 设置→TM/记忆插入模式切“覆盖整段”，再点 TM：整段 target 被替换，不再是光标处插入。
 - 切换文档后选中第4段/有 draft 或空 target 段：左栏/中心/右栏状态应稳定在服务端 canonical 状态，不再约400ms 在编辑/未译间抖动；Engine DOM remote 事件只能升级不能降级。
 - 段信息：当前 dev 实测 previewCount5 / maxLen10 / 2 条 previewTextLines，infoBody 可见显示3条；若仍复现缺失需记录切文档前后、当前段、是否折叠、console错误。
+
+## E344 状态定向事件（2026-12-22，真机验证）
+
+- E343 后行4仍抖动：stack 显示 applyEventStatus（定向事件 untranslated）与 refreshVisibleStatuses（edited）互写。E344 非授权降级先 verification，不直接覆盖。
+- 重启最新 dev，5 秒×250ms 观察 5 段：changes=[]；wholeInsertMode()=replace；行4 mq:rxt 解析 normal，仅 mq:ch 为 newline。

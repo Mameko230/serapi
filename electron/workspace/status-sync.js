@@ -131,6 +131,14 @@ let pendingStatusEventGeneration = null;
 function applyEventStatus(seg, status, source = "status-event") {
   if (!seg || !status || seg.status === status) return false;
   if (!statusAuthority.canProject({ key: seg.key, status, source })) return false;
+  if (deps.statusRank(status) < deps.statusRank(seg.status)
+      && !ctx.statusDowngradeAllowed.has(String(seg.key))) {
+    // Engine DOM status cells can be stale after a document switch. Route a
+    // downgrade through the existing read-only verification instead of letting
+    // targeted events flip the canonical server status back and forth.
+    scheduleStatusVerification(seg);
+    return false;
+  }
   seg.status = status;
   deps.noteFilterStatusChange(seg.no, status);
   patchStatusRow(seg);
