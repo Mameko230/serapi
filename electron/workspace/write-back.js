@@ -102,6 +102,7 @@ async function saveCurrentSegmentInner(confirm, options) {
   }
   const generation = writeGeneration();
   const editSeqAtStart = Number(seg._localEditSeq) || 0;
+  const statusBeforeConfirm = String(seg.status || "");
   if (seg._rejecting && !opts.fromReject) {
     toast("该段正在保存并拒绝，请稍候");
     return { ok: false, wrote: false, stage: "busy", reason: "reject-pending" };
@@ -217,6 +218,8 @@ async function saveCurrentSegmentInner(confirm, options) {
       // window, so a different row can be confirmed while this one stays edited.
       const confirmRequestId = "confirm:" + generation + ":" + String(seg.key) + ":" + (++saveAttemptSeq);
       seg._confirmRequestId = confirmRequestId;
+      var confirmTx = { requestId: confirmRequestId, generation, rowId: String(seg.key), rowNo: Number(seg.no),
+        originalStatus: statusBeforeConfirm, savedSeq: 0 };
       const confirmed = await host.invokeEngineApi("confirmSegment", [seg.no, seg.key, confirmRequestId]);
       if (!snapshotStillCurrent(seg, generation, editSeqAtStart)) {
         return { ok: false, wrote: true, stale: true, stage: "superseded", reason: "local-edit-changed" };
@@ -258,24 +261,27 @@ async function saveCurrentSegmentInner(confirm, options) {
     // 带回了该行 meta.status，先据此更新本地投影；随后强制一次只读状态
     // 刷新核对（不能被写入前已在途的旧轮询压住这一行）。
     // 确认先乐观 confirmed（pending 12s），等 row-action-result/只读刷新回填。
-    if (confirm) seg.status = "confirmed";
-    else if (savedStatus) seg.status = normalizeStatus ? normalizeStatus(savedStatus) : savedStatus;
+    if (!confirm && savedStatus) seg.status = normalizeStatus ? normalizeStatus(savedStatus) : savedStatus;
     // 全文过滤缓存同步：正文写回后补语料，状态补索引并在缓存上重算命中。
     patchFilterCorpusRow(seg);
     noteFilterStatusChange(seg.no, seg.status, true);
     refreshHitsAfterAction(seg, "write", 120);
-    seg._dirty = false;
-    seg._userEdited = false;
+    if (confirm) seg._dirty = true;
+    else { seg._dirty = false; seg._userEdited = false; }
     if (typeof refreshInlineAssistRow === "function") refreshInlineAssistRow(seg);
     seg._localEditSeq = (seg._localEditSeq || 0) + 1;
+    if (confirm && confirmTx) {
+      confirmTx.savedSeq = seg._localEditSeq;
+      confirmTransactions.set(confirmTx.requestId, confirmTx);
+    }
     seg._draftRestored = false;
     seg._detailLoaded = false;
     if (confirm) getStatusDowngradeAllowed().delete(String(seg.key));
     else if (shouldWrite) getStatusDowngradeAllowed().add(String(seg.key));
     // memoQ 原生 autosave 可能晚到：watchdog 只读核对，未收敛时保留现场，绝不自动二次确认或覆盖后续编辑。
     if (confirm) armConfirmWatchdog(seg, joined, seg._localEditSeq);
-    clearDraft(seg);
-    if (autosaveNote()) autosaveNote().textContent = "草稿已保存";
+    if (!confirm) clearDraft(seg);
+    if (autosaveNote()) autosaveNote().textContent = confirm ? "确认处理中，草稿保留" : "草稿已保存";
     patchSegmentListRow(seg);
     // The user may have changed the active row while write/confirm was in
     // flight. Never push the completed row's content back into a different
@@ -283,9 +289,9 @@ async function saveCurrentSegmentInner(confirm, options) {
     const live = getSegments()[state.current];
     if (!confirm && live && String(live.key) === String(seg.key)) renderEditor(seg);
     $("#statusNote").textContent = confirm
-      ? `第 ${seg.no} 段 · 已保存并确认`
+      ? `第 ${seg.no} 段 · 已提交确认，处理中（草稿保留）`
       : `第 ${seg.no} 段 · 已保存`;
-    toast(confirm ? "已确认当前段" : "已保存当前段");
+    toast(confirm ? "确认请求已提交，处理中；草稿暂时保留" : "已保存当前段");
     refreshNativeProgress(true).catch(() => {});
     if (!confirm) {
       statusAuthority.clear(seg.key, statusOperation);
@@ -309,12 +315,12 @@ async function saveCurrentSegmentInner(confirm, options) {
         if (generation !== writeGeneration()) return;
         const current = getSegments()[state.current];
         if (!current || Number(current.no) !== Number(confirmedNo)) return;
-        if (current._userEdited) return;
+        if (current._userEdited && (Number(current._localEditSeq) || 0) !== Number(confirmTx.savedSeq)) return;
         const start = getSegments().findIndex((item) => Number(item.no) === Number(confirmedNo));
         const next = nextVisibleSegmentFrom(start);
         if (next) {
           selectSegment(next.no, "auto-advance");
-          toast(`已提交第 ${confirmedNo} 段确认，跳到第 ${next.no} 段`);
+          toast(`已提交第 ${confirmedNo} 段确认，等待服务端结果；已前进到第 ${next.no} 段`);
         } else if (current && String(current.key) === String(seg.key)) {
           renderEditor(seg);
         }
@@ -325,7 +331,8 @@ async function saveCurrentSegmentInner(confirm, options) {
       wrote: !!shouldWrite,
       rowId: String(seg.key),
       status: String(seg.status || ""),
-      confirmed: !!confirm,
+      confirmed: false,
+      pendingConfirm: !!confirm,
     };
   } catch (err) {
     const reason = toastError(err);
@@ -350,6 +357,7 @@ async function saveCurrentSegment(confirm, options) {
 }
 
 const rejectWaiters = new Map();
+const confirmTransactions = new Map();
 const REJECT_RESULT_TIMEOUT_MS = 30000;
 let rejectAttemptSeq = 0;
 
@@ -373,6 +381,51 @@ function clearRejectPending(seg, seq) {
 // settle a newer one.
 function handleRowActionResult(data) {
   const d = data || {};
+  if (d.action === "confirm") {
+    const tx = confirmTransactions.get(String(d.requestId || ""));
+    if (!tx) return false;
+    if (String(d.rowId === undefined || d.rowId === null ? "" : d.rowId) !== String(tx.rowId)) return true;
+    if (writeGeneration() !== tx.generation) { confirmTransactions.delete(tx.requestId); return true; }
+    const seg = getSegments().find((item) => String(item.key) === String(tx.rowId));
+    if (!seg) return true;
+    if (d.pending) {
+      statusAuthority.begin(seg.key, "confirmed", 30000, "confirm");
+      $("#statusNote").textContent = `第 ${seg.no} 段 · 确认处理中`;
+      return true;
+    }
+    confirmTransactions.delete(tx.requestId);
+    delete seg._confirmRequestId;
+    if (d.ok) {
+      const mapped = String(d.mappedStatus || d.status || tx.originalStatus || seg.status || "confirmed");
+      seg.status = mapped;
+      const newer = (Number(seg._localEditSeq) || 0) !== Number(tx.savedSeq);
+      statusAuthority.begin(seg.key, mapped, 5000, "row-action-ack");
+      if (!newer) {
+        seg._dirty = false; seg._userEdited = false; delete seg._confirmFailed;
+        clearDraft(seg);
+      }
+      noteFilterStatusChange(seg.no, mapped, true);
+      patchSegmentListRow(seg);
+      if (getSegments()[state.current] === seg) {
+        
+        $("#statusNote").textContent = `第 ${seg.no} 段 · ${mapped}`;
+      }
+      toast(newer ? `第 ${seg.no} 段旧版本已确认，新编辑仍保留` : `第 ${seg.no} 段 · ${mapped}`);
+      return true;
+    }
+    if ((Number(seg._localEditSeq) || 0) === Number(tx.savedSeq)) {
+      seg.status = tx.originalStatus || seg.status;
+      seg._dirty = true; seg._userEdited = true; seg._confirmFailed = true;
+    }
+    statusAuthority.clear(seg.key);
+    patchSegmentListRow(seg);
+    if (getSegments()[state.current] === seg) {
+      
+      $("#statusNote").textContent = `第 ${seg.no} 段 · 确认未生效 · 草稿已保留，可在该行重试`;
+    }
+    toast(`第 ${seg.no} 段确认未生效，草稿已保留；回到该行可恢复`);
+    return true;
+  }
   if (d.action !== "reject") return false;
   const key = (d.rowId === undefined || d.rowId === null) ? "" : String(d.rowId);
   if (!key) return false;

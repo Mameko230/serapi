@@ -134,3 +134,5 @@
 | Tag 规则添加页切换分类后，无效字段仍显示（scope/label 等 `hidden` 也被 CSS 覆盖） | `.tag-profile-form-grid label{display:flex}`、`.tag-profile-scope{display:flex}`、`.tag-profile-layer{display:inline-block}` 的 author display 覆盖 UA `[hidden]` | `electron/tests/workspace-contract.js`；dev 换行分类：icon/color/close/count/maxChars/maxLines `hidden=true` 时 computed display=none；E305，待安装版 |
 | 未缓存段偶发永久「正在读取第 N 段记忆与术语…」；此时点 TM/TB 筛选立即显示空态，左栏重选才恢复 | 同文档快照会替换当前行 JS 对象；`loadHitsForSegment` 成功和 finally 用 `segments[index] !== seg` 身份检查，导致结果被丢弃、`hitsLoading=false` 却不调用 `renderHits()`；筛选读到空 hits；定时刷新同样用对象身份 | `tests/test_filter_runtime.js`（同 no+key 对象替换 pending 请求仍写 cache、清 loading、隐藏 hint；手动切段取消 TM 跳转）、`tests/test_hits_view.js`；E321 dev 受控通过；安装版待 |
 | 未加载段 TM 跳转等待全文匹配/加载块时按钮无反馈、可连续点；用户手感像没响应 | `jumpToTmHit` 两段 await 没有跳转级 busy；只改 statusNote 文字，按钮/其他跳转未禁用，也没有隔离手动切段后的迟到意图 | `tests/test_filter_runtime.js`（取消回归）、`tests/test_hits_view.js`（busy 标记/取消 API）；E321 dev 受控：5 个 hit-jump disabled、1 个 is-loading/aria-busy/spinner「定位中…」，手动选 799 后不迟到跳回；安装版待 |
+
+| E348 confirm pending 假成功/删草稿（ADR-0020） | 见 ADR-0020 | E348 实现中 |

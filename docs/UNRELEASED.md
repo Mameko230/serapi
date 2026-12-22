@@ -32,6 +32,7 @@
 | 待发版 | Bug 修复（B 类） | E343 dev 回归：uiConfig 更新原地保持引用（TM 覆盖整段恢复）；远端旧行状态不再降级 canonical status（第4段去抖动） | 本分支 | agent | 真机复现根因 + 离线通过 |
 | 待发版 | Bug 修复（B 类） | E344 定向 row-status event 的 stale DOM 降级不再压过 canonical server status，先走验证 | 本分支 | agent | 真机复现并验证稳定 |
 | 待发版 | Bug 修复（B 类） | E345 preview fetch 12s 超时 + 一次自动重试，避免 bridge pending 永久卡住段信息 | 本分支 | agent | 离线通过 |
+| 待发版 | P0 事务改造（C 类，ADR-0020） | E348 confirm pending 不报成功、不删草稿；终态成功才清；失败保留草稿并提供恢复 | 本分支 | agent | 离线守卫通过，待真机 |
 | 待发版 | Bug 修复（B 类） | E346 大文档虚拟占位行缺 rowId 导致批量状态只刷新100行；按 rowNo-1 补 dense id 后全量收敛 | 本分支 | agent | 真机验证 |
 
 ## 详细记录
@@ -190,3 +191,10 @@
 - status-sync 新增 statusRowId：已加载行用 rowId；虚拟占位行在当前 dense 约定下用 rowNo-1；ids 构造与 fresh 匹配统一使用。
 - 真机手动 force refresh 返回 true，workspace 从 edited5/.../untranslated2400 收敛为 canonical edited2274/rejected1/reviewer2 132/confirmed77/reviewer1 16。
 - E345 preview：12s timeout 已部署但实机仍见 pending>21s（per-html catch/重试仍需继续查）。
+
+
+### 本分支：E348 ADR-0020 Confirm 回滚事务（2026-12-22）
+
+- confirm pending：保留 dirty/草稿，状态保持确认前，toast/status 只报“已提交确认，处理中”，仍可自动前进。
+- confirmTransactions(owner map by requestId)：成功终态才清 dirty/draft；若 localSeq 已变化则不清新编辑/新草稿。失败终态恢复原状态、dirty/userEdited、`_confirmFailed` 标记，不抢焦点、不强制写回；toast/状态提示草稿保留可在原行重试。
+- 测试 test_write_flow_guards 新增 pending 不删草稿、失败保留、成功清一次。
