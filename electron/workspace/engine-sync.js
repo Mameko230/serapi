@@ -57,6 +57,7 @@ window.SerapiEngineSync = (() => {
     i18nText,
     toast,
     normalizeStatus,
+    statusRank,
     noteFilterStatusChange,
     scheduleSegmentListRender,
     scheduleDetailSync,
@@ -153,13 +154,18 @@ function applyRemoteSegment(remote) {
   const targetChanged = String(target.tgt || "") !== String(remote.tgt || "");
   const textChanged = sourceChanged || targetChanged;
   const statusChanged = oldStatus !== nextStatus;
+  // Engine DOM row events can carry a stale, lower status (observed after
+  // document switches: DOM says untranslated while rowStatuses/listRows say
+  // edited). Never let that remote mirror downgrade the canonical server state.
+  const statusDowngrade = statusChanged && statusRank(nextStatus) < statusRank(oldStatus);
+  const applyStatus = statusChanged && !statusDowngrade;
   const becameConfirmed = isConfirmedStatusValue(nextStatus) && !isConfirmedStatusValue(oldStatus);
   // E283：与本地一致的推送在 early return 之前先解除写回权威标记（收敛）。
   if (target._localWrittenTgt !== undefined && remote.tgt !== undefined
       && String(remote.tgt) === String(target.tgt || "")) {
     delete target._localWrittenTgt;
   }
-  if (!textChanged && !statusChanged) return;
+  if (!textChanged && !applyStatus) return;
   if (target._dirty || target._userEdited) {
     target._remoteUpdated = true;
     const conflictKey = String(target.key || target.no);
@@ -183,13 +189,14 @@ function applyRemoteSegment(remote) {
     if (remote.tgt !== undefined) delete target._localWrittenTgt;
   }
   for (const field of REMOTE_CONTENT_FIELDS) {
+    if (field === "status" && !applyStatus) continue;
     if (remote[field] !== undefined) target[field] = remote[field];
   }
   if (remote.key) target.key = remote.key;
   target._remoteUpdatedAt = Date.now();
   if (typeof notifyInlineAssistRow === "function") notifyInlineAssistRow(target);
-  if (statusChanged) noteFilterStatusChange(target.no, nextStatus, false);
-  if (statusChanged && getFilterIsActive()) scheduleSegmentListRender(60);
+  if (applyStatus) noteFilterStatusChange(target.no, nextStatus, false);
+  if (applyStatus && getFilterIsActive()) scheduleSegmentListRender(60);
   patchSegmentListRow(target);
   if (state.current === no - 1) {
     if (textChanged) {
@@ -203,7 +210,7 @@ function applyRemoteSegment(remote) {
     if (becameConfirmed) refreshHitsAfterAction(target, "remote-confirm", 150);
     if (sourceChanged) refreshHitsAfterAction(target, "remote-source", 150);
   }
-  if (statusChanged) refreshNativeProgress();
+  if (applyStatus) refreshNativeProgress();
 }
 function queueRemoteContentRows(rows) {
   if (!Array.isArray(rows) || !rows.length || getWorkspaceSource() !== "engine-listRows") return;

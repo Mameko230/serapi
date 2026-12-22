@@ -1268,3 +1268,9 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 - dev 登录后打开 2500 行测试文档，只读 rowStatuses 统计：edited 2274 / reviewer2 132 / confirmed 77 / reviewer1 16 / rejected 1，无未知状态；native filter 编辑 2274、确认 77 与扫描一致（当前版本/当前文档未发现 ranges 漏行）。
 - previewContext 解析 previewRows=2500，每行2条 metadata（表格位置、ID注释）；maxLen全0、无 speaker，当前版本未复现本地化/class 缺口。
 - 所有探测后过滤器恢复“全部”，未编辑正文，DevTools已关闭。
+
+## E343 dev 回归（2026-12-22，真机根因 + 离线通过）
+
+- 设置→TM/记忆插入模式切“覆盖整段”，再点 TM：整段 target 被替换，不再是光标处插入。
+- 切换文档后选中第4段/有 draft 或空 target 段：左栏/中心/右栏状态应稳定在服务端 canonical 状态，不再约400ms 在编辑/未译间抖动；Engine DOM remote 事件只能升级不能降级。
+- 段信息：当前 dev 实测 previewCount5 / maxLen10 / 2 条 previewTextLines，infoBody 可见显示3条；若仍复现缺失需记录切文档前后、当前段、是否折叠、console错误。

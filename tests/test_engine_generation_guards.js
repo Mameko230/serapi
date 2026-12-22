@@ -87,6 +87,7 @@ function makeHarness(options) {
     scheduleSimilarRefresh: noop, clearNativeStatusFilter: async () => {},
     i18nText: (key, params, fallback) => fallback || key, toast: (message) => toasts.push(String(message)),
     normalizeStatus: (value) => String(value || ''), noteFilterStatusChange: noop,
+    statusRank: (value) => ({ untranslated: 0, draft: 0, edited: 1, rejected: 1, confirmed: 2, reviewer1: 3, reviewer2: 4 }[String(value || '')] ?? 0),
     scheduleSegmentListRender: noop, scheduleDetailSync: () => { activity.detailSync += 1; }, scheduleLiveQaLint: noop,
     targetStateText: () => '', refreshHitsAfterAction: noop, refreshNativeProgress: noop,
     statusLabel: () => '', getCurrentDocumentUrl: () => docUrl,
@@ -225,6 +226,18 @@ function statusOnlyRemoteUpdateDoesNotRebuildEditor() {
     'a real text change still reloads detail through the existing path');
   assert.strictEqual(text.activity.renderEditor, 1,
     'a real text change still refreshes the editor');
+
+  // E343: stale Engine-DOM row events cannot downgrade canonical server status.
+  const stale = makeHarness({ initialTarget: 'old-tgt' });
+  stale.getSegments()[0].status = 'edited';
+  stale.api.applyRemoteSegment({
+    no: 1, status: 'untranslated', src: 'old-src', tgt: 'old-tgt',
+    srcLines: ['old-src'], tgtLines: ['old-tgt'],
+  });
+  assert.strictEqual(stale.getSegments()[0].status, 'edited',
+    'stale remote untranslated must not overwrite the edited server status');
+  assert.strictEqual(stale.activity.renderEditor, 0,
+    'ignored status downgrade does not rebuild the editor');
 }
 
 (async () => {

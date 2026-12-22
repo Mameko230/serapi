@@ -18,11 +18,15 @@ const document = {
   documentElement: { style: { setProperty: (k, v) => rootStyle.set(k, v) } },
   querySelector: (sel) => (sel === '.editor' ? editor : null),
 };
-let current = { outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow', editor_font_size: 16, editor_line_style: 'zebra', tag_display: 'long', hit_order: 'tm', hit_insert_mode: 'caret', line_count_mode: 'all', text_tone: 'standard', ui_font_size: 'comfortable', show_context_card: true, show_dict_card: false };
+const initialConfig = { outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow', editor_font_size: 16, editor_line_style: 'zebra', tag_display: 'long', hit_order: 'tm', hit_insert_mode: 'caret', line_count_mode: 'all', text_tone: 'standard', ui_font_size: 'comfortable', show_context_card: true, show_dict_card: false };
+let current = initialConfig;
+// E343: app mutates the shared object in place; owner closures keep this ref.
+const captured = initialConfig;
+assert.ok(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8').includes('Object.keys(uiConfig).forEach((k) => delete uiConfig[k]); Object.assign(uiConfig, v || {});'));
 const api = context.window.SerapiUiConfig.create({
   document,
   getUiConfig: () => current,
-  setUiConfig: (value) => { current = value; },
+  setUiConfig: (value) => { Object.keys(current).forEach((k) => delete current[k]); Object.assign(current, value || {}); },
   renderSettingsState: () => {}, applyWorkspaceCardVisibility: () => {},
   renderSegmentList: () => {}, renderEditor: () => {},
   getSegments: () => [], getState: () => ({ current: 0 }),
@@ -36,4 +40,7 @@ assert.ok(classes.has('tag-palette-jade'));
 assert.ok(classes.has('text-tone-strong'));
 assert.strictEqual(rootStyle.get('--editor-fs'), '18px');
 assert.strictEqual(rootStyle.get('--detail-content-size'), '16px');
+assert.strictEqual(captured.hit_insert_mode, 'caret');
+assert.strictEqual(captured.outer_theme, 'graphite');
+assert.strictEqual(current, captured, 'uiConfig identity stays stable for target-selection/tag-render/segment-list snapshots');
 console.log('UI_CONFIG_TEST: PASS');
