@@ -124,9 +124,9 @@ assert.strictEqual(popover.hidden, true);
   });
   els.get('#jumpInput').value = '4';
   await api2.perform();
-  assert.ok(events.some((msg) => msg.includes('文档只有 3 段')), JSON.stringify(events));
+  assert.ok(events.some((msg) => msg.includes('文档中没有第 4 段')), JSON.stringify(events));
   assert.strictEqual(selected, 0, 'out-of-range target is not selected');
-  assert.ok(rowsSet.includes(3), JSON.stringify(rowsSet));
+  assert.ok(!rowsSet.includes(4), 'a missing target must not inflate the document total');
   console.log('JUMP_DIALOG_TEST: PASS');
 })().catch((err) => {
   console.error(err);
