@@ -151,11 +151,21 @@ function scheduleStatusForRowIds(rowIds) {
   }
   if (!pendingStatusEventIds.size) return;
   clearTimeout(statusEventTimer);
-  statusEventTimer = setTimeout(() => {
+  function drainStatusEvents() {
+    if (pendingStatusEventGeneration !== generation) return;
+    // A refresh already in flight owns the single-flight slot. Do not consume
+    // newly arrived ids while it runs; keep them queued and retry shortly so
+    // the old request finishing cannot drop the later event.
+    if (statusEventInFlight && statusEventFlightGeneration === generation) {
+      clearTimeout(statusEventTimer);
+      statusEventTimer = setTimeout(drainStatusEvents, 120);
+      return;
+    }
     const ids = Array.from(pendingStatusEventIds);
     pendingStatusEventIds.clear();
     refreshStatusesForRowIds(ids, generation).catch(() => {});
-  }, 120);
+  }
+  statusEventTimer = setTimeout(drainStatusEvents, 120);
 }
 
 async function refreshStatusesForRowIds(rowIds, expectedGeneration) {

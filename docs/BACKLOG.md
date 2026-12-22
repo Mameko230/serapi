@@ -188,5 +188,5 @@
 - [x] E337 已修 B-06：autosave-manager.saveSoon 接受显式 lines/tokens；清空、多行插入、相似句采用、copySource 传新 model 快照并补排草稿。
 - [x] E336 已修 B-14/B-15/B-17：hidden ghost → inactive/Tab 不消费；async verify 后重算完整上下文并在新 active 时放弃；V3 verify 比 source/target token signatures（Tag-only 变化失效）。
 - [ ] inline-assist 后续：B-16 V3 freshness（成功写回/远端 row-content-updated 更新索引、空译行补 entry、invalidate 真正释放 V3 快照）；D-04/D-08 soft-newline 契约待决定；B-20 pickCandidate O(entries×editDistance) 约84ms@5000 synthetic。
-- [ ] row-status 刷新在途时新 rowIds 被 drop 无重排，需 queued retry（B-21）；completion/cancel 多路径生成代次继续统一到 ADR-0014 owner（D-01/D-05）。
-- [ ] memoQ 适配后续：rowId 改 opaque string/server cursor（A-02）；状态词表单一 canonical 映射（A-04）；术语 REST/旧 RPC 统一 envelope 校验并移除 raw body 诊断日志（A-05）；native filter 完整性信号（A-06）；preview 去本地化/硬编码选择器（A-07）；真实注入 ready 握手与失败重试（A-08）；按 memoQ 版本维护脱敏 contract fixtures（A-09）。
+- [ ] E338 已修 B-21：row-status 刷新在途时新 rowIds 被 drop 无重排，需 queued retry（B-21）；completion/cancel 多路径生成代次继续统一到 ADR-0014 owner（D-01/D-05）。
+- [ ] memoQ 适配后续：rowId 改 opaque string/server cursor（A-02）；状态词表单一 canonical 映射（A-04）；术语 REST/旧 RPC 统一 envelope 校验并移除 raw body 诊断日志（E338 已修 A-05：术语）；native filter 完整性信号（A-06）；preview 去本地化/硬编码选择器（A-07）；真实注入 ready 握手与失败重试（A-08）；按 memoQ 版本维护脱敏 contract fixtures（A-09）。

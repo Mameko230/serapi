@@ -1251,3 +1251,9 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 
 - 对已有 _serverTgt 基线的段执行：Ctrl+A 清空、整段插入含换行 Tag 的 TM、采用相似句/模板、copySourceToTarget；在 280ms 内刷新/崩溃应恢复刚改的新内容，不是旧 DOM。
 - copySourceToTarget 未继续输入也应生成新草稿。离线守卫覆盖 manager explicit snapshot 与四个调用点。
+
+## E338 status-sync 在途队列 + 术语 envelope（2026-12-22，离线通过）
+
+- 状态事件 A 的 rowStatuses/listRows 尚未返回时收到 B 的新 rowIds；A 完成后应继续刷新 B，不能被丢或只等长轮询。
+- 术语新编辑/快速添加：HTTP 200 + `Success:false` 或 `Value.Result != 0` 必须显示失败，不得推成功；HTTP错误或非 JSON response 明确失败。
+- 诊断日志中不得出现 raw response body/术语正文，只允许 endpoint/status/url。真实 memoQ 版本的 envelope Result 字段与错误文案待安装版确认。

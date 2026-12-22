@@ -1,5 +1,41 @@
 /* 术语服务编排：TB 列表、空模板、快捷添加。网络/推送由 bridge 注入。 */
 export function create(deps) {
+    function responseFailure(r, body, label) {
+      if (!r || r.ok === false || (Number(r.status) >= 400)) {
+        return (body && (body.ErrorDetails || body.ErrorMessage)) || (label + ' HTTP ' + (r && r.status || 'error'));
+      }
+      if (body && body.SessionExpired) return '会话过期，请重新登录 memoQ';
+      if (body && body.Success === false) return (body.ErrorDetails || body.ErrorMessage || (label + ' 未成功'));
+      var value = body && body.Value;
+      if (value && value.Result !== undefined && Number(value.Result) !== 0) {
+        return value.ErrorMessage || (label + ' 被 memoQ 拒绝');
+      }
+      return '';
+    }
+    function readResponse(r, label) {
+      if (!r) return Promise.reject(new Error(label + ' 无响应'));
+      if (typeof r.text === 'function') {
+        return r.text().then(function (txt) {
+          var body = {};
+          if (String(txt || '').trim()) {
+            try { body = JSON.parse(txt); } catch (_) { body = {}; }
+          }
+          var error = responseFailure(r, body, label);
+          if (error) throw new Error(error);
+          return body;
+        });
+      }
+      return Promise.resolve(r.json()).then(function (body) {
+        var error = responseFailure(r, body || {}, label);
+        if (error) throw new Error(error);
+        return body || {};
+      });
+    }
+    function checkResponseError(r, label) {
+      if (!r || r.ok === false || (Number(r.status) >= 400)) {
+        throw new Error(label + ' HTTP ' + (r && r.status || 'error'));
+      }
+    }
     function termTbList(prj, tgtLang) {
       return deps.post('TranslationService/ListServerProjectTBs', {
         projectGuid: prj, targetLanguage: tgtLang || '',
@@ -352,8 +388,16 @@ export function create(deps) {
       Promise.all([
         deps.fetch(doc + '/resources/termbases/' + encodeURIComponent(tbGuid)
           + '/entries/' + encodeURIComponent(String(entryId)), { headers: h })
-          .then(function (r) { return r.json(); }),
-        deps.fetch(trans + '/info', { headers: h }).then(function (r) { return r.json(); }),
+          .then(function (r) { checkResponseError(r, '术语条目读取'); return r.json(); })
+          .then(function (body) {
+            var error = responseFailure({ ok: true, status: 200 }, body, '术语条目读取');
+            if (error) throw new Error(error);
+            return body;
+          }),
+        deps.fetch(trans + '/info', { headers: h }).then(function (r) {
+          checkResponseError(r, '文档语言读取');
+          return r.json();
+        }),
       ]).then(function (out) {
         var entry = out[0] || {};
         var info = out[1] || {};
@@ -403,7 +447,8 @@ export function create(deps) {
           + '/entries/' + encodeURIComponent(String(entryId)), {
           method: 'POST', credentials: 'same-origin', headers: h, body: fd,
         }).then(function (r) {
-          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return readResponse(r, '术语条目保存');
+        }).then(function () {
           deps.push('term-edit-result', {
             req: req, ok: true, entryId: entry.entryId === undefined ? entryId : entry.entryId,
             tbGuid: tbGuid, source: source, target: target,
@@ -511,6 +556,7 @@ export function create(deps) {
       var hdr = deps.headers ? deps.headers() : {};
       hdr['Content-Type'] = 'application/json';
       deps.fetch(transBase + '/info', { headers: hdr }).then(function (r) {
+        checkResponseError(r, '文档语言读取');
         return r.json();
       }).then(function (info) {
         var srcCode = String((info && info.project && info.project.sourceLang &&
@@ -528,9 +574,10 @@ export function create(deps) {
           return r2.text().then(function (txt) {
             var body = {};
             try { body = JSON.parse(txt || '{}') || {}; } catch (e) { body = {}; }
-            if (!r2.ok || body.Success === false) {
-              try { console.error("[serapi:term-add] terms/quick-add HTTP " + r2.status + " url=" + String(r2.url || "").split("?")[0] + " body=" + String(txt || "").replace(/\s+/g, " ").slice(0, 800)); } catch (_) {}
-              var err = String(body.ErrorMessage || body.ErrorDetails || '').trim();
+            var error = responseFailure(r2, body, '术语快速添加');
+            if (error) {
+              try { console.error("[serapi:term-add] terms/quick-add HTTP " + r2.status + " url=" + String(r2.url || "").split("?")[0]); } catch (_) {}
+              var err = String(error || '').trim();
               if (!err) err = r2.status === 409 ? '术语已存在' : ('HTTP ' + r2.status + (txt ? '' : ' · 空响应体'));
               if (/already\s+exists?|already\s+present|duplicate|exists?\s+already|term.*exist|已存在|既に存在|már\s+létezik/i.test(err)) {
                 err = '术语已存在';
