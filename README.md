@@ -125,7 +125,7 @@ Serapi is an unofficial third-party tool, not affiliated with, authorized by, or
 - 开发者与贡献者：先看 [docs/README.md](docs/README.md)（文档入口），再按需读 [AGENTS.md](AGENTS.md)、[docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md)、[docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md)、[docs/MODULE_GOVERNANCE.md](docs/MODULE_GOVERNANCE.md)。
 - 项目边界、开发计划和测试说明：[ROADMAP.md](ROADMAP.md)、[CONTRIBUTING.md](CONTRIBUTING.md)、[TESTING.md](TESTING.md)、[docs/SMOKE.md](docs/SMOKE.md)。
 - 待做需求清单：[docs/BACKLOG.md](docs/BACKLOG.md)。
-- 桥接与页面结构：[docs/BRIDGE_CONTRACT.md](docs/BRIDGE_CONTRACT.md)。
+- 桥接与页面结构：[docs/design/BRIDGE_CONTRACT.md](docs/design/BRIDGE_CONTRACT.md)。
 
 ## 开发环境
 
@@ -228,7 +228,7 @@ npm test
 - 打包与 i18n：`electron/`、`i18n/`、`scripts/check_i18n.py`。
 - PyQt6 / 1.x 源码已归档，不在当前主线；见 `docs/archive/legacy-entry/PYQT6_RETIREMENT.md`。
 - 术语模型与服务：`bridge/terms_model.js`、`bridge/terms_api.js`。
-- 完整架构、拆分原则与模块职责见 [ARCHITECTURE.md](ARCHITECTURE.md)、[docs/BRIDGE_CONTRACT.md](docs/BRIDGE_CONTRACT.md) 和 [docs/MODULE_GOVERNANCE.md](docs/MODULE_GOVERNANCE.md)。
+- 完整架构、拆分原则与模块职责见 [ARCHITECTURE.md](ARCHITECTURE.md)、[docs/design/BRIDGE_CONTRACT.md](docs/design/BRIDGE_CONTRACT.md) 和 [docs/MODULE_GOVERNANCE.md](docs/MODULE_GOVERNANCE.md)。
 
 ## 结构与拆分原则
 

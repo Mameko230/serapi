@@ -2,7 +2,7 @@
 """2.0.5 全文操作审计守卫（离线、纯扫描）。
 
 要求（对应用户需求与 AGENTS.md 规则 3/4）：
-- docs/FULL_DOCUMENT_OPS.md 必须覆盖状态过滤、原文/译文过滤、查找替换、相似句全文扫描、
+- docs/design/FULL_DOCUMENT_OPS.md 必须覆盖状态过滤、原文/译文过滤、查找替换、相似句全文扫描、
   跳行、状态刷新、TM/TB、写回/确认，并逐项标注全文 API / 全量 scan / 视口块；
 - 状态分类正常路径必须走 memoQ 原生 filterSet.status（全文 API），字段/枚举证据来自
   当前 memoQ 前端 bundle；原生不可用/失败才允许回退全文状态扫描，且必须显式标注；
@@ -22,7 +22,7 @@ def read(rel):
 
 
 def main():
-    doc = read("docs/FULL_DOCUMENT_OPS.md")
+    doc = read("docs/design/FULL_DOCUMENT_OPS.md")
     required_ops = [
         "状态分类过滤", "原文/译文过滤", "查找替换", "相似句全文扫描",
         "跳行", "状态刷新", "TM/TB", "写回/确认",

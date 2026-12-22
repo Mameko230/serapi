@@ -65,7 +65,7 @@
 6. 点“全部”或“清除”：恢复完整 1..N 骨架与过滤前滚动位置，不丢当前编辑草稿；
 7. 记录首次全文过滤耗时与第二次（缓存命中）耗时；10,000 段未验证前不得写“通过”；
 8. 守卫：`tests/test_status_filter.js`、`tests/test_filter_runtime.js`、`electron/tests/workspace-contract.js`、`tests/test_full_document_ops.py`；
-   策略见 `docs/FULL_DOCUMENT_OPS.md`，真机结果记录到 `docs/SMOKE_RESULTS.md`。
+   策略见 `docs/design/FULL_DOCUMENT_OPS.md`，真机结果记录到 `docs/SMOKE_RESULTS.md`。
 9. 2,150 段真机：未加载第 2000 段命中 1 段，点击后 current=2000、rowId=1999，清除恢复完整骨架；
    - 冷启动首次全文过滤约 2.8s，缓存命中约 0.43s（含 100ms 轮询粒度）；
    - 原文+译文两条 AND 条件 + 关键词：命中 1 段，段号真实；
@@ -100,7 +100,7 @@
    - ☐ 10,000 段 `POST /filter` + 轮询耗时未验证；
 8. 守卫：`tests/test_status_filter.js`、`tests/test_new_editor_filter.js`、
    `tests/test_filter_runtime.js`、`electron/tests/workspace-contract.js`、
-   `tests/test_full_document_ops.py`；策略见 `docs/FULL_DOCUMENT_OPS.md`，
+   `tests/test_full_document_ops.py`；策略见 `docs/design/FULL_DOCUMENT_OPS.md`，
    真机结果记录到 `docs/SMOKE_RESULTS.md`。
 
 ## E103 滚动不改变焦点行（2026-11-30）

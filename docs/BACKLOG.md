@@ -76,7 +76,7 @@
   列表；清除过滤恢复完整骨架/滚动。过滤状态下跳行只允许命中段。
 - 目标（已实现）：不再静默显示不完整结果；扫不全时明确报错并保留上次结果。
 - 剩余：真实长文档分类命中/原生返回行/状态枚举/耗时待真机（SMOKE E104/E105）。
-- 依据：`docs/FULL_DOCUMENT_OPS.md`、`docs/design/PERFORMANCE.md`。
+- 依据：`docs/design/FULL_DOCUMENT_OPS.md`、`docs/design/PERFORMANCE.md`。
 
 
 ### 13. 自定义 QA 规则构建器（B 项，后续）

@@ -34,7 +34,7 @@
 - 状态分类走 memoQ 原生 `POST /filter` 的 `filterSet.status`（0 基 rowId → 段号 +1）；只有原生过滤不可用/
   明确失败时才回退全文状态扫描，回退会在过滤栏写明“回退全文扫描”/“扫描兜底”，不冒充原生结果。
   真实返回行覆盖范围、状态枚举完整性（如 `manuallyConfirmed` 是否归入“确认”）与 10,000 段耗时
-  仍 `待真机验证`。逐项策略见 [FULL_DOCUMENT_OPS.md](FULL_DOCUMENT_OPS.md)。
+  仍 `待真机验证`。逐项策略见 [FULL_DOCUMENT_OPS.md](design/FULL_DOCUMENT_OPS.md)。
 
 ## 功能边界
 
@@ -97,7 +97,7 @@
 - 新版 Ctrl+E 已走 REST 术语接口（见上文）；10,000 段性能、macOS 签名/真机仍在推进。PR #6 i18n 骨架已合入，现有文案按界面分批迁移。
 - 2.0.5 状态分类过滤与全文过滤策略：离线守卫已绿，真实长文档的分类命中/原生 filter 返回行/状态枚举/
   全文扫描耗时、过滤后写回/确认/跳行的真机行为**待真机验证**（步骤见 `docs/SMOKE.md` E104/E105，
-  策略见 `docs/FULL_DOCUMENT_OPS.md`）。
+  策略见 `docs/design/FULL_DOCUMENT_OPS.md`）。
 
 ## 2.1.6 协作刷新边界
 
