@@ -17,12 +17,12 @@
 |---|---|
 | 新建/修改 workspace 模块 | [MODULE_GOVERNANCE.md](MODULE_GOVERNANCE.md)、[MODULE_OWNERSHIP.md](MODULE_OWNERSHIP.md)、[module-owners.json](module-owners.json) |
 | 接触 P0 写回/确认/状态/TM/TB 行关联 | [MUST_DO.md](MUST_DO.md)、[P0_GUARD_INDEX.md](P0_GUARD_INDEX.md)、[SMOKE.md](SMOKE.md) |
-| 接 memoQ API | [BRIDGE_CONTRACT.md](BRIDGE_CONTRACT.md)、`tests/fixtures/api/`、[SMOKE.md](SMOKE.md) |
+| 接 memoQ API | [BRIDGE_CONTRACT.md](design/BRIDGE_CONTRACT.md)、`tests/fixtures/api/`、[SMOKE.md](SMOKE.md) |
 | 查当前 bug / 已知限制 | [BUGS.md](BUGS.md)、[LIMITATIONS.md](LIMITATIONS.md)、[SMOKE_RESULTS.md](SMOKE_RESULTS.md) |
 | 查某功能守卫 | [FEATURE_GUARD_INDEX.md](FEATURE_GUARD_INDEX.md) |
 | 查 inline assist 当前边界 | [ADR-0018](adr/0018-inline-assist-v3-lite-document-alignment.md)、[ADR-0016](adr/0016-inline-assist-layer.md)、[ADR-0017](adr/0017-inline-assist-v2-contextual-suggestions.md)；历史计划在 `archive/inline-assist/` |
 | 性能方案、实测与已知瓶颈 | [PERFORMANCE.md](design/PERFORMANCE.md) |
-| UI / Tag / i18n / 开发规范 | [UI_TAG_SPEC.md](design/UI_TAG_SPEC.md)、[TAG_PROFILE_DESIGN.md](design/TAG_PROFILE_DESIGN.md)、[i18n.md](design/i18n.md)、[MOTION.md](MOTION.md)、[DEV_PITFALLS_AND_TASTE.md](design/DEV_PITFALLS_AND_TASTE.md) |
+| UI / Tag / i18n / 开发规范 | [UI_TAG_SPEC.md](design/UI_TAG_SPEC.md)、[TAG_PROFILE_DESIGN.md](design/TAG_PROFILE_DESIGN.md)、[i18n.md](design/i18n.md)、[MOTION.md](design/MOTION.md)、[DEV_PITFALLS_AND_TASTE.md](design/DEV_PITFALLS_AND_TASTE.md) |
 | 发 Windows 版 | [RELEASE_2.5.0.md](release/RELEASE_2.5.0.md)、[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[RELEASE_WINDOWS_PRERELEASE.md](RELEASE_WINDOWS_PRERELEASE.md)、[RELEASE_EVIDENCE.example.json](RELEASE_EVIDENCE.example.json)、[历史 Release](archive/releases/README.md) |
 | 待发版变更 | [UNRELEASED.md](UNRELEASED.md) |
 | 更新策略/隐私 | [UPDATE_POLICY.md](release/UPDATE_POLICY.md)、[UPDATES.md](release/UPDATES.md) |
@@ -31,7 +31,7 @@
 
 ## 目录分层（2026-12-21）
 
-根目录保留 **按路径被 AGENTS、脚本或测试直接引用的活文档**（如 `BUGS.md`、`UNRELEASED.md`、`SMOKE.md`、`P0_GUARD_INDEX.md`、`FEATURE_GUARD_INDEX.md`、`MODULE_GOVERNANCE.md`、`FONT_AUDIT.md`、`MOTION.md`，以及 `module-owners.json`、`release-evidence.json`、`RELEASE_CHECKLIST.md` 等发布契约）；移动它们需同步改代码/测试，故本轮不搬。
+根目录保留 **按路径被 AGENTS、脚本或测试直接引用的活文档**（如 `BUGS.md`、`UNRELEASED.md`、`SMOKE.md`、`P0_GUARD_INDEX.md`、`FEATURE_GUARD_INDEX.md`、`MODULE_GOVERNANCE.md`、`FONT_AUDIT.md`，以及 `module-owners.json`、`release-evidence.json`、`RELEASE_CHECKLIST.md` 等发布契约）；移动它们需同步改代码/测试，故本轮不搬。
 
 没有代码/测试硬引用的文档按用途归入子目录：
 

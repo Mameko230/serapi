@@ -278,3 +278,9 @@
 - 新增 bridge/adapter-contract.json（id/version/protocol/methods/normalizedModels/private patterns）；test_adapter_contract.js 验证 owner 导出集合、consumer 单次绑定。
 - 11 个消费模块顶层一次绑定 __adapterDom，移除函数内散落 require；module-graph requires 保持显式依赖。
 - 测试 harness 注入 adapter；全量171/171、Electron contracts/check_arch PASS。
+
+### 本分支：E360 文档分类整理（无行为变更）
+
+- 当前设计类文档归入 docs/design：MOTION.md、FULL_DOCUMENT_OPS.md、BRIDGE_CONTRACT.md，旧根路径引用及 Markdown 相对链接全部更新；electron styles 注释同步。
+- 新增 docs/design/README.md、docs/release/README.md 作为分类索引；根 docs/README 继续唯一总入口。根保留治理/账本/脚本测试路径契约，design=当前专题规范、release=发布分发、archive=历史，不复制第二份现行正文。
+- 新增 tests/test_docs_taxonomy.py：锁定根允许清单、已移动文档仅存在design、分类README存在。全量172/172、check_arch PASS。

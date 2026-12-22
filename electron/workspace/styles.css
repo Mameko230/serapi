@@ -51,7 +51,7 @@
   --ui-font-task-status: 11px;
   --ui-font-weight-strong: 600;
   --ui-font-weight-bold: 700;
-  /* Motion system: see docs/MOTION.md. Do not add one-off durations here. */
+  /* Motion system: see docs/design/MOTION.md. Do not add one-off durations here. */
   --motion-instant: 0ms;
   --motion-fast: 120ms;
   --motion-base: 160ms;
@@ -2703,7 +2703,7 @@ body.dark ::highlight(serapi-term-tgt) { background-color: rgba(143, 212, 192, .
 
 /* Settings opens instantly: animating a full-screen backdrop-filter is more
    expensive than the motion is worth. Other transient overlays still animate.
-   Motion system — see docs/MOTION.md.
+   Motion system — see docs/design/MOTION.md.
    Animate only colour/opacity/transform; never row height, width, or layout.
    Hover feedback is fast; overlays use surface/overlay tiers. */
 /* Segment rows are virtualized and replaced during scrolling; any background

@@ -77,7 +77,7 @@ def test_progress_uses_transform_not_width():
 
 
 def test_motion_doc_matches_implementation():
-    doc = read("docs/MOTION.md")
+    doc = read("docs/design/MOTION.md")
     for token in ("--motion-fast", "--motion-surface", "--motion-overlay", "--motion-tour"):
         assert token in doc, f"MOTION.md missing {token}"
     for phrase in ("长段列表滚动中", "过滤/搜索输入中", "虚拟行挂载", "prefers-reduced-motion", "E146"):

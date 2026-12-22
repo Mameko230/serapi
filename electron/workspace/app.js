@@ -3473,7 +3473,7 @@ function selectSegment(no, source) {
 
 /* ---- 全文过滤：状态分类 + 原文/译文条件 ----
  *
- * 策略（与 docs/FULL_DOCUMENT_OPS.md 一致）：
+ * 策略（与 docs/design/FULL_DOCUMENT_OPS.md 一致）：
  *   1) 分类（全部/确认/R1/R2/拒绝）走 memoQ 原生 filterSet.status（全文 API）：
  *      POST /filter {filterSet:{status:[...]}, sorting:'none'} → rangesByRowIds
  *      的 0 基 rowId → 1 基真实段号，直接驱动全文命中列表。字段/枚举证据来自
