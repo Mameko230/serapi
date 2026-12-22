@@ -35,6 +35,7 @@
 | 待发版 | P0 事务改造（C 类，ADR-0020） | E348 confirm pending 不报成功、不删草稿；终态成功才清；失败保留草稿并提供恢复 | 本分支 | agent | 离线守卫通过，待真机 |
 | 待发版 | 架构改造（C 类，ADR-0021） | E349 canonical docKey + generation 身份；draft v3 hash 键与 v2 读迁移；docChanged 规范化 URL 别名 | 本分支 | agent | 离线通过，待真机 |
 | 待发版 | 架构改造（C 类，ADR-0022，阶段1） | E350 rows_store 引入 opaque string rowId normalize/denseRowNo，entry 不再 Number(id) 丢 opaque，保留前导零与 adapter rowNo | 本分支 | agent | 离线通过，后续阶段待做 |
+| 待发版 | 架构改造（C 类，ADR-0023，初版） | E351 Bridge 注入 injectId/buildId handshake、registry 失败追踪、main 有界重试+脱敏 bridge-status；ready 去 URL | 本分支 | agent | 真机正常握手通过；负向/风控待补 |
 | 待发版 | Bug 修复（B 类） | E346 大文档虚拟占位行缺 rowId 导致批量状态只刷新100行；按 rowNo-1 补 dense id 后全量收敛 | 本分支 | agent | 真机验证 |
 
 ## 详细记录
@@ -215,3 +216,14 @@
 - rows_store：normalizeRowId 保留 string/有限数字字符串，不接受空/NaN；denseRowNo 优先 adapter supplied rowNo，仅 legacy dense canonical decimal 才 id+1；entry 用 string id，opaque/前导零不再 Number 丢行，rowNo 可用 adapter 提供；rowId 原样保留。
 - 新增 rows_store 测试：opaque `row-a:β`、`007` 前导零、adapter rowNo=7、空 id 拒绝；numeric 既有测试通过。
 - 阶段2：rows_api statuses 接受 opaque string row id/rowId/请求 ids，按 string rowId 查缓存而非 id+1；refresh 不再 parseInt，按 string rowId 找 previous，body 发送 string rowIds；legacy dense response 仍仅以规范十进制判断显示 rowNo。更新 new_editor_rows_api 请求体断言为 string。真机 dense 当前版 refreshRowCacheByRow("9") 接受并成功回读，preview2500/状态自动收敛保持。阶段3：rows_api.statuses 请求 ids 归一化为 opaque string 并去重（不再 Number/过滤非数字字符串）；row_ops confirm/reject 批量 body 与 readback/poll body 改 string rowIds（不再 Number(rowId)），刷新继续传 string。更新 row_statuses/actions 测试断言。真机 dense confirm rowId"9" 发送 string rowIds 后 reviewer2 收敛并自动前进。阶段4：filter_workflow 的 rangesByRowIds 归一化为 opaque string rowIds；rowNos 仅在 rows cache 有同 string rowId 时取 adapter 的 rowNo，legacy canonical decimal 才 dense +1；bridge.js filter_workflow deps 接 rowsState。更新 filter 测试请求体/快照 rowIds 为 string。阶段5：preview_context 的 rowIdsByStructuralIds 值保留 opaque string rowId，输出 row 增加 rowId；rowNo 优先按 string rowId 从 rows cache（adapter rowNo）查，仅 legacy canonical decimal 才 +1；bridge preview deps 接 rowsState。真实 dense 重启后 previewRows=2500。阶段6：adapter row identity 声明 `{schema:"opaque-rowid-v1", mode:"dense-positional"}`；rows_api 新增 rowIdentityMode/idsForPositions：opaque mode 仅允许 server-supplied `st.rowIdCatalog` 或 cursor/catalog，不再按位置猜 ID，缺 catalog fail-closed；legacy dense 声明才可按位置生成 ids。start/jump/prev 统一走 idsForPositions。新增 test_opaque_row_identity（dense、opaque 无 catalog 拒绝、catalog opaque slice），真机 dense 重启 capabilities 模式正确、2500行预览正常。阶段7：RowCore.rowId 改为 opaque string，不再 Number/rowNo-1 推算；status-sync 的虚拟占位 dense fallback 改为仅当 capabilities.adapter.rowIdentity.mode === "dense-positional" 才启用，按 string rowId；opaque/未知模式虚拟行无 mapping 返回 null 跳过，不猜 ID。真机强制 refreshVisibleStatuses(true) 2500行收敛正常。仍待真实 opaque catalog provider/前端虚拟行映射与完整 opaque fixtures，本 PR 仍为 staged A02 Draft。
+
+
+### 本分支：E351 ADR-0023 Bridge ready 握手初版（2026-12-22）
+
+- registry 加 fail/status 记录模块失败；build wrapper catch 调 fail；bridge ready 前校验核心 API + failed 空，发布 window.__serapiBridgeReady（injectId/buildId/protocolVersion/adapterSchema/modules/errorCode），成功才 md.ready/push bridge-ready，无 URL。
+- main injectBridge 生成 injectId + bundle hash buildId；executeJavaScript resolve 后必须校验 handshake injectId/buildId/ok；失败发脱敏 bridge-status 并按300/1000/3000ms同导航最多3次重试；导航 epoch 失效旧；保留 SERAPI_ENGINE_INVOKE smoke hook。
+- 真机正常启动：__serapiBridgeReady.ok=true, injectId=inj-1, modules loaded37 failed[], buildId匹配当前bundle；md.ready=true；启动稳定后2500行/preview2500/状态canonical。新增 test_bridge_ready_handshake 离线守卫；全量169/169。
+- 负向半就绪 bundle 真机：handshake ok=false failed bridge.js md.ready=false；但观察9秒仍inj-1；代码审查发现 did-start-navigation 对子 frame 也清空 attempts/increment epoch，导致重试被取消；已改为仅主 frame 重置；重新故障注入确认 boot.injectId 从 inj-1→inj-2，重试触发有效；但 inj-2 重执行已定义模块 duplicate module 顶层抛错，ready=null/md.ready=false，未达 inj3/4，仍待实现幂等重置/清理或降级策略。
+- 策略修订：fail 分支查询 window.__md，仅未建立时允许自动整包重试；已建立后 handshake/模块失败不再注入，保持 ready=false/failed。坏 bundle 真机8秒后仍inj-1 failed 未重注入、未误报 ready。ADR-0023 增补修订说明。
+- 预启动顶层 throw 真机：修正 retry timer 不被 nav epoch 取消、并改用目标级 __serapiInjectRetries 预算后，观察到 inj1→inj2→inj3→inj4 后停止，md=false/ready=false，有界重试通过（最多3次重试）。
+- workspace bridge-status consumer：engine-sync 保存脱敏 bridgeHealth，engine-events 收 bridge-status 并 toast 失败原因/手动刷新提示；write-back save/confirm/reject 入口在 failed/timeout/degraded 时 fail-closed 返回 stage:bridge/reason:bridge-not-ready。静态守卫加入 test_bridge_ready_handshake。仍待：TM/TB 写入口统一 gate、手动重载按钮、handshake超时/导航竞态真机与 A-01 schema。

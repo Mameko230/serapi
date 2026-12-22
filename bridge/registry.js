@@ -7,6 +7,7 @@
   const definitions = Object.create(null);
   const cache = Object.create(null);
   const stack = [];
+  const failures = [];
 
   function define(id, deps, factory) {
     if (!id || typeof id !== "string") throw new Error("bridge registry: module id required");
@@ -40,10 +41,25 @@
     }
   }
 
+  function fail(id, error) {
+    failures.push({ id: String(id || "unknown"), code: "module-init-failed" });
+    try { console.error("[serapi:bridge] module failed: " + String(id || "unknown")); } catch (_) {}
+  }
+
+  function status() {
+    return {
+      defined: Object.keys(definitions).length,
+      loaded: Object.keys(cache).length,
+      failed: failures.slice(),
+    };
+  }
+
   window.__serapiBridge = {
     define,
     require: requireModule,
     start,
+    fail,
+    status,
     has: (id) => !!definitions[id],
   };
 })();

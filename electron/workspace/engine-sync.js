@@ -390,6 +390,20 @@ function scheduleEngineRefresh(delay = 700) {
 let documentSwitchTransaction = null;
 let documentTransitionLocks = 0;
 let documentGeneration = 0;
+let bridgeHealth = { state: "unknown", errorCode: "", injectId: "", buildId: "" };
+function setBridgeStatus(data) {
+  const d = data || {};
+  bridgeHealth = {
+    state: String(d.state || "unknown"), errorCode: String(d.errorCode || ""),
+    injectId: String(d.injectId || ""), buildId: String(d.buildId || ""),
+    retryInMs: Number(d.retryInMs) || 0,
+  };
+  return bridgeHealth;
+}
+function getBridgeStatus() { return bridgeHealth; }
+function bridgeWriteBlocked() {
+  return ["failed", "timeout", "degraded"].includes(String(bridgeHealth.state || ""));
+}
 
 const waitForDocumentSwitch = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -792,6 +806,9 @@ async function pollEngineForRealRows() {
       getDocumentGeneration,
       getDocumentKey,
       getDocumentIdentity,
+      setBridgeStatus,
+      getBridgeStatus,
+      bridgeWriteBlocked,
       refreshWorkspaceForDocumentSwitch
     };
   }

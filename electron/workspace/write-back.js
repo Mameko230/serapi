@@ -44,6 +44,7 @@ window.SerapiWriteBack = (() => {
     getStatusDowngradeAllowed,
     getSegments,
     getDocumentGeneration,
+    getBridgeStatus,
     refreshInlineAssistRow,
     cleanTargetLines,
     } = deps;
@@ -349,6 +350,12 @@ async function saveCurrentSegmentInner(confirm, options) {
 }
 
 async function saveCurrentSegment(confirm, options) {
+  if (typeof getBridgeStatus === "function") {
+    const bh = getBridgeStatus();
+    if (bh && ["failed", "timeout", "degraded"].includes(String(bh.state || ""))) {
+      return { ok: false, wrote: false, confirmed: false, stage: "bridge", reason: "bridge-not-ready:" + String(bh.errorCode || "unknown") };
+    }
+  }
   const seg = getSegments()[state.current];
   if (!seg || !seg.key) return saveCurrentSegmentInner(confirm, options);
   const key = writeGeneration() + ":" + String(seg.key);
@@ -477,6 +484,12 @@ async function rejectAllowed(host, seg) {
 }
 
 async function rejectCurrentSegment() {
+  if (typeof getBridgeStatus === "function") {
+    const bh = getBridgeStatus();
+    if (bh && ["failed", "timeout", "degraded"].includes(String(bh.state || ""))) {
+      return { ok: false, rejected: false, stage: "bridge", reason: "bridge-not-ready:" + String(bh.errorCode || "unknown") };
+    }
+  }
   if (getWorkspaceSource() !== "engine-listRows") {
     return { ok: false, rejected: false, stage: "source", reason: "synthetic-snapshot" };
   }

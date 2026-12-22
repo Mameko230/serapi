@@ -1303,3 +1303,36 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 - 阶段6 重启 dev：capabilities.adapter.rowIdentity 返回 schema opaque-rowid-v1/mode dense-positional；2500 行与 preview2500 正常。
 - 阶段7 重启 dev：capabilities dense-positional 下强制 refreshVisibleStatuses(true) 返回 true，2500 行状态收敛；读取/显示 rowId 为 string，preview2500。
 - 仍缺真实 opaque/sparse 服务端；该部分只能 synthetic contract，不能称真机通过。
+
+## E351 ADR-0023 Bridge handshake（2026-12-22，真机正常路径）
+
+- 重启 dev：engine `__serapiBridgeReady` ok=true、injectId=inj-1、buildId 与当前 bundle hash 匹配、modules loaded37 failed[]、`__md.ready=true`。
+- 启动稳定后 workspace：2500行，previewRows=2500，状态 canonical（edited2273/rejected1/reviewer2 133/confirmed77/reviewer1 16），说明正常握手无回归。
+- 新离线守卫 test_bridge_ready_handshake：registry failed只记录模块名/固定code不含异常原文，main 有 handshake injectId/buildId校验、导航epoch与重试常量。
+- 未完成：坏bundle/缺模块/超时/导航竞态的故障注入真机，workspace bridge-status fail-closed尚未接线。
+
+## E351 负向：半就绪 bundle（2026-12-22，真机故障注入）
+
+- 临时在生成 bundle 顶层调用 `__serapiBridge.fail("bridge.js", Error)` 后启动；buildId 变为半就绪 bundle hash。
+- engine handshake：ok=false、modules.loaded=37、failed=["bridge.js"]、errorCode="module-init-failed"、__md.ready=false；registry 只记录 id+固定code，不含错误原文/private-url。表明 executeJavaScript resolve 不再被当 ready。
+- 观察3秒/再6秒仍为 injectId=inj-1（只看到第一次失败 handshake），未观察到第二次尝试/新 injectId；有界重试真相需继续查，不能写“重试通过”。
+- 已恢复原 bundle 并重启正常 dev；临时备份在系统 TEMP，不在仓库。
+
+### E351 重试复测（2026-12-22）
+
+- 修正子 frame did-start-navigation 重置后，再次注入半就绪 bundle：3秒窗口内已观察到 boot.injectId 从 inj-1 变 inj-2，证明重试已触发、上次未触发根因修复有效。
+- inj-2 重新执行已定义的 bundle 在顶层 duplicate module 抛错，window.__serapiBridgeReady=null、window.__md.ready=false；等约7秒未见 inj-3/inj-4，也未误报 ready。现状是重试尝试到第2次就因非幂等重复注册失败，未满足“最多3次有界重试/可恢复”。
+- 已恢复原 bundle 并重启正常 dev。
+
+### E351 策略修订复测（2026-12-22）
+
+- 依据真机 duplicate module 结果将自动整包重试收紧为仅“__md 尚未建立”的纯注入失败。
+- 再次注入半就绪 bundle 8秒后：boot.injectId仍inj-1、ready.ok=false/module-init-failed、md.ready=false；没有 inj-2 重复注入，也没有报 ready。符合新策略：post-bootstrap 失败持久 failed，等待用户手动刷新/重载。
+- 已恢复 good bundle 并重启正常 dev；still pending: workspace bridge-status consumer/manual reload UI 与纯注入失败 inj2 retry真机单独验证。
+
+### E351 预启动异常重试（2026-12-22）
+
+- 将生成 bundle 开头加顶层 throw（在 __md/registry 建立前失败）。修正重试定时器不再被导航 epoch 增代取消后，真机观察到 inj1→inj2→inj3→inj4，随后稳定在 inj4，不再增加；所有尝试 md=false、ready=false，证明纯注入失败最多3次重试后有界停止。
+- 首次修正后曾出现 inj5（重试预算被 did-start-navigation 清0导致超限）；改为目标级 __serapiInjectRetries 计数、仅成功清零后复测 final inj4，满足最多3次重试。
+- 已恢复 good bundle 并重启 normal dev。
+- 已恢复 good bundle 重启 normal dev。

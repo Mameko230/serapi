@@ -36,7 +36,7 @@ function buildBundle(appDir, i18nPayload) {
     parts.push(`window.__serapiBridge.define(${JSON.stringify(name)}, ${JSON.stringify(deps)}, function () {`);
     parts.push('try {');
     parts.push(source);
-    parts.push(`} catch (e) { try { console.error('[serapi:inject] ${name} ' + (e && e.message)); } catch (_) {} }`);
+    parts.push(`} catch (e) { try { window.__serapiBridge.fail(${JSON.stringify(name)}, e); } catch (_) {} }`);
     if (exportsMap[name]) {
       const globalName = JSON.stringify(exportsMap[name]);
       parts.push(`const __serapiModuleApi = window[${globalName}];`);

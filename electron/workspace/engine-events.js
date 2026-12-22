@@ -11,6 +11,15 @@
   if (!host || !host.onEngineEvent) return;
   host.onEngineEvent((event) => {
     if (!event) return;
+    if (event.type === "bridge-status") {
+      const d = event.data || {};
+      if (typeof deps.setBridgeStatus === "function") deps.setBridgeStatus(d);
+      if (["failed", "timeout", "degraded"].includes(String(d.state || ""))) {
+        const code = String(d.errorCode || "unknown").slice(0, 48);
+        deps.toast("Bridge 未就绪（" + code + "）：已禁用写操作，请刷新或重载 Engine Tab");
+      }
+      return;
+    }
     if (event.type === "row-content-updated") {
       deps.queueRemoteContentRows(event.data && event.data.rows);
       return;
