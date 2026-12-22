@@ -100,6 +100,28 @@
   }
 
 export function create(deps) {
+  var PREVIEW_REQUEST_TIMEOUT_MS = 12000;
+  function timedFetch(url, options) {
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        reject(new Error('preview request timeout'));
+      }, PREVIEW_REQUEST_TIMEOUT_MS);
+      Promise.resolve().then(function () { return deps.fetch(url, options); }).then(function (value) {
+        if (settled) return;
+        settled = true;
+        if (typeof clearTimeout === "function") clearTimeout(timer);
+        resolve(value);
+      }, function (error) {
+        if (settled) return;
+        settled = true;
+        if (typeof clearTimeout === "function") clearTimeout(timer);
+        reject(error);
+      });
+    });
+  }
   var CACHE_TTL_MS = 5 * 60 * 1000;
 function load(force, clientToken) {
       var docKey = location.pathname;
@@ -129,7 +151,7 @@ function load(force, clientToken) {
       var headers = deps.headers ? deps.headers() : {};
       headers['Content-Type'] = 'application/json';
       var metaUrl = transBase + '/preview/meta';
-      deps.fetch(metaUrl, { headers: headers }).then(function (r) {
+      timedFetch(metaUrl, { headers: headers }).then(function (r) {
         if (!r.ok) throw new Error('preview/meta HTTP ' + r.status);
         return r.json();
       }).then(function (meta) {
@@ -139,7 +161,7 @@ function load(force, clientToken) {
         return Promise.all(files.map(function (file) {
           var name = String((file && file.name) || '');
           if (!name) return Promise.resolve({ file: file, html: '' });
-          return deps.fetch(transBase + '/preview/html/' + encodeURIComponent(name), { headers: headers })
+          return timedFetch(transBase + '/preview/html/' + encodeURIComponent(name), { headers: headers })
             .then(function (resp) {
               if (!resp.ok) throw new Error('preview/html HTTP ' + resp.status);
               return resp.text();
@@ -230,6 +252,12 @@ function load(force, clientToken) {
                 deps.push('preview-context', {
           ok: false, doc: docKey, token: requestToken, rows: [], err: String(e && e.message ? e.message : e).slice(0, 180),
         });
+        if (window.__md._previewRetryToken !== requestToken) {
+          window.__md._previewRetryToken = requestToken;
+          setTimeout(function () {
+            if (requestStillCurrent()) load(true, requestToken);
+          }, 600);
+        }
       });
       return { ok: true, pending: true };
     }

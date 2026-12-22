@@ -1279,3 +1279,7 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 
 - E343 后行4仍抖动：stack 显示 applyEventStatus（定向事件 untranslated）与 refreshVisibleStatuses（edited）互写。E344 非授权降级先 verification，不直接覆盖。
 - 重启最新 dev，5 秒×250ms 观察 5 段：changes=[]；wholeInsertMode()=replace；行4 mq:rxt 解析 normal，仅 mq:ch 为 newline。
+
+## E345 preview 超时重试（2026-12-22）
+
+- 2.5k 文档切换后 preview 卡 pending 场景：12s 后应转 error 并自动重试，最终 previewRows=2500、段信息显示。
