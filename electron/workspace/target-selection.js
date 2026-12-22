@@ -20,6 +20,7 @@
     const setSavedRange = deps.setSavedRange;
     const statusAuthority = deps.statusAuthority;
     const saveDraftSoon = deps.saveDraftSoon;
+    const localEditState = deps.localEditState;
     const renderEditor = deps.renderEditor;
     const autosaveNote = deps.autosaveNote;
     const schedulePunctuationView = deps.schedulePunctuationView;
@@ -92,7 +93,7 @@ function clearAllTargetText() {
   seg._userEdited = true;
   seg._localEditSeq = (seg._localEditSeq || 0) + 1;
   statusAuthority.clear(seg.key);
-  saveDraftSoon(seg);
+  saveDraftSoon(seg, seg.tgtLines.slice(), localEditState.tokensFromRuns(seg.tgtRuns));
   renderEditor(seg);
   const first = targetTextElements()[0];
   if (first) {
@@ -293,7 +294,7 @@ function insertTokensAtTarget(tokens) {
   seg._userEdited = true;
   seg._localEditSeq = (seg._localEditSeq || 0) + 1;
   statusAuthority.clear(seg.key);
-  saveDraftSoon(seg);
+  saveDraftSoon(seg, seg.tgtLines.slice(), localEditState.tokensFromRuns(seg.tgtRuns));
   renderEditor(seg);
   $("#statusNote").textContent = "草稿 · 已插入含换行 Tag 的 TM（覆盖整段）";
   $("#targetState").textContent = "草稿";

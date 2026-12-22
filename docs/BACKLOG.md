@@ -185,7 +185,7 @@
 ## 代码风险审计后续（2026-12-22，E334 后仍未完成）
 
 - [ ] 确认乐观策略：真实 confirm POST 前已成功提示/自动前进；失败需完整 rollback 原行/草稿或改为等真实终态再前进，需产品+ADR 决定（审计 D-02）。
-- [ ] `autosave-manager` 在 clearAll/多行插入/采用相似句时应按新 model 而非重绘前旧 DOM 排草稿；copySourceToTarget 应排草稿（审计 B-06）。
+- [x] E337 已修 B-06：autosave-manager.saveSoon 接受显式 lines/tokens；清空、多行插入、相似句采用、copySource 传新 model 快照并补排草稿。
 - [x] E336 已修 B-14/B-15/B-17：hidden ghost → inactive/Tab 不消费；async verify 后重算完整上下文并在新 active 时放弃；V3 verify 比 source/target token signatures（Tag-only 变化失效）。
 - [ ] inline-assist 后续：B-16 V3 freshness（成功写回/远端 row-content-updated 更新索引、空译行补 entry、invalidate 真正释放 V3 快照）；D-04/D-08 soft-newline 契约待决定；B-20 pickCandidate O(entries×editDistance) 约84ms@5000 synthetic。
 - [ ] row-status 刷新在途时新 rowIds 被 drop 无重排，需 queued retry（B-21）；completion/cancel 多路径生成代次继续统一到 ADR-0014 owner（D-01/D-05）。

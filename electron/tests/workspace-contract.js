@@ -749,7 +749,7 @@ assert.ok(app.includes('function refreshHitsAfterAction') && app.includes('funct
   && app.includes('hitsEpoch') && app.includes('force: true'),
   'writing, term mutations and switching invalidate/reload TM/TB with stale-while-revalidate');
 assert.ok(app.includes('options.background') || app.includes('{ background: true }'), 'background revalidation does not blank the visible TM/TB pane');
-assert.ok(autosaveManager.includes('timers.delete(key)') && segSelectMod.includes('saveDraftNow(previous)'), 'draft timers are cleaned up by the autosave owner before row switching');
+assert.ok(autosaveManager.includes('timers.delete(key)') && segSelectMod.includes('saveDraftNow(previous)'), 'draft timers are cleaned up by the autosave owner before row switching'); assert.ok(autosaveManager.includes('function saveSoon(seg, lines, tokens)') && autosaveManager.includes('capture(seg, lines, tokens)') && targetSel.includes('localEditState.tokensFromRuns(seg.tgtRuns)') && app.includes('saveDraftSoon(seg, seg.tgtLines.slice(), window.SerapiLocalEditState.tokensFromRuns(seg.tgtRuns))'), 'E337: model-changing draft paths pass the new model snapshot, not pre-render DOM');
 assert.ok(segmentDetail.includes('TM/TB and the preview') && segmentDetail.includes('loadContextForSegment(seg, index)'),
   'refocusing a cached segment still refreshes TM/TB and the preview table');
 assert.ok(hitsView.includes('function diffPlainText') && hitsView.includes('hitRateValue(hit) >= 100'), '>=100% TM hits suppress the source diff and ignore tag placeholders');

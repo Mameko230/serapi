@@ -812,8 +812,8 @@ const autosaveManager = window.SerapiAutosaveManager.create({
   getNote: () => document.querySelector("#autosaveNote"),
 });
 
-function saveDraftSoon(seg) {
-  autosaveManager.saveSoon(seg);
+function saveDraftSoon(seg, lines, tokens) {
+  autosaveManager.saveSoon(seg, lines, tokens);
 }
 
 function saveDraftNow(seg, lines, tokens) {
@@ -1897,7 +1897,7 @@ function setCurrentTargetFromTokens(tokens) {
   seg._userEdited = true;
   seg._localEditSeq = (seg._localEditSeq || 0) + 1;
   statusAuthority.clear(seg.key);
-  saveDraftSoon(seg);
+  saveDraftSoon(seg, seg.tgtLines.slice(), window.SerapiLocalEditState.tokensFromRuns(seg.tgtRuns));
   renderEditor(seg);
   const first = targetTextElements()[0];
   if (first) first.focus();
@@ -2922,7 +2922,7 @@ function copySourceToTarget() {
   seg._userEdited = true;
   seg._localEditSeq = (seg._localEditSeq || 0) + 1;
   statusAuthority.clear(seg.key);
-  renderEditor(seg);
+  saveDraftSoon(seg, seg.tgtLines.slice(), window.SerapiLocalEditState.tokensFromRuns(seg.tgtRuns)); renderEditor(seg);
   const target = document.querySelector("#codePane .target-text");
   if (target) target.focus();
   $("#statusNote").textContent = "已把原文复制到译文，尚未保存";
@@ -3626,7 +3626,6 @@ function toastError(input) {
   if (i18n && typeof i18n.error === "function") return i18n.error(input);
   return window.SerapiErrorCore.text(input, "unknown");
 }
-
 function toast(text) {
   const el = $("#toast"); el.textContent = text; el.classList.add("show");
   clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 1800);
@@ -3647,6 +3646,7 @@ const targetSel = window.SerapiTargetSelection.create({
   setSavedRange: (value) => { savedTargetRange = value; },
   statusAuthority,
   saveDraftSoon,
+  localEditState: window.SerapiLocalEditState,
   renderEditor,
   autosaveNote,
   schedulePunctuationView,

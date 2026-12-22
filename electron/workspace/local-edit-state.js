@@ -90,5 +90,5 @@
     return restored;
   }
 
-  window.SerapiLocalEditState = { capture, restore };
+  window.SerapiLocalEditState = { capture, restore, tokensFromRuns };
 })();
