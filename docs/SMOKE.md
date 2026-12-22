@@ -1257,3 +1257,8 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 - 状态事件 A 的 rowStatuses/listRows 尚未返回时收到 B 的新 rowIds；A 完成后应继续刷新 B，不能被丢或只等长轮询。
 - 术语新编辑/快速添加：HTTP 200 + `Success:false` 或 `Value.Result != 0` 必须显示失败，不得推成功；HTTP错误或非 JSON response 明确失败。
 - 诊断日志中不得出现 raw response body/术语正文，只允许 endpoint/status/url。真实 memoQ 版本的 envelope Result 字段与错误文案待安装版确认。
+
+## E339 V3 freshness（2026-12-22，离线通过）
+
+- 原空译行成功保存/确认后，切到其他已有译文行应能立即将其作为同文复用候选，无需重新打开文档。
+- 远端 row-content-updated 修改已加载行后，候选应反映新译文；不可用旧 entry。切文档后旧 snapshot 应释放并重新扫描新文档（观察内存/扫描次数）。

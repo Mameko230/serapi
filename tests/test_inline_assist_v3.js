@@ -334,6 +334,21 @@ function resetState() {
   assert.ok(api.getCandidate() || true);
   assert.ok(loadCalls >= loadedNow + 1);
 
+  // E339: a row that was empty during the scan can gain its first entry later.
+  const freshSeg = { no: 99, key: '98', src: 'Fresh source.', tgt: '', _testRuns: { src: runs('Fresh source.'), tgt: [] } };
+  assert.strictEqual(api.refreshRow(freshSeg), false, 'empty target has no verifiable entry');
+  freshSeg.tgt = 'Fresh target.';
+  freshSeg._testRuns.tgt = runs('Fresh target.');
+  assert.strictEqual(api.refreshRow(freshSeg), true, 'successful write can add a previously missing row');
+  freshSeg.tgt = ''; freshSeg._testRuns.tgt = [];
+  assert.strictEqual(api.refreshRow(freshSeg), true, 'clearing target removes stale row entry');
+  const loadsBeforeDocReset = loadCalls;
+  api.invalidateDocument();
+  resetDom('', 0);
+  api.evaluateSentence();
+  await tick();
+  assert.ok(loadCalls > loadsBeforeDocReset, 'document invalidation drops the retained V3 snapshot immediately');
+
   console.log('INLINE_ASSIST_V3_TEST: PASS');
 })().catch((error) => {
   console.error(error.stack || error);

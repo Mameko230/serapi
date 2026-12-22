@@ -25,6 +25,7 @@
 | 待发版 | Bug/安全修复（B 类） | E336 inline-assist 失败即关闭：隐藏 ghost 不再 active/吃 Tab；异步 verify 后重查完整接受上下文；V3 校验 Tag token 签名 | 本分支 | agent | 离线通过，待真实 Electron 几何/慢验证冒烟 |
 | 待发版 | Bug 修复（B 类） | E337 autosave 程序化改写按新 model 快照排草稿：清空、多行插入、相似句采用、copySource 不再读重绘前旧 DOM | 本分支 | agent | 离线通过 |
 | 待发版 | Bug/安全修复（B 类） | E338 status-sync 在途不丢新 rowIds；术语 REST 统一 HTTP/Success/Value.Result envelope 校验并移除 raw body 日志 | 本分支 | agent | 离线通过 |
+| 待发版 | Bug 修复（B 类） | E339 V3 freshness：空译行写回后可补 index entry、清空移除、成功写回/远端 row update 刷新、换文档立即释放旧 snapshot | 本分支 | agent | 离线通过 |
 
 ## 详细记录
 
@@ -127,3 +128,11 @@
 - B-21：status-sync 定时 drain 遇到同代 in-flight 时不消费 pending ids，保留并 120ms 重试；新事件期间继续合并 Set，旧请求完成不再丢后续 rowIds。
 - A-05：terms_api 统一 `responseFailure` / `readResponse`：HTTP 错误、SessionExpired、`Success:false`、`Value.Result !== 0` 都失败；新术语读取/保存、quick-add、语言 /info 都先检查 HTTP 与 envelope；成功仅在通过后 push。quick-add 与 entries/create 诊断日志移除 raw response body，仅保留 endpoint/status/url（无正文/术语）。
 - 守卫：既有 term quick-add/new/duplicate/diagnostics、filter runtime、bridge 合约；待真机验证新 REST envelope 字段在目标 memoQ 版本的实际形状。
+
+
+### 本分支：E339 V3 freshness（2026-12-22）
+
+- `inline-assist-v3.refreshRow` 新增/更新/删除 entry：缺失 old 不再 return false；空 nextEntries 删除 byRow；首次写回后的原空译段可进入索引。
+- `inlineAssist.refreshRow(seg)` / `invalidateDocument()` 公开给组合根：write-back 成功后刷新该行（含 confirm 旧行，不等 render）；engine-sync `applyRemoteSegment` 在模型更新后通知 V3 refresh；docChanged 通知立即 `v3Layer.invalidate()`，不再把旧快照留到下次 prepare。
+- 既有 `invalidate()`（hits 面板重绘）仍不清 V3，避免自动刷新使整份索引失效。
+- 守卫：`test_inline_assist_v3.js` 首次写回补 missing entry、清空移除、invalidateDocument 触发重新扫描；write-back/engine-sync hooks 由既有 runtime/contract 覆盖。
