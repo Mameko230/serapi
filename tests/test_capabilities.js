@@ -68,6 +68,10 @@ assert.strictEqual(nc.features.version, '');
 assert.strictEqual(nc.adapter.id, 'memoq-webtrans-new');
 assert.strictEqual(nc.adapter.schemaVersion, 1);
 assert.strictEqual(nc.adapter.contract, 'capabilities-v1');
-assert.strictEqual(nc.adapter.editorVersion, '');
+assert.strictEqual(nc.adapter.editorVersion, 'unknown');
+assert.strictEqual(nc.adapter.contractVersion, 1);
+assert.strictEqual(nc.adapter.protocolVersion, 1);
+assert.strictEqual(nc.adapter.capabilitiesSource, 'probe');
+assert.strictEqual(nc.adapter.schemaSupported, true);
 
 console.log('CAPABILITIES_TEST: PASS');

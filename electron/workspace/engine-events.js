@@ -12,7 +12,10 @@
   host.onEngineEvent((event) => {
     if (!event) return;
     if (event.type === "bridge-status") {
-      const d = event.data || {};
+      const d = Object.assign({}, event.data || {});
+      if (String(d.state || "") === "ready" && Number(d.adapterSchema || 0) > 0 && Number(d.adapterSchema) !== 1) {
+        d.state = "degraded"; d.errorCode = "adapter-schema-unsupported";
+      }
       if (typeof deps.setBridgeStatus === "function") deps.setBridgeStatus(d);
       if (["failed", "timeout", "degraded"].includes(String(d.state || ""))) {
         const code = String(d.errorCode || "unknown").slice(0, 48);

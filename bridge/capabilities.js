@@ -82,8 +82,11 @@ export function create(deps) {
                fingerprint: pageFingerprint(),
                adapter: {
                  id: "memoq-webtrans-new", schemaVersion: 1,
-                 editorVersion: String(f.version || ""),
+                 contractVersion: 1, protocolVersion: 1,
+                 editorVersion: String(f.version || "unknown"),
                  contract: "capabilities-v1",
+                 capabilitiesSource: (kind === "new" ? "probe" : "unavailable"),
+                 schemaSupported: kind === "new",
                  rowIdentity: { schema: "opaque-rowid-v1", mode: "dense-positional" },
                } };
     }
