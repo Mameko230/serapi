@@ -810,8 +810,8 @@ assert.ok(app.includes('statusDowngradeAllowed') && writeBackMod.includes('const
 assert.ok(segmentDetail.includes('const editSeqAtRead') && segmentDetail.includes('if (localEditing)')
   && engineSyncMod.includes('liveActive._userEdited'),
   'async detail/snapshot cannot overwrite a segment being typed in');
-assert.ok(writeBackMod.includes('if (current._userEdited) return;'),
-  'auto-advance is cancelled if the translator starts typing');
+assert.ok(writeBackMod.includes('current._userEdited && (Number(current._localEditSeq) || 0) !== Number(confirmTx.savedSeq)'),
+  'auto-advance is cancelled only by edits newer than the pending-confirm snapshot');
 assert.ok(writeBackMod.includes('seg._serverTgt === ""'),
   'an empty private baseline cannot turn Ctrl+Enter into a spurious write');
 assert.ok(writeBackMod.includes('confirmSegment", [seg.no, seg.key, confirmRequestId]')

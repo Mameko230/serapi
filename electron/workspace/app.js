@@ -4002,7 +4002,7 @@ const writeBack = window.SerapiWriteBack.create({
   getSegmentDetailCache: () => segmentDetailCache,
   getStatusDowngradeAllowed: () => statusDowngradeAllowed,
   getSegments: () => segments,
-  getDocumentGeneration: () => engineSync.getDocumentGeneration(), refreshInlineAssistRow: (seg) => inlineAssist && inlineAssist.refreshRow(seg),
+  getDocumentGeneration: () => engineSync.getDocumentGeneration(), refreshInlineAssistRow: (seg) => inlineAssist && inlineAssist.refreshRow(seg), saveDraft, renderSegmentList, statusLabel, targetStateText,
 });
 const filterGlue = window.SerapiFilterGlue.create({
   document: window.document,

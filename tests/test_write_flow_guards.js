@@ -29,6 +29,7 @@ function makeHarness(options) {
   const status = { textContent: '' };
   const toasts = [];
   const clearedDrafts = [];
+  const savedDrafts = [];
   const writes = [];
   const confirms = [];
   const decisions = [];
@@ -70,6 +71,7 @@ function makeHarness(options) {
     isProjectNewlineToken: () => false, renderEditor: (target) => renders.push(target),
     selectSegment: (no, sourceName) => selected.push([no, sourceName]), sourceTokensFromRuns: () => [],
     clearDraft: (target) => clearedDrafts.push(target.key),
+    saveDraft: (target, lines, tokens) => { savedDrafts.push({ key: target.key, lines: lines.slice(), tokens }); return true; },
     autosaveNote: () => null,
     buildTargetTokensFromDom: () => [{ t: 'text', v: 'new' }],
     tokensToRuns: (tokens) => tokens,
@@ -92,7 +94,7 @@ function makeHarness(options) {
     getStatusDowngradeAllowed: () => downgrade,
     getSegments: () => segments, cleanTargetLines: () => ['new'],
   });
-  return { api, seg, status, toasts, clearedDrafts, writes, confirms, decisions, downgrade, refreshCalls, patchedStatuses, renders, selected };
+  return { api, seg, status, toasts, clearedDrafts, savedDrafts, writes, confirms, decisions, downgrade, refreshCalls, patchedStatuses, renders, selected };
 }
 
 async function serverWriteFailureKeepsLocalEdit() {
@@ -213,7 +215,29 @@ async function saveIsSingleFlightForSameDocumentRow() {
   assert.strictEqual((await first).ok, true);
 }
 
+async function confirmPendingRetainsDraftUntilTerminal() {
+  const h = makeHarness({ freshStatuses: false });
+  const res = await h.api.saveCurrentSegment(true);
+  assert.strictEqual(res.pendingConfirm, true);
+  assert.strictEqual(h.seg._dirty, true, 'pending confirm keeps draft-protective dirty state');
+  assert.deepStrictEqual(h.clearedDrafts, [], 'pending confirm must not delete draft');
+  assert.ok(h.savedDrafts.some((d) => d.key === '6' && d.lines[0] === 'new'), 'pending confirm persists the new draft snapshot');
+  assert.ok(h.toasts.every((m) => !m.includes('confirmed-current') && !m.includes('已确认当前段')), 'pending is not reported as success');
+  const req = h.confirms[0][2];
+  assert.strictEqual(h.api.handleRowActionResult({ action: 'confirm', ok: false, rowId: '6', requestId: req, err: 'failed' }), true);
+  assert.strictEqual(h.seg._dirty, true, 'terminal failure keeps recoverable draft');
+  assert.ok(h.seg._confirmFailed);
+  const ok = makeHarness({ freshStatuses: false, segment: { status: 'edited' } });
+  await ok.api.saveCurrentSegment(true);
+  const token = ok.confirms[0][2];
+  assert.strictEqual(ok.api.handleRowActionResult({ action: 'confirm', ok: true, rowId: '6', requestId: token, mappedStatus: 'reviewer2' }), true);
+  assert.strictEqual(ok.seg.status, 'reviewer2');
+  assert.strictEqual(ok.seg._dirty, false);
+  assert.deepStrictEqual(ok.clearedDrafts, ['6'], 'terminal success clears draft exactly once');
+}
+
 (async () => {
+  await confirmPendingRetainsDraftUntilTerminal();
   await serverWriteFailureKeepsLocalEdit();
   await writePolicyBlockDoesNotCallWrite();
   await failedConfirmDoesNotClaimConfirmed();
