@@ -244,10 +244,10 @@ export function create(deps) {
         var el = null;
         try {
           var active = document.activeElement;
-          if (active && active.closest && active.closest('div.ProseMirror')) el = active;
+          if (active && window.__serapiBridge.require('adapter_dom.js').closestProseMirror(active)) el = active;
         } catch (e) {}
         if (!el) {
-          try { el = document.querySelector('div.ProseMirror'); } catch (e) {}
+          try { el = window.__serapiBridge.require('adapter_dom.js').queryProseMirror(document); } catch (e) {}
         }
         if (!el) el = document.body;
         var init = {

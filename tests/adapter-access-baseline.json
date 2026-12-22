@@ -1,0 +1,7 @@
+{
+  "description": "ADR-0025 migration baseline: all private React/ProseMirror/DOM selector access now routes through adapter_dom.js; total counts only decrease.",
+  "total": 8,
+  "files": {
+    "adapter_dom.js": 8
+  }
+}

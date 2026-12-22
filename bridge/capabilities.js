@@ -114,7 +114,7 @@ export function create(deps) {
           for (var i = 0; i < pms.length; i++) {
             var host = pms[i].parentElement;
             if (host && Object.keys(host).some(function (k) {
-              return k.indexOf('__reactFiber$') === 0;
+              return window.__serapiBridge.require('adapter_dom.js').isReactFiberKey(k);
             })) markers.reactFiber++;
           }
           markers.active = false;

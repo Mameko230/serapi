@@ -245,3 +245,12 @@
 - workspace bridgeHealth 保存 adapterSchema；ready 但 schema!=1 归一为 degraded/errorCode adapter-schema-unsupported；write-back save/confirm/reject 同时拒绝非1 schema。
 - capabilities 测试更新；全量169/169、Electron contracts/check_arch通过。
 - 补齐 capabilityEvidence per-feature probe/unavailable、min/maxProtocolVersion、statusVocabulary；term gate 也检查 adapterSchema；真机 schema=2 模拟：save stage bridge 拒绝、quick-add toast 禁用，随后恢复 ready。仍待每feature独立probe函数细化、真实13.0 fixtures（A09暂缓）。
+
+### 本分支：E355 ADR-0025 阶段1 适配器访问基线（2026-12-22）
+
+- 新增 tests/adapter-access-baseline.json：当前 bridge 私有 React/ProseMirror/DOM selector 访问清单，10 files / 21 occurrences（querySelector/querySelectorAll/reactFiber/reactProps/pmViewDesc/div.ProseMirror）。
+- 新增 test_adapter_boundary.py 静态门禁：新文件/任一文件计数增长即失败，后续提取阶段只降不升；这是迁移台账，不声称 adapter 提取已完成。
+- 新增 bridge/adapter_dom.js 唯一承担 __reactFiber$/div.ProseMirror 查询：reactFiberKey/isReactFiberKey/proseMirrorSelector/queryProseMirror/closestProseMirror；capabilities/segment_view/row_ops/new_rows/new_rows_dom/bridge 调用改走 adapter require。module-graph/bridge-scripts/esm/exports、_page_source 测试harness 登记。
+- 静态门禁改为全局 private tokens 仅允许 adapter_dom.js；querySelector 行为基线降到 6 files/adapter_dom 共5+其他 等（见 baseline）。全量170/170、Electron contracts、check_arch PASS；重启真机 bridge ready/2500行/preview2500。仍待提取 DOM row table/detect/target/write 等私有选择器。
+- E355 基线正则修正：原正则 querySelectorAll? 只匹配 querySelectorAl/All 遗漏 querySelector；改为 querySelector(?:All)? 后真实访问基线 8 files / 30 occurrences（此前17为低估）。门禁与基线已更正，不影响产品代码；后续提取必须从30向下。
+- E355 阶段3：adapter_dom 增 query/queryAll，剩余 bridge/editor_detect/new_rows_dom/page_helpers/page_info/preview_context/row_status 的 querySelector/querySelectorAll 全改走 adapter require；基线从 8 files/30 降到仅 adapter_dom.js 8 处。更新 preview_context/row_status 测试 harness 注入 adapter。全量170/170、Electron contracts/check_arch PASS；重启真机 bridge ready、2500行、preview2500。仍待读/写领域 snapshot/command 规范化与移除 adapter require 的广泛耦合。

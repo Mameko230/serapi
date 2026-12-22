@@ -59,7 +59,7 @@ export function create(deps) {
     }
     function newFocusRow(row, rowNo) {
       var seg = deps.segmentEl(row, 'target');
-      var pm = seg && seg.querySelector('div.ProseMirror');
+      var pm = window.__serapiBridge.require('adapter_dom.js').queryProseMirror(seg);
       if (!pm) return { ok: false, err: '第 ' + rowNo + ' 行译文编辑器未就绪' };
       try { pm.focus(); } catch (e) {}
       window.__md._pendingRow = null;

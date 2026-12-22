@@ -4,7 +4,7 @@ var PAGE = window.__MD_PAGE_RULES || {};
 export function page() { var detect = window.__serapiBridge.require('editor_detect.js'); return PAGE[detect.detectEditor()] || null; }
 export function pageGridEl() {
       var p = page();
-      return (p && p.grid) ? document.querySelector(p.grid) : null;
+      return (p && p.grid) ? window.__serapiBridge.require('adapter_dom.js').query(document, p.grid) : null;
     }
 export function pageConfirmInput() {
       var p = page();
@@ -23,7 +23,7 @@ export function pageFilterInput(direction) {
     }
 export function pagePmList() {
       var p = page();
-      return (p && p.proseMirror) ? document.querySelectorAll(p.proseMirror) : [];
+      return (p && p.proseMirror) ? window.__serapiBridge.require('adapter_dom.js').queryAll(document, p.proseMirror) : [];
     }
 
 window.__mdPageHelpers = { PAGE: PAGE, page: page, pageGridEl: pageGridEl,
