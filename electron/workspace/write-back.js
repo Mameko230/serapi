@@ -59,6 +59,20 @@ function snapshotStillCurrent(seg, generation, editSeq) {
     && getSegments()[state.current] === seg
     && (Number(seg._localEditSeq) || 0) === editSeq;
 }
+// page_api.editorState returns {ok,rowNo,flags:{tracking,readOnly,author}}.
+// Accept both that real envelope and older flat flag shapes.
+function editorStateFlags(stateReply) {
+  const value = (stateReply && stateReply.ok && stateReply.value) || {};
+  const flags = (value.flags && typeof value.flags === "object") ? value.flags : value;
+  return {
+    tracking: !!(flags.tracking || (flags.editFlags && flags.editFlags.tracking)
+      || (value.editFlags && value.editFlags.tracking)),
+    readOnly: !!(flags.readOnly || flags.read_only
+      || (flags.editFlags && flags.editFlags.readOnly)
+      || (value.editFlags && value.editFlags.readOnly)),
+    author: String(flags.author || value.author || ""),
+  };
+}
 function hydrateTargetTagTokens(tokens, seg) {
   // The workspace is the only layer that binds target Tokens to source
   // occurrences. The bridge verifies and consumes nativeRef; it never makes a
@@ -144,15 +158,15 @@ async function saveCurrentSegmentInner(confirm, options) {
   let savedStatus = "";
   try {
     const stateReply = await host.invokeEngineApi("editorState", []);
-    const flags = (stateReply && stateReply.ok && stateReply.value) || {};
+    const flags = editorStateFlags(stateReply);
     const decisionReply = await host.sidecar.call("write.decide", {
       intent: confirm ? "confirm" : "save",
       state: {
-        tracking: !!(flags.tracking || (flags.editFlags && flags.editFlags.tracking)),
-        read_only: !!(flags.readOnly || flags.read_only || (flags.editFlags && flags.editFlags.readOnly)),
+        tracking: flags.tracking,
+        read_only: flags.readOnly,
         locked: !!seg.locked,
         has_row_id: true,
-        author: String(flags.author || ""),
+        author: flags.author,
       },
     });
     const decision = decisionReply && decisionReply.ok ? decisionReply.result : null;
@@ -458,15 +472,15 @@ function handleRowActionResult(data) {
 async function rejectAllowed(host, seg) {
   try {
     const stateReply = await host.invokeEngineApi("editorState", []);
-    const flags = (stateReply && stateReply.ok && stateReply.value) || {};
+    const flags = editorStateFlags(stateReply);
     const decisionReply = await host.sidecar.call("write.decide", {
       intent: "reject",
       state: {
-        tracking: !!(flags.tracking || (flags.editFlags && flags.editFlags.tracking)),
-        read_only: !!(flags.readOnly || flags.read_only || (flags.editFlags && flags.editFlags.readOnly)),
+        tracking: flags.tracking,
+        read_only: flags.readOnly,
         locked: !!seg.locked,
         has_row_id: true,
-        author: String(flags.author || ""),
+        author: flags.author,
       },
     });
     const decision = decisionReply && decisionReply.ok ? decisionReply.result : null;

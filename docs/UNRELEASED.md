@@ -313,3 +313,9 @@
 - 根因 memoQ tag toDOM 渲染 attrs.output=null。adapter writeView 缺失 output 归一为空串；真机 row19 额外 Enter 保存 wrote=true，服务端 4 个换行 Tag [mq:rxt br, mq:ch, mq:rxt newline, mq:rxt newline] 顺序符合 last-effective copy。
 
 - P0 dev 矩阵汇总已写入 docs/SMOKE_RESULTS.md（含部分通过/未覆盖边界，不等同安装版 N1-N24）。
+
+### 本分支 E366 P0-07 readOnly/tracking 策略漏读（2026-12-22 真机）
+
+- 根因：page_api.editorState 真实返回 flags 嵌在 value.flags；write-back 只读 value.tracking/readOnly，漏掉 flags.flags，导致只读/跟踪写入策略可被绕过。
+- 修复 editorStateFlags 同时兼容真实 value.flags 与旧 flat；save/confirm 与 rejectAllowed 共用。
+- 真机注入真实 editorState flags.readOnly=true -> save stage policy 当前文档为只读；flags.tracking=true -> stage policy 文档已开启跟踪修改；均 wrote=false、dirty 保留，服务端无新文本。
