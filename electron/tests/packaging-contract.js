@@ -25,8 +25,12 @@ assert.match(verifyClean, /PACKAGE_CLEAN/, 'package verifier emits a clear pass 
 assert.ok(!build.files.includes('SerapiSession'), 'user profile is not a packaged file');
 assert.ok(pkg.scripts['dist:dir'], 'Windows unpacked build script is wired');
 assert.ok(pkg.scripts['dist:zip'], 'Windows zip distributable script is wired');
-assert.ok(pkg.scripts['dist:mac:dir'], 'macOS app-directory build script is wired');
-assert.ok(pkg.scripts['dist:mac'], 'macOS dmg and zip build script is wired');
+for (const name of ['dist:mac:dir', 'dist:mac']) {
+  const steps = (pkg.scripts[name] || '').split(/\s*&&\s*/);
+  const bundleStep = steps.indexOf('npm run build:bridge');
+  const packStep = steps.findIndex((step) => step.startsWith('electron-builder --mac '));
+  assert.ok(bundleStep >= 0 && packStep > bundleStep, `${name} generates bridge/bundle.js before packaging`);
+}
 const launcher = path.join(root, '..', 'start-serapi.command');
 assert.ok(fs.existsSync(launcher), 'macOS launcher exists');
 assert.match(fs.readFileSync(launcher, 'utf8'), /^#!/, 'macOS launcher declares a shebang');

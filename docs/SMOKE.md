@@ -1212,6 +1212,14 @@ dev 单实例前后对比（同机、同口径；先清掉之前残留的另一�
 
 安装版复测清单：真实长文档（≥3000段，含多行/Tag、深段记得位置）与另一文档来回切3次，观察任务管理器总内存峰值、鼠标/滚动/键盘是否持续响应、无白屏闪烁/选中段错位/跳回旧位置；切回后当前段、译文、dirty/草稿、状态、过滤、QA、TM/TB、预览信息、行高与“回到当前段”保持；编辑后未保存/已保存两态验证。未安装版前只写 dev 结果。
 
+## E333-Mac 冷构建生成 Engine Bridge（2026-12-21，arm64 本机包待真实 memoQ）
+
+1. 在干净工作树确认没有 `bridge/bundle.js`，先执行 `node electron/tests/packaging-contract.js`；两个 Mac 入口都必须在 `electron-builder` 前执行 `npm run build:bridge`。
+2. 用本机架构执行 `CSC_IDENTITY_AUTO_DISCOVERY=false npm --prefix electron run dist:mac:dir -- --arm64`，并另外执行 `CSC_IDENTITY_AUTO_DISCOVERY=false npm --prefix electron run dist:mac -- --arm64` 生成目录包、DMG 和 ZIP；不打开现有安装，不使用真实 memoQ 项目/TM/TB。
+3. 检查 `.app/Contents/Resources/bridge/bundle.js` 非空且与本次 `bridge/bundle.js` 逐字节一致，记录 SHA-256；DMG 用 `hdiutil verify`，ZIP 用 `unzip -tq` 和解包资源比对。
+4. 从本次生成的目录包和 ZIP 解包副本分别启动，使用独立 profile/home 与合成 Engine 页。宿主日志必须出现 `engine bridge ready` / `engine bridge injected`；renderer 必须观察到 `__md.ready`、`listRows`，并经正常 IPC 成功调用只读 `capabilities`。文件存在、sidecar ping 或 mock Bridge 不单独算通过。
+
+结果口径：最新 main 的未修复入口实测 `dist:mac:dir` 退出 0 但包内缺 Bridge；代码修复后的目录包/DMG/ZIP、同包 Bridge 加载和 inline assist/长文档合成路径分别记录。物理中文 IME、真实 memoQ 登录/项目、签名/公证/Gatekeeper、实际更新仍为 `☐ 未验证`。
 ## E333 无选中记忆文档切换仍停在旧深处 / 已翻译字数不更新（2026-12-21，用户截图报告，dev 通过，待测试与安装版）
 
 现象：从 A 文档1000多段位置跳到**没有选中段记忆**的新文档；选中段已是第1段，但虚拟列表仍显示1000多段附近的“加载中”，底部已翻译字数仍是旧文档数据。
