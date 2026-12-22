@@ -79,7 +79,12 @@ export function create(deps) {
       if (!f.confirm) reasons.confirm = '新版编辑器：确认接口尚未就绪';
       if (!f.readSegment) reasons.readSegment = '当前段编辑器尚未就绪';
       return { ok: !!kind, editor: kind, features: f, reasons: reasons,
-               fingerprint: pageFingerprint() };
+               fingerprint: pageFingerprint(),
+               adapter: {
+                 id: "memoq-webtrans-new", schemaVersion: 1,
+                 editorVersion: String(f.version || ""),
+                 contract: "capabilities-v1",
+               } };
     }
 
     /* 结构指纹：只返回选择器命中/数量，不读取任何页面文本。 */

@@ -65,5 +65,9 @@ assert.strictEqual(nc.features.endpoints.splitJoin, true);
 assert.ok(nc.features.document);
 assert.strictEqual(nc.features.writePolicy.canWrite, true);
 assert.strictEqual(nc.features.version, '');
+assert.strictEqual(nc.adapter.id, 'memoq-webtrans-new');
+assert.strictEqual(nc.adapter.schemaVersion, 1);
+assert.strictEqual(nc.adapter.contract, 'capabilities-v1');
+assert.strictEqual(nc.adapter.editorVersion, '');
 
 console.log('CAPABILITIES_TEST: PASS');

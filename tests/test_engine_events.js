@@ -43,6 +43,7 @@ const RANK = { untranslated: 0, draft: 0, edited: 1, rejected: 1, confirmed: 2, 
 function ackHarness(initialStatus, pinStatus) {
   const seg = { no: 7, key: 'row-7', status: initialStatus };
   const begun = [];
+  const cleared = [];
   const authority = {
     begin: (key, status, delay, source) => { begun.push([status, delay, source]); return {}; },
     clear: noop,
@@ -52,9 +53,10 @@ function ackHarness(initialStatus, pinStatus) {
     getSegments: () => [seg],
     statusAuthority: authority,
     statusRank: (s) => RANK[s] || 0,
+    clearDraft: (target) => cleared.push(target.key),
   }));
   api2.init();
-  return { seg, begun, fire: (mappedStatus) => context.handler({ type: 'row-action-result', data: { ok: true, rowNo: 7, mappedStatus } }) };
+  return { seg, begun, cleared, fire: (mappedStatus, extra) => context.handler({ type: 'row-action-result', data: Object.assign({ ok: true, rowNo: 7, mappedStatus }, extra || {}) }) };
 }
 // pin=confirmed 时，低等级迟到 ack（edited）必须被拒。
 let h = ackHarness('confirmed', 'confirmed');
@@ -116,5 +118,28 @@ context.handler({ type: 'row-action-result', data: { ok: true, rowNo: 7, mappedS
 assert.strictEqual(ackSeg.status, 'confirmed');
 assert.strictEqual(editedRenders, 0, 'a status ack must not rebuild the target editor');
 assert.strictEqual(targetState.textContent, '已确认', 'the status header is updated without a full editor render');
+
+// E334: late action acks are correlated by rowId/request token and never
+// clear a draft that belongs to newer user input.
+let c = ackHarness('edited', null);
+c.cleared.length = 0;
+c.fire('confirmed', { rowId: 'different-row', action: 'confirm', requestId: 'confirm:0:row-7:1' });
+assert.strictEqual(c.seg.status, 'edited', 'rowId mismatch must be ignored even at same rowNo');
+c = ackHarness('edited', null);
+c.seg._confirmRequestId = 'confirm:0:row-7:1';
+c.fire('confirmed', { rowId: 'row-7', action: 'confirm', requestId: 'confirm:1:row-7:2' });
+assert.strictEqual(c.seg.status, 'edited', 'a request token from another document/attempt must be ignored');
+c = ackHarness('edited', null);
+c.seg._dirty = true; c.seg._userEdited = true; c.seg._confirmRequestId = 'confirm:0:row-7:1';
+c.fire('confirmed', { rowId: 'row-7', action: 'confirm', requestId: 'confirm:0:row-7:1' });
+assert.strictEqual(c.seg.status, 'edited', 'a late ack cannot overwrite a row that has newer unsaved input');
+assert.strictEqual(c.seg._dirty, true);
+assert.deepStrictEqual(c.cleared, [], 'late ack cannot clear the newer draft');
+c = ackHarness('edited', null);
+c.seg._confirmRequestId = 'confirm:0:row-7:1';
+c.fire('confirmed', { rowId: 'row-7', action: 'confirm', requestId: 'confirm:0:row-7:1' });
+assert.strictEqual(c.seg.status, 'confirmed', 'matching token ack still applies');
+assert.deepStrictEqual(c.cleared, ['row-7'], 'clean matching ack clears the draft as before');
+assert.strictEqual(c.seg._confirmRequestId, undefined);
 
 console.log('ENGINE_EVENTS_TEST: PASS');

@@ -6,14 +6,14 @@
     const document = deps.document;
     const window = deps.window;
     const ctx = deps.ctx;
-    let lastMetaDocument = "";
+    let lastMetaGeneration = null;
 async function refreshPageMeta() {
   const host = window.serapiHost;
   if (!host || !host.invokeEngineApi) return;
   try {
-    const requestDocument = String(ctx.currentDocumentUrl || "").trim();
+    const requestGeneration = Number(ctx.documentGeneration) || 0;
     const reply = await host.invokeEngineApi("pageMeta", []);
-    if (String(ctx.currentDocumentUrl || "").trim() !== requestDocument) return;
+    if ((Number(ctx.documentGeneration) || 0) !== requestGeneration) return;
     const meta = reply && reply.ok && reply.value && reply.value.ok ? reply.value : null;
     if (!meta) return;
     const previousFile = String(ctx.projectInfo.file || "");
@@ -31,7 +31,7 @@ async function refreshPageMeta() {
         }
       } catch (_) {}
     }
-    if (String(ctx.currentDocumentUrl || "").trim() !== requestDocument) return;
+    if ((Number(ctx.documentGeneration) || 0) !== requestGeneration) return;
     let srcLang = "";
     let tgtLang = "";
     const pair = Array.isArray(meta.languages) && meta.languages.length ? String(meta.languages[0]) : "";
@@ -76,7 +76,7 @@ async function refreshPageMeta() {
     if (fileEl) { fileEl.textContent = file; fileEl.style.display = file ? "" : "none"; }
     if (langEl) { langEl.textContent = lang; langEl.style.display = lang ? "" : "none"; }
     if (sep) sep.style.display = file ? "" : "none";
-    const documentChanged = !!((lastMetaDocument && requestDocument && lastMetaDocument !== requestDocument)
+    const documentChanged = !!((lastMetaGeneration !== null && requestGeneration !== lastMetaGeneration)
       || (previousFile && file && previousFile !== file));
     if (documentChanged) {
       deps.clearTmReturn();
@@ -94,13 +94,19 @@ async function refreshPageMeta() {
       sourceLang: srcLang || ctx.projectInfo.sourceLang || "",
       targetLang: tgtLang || ctx.projectInfo.targetLang || "",
     });
-    lastMetaDocument = requestDocument;
+    lastMetaGeneration = requestGeneration;
     deps.applyFontSettings();
     deps.renderNativeProgress();
     // A changed document must bypass the 8s rowMeta throttle (and queue
     // behind an old in-flight request instead of reusing its stale result).
     deps.refreshNativeProgress(documentChanged).catch(() => {});
   } catch (_) {}
+}
+
+function resetForDocumentChange() {
+  ctx.nativeProgress = null; ctx.nativeCounts = null; ctx.nativeProgressAt = 0; ctx.nativeProgressAttemptAt = 0;
+  deps.renderNativeProgress();
+  deps.refreshNativeProgress(true).catch(() => {});
 }
 
 async function loadBuildInfo() {
@@ -121,7 +127,7 @@ async function loadBuildInfo() {
   } catch (_) {}
 }
 
-    return { refreshPageMeta, loadBuildInfo };
+    return { refreshPageMeta, loadBuildInfo, resetForDocumentChange };
   }
 
   window.SerapiPageMeta = { create };

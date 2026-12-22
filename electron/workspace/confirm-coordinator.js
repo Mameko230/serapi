@@ -54,11 +54,15 @@
 
     async function run(state) {
       if (!isCurrent(state)) return;
+      const currentGeneration = () => typeof deps.getDocumentGeneration === "function"
+        ? Number(deps.getDocumentGeneration()) || 0 : 0;
+      if (state.generation !== currentGeneration()) { clear(state.key); return; }
       const host = deps.window.serapiHost;
       const key = state.key;
       if (!host || !host.invokeEngineApi || !key) { clear(key); return; }
       let seg = deps.getSegments().find((item) => String(item.key) === key);
       if (!seg) { clear(key); return; }
+      if ((Number(seg._localEditSeq) || 0) !== state.localSeq) { clear(key); return; }
       if (seg._userEdited) { clear(key); return; }
       const wait = pendingDelay(key);
       if (wait) { later(state, wait); return; }
@@ -66,6 +70,7 @@
         let status = "";
         const meta = await host.invokeEngineApi("rowStatuses", [[seg.key]]);
         if (!isCurrent(state)) return;
+        if (state.generation !== currentGeneration()) { clear(key); return; }
         if (meta && meta.ok && meta.value && Array.isArray(meta.value.rows)) {
           const found = meta.value.rows.find((row) => String(row.rowId) === key);
           if (found) status = String(found.status || "");
@@ -73,6 +78,7 @@
         if (!status) {
           const listed = await host.invokeEngineApi("listRows", []);
           if (!isCurrent(state)) return;
+          if (state.generation !== currentGeneration()) { clear(key); return; }
           const rows = listed && listed.ok && listed.value && Array.isArray(listed.value.rows)
             ? listed.value.rows : [];
           const row = rows.find((item) => Number(item.rowNo) === Number(seg.no));
@@ -80,6 +86,7 @@
         }
         seg = deps.getSegments().find((item) => String(item.key) === key);
         if (!seg) { clear(key); return; }
+        if ((Number(seg._localEditSeq) || 0) !== state.localSeq) { clear(key); return; }
         if (seg._userEdited) { clear(key); return; }
         const retryAfter = pendingDelay(key);
         if (retryAfter) { later(state, retryAfter); return; }
@@ -118,6 +125,7 @@
         key,
         expectedText: String(expectedText == null ? "" : expectedText),
         localSeq: Number(localSeq) || 0,
+        generation: typeof deps.getDocumentGeneration === "function" ? Number(deps.getDocumentGeneration()) || 0 : 0,
         stableChecks: 0,
         timer: null,
       };

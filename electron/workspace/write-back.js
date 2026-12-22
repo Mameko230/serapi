@@ -39,8 +39,20 @@ window.SerapiWriteBack = (() => {
     getSegmentDetailCache,
     getStatusDowngradeAllowed,
     getSegments,
+    getDocumentGeneration,
     cleanTargetLines,
     } = deps;
+let saveAttemptSeq = 0;
+const saveInFlight = new Map();
+const rejectPendingOperations = new Set();
+function writeGeneration() {
+  return typeof getDocumentGeneration === "function" ? Number(getDocumentGeneration()) || 0 : 0;
+}
+function snapshotStillCurrent(seg, generation, editSeq) {
+  return generation === writeGeneration()
+    && getSegments()[state.current] === seg
+    && (Number(seg._localEditSeq) || 0) === editSeq;
+}
 function hydrateTargetTagTokens(tokens, seg) {
   // The workspace is the only layer that binds target Tokens to source
   // occurrences. The bridge verifies and consumes nativeRef; it never makes a
@@ -76,7 +88,7 @@ function writeFailureText(failure) {
   return raw.slice(0, 180);
 }
 
-async function saveCurrentSegment(confirm, options) {
+async function saveCurrentSegmentInner(confirm, options) {
   const opts = options || {};
   if (getWorkspaceSource() !== "engine-listRows") {
     toast("当前是合成快照，不能写回 memoQ");
@@ -87,6 +99,8 @@ async function saveCurrentSegment(confirm, options) {
   if (!host || !seg || !seg.key) {
     return { ok: false, wrote: false, stage: "target", reason: "no-target" };
   }
+  const generation = writeGeneration();
+  const editSeqAtStart = Number(seg._localEditSeq) || 0;
   if (seg._rejecting && !opts.fromReject) {
     toast("该段正在保存并拒绝，请稍候");
     return { ok: false, wrote: false, stage: "busy", reason: "reject-pending" };
@@ -141,6 +155,9 @@ async function saveCurrentSegment(confirm, options) {
       toast(reason);
       return { ok: false, wrote: false, stage: "policy", reason: String(reason) };
     }
+    if (!snapshotStillCurrent(seg, generation, editSeqAtStart)) {
+      return { ok: false, wrote: false, stale: true, stage: "superseded", reason: "local-edit-changed" };
+    }
     statusOperation = statusAuthority.begin(seg.key,
       confirm ? "confirmed" : String(seg.status || "edited"), confirm ? 20000 : 12000,
       confirm ? "confirm" : "save");
@@ -159,6 +176,15 @@ async function saveCurrentSegment(confirm, options) {
       // unmounted, bridge/segment_api fetches just that row and uses a direct
       // PUT; it never writes the active view or polls/scrolls Engine.
       const write = await host.invokeEngineApi("writeSegment", [tokens, seg.key]);
+      if (!snapshotStillCurrent(seg, generation, editSeqAtStart)) {
+        const wrote = !!(write && write.ok && write.value && write.value.ok);
+        if (wrote) {
+          seg._serverTgt = joined;
+          seg._localWrittenTgt = joined;
+          seg._hasTags = tokens.some((token) => token && token.t === "tag");
+        }
+        return { ok: false, wrote, stale: true, stage: "superseded", reason: "local-edit-changed" };
+      }
       if (!write || !write.ok || !write.value || !write.value.ok) {
         const failure = write && (write.value && write.value.err || write.error);
         const reason = writeFailureText(failure);
@@ -188,7 +214,12 @@ async function saveCurrentSegment(confirm, options) {
       // Confirm with the exact rowId used by writeSegment. Passing only rowNo
       // lets the bridge re-resolve a long document's row from a possibly stale
       // window, so a different row can be confirmed while this one stays edited.
-      const confirmed = await host.invokeEngineApi("confirmSegment", [seg.no, seg.key]);
+      const confirmRequestId = "confirm:" + generation + ":" + String(seg.key) + ":" + (++saveAttemptSeq);
+      seg._confirmRequestId = confirmRequestId;
+      const confirmed = await host.invokeEngineApi("confirmSegment", [seg.no, seg.key, confirmRequestId]);
+      if (!snapshotStillCurrent(seg, generation, editSeqAtStart)) {
+        return { ok: false, wrote: true, stale: true, stage: "superseded", reason: "local-edit-changed" };
+      }
       if (!confirmed || !confirmed.ok || !confirmed.value || !confirmed.value.ok) {
         const failure = confirmed && (confirmed.value && confirmed.value.err || confirmed.error);
         const reason = writeFailureText(failure);
@@ -273,6 +304,7 @@ async function saveCurrentSegment(confirm, options) {
       // autosave/status window. Move to the next row on the next task and let
       // the watchdog/status refresh settle the confirmed row in the background.
       setTimeout(() => {
+        if (generation !== writeGeneration()) return;
         const current = getSegments()[state.current];
         if (!current || Number(current.no) !== Number(confirmedNo)) return;
         if (current._userEdited) return;
@@ -302,6 +334,19 @@ async function saveCurrentSegment(confirm, options) {
   }
 }
 
+async function saveCurrentSegment(confirm, options) {
+  const seg = getSegments()[state.current];
+  if (!seg || !seg.key) return saveCurrentSegmentInner(confirm, options);
+  const key = writeGeneration() + ":" + String(seg.key);
+  if (saveInFlight.has(key)) {
+    return { ok: false, wrote: false, stage: "busy", reason: "save-in-flight" };
+  }
+  const pending = saveCurrentSegmentInner(confirm, options);
+  saveInFlight.set(key, pending);
+  try { return await pending; }
+  finally { if (saveInFlight.get(key) === pending) saveInFlight.delete(key); }
+}
+
 const rejectWaiters = new Map();
 const REJECT_RESULT_TIMEOUT_MS = 30000;
 let rejectAttemptSeq = 0;
@@ -310,7 +355,7 @@ function settleRejectAttempt(attempt, result) {
   if (!attempt || attempt.settled) return;
   attempt.settled = true;
   if (attempt.timer) clearTimeout(attempt.timer);
-  rejectWaiters.delete(attempt.key);
+  if (rejectWaiters.get(attempt.key) === attempt) rejectWaiters.delete(attempt.key);
   attempt.resolve(result);
 }
 
@@ -380,9 +425,12 @@ async function rejectCurrentSegment() {
   if (!host || !seg || !seg.key) {
     return { ok: false, rejected: false, stage: "target", reason: "no-target" };
   }
-  if (seg._rejecting) {
+  const generation = writeGeneration();
+  const rejectKey = generation + ":" + String(seg.key);
+  if (seg._rejecting || rejectPendingOperations.has(rejectKey)) {
     return { ok: false, rejected: false, pending: true, stage: "busy", reason: "reject-pending" };
   }
+  rejectPendingOperations.add(rejectKey);
   const key = String(seg.key);
   const rowNo = Number(seg.no);
   const startIndex = state.current;
@@ -399,6 +447,9 @@ async function rejectCurrentSegment() {
     // Never reject content that was not written. saveCurrentSegment returns a
     // structured result on every branch; unchanged clean rows are ok too.
     const saved = await saveCurrentSegment(false, { fromReject: true });
+    if (generation !== writeGeneration()) {
+      return { ok: false, rejected: false, stale: true, saved: !!(saved && saved.wrote), stage: "superseded", reason: "document-changed" };
+    }
     if (!saved || !saved.ok) {
       clearRejectPending(seg, seq);
       return {
@@ -423,6 +474,10 @@ async function rejectCurrentSegment() {
     }
     afterSaveSeq = Number(live._localEditSeq) || 0;
     const allowed = await rejectAllowed(host, live);
+    if (generation !== writeGeneration()) {
+      clearRejectPending(live, seq);
+      return { ok: false, rejected: false, stale: true, saved: true, stage: "superseded", reason: "document-changed" };
+    }
     if (!allowed.ok) {
       clearRejectPending(live, seq);
       toast(`拒绝未发送：${allowed.reason}`);
@@ -457,6 +512,7 @@ async function rejectCurrentSegment() {
       });
     }
     const result = await resultPromise;
+    if (generation !== writeGeneration()) return { ok: false, rejected: false, stale: true, saved: true, stage: "superseded", reason: "document-changed" };
     live = getSegments().find((item) => item && String(item.key) === key && Number(item.no) === rowNo);
     if (!live) return { ok: false, rejected: false, saved: true, stage: "target-gone", reason: "row-gone" };
     if (!result.ok) {
@@ -520,6 +576,8 @@ async function rejectCurrentSegment() {
     if (live) clearRejectPending(live, seq);
     toast("拒绝失败：" + String(err && err.message || err));
     return { ok: false, rejected: false, stage: "exception", reason: String(err && err.message || err) };
+  } finally {
+    rejectPendingOperations.delete(rejectKey);
   }
 }
     return {

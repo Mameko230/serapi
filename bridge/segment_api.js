@@ -28,6 +28,16 @@ export function create(deps) {
     function writeSegment(tokens, rowId) {
       var kind = deps.detect();
       try {
+        var capsApi = window.__md && window.__md.api;
+        if (capsApi && typeof capsApi.capabilities === 'function') {
+          var caps = capsApi.capabilities();
+          if (!caps || !caps.adapter || caps.adapter.schemaVersion !== 1
+              || !caps.features || !caps.features.writePolicy) {
+            return { ok: false, err: 'memoQ adapter schema unsupported' };
+          }
+        }
+      } catch (_) { return { ok: false, err: 'memoQ adapter schema unsupported' }; }
+      try {
         if (kind === 'new') {
           var requestedRid = (rowId !== undefined && rowId !== null) ? String(rowId) : null;
                     var cached = null;

@@ -93,6 +93,16 @@ if (event.type === "row-action-result") {
       const rowNo = Number(d.rowNo);
       const seg = deps.getSegments().find((s2) => Number(s2.no) === rowNo);
       if (!seg) return;
+      if (d.rowId !== undefined && d.rowId !== null && String(d.rowId) !== String(seg.key)) return;
+      if (d.requestId && String(d.requestId) !== String(seg._confirmRequestId || "")) return;
+      if (String(d.action || "") === "confirm" && seg._confirmRequestId && !d.requestId) return;
+      // A late success ack for an older saved snapshot must not clear a
+      // draft/edit the user made after the confirm request was sent (or after
+      // returning to this row). Status polling will reconcile the server row.
+      if (String(d.action || "") === "confirm" && (seg._dirty || seg._userEdited)) {
+        setTimeout(() => { deps.refreshVisibleStatuses().catch(() => {}); }, 500);
+        return;
+      }
       if (d.ok) {
         const raw = String(d.mappedStatus || d.status || "").toLowerCase();
         const mapped = d.mappedStatus
@@ -111,6 +121,7 @@ if (event.type === "row-action-result") {
           return;
         }
         seg.status = mapped;
+        delete seg._confirmRequestId;
         noteFilterStatusChange(seg.no, mapped, true);
         // 只保护很短一段时间，让随后到达的只读状态刷新收敛；不再永久钉住，
         // 否则服务端真的回退时左栏会一直显示“已确认”。begin 不缩短既有保护窗。
@@ -133,6 +144,7 @@ if (event.type === "row-action-result") {
         deps.toast("确认请求已受理，服务端仍在处理");
         setTimeout(() => { deps.refreshVisibleStatuses().catch(() => {}); }, 3000);
       } else {
+        delete seg._confirmRequestId;
         deps.statusAuthority.clear(seg.key);
         deps.renderSegmentList();
         if (deps.getSegments()[deps.getState().current] === seg && typeof deps.targetStateText === "function") {
@@ -148,7 +160,7 @@ if (event.type === "row-action-result") {
     if (event.type === "segment-info") { deps.applySegmentInfo(event.data || {}); return; }
     if (event.type === "preview-context") {
       const data = event.data || {};
-      if (data.ok && Array.isArray(data.rows)) deps.applyPreviewContext(data.rows);
+      if (data.ok && Array.isArray(data.rows)) deps.applyPreviewContext(data.rows, data);
       return;
     }
   });

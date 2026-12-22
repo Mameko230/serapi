@@ -114,11 +114,14 @@ function measureNodes(h, height) {
   h.list.scrollTop = 777;
   h.setScrollFlags(123456, 123999);
   const oldState = h.getWindowState();
+  const resetAt = Date.now();
   h.api.resetSegmentListForDocumentChange();
   assert.strictEqual(h.list.scrollTop, 0, 'new document starts at the top, not old deep scrollTop');
   assert.strictEqual(h.getWindowState(), null, 'old virtual-window anchor is cleared');
   assert.notStrictEqual(h.getWindowState(), oldState);
   assert.strictEqual(h.getUserScrollAt(), 0, 'old user scroll stamp cannot suppress reveal');
-  assert.strictEqual(h.getProgrammaticUntil(), 0, 'old programmatic scroll window cannot block reveal');
+  assert.ok(h.getProgrammaticUntil() >= resetAt + 900,
+    'reset marks its own scrollTop write as programmatic so the async scroll event cannot look like a user scroll');
+  assert.notStrictEqual(h.api.segRowHeight(1), 88, 'document-dependent row heights are not reused across documents');
   console.log('SEGMENT_LIST_PERF_TEST: PASS');
 })();

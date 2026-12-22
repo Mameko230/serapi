@@ -48,4 +48,13 @@ const wrapped = P.normalizeTagRules({ v: 2, rules: { newlineTags: ['br'] } });
 assert.deepStrictEqual(JSON.parse(JSON.stringify(wrapped.newlineTags)), ['br']);
 assert.strictEqual(P.normalizeTagRules({ v: 2, rules: {} }), null);
 assert.strictEqual(JSON.parse(P.serializeTagRules({ newlineTags: ['br'] })).v, 2);
+// E334: rowId is document-scoped. A draft key must include document identity,
+// and legacy unscoped keys must not be produced for new saves.
+const draftSeg = { key: '6', src: 'same length' };
+const keyA = P.draftStorageKey(draftSeg, 'https://example.test/doc/a');
+const keyB = P.draftStorageKey(draftSeg, 'https://example.test/doc/b');
+assert.notStrictEqual(keyA, keyB, 'same rowId/srcLen in different documents never shares a draft key');
+assert.strictEqual(keyA, P.draftStorageKey(draftSeg, 'https://example.test/doc/a'));
+assert.ok(keyA.startsWith('serapi:draft:v2:'));
+assert.notStrictEqual(keyA, 'serapi:draft:6:11');
 console.log('PERSISTENCE_CORE_TEST: PASS');

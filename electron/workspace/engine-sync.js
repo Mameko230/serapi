@@ -64,6 +64,7 @@ window.SerapiEngineSync = (() => {
     targetStateText,
     refreshHitsAfterAction,
     refreshNativeProgress,
+    resetNativeProgressForDocumentChange,
     refreshPageMeta,
     statusLabel,
     } = deps;
@@ -251,6 +252,10 @@ async function flushRemoteContentRows() {
 
 function loadVirtualBlock(rowNo, background) {
   if (!getVirtualRowsEnabled()) return Promise.resolve(false);
+  // During a document swap the virtual URL is cleared before listRows and
+  // workspace.normalize await. Do not let a timer/load that starts in that
+  // window fetch the next document's block and merge it into the old list.
+  if (!getVirtualDocumentUrl() || getVirtualDocumentUrl() !== getCurrentDocumentUrl()) return Promise.resolve(false);
   const blockStart = Math.max(0, Math.floor((Number(rowNo) - 1) / VIRTUAL_BLOCK_SIZE) * VIRTUAL_BLOCK_SIZE);
   const blockKey = blockStart + 1;
   const loaded = virtualLoadedBlocks.has(blockKey);
@@ -299,6 +304,8 @@ function getVirtualBlockController() {
 }
 
 async function loadVirtualBlockNow(rowNo, background) {
+  if (!getVirtualRowsEnabled() || !getVirtualDocumentUrl()
+      || getVirtualDocumentUrl() !== getCurrentDocumentUrl()) return false;
   const controller = getVirtualBlockController();
   return controller ? controller.loadNow(rowNo, background) : false;
 }
@@ -313,6 +320,8 @@ function scheduleVirtualScroll() {
   if (!getVirtualRowsEnabled()) return;
   clearTimeout(getVirtualScrollTimer());
   setVirtualScrollTimer(setTimeout(() => {
+    if (!getVirtualRowsEnabled() || !getVirtualDocumentUrl()
+        || getVirtualDocumentUrl() !== getCurrentDocumentUrl()) return;
     const list = document.querySelector("#segList");
     if (!list) return;
     let anchor = 0;
@@ -659,6 +668,7 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
           // document's deep list scroll/anchor. Start the new document at top;
           // a remembered-row restore will scroll to its own target afterwards.
           if (typeof resetSegmentListForDocumentChange === "function") resetSegmentListForDocumentChange();
+          if (typeof resetNativeProgressForDocumentChange === "function") resetNativeProgressForDocumentChange();
           // Refresh header/progress for the new document without waiting for
           // the 5s page-meta poll. refreshPageMeta clears the old native
           // progress and forces a fresh rowMeta request after the file change.
@@ -673,7 +683,11 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
           const currentNo = getSegments()[state.current] ? getSegments()[state.current].no : 1;
           loadVirtualBlock(currentNo).catch(() => {});
         }
-        window.SerapiLocalEditState.restore(getSegments(), localEditStates);
+        // Local edit state is keyed by document-scoped rowId; never restore a
+        // previous document's dirty text onto a same-numbered row after a
+        // real document switch. We still captured above so the old document's
+        // drafts were persisted under its own document-scoped keys.
+        if (!docChanged) window.SerapiLocalEditState.restore(getSegments(), localEditStates);
         updateDataSource();
         if (preservedKey && !docChanged) {
           const idx = getSegments().findIndex((seg) => seg.key === preservedKey);

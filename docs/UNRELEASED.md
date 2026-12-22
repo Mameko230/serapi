@@ -19,6 +19,7 @@
 | 待发版 | 性能优化（B 类） | E332 整体文档切换内存/性能：虚拟列表切换期间不整表重建、强制高度测量有界化、预览上下文 O(N) 与紧凑存储、目标编辑器布局批读批写 | #256 / f876646 | agent | dev 单实例切换显著改善；反向切换仍偶有 ~0.3s 间隔，待安装版 |
 | 待发版 | 文档整理（无行为变更） | 文档根目录分层：无代码硬引用的文档/旧计划/原型归档到 design/release/archive，合并性能记录，刷新 README/CONTEXT_STATE 当前事实 | 文档分支 | agent | 链接检查无活跃文档断链；check_arch + full 164/164 + Electron 12/12 |
 | 待发版 | Bug 修复（B 类） | E333 文档切换回退定位与字数进度：无记忆新文档回到首段顶部，已翻译统计随当前文档更新，迟到 rowMeta 不覆盖新文档 | 本分支 | agent | dev 通过（实际无记忆文档切换验证）；安装版待复测 |
+| 待发版 | Bug/设计加固（B 类，P0 相邻） | E334 跨文档状态/草稿隔离、save/confirm/ack 迟到覆盖防护、筛选/虚拟块/preview 切换竞态、统一 generation 与版本化 adapter 契约 | 本分支 | agent | 离线守卫通过；待 dev/安装版复测 |
 
 ## 详细记录
 
@@ -80,3 +81,14 @@
 - 修复：`segment-list.resetSegmentListForDocumentChange` 清 scrollTop=0/虚拟锚点/用户及程序化滚动时间戳；`engine-sync` 在 docChanged snapshot 安装后、`ensureVirtualScaffold` 前调用，并主动 `refreshPageMeta()`；`page-meta` 修为 `ctx.nativeProgressAt/AttemptAt`，按 `currentDocumentUrl`（兼容文件变化）判切文档、清旧 nativeProgress/nativeCounts、强制刷新、丢弃迟到 pageMeta；`app.refreshNativeProgress` 校验请求文档，旧响应不写新文档，强制刷新排队到在途结束后。
 - dev 验证（只读元数据，先备份后原样恢复 synthetic 行的选中记忆；不记录正文/URL/GUID）：从业务文档996（底部126,363 / 199,076字）切到临时无记忆2500段目标，1秒与4秒均为 `current=1, scrollTop=0, firstRow=1, lastRow=14, rows=14`，底部 `2,999 / 56,855 字`；恢复备份切回业务文档 `current=996, scrollTop=63358, firstRow=988, lastRow=1001, rows=14, dirty=0`，底部126,479 / 199,076字。
 - 守卫：新增 `tests/test_page_meta_progress.js`；扩充 `tests/test_segment_list_perf.js`（reset清 scroll/window anchor/stamps）与 `tests/test_workspace_perf_guards.js`（reset在 scaffold 前、主动 refreshPageMeta）。`app.js`最终4,498行（≤4,500）。P0 写回/确认/状态权限未触及；dev 结果待安装版按 `docs/SMOKE.md` E333 复测。
+
+
+### 本分支：E334 跨文档状态与迟到异步结果加固（2026-12-22）
+
+- 本地状态/草稿隔离：`engine-sync` 只在 `!docChanged` 时 restore `local-edit-state`，切换前仍 capture 以把旧文档草稿落到旧文档 key。`persistence-core.draftStorageKey(seg, documentKey)` 给草稿 key 加文档身份 `serapi:draft:v2:<encodedDoc>:<rowId>:<srcLen>`；旧无文档 key 不自动认领（来源无法证明），保留原数据不删除。
+- 迟到写回/确认/ack：`write-back` 加 save single-flight（同 generation+key）、请求起始 generation/`_localEditSeq` 快照；await 后若文档切换或用户继续输入，迟到响应不覆盖文本/dirty/draft/server baseline，只记录旧快照实际写入的基线。confirm 请求带唯一 `confirm:<gen>:<key>:<seq>` token；`row_ops` 透传 requestId；`engine-events` 校验 rowId/requestId 且 dirty/userEdited 时不清草稿。reject pending 改 owner set（跨段对象替换仍忙），waiters 仅当前 map owner 可删；reject 结果与 watchdog 以 generation/localSeq 失效；watchdog 在换文档/新编辑时清掉不再读新文档。
+- 切文档竞态：`filter-run.runDocumentFilter` 在任何 await 前预定 seq，preflight 后不复用已取消 run；`engine-sync` 清 `virtualDocumentUrl` 后以 URL-ready 闸门拒绝切换中的 load/timer，防新文档 windowRows 混入旧列表；preview bridge 请求 token + doc、workspace `applyPreviewContext` 只接受当前 generation 前缀的 push，旧请求完成不写 cache/push/状态；filter命中 corpus row 改为浅拷贝，避免草稿污染保存语料。
+- 统一 generation/状态清理：page-meta 与 nativeProgress 使用 engine documentGeneration 判 stale（A→B→A 也安全），页面切换触发同步 reset progress + force refresh；E333 reset 改为先标 programmatic 窗口再 scrollTop=0，避免异步 scroll 事件冒充用户滚动；同时清 `segRowHeights`（文档相关），修 B-11/B-12/B-13。
+- 版本化 adapter 契约：`capabilities()` 加法暴露 `adapter:{id:"memoq-webtrans-new",schemaVersion:1,contract:"capabilities-v1",editorVersion}`；bridge `writeSegment`/行操作在 capabilities 可用时要求 schemaVersion=1 且 writePolicy truthy，否则 fail-closed `memoQ adapter schema unsupported`。未改变旧 capabilities 原有字段；mapping/状态词表/opaque rowId 等更大改造列入 BACKLOG 后续。
+- 守卫：`test_persistence_core`（草稿 key 文档隔离）、`test_write_flow_guards`（single-flight/stale response保留新编辑）、`test_engine_events`（rowId/requestId/dirty ack）、`test_confirm_coordinator`（generation/localSeq watchdog）、`test_workspace_perf_guards`（localEdit restore / virtual gate / filter preflight / preview token）、`test_capabilities`（adapter contract）及既有过滤/虚拟/页面进度测试。
+- 范围说明：E332/E333 的残余性能/非本组 inline-assist/乐观确认回滚等语义项未在 E334 冒进改变，登记于 `docs/BACKLOG.md` 后续审查清单；真机安装版待复测。

@@ -475,10 +475,11 @@ function scrollSegmentListTo(no, block) {
 // deep viewport (E333).
 function resetSegmentListForDocumentChange() {
   const listEl = document.querySelector("#segList");
+  setSegProgrammaticScrollUntil(Date.now() + 1000);
   if (listEl) listEl.scrollTop = 0;
   setSegWindowState(null);
   setSegListUserScrollAt(0);
-  setSegProgrammaticScrollUntil(0);
+  segRowHeights.clear();
 }
 
 function bindSegmentListDelegation() {

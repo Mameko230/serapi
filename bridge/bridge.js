@@ -345,8 +345,8 @@ export function startBridge() {
       }
       return __previewContext;
     }
-    window.__md.api.previewContextReq = function (force) {
-      return newPreviewContext().previewContextReq(!!force);
+    window.__md.api.previewContextReq = function (force, token) {
+      return newPreviewContext().previewContextReq(!!force, token);
     };
 
     window.__md.api.parseEditorString = function (s) { return newTagsApi().parseEditorString(s); };

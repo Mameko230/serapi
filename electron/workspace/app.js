@@ -315,10 +315,10 @@ async function refreshNativeProgress(force = false) {
   if (!force && now - nativeProgressAttemptAt < 8000) return false;
   nativeProgressAttemptAt = now;
   nativeProgressInFlight = true;
-  const requestDocument = String(currentDocumentUrl || "");
+  const requestDocument = String(currentDocumentUrl || ""), requestGeneration = engineSync ? engineSync.getDocumentGeneration() : 0;
   try {
     const reply = await host.invokeEngineApi("rowMeta", []);
-    if (requestDocument !== String(currentDocumentUrl || "")) return false;
+    if (requestDocument !== String(currentDocumentUrl || "") || requestGeneration !== (engineSync ? engineSync.getDocumentGeneration() : 0)) return false;
     const value = reply && reply.ok ? reply.value : null;
     if (!value || !value.ok || !value.progress) return false;
     nativeProgress = { progress: value.progress, counts: value.counts || {} };
@@ -329,14 +329,11 @@ async function refreshNativeProgress(force = false) {
     return false;
   } finally {
     nativeProgressInFlight = false;
-    if (nativeProgressQueuedForce) {
-      nativeProgressQueuedForce = false;
-      nativeProgressAttemptAt = 0;
-      refreshNativeProgress(true).catch(() => {});
-    }
+    if (nativeProgressQueuedForce) { nativeProgressQueuedForce = false; nativeProgressAttemptAt = 0; refreshNativeProgress(true).catch(() => {}); }
   }
 }
 
+function resetNativeProgressForDocumentChange() { const c = getPageMetaController(); if (c) c.resetForDocumentChange(); }
 const pageMetaContext = {
   get projectInfo() { return projectInfo; }, set projectInfo(v) { projectInfo = v; },
   get nativeCounts() { return nativeCounts; }, set nativeCounts(v) { nativeCounts = v; },
@@ -347,6 +344,7 @@ const pageMetaContext = {
   get nativeProgressAt() { return nativeProgressAt; }, set nativeProgressAt(v) { nativeProgressAt = v; },
   get nativeProgressAttemptAt() { return nativeProgressAttemptAt; }, set nativeProgressAttemptAt(v) { nativeProgressAttemptAt = v; },
   get currentDocumentUrl() { return currentDocumentUrl; },
+  get documentGeneration() { return engineSync ? engineSync.getDocumentGeneration() : 0; },
   get workspaceSource() { return workspaceSource; },
 };
 
@@ -782,10 +780,8 @@ if (PERF_ON) {
   window.addEventListener("beforeunload", perfFlush);
 }
 
-const DRAFT_PREFIX = "serapi:draft:";
-
 function draftKey(seg) {
-  return DRAFT_PREFIX + String(seg.key || seg.no) + ":" + window.SerapiPersistenceCore.draftSourceLength(seg);
+  return window.SerapiPersistenceCore.draftStorageKey(seg, currentDocumentUrl);
 }
 
 function draftLinesFromDom() { return window.SerapiEditorDom.cleanLines(); }
@@ -2924,8 +2920,9 @@ async function loadHitsForSegment(seg, index, options) {
   }
 }
 
-function applyPreviewContext(rows) {
+function applyPreviewContext(rows, sourceMeta) {
   if (!Array.isArray(rows)) return;
+  if (sourceMeta && !String(sourceMeta.token || "").startsWith(String(engineSync ? engineSync.getDocumentGeneration() : 0) + ":")) return false;
   let segmentByNo = null;
   for (const row of rows) {
     const rowNo = Number(row && row.rowNo);
@@ -2970,7 +2967,8 @@ async function loadContextForSegment(seg, index) {
         if (item && !item._virtual) item.previewTextLines = [];
       }
     }
-    const started = await host.invokeEngineApi("previewContextReq", [force]);
+    const requestToken = String(engineSync.getDocumentGeneration()) + ":" + String(generation);
+    const started = await host.invokeEngineApi("previewContextReq", [force, requestToken]);
     if (!contextGate.isCurrent("context", generation) || segments[index] !== seg) return;
     if (started && started.ok && started.value && Array.isArray(started.value.rows)) {
       applyPreviewContext(started.value.rows);
@@ -3353,6 +3351,7 @@ const confirmCoordinator = window.SerapiConfirmCoordinator.create({
   getSegments: () => segments,
   getState: () => state,
   getWorkspaceSource: () => workspaceSource,
+  getDocumentGeneration: () => engineSync.getDocumentGeneration(),
   statusAuthority,
   statusRank,
   readLines: draftLinesFromDom,
@@ -3955,6 +3954,7 @@ const engineSync = window.SerapiEngineSync.create({
   targetStateText,
   refreshHitsAfterAction,
   refreshNativeProgress,
+  resetNativeProgressForDocumentChange,
   refreshPageMeta,
   statusLabel,
   getSegments: () => segments,
@@ -4183,6 +4183,7 @@ const writeBack = window.SerapiWriteBack.create({
   getSegmentDetailCache: () => segmentDetailCache,
   getStatusDowngradeAllowed: () => statusDowngradeAllowed,
   getSegments: () => segments,
+  getDocumentGeneration: () => engineSync.getDocumentGeneration(),
 });
 const filterGlue = window.SerapiFilterGlue.create({
   document: window.document,

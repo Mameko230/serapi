@@ -128,7 +128,9 @@ async function failedConfirmDoesNotClaimConfirmed() {
   await h.api.saveCurrentSegment(true);
   assert.strictEqual(h.writes.length, 1);
   assert.strictEqual(h.confirms.length, 1);
-  assert.deepStrictEqual(Array.from(h.confirms[0]), [7, '6'], 'confirmation must use the same rowId');
+  assert.deepStrictEqual(Array.from(h.confirms[0]).slice(0, 2), [7, '6'], 'confirmation must use the same rowId');
+  assert.ok(/^confirm:0:6:\d+$/.test(String(h.confirms[0][2] || '')),
+    'confirmation carries a unique request token for late-ack identity');
   assert.strictEqual(h.seg._dirty, true, 'confirm failure keeps the local edit pending');
   assert.strictEqual(h.seg._userEdited, true, 'confirm failure keeps user-edit status');
   assert.deepStrictEqual(h.clearedDrafts, [], 'confirm failure keeps the local draft');
@@ -174,6 +176,43 @@ async function confirmedAutoAdvanceDoesNotRebuildTheOldEditor() {
     'the confirmed old row must not be rebuilt before leaving; the next selection owns its editor render');
 }
 
+async function staleWriteDoesNotOverwriteNewerLocalEdit() {
+  let release;
+  const deferred = new Promise((resolve) => { release = resolve; });
+  const h = makeHarness({ writeReply: deferred });
+  const pending = h.api.saveCurrentSegment(false);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.strictEqual(h.writes.length, 1);
+  h.seg.tgt = 'newer';
+  h.seg.tgtLines = ['newer'];
+  h.seg._localEditSeq = 1;
+  release({ ok: true, value: { ok: true, targetSymbols: [] } });
+  const result = await pending;
+  assert.strictEqual(result.ok, false);
+  assert.strictEqual(result.stale, true);
+  assert.strictEqual(result.wrote, true);
+  assert.strictEqual(h.seg.tgt, 'newer', 'a late reply must not overwrite newer local text');
+  assert.strictEqual(h.seg._dirty, true, 'newer edits stay dirty after the older snapshot was written');
+  assert.strictEqual(h.seg._userEdited, true);
+  assert.deepStrictEqual(h.clearedDrafts, [], 'newer draft is not deleted');
+  assert.strictEqual(h.renders.length, 0, 'old snapshot is not re-rendered');
+  assert.strictEqual(h.seg._serverTgt, 'new', 'server baseline records the snapshot actually written');
+}
+
+async function saveIsSingleFlightForSameDocumentRow() {
+  let release;
+  const deferred = new Promise((resolve) => { release = resolve; });
+  const h = makeHarness({ writeReply: deferred });
+  const first = h.api.saveCurrentSegment(false);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const second = await h.api.saveCurrentSegment(false);
+  assert.strictEqual(second.ok, false);
+  assert.strictEqual(second.stage, 'busy');
+  assert.strictEqual(h.writes.length, 1, 'duplicate Ctrl+S/Confirm cannot start a second PUT');
+  release({ ok: true, value: { ok: true, targetSymbols: [] } });
+  assert.strictEqual((await first).ok, true);
+}
+
 (async () => {
   await serverWriteFailureKeepsLocalEdit();
   await writePolicyBlockDoesNotCallWrite();
@@ -181,6 +220,8 @@ async function confirmedAutoAdvanceDoesNotRebuildTheOldEditor() {
   await successfulSaveClearsDirtyOnlyAfterServerOk();
   await savingConfirmedRowProjectsServerStatusAndForcesRefresh();
   await confirmedAutoAdvanceDoesNotRebuildTheOldEditor();
+  await staleWriteDoesNotOverwriteNewerLocalEdit();
+  await saveIsSingleFlightForSameDocumentRow();
   console.log('WRITE_FLOW_GUARDS_TEST: PASS');
 })().catch((error) => {
   console.error(error.stack || error);

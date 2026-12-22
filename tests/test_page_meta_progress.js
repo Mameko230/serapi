@@ -30,6 +30,7 @@ const document = {
 };
 const ctx = {
   currentDocumentUrl: current,
+  documentGeneration: 0,
   projectInfo: { file: '', sourceLang: '', targetLang: '' },
   nativeProgress: null, nativeCounts: null,
   nativeProgressAt: 0, nativeProgressAttemptAt: 0,
@@ -60,7 +61,7 @@ ctx.ctx = undefined;
 
   // A→B switch: old doc was deep, new file differs. Show no old progress and
   // force a fresh request even if the previous rowMeta throttle is still hot.
-  current = 'doc-B'; file = 'fixture-b'; chars = 222; ctx.currentDocumentUrl = current;
+  current = 'doc-B'; file = 'fixture-b'; chars = 222; ctx.currentDocumentUrl = current; ctx.documentGeneration = 1;
   ctx.nativeProgress = { progress: { completed: 126253, all: 199076, unit: 'characters', percentage: 63 } };
   ctx.nativeCounts = { characters: 199076 };
   ctx.nativeProgressAt = 123456; ctx.nativeProgressAttemptAt = 123000;
@@ -77,7 +78,7 @@ ctx.ctx = undefined;
   assert.strictEqual(renderCalls[renderCalls.length - 1].at, 0);
 
   // Same file name, different document URL must still reset progress.
-  current = 'doc-C'; ctx.currentDocumentUrl = current; chars = 333;
+  current = 'doc-C'; ctx.currentDocumentUrl = current; ctx.documentGeneration = 2; chars = 333;
   ctx.nativeProgress = { progress: { completed: 9, all: 10, unit: 'characters', percentage: 90 } };
   ctx.nativeProgressAt = 55; ctx.nativeProgressAttemptAt = 44;
   await api.refreshPageMeta();
@@ -90,9 +91,9 @@ ctx.ctx = undefined;
   let release;
   const oldMeta = host.invokeEngineApi;
   host.invokeEngineApi = () => new Promise((resolve) => { release = resolve; });
-  ctx.currentDocumentUrl = 'doc-D'; current = 'doc-D';
+  ctx.currentDocumentUrl = 'doc-D'; ctx.documentGeneration = 3; current = 'doc-D';
   const pending = api.refreshPageMeta();
-  ctx.currentDocumentUrl = 'doc-E';
+  ctx.currentDocumentUrl = 'doc-E'; ctx.documentGeneration = 4;
   release({ ok: true, value: { ok: true, project: 'old', file: 'old-file', languages: [] } });
   await pending;
   assert.strictEqual(ctx.projectInfo.file, 'fixture-b', 'stale response must not change the new document metadata');
