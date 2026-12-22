@@ -10,7 +10,7 @@ import pathlib
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-PATTERN = re.compile(r"__reactFiber\$|__reactProps\$|pmViewDesc|div\.ProseMirror|querySelectorAll?\(")
+PATTERN = re.compile(r"__reactFiber\$|__reactProps\$|pmViewDesc|div\.ProseMirror|querySelector(?:All)?\(")
 baseline = json.loads((ROOT / "tests" / "adapter-access-baseline.json").read_text(encoding="utf-8"))
 actual = {}
 for path in sorted((ROOT / "bridge").glob("*.js")):

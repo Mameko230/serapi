@@ -1,12 +1,14 @@
 {
-  "description": "ADR-0025 migration baseline: total counts only decrease; React/ProseMirror private tokens are allowed only in adapter_dom.js.",
-  "total": 17,
+  "description": "ADR-0025 migration baseline: regex counts querySelector and querySelectorAll; total counts only decrease; React/ProseMirror private tokens allowed only in adapter_dom.js.",
+  "total": 30,
   "files": {
-    "adapter_dom.js": 5,
+    "adapter_dom.js": 6,
+    "bridge.js": 2,
     "editor_detect.js": 1,
-    "new_rows_dom.js": 2,
-    "page_helpers.js": 1,
+    "new_rows_dom.js": 5,
+    "page_helpers.js": 2,
     "page_info.js": 3,
-    "preview_context.js": 5
+    "preview_context.js": 9,
+    "row_status.js": 2
   }
 }
