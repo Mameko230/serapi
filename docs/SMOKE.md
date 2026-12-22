@@ -1211,3 +1211,15 @@ dev 真机记录（真实 MTPE 文档，无空译段，使用已有局部前缀�
 dev 单实例前后对比（同机、同口径；先清掉之前残留的另一个 Electron 实例。仅元数据，不记录正文/名称/GUID）：修复前 GC 后约 WS951MB/private446MB；3618→2500 切换未GC峰值 WS1529/private997，8秒后1439/962；采样曾 virtualRowsEnabled=false、最多挂载 `.seg` 3618、DOM峰值34898。CPU profile 首次切换 READY约6.0s、50ms timer最大间隔约1037ms，`renderSegmentList` self约606ms、`applyPreviewContext`+find约250–300ms、getBoundingClientRect多次合计>700ms。修复后主方向：READY约0.39s、timer最大间隔159ms（无profiler run 115ms）；全程 virtual=true，最多 `.seg` 14、DOM峰值2811；renderSegmentList约6ms、applyPreviewContext约3ms；无probe内存运行 GC前950/436 → 峰值1212/650（加布局批处理后的clean run：961/465→1145/598→final GC1043/552，final GC含新文档缓存/V3索引，绝对值未明显低于初始）。反向切回3618段：READY约0.44s，timer最大间隔约322–340ms（修复前约488ms），尚未稳定≤250ms目标，列为残余优化项；核心整表重建与DOM/private峰值已消除。
 
 安装版复测清单：真实长文档（≥3000段，含多行/Tag、深段记得位置）与另一文档来回切3次，观察任务管理器总内存峰值、鼠标/滚动/键盘是否持续响应、无白屏闪烁/选中段错位/跳回旧位置；切回后当前段、译文、dirty/草稿、状态、过滤、QA、TM/TB、预览信息、行高与“回到当前段”保持；编辑后未保存/已保存两态验证。未安装版前只写 dev 结果。
+
+## E333 无选中记忆文档切换仍停在旧深处 / 已翻译字数不更新（2026-12-21，用户截图报告，dev 通过，待测试与安装版）
+
+现象：从 A 文档1000多段位置跳到**没有选中段记忆**的新文档；选中段已是第1段，但虚拟列表仍显示1000多段附近的“加载中”，底部已翻译字数仍是旧文档数据。
+
+根因：无记忆时 `restoreRememberedRow` 直接返回 false；`applySnapshot` 换新文档后没有清 `#segList.scrollTop` 与 `segWindowState`，当前行已等于第1段也不经过 `selectSegment` 的滚动，于是虚拟窗口按旧偏移继续挂载。进度侧 `page-meta.refreshPageMeta` 在文件变化时把重置写到不存在的 `ctx.ctx.*` 抛错，后面的新 projectInfo/清进度/渲染/刷新均未执行；旧 rowMeta 在途响应也缺少文档身份校验。
+
+修复：① `segment-list.resetSegmentListForDocumentChange` 清 scrollTop=0、虚拟窗口锚点、用户滚动时间和程序化滚动时间；`engine-sync` 在 docChanged 的 replacement snapshot 安装后、`ensureVirtualScaffold` 前调用，因此无记忆 fallback 从第1段顶部开始，有记忆的 restore 再按要求滚到深段。② `page-meta` 修正为 `ctx.nativeProgressAt/AttemptAt`，按 `currentDocumentUrl`（并兼容文件变化）判定切文档，清旧 nativeProgress/nativeCounts、强制 refreshNativeProgress，并丢弃切换期间迟到的 pageMeta 响应。③ `app.refreshNativeProgress` 记录请求所属文档，旧文档响应不写新文档；若切文档时旧 rowMeta 仍在途，强制刷新排队，结束后立即发新请求。`engine-sync` 在新文档装入时主动 `refreshPageMeta`，不等5s轮询。
+
+dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正文、URL、GUID）：先备份并临时删除目标2500段合成文档的 `serapi:lastSegmentByDocument` 条目，保留其他条目；从业务文档996（切换前底部为旧文档126,363 / 199,076字）切换后1秒与4秒均为 `current=1, scrollTop=0, firstRow=1, lastRow=14, rows=14`，底部`2,999 / 56,855 字`，与旧文档明显不同，不再显示1000+加载行。随后原样恢复备份（4条记忆都在），切回业务文档 `current=996, scrollTop=63358, firstRow=988, lastRow=1001, rows=14, dirty=0`，底部为业务文档当前统计126,479 / 199,076字。说明无记忆回退与有记忆恢复两条路径都正确。未编辑任何业务正文/草稿。
+
+守卫：`tests/test_page_meta_progress.js`（A→B清理、同文件名不同URL也清、强制刷新、迟到 pageMeta丢弃）；`tests/test_segment_list_perf.js`（reset清scrollTop/windowState/scroll stamps）；`tests/test_workspace_perf_guards.js`（docChanged reset 在 scaffold 渲染前且刷新pageMeta）。安装版待复测：真实有/无记忆两篇文档双向切换，核对第1段或原深段定位、列表可见行、底部字数、翻页后虚拟窗口与「回到当前段」按钮。

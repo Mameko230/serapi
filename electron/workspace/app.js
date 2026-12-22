@@ -58,6 +58,7 @@ let nativeCounts = null;
 let nativeProgressAt = 0;
 let nativeProgressAttemptAt = 0;
 let nativeProgressInFlight = false;
+let nativeProgressQueuedForce = false;
 let workspaceSource = "empty";
 let dataSourceAnnounced = false;
 let ambientWorkSeq = 0;
@@ -309,13 +310,15 @@ function renderNativeProgress() {
 async function refreshNativeProgress(force = false) {
   const host = window.serapiHost;
   if (!host || !host.invokeEngineApi) return false;
-  if (nativeProgressInFlight) return false;
+  if (nativeProgressInFlight) { if (force) nativeProgressQueuedForce = true; return false; }
   const now = Date.now();
   if (!force && now - nativeProgressAttemptAt < 8000) return false;
   nativeProgressAttemptAt = now;
   nativeProgressInFlight = true;
+  const requestDocument = String(currentDocumentUrl || "");
   try {
     const reply = await host.invokeEngineApi("rowMeta", []);
+    if (requestDocument !== String(currentDocumentUrl || "")) return false;
     const value = reply && reply.ok ? reply.value : null;
     if (!value || !value.ok || !value.progress) return false;
     nativeProgress = { progress: value.progress, counts: value.counts || {} };
@@ -326,6 +329,11 @@ async function refreshNativeProgress(force = false) {
     return false;
   } finally {
     nativeProgressInFlight = false;
+    if (nativeProgressQueuedForce) {
+      nativeProgressQueuedForce = false;
+      nativeProgressAttemptAt = 0;
+      refreshNativeProgress(true).catch(() => {});
+    }
   }
 }
 
@@ -338,6 +346,7 @@ const pageMetaContext = {
   get termBaseLookupDone() { return termBaseLookupDone; }, set termBaseLookupDone(v) { termBaseLookupDone = v; },
   get nativeProgressAt() { return nativeProgressAt; }, set nativeProgressAt(v) { nativeProgressAt = v; },
   get nativeProgressAttemptAt() { return nativeProgressAttemptAt; }, set nativeProgressAttemptAt(v) { nativeProgressAttemptAt = v; },
+  get currentDocumentUrl() { return currentDocumentUrl; },
   get workspaceSource() { return workspaceSource; },
 };
 
@@ -3915,6 +3924,7 @@ const engineSync = window.SerapiEngineSync.create({
   markVirtualBlockStaleForRowNo,
   segRowHeight,
   renderSegmentList,
+  resetSegmentListForDocumentChange: segList.resetSegmentListForDocumentChange,
   mergeVirtualRows,
   makeVirtualPlaceholder,
   patchSegmentListRow,
@@ -3945,6 +3955,7 @@ const engineSync = window.SerapiEngineSync.create({
   targetStateText,
   refreshHitsAfterAction,
   refreshNativeProgress,
+  refreshPageMeta,
   statusLabel,
   getSegments: () => segments,
   getCurrentDocumentUrl: () => currentDocumentUrl,

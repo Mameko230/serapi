@@ -21,6 +21,14 @@ const EDITOR = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace
     'document identity is still invalidated while the swap is in flight');
   const after = SYNC.slice(disableAt);
   assert.ok(after.includes('setVirtualTotal(0)'), 'new-document virtual total is reset only after swap');
+  // E333: a no-memory fallback selects row 1 without selectSegment, so the
+  // document swap itself must clear the old deep viewport before any scaffold
+  // render and refresh progress metadata for the new file.
+  const resetAt = SYNC.indexOf('resetSegmentListForDocumentChange();', applyAt);
+  const scaffoldAt = SYNC.indexOf('ensureVirtualScaffold();', applyAt);
+  assert.ok(resetAt > applyAt && resetAt < scaffoldAt,
+    'document swap resets list scroll/anchor before building/rendering the new scaffold');
+  assert.ok(SYNC.includes('refreshPageMeta()'), 'document swap refreshes progress metadata for the new document');
 })();
 
 // applyPreviewContext must be O(rows + segments), not rows × segments, and must
