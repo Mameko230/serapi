@@ -1329,3 +1329,8 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 - 依据真机 duplicate module 结果将自动整包重试收紧为仅“__md 尚未建立”的纯注入失败。
 - 再次注入半就绪 bundle 8秒后：boot.injectId仍inj-1、ready.ok=false/module-init-failed、md.ready=false；没有 inj-2 重复注入，也没有报 ready。符合新策略：post-bootstrap 失败持久 failed，等待用户手动刷新/重载。
 - 已恢复 good bundle 并重启正常 dev；still pending: workspace bridge-status consumer/manual reload UI 与纯注入失败 inj2 retry真机单独验证。
+
+### E351 预启动异常重试（2026-12-22）
+
+- 将生成 bundle 开头加顶层 throw（在 __md/registry 建立前失败），重启 dev；约10秒后 engine 仍 `__SERAPI_BOOTSTRAP.injectId=inj-1`、`window.__md=false`、`registry=false`、ready=null。预期应有 inj2/inj3/inj4 有界重试，但未观察到；说明新策略的“__md 未建立可重试”分支也未实际触发/被执行卡住，待查（重点 fail() 内 executeJavaScript probe/timer/navEpoch），不能写通过。
+- 已恢复 good bundle 重启 normal dev。

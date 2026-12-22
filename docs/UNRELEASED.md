@@ -225,4 +225,5 @@
 - 真机正常启动：__serapiBridgeReady.ok=true, injectId=inj-1, modules loaded37 failed[], buildId匹配当前bundle；md.ready=true；启动稳定后2500行/preview2500/状态canonical。新增 test_bridge_ready_handshake 离线守卫；全量169/169。
 - 负向半就绪 bundle 真机：handshake ok=false failed bridge.js md.ready=false；但观察9秒仍inj-1；代码审查发现 did-start-navigation 对子 frame 也清空 attempts/increment epoch，导致重试被取消；已改为仅主 frame 重置；重新故障注入确认 boot.injectId 从 inj-1→inj-2，重试触发有效；但 inj-2 重执行已定义模块 duplicate module 顶层抛错，ready=null/md.ready=false，未达 inj3/4，仍待实现幂等重置/清理或降级策略。
 - 策略修订：fail 分支查询 window.__md，仅未建立时允许自动整包重试；已建立后 handshake/模块失败不再注入，保持 ready=false/failed。坏 bundle 真机8秒后仍inj-1 failed 未重注入、未误报 ready。ADR-0023 增补修订说明。
+- 预启动顶层 throw 真机：约10秒后仍inj-1、无__md/registry，预期 inj2..4 未出现，说明纯注入失败自动重试分支也未确认，待查。
 - 待做：workspace bridge-status consumer + write fail-closed UI/入口、故障注入测试（坏bundle/缺模块/超时/导航竞态）、ready 后的 A-01 schema。
