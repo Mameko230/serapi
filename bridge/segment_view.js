@@ -2,30 +2,7 @@
 export function create(deps) {
     /* ================= 新版编辑器（React + ProseMirror） ================= */
     function newFindView(pmEl) {
-      var host = pmEl.parentElement;
-      if (!host) return null;
-      var fk = window.__serapiBridge.require('adapter_dom.js').reactFiberKey(host);
-      if (!fk) return null;
-      function looks(v) {
-        return v && typeof v === 'object' && typeof v.dispatch === 'function'
-          && v.state && v.state.doc && typeof v.state.doc.textBetween === 'function';
-      }
-      var f = host[fk], depth = 0;
-      while (f && depth < 50) {
-        var h = f.memoizedState, hi = 0;
-        while (h && hi < 40) {
-          try { if (looks(h.memoizedState) && h.memoizedState.dom === pmEl) return h.memoizedState; } catch (e) {}
-          h = h.next; hi++;
-        }
-        var sn = f.stateNode;
-        if (sn && typeof sn === 'object') {
-          for (var k in sn) { try { if (looks(sn[k]) && sn[k].dom === pmEl) return sn[k]; } catch (e) {} }
-        }
-        var props = f.memoizedProps || {};
-        for (var k2 in props) { try { if (looks(props[k2]) && props[k2].dom === pmEl) return props[k2]; } catch (e) {} }
-        f = f.return; depth++;
-      }
-      return null;
+      return window.__serapiBridge.require('adapter_dom.js').findView(pmEl);
     }
     // 无焦点兜底：按 DOM 扫描所有段，优先取未锁定的译文段（自动化测试用）
     function newAnyView() {
@@ -44,13 +21,7 @@ export function create(deps) {
       var sel = window.getSelection();
       var p = deps.page();
       var pmSel = window.__serapiBridge.require('adapter_dom.js').proseMirrorSelector(p);
-      var pm = null;
-      if (sel && sel.anchorNode && sel.anchorNode.parentElement) {
-        pm = sel.anchorNode.parentElement.closest ? sel.anchorNode.parentElement.closest(pmSel) : null;
-      }
-      if (!pm && document.activeElement && document.activeElement.closest) {
-        pm = document.activeElement.closest(pmSel);
-      }
+      var pm = window.__serapiBridge.require('adapter_dom.js').activeProseMirror(pmSel, sel, document.activeElement);
       return pm ? newFindView(pm) : null;
     }
     function newSegmentTokens(view) {
@@ -74,8 +45,7 @@ export function create(deps) {
     }
     function newViewRow(view) {
       var dom = view && view.dom;
-      if (!dom || !dom.closest) return null;
-      try { return dom.closest('.translation-row'); } catch (e) { return null; }
+      return window.__serapiBridge.require('adapter_dom.js').viewRow(dom);
     }
     function newReadSegment(view) {
       var doc = view.state.doc;
