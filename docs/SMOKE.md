@@ -1283,7 +1283,3 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 ## E345 preview 超时重试（2026-12-22）
 
 - 2.5k 文档切换后 preview 卡 pending 场景：12s 后应转 error 并自动重试，最终 previewRows=2500、段信息显示。
-
-## E346 大文档状态全量收敛（2026-12-22，真机验证）
-
-- 切回2500行文档，force refresh 后 workspace 状态应等于 canonical：edited2274/rejected1/reviewer2 132/confirmed77/reviewer1 16。

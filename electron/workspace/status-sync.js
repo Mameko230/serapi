@@ -6,16 +6,7 @@
     const window = deps.window;
     const ctx = deps.ctx;
     const statusAuthority = deps.statusAuthority;
-    function statusRowId(seg) {
-  var id = deps.segmentRowId(seg);
-  if (id !== null && id !== undefined) return String(id);
-  var no = Number(seg && seg.no);
-  // Engine listRows -> workspace virtual scaffold keeps rowNo; modern memoQ
-  // currently exposes dense zero-based rowId = rowNo - 1 even for unloaded rows.
-  return Number.isFinite(no) && no > 0 ? String(no - 1) : null;
-}
-
-function currentGeneration() { return Number(ctx.documentGeneration) || 0; }
+    function currentGeneration() { return Number(ctx.documentGeneration) || 0; }
     let statusRefreshTicket = null;
 const STATUS_CLASS = { confirmed: "confirmed", edited: "edited", reviewer1: "r1", reviewer2: "r2", rejected: "rejected", untranslated: "untranslated", draft: "edited" };
 function patchStatusRow(seg) {
@@ -53,7 +44,7 @@ async function verifyStatusWithTwoSources(key, expectedStatus) {
     const seg = ctx.segments.find((item) => String(item.key) === String(key));
     if (!seg || seg.status !== expectedStatus) return;
     if (statusAuthority.get(key)) return;
-    const id = statusRowId(seg);
+    const id = deps.segmentRowId(seg);
     if (id === null) return;
     const host = window.serapiHost;
     if (!host || !host.invokeEngineApi) return;
@@ -192,7 +183,7 @@ async function refreshStatusesForRowIds(rowIds, expectedGeneration) {
   if (!host || !host.invokeEngineApi || !ctx.segments.length) return false;
   if (statusEventInFlight && statusEventFlightGeneration === generation) return false;
   const wanted = new Set((rowIds || []).map((id) => String(id)));
-  const targets = ctx.segments.filter((seg) => wanted.has(String(statusRowId(seg))));
+  const targets = ctx.segments.filter((seg) => wanted.has(String(deps.segmentRowId(seg))));
   if (!targets.length) return false;
   statusEventInFlight = true;
   statusEventFlightGeneration = generation;
@@ -213,7 +204,7 @@ async function refreshStatusesForRowIds(rowIds, expectedGeneration) {
     let changed = false;
     const unresolved = [];
     for (const seg of targets) {
-      const metaStatus = fresh.get(String(statusRowId(seg))) || "";
+      const metaStatus = fresh.get(String(deps.segmentRowId(seg))) || "";
       const listStatus = byNo.get(Number(seg.no)) || "";
       if (metaStatus && listStatus && metaStatus !== listStatus) {
         // An Engine status-cell event is the strongest signal; when the two
@@ -285,7 +276,7 @@ async function refreshVisibleStatuses(force) {
       return deps.legacySyncRowStatuses(host);
     }
     if (!ticketIsCurrent()) return false;
-    ids = ctx.segments.map(statusRowId).filter((id) => id !== null);
+    ids = ctx.segments.map(deps.segmentRowId).filter((id) => id !== null);
     if (!ids.length) return false;
     const reply = await host.invokeEngineApi("rowStatuses", [ids]);
     if (!ticketIsCurrent()) return false;
@@ -296,7 +287,7 @@ async function refreshVisibleStatuses(force) {
     let changed = false;
     let missingSettled = 0;
     for (const seg of ctx.segments) {
-      const status = fresh.get(String(statusRowId(seg)));
+      const status = fresh.get(String(deps.segmentRowId(seg)));
       if (!status) {
         // metaOnly can omit a row entirely. For settled rows, verify through
         // the row cache instead of silently keeping a stale local status.
