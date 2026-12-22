@@ -187,6 +187,9 @@
     return (tokens || []).some((token) => token && (type === "tag" ? (token.t === "tag" || token.t === "newline") : token.t === type));
   }
   function sourceKeyOf(units) { return units.map((unit) => normalize(unit.text)).join("\u0001"); }
+  function tokenSignatureOf(units) {
+    return JSON.stringify((Array.isArray(units) ? units : []).map((unit) => (unit && unit.tokens) || []));
+  }
   function targetTextOf(units) { return units.map((unit) => unit.text).join(""); }
 
   function buildIndex(rows) {
@@ -206,16 +209,19 @@
         const targetText = targetTextOf(tu);
         if (!targetText.trim()) continue;
         const tokens = targetTokensOf(tu);
+        const targetSignature = tokenSignatureOf(tu);
         entries.push({
           entryKey: rowKey + ":" + group.sourceStart + ":" + group.targetStart,
           rowNo, rowKey, rowStatus: String(row.status || ""),
           sourceStart: group.sourceStart,
           targetStart: group.targetStart,
           sourceKey: sourceKeyOf(su),
+          sourceSignature: tokenSignatureOf(su),
           sourceCount: su.length,
           targetText,
           targetCount: tu.length,
           targetTokens: tokens,
+          targetSignature,
           hasTags: hasToken(tokens, "tag"),
           hasNewlines: hasToken(tokens, "newline"),
           inferred: !!group.inferred,
@@ -466,6 +472,6 @@
   window.SerapiInlineAssistV3Core = {
     sentenceUnitsSoft, unitsFromRuns, rowUnits, prefixState, alignRow,
     buildIndex, pickCandidate, fuzzyScore, similarities, literalsEqual, protectedLiterals,
-    sourceKeyOf, targetTokensOf, sentenceTail, placeGhost, overlapsEditorText,
+    sourceKeyOf, tokenSignatureOf, targetTokensOf, sentenceTail, placeGhost, overlapsEditorText,
   };
 })();

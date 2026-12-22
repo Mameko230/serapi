@@ -1239,3 +1239,10 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 实现要点：local-edit-state 仅在 `!docChanged` restore（切换前仍 capture，旧草稿按旧文档 key 落盘）；草稿 key 为 `serapi:draft:v2:<encodedDocument>:<rowKey>:<srcLen>`，旧无文档 key 不自动认领；write-back 同 generation+key single-flight、await 后复核 generation/localSeq/当前 segment，迟到结果不覆盖新 tgt/dirty/draft，只更新实际写入基线；confirm 请求带唯一 token、row_ops 透传 requestId，engine-events 验证 rowId/requestId 且 dirty 时不清草稿；reject pending set 跨对象替换仍忙、waiters 只允许当前 attempt 删除、reject/watchdog generation+localSeq 失效；filter preflight 先占 seq，await 后旧 run 不调用 mod.run；虚拟 load 及滚动 timer 要求 virtualDocumentUrl 与 currentDocumentUrl 相符，transition清理后不再将新文档 block 混进旧列表；preview bridge 用请求 token、workspace 只接收当前 generation 前缀 push；E333 reset 先开 programmatic 窗口再 scrollTop=0，并清 segRowHeights；nativeProgress/page-meta 用 documentGeneration 识别 A→B→A stale，切换同步清旧 footer 并强制刷新。capabilities 加法返回 adapter schema v1，bridge writeSegment/行操作在 capabilities 可用时要求 schemaVersion=1+writePolicy，否则 fail-closed unsupported。
 
 离线验证：E334 新增/扩充的 `test_persistence_core.js`、`test_write_flow_guards.js`（single-flight/stale response）、`test_engine_events.js`（rowId/requestId/dirty ack）、`test_confirm_coordinator.js`（generation/localSeq）、`test_workspace_perf_guards.js`、`test_capabilities.js`（adapter metadata）及既有 filter/virtual/page-meta 测试均通过；本轮未做安装版真机复测。保留旧未修高风险项在 `docs/BACKLOG.md`，不在本 E334 中冒进改变乐观确认业务策略或 inline-assist 匹配语义。
+
+## E336 inline-assist 失败即关闭（2026-12-22，离线通过，待真实 Electron）
+
+- 窄屏/长段/行首使 compact ghost 仍与 `.b-target-editor` 重叠：不得显示 active 候选，Tab 不得被 preventDefault、不得插入 suffix/token；statusbar preview 也不得残留。
+- V3 同文段候选：Tab 触发验证后暂停 verifyRow（慢网络/延迟），期间移动 caret 或改 prefix；恢复后不得插入，ghost 应保持/关闭而不是用旧上下文接受。
+- V3 同可见文本只改 Tag 名称/结构/位置：Tab 验证应失败并取消，不得插入旧 cached nativeRef tokens。
+- 离线：hidden-overlap ghost case、deferred verify + prefix change、same-text changed-tag identity 均有回归；真实几何命中频率与真实 verifyRow 延迟待安装版冒烟。

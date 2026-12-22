@@ -110,6 +110,7 @@ let fullRows = [];
 let loadCalls = 0;
 let verifyCalls = [];
 let verifyMutator = null;
+let verifyGate = null;
 let docGeneration = 1;
 let inserted = [];
 let insertedTokens = [];
@@ -145,6 +146,7 @@ const api = win.SerapiInlineAssist.create({
     verifyCalls.push([rowNo, rowKey]);
     const row = fullRows.find((item) => Number(item.no) === Number(rowNo));
     if (!row) return null;
+    if (verifyGate) await verifyGate;
     if (verifyMutator) verifyMutator(row);
     return { ok: true, row: { rowNo: row.no, rowId: row.key, status: row.status, srcRuns: row.srcRuns, tgtRuns: row.tgtRuns } };
   },
@@ -195,6 +197,52 @@ function resetState() {
   assert.deepStrictEqual(verifyCalls[0], [3, '2']);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(insertedTokens)), [[{ t: 'text', v: '打开设置界面。' }]]);
   assert.strictEqual(api.isVisible(), false);
+
+  // E336: after a slow verify, a changed caret/prefix invalidates the consumed Tab.
+  resetState();
+  resetDom('', 0);
+  candidate = api.evaluateSentence();
+  assert.ok(candidate && candidate.requiresVerify);
+  let releaseVerify;
+  verifyGate = new Promise((resolve) => { releaseVerify = resolve; });
+  e = key('Tab');
+  fire('keydown', e);
+  await tick();
+  assert.strictEqual(verifyCalls.length, 1);
+  resetDom('newer text', 1);
+  releaseVerify();
+  verifyGate = null;
+  await tick();
+  assert.deepStrictEqual(insertedTokens, [], 'stale prefix/offset after verify must not insert');
+  assert.strictEqual(api.isVisible(), false);
+
+  // E336: same visible text but a changed Tag identity must fail verification.
+  api.invalidate();
+  fullRows = [{
+    no: 3, key: '2', status: 'confirmed',
+    srcRuns: runs('Keep tagged sentence.'),
+    tgtRuns: [[{ t: 'text', v: '保留 Tag 的译文。' }, { t: 'tag', name: 'keep', display: 'X' }]],
+  }];
+  resetState();
+  resetDom('', 0);
+  await api.evaluateSentence();
+  await tick();
+  candidate = api.evaluateSentence();
+  assert.ok(candidate && candidate.kind === 'sentence-v3-reuse');
+  verifyMutator = (row) => {
+    row.tgtRuns = [[{ t: 'text', v: '保留 Tag 的译文。' }, { t: 'tag', name: 'other', display: 'X' }]];
+  };
+  e = key('Tab');
+  fire('keydown', e);
+  await tick();
+  assert.deepStrictEqual(insertedTokens, [], 'tag-only change with identical text must cancel insertion');
+  verifyMutator = null;
+  fullRows = [snapshotRow(3, 'Open the settings window.', '打开设置界面。')];
+  api.invalidate();
+  resetState();
+  resetDom('', 0);
+  api.evaluateSentence();
+  await tick();
 
   // Prefix continuation and pure-text replace-tail. The trailing old sentence
   // is selected for replacement only on Tab; display never edits the DOM.
