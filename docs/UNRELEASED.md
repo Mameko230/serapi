@@ -214,4 +214,4 @@
 
 - rows_store：normalizeRowId 保留 string/有限数字字符串，不接受空/NaN；denseRowNo 优先 adapter supplied rowNo，仅 legacy dense canonical decimal 才 id+1；entry 用 string id，opaque/前导零不再 Number 丢行，rowNo 可用 adapter 提供；rowId 原样保留。
 - 新增 rows_store 测试：opaque `row-a:β`、`007` 前导零、adapter rowNo=7、空 id 拒绝；numeric 既有测试通过。
-- 阶段2：rows_api statuses 接受 opaque string row id/rowId/请求 ids，按 string rowId 查缓存而非 id+1；refresh 不再 parseInt，按 string rowId 找 previous，body 发送 string rowIds；legacy dense response 仍仅以规范十进制判断显示 rowNo。更新 new_editor_rows_api 请求体断言为 string。仍未迁移 rows_api 位置分页/jump、filter/preview/row_ops 与虚拟 placeholder 的 dense fallback，本 PR 仍为 staged A02 Draft。
+- 阶段2：rows_api statuses 接受 opaque string row id/rowId/请求 ids，按 string rowId 查缓存而非 id+1；refresh 不再 parseInt，按 string rowId 找 previous，body 发送 string rowIds；legacy dense response 仍仅以规范十进制判断显示 rowNo。更新 new_editor_rows_api 请求体断言为 string。真机 dense 当前版 refreshRowCacheByRow("9") 接受并成功回读，preview2500/状态自动收敛保持。仍未迁移 rows_api 位置分页/jump、filter/preview/row_ops 与虚拟 placeholder 的 dense fallback，本 PR 仍为 staged A02 Draft。
