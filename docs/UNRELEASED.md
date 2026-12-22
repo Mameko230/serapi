@@ -32,7 +32,6 @@
 | 待发版 | Bug 修复（B 类） | E343 dev 回归：uiConfig 更新原地保持引用（TM 覆盖整段恢复）；远端旧行状态不再降级 canonical status（第4段去抖动） | 本分支 | agent | 真机复现根因 + 离线通过 |
 | 待发版 | Bug 修复（B 类） | E344 定向 row-status event 的 stale DOM 降级不再压过 canonical server status，先走验证 | 本分支 | agent | 真机复现并验证稳定 |
 | 待发版 | Bug 修复（B 类） | E345 preview fetch 12s 超时 + 一次自动重试，避免 bridge pending 永久卡住段信息 | 本分支 | agent | 离线通过 |
-| 待发版 | Bug 修复（B 类） | E346 大文档虚拟占位行缺 rowId 导致批量状态只刷新100行；按 rowNo-1 补 dense id 后全量收敛 | 本分支 | agent | 真机验证 |
 
 ## 详细记录
 
@@ -182,11 +181,3 @@
 
 - 实机：切到2500行文档后 `_previewCtx` pending>31s，meta/doc0等已返回但 Promise.all 被某个 preview html/fetch 挂住，段信息长期为空。
 - preview_context：meta/html 统一 `timedFetch` 12s 超时，超时进入 error；error 后同一 requestToken 自动重试一次（600ms），保留 token 代次校验，旧/新文档不串。workspace 的唯一 retry 仍存在，可在 bridge 自动重试后消费结果。
-
-
-### 本分支：E346 虚拟占位行状态收敛（2026-12-22）
-
-- 真机诊断：refreshVisibleStatuses 实际 ids.length=100（loaded blocks），虚拟占位 segmentRowId 为 null 被过滤，fresh lookup 也拿不到，因此只改100行，其余保留 stale untranslated。
-- status-sync 新增 statusRowId：已加载行用 rowId；虚拟占位行在当前 dense 约定下用 rowNo-1；ids 构造与 fresh 匹配统一使用。
-- 真机手动 force refresh 返回 true，workspace 从 edited5/.../untranslated2400 收敛为 canonical edited2274/rejected1/reviewer2 132/confirmed77/reviewer1 16。
-- E345 preview：12s timeout 已部署但实机仍见 pending>21s（per-html catch/重试仍需继续查）。
