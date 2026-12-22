@@ -311,3 +311,5 @@
 ### 本分支 E365 P0-06 extra newline nodeType null
 
 - 根因 memoQ tag toDOM 渲染 attrs.output=null。adapter writeView 缺失 output 归一为空串；真机 row19 额外 Enter 保存 wrote=true，服务端 4 个换行 Tag [mq:rxt br, mq:ch, mq:rxt newline, mq:rxt newline] 顺序符合 last-effective copy。
+
+- P0 dev 矩阵汇总已写入 docs/SMOKE_RESULTS.md（含部分通过/未覆盖边界，不等同安装版 N1-N24）。

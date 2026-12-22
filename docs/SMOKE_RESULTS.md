@@ -1,5 +1,24 @@
 # SMOKE 结果（当前窗口）
 
+## 2026-12-22 dev P0 矩阵（当前修复后版本，仅 dev 非安装版）
+
+> 范围为真实 memoQ 测试文档 + dev Electron；不是安装版 N1–N24。结果包含破坏性测试修改的测试文档行，不能作为清洁文档核验。
+
+| P0 | 本次 dev 结果 | 关键证据 |
+|---|---|---|
+| P0-01 | 部分通过 | row20 真实插 P0MARK 保存 wrote=true，服务端仅 row20 变化、邻 row21 未变；row20 残留 marker/edited。 |
+| P0-02 | 通过（成功/失败路径） | 真实 confirm pending 不报成功；离线 confirm 失败恢复原状态、dirty/userEdited/_confirmFailed、不抢焦点、自动前进；真实 reviewer2 成功回读并前进。 |
+| P0-03 | 通过（已保存内容） | row21 P0DRAFT 真实保存→dev 重启→服务端/重载仍含标记；无详情基线首屏未保存 draft 不写 localStorage，仅内存 dirty。 |
+| P0-04 | 部分通过 | 真实确认 reviewer2、真实拒绝 rejected，本地=服务端、同 rowId、自动前进；R1/其他终态未覆盖。 |
+| P0-05 | 通过 | clean confirmed row21 save(false)→ok true wrote false，状态 confirmed、无 dirty。 |
+| P0-06 | 通过（等量+额外 Enter） | row19 源 [mq:rxt<br>,mq:ch,mq:rxt \n]；等量真实写回服务端顺序一致；额外 Enter 计划 copyOfSource 最后有效模板\n；曾因 attrs.output null 致 renderSpec nodeType null，E365 修复后真实 wrote=true，服务端 4个换行Tag [rxt<br>,ch,rxt\n,rxt\n] 顺序正确。 |
+| P0-07 | 部分通过 | row1 locked 直接 bridge writeSegment 返回“该段已锁定”无 PUT；只读/跟踪修改未切换环境覆盖。 |
+| P0-08 | 通过（本次路径） | 真实离线保存错误 toast/reason 脱敏为 write ERR network-error，无 URL/GUID；tracked 文件真实 host/GUID 搜索无命中。注意 --enable-logging Chromium 自身控制台仍可能输出加载 URL，不属 app 错误脱敏。 |
+| P0-09 | 通过（写失败路径） | 真实离线保存 ok false/wrote false，dirty/userEdited/local draft 保留，服务端无 marker；联网后保存成功清草稿；confirm 失败见 P0-02。 |
+
+**结论**：dev 可执行路径大多通过且发现并修复 E361–E365；尚不能宣称 P0 全量/安装版通过。未覆盖：R1等其他审校终态、只读/跟踪修改环境、安装版 N1–N24。测试文档仍残留 row19 P0NLQ/额外换行、row20 P0MARK、row21 rejected。
+
+
 > 这个文件回答：**最近版本的真机/冒烟结果是什么？还有哪些待真机？**
 > 历史结果：[`archive/smoke/SMOKE_RESULTS_2026-12-08.md`](archive/smoke/SMOKE_RESULTS_2026-12-08.md)。归档只移动，不删除。
 > 当前待办窗口：`v2.5.0` latest + 当前待办。v2.5.0 发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.5.0.md](release/RELEASE_2.5.0.md)；v2.4.1 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件下方保留 dev/打包版初验证据，不代替逐项 Setup 回执。
