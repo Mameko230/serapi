@@ -42,3 +42,6 @@ const segApi = fs.readFileSync(path.join(__dirname, '..', 'bridge', 'segment_api
 assert.ok(segApi.includes('Failed to load') && segApi.includes('network-error'), 'network failure maps to stable error code');
 assert.ok(segApi.includes('[redacted-url]') && segApi.includes('[redacted-id]'), 'URL/GUID redaction exists before returning write error');
 console.log('WRITE_ERROR_REDACTION_STATIC: PASS');
+
+const wbFlags = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'write-back.js'), 'utf8');
+assert.ok(wbFlags.includes('value.flags') && wbFlags.includes('editorStateFlags'), 'nested page_api.editorState flags must be parsed for P0-07 policy');
