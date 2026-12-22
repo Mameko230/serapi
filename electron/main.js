@@ -854,7 +854,7 @@ function createViews() {
       setEngineVisible(false);
     }
   });
-  engine.webContents.on('did-start-navigation', () => { engineInjected = false; engineBridgeReady = false; engine.__serapiInjected = false; engine.__serapiBridgeReady = false; });
+  engine.webContents.on('did-start-navigation', () => { engineInjected = false; engineBridgeReady = false; engine.__serapiInjected = false; engine.__serapiBridgeReady = false; engine.__serapiNavigationEpoch = Number(engine.__serapiNavigationEpoch || 0) + 1; engine.__serapiInjectAttempts = 0; });
   engine.webContents.on('page-title-updated', (_event, title) => {
     const tab = activeEngineTab();
     if (tab && title) { tab.title = String(title).slice(0, 80); broadcastTabs(); }
@@ -1054,51 +1054,49 @@ function loadBridgeBundle() {
   return `window.__SERAPI_I18N = ${jsLiteral(payload)};\n${source}`;
 }
 
+let injectSequence = 0;
+const INJECT_RETRY_DELAYS = [300, 1000, 3000];
 async function injectBridge(targetView) {
   const target = targetView || engine;
-  if (!target || target.__serapiInjected) return;
+  if (!target || target.__serapiInjected || target.__serapiInjecting) return;
   const url = target.webContents.getURL();
   if (!shouldInject(url)) return;
-  target.__serapiInjected = true;
-  if (target === engine) engineInjected = true;
+  target.__serapiInjecting = true;
+  const navEpoch = Number(target.__serapiNavigationEpoch || 0);
+  const injectId = "inj-" + (++injectSequence);
+  const fail = async (errorCode) => {
+    target.__serapiInjected = false; target.__serapiBridgeReady = false;
+    if (target === engine) { engineInjected = false; engineBridgeReady = false; }
+    const attempts = Number(target.__serapiInjectAttempts || 0);
+    const retryInMs = attempts < INJECT_RETRY_DELAYS.length && navEpoch === Number(target.__serapiNavigationEpoch || 0) ? INJECT_RETRY_DELAYS[attempts] : 0;
+    target.__serapiInjectAttempts = attempts + 1;
+    sendWorkspaceEvent({ type: 'bridge-status', data: { injectId, state: 'failed', errorCode, modules: [], buildId: '', retryInMs } });
+    try { console.error('[serapi] engine bridge failed: ' + errorCode); } catch (_) {}
+    if (retryInMs) setTimeout(() => { if (navEpoch === Number(target.__serapiNavigationEpoch || 0)) injectBridge(target).catch(() => {}); }, retryInMs);
+  };
   try {
     if (!bridgeBundle) bridgeBundle = loadBridgeBundle();
-    await target.webContents.executeJavaScript(bridgeBundle, true);
-    console.log('[serapi] engine bridge injected');
-    if (process.env.SERAPI_REAL_DIAG === '1') {
-      setTimeout(async () => {
-        try {
-          const caps = await invokeEngineApi('capabilities', []);
-          const value = caps && caps.value ? caps.value : {};
-          const features = value.features || {};
-          const reasons = value.reasons || {};
-          const safe = {
-            editor: value.editor || null,
-            features: Object.fromEntries(Object.keys(features).map((k) => [k, !!features[k]])),
-            reasons: Object.fromEntries(Object.keys(reasons).map((k) => [k, String(reasons[k] || '').slice(0, 80)])),
-          };
-          console.log('[serapi] real diag capabilities', JSON.stringify(safe));
-          const rows = await invokeEngineApi('listRows', []);
-          console.log('[serapi] real diag listRows', JSON.stringify({
-            ok: !!(rows && rows.ok), valueOk: !!(rows && rows.value && rows.value.ok),
-            rows: rows && rows.value && Array.isArray(rows.value.rows) ? rows.value.rows.length : -1,
-            err: rows && rows.value && rows.value.err ? String(rows.value.err).slice(0, 100) : '',
-          }));
-        } catch (err) {
-          console.error('[serapi] real diag failed:', err);
-        }
-      }, 4500);
-    }
-
+    const buildId = crypto.createHash('sha256').update(bridgeBundle).digest('hex').slice(0, 16);
+    const boot = { injectId, buildId, protocolVersion: 1 };
+    if (navEpoch !== Number(target.__serapiNavigationEpoch || 0)) throw new Error('handshake-navigation-changed');
+    await target.webContents.executeJavaScript('window.__SERAPI_BOOTSTRAP = ' + JSON.stringify(boot) + '; window.__serapiBridgeReady = null;\n' + bridgeBundle, true);
+    const ready = await target.webContents.executeJavaScript('window.__serapiBridgeReady || null', true);
+    if (!ready || String(ready.injectId) !== injectId || String(ready.buildId) !== buildId) throw new Error('handshake-mismatch');
+    if (!ready.ok) throw new Error(String(ready.errorCode || 'bridge-not-ready'));
+    if (navEpoch !== Number(target.__serapiNavigationEpoch || 0)) throw new Error('handshake-navigation-changed');
+    target.__serapiInjected = true; target.__serapiBridgeReady = true; target.__serapiInjectAttempts = 0;
+    if (target === engine) { engineInjected = true; engineBridgeReady = true; }
+    sendWorkspaceEvent({ type: 'bridge-status', data: { injectId, state: 'ready', errorCode: '', modules: ready.modules || {}, buildId, adapterSchema: ready.adapterSchema || 1, retryInMs: 0 } });
+    console.log('[serapi] engine bridge ready (handshake)');
     const smokeApi = process.env.SERAPI_ENGINE_INVOKE;
     if (smokeApi) {
       const result = await invokeEngineApi(smokeApi, []);
       console.log('[serapi] engine invoke', smokeApi, JSON.stringify(result).slice(0, 300));
     }
   } catch (err) {
-    target.__serapiInjected = false;
-    if (target === engine) engineInjected = false;
-    console.error('[serapi] engine bridge injection failed:', err);
+    await fail(String(err && err.message || 'inject-failed').replace(/[^a-z0-9-]/gi, '').slice(0, 48) || 'inject-failed');
+  } finally {
+    target.__serapiInjecting = false;
   }
 }
 

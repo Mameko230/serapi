@@ -17,7 +17,7 @@ export function startBridge() {
       try {
         var d = data || {};
         if (!d.editor) d.editor = detectEditor();          // 页面身份（Qt 定位编辑器页用）
-        if (!d.url) d.url = location.pathname;
+        if (!Object.prototype.hasOwnProperty.call(d, "url")) d.url = location.pathname;
         qt.push(JSON.stringify({ type: type, data: d }));
       } catch (e) { log('push ERR ' + e.message); }
     };
@@ -611,8 +611,22 @@ export function startBridge() {
       }
     }, 300);
     window.__md.api.pageMeta = function () { return newPageInfo().pageMeta(); };
-    window.__md.ready = true;
-    window.__md.push('bridge-ready', { url: location.href, t: Date.now() });
+    var __boot = window.__SERAPI_BOOTSTRAP || {};
+    var __bridgeStatus = window.__serapiBridge.status ? window.__serapiBridge.status() : { loaded: 0, failed: [], defined: 0 };
+    var __coreReady = ["listRows", "writeSegment", "capabilities"].every(function (name) { return typeof window.__md.api[name] === "function"; });
+    var __failed = __bridgeStatus.failed || [];
+    var __handshakeOk = __coreReady && __failed.length === 0;
+    window.__serapiBridgeReady = {
+      ok: __handshakeOk, injectId: String(__boot.injectId || ""), buildId: String(__boot.buildId || ""),
+      protocolVersion: 1, adapterSchema: 1, modules: { loaded: Number(__bridgeStatus.loaded || 0), failed: __failed.map(function (x) { return x.id; }) },
+      errorCode: __handshakeOk ? "" : (__failed.length ? "module-init-failed" : "core-api-missing"),
+    };
+    window.__md.ready = __handshakeOk;
+    if (__handshakeOk) {
+      window.__md.push('bridge-ready', { injectId: window.__serapiBridgeReady.injectId, buildId: window.__serapiBridgeReady.buildId, protocolVersion: 1, adapterSchema: 1, url: null, t: Date.now() });
+    } else {
+      window.__md.push('bridge-status', { injectId: window.__serapiBridgeReady.injectId, state: 'failed', errorCode: window.__serapiBridgeReady.errorCode, modules: window.__serapiBridgeReady.modules, buildId: window.__serapiBridgeReady.buildId, url: null });
+    }
     try { newRowStatusApi.observe(function (ids) { var changed = (ids || []).slice(); for (var i = 0; i < changed.length; i++) { try { newRefreshRowCache(changed[i]); } catch (e) {} } setTimeout(function () { window.__md.push('rows-updated', { source: 'dom-status', rowIds: changed }); }, 260); }); } catch (e) {}
     log('bridge ready');
 
