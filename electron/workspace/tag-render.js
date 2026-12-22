@@ -13,6 +13,15 @@
     const isNewlineTag = deps.isNewlineTag;
     const projectedSegments = new WeakSet();
 
+function weightedLength(text) {
+  const value = String(text == null ? "" : text);
+  let total = 0;
+  for (let i = 0; i < value.length; i++) {
+    total += value.charCodeAt(i) < 128 ? 0.5 : 1;
+  }
+  return total;
+}
+
 function tokensToRuns(tokens) {
   return window.SerapiRowCore.tokensToRuns(tokens, isNewlineTag);
 }
@@ -452,7 +461,7 @@ function renderRuns(lineRuns, pairInfo, side) {
   return out;
 }
     return {
-      tokensToRuns, runsFor, projectLines, cleanText, tokensToCleanText, projectSegmentText, refreshSegmentText, projectSegments, tagPillClass, tagValueOf, tagDisplayLabel, tagIconSrc, f3TagLabel, f3TagBase, f3TagClose, f3PairInfo, f3PairInfoFromRuns, registerDomTagToken, domTagToken, renderTagPill, f3ApplyActivePair, tagCloseMatches, textStyleSpan, scriptAwareTextHtml, renderRuns
+      tokensToRuns, runsFor, projectLines, weightedLength, cleanText, tokensToCleanText, projectSegmentText, refreshSegmentText, projectSegments, tagPillClass, tagValueOf, tagDisplayLabel, tagIconSrc, f3TagLabel, f3TagBase, f3TagClose, f3PairInfo, f3PairInfoFromRuns, registerDomTagToken, domTagToken, renderTagPill, f3ApplyActivePair, tagCloseMatches, textStyleSpan, scriptAwareTextHtml, renderRuns
     };
   }
 

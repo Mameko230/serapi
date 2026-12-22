@@ -12,6 +12,8 @@ const makeElement = (text = '') => ({
   innerHTML: '',
   scrollTop: 0,
   style: {},
+  querySelectorAll: () => [],
+  querySelector: () => null,
 });
 
 const elements = {
@@ -38,6 +40,7 @@ const segA = { key: 'K1', no: 1, tgt: 'A', tgtLines: ['A'], tgtRuns: [[]], srcRu
 const segB = { key: 'K2', no: 2, tgt: 'B', tgtLines: ['B'], tgtRuns: [[]], srcRuns: [[]], src: 'S2' };
 const segments = [segA, segB];
 const state = { current: 0, currentLine: 0, editorRenderSeq: 0 };
+let limitSettings = {};
 
 const deps = {
   document: null,
@@ -58,10 +61,13 @@ const deps = {
     : [[{ t: 'text', v: String(seg.tgt || '') }]]),
   sourceTokensFromRuns: () => [],
   renderRuns: () => 'TEXT',
-  applyLimitSnapshot: () => {},
+  projectLines: (seg, side) => (side === 'src'
+    ? (seg.srcLines || [String(seg.src || '')]) : (seg.tgtLines || [String(seg.tgt || '')])),
+  weightedLength: (text) => String(text || '').length,
+  getLimitSettings: () => limitSettings,
+  getUiConfig: () => ({ line_count_mode: 'all' }),
   applyQaFocus: () => {},
   caretTextOffset: () => 0,
-  computeLimitSnapshot: () => ({}),
   focusTargetLine: () => {},
   focusTargetLineAtX: () => {},
   isProjectNewlineToken: () => false,
@@ -102,6 +108,23 @@ vm.runInContext(
   context,
 );
 const api = context.window.SerapiEditorRender.create(deps);
+
+// E335: limit snapshot logic now lives in editor-render (moved out of app.js).
+limitSettings = {
+  lineLimit: 3, rowLimit: 10, maxLines: 2,
+  compareSourceLines: true, compareSourceMaxLine: false,
+};
+const limit = api.computeLimitSnapshot({
+  srcLines: ['abc', 'abcde', 'abc'],
+  tgtLines: ['ab', 'abcd', 'abcde'],
+});
+assert.strictEqual(limit.lineCount, 3);
+assert.strictEqual(limit.rowLength, 11);
+assert.strictEqual(limit.rowOver, true);
+assert.strictEqual(limit.maxOver, true);
+assert.deepStrictEqual(Array.from(limit.overLines).sort(), [1, 2]);
+assert.ok(api.limitChipText(limit).includes('3 / 10 / 2'));
+limitSettings = {};
 
 function setCustody(value) {
   context.document.activeElement = value;

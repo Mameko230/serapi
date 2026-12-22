@@ -593,7 +593,7 @@ assert.ok(html.includes('hitInsertMode') && app.includes('hit_insert_mode')
   assert.strictEqual(scope.insertWholeTokensAtTarget([{ t: 'text', v: 'x' }]), true);
   assert.strictEqual(cleared, 2, 'single-line token insert clears before replacing');
 }
-assert.ok(app.includes('updateEditorLimitHint') && app.includes('over-limit'), 'over-limit lines get inline feedback');
+assert.ok(editorRenderMod.includes('function updateEditorLimitHint') && editorRenderMod.includes('over-limit') && !app.includes('function updateEditorLimitHint'), 'over-limit lines get inline feedback from editor-render owner');
 assert.ok(app.includes('paneSelectionMemory') && app.includes('selectionchange')
   && termEditor.includes('selectedTextIn(".source-text") || paneSelectionMemory.source')
   && termEditor.includes('selectedTextIn(".target-text") || paneSelectionMemory.target'),
@@ -604,9 +604,9 @@ assert.ok(!html.includes('paneSelectionBar') && !app.includes('updatePaneSelecti
   'the selection bar is removed; toolbar and pane clicks preserve both pane selections');
 assert.ok(app.includes('function insertTargetLineBreak') && editorInsert.includes('lineRuns.splice') && app.includes('focusTargetLine'), 'Enter splits a target line into a new editor row');
 assert.ok(panelsMod.includes('event.key !== "Backspace"'), 'Backspace at a line start merges into the previous line');
-assert.ok(app.includes('source-only')
-  && (app.includes('code-row:not(.source-only)') || app.includes('b-target-line')),
-  'source-only alignment rows never create trailing target newline tags');
+assert.ok(editorRenderMod.includes('source-only')
+  && (editorRenderMod.includes('code-row:not(.source-only)') || editorRenderMod.includes('b-target-line')),
+  'source-only alignment rows never create trailing target newline tags in editor-render');
 assert.ok(editorRenderMod.includes('requestAnimationFrame(updateSplitHandle)'),
   'editor splitter follows content/layout changes');
 assert.ok(app.includes('syncTargetEditorLayout();'),
@@ -766,8 +766,9 @@ assert.ok(css.includes('body.has-window-bg .panel'), 'workspace panels become tr
 assert.ok(app.includes('function segmentSearchText'), 'segment filter searches source, target, speaker and tag values');
 assert.ok(segListMod.includes('known.label || known.name'), 'segment-list tags fall back to row tag values');
 assert.ok(app.includes('tgtPlain') && app.includes('stripHitTagMarkers'), 'TM insertion strips tag placeholders');
-assert.ok(app.includes('function openTagProfileFromPill'), 'clicking a source tag opens the project rule editor');
-assert.ok(app.includes('#codePane .source-text .tag-pill'), 'tag quick-classify click is limited to source tags');
+assert.ok(tagProfileUiMod.includes('function openTagProfileFromPill') && !app.includes('function openTagProfileFromPill'),
+  'clicking a source tag opens the project rule editor from its tag-profile-ui owner');
+assert.ok(tagProfileUiMod.includes('#codePane .source-text .tag-pill'), 'tag quick-classify click is limited to source tags');
 assert.ok(app.includes('function semanticRuleFor'), 'workspace applies project tag semantics before legacy rules');
 assert.ok(app.includes('refreshTagProfile'), 'workspace loads the project tag profile');
 assert.ok(css.includes('.tag-pill.tag-sprite') && css.includes('.tag-pill.tag-item'), 'sprite/item tag classes exist');
@@ -824,9 +825,9 @@ assert.ok(engineEvents.includes('d.action === "confirm" && d.pending')
   && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'row_ops.js'), 'utf8')
     .includes('pending: true'),
   'slow partiallyEdited confirm jobs stay pending instead of flapping to failure');
-assert.ok(app.includes('function projectLines') && app.includes('computeLimitSnapshot')
-  && app.includes('projectLines(seg, "tgt")'),
-  'line limits and rendered rows share one token projection');
+assert.ok(app.includes('function projectLines') && editorRenderMod.includes('function computeLimitSnapshot')
+  && editorRenderMod.includes('projectLines(seg, "tgt")') && !app.includes('function computeLimitSnapshot'),
+  'line limits and rendered rows share one token projection in editor-render');
 assert.ok(app.includes('function selectAllTargetText') && app.includes('selectionCoversAllTargets')
   && app.includes('clearAllTargetText'),
   'Ctrl+A selects all target rows and Enter/Backspace can clear the selected segment');
@@ -1113,13 +1114,13 @@ assert.ok(html.includes('id="statusProgress" title="">—</b>'),
   'empty workspace does not show a fake demo progress');
 assert.ok(html.includes('id="limitChip"') && html.includes('id="limitPopover"'),
   'limits are editable from the editor header');
-assert.ok(app.includes('computeLimitSnapshot') && app.includes('applyLimitSnapshot'),
-  'limits are recomputed live from the edited lines');
-assert.ok(app.includes('charCodeAt(i) < 128 ? 0.5 : 1'),
-  'live limit counting matches the fullwidth-1/halfwidth-0.5 rule');
+assert.ok(app.includes('editorRender.computeLimitSnapshot') && app.includes('editorRender.applyLimitSnapshot'),
+  'app only wires limit recomputation to the editor-render owner');
+assert.ok(tagRender.includes('charCodeAt(i) < 128 ? 0.5 : 1') && tagRender.includes('weightedLength(text)'),
+  'live limit counting matches the fullwidth-1/halfwidth-0.5 rule in its projection owner');
 assert.ok(html.includes('id="lineCountMode"') && html.includes('data-linecount="all"')
   && html.includes('data-linecount="over"') && app.includes('line_count_mode')
-  && app.includes('showAllCounts'),
+  && editorRenderMod.includes('showAllCounts'),
   'line character counts default to all rows with an over-only simplification mode');
 assert.ok(html.includes('id="infoToggleRail"') && html.includes('id="infoToggleIcon"')
   && html.includes('id="infoBody"') && app.includes('applyInfoCollapsed')

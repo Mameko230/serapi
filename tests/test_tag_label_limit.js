@@ -41,6 +41,8 @@ function loadTagRender(uiConfig) {
 
 const uiConfig = { tag_display: 'long' };
 const tagRender = loadTagRender(uiConfig);
+assert.strictEqual(tagRender.weightedLength('a中 '), 2,
+  'width projection owner keeps ASCII=0.5 / full-width=1 semantics');
 const token = {
   t: 'tag',
   name: 'mq:rxt',
