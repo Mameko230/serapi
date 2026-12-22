@@ -45,7 +45,7 @@ const deps = {
   assert.strictEqual(calls.length, 1, 'one POST');
   assert.strictEqual(calls[0].init.method, 'POST');
   assert.ok(calls[0].url.endsWith('/rows'), calls[0].url);
-  assert.deepStrictEqual(JSON.parse(calls[0].init.body), { rowIds: [0, 1], scope: 'metaOnly' });
+  assert.deepStrictEqual(JSON.parse(calls[0].init.body), { rowIds: ['0', '1', '-1', 'x'], scope: 'metaOnly' });
   assert.deepStrictEqual(JSON.parse(JSON.stringify(result.rows)), [
     { rowId: '0', rowNo: 1, status: 'confirmed' },
     { rowId: '1', rowNo: 2, status: 'reviewer1' },

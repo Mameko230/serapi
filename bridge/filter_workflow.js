@@ -28,12 +28,22 @@ export function create(deps) {
           try { deps.push('filter-error', { err: f.error }); } catch (e) {}
           return;
         }
-        var ids = Array.isArray(rowIds) ? rowIds : [];
-        var nos = [];
+        var rawIds = Array.isArray(rowIds) ? rowIds : [];
+        var ids = [], nos = [];
+        var cachedRows = null;
+        try { cachedRows = deps.rowsState ? deps.rowsState().rows : null; } catch (eCached) {}
         if (!clear) {
-          for (var i = 0; i < ids.length; i++) {
-            var id = Number(ids[i]);
-            if (isFinite(id) && id >= 0) nos.push(id + 1); // 0 基 rowId → 1 基段号
+          for (var i = 0; i < rawIds.length; i++) {
+            var raw = rawIds[i]; var id = typeof raw === 'string' ? raw : (typeof raw === 'number' && Number.isFinite(raw) ? String(raw) : '');
+            if (!id) continue;
+            ids.push(id);
+            var no = null;
+            for (var ck in (cachedRows || {})) {
+              if (Object.prototype.hasOwnProperty.call(cachedRows, ck) && cachedRows[ck] && String(cachedRows[ck].rowId) === id) { no = cachedRows[ck].rowNo; break; }
+            }
+            // Legacy dense adapter only: non-loaded rows have no supplied rowNo yet.
+            if (no === null && /^(0|[1-9][0-9]*)$/.test(id)) no = Number(id) + 1;
+            if (Number.isFinite(Number(no)) && Number(no) > 0) nos.push(Number(no));
           }
         }
         f.active = !clear;

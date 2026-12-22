@@ -43,18 +43,14 @@
     return tokens;
   }
 
-  // Engine rowStatuses takes rowIds, not row numbers. Virtual placeholders have
-  // no key and must not be turned into ids for every row of a 2,150-row
-  // scaffold (that made refreshVisibleStatuses query all rows).
+  // ADR-0022: server rowIds are opaque strings. Never coerce them to Number or
+  // derive one from rowNo; virtual/loading rows have no server identity until
+  // an adapter supplies it.
   function rowId(seg) {
     if (!seg) return null;
     const raw = seg.key;
-    const key = Number(raw);
-    if (raw !== null && raw !== undefined && String(raw).trim() !== ""
-        && Number.isFinite(key) && key >= 0) return key;
-    if (seg._virtual || seg._loading) return null;
-    const no = Number(seg.no);
-    return Number.isFinite(no) && no > 0 ? no - 1 : null;
+    if (raw !== null && raw !== undefined && String(raw).trim() !== "") return String(raw);
+    return null;
   }
 
   function lineTexts(lines) {

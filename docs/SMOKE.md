@@ -1293,3 +1293,13 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 - 重启分支 dev：getDocumentIdentity 返回 canonical docKey + generation；真实 2500 行文档 previewRows=2500，约18秒内状态自动收敛到 canonical（edited2274/reviewer2 132/confirmed77/reviewer1 16/rejected1）。
 - 合成同文档 v2 旧键（raw URL 带尾斜杠/query/hash）：resolveDraftStorageKey 迁移到 v3 hash key，v3 有值且 v2 已删除；临时键已清理。
 - 现有其他文档 v2 草稿保持未认领（v2=1），6 个旧 unscoped 键保持不动。
+
+## E350 ADR-0022 rowId string 真机（2026-12-22，dense 当前版）
+
+- 重启 ADR-0022 分支 dev：2500 行加载正常，previewRows=2500，状态自动收敛 canonical（edited2274/reviewer2 132/confirmed77/reviewer1 16/rejected1）。
+- 对当前行 rowNo10/rowId"9" 调 refreshRowCacheByRow("9")：bridge ok，服务端 row 回读成功，workspace 缓存更新，证明当前 dense memoQ 接受 string rowIds 的 rows refresh 请求。
+- 第3阶段：对 rowNo10/rowId"9" 真实 confirm（saveCurrentSegment(true)）发送 string rowIds；返回 pendingConfirm，约1秒后本地状态变 reviewer2、dirty false，自动前进到 row11；服务端确认接受 string rowIds 批量 confirm 并到达终态。
+- 阶段5 preview rowId string 映射重启 dev：2500 行文档 previewRows=2500，dense 当前版通过。
+- 阶段6 重启 dev：capabilities.adapter.rowIdentity 返回 schema opaque-rowid-v1/mode dense-positional；2500 行与 preview2500 正常。
+- 阶段7 重启 dev：capabilities dense-positional 下强制 refreshVisibleStatuses(true) 返回 true，2500 行状态收敛；读取/显示 rowId 为 string，preview2500。
+- 仍缺真实 opaque/sparse 服务端；该部分只能 synthetic contract，不能称真机通过。

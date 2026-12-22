@@ -257,7 +257,7 @@ pushes.length = 0;   // bridge 启动时的 bridge-ready 不计入
   assert.strictEqual(api.refreshRowCache(2), true);
   assert.strictEqual(fetches.length, beforeRows + 1);
   assert.strictEqual(JSON.stringify(JSON.parse(fetches[fetches.length - 1].opts.body).rowIds),
-                     '[2]');
+                     '["2"]');
   await tick();
   res = JSON.parse(JSON.stringify(api.listRows()));
   assert.strictEqual(res.rows[2].tgt, '改');

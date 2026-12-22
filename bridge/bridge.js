@@ -216,7 +216,7 @@ export function startBridge() {
       if (!__filterWorkflow) {
         __filterWorkflow = newBridgeModuleApi('filter_workflow.js', '__mdFilterWorkflow').create({
           filterState: newFilterState, filterSet: newFilterSet,
-          filterPost: newFilterPost, rowsReset: newRowsApiReset,
+          filterPost: newFilterPost, rowsReset: newRowsApiReset, rowsState: newRowsApiState,
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
         });
       }
@@ -341,6 +341,7 @@ export function startBridge() {
         __previewContext = newBridgeModuleApi('preview_context.js', '__mdPreviewContext').create({
           fetch: newApiFetch, headers: newApiHeaders, docBase: newDocApiBase, translationBase: function () { return window.__mdApiClient ? window.__mdApiClient.translationBase() : null; },
           push: function (type, payload) { try { __md.push(type, payload); } catch (e) {} },
+          rowsState: newRowsApiState,
         });
       }
       return __previewContext;
