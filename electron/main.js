@@ -1072,8 +1072,14 @@ async function injectBridge(targetView) {
   const fail = async (errorCode) => {
     target.__serapiInjected = false; target.__serapiBridgeReady = false;
     if (target === engine) { engineInjected = false; engineBridgeReady = false; }
+    // A bundle that already created window.__md may have live timers,
+    // QWebChannel callbacks and partial module state. Never re-execute the
+    // whole bundle on top of it; only failures before bootstrap are safe to
+    // retry. Post-bootstrap failures stay failed until the user reloads.
+    let bridgeBootstrapped = true;
+    try { bridgeBootstrapped = !!(await target.webContents.executeJavaScript('!!window.__md', true)); } catch (_) {}
     const attempts = Number(target.__serapiInjectAttempts || 0);
-    const retryInMs = attempts < INJECT_RETRY_DELAYS.length && navEpoch === Number(target.__serapiNavigationEpoch || 0) ? INJECT_RETRY_DELAYS[attempts] : 0;
+    const retryInMs = !bridgeBootstrapped && attempts < INJECT_RETRY_DELAYS.length && navEpoch === Number(target.__serapiNavigationEpoch || 0) ? INJECT_RETRY_DELAYS[attempts] : 0;
     target.__serapiInjectAttempts = attempts + 1;
     sendWorkspaceEvent({ type: 'bridge-status', data: { injectId, state: 'failed', errorCode, modules: [], buildId: '', retryInMs } });
     try { console.error('[serapi] engine bridge failed: ' + errorCode); } catch (_) {}

@@ -22,6 +22,8 @@ const main = fs.readFileSync(path.join(__dirname, '..', 'electron', 'main.js'), 
 for (const token of ['__serapiBridgeReady', 'handshake-mismatch', 'INJECT_RETRY_DELAYS', '__serapiNavigationEpoch', 'bridge-status']) {
   assert.ok(main.includes(token), 'host handshake missing ' + token);
 }
+assert.ok(main.includes('bridgeBootstrapped') && main.includes('!!window.__md'),
+  'post-bootstrap failures must not automatically re-execute the bundle');
 const bridge = fs.readFileSync(path.join(__dirname, '..', 'bridge', 'bridge.js'), 'utf8');
 assert.ok(bridge.includes('window.__serapiBridgeReady ='));
 assert.ok(bridge.includes("type: 'bridge-status'") || bridge.includes("'bridge-status'"));

@@ -1323,3 +1323,9 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 - 修正子 frame did-start-navigation 重置后，再次注入半就绪 bundle：3秒窗口内已观察到 boot.injectId 从 inj-1 变 inj-2，证明重试已触发、上次未触发根因修复有效。
 - inj-2 重新执行已定义的 bundle 在顶层 duplicate module 抛错，window.__serapiBridgeReady=null、window.__md.ready=false；等约7秒未见 inj-3/inj-4，也未误报 ready。现状是重试尝试到第2次就因非幂等重复注册失败，未满足“最多3次有界重试/可恢复”。
 - 已恢复原 bundle 并重启正常 dev。
+
+### E351 策略修订复测（2026-12-22）
+
+- 依据真机 duplicate module 结果将自动整包重试收紧为仅“__md 尚未建立”的纯注入失败。
+- 再次注入半就绪 bundle 8秒后：boot.injectId仍inj-1、ready.ok=false/module-init-failed、md.ready=false；没有 inj-2 重复注入，也没有报 ready。符合新策略：post-bootstrap 失败持久 failed，等待用户手动刷新/重载。
+- 已恢复 good bundle 并重启正常 dev；still pending: workspace bridge-status consumer/manual reload UI 与纯注入失败 inj2 retry真机单独验证。

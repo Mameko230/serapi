@@ -53,6 +53,14 @@
 - 认证页/非 memoQ 页面不 endless 注入；页面未就绪由 dom-ready/navigation 驱动。
 - 重试耗尽进入 failed，停止自动；workspace 显示原因与手动重试入口。禁止把 timeout 标成 ready。
 
+### 4.1 实现修订（2026-12-22，用户确认）
+
+真机故障注入发现 bundle 顶层注册不是幂等的：一旦 `window.__md` 已建立，再跑整包会 duplicate module，且旧 timers/QWebChannel 无法安全撤销。最终策略收紧为：
+
+- 仅当失败时 `window.__md` 尚未建立（纯脚本注入失败）才允许同导航自动整包重试，仍有最多 3 次有界退避。
+- `window.__md` 已建立后的 handshake/模块失败不再自动重注入，直接保持 failed、ready=false、写入口 fail-closed；通过 workspace 状态与 UI 告知用户手动刷新/重载 Engine Tab。
+- 禁止为了自动恢复清理/覆盖已启动 bridge 的 timers、回调或注册状态；后续若做幂等重建必须另立 ADR。
+
 ### 5. Owner 与数据流
 
 - main/host adapter 拥有注入事务、injectId/navigationEpoch、重试计数、期望 buildId；bridge 拥有实际模块启动检查并报告；workspace 拥有接收 status 和 UI/写策略，不自行重注入。
