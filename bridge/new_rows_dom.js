@@ -52,7 +52,7 @@ export function create(deps) {
     }
     function newSegmentText(seg) {
       if (!seg) return '';
-      var pm = seg.querySelector('div.ProseMirror') || seg;
+      var pm = window.__serapiBridge.require('adapter_dom.js').queryProseMirror(seg) || seg;
       return newCleanText(pm.textContent);
     }
     function newRowBadges(row) {

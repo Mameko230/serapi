@@ -73,7 +73,7 @@ export function startBridge() {
         var view = newActiveView() || newAnyView();
         var row = view ? newViewRow(view) : null;
         var seg = row ? newSegmentEl(row, 'source') : null;
-        var pm = seg && seg.querySelector ? seg.querySelector('div.ProseMirror') : null;
+        var pm = window.__serapiBridge.require('adapter_dom.js').queryProseMirror(seg);
         var srcView = pm ? newFindView(pm) : null;
         return srcView ? newSegmentTokens(srcView) : [];
       } catch (e) { return []; }

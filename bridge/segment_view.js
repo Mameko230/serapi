@@ -4,7 +4,7 @@ export function create(deps) {
     function newFindView(pmEl) {
       var host = pmEl.parentElement;
       if (!host) return null;
-      var fk = Object.keys(host).filter(function (k) { return k.indexOf('__reactFiber$') === 0; })[0];
+      var fk = window.__serapiBridge.require('adapter_dom.js').reactFiberKey(host);
       if (!fk) return null;
       function looks(v) {
         return v && typeof v === 'object' && typeof v.dispatch === 'function'
@@ -43,7 +43,7 @@ export function create(deps) {
     function newActiveView() {
       var sel = window.getSelection();
       var p = deps.page();
-      var pmSel = (p && p.proseMirror) || 'div.ProseMirror';
+      var pmSel = window.__serapiBridge.require('adapter_dom.js').proseMirrorSelector(p);
       var pm = null;
       if (sel && sel.anchorNode && sel.anchorNode.parentElement) {
         pm = sel.anchorNode.parentElement.closest ? sel.anchorNode.parentElement.closest(pmSel) : null;
@@ -90,7 +90,7 @@ export function create(deps) {
       // 同行原文 tokens（桌面端左原文栏对照用）
       try {
         var srcSeg = deps.segmentEl(row, 'source');
-        var srcPm = srcSeg && srcSeg.querySelector('div.ProseMirror');
+        var srcPm = window.__serapiBridge.require('adapter_dom.js').queryProseMirror(srcSeg);
         var srcView = srcPm ? newFindView(srcPm) : null;
         if (srcView) res.srcTokens = newSegmentTokens(srcView);
       } catch (e) {}

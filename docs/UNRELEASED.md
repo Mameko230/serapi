@@ -250,4 +250,5 @@
 
 - 新增 tests/adapter-access-baseline.json：当前 bridge 私有 React/ProseMirror/DOM selector 访问清单，10 files / 21 occurrences（querySelector/querySelectorAll/reactFiber/reactProps/pmViewDesc/div.ProseMirror）。
 - 新增 test_adapter_boundary.py 静态门禁：新文件/任一文件计数增长即失败，后续提取阶段只降不升；这是迁移台账，不声称 adapter 提取已完成。
-- 全量170/170、check_arch PASS。后续阶段：读侧 snapshot adapter 提取、写侧/row ops 提取、清残留。
+- 新增 bridge/adapter_dom.js 唯一承担 __reactFiber$/div.ProseMirror 查询：reactFiberKey/isReactFiberKey/proseMirrorSelector/queryProseMirror/closestProseMirror；capabilities/segment_view/row_ops/new_rows/new_rows_dom/bridge 调用改走 adapter require。module-graph/bridge-scripts/esm/exports、_page_source 测试harness 登记。
+- 静态门禁改为全局 private tokens 仅允许 adapter_dom.js；querySelector 行为基线降到 6 files/adapter_dom 共5+其他 等（见 baseline）。全量170/170、Electron contracts、check_arch PASS；重启真机 bridge ready/2500行/preview2500。仍待提取 DOM row table/detect/target/write 等私有选择器。
