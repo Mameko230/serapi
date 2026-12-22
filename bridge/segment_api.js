@@ -112,8 +112,20 @@ export function create(deps) {
                         return { ok: true, status: st, rowNo: rowNo, rowId: requestedRid, direct: true,
                                  targetSymbols: (writtenRow.target && writtenRow.target.symbols) || [] };
           }
-          var view = (requestedRid && deps.findViewByRow(requestedRid))
-            || deps.activeView() || deps.anyView();
+          var view = requestedRid ? deps.findViewByRow(requestedRid) : null;
+          if (!view && requestedRid) {
+            // Never fall back to an arbitrary active view here: it may be the
+            // locked source pane or another row. Use it only when its identity
+            // and target side match the requested row; otherwise use the
+            // rowId-scoped direct write path below.
+            var activeForWrite = deps.activeView();
+            var activeAttrs = activeForWrite && activeForWrite.state && activeForWrite.state.doc
+              ? activeForWrite.state.doc.attrs : null;
+            if (activeAttrs && String(activeAttrs.rowId) === String(requestedRid)
+                && String(activeAttrs.segmentType || '') === 'target') view = activeForWrite;
+          } else if (!view) {
+            view = deps.activeView() || deps.anyView();
+          }
           if (!view) {
             var direct = directWrite();
             return direct || { ok: false, err: '新版编辑器 view 未找到' };

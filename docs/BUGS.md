@@ -137,3 +137,4 @@
 
 | E348 confirm pending 假成功/删草稿（ADR-0020） | 见 ADR-0020 | E348 实现中 |
 | E349 文档身份原始 URL 不一致/草稿键分裂（ADR-0021） | docChanged raw compare；v2 key raw URL；E333 A→B→A | E349：canonical docKey、getDocumentIdentity、v3 hash draft key、v2 读迁移；测试 persistence_core、engine guards、filter runtime |
+| E361 第19段三换行tag写回误报已锁定 | requestedRid 未命中时 segment_api 回退任意 activeView（可能 locked source），在身份校验前报locked；source locked=true/target unlocked真实查证 | E361：requestedRid仅允许同rowId target view，否则 rowId-scoped directWrite；另提bounded Fiber预算鲁棒性+deep-fiber回归；真机row19写回成功 |

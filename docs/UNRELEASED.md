@@ -284,3 +284,10 @@
 - 当前设计类文档归入 docs/design：MOTION.md、FULL_DOCUMENT_OPS.md、BRIDGE_CONTRACT.md，旧根路径引用及 Markdown 相对链接全部更新；electron styles 注释同步。
 - 新增 docs/design/README.md、docs/release/README.md 作为分类索引；根 docs/README 继续唯一总入口。根保留治理/账本/脚本测试路径契约，design=当前专题规范、release=发布分发、archive=历史，不复制第二份现行正文。
 - 新增 tests/test_docs_taxonomy.py：锁定根允许清单、已移动文档仅存在design、分类README存在。全量172/172、check_arch PASS。
+
+### 本分支：E361 ADR-0025 Fiber budget 回归修复（2026-12-22）
+
+- 用户报告第19段三种换行tag配置后写回误报“该段已锁定”。真机查源/目标 PM view：source locked=true、target locked=false。确认写回 view 选择存在不安全回退：requestedRid findViewByRow 未命中时会选中 activeView（可能是 locked source）并在校验 rowId/segmentType 前报 locked，正是报告的错误文本。
+- 修复：requestedRid 写回只在 findViewByRow 命中，或 activeView 的 rowId 相同且 segmentType=target 时使用；否则走 rowId-scoped directWrite，绝不以 source/别的行代替。
+- 同时将 findView bounded 预算调为 depth60/hooks80/total4000（仍防cycle/爆炸）作为复杂真实 Fiber 的鲁棒性，新增 deep-fiber 回归；没有证据证明400是本次根因。
+- 真机 showEngine 后 row19 target view found/locked=false；真实 focusTargetLine+insertTextAtTarget X+saveCurrentSegment(false) 返回 ok/wrote=true/已保存当前段；源/目标值成功写回。

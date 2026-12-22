@@ -37,11 +37,11 @@ export function findView(pmEl) {
   if (!fk) return null;
   const looks = (v) => v && typeof v === "object" && typeof v.dispatch === "function"
     && v.state && v.state.doc && typeof v.state.doc.textBetween === "function";
-  let budget = 400;
+  let budget = 4000;
   let f = host[fk], depth = 0;
-  while (f && depth < 50 && budget-- > 0) {
+  while (f && depth < 60 && budget-- > 0) {
     let h = f.memoizedState, hi = 0;
-    while (h && hi < 40 && budget-- > 0) {
+    while (h && hi < 80 && budget-- > 0) {
       try { if (looks(h.memoizedState) && h.memoizedState.dom === pmEl) return h.memoizedState; } catch (_) {}
       h = h.next; hi++;
     }

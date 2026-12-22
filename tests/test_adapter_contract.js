@@ -18,6 +18,22 @@ assert(api, 'adapter owner export missing');
 assert.deepStrictEqual(Object.keys(api).sort(), contract.methods.slice().sort());
 assert.strictEqual(contract.contractVersion, 1);
 assert.strictEqual(contract.protocolVersion, 1);
+// Regression: real row19 (three newline tags) needed >400 inspected nodes.
+// A low global budget made findView return null and write-back fall back to a
+// locked source view. The bounded budget must accommodate deep real fibers.
+const pmEl = { tagName: "DIV" };
+const host = { __reactFiber$test: null };
+pmEl.parentElement = host;
+let nextFiber = null;
+for (let d = 0; d < 22; d += 1) {
+  let head = null;
+  for (let h = 0; h < 24; h += 1) head = { memoizedState: { value: h }, next: head };
+  nextFiber = { memoizedState: head, stateNode: null, memoizedProps: {}, return: nextFiber };
+}
+const fakeView = { dispatch() {}, dom: pmEl, state: { doc: { attrs: { rowId: "18", segmentType: "target" }, textBetween() {} } } };
+nextFiber.memoizedState = { memoizedState: fakeView, next: null };
+host.__reactFiber$test = nextFiber;
+assert.strictEqual(c.__mdAdapterDom.findView(pmEl), fakeView, "deep bounded Fiber lookup must find real view");
 const consumers = fs.readdirSync(path.join(ROOT, 'bridge')).filter((f) => f.endsWith('.js') && f !== 'bundle.js' && f !== 'adapter_dom.js');
 for (const f of consumers) {
   const s = fs.readFileSync(path.join(ROOT, 'bridge', f), 'utf8');
