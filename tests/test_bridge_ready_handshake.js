@@ -36,3 +36,9 @@ assert.ok(writeBack.includes('bridge-not-ready:') && writeBack.includes('["faile
 assert.ok(events.includes('event.type === "bridge-status"') && events.includes('setBridgeStatus'),
   'workspace must consume sanitized bridge-status');
 console.log('BRIDGE_READY_HANDSHAKE_TEST: PASS (offline only)');
+
+// P0-08: bridge write errors must not surface real URLs/GUIDs or raw XHR details.
+const segApi = fs.readFileSync(path.join(__dirname, '..', 'bridge', 'segment_api.js'), 'utf8');
+assert.ok(segApi.includes('Failed to load') && segApi.includes('network-error'), 'network failure maps to stable error code');
+assert.ok(segApi.includes('[redacted-url]') && segApi.includes('[redacted-id]'), 'URL/GUID redaction exists before returning write error');
+console.log('WRITE_ERROR_REDACTION_STATIC: PASS');

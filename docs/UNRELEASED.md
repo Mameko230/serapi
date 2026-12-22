@@ -302,3 +302,8 @@
 
 - tag-write-plan extraTemplate 改为 sourceNewlines 最后一个有效换行模板；全局/项目换行规则与 mq:ch 同等有效，不再只优先 project-custom。等量仍按原文顺序逐个绑定；缺原文模板仍保留裸 newline 路径。
 - test_tag_write_plan 更新：source [custom br,mq:ch] 额外第三换行复用最后 mq:ch(copyOfSource)；P0-06守卫通过。
+
+### 本分支：E364 P0-08 写回错误脱敏（2026-12-22 真机发现）
+
+- 真机网络离线写回失败时 toast/reason 暴露完整 memoQ URL、项目和文档 GUID/API 路径。新增 segment_api.safeWriteError：网络类异常统一 network-error；其他错误移除 URL/GUID并截断，仅返回 write ERR + 安全文本。
+- 静态守卫在 test_bridge_ready_handshake。原 P0-09 失败保留 dirty/userEdited/draft 行为不变。

@@ -1,4 +1,11 @@
 /* 当前段读取/写回：新版 view + 旧版 editor 适配入口。 */
+function safeWriteError(error) {
+  var raw = String(error && error.message || error || "unknown");
+  if (/Failed to load|Failed to fetch|NetworkError|Load failed|net::ERR|ERR_NETWORK/i.test(raw)) return "network-error";
+  return raw.replace(/https?:\/\/[^\s'"]+/gi, "[redacted-url]")
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "[redacted-id]")
+    .slice(0, 160);
+}
 export function create(deps) {
     function readSegment(rowId) {
       try {
@@ -251,7 +258,7 @@ export function create(deps) {
                                ? deps.readbackSymbols(view, responseSymbols) : responseSymbols };
         }
         return { ok: false, err: '不在新版编辑器页面' };
-      } catch (e) { return { ok: false, err: 'write ERR ' + e.message }; }
+      } catch (e) { return { ok: false, err: 'write ERR ' + safeWriteError(e) }; }
     }
 
     return { readSegment: readSegment, writeSegment: writeSegment };
