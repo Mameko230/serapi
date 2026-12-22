@@ -24,6 +24,7 @@
 | 待发版 | 行为保持重构（B 类） | E335 app.js 只接线第一刀：限制快照/hint 归 editor-render，Tag pill 入口归 tag-profile-ui；降低 app 预算并加 shrink-only legacy allowlist 守卫 | 本分支 | agent | 离线通过 |
 | 待发版 | Bug/安全修复（B 类） | E336 inline-assist 失败即关闭：隐藏 ghost 不再 active/吃 Tab；异步 verify 后重查完整接受上下文；V3 校验 Tag token 签名 | 本分支 | agent | 离线通过，待真实 Electron 几何/慢验证冒烟 |
 | 待发版 | Bug 修复（B 类） | E337 autosave 程序化改写按新 model 快照排草稿：清空、多行插入、相似句采用、copySource 不再读重绘前旧 DOM | 本分支 | agent | 离线通过 |
+| 待发版 | Bug/安全修复（B 类） | E338 status-sync 在途不丢新 rowIds；术语 REST 统一 HTTP/Success/Value.Result envelope 校验并移除 raw body 日志 | 本分支 | agent | 离线通过 |
 
 ## 详细记录
 
@@ -119,3 +120,10 @@
 - `autosave-manager.saveSoon(seg, lines, tokens)` 接受调用点传入的新 model 快照；`local-edit-state` 导出 `tokensFromRuns` 供 model runs → tokens。
 - `target-selection.clearAllTargetText` / 多行 `insertTokensAtTarget`、app `setCurrentTargetFromTokens`（相似句采用/模板）、`copySourceToTarget` 都在修改 model 后以新 `seg.tgtLines`/`tokensFromRuns(seg.tgtRuns)` 排草稿，不再让 280ms 定时器读重绘前 DOM。copySource 补排草稿。
 - 守卫：`test_autosave_manager.js` 明确 model snapshot 胜过 stale DOM；`workspace-contract` 锁四个调用点传显式快照。
+
+
+### 本分支：E338 status-sync 在途队列 + 术语 envelope（2026-12-22）
+
+- B-21：status-sync 定时 drain 遇到同代 in-flight 时不消费 pending ids，保留并 120ms 重试；新事件期间继续合并 Set，旧请求完成不再丢后续 rowIds。
+- A-05：terms_api 统一 `responseFailure` / `readResponse`：HTTP 错误、SessionExpired、`Success:false`、`Value.Result !== 0` 都失败；新术语读取/保存、quick-add、语言 /info 都先检查 HTTP 与 envelope；成功仅在通过后 push。quick-add 与 entries/create 诊断日志移除 raw response body，仅保留 endpoint/status/url（无正文/术语）。
+- 守卫：既有 term quick-add/new/duplicate/diagnostics、filter runtime、bridge 合约；待真机验证新 REST envelope 字段在目标 memoQ 版本的实际形状。
