@@ -1343,4 +1343,4 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 - UI toast Bridge 未就绪并出现 Reload Engine 按钮；调用 saveCurrentSegment(true) 返回 ok=false/stage=bridge/reason=bridge-not-ready:handshake-timeout，未写回。
 - 点击 Reload：仍为坏 bundle 时 injectId 变 inj-2、继续 failed/timeout，按钮仍在。
 - 恢复 good bundle 后点击 Reload：main 清缓存重读 bundle，injectId=inj-2 后 bridgeHealth=ready、errorCode空、buildId匹配当前good、按钮自动移除、segments2500。
-- 未单独测 term editor UI 在 failed 下点击（代码 gate + 静态守卫已加），save gate与按钮恢复已真机。
+- term editor 真机 failed 状态点击：设置 bridgeHealth=term-smoke 后点击 #actQuickTerm，toast “Bridge 未就绪：已禁用术语写入，请刷新或重载 Engine Tab”；打开术语对话框填入唯一测试术语并点击 #termSubmit，同样只出现禁用 toast、不进入写请求，未新增术语；已关闭对话框并恢复 ready health。
