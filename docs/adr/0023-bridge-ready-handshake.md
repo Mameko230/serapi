@@ -1,6 +1,6 @@
 # ADR-0023: Bridge 注入 ready 握手、失败诊断与有界重试
 
-- Status: proposed
+- Status: accepted
 - Owner: maintainer
 - Date: 2026-12-22
 - Supersedes: none
@@ -78,4 +78,4 @@
 - workspace：bridge failed/timeout 时 save/confirm/reject 入口拒绝且原因可见；旧注入 status 不覆盖新代次；手动重试可用。
 - 重试：同 navigationEpoch 最多 3 次有界退避；成功/导航重置；耗尽不自动再试。
 - 真机/故障注入：正常启动 ready；故意 load 坏 bundle、缺失模块、延迟启动、导航中迟到 ready 各一次。SMOKE 只记录 injectId/state/errorCode。
-- 本 ADR proposed 时不得按此改运行时代码；获批 accepted 后才开始实现 PR。
+- 本 ADR 已获用户批准（2026-12-22）；实现 PR 必须补齐上述守卫。
