@@ -1,29 +1,30 @@
+var __adapterDom = window.__serapiBridge.require('adapter_dom.js');
 /* 新版 ProseMirror 视图/读写：view 查找、token、PUT、写回。 */
 export function create(deps) {
     /* ================= 新版编辑器（React + ProseMirror） ================= */
     function newFindView(pmEl) {
-      return window.__serapiBridge.require('adapter_dom.js').findView(pmEl);
+      return __adapterDom.findView(pmEl);
     }
     // 无焦点兜底：按 DOM 扫描所有段，优先取未锁定的译文段（自动化测试用）
     function newAnyView() {
-      return window.__serapiBridge.require('adapter_dom.js').anyView(deps.pagePmList());
+      return __adapterDom.anyView(deps.pagePmList());
     }
     function newActiveView() {
       var sel = window.getSelection();
       var p = deps.page();
-      var pmSel = window.__serapiBridge.require('adapter_dom.js').proseMirrorSelector(p);
-      var pm = window.__serapiBridge.require('adapter_dom.js').activeProseMirror(pmSel, sel, document.activeElement);
+      var pmSel = __adapterDom.proseMirrorSelector(p);
+      var pm = __adapterDom.activeProseMirror(pmSel, sel, document.activeElement);
       return pm ? newFindView(pm) : null;
     }
     function newSegmentTokens(view) {
-      return window.__serapiBridge.require('adapter_dom.js').viewTokens(view);
+      return __adapterDom.viewTokens(view);
     }
     function newViewRow(view) {
       var dom = view && view.dom;
-      return window.__serapiBridge.require('adapter_dom.js').viewRow(dom);
+      return __adapterDom.viewRow(dom);
     }
     function newReadSegment(view) {
-      var docAttrs = window.__serapiBridge.require('adapter_dom.js').viewAttrs(view);
+      var docAttrs = __adapterDom.viewAttrs(view);
       var row = newViewRow(view);
       var rowId = row ? deps.rowIdOf(row) : null;
       var res = {
@@ -35,7 +36,7 @@ export function create(deps) {
       // 同行原文 tokens（桌面端左原文栏对照用）
       try {
         var srcSeg = deps.segmentEl(row, 'source');
-        var srcPm = window.__serapiBridge.require('adapter_dom.js').queryProseMirror(srcSeg);
+        var srcPm = __adapterDom.queryProseMirror(srcSeg);
         var srcView = srcPm ? newFindView(srcPm) : null;
         if (srcView) res.srcTokens = newSegmentTokens(srcView);
       } catch (e) {}
@@ -140,7 +141,7 @@ export function create(deps) {
       return out;
     }
     function newWriteSegment(view, tokens, sourceNewlineAttrs) {
-      return window.__serapiBridge.require('adapter_dom.js').writeView(view, tokens, sourceNewlineAttrs);
+      return __adapterDom.writeView(view, tokens, sourceNewlineAttrs);
     }
 
     function newReadbackSymbols(view, symbols) {

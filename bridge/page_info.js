@@ -1,3 +1,4 @@
+var __adapterDom = window.__serapiBridge.require('adapter_dom.js');
 /* 页面基础 API：ping / detect / documentStats。 */
 export function create(deps) {
     function ping() { return 'pong'; }
@@ -9,7 +10,7 @@ export function create(deps) {
       try {
         var best = null;
         var np = deps.page();
-        var els = window.__serapiBridge.require('adapter_dom.js').queryAll(document, (np && np.bodyAll) || 'body *');
+        var els = __adapterDom.queryAll(document, (np && np.bodyAll) || 'body *');
         for (var i = 0; i < els.length; i++) {
           var tag = String(els[i].tagName || '').toLowerCase();
           if (tag === 'script' || tag === 'style') continue;
@@ -32,7 +33,7 @@ export function create(deps) {
         var p = t.split(/\s+[|·–—-]\s+/).map(function (x) { return String(x || '').trim(); })
           .filter(function (x) { return x && !/memoq|webtrans|loading\s+your\s+document/i.test(x); });
         var langs = [];
-        window.__serapiBridge.require('adapter_dom.js').queryAll(document, '[class*="language-pair"],[data-testid*="language-pair"]').forEach(function (n) {
+        __adapterDom.queryAll(document, '[class*="language-pair"],[data-testid*="language-pair"]').forEach(function (n) {
           var v = String(n.textContent || '').replace(/\s+/g, ' ').trim();
           if (v && v.length <= 32 && langs.indexOf(v) < 0 && langs.length < 3) langs.push(v);
         });
@@ -41,7 +42,7 @@ export function create(deps) {
         try {
           var srcCode = '';
           var tgtCode = '';
-          window.__serapiBridge.require('adapter_dom.js').queryAll(document, 'td.left').forEach(function (cell) {
+          __adapterDom.queryAll(document, 'td.left').forEach(function (cell) {
             var text = String(cell.textContent || '').replace(/\s+/g, ' ').trim();
             var m = /^([A-Za-z]{2,8})\s*-.*\((?:原文|翻译)/.exec(text);
             if (!m) return;

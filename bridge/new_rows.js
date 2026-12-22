@@ -1,3 +1,4 @@
+var __adapterDom = window.__serapiBridge.require('adapter_dom.js');
 /* 新版段列表读取/聚焦/滚动。 */
 export function create(deps) {
     function newListRows() {
@@ -59,7 +60,7 @@ export function create(deps) {
     }
     function newFocusRow(row, rowNo) {
       var seg = deps.segmentEl(row, 'target');
-      var pm = window.__serapiBridge.require('adapter_dom.js').queryProseMirror(seg);
+      var pm = __adapterDom.queryProseMirror(seg);
       if (!pm) return { ok: false, err: '第 ' + rowNo + ' 行译文编辑器未就绪' };
       try { pm.focus(); } catch (e) {}
       window.__md._pendingRow = null;

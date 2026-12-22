@@ -272,3 +272,9 @@
 - module-graph requires 为所有 adapter_dom 消费者声明依赖（bridge/capabilities/segment_view/row_ops/row_status/new_rows_dom/page_helpers/page_info/preview_context/editor_detect/new_rows）。
 - 真机 adapter 提取后回归：row6 select+saveCurrentSegment(true) 返回 pendingConfirm=true，等待约6秒后 local 变 reviewer2、dirty=false、confirm token清、自动前进row7，服务端 rowStatuses reviewer2。
 - 全量170/170、Electron contracts/check_arch PASS。
+
+### 本分支：E359 ADR-0025 adapter contract/interface cleanup（2026-12-22）
+
+- 新增 bridge/adapter-contract.json（id/version/protocol/methods/normalizedModels/private patterns）；test_adapter_contract.js 验证 owner 导出集合、consumer 单次绑定。
+- 11 个消费模块顶层一次绑定 __adapterDom，移除函数内散落 require；module-graph requires 保持显式依赖。
+- 测试 harness 注入 adapter；全量171/171、Electron contracts/check_arch PASS。

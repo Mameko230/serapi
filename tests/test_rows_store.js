@@ -47,6 +47,8 @@ assert.strictEqual(tagged.srcRuns[1].token.display, '{coins}');
 assert.deepStrictEqual(tagged.srcRuns[1].token.raw, amount);
 assert.deepStrictEqual(tagged.tgtRuns[0].token.raw, color);
 vm.runInContext(require('./_bridge_source').readBridgeSource('tag_identity.js'), c);
+vm.runInContext(readBridgeSource('adapter_dom.js'), c);
+c.__serapiBridge = { require: (id) => id === 'adapter_dom.js' ? c.__mdAdapterDom : null };
 vm.runInContext(readBridgeSource('segment_view.js'), c);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'tag-core.js'), 'utf8'), c);
 const view = c.__mdSegmentView.create({ tagIdentity: c.__mdTagIdentity });

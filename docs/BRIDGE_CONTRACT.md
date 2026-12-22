@@ -39,3 +39,9 @@ python tests/run_all.py --full
 - `capabilities()` 仍保留原有 `ok/editor/features/reasons/fingerprint`，新增加法字段 `adapter: { id: "memoq-webtrans-new", schemaVersion: 1, contract: "capabilities-v1", editorVersion }`。
 - bridge 的写回（`writeSegment`）与行操作（confirm/reject/lock/split/join）在正式实现里必须看到 `adapter.schemaVersion === 1` 且 `features.writePolicy` truthy；schema 不匹配/探测异常返回 `memoQ adapter schema unsupported` 并 fail-closed，不继续乐观写回。
 - 该契约是后续 memoQ 升级的版本边界：新增不兼容 DOM/响应形状需提升 `schemaVersion` 并在同一 PR 更新 workspace 消费与脱敏 fixture；不依赖文件名猜版本或放宽到未知。
+
+## DOM/React/ProseMirror adapter contract（ADR-0025）
+
+- `bridge/adapter-contract.json` 声明 normalized adapter 方法/版本/私有访问模式；owner 仅 `bridge/adapter_dom.js`。
+- 消费模块必须在顶层通过 bridge registry 绑定一次 `__adapterDom`；module-graph.requires 显式声明依赖。
+- `test_adapter_contract.js` 校验导出集合与方法契约、每消费者只绑定一次；`test_adapter_boundary.py` 禁止私有 token 出现在 owner 之外并锁定基线。

@@ -14,6 +14,7 @@ const ROOT = path.join(__dirname, '..');
 const c = { window: null, console, Promise, JSON, Object, Array, String, Number, Map, Set, Math, isFinite };
 c.window = c;
 vm.createContext(c);
+c.__serapiBridge = { require: (id) => id === 'adapter_dom.js' ? { query: () => null, queryAll: () => [] } : null };
 // 先加载既有归一化映射（bridge/row_status.js），证明分类用的是当前映射而不是另起一套。
 vm.runInContext(readBridgeSource('row_status.js'), c,
   { filename: 'row_status.js' });

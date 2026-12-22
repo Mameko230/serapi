@@ -1,3 +1,4 @@
+var __adapterDom = window.__serapiBridge.require('adapter_dom.js');
 // Serapi 桥接脚本：注入 memoQ 页面主世界，建立与 Qt 的 QWebChannel 通道
 // 提供双编辑器统一的段读写 API（token 流格式与 memoweb-preview 油猴脚本一致）：
 //   {t:'text', v:'字符串', marks:['bold',...]}   — 纯文本
@@ -73,7 +74,7 @@ export function startBridge() {
         var view = newActiveView() || newAnyView();
         var row = view ? newViewRow(view) : null;
         var seg = row ? newSegmentEl(row, 'source') : null;
-        var pm = window.__serapiBridge.require('adapter_dom.js').queryProseMirror(seg);
+        var pm = __adapterDom.queryProseMirror(seg);
         var srcView = pm ? newFindView(pm) : null;
         return srcView ? newSegmentTokens(srcView) : [];
       } catch (e) { return []; }
@@ -449,7 +450,7 @@ export function startBridge() {
       for (var j = 0; j < roots.length && !(out.src && out.tgt); j++) {
         scanLangFields(roots[j], 0, out, seen);
       }
-      if (!out.src || !out.tgt) try { var sEl = window.__serapiBridge.require('adapter_dom.js').query(document, '[data-segment-type="source"][lang]'), tEl = window.__serapiBridge.require('adapter_dom.js').query(document, '[data-segment-type="target"][lang]');
+      if (!out.src || !out.tgt) try { var sEl = __adapterDom.query(document, '[data-segment-type="source"][lang]'), tEl = __adapterDom.query(document, '[data-segment-type="target"][lang]');
         if (!out.src && sEl) { out.src = String(sEl.getAttribute('lang') || ''); out.fromDom = true; }
         if (!out.tgt && tEl) { out.tgt = String(tEl.getAttribute('lang') || ''); out.fromDom = true; }
       } catch (e) {}
