@@ -245,3 +245,9 @@
 - workspace bridgeHealth 保存 adapterSchema；ready 但 schema!=1 归一为 degraded/errorCode adapter-schema-unsupported；write-back save/confirm/reject 同时拒绝非1 schema。
 - capabilities 测试更新；全量169/169、Electron contracts/check_arch通过。
 - 补齐 capabilityEvidence per-feature probe/unavailable、min/maxProtocolVersion、statusVocabulary；term gate 也检查 adapterSchema；真机 schema=2 模拟：save stage bridge 拒绝、quick-add toast 禁用，随后恢复 ready。仍待每feature独立probe函数细化、真实13.0 fixtures（A09暂缓）。
+
+### 本分支：E355 ADR-0025 阶段1 适配器访问基线（2026-12-22）
+
+- 新增 tests/adapter-access-baseline.json：当前 bridge 私有 React/ProseMirror/DOM selector 访问清单，10 files / 21 occurrences（querySelector/querySelectorAll/reactFiber/reactProps/pmViewDesc/div.ProseMirror）。
+- 新增 test_adapter_boundary.py 静态门禁：新文件/任一文件计数增长即失败，后续提取阶段只降不升；这是迁移台账，不声称 adapter 提取已完成。
+- 全量170/170、check_arch PASS。后续阶段：读侧 snapshot adapter 提取、写侧/row ops 提取、清残留。

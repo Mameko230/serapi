@@ -1,0 +1,16 @@
+{
+  "description": "ADR-0025 phase1 baseline: private React/ProseMirror/DOM selector access counts must not grow; extraction phases only lower this.",
+  "total": 21,
+  "files": {
+    "bridge.js": 1,
+    "capabilities.js": 1,
+    "editor_detect.js": 1,
+    "new_rows.js": 1,
+    "new_rows_dom.js": 3,
+    "page_helpers.js": 1,
+    "page_info.js": 3,
+    "preview_context.js": 5,
+    "row_ops.js": 2,
+    "segment_view.js": 3
+  }
+}
