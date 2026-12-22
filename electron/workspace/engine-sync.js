@@ -390,19 +390,21 @@ function scheduleEngineRefresh(delay = 700) {
 let documentSwitchTransaction = null;
 let documentTransitionLocks = 0;
 let documentGeneration = 0;
-let bridgeHealth = { state: "unknown", errorCode: "", injectId: "", buildId: "" };
+let bridgeHealth = { state: "unknown", errorCode: "", injectId: "", buildId: "", adapterSchema: 0 };
 function setBridgeStatus(data) {
   const d = data || {};
   bridgeHealth = {
     state: String(d.state || "unknown"), errorCode: String(d.errorCode || ""),
     injectId: String(d.injectId || ""), buildId: String(d.buildId || ""),
     retryInMs: Number(d.retryInMs) || 0,
+    adapterSchema: Number(d.adapterSchema) || 0,
   };
   return bridgeHealth;
 }
 function getBridgeStatus() { return bridgeHealth; }
 function bridgeWriteBlocked() {
-  return ["failed", "timeout", "degraded"].includes(String(bridgeHealth.state || ""));
+  if (["failed", "timeout", "degraded"].includes(String(bridgeHealth.state || ""))) return true;
+  return Number(bridgeHealth.adapterSchema || 0) > 0 && Number(bridgeHealth.adapterSchema) !== 1;
 }
 
 const waitForDocumentSwitch = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

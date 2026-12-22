@@ -352,7 +352,7 @@ async function saveCurrentSegmentInner(confirm, options) {
 async function saveCurrentSegment(confirm, options) {
   if (typeof getBridgeStatus === "function") {
     const bh = getBridgeStatus();
-    if (bh && ["failed", "timeout", "degraded"].includes(String(bh.state || ""))) {
+    if (bh && (["failed", "timeout", "degraded"].includes(String(bh.state || "")) || (Number(bh.adapterSchema || 0) > 0 && Number(bh.adapterSchema) !== 1))) {
       return { ok: false, wrote: false, confirmed: false, stage: "bridge", reason: "bridge-not-ready:" + String(bh.errorCode || "unknown") };
     }
   }
@@ -486,7 +486,7 @@ async function rejectAllowed(host, seg) {
 async function rejectCurrentSegment() {
   if (typeof getBridgeStatus === "function") {
     const bh = getBridgeStatus();
-    if (bh && ["failed", "timeout", "degraded"].includes(String(bh.state || ""))) {
+    if (bh && (["failed", "timeout", "degraded"].includes(String(bh.state || "")) || (Number(bh.adapterSchema || 0) > 0 && Number(bh.adapterSchema) !== 1))) {
       return { ok: false, rejected: false, stage: "bridge", reason: "bridge-not-ready:" + String(bh.errorCode || "unknown") };
     }
   }

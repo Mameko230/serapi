@@ -238,3 +238,10 @@
 ### E353 reload 缓存修复
 
 - engine:reload 清 bridgeBundle 缓存，恢复 good bundle 后无需重启 app，点击按钮可重新读取 bundle 并恢复 ready。
+
+### 本分支：E354 ADR-0024 version/schema 契约初版（2026-12-22）
+
+- capabilities adapter 增 contractVersion=1/protocolVersion=1/editorVersion空改unknown/capabilitiesSource=probe/schemaSupported=kind new；保留 rowIdentity schema。
+- workspace bridgeHealth 保存 adapterSchema；ready 但 schema!=1 归一为 degraded/errorCode adapter-schema-unsupported；write-back save/confirm/reject 同时拒绝非1 schema。
+- capabilities 测试更新；全量169/169、Electron contracts/check_arch通过。
+- 补齐 capabilityEvidence per-feature probe/unavailable、min/maxProtocolVersion、statusVocabulary；term gate 也检查 adapterSchema；真机 schema=2 模拟：save stage bridge 拒绝、quick-add toast 禁用，随后恢复 ready。仍待每feature独立probe函数细化、真实13.0 fixtures（A09暂缓）。
