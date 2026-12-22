@@ -195,8 +195,16 @@
         invalidate(); return { ok: false, changed: true };
       }
       const tgtText = units.tgt.slice(ts, ts + tc).map((unit) => unit.text).join("");
-      const same = v3.sourceKeyOf(units.src.slice(ss, ss + sc)) === entry.sourceKey;
-      if (!same || tgtText.trim() !== String(entry.targetText || "").trim()) {
+      const freshSource = units.src.slice(ss, ss + sc);
+      const freshTarget = units.tgt.slice(ts, ts + tc);
+      const same = v3.sourceKeyOf(freshSource) === entry.sourceKey;
+      // Visible text alone misses tag-only remote edits (removed/moved/renamed
+      // pills). Compare the token structure too so mapped native references
+      // from the cached candidate cannot be inserted into a changed row.
+      const sameSourceTokens = v3.tokenSignatureOf(freshSource) === entry.sourceSignature;
+      const sameTargetTokens = v3.tokenSignatureOf(freshTarget) === entry.targetSignature;
+      if (!same || !sameSourceTokens || !sameTargetTokens
+          || tgtText.trim() !== String(entry.targetText || "").trim()) {
         invalidate(); return { ok: false, changed: true };
       }
       return { ok: true };

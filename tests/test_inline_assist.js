@@ -237,6 +237,22 @@ function show() {
   assert.strictEqual(quiet.prevented, false, 'Tab stays untouched without a visible suggestion');
   assert.deepStrictEqual(inserted, ['检测']);
 
+  // E336: an unplaceable ghost must not stay active behind a hidden root.
+  reset();
+  const layout = win.SerapiInlineAssistV3Core;
+  const realOverlap = layout.overlapsEditorText;
+  layout.overlapsEditorText = () => true;
+  try {
+    assert.strictEqual(show(), null, 'a ghost that must be hidden is not an active suggestion');
+    assert.strictEqual(api.isVisible(), false);
+    e = key('Tab');
+    fire('keydown', e);
+    assert.strictEqual(e.prevented, false, 'Tab is not consumed by a hidden ghost');
+    assert.deepStrictEqual(inserted, [], 'hidden ghost never inserts text');
+  } finally {
+    layout.overlapsEditorText = realOverlap;
+  }
+
   reset();
   show();
   let esc = key('Escape');

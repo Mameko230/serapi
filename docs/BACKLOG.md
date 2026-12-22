@@ -186,6 +186,7 @@
 
 - [ ] 确认乐观策略：真实 confirm POST 前已成功提示/自动前进；失败需完整 rollback 原行/草稿或改为等真实终态再前进，需产品+ADR 决定（审计 D-02）。
 - [ ] `autosave-manager` 在 clearAll/多行插入/采用相似句时应按新 model 而非重绘前旧 DOM 排草稿；copySourceToTarget 应排草稿（审计 B-06）。
-- [ ] inline-assist hidden ghost 仍 active/Tab 可插入（B-14）；异步 verify 后须重读 prefix/hits/lock/composing（B-15）；V3 对成功写回/远端更新的 freshness、空译行新增 entry、tag-level verify、soft-newline 续写（B-16/17、D-04/D-08）；大文档 pickCandidate O(entries×editDistance) 约84ms@5000 synthetic（B-20）。
+- [x] E336 已修 B-14/B-15/B-17：hidden ghost → inactive/Tab 不消费；async verify 后重算完整上下文并在新 active 时放弃；V3 verify 比 source/target token signatures（Tag-only 变化失效）。
+- [ ] inline-assist 后续：B-16 V3 freshness（成功写回/远端 row-content-updated 更新索引、空译行补 entry、invalidate 真正释放 V3 快照）；D-04/D-08 soft-newline 契约待决定；B-20 pickCandidate O(entries×editDistance) 约84ms@5000 synthetic。
 - [ ] row-status 刷新在途时新 rowIds 被 drop 无重排，需 queued retry（B-21）；completion/cancel 多路径生成代次继续统一到 ADR-0014 owner（D-01/D-05）。
 - [ ] memoQ 适配后续：rowId 改 opaque string/server cursor（A-02）；状态词表单一 canonical 映射（A-04）；术语 REST/旧 RPC 统一 envelope 校验并移除 raw body 诊断日志（A-05）；native filter 完整性信号（A-06）；preview 去本地化/硬编码选择器（A-07）；真实注入 ready 握手与失败重试（A-08）；按 memoQ 版本维护脱敏 contract fixtures（A-09）。

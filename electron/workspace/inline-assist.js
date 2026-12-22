@@ -153,6 +153,11 @@
       if (ghost && ghost.preview) { ghost.preview.hidden = true; ghost.preview.textContent = ""; }
     }
 
+    function ghostVisible() {
+      return !!(ghost && ghost.root && ghost.root.hidden === false
+        && (!ghost.root.style || ghost.root.style.visibility !== "hidden"));
+    }
+
     function showGhost(candidate, rect) {
       const g = ensureGhost();
       if (!g) return false;
@@ -178,7 +183,9 @@
         width = Number(g.root.offsetWidth) || 0; height = Number(g.root.offsetHeight) || 0;
         pos = layout.placeGhost(rect, width, height, Number(window.innerWidth) || 0, Number(window.innerHeight) || 0);
         if (layout.overlapsEditorText(document, pos.left, pos.top, width, height)) {
-          g.root.hidden = true; return true;
+          g.root.hidden = true;
+          if (g.preview) { g.preview.hidden = true; g.preview.textContent = ""; }
+          return false;
         }
       } else if (g.preview) {
         g.preview.hidden = true; g.preview.textContent = "";
@@ -436,43 +443,45 @@
         && range.startOffset === active.startOffset;
     }
 
-    function activeIsValid() {
-      if (!active || !core) return false;
+    function activeIsValid(state = active, requireVisible = true) {
+      if (!state || !core) return false;
+      if (requireVisible && !ghostVisible()) return false;
       if (deps.isComposing && deps.isComposing()) return false;
       const seg = deps.getCurrentSegment ? deps.getCurrentSegment() : null;
-      if (!seg || seg !== active.segment || seg.locked) return false;
-      if (active.editor.isConnected === false || active.line.isConnected === false) return false;
+      if (!seg || seg !== state.segment || seg.locked) return false;
+      if (state.editor.isConnected === false || state.line.isConnected === false) return false;
       const selection = getSelection();
-      if (!sameCaret(selection)) return false;
+      if (!state || !selection || !selection.rangeCount || !selection.isCollapsed) return false;
       const range = selection.getRangeAt(0);
-      if (closest(range.startContainer, ".b-target-editor") !== active.editor) return false;
+      if (!range || range.startContainer !== state.startContainer || range.startOffset !== state.startOffset) return false;
+      if (closest(range.startContainer, ".b-target-editor") !== state.editor) return false;
       const epoch = deps.getHitsEpoch ? deps.getHitsEpoch() : 0;
-      if (epoch !== active.epoch) return false;
+      if (epoch !== state.epoch) return false;
       if (["sentence-reuse", "sentence-continuation", "tm-reuse", "tm-continuation",
-        "sentence-v3-reuse", "sentence-v3-continuation"].includes(active.candidate.kind)) {
-        const targetBefore = v2 ? v2.textBeforeCaret(range, active.line) : "";
-        const tailInfo = v3Layer ? window.SerapiInlineAssistV3Core.sentenceTail(range, active.line, document) : null;
+        "sentence-v3-reuse", "sentence-v3-continuation"].includes(state.candidate.kind)) {
+        const targetBefore = v2 ? v2.textBeforeCaret(range, state.line) : "";
+        const tailInfo = v3Layer ? window.SerapiInlineAssistV3Core.sentenceTail(range, state.line, document) : null;
         const fresh = sentenceCandidateFor(seg, targetBefore, true, tailInfo);
-        return !!fresh && fresh.kind === active.candidate.kind
-          && fresh.targetText === active.candidate.targetText
-          && fresh.suffix === active.candidate.suffix
-          && fresh.rowNo === active.candidate.rowNo
-          && fresh.rowKey === active.candidate.rowKey
-          && fresh.entryKey === active.candidate.entryKey
-          && !!fresh.overwrite === !!active.candidate.overwrite
-          && fresh.sourceIndex === active.candidate.sourceIndex
-          && fresh.targetIndex === active.candidate.targetIndex
-          && fresh.hitIndex === active.candidate.hitIndex
-          && fresh.droppedTags === active.candidate.droppedTags
-          && JSON.stringify(fresh.tokens || null) === JSON.stringify(active.candidate.tokens || null);
+        return !!fresh && fresh.kind === state.candidate.kind
+          && fresh.targetText === state.candidate.targetText
+          && fresh.suffix === state.candidate.suffix
+          && fresh.rowNo === state.candidate.rowNo
+          && fresh.rowKey === state.candidate.rowKey
+          && fresh.entryKey === state.candidate.entryKey
+          && !!fresh.overwrite === !!state.candidate.overwrite
+          && fresh.sourceIndex === state.candidate.sourceIndex
+          && fresh.targetIndex === state.candidate.targetIndex
+          && fresh.hitIndex === state.candidate.hitIndex
+          && fresh.droppedTags === state.candidate.droppedTags
+          && JSON.stringify(fresh.tokens || null) === JSON.stringify(state.candidate.tokens || null);
       }
-      const fragment = core.fragmentBeforeCaret(range, active.line);
-      if (fragment !== active.candidate.fragment) return false;
+      const fragment = core.fragmentBeforeCaret(range, state.line);
+      if (fragment !== state.candidate.fragment) return false;
       const fresh = candidateFor(deps.getHits ? deps.getHits() : [], seg.src, fragment);
-      return !!fresh && fresh.kind === active.candidate.kind
-        && fresh.targetText === active.candidate.targetText
-        && fresh.fragment === active.candidate.fragment
-        && fresh.suffix === active.candidate.suffix;
+      return !!fresh && fresh.kind === state.candidate.kind
+        && fresh.targetText === state.candidate.targetText
+        && fresh.fragment === state.candidate.fragment
+        && fresh.suffix === state.candidate.suffix;
     }
 
     async function handleKeydown(event) {
@@ -490,6 +499,7 @@
           return;
         }
         const candidate = active.candidate;
+        const expectedActive = active;
         const overwriteRange = active.overwriteRange || candidate.overwriteRange || null;
         const expectedSegment = active.segment;
         const expectedContainer = active.startContainer;
@@ -504,6 +514,10 @@
             }
             return;
           }
+          // The verify await can yield while the caret/prefix/epoch/lock/composing
+          // state changes. Re-evaluate the complete acceptance context and do
+          // not let this already-consumed Tab insert into a new state.
+          if (active || !activeIsValid(expectedActive, false)) return;
           const nowSeg = deps.getCurrentSegment ? deps.getCurrentSegment() : null;
           const nowSelection = getSelection();
           if (nowSeg !== expectedSegment || !nowSelection || !nowSelection.rangeCount

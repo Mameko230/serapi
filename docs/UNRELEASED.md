@@ -22,6 +22,7 @@
 | 待发版 | Bug 修复（B 类） | E333 文档切换回退定位与字数进度：无记忆新文档回到首段顶部，已翻译统计随当前文档更新，迟到 rowMeta 不覆盖新文档 | 本分支 | agent | dev 通过（实际无记忆文档切换验证）；安装版待复测 |
 | 待发版 | Bug/设计加固（B 类，P0 相邻） | E334 跨文档状态/草稿隔离、save/confirm/ack 迟到覆盖防护、筛选/虚拟块/preview 切换竞态、统一 generation 与版本化 adapter 契约 | 本分支 | agent | 离线守卫通过；待 dev/安装版复测 |
 | 待发版 | 行为保持重构（B 类） | E335 app.js 只接线第一刀：限制快照/hint 归 editor-render，Tag pill 入口归 tag-profile-ui；降低 app 预算并加 shrink-only legacy allowlist 守卫 | 本分支 | agent | 离线通过 |
+| 待发版 | Bug/安全修复（B 类） | E336 inline-assist 失败即关闭：隐藏 ghost 不再 active/吃 Tab；异步 verify 后重查完整接受上下文；V3 校验 Tag token 签名 | 本分支 | agent | 离线通过，待真实 Electron 几何/慢验证冒烟 |
 
 ## 详细记录
 
@@ -102,3 +103,11 @@
 - app.js：**4,499 → 4,318 行**；`tests/architecture_budget.py` 的 APP_MAX_LINES 同步降至 **4,318**（只降不升）。
 - 新门禁 `tests/test_app_wiring_only.py` + `tests/app_wiring_allowlist.json`：登记 470 个 legacy app 顶层函数并冻结各自最大行数（只许缩短/移除），任何新顶层函数只有一行 delegate 才可通过；新业务逻辑必须落 owner module。提取函数需同步缩短 allowlist。
 - 守卫：`test_editor_render_guard.js` 直接验证 limit 快照/超限行/chip；`test_tag_label_limit.js` 验证 weightedLength；Electron `workspace-contract.js` 改为检查 editor-render/tag-profile-ui owner 与 app 一行接线；`test_app_wiring_only.py`、`test_architecture_limits.py`。
+
+
+### 本分支：E336 inline-assist 失败即关闭（2026-12-22）
+
+- B-14：`showGhost` compact 仍与正文重叠时隐藏 root 并清 statusbar preview、返回 false，不再留下 active 候选；`activeIsValid` 与 Tab 接受都要求当前 ghost 真正可见（root 非 hidden 且 visibility 非 hidden）。
+- B-15：Tab 的 `verifyCandidate` await 后重新执行完整 `activeIsValid`（caret/container/offset、prefix/tail、hits epoch、segment/lock/composing、重新计算的 candidate/tokens），并拒绝已有新 active 的状态；旧候选不再因仅 caret 位置相同窗口而插入。
+- B-17：V3 entries 增加 source/target token signature；verify 除归一化可见文本外也比 token 结构，Tag-only 增删/移动/改名（可见文字相同）会使缓存候选失效并取消 Tab，不插入旧 nativeRef tokens。
+- 守卫：`test_inline_assist.js`（重叠隐藏 ghost 不显示/不消费 Tab）、`test_inline_assist_v3.js`（deferred verify 期间前缀变化；同文本不同 Tag 身份失败）。已通过既有 V3 eval/core/memory 与 inline core 测试。真实 Electron 下几何布局和慢网络 verify 体验待安装版冒烟。
