@@ -6,12 +6,14 @@
     const window = deps.window;
     const ctx = deps.ctx;
     const statusAuthority = deps.statusAuthority;
-    function statusRowId(seg) {
+function statusRowId(seg, identityMode) {
   var id = deps.segmentRowId(seg);
   if (id !== null && id !== undefined) return String(id);
+  // Only a legacy adapter that explicitly declares dense-positional may map
+  // an unloaded placeholder's display rowNo to a rowId. Opaque adapters must
+  // supply placeholder rowIds from their server catalog; otherwise skip it.
+  if (identityMode !== "dense-positional") return null;
   var no = Number(seg && seg.no);
-  // Engine listRows -> workspace virtual scaffold keeps rowNo; modern memoQ
-  // currently exposes dense zero-based rowId = rowNo - 1 even for unloaded rows.
   return Number.isFinite(no) && no > 0 ? String(no - 1) : null;
 }
 
@@ -285,7 +287,14 @@ async function refreshVisibleStatuses(force) {
       return deps.legacySyncRowStatuses(host);
     }
     if (!ticketIsCurrent()) return false;
-    ids = ctx.segments.map(statusRowId).filter((id) => id !== null);
+    let identityMode = "";
+    try {
+      const capsReply = await host.invokeEngineApi("capabilities", []);
+      const ri = capsReply && capsReply.ok && capsReply.value && capsReply.value.adapter && capsReply.value.adapter.rowIdentity;
+      if (ri && ri.schema === "opaque-rowid-v1") identityMode = String(ri.mode || "");
+    } catch (_) {}
+    if (!ticketIsCurrent()) return false;
+    ids = ctx.segments.map((seg) => statusRowId(seg, identityMode)).filter((id) => id !== null);
     if (!ids.length) return false;
     const reply = await host.invokeEngineApi("rowStatuses", [ids]);
     if (!ticketIsCurrent()) return false;
@@ -296,7 +305,7 @@ async function refreshVisibleStatuses(force) {
     let changed = false;
     let missingSettled = 0;
     for (const seg of ctx.segments) {
-      const status = fresh.get(String(statusRowId(seg)));
+      const status = fresh.get(String(statusRowId(seg, identityMode)));
       if (!status) {
         // metaOnly can omit a row entirely. For settled rows, verify through
         // the row cache instead of silently keeping a stale local status.
