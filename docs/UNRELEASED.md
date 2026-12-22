@@ -297,3 +297,8 @@
 - 原因：首次文档仅100行未滚动时 documentRowTotal/桥 total 可停在100；跳转超已知总数时原探测 windowRows[0,1] 只能验证旧100窗口，永远不能扩张，错误 toast 文档只有100段。
 - 修复：jump-dialog 探测 windowRows[target-1,1]，以返回行是否包含 target 判断存在；存在才推进 total，至少保留 target，不把 fake probed total当上限；不存在提示文档没有第N段且不伪造总数。
 - 真机：设置 documentRowTotal=100 后跳1500 -> total=2500、current=1500、toast已定位到第1500段；test_jump_dialog 更新通过。
+
+### 本分支：E363 额外换行复用最后有效原文模板（2026-12-22）
+
+- tag-write-plan extraTemplate 改为 sourceNewlines 最后一个有效换行模板；全局/项目换行规则与 mq:ch 同等有效，不再只优先 project-custom。等量仍按原文顺序逐个绑定；缺原文模板仍保留裸 newline 路径。
+- test_tag_write_plan 更新：source [custom br,mq:ch] 额外第三换行复用最后 mq:ch(copyOfSource)；P0-06守卫通过。

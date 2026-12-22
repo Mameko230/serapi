@@ -30,12 +30,11 @@
         token && token.t === "tag" && token.nativeRef && isNewline(token)
       ));
       const ordinaryBound = T.bindSourceTags(tokens, located, isProjectNewline);
-      const customTemplates = sourceNewlines.filter((token) => (
-        token.name !== "mq:ch" && isProjectCustomNewline(token)
-      ));
-      const chTemplates = sourceNewlines.filter((token) => token.name === "mq:ch");
-      const extraTemplate = customTemplates[customTemplates.length - 1]
-        || chTemplates[chTemplates.length - 1] || null;
+      // Any effective global/project newline rule is equally valid. For an
+      // excess target break, reuse the last effective source newline template
+      // in original order (not only project-custom rules or mq:ch).
+      const extraTemplate = sourceNewlines.length
+        ? sourceNewlines[sourceNewlines.length - 1] : null;
       let newlineCursor = 0;
       return ordinaryBound.map((token) => {
         if (!token || (token.t !== "newline" && !(token.t === "tag" && isNewline(token)))) return token;
