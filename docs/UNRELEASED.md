@@ -26,6 +26,7 @@
 | 待发版 | Bug 修复（B 类） | E337 autosave 程序化改写按新 model 快照排草稿：清空、多行插入、相似句采用、copySource 不再读重绘前旧 DOM | 本分支 | agent | 离线通过 |
 | 待发版 | Bug/安全修复（B 类） | E338 status-sync 在途不丢新 rowIds；术语 REST 统一 HTTP/Success/Value.Result envelope 校验并移除 raw body 日志 | 本分支 | agent | 离线通过 |
 | 待发版 | Bug 修复（B 类） | E339 V3 freshness：空译行写回后可补 index entry、清空移除、成功写回/远端 row update 刷新、换文档立即释放旧 snapshot | 本分支 | agent | 离线通过 |
+| 待发版 | Bug 修复（B 类） | E340 confirm 轮询接受 r1Confirmed/r2Confirmed，与 row_status reviewer 别名统一 | 本分支 | agent | 离线通过 |
 
 ## 详细记录
 
@@ -136,3 +137,8 @@
 - `inlineAssist.refreshRow(seg)` / `invalidateDocument()` 公开给组合根：write-back 成功后刷新该行（含 confirm 旧行，不等 render）；engine-sync `applyRemoteSegment` 在模型更新后通知 V3 refresh；docChanged 通知立即 `v3Layer.invalidate()`，不再把旧快照留到下次 prepare。
 - 既有 `invalidate()`（hits 面板重绘）仍不清 V3，避免自动刷新使整份索引失效。
 - 守卫：`test_inline_assist_v3.js` 首次写回补 missing entry、清空移除、invalidateDocument 触发重新扫描；write-back/engine-sync hooks 由既有 runtime/contract 覆盖。
+
+
+### 本分支：E340 status 词表别名对齐（2026-12-22）
+
+- A-04 部分：确认轮询成功白名单补 r1Confirmed/r2Confirmed（row_status 早已映射 reviewer1/2）；新增 test_status_vocabulary 防止再次分叉。未知状态 fail-open 的更大语义改动仍未做，继续保留在 BACKLOG/ADR 后续。

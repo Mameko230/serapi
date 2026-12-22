@@ -96,7 +96,7 @@ export function create(deps) {
         var tries = 0;
         var confirmedSeen = false;
         function isConfirmedStatus(st) {
-          return /^(confirmed|manuallyConfirmed|trConfirmed|translated|translatedConfirmed|reviewer1Confirmed|reviewer2Confirmed|proofread|reviewed)$/i.test(st);
+          return /^(confirmed|manuallyConfirmed|trConfirmed|translated|translatedConfirmed|reviewer1Confirmed|reviewer2Confirmed|r1Confirmed|r2Confirmed|proofread|reviewed)$/i.test(st);
         }
         function poll() {
           tries += 1;
