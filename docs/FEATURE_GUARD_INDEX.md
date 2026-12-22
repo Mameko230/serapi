@@ -145,3 +145,4 @@
 | E337 autosave 模型快照：程序化改写传入新 model lines/tokens，copySource 补排草稿，不读旧 DOM | `tests/test_autosave_manager.js`、`electron/tests/workspace-contract.js` | E337（离线通过） |
 | E338 status-sync 在途队列 + 术语 envelope：in-flight 不消费 pending ids 并重试；HTTP/Session/Success/Value.Result 统一校验；移除 term raw body 日志 | `tests/test_term_quick_add_new.js`、`tests/test_term_quick_add.js`、`tests/test_term_add_diagnostics.js`、`tests/test_filter_runtime.js`、bridge contracts | E338（离线通过，待真机 envelope） |
 | E339 V3 freshness：首次写回补 empty-row entry，清空移除，成功写/远端更新刷新，切文档立即丢 snapshot | `tests/test_inline_assist_v3.js`、inline-assist runtime/contract | E339（离线通过） |
+| E340 confirm 状态别名：r1Confirmed/r2Confirmed 与 reviewer1/2 映射一致 | `tests/test_status_vocabulary.js`、`tests/test_new_editor_actions.js` | E340（离线通过） |
