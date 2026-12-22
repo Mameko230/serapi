@@ -227,3 +227,10 @@
 - 策略修订：fail 分支查询 window.__md，仅未建立时允许自动整包重试；已建立后 handshake/模块失败不再注入，保持 ready=false/failed。坏 bundle 真机8秒后仍inj-1 failed 未重注入、未误报 ready。ADR-0023 增补修订说明。
 - 预启动顶层 throw 真机：修正 retry timer 不被 nav epoch 取消、并改用目标级 __serapiInjectRetries 预算后，观察到 inj1→inj2→inj3→inj4 后停止，md=false/ready=false，有界重试通过（最多3次重试）。
 - workspace bridge-status consumer：engine-sync 保存脱敏 bridgeHealth，engine-events 收 bridge-status 并 toast 失败原因/手动刷新提示；write-back save/confirm/reject 入口在 failed/timeout/degraded 时 fail-closed 返回 stage:bridge/reason:bridge-not-ready。静态守卫加入 test_bridge_ready_handshake。仍待：TM/TB 写入口统一 gate、手动重载按钮、handshake超时/导航竞态真机与 A-01 schema。
+
+### 本分支：E352 ADR-0023 后续收尾（2026-12-22）
+
+- main injectTimeout：bundle execute 12s、ready probe 2s、__md probe 800ms；超时返回 handshake-timeout/probe-timeout，不把 pending Promise 当 ready。
+- term-editor 普通新增/编辑、quick-add 入口接 bridgeHealth gate，failed/timeout/degraded 拒绝写并 toast。
+- engine-events 失败时显示可点击 Reload Engine 按钮；preload reloadEngine -> main engine:reload IPC 重置 flags/重试预算并 reload Engine。
+- IPC bridge-ready 只接受已由 main handshake 校验（validated + injectId/buildId 匹配）的事件；main 校验成功后自己向 workspace 转发脱敏 bridge-ready。真机重启正常：8秒时仍在加载，再等待后 bridge ok=true/2500行/preview2500。全量 serapi 169/169、Electron contracts 通过、check_arch PASS。

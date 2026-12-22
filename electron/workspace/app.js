@@ -2288,7 +2288,7 @@ const termEditor = window.SerapiTermEditor.create({
   renderHitDetail,
   scheduleTermHighlights,
   clearPaneSelections,
-  afterTermMutation,
+  afterTermMutation, getBridgeStatus: () => engineSync.getBridgeStatus(),
 });
 
 function openTermEditor() { return termEditor.openEditor(); }

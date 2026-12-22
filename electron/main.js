@@ -1059,7 +1059,14 @@ function loadBridgeBundle() {
 }
 
 let injectSequence = 0;
+let currentInjectExpectation = null;
 const INJECT_RETRY_DELAYS = [300, 1000, 3000];
+function injectTimeout(promise, ms, code) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(code)), ms);
+    Promise.resolve(promise).then((value) => { clearTimeout(timer); resolve(value); }, (err) => { clearTimeout(timer); reject(err); });
+  });
+}
 async function injectBridge(targetView) {
   const target = targetView || engine;
   if (!target || target.__serapiInjected || target.__serapiInjecting) return;
@@ -1076,10 +1083,11 @@ async function injectBridge(targetView) {
     // whole bundle on top of it; only failures before bootstrap are safe to
     // retry. Post-bootstrap failures stay failed until the user reloads.
     let bridgeBootstrapped = true;
-    try { bridgeBootstrapped = !!(await target.webContents.executeJavaScript('!!window.__md', true)); } catch (_) {}
+    try { bridgeBootstrapped = !!(await injectTimeout(target.webContents.executeJavaScript('!!window.__md', true), 800, 'probe-timeout')); } catch (_) {}
     const attempts = Number(target.__serapiInjectRetries || 0);
     const retryInMs = !bridgeBootstrapped && attempts < INJECT_RETRY_DELAYS.length ? INJECT_RETRY_DELAYS[attempts] : 0;
     target.__serapiInjectRetries = attempts + 1;
+    if (currentInjectExpectation && currentInjectExpectation.injectId === injectId) currentInjectExpectation = null;
     sendWorkspaceEvent({ type: 'bridge-status', data: { injectId, state: 'failed', errorCode, modules: [], buildId: '', retryInMs } });
     try { console.error('[serapi] engine bridge failed: ' + errorCode); } catch (_) {}
     if (retryInMs) {
@@ -1092,14 +1100,17 @@ async function injectBridge(targetView) {
     const buildId = crypto.createHash('sha256').update(bridgeBundle).digest('hex').slice(0, 16);
     const boot = { injectId, buildId, protocolVersion: 1 };
     if (navEpoch !== Number(target.__serapiNavigationEpoch || 0)) throw new Error('handshake-navigation-changed');
-    await target.webContents.executeJavaScript('window.__SERAPI_BOOTSTRAP = ' + JSON.stringify(boot) + '; window.__serapiBridgeReady = null;\n' + bridgeBundle, true);
-    const ready = await target.webContents.executeJavaScript('window.__serapiBridgeReady || null', true);
+    currentInjectExpectation = boot;
+    await injectTimeout(target.webContents.executeJavaScript('window.__SERAPI_BOOTSTRAP = ' + JSON.stringify(boot) + '; window.__serapiBridgeReady = null;\n' + bridgeBundle, true), 12000, 'handshake-timeout');
+    const ready = await injectTimeout(target.webContents.executeJavaScript('window.__serapiBridgeReady || null', true), 2000, 'handshake-timeout');
     if (!ready || String(ready.injectId) !== injectId || String(ready.buildId) !== buildId) throw new Error('handshake-mismatch');
     if (!ready.ok) throw new Error(String(ready.errorCode || 'bridge-not-ready'));
     if (navEpoch !== Number(target.__serapiNavigationEpoch || 0)) throw new Error('handshake-navigation-changed');
     target.__serapiInjected = true; target.__serapiBridgeReady = true; target.__serapiInjectRetries = 0;
+    if (currentInjectExpectation && currentInjectExpectation.injectId === injectId) currentInjectExpectation.validated = true;
     if (target === engine) { engineInjected = true; engineBridgeReady = true; }
     sendWorkspaceEvent({ type: 'bridge-status', data: { injectId, state: 'ready', errorCode: '', modules: ready.modules || {}, buildId, adapterSchema: ready.adapterSchema || 1, retryInMs: 0 } });
+    sendWorkspaceEvent({ type: 'bridge-ready', data: { injectId, buildId, protocolVersion: 1, adapterSchema: ready.adapterSchema || 1, modules: ready.modules || {}, t: Date.now() } });
     console.log('[serapi] engine bridge ready (handshake)');
     const smokeApi = process.env.SERAPI_ENGINE_INVOKE;
     if (smokeApi) {
@@ -1669,6 +1680,14 @@ ipcMain.handle('config:update-ui', (_event, patch) => {
   }
 });
 ipcMain.handle('engine:show', () => { autoReturnArmed = false; setEngineVisible(true); return true; });
+ipcMain.handle('engine:reload', () => {
+  if (!engine || engine.webContents.isDestroyed()) return false;
+  engineInjected = false; engineBridgeReady = false;
+  engine.__serapiInjected = false; engine.__serapiBridgeReady = false;
+  engine.__serapiInjectRetries = 0;
+  engine.webContents.reload();
+  return true;
+});
 ipcMain.handle('tabs:list', () => tabPayload());
 ipcMain.handle('tabs:create', () => {
   const tab = addEngineTab(engine ? engine.webContents.getURL() : '', 'memoQ', false);
@@ -1691,6 +1710,10 @@ ipcMain.on('engine:bridge', (_event, payload) => {
     const parsed = JSON.parse(String(payload));
     lastEngineEvent = { type: parsed.type || '', time: Date.now() };
     if (parsed.type === 'bridge-ready') {
+      const readyData = parsed.data || {};
+      if (!currentInjectExpectation
+          || String(readyData.injectId || '') !== String(currentInjectExpectation.injectId)
+          || String(readyData.buildId || '') !== String(currentInjectExpectation.buildId)) return;
       engineBridgeReady = true;
       if (engine) engine.__serapiBridgeReady = true;
       console.log('[serapi] engine bridge ready');

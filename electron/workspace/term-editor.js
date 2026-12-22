@@ -30,6 +30,15 @@
     let termPending = null;
     let termQuickContext = null;
     let termEditing = null;
+    function termBridgeBlocked() {
+      const get = deps.getBridgeStatus;
+      const bh = typeof get === "function" ? get() : null;
+      if (bh && ["failed", "timeout", "degraded"].includes(String(bh.state || ""))) {
+        toast("Bridge 未就绪：已禁用术语写入，请刷新或重载 Engine Tab");
+        return true;
+      }
+      return false;
+    }
 
 function termAddErrorText(raw, fallback) {
   const text = String(raw || fallback || "unknown").trim();
@@ -139,6 +148,7 @@ async function openTermEditor() {
 }
 
 async function submitTermAdd() {
+  if (termBridgeBlocked()) return;
   const source = String((document.querySelector("#termSource") || {}).value || "").trim();
   const target = String((document.querySelector("#termTarget") || {}).value || "").trim();
   const tbGuid = String((document.querySelector("#termBase") || {}).value || "").trim();
@@ -187,6 +197,7 @@ async function submitTermAdd() {
 }
 
 async function quickAddTerm() {
+  if (termBridgeBlocked()) return;
   const source = selectedTextIn(".source-text") || paneSelectionMemory.source;
   const target = selectedTextIn(".target-text") || paneSelectionMemory.target;
   if (!source || !target) {

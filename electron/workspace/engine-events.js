@@ -17,6 +17,22 @@
       if (["failed", "timeout", "degraded"].includes(String(d.state || ""))) {
         const code = String(d.errorCode || "unknown").slice(0, 48);
         deps.toast("Bridge 未就绪（" + code + "）：已禁用写操作，请刷新或重载 Engine Tab");
+        let button = document.getElementById("bridgeReloadBtn");
+        if (!button) {
+          button = document.createElement("button");
+          button.id = "bridgeReloadBtn";
+          button.type = "button";
+          button.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:9999";
+          button.addEventListener("click", () => {
+            const host = window.serapiHost;
+            if (host && typeof host.reloadEngine === "function") host.reloadEngine();
+          });
+          document.body.appendChild(button);
+        }
+        button.textContent = "Reload Engine (bridge not ready: " + code + ")";
+      } else if (String(d.state || "") === "ready") {
+        const button = document.getElementById("bridgeReloadBtn");
+        if (button) button.remove();
       }
       return;
     }
