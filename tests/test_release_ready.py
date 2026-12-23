@@ -40,8 +40,10 @@ assert any(item.get("from") == "../bridge" for item in build["extraResources"])
 assert any(item.get("from") == "vendor/serapi-sidecar" for item in build["extraResources"])
 assert not any(item.get("to") == "sidecar/dictionaries" for item in build["extraResources"]), \
     "bundled dictionaries must not be placed inside the PyInstaller sidecar folder"
-assert any(item.get("to") == "dictionaries" for item in build["extraResources"]), \
-    "bundled simplified-Chinese common dictionary resource is packaged"
+assert not any(item.get("to") == "dictionaries" for item in build["extraResources"]), \
+    "no bundled dictionary resources remain; Tomoshi is installer-optional"
+assert not os.path.exists(os.path.join("dictionaries", "ja-zh-thesaurus")), \
+    "bundled common dictionary payload stays removed"
 assert build["win"]["target"] == ["nsis"], "Windows distribution must be Setup-only"
 assert any("workspace/**" == item for item in build["files"])
 nsis = build["nsis"]

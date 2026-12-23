@@ -9,10 +9,10 @@
     "test": "node tests/host-contract.js && node tests/platform-contract.js && node tests/sidecar-contract.js && node tests/workspace-contract.js && node tests/packaging-contract.js && node tests/net-trust-contract.js && node tests/session-cookies-contract.js && node tests/bridge-contract.js && node tests/error-codes-contract.js && node tests/i18n-contract.js && node tests/module-wiring-contract.js && node tests/syntax-contract.js",
     "capture": "electron .",
     "build:sidecar": "node scripts/build-sidecar.cjs",
-    "dist:dir": "node scripts/prepare-app-build.cjs && electron-builder --dir && node scripts/verify-clean-package.cjs",
-    "dist": "node scripts/prepare-app-build.cjs && electron-builder --win nsis && node scripts/verify-clean-package.cjs",
-    "dist:zip": "electron-builder --win zip",
-    "dist:installer": "node scripts/prepare-app-build.cjs && electron-builder --win nsis && node scripts/verify-clean-package.cjs",
+    "dist:dir": "npm run build:sidecar && node scripts/prepare-app-build.cjs && electron-builder --dir && node scripts/verify-clean-package.cjs",
+    "dist": "npm run build:sidecar && node scripts/prepare-app-build.cjs && electron-builder --win nsis && node scripts/verify-clean-package.cjs",
+    "dist:zip": "npm run build:sidecar && electron-builder --win zip",
+    "dist:installer": "npm run build:sidecar && node scripts/prepare-app-build.cjs && electron-builder --win nsis && node scripts/verify-clean-package.cjs",
     "dist:mac:dir": "npm run build:bridge && npm run build:sidecar && electron-builder --mac --dir",
     "dist:mac": "npm run build:bridge && npm run build:sidecar && electron-builder --mac dmg zip",
     "smoke:source": "node tests/source-smoke.js",
@@ -72,13 +72,6 @@
       {
         "from": "vendor/serapi-sidecar",
         "to": "sidecar"
-      },
-      {
-        "from": "../dictionaries",
-        "to": "dictionaries",
-        "filter": [
-          "ja-zh-thesaurus/**"
-        ]
       }
     ],
     "win": {

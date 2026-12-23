@@ -37,7 +37,12 @@
 | 待发版 | 架构改造（C 类，ADR-0022，阶段1） | E350 rows_store 引入 opaque string rowId normalize/denseRowNo，entry 不再 Number(id) 丢 opaque，保留前导零与 adapter rowNo | 本分支 | agent | 离线通过，后续阶段待做 |
 | 待发版 | 架构改造（C 类，ADR-0023，初版） | E351 Bridge 注入 injectId/buildId handshake、registry 失败追踪、main 有界重试+脱敏 bridge-status；ready 去 URL | 本分支 | agent | 真机正常握手通过；负向/风控待补 |
 | 待发版 | Bug 修复（B 类） | E346 大文档虚拟占位行缺 rowId 导致批量状态只刷新100行；按 rowNo-1 补 dense id 后全量收敛 | 本分支 | agent | 真机验证 |
+| 待发版 | 功能/修复（B 类） | E370：静默更新可选装 Tomoshi（更新浮层/原生对话框），全新安装可选页页头独立；源码目录直接运行 Setup 的 per-user 误报边界已登记 | 本分支 | agent | 更新浮层/契约通过；完整 GUI 三路径待复测 |
+| 待发版 | Bug 修复（B 类） | E371：Windows dist 重建 sidecar，修复安装版仍查不到词；旧版/静默更新不再自动补装（E373 改为纯 opt-in） | 本分支 | agent | 安装版 sidecar RPC 查询通过 |
+| 待发版 | 功能（B 类） | E372：完整词典弹层正式接入——真实多来源/同来源多词条、加载/空/错三态、长释义展开收起、无编号中性来源；玻璃材质跟随主题/背景/面板透明度 | 本分支 | agent | dev 实测 + 运行时 harness/契约通过；安装版待测 |
+| 待发版 | 功能/打包（B 类） | E373：移除随包日中常用词库及其资源；只保留 Tomoshi 可选词典，安装页/更新弹层默认不勾选，旧版或静默更新不自动安装 | 本分支 | agent | 契约通过；整合安装包构建 + 侧车实测；安装版 UI 待测 |
 | 待发版 | UI 功能（B 类） | E374：浅色文字对比度新增柔和档（原“加深”重调为柔和，只让原文追上标准译文，不动译文/标题/高对比）；Ctrl+K 搜索栏改为三列等宽网格，相对窗口严格居中 | 本分支 | agent | 浏览器几何/计算色实测 + 契约；安装版待测 |
+
 
 ## 详细记录
 
@@ -337,6 +342,14 @@
 
 - UI：TM 详情折叠态高度由 `clamp(130px, 30vh, 230px)` 放宽到 `clamp(260px, 38vh, 420px)`，常见条目无需为底部摘要滚动；E368 修复账户/服务器连接页返回：welcomeBack 不再因未定义 helper 隐藏，Esc 返回工作区并收起引擎页，Ctrl+Shift+W 在连接页也返回，帮助/连接页/README 文案与行为一致，回归见 `tests/test_home_view.js`、`tests/test_hits_view.js`。
 
-- 词典：内置 Japanese-Chinese-thesaurus 简体中文常用词库（Unlicense，来源/许可随包）；修复旧 `.memodesk` 个人库路径显示与配置迁移；全新安装可勾选 Tomoshi 全量日中词典（CC BY-SA 4.0，217,538 词条 StarDict），已有安装或本地词典时不显示该页；保留用户 StarDict 入口。详见 `docs/release/THIRD_PARTY_DICTIONARIES.md` 与 `docs/SMOKE.md` E369。
+- 词典：内置 Japanese-Chinese-thesaurus 简体中文常用词库（Unlicense，来源/许可随包）；修复旧 `.memodesk` 个人库路径显示与配置迁移；全新安装可勾选 Tomoshi 全量日中词典（CC BY-SA 4.0，217,538 词条 StarDict），已有安装或本地词典时不显示该页；保留用户 StarDict 入口。详见 `docs/release/THIRD_PARTY_DICTIONARIES.md` 与 `docs/SMOKE.md` E369。**（随包常用词库部分已由 E373 撤销：常用词库移除；Tomoshi 仅显式勾选安装。）**
+
+- E370 静默更新入口：老用户自动更新仍走 `/S` 静默安装、不弹安装器页面；在应用内更新浮层和原生“检查更新”对话框新增“同时安装 Tomoshi 完整日中词典（约 19 MB，可选）”复选框（默认不勾；已装 Tomoshi 或无静默安装包时隐藏）。勾选后主进程给安装器追加 `/tomoshi`，NSIS `customInit` 解析并在 `customInstall` 复制到用户词典目录。全新安装可选页页头改为“可选词典 / Tomoshi 完整日中词典”。已知边界：从源码仓库 `electron/dist` 直接运行 Setup 时，electron-builder 26.18 的 per-user 运行检测会误报“Serapi 无法关闭”；同一 exe 复制到下载/临时目录后安装成功，正式用户从 Release 下载路径运行不受源码目录影响。守卫：`tests/test_update_overlay.js`、`electron/tests/packaging-contract.js`、`electron/tests/workspace-contract.js`；详见 `docs/SMOKE.md` E370。
+
+- E371 安装版词典查不到词：根因是 Windows `dist`/`dist:installer` 未重建 sidecar，安装包带的是 2026-12-16 的旧 `serapi-sidecar.exe`（不认识新词典格式与 Tomoshi）；Windows dist 脚本现统一先执行 `npm run build:sidecar`（CI 原有 release workflow 也已单独重建），并在 packaging-contract 守卫。E371 当时为旧版应用静默更新自动补装 Tomoshi 的逻辑已由 E373 撤销：Tomoshi 只由用户显式勾选安装；`/S` 不带 `/tomoshi` 时不装任何词典。安装版新 sidecar 实测 `tomoshi` ready，`食べる`、`確認`、`珍しい` 均返回词条。守卫：`electron/tests/packaging-contract.js`、SMOKE E371/E373。
+
+- E372 完整词典弹层（owner `dictionary-view.js` / `workspace-dictionary`）：右侧词典卡片“查看全部”改为打开完整词典（不再重新查询选中词）；按来源分组渲染全部命中和同一来源的全部词条（侧车移除 `entries[:2]`/`hits[:3]` 截断，`かける` 的 5 条 Tomoshi 全部可见）。来源不使用编号或颜色区分，只保留完整来源名 + 许可标签 + 中性来源栏；主词条用明朝体/衬线体大字、释义用无衬线正文右列。加载中骨架、空态候选、失败重试三态；长释义按实际溢出提供“展开其余 N 个义项 / 收起”（逐条独立）。玻璃材质复用 workspace 的 `--panel*` token 与规则：`has-window-bg` 时 `--panel-alpha` + blur 22px saturate、dark/theme-graphite 边框阴影、`bg-edge-only`/`perf-lite` 降级；`--font-dict-head` 使用统一字体 token。Esc/遮罩/关闭按钮关闭，焦点陷阱与关闭回焦。详见 `docs/SMOKE.md` E372。
+
+- E373 只保留 Tomoshi 可选词典（owner 仍为 `serapi_shared/assets.py` 的词典加载 + `electron/installer/installer.nsh` / `electron/main.js` 安装链）：删除仓库内 `dictionaries/ja-zh-thesaurus` 数据与声明，安装包 `extraResources` 不再带词典资源；`DEFAULT_DICTS`/`DICT_LABELS`/自动发现只保留 Tomoshi，搜索仍支持个人库与用户自放 StarDict（JSON 自定义结构仍兼容）。安装策略回到纯 opt-in：全新安装页默认不勾选；应用内更新弹层默认不勾选且仅在缺少 Tomoshi 时出现；移除 `update-choice`/旧版自动补装逻辑，旧版或静默 `/S` 更新不安装 Tomoshi。守卫：`tests/test_assets.py`、`tests/test_packaging.py`、`tests/test_release_ready.py`、`electron/tests/packaging-contract.js`、`tests/test_update_overlay.js`、SMOKE E373。
 
 - E374 浅色柔和文字与搜索栏严格居中：文字对比度三档改为 **标准 / 柔和 / 高对比**（配置值仍为 `standard / strong / high`，旧 `strong` 直接兼容）。浅色主题下柔和档只设 `--source-ink: var(--ink)`，让原文追上标准译文的暖黑；`--ink` 不改，所以译文/标题/图标不变成近黑；深色模式保持原逻辑，高对比档保持 `#141210/#24201c` 作为无障碍上限。移除旧的浅色 `text-tone-strong` 全局 body/muted/faint 加深。顶栏 `.topbar` 从 `flex + command-wrap flex:1` 改为 `grid-template-columns: minmax(0,1fr) minmax(0,420px) minmax(0,1fr)`，crumb/command/actions 各占一列；搜索宽度仍 420px，三列等宽使搜索中心等于窗口中心（1602/1440/1361/1360/1147/1100 实测 delta 0）。守卫：`tests/test_ui_contrast_search.py`、`electron/tests/workspace-contract.js`、SMOKE E374；详见 SMOKE_RESULTS。

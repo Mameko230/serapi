@@ -199,7 +199,7 @@
 
 ## E89 词典边界与个人库补迁（2026-11-30，2.2.0 起不随包）
 
-> 当前策略已由 E369 更新：内置 `ja-zh-thesaurus` 常用词库，Tomoshi 全量词典为安装器可选组件；E89 保留为 2.2.0 历史记录，不再作为当前 Setup 验收依据。
+> 当前策略由 E373 更新：Setup 不再内置任何词典（`ja-zh-thesaurus` 已删除），只保留 Tomoshi 全量词典作为可选组件；全新安装页与更新弹层默认不勾选，旧版/静默更新不自动安装。E89 保留为 2.2.0 历史记录，E369 的常用词库部分仅作历史。
 >
 > 2.2.0 起 Setup 不再包含 `resources/sidecar/dictionaries`；原“词典随包”步骤已废止。
 
@@ -1378,6 +1378,8 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 
 ## E369 内置常用词库、个人库迁移与 Tomoshi 可选安装（2026-12-23）
 
+> 状态：历史记录。E373 已移除随包常用词库并取消旧版静默自动补装；以下保留 E369 当时的个人库迁移与 Tomoshi 载荷证据。
+
 1. dev / 安装包启动后 `dictionary.info`：`ja-zh-thesaurus` 的 `exists/ready=true`；查 `食べる`、`確認` 返回简体中文释义，且日文词头（如 `確認`）不被繁转简改写；
 2. 旧 `.memodesk\assets\personal` 配置：启动迁移后 `assets/config.json` 中 personal 路径改写为 `.serapi\assets\personal`；`dictionary.info` 不再显示旧路径，个人库查询仍命中；
 3. 全新安装首次出现可选词典页，默认不勾选；勾选并完成安装后 `%USERPROFILE%\.serapi\dictionaries\tomoshi\` 存在 `tomoshi.ifo/.idx/.dict.dz` 与 README/LICENSE；取消则不创建目录；
@@ -1385,3 +1387,39 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 5. `dictionary.info` 应列出已安装 tomoshi 且 ready；查 `珍しい` 等词显示 Tomoshi 简体中文完整义项；
 6. Setup 内包含 `resources/dictionaries/ja-zh-thesaurus`；不包含 `resources/sidecar/dictionaries`；
 7. 守卫：test_assets、test_userdata_migration、test_packaging、test_release_ready、packaging-contract；本轮完成 dev 查询/迁移与 NSIS 构建验证，真实 Setup 页面交互待安装版复测。
+
+## E370 静默更新可选 Tomoshi 与可选页页头（2026-12-23）
+
+1. 已有安装发现新版本：更新浮层显示“同时安装 Tomoshi 完整日中词典（约 19 MB，可选，CC BY-SA 4.0）”，默认不勾选；已安装 Tomoshi 或只有浏览器下载时该项隐藏；
+2. 勾选后点“下载并安装”：主进程收到 `tomoshi=true`，静默安装器参数带 `/tomoshi`，更新完成后 `%USERPROFILE%\.serapi\dictionaries\tomoshi\` 存在 `tomoshi.ifo/.idx/.dict.dz` 与 README/LICENSE/NOTICE；
+3. 不勾选时静默更新只传 `/S`，不创建该目录；原生“检查更新”对话框同样提供默认不勾选的可选复选框，已装 Tomoshi 时不显示；不传 `/update-choice`（E373）；
+4. 全新安装可选词典页页头两行为“可选词典 / Tomoshi 完整日中词典”，不再沿用目录页的“选定安装位置”；
+5. 验证：更新浮层单测 + 契约；最终 Setup 从正常文件夹 `%TEMP%` 执行 per-user 静默安装（不勾选）成功且 Tomoshi 不存在；随后同一安装目录静默更新并带 `/tomoshi`，安装成功且六个文件到位；
+6. 已知边界：直接在源码仓库 `electron/dist` 运行 Setup 时，electron-builder 26.18 per-user 运行检测会误报“Serapi 无法关闭”（无自定义页/新 appId 对照也复现）；把同一 exe 复制到下载或临时目录后安装成功。正式用户从 Release 下载后正常安装；源码目录内运行待上游修复/后续处理；
+7. 守卫：`tests/test_update_overlay.js`、`electron/tests/packaging-contract.js`、`electron/tests/workspace-contract.js`；完整 GUI 全新安装三路径（不勾/勾选/本地已有词典跳过）仍未作为真机通过结论。
+
+## E371 安装版词典 sidecar 随包更新（2026-12-23；自动补装已由 E373 撤销）
+
+1. Windows `dist` / `dist:dir` / `dist:installer` / `dist:zip` 先执行 `npm run build:sidecar`；打包内 `resources/sidecar/serapi-sidecar.exe` 时间与当前源码一致，不能是 2026-12-16 旧构建；
+2. 安装版（per-user 隔离安装）的 sidecar 通过 stdio JSON-RPC：`dictionary.info` 中 `tomoshi` 为 `exists=true, ready=true`；`dictionary.query 食べる/確認/珍しい` 命中 Tomoshi 简体中文词条；
+3. 旧版应用静默/手动更新（只有 `/S` 或 `/currentuser`，无 `/tomoshi`）：**不安装 Tomoshi**（E373；此前 E371 的自动补装已删除）；E370+ 更新 UI 未勾选同样只传 `/S`，勾选才传 `/S /tomoshi`；
+4. 守卫：`electron/tests/packaging-contract.js`（Windows dist 必须 build:sidecar；不得含 `update-choice`/自动补装；`/S` 不带 `/tomoshi` 不装）、`tests/test_update_overlay.js`、SMOKE_RESULTS E371/E373。
+
+## E372 完整词典弹层正式接入（2026-12-23）
+
+1. 在右栏查到 `見る` 后点击“查看全部”：不要求重新选中文本，打开完整词典弹层；E373 之后只保留 Tomoshi 来源：标题、1 个来源分组、1 条词条、6 个义项可见（原 2 来源/2 条词条为移除常用词库前的历史验证）；
+2. 查 `かける`：同一 Tomoshi 来源下 5 条词条（掛ける / 駆ける / 欠ける / 賭ける / 翔る）全部展示；来源栏显示“5 条词条”；长释义按钮“展开其余 9 个义项 / 收起”可逐条操作；
+3. 展示全部命中来源（侧车不再 `hits[:3]`）与每个来源全部词条（不再 `entries[:2]`）；来源不用编号、不用词库专属颜色，只靠来源名 + 许可 + 中性来源栏；颜色仅作 Serapi 品牌强调；
+4. 加载态：打开后立即出现“正在查询本机词库…”骨架与 `aria-busy=true`；空态：未找到「word」+ 候选词按钮；错误态：失败原因 + 重试按钮；`Esc`/遮罩/关闭按钮关闭，焦点回到触发按钮，Tab 在弹层内循环；
+5. 材质同步：浅色/theme-blue/violet/warm/mist、theme-graphite/dark、有无自定义背景、`panelOpacity`（`--panel-alpha`）、`bg-edge-only`、`perf-lite` 下弹层使用与 workspace panel 一致的背景/blur/边框/阴影降级规则，字体/颜色全部走现有 token（新增 `--font-dict-head`）；
+6. 守卫：`tests/test_dictionary_view.js`（真实词条解析：通用词条格式/Tomoshi/个人库/未知格式）、`tests/test_dictionary_view.py`（状态/多词条/来源无编号无配色/玻璃 token/侧车不截断）、`electron/tests/workspace-contract.js`、`electron/tests/packaging-contract.js`；运行时 harness 覆盖 Loading/Empty/Error+Retry/展开收起/多来源/同名多词条；live dev 实测 `見る`、`かける` 与 dark/custom-bg 玻璃；
+7. 安装版仍待重打并复测（本轮改动基于 main；完整安装需合入本次功能后再构建）。
+
+## E373 只保留 Tomoshi 可选词典（移除随包常用词库；不强制安装）（2026-12-23）
+
+1. 仓库与安装包不再包含 `dictionaries/ja-zh-thesaurus` 或 `resources/dictionaries`；`dictionary.info` 不出现 `ja-zh-thesaurus`；`DEFAULT_DICTS`/`DICT_LABELS`/自动发现只保留 Tomoshi，个人库与用户自放 StarDict 仍可用；
+2. 全新安装：可选页出现且 Tomoshi 默认不勾选；勾选并完成安装后 `%USERPROFILE%\.serapi\dictionaries\tomoshi\` 存在 `tomoshi.ifo/.idx/.dict.dz` 与 README/LICENSE；取消则不创建目录；
+3. 更新安装（`$INSTDIR` 已有 `Serapi.exe` 或卸载器）：不显示全新安装页；应用内更新页仅在缺少 Tomoshi 且存在静默安装包时显示默认不勾选的 Tomoshi 复选框；勾选才发送 `/tomoshi`，不勾选只发送 `/S`，**旧版或手动 `/S` 更新不带 `/tomoshi` 时不得自动安装 Tomoshi**；本机已有 Tomoshi 时隐藏复选框/跳过，不覆盖；
+4. 代码守卫：`installer.nsh` 不含 `update-choice` 或旧版自动补装分支；`main.js` 不再传 `update-choice`，`withTomoshi` 仅为 true 时才带 `/tomoshi`；
+5. 构建与侧车：Setup 含 Tomoshi 可选载荷、无常用词库资源；`dictionary.query かける` 返回 Tomoshi 5 条词条；`dictionary.query 食べる` 仍返回 Tomoshi 简体中文释义；
+6. 守卫：`tests/test_assets.py`、`tests/test_packaging.py`、`tests/test_release_ready.py`、`electron/tests/packaging-contract.js`、`tests/test_update_overlay.js`、SMOKE E373；安装版 UI 页面/更新链待真机复测。

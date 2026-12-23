@@ -344,6 +344,41 @@
     </div>
   </div>
 </div>
+<div class="overlay dictv-overlay" id="dictOverlay" hidden>
+  <section class="dictv-modal" id="dictModal" role="dialog" aria-modal="true" aria-labelledby="dictTitle" aria-describedby="dictSummary" tabindex="-1">
+    <aside class="dictv-aside">
+      <div class="dictv-aside-eyebrow"><i aria-hidden="true"></i>Serapi · 完整词典</div>
+      <div class="dictv-query-label">查询词</div>
+      <h1 class="dictv-headword" id="dictTitle" dir="auto">—</h1>
+      <div class="dictv-reading-row" id="dictReadingRow" hidden><span id="dictReading" dir="auto"></span><span class="dictv-alt" id="dictForms" dir="auto"></span></div>
+      <div class="dictv-aside-rule"></div>
+      <div class="dictv-count-row"><b id="dictCount">—</b><span id="dictSummary">正在查询…</span></div>
+      <div class="dictv-source-nav-label" id="dictSourceLabel" hidden>命中词库</div>
+      <nav class="dictv-source-nav" id="dictSourceNav" aria-label="跳转到命中的词库" hidden></nav>
+      <div class="dictv-aside-foot">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.4 2.8 8.2 7 10 4.2-1.8 7-5.6 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+        <div><b>本机词典 · 释义不出本机</b><span>不含 TB · 来源与许可见各词库标注</span></div>
+      </div>
+    </aside>
+    <div class="dictv-main">
+      <header class="dictv-main-head">
+        <div>
+          <div class="dictv-eyebrow">释义结果</div>
+          <div class="dictv-result-title">按来源分组</div>
+          <div class="dictv-result-sub">列出每个命中的词库及其全部词条。</div>
+        </div>
+        <button class="dictv-close" id="dictClose" type="button" aria-label="关闭完整词典">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div class="dictv-entries" id="dictEntries" aria-live="polite"></div>
+      <footer class="dictv-main-foot">
+        <span>释义来自本机词库，按来源分组展示</span>
+        <span><kbd>Esc</kbd> 关闭</span>
+      </footer>
+    </div>
+  </section>
+</div>
 <div class="overlay" id="updateOverlay" hidden>
   <div class="overlay-card update-card" role="dialog" aria-modal="true" aria-labelledby="updateTitle">
     <div class="overlay-head">
@@ -354,6 +389,7 @@
       <div class="update-version" hidden><span id="updateCurrent"></span><span class="update-arrow">→</span><span id="updateLatest"></span></div>
       <p class="update-copy" id="updateSummary" role="status"></p>
       <div class="update-notes" id="updateNotes" hidden></div>
+      <label class="update-tomoshi" id="updateTomoshiRow" hidden><input type="checkbox" id="updateTomoshi"> 同时安装 Tomoshi 完整日中词典（约 19 MB，可选，CC BY-SA 4.0）</label>
       <div class="update-progress" id="updateProgress" hidden><div><span id="updateProgressText"></span><b id="updateProgressPct"></b></div><div class="update-progress-track"><i id="updateProgressBar"></i></div></div>
       <div class="update-actions" hidden>
         <button class="primary-btn" id="updateDownload">下载并安装</button>
@@ -879,6 +915,7 @@
 <script src="assets-core.js"></script>
 <script src="asset-capture.js"></script>
 <script src="assets-panel.js"></script>
+<script src="dictionary-view.js"></script>
 <script src="tag-profile.js"></script>
 <script src="similar-patterns.js"></script>
 <script src="similar.js"></script>

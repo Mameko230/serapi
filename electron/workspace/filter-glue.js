@@ -41,6 +41,7 @@ window.SerapiFilterGlue = (() => {
     runUpdateCheck,
     openFindReplace,
     lookupCurrentWord,
+    openDictionaryAll,
     saveUiConfig,
     getUiConfig,
     getDocumentRowTotal,
@@ -297,7 +298,7 @@ $$("[data-action]").forEach((el) => el.addEventListener("click", async () => {
   }
   $("#moreMenu").classList.remove("open");
 }));
-$("#openDict").addEventListener("click", () => lookupCurrentWord());
+$("#openDict").addEventListener("click", () => openDictionaryAll());
     return {
       evaluateDocumentFilter,
       resetDocumentFilterCaches,

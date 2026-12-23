@@ -46,7 +46,7 @@ def _bundled_dict_roots():
 
 
 def bundled_dict_path(name):
-    """按目录名找内置 StarDict 基名（.../dictionaries/<name>/<name>）。"""
+    """按目录名找用户/安装目录中的词典基名（.../dictionaries/<name>/<name>）。"""
     name = str(name or "").strip()
     if not name:
         return ""
@@ -62,7 +62,6 @@ def bundled_dict_path(name):
 STATUSES = ("验证中", "已验证", "废弃")
 DEFAULT_DICTS = [
     {"name": "personal", "path": str(PERSONAL_STARDICT)},
-    {"name": "ja-zh-thesaurus", "path": ""},
     {"name": "tomoshi", "path": ""},
     {"name": "ja-zh", "path": ""},
     {"name": "ja-ja", "path": ""},
@@ -71,7 +70,6 @@ DEFAULT_DICTS = [
 ]
 
 DICT_LABELS = {
-    "ja-zh-thesaurus": "日中常用词库 · Unlicense",
     "tomoshi": "Tomoshi 日中词典 · CC BY-SA 4.0",
 }
 
@@ -212,7 +210,7 @@ class StarDict:
 
 
 class ThesaurusDictionary:
-    """Bundled term -> plain-text simplified-Chinese glossary (JSON object)."""
+    """User-supplied term -> plain-text simplified-Chinese glossary (JSON object)."""
 
     def __init__(self, path: str | Path):
         self.path = Path(path)
@@ -247,7 +245,7 @@ class ThesaurusDictionary:
 
 
 class DictionaryService:
-    """查询优先级：个人库 > 配置的 ja-zh > ja-ja > jmdict；不含 TB。"""
+    """查询优先级：个人库 > 配置的词典（Tomoshi / 用户 StarDict）；不含 TB。"""
 
     def __init__(self, personal: "PersonalLibrary | None" = None, config_path=None):
         self.config_path = Path(config_path or CONFIG_PATH)
@@ -313,7 +311,7 @@ class DictionaryService:
             out.insert(0, {"name": "personal", "path": str(PERSONAL_STARDICT)})
         names = [x["name"] for x in out]
         insert_at = 1 if out and out[0].get("name") == "personal" else 0
-        for name in ("ja-zh-thesaurus", "tomoshi"):
+        for name in ("tomoshi",):
             if name in names:
                 continue
             path = bundled_dict_path(name)

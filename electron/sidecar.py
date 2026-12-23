@@ -642,13 +642,16 @@ def _dictionary_query(params):
     for hit in result.get("hits") or []:
         if not isinstance(hit, dict):
             continue
+        # The full dictionary overlay groups every source and shows all of its
+        # entries (e.g. かける has five Tomoshi entries). Do not trim to the
+        # two-entry preview shape used by the right-rail card.
         entries = [str(e).strip()[:1200] for e in hit.get("entries") or [] if str(e).strip()]
         if entries:
-            hits.append({"name": str(hit.get("name") or "词典"), "entries": entries[:2]})
+            hits.append({"name": str(hit.get("name") or "词典"), "entries": entries})
     return {
         "ok": True,
         "word": result.get("word") or word,
-        "hits": hits[:3],
+        "hits": hits,
         "candidates": [str(c) for c in result.get("candidates") or []][:3],
     }
 

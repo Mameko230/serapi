@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-17",
+  "updated": "2026-12-23",
   "note": "High-risk module ownership map. The readable version is docs/MODULE_OWNERSHIP.md. Add modules here before changing their public surface or state ownership.",
   "modules": [
     {
@@ -247,6 +247,17 @@
       "tests": ["tests/test_autosave_manager.js", "tests/test_row_switch_orchestrator.js", "tests/test_e290_reconcile.py", "tests/test_segment_memory.js"],
       "smoke": ["E264", "E290", "E302", "E303"],
       "p0": true
+    },
+    {
+      "module": "dictionary-view",
+      "owner": "workspace-dictionary",
+      "files": ["electron/workspace/dictionary-view.js"],
+      "public": ["create(deps)", "SerapiDictionaryView.parseEntry", "SerapiDictionaryView.splitSourceLabel"],
+      "state": "dictionary card lookup; full-dictionary overlay request/result/loading/empty/error state and per-entry long-definition expansion state",
+      "deps": [],
+      "tests": ["tests/test_dictionary_view.js", "tests/test_dictionary_view.py"],
+      "smoke": ["E372"],
+      "p0": false
     }
   ]
 }

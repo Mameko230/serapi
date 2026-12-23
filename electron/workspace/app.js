@@ -2142,6 +2142,8 @@ function lookupCurrentWord() {
   lookupSelectedWord(word);
 }
 
+function openDictionaryAll() { return dictionaryViewController.openFromCard(); }
+
 let assetCaptureController = null;
 
 function getAssetCaptureController() {
@@ -2835,68 +2837,9 @@ function localPersonalLookup(word) {
 }
 
 let dictTimer = null;
-let dictLookupSeq = 0;
+let dictionaryViewController = null;
 
-function dictSetView(term, reading, meaning, source) {
-  const section = document.querySelector("#dictSection");
-  if (!section) return;
-  const termEl = document.querySelector("#dictTerm");
-  const readingEl = document.querySelector("#dictReading");
-  const meaningEl = document.querySelector("#dictMeaning");
-  const sourceEl = document.querySelector("#dictSection .dict-source");
-  if (termEl) termEl.textContent = String(term || "");
-  if (readingEl) readingEl.textContent = String(reading || "");
-  if (meaningEl) meaningEl.textContent = String(meaning || "");
-  if (sourceEl) sourceEl.textContent = String(source || "本地词典");
-  section.hidden = !uiConfig.show_dict_card;
-}
-
-async function lookupSelectedWord(word) {
-  if (!uiConfig.show_dict_card) return;
-  const lookupText = String(word || "").trim();
-  if (!lookupText) return;
-  if (lookupText) rememberAssetQuery(lookupText);
-  const host = window.serapiHost;
-  const section = document.querySelector("#dictSection");
-  if (!host || !host.sidecar || !section) return;
-  const seq = ++dictLookupSeq;
-  dictSetView(lookupText, "", "查询中…", "本地词典");
-  const local = localPersonalLookup(lookupText);
-  if (local) {
-    if (seq !== dictLookupSeq) return;
-    dictSetView(local.word, "", local.entry, local.name);
-    return;
-  }
-  try {
-    const reply = await host.sidecar.call("dictionary.query", { word: lookupText });
-    if (seq !== dictLookupSeq) return;
-    const result = reply && reply.ok ? reply.result : null;
-    if (!result || !result.ok) {
-      const reason = (result && (result.error || result.detail)) || (reply && reply.error) || "未知错误";
-      dictSetView(lookupText, "", "词典查询失败：" + String(reason).slice(0, 120), "本地词典");
-      return;
-    }
-    const hits = Array.isArray(result.hits) ? result.hits : [];
-    const hit = hits.find((item) => item && Array.isArray(item.entries) && String(item.entries[0] || "").trim());
-    if (!hit) {
-      const candidates = Array.isArray(result.candidates) && result.candidates.length
-        ? "（候选：" + result.candidates.slice(0, 3).join("、") + "）" : "";
-      dictSetView(result.word || lookupText, "", "未找到「" + lookupText + "」" + candidates, "本地词典");
-      return;
-    }
-    const entry = String(hit.entries[0] || "").trim();
-    const lines = entry.split("\n");
-    const first = lines.shift() || "";
-    let reading = "";
-    if (first.includes(lookupText)) reading = first.replace(lookupText, "").trim();
-    const more = hits.length > 1 ? " · 还有 " + (hits.length - 1) + " 个词库命中" : "";
-    dictSetView(result.word || lookupText, reading,
-      (lines.join(" · ").trim() || entry) + more, hit.name || "本地词典");
-  } catch (err) {
-    if (seq !== dictLookupSeq) return;
-    dictSetView(lookupText, "", "词典查询失败：" + String(err && err.message || err).slice(0, 120), "本地词典");
-  }
-}
+function lookupSelectedWord(word) { return dictionaryViewController.lookupSelectedWord(word); }
 
 async function rejectCurrentSegment() { return writeBack.rejectCurrentSegment(); }
 function handleRowActionResult(data) { return writeBack.handleRowActionResult(data); }
@@ -4038,6 +3981,7 @@ const filterGlue = window.SerapiFilterGlue.create({
   runUpdateCheck,
   openFindReplace,
   lookupCurrentWord,
+  openDictionaryAll,
   saveUiConfig,
   getUiConfig: () => uiConfig,
   getDocumentRowTotal: () => documentRowTotal,
@@ -4309,5 +4253,18 @@ function hasPendingRememberedRowRestoreForDocument() { return segSelect.hasPendi
 function clearSegmentMemoryForDocument() { return segSelect.clearRememberedRows(); }
 function bootWorkspace() { return bootGlue.bootWorkspace(); }
 document.querySelector("#tmReturn")?.addEventListener("click", restoreTmReturn);
+if (window.SerapiDictionaryView && typeof window.SerapiDictionaryView.create === "function") {
+  dictionaryViewController = window.SerapiDictionaryView.create({
+    document,
+    window,
+    esc,
+    toast,
+    currentLookupWord,
+    localPersonalLookup,
+    rememberAssetQuery,
+    getUiConfig: () => uiConfig,
+    getHost: () => window.serapiHost,
+  });
+}
 initHitMenu();
 bootWorkspace();

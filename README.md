@@ -61,10 +61,10 @@ Tag 会显示成看得懂的样子：换行直接换行，粗体、颜色标记�
 
 - 翻译记忆和术语就在右边，双击或按 `Ctrl+1…9` 插入。
 - 按 `Ctrl+K`，看看这个词以前在哪些句子里出现过；可以只插一部分，也可以插入整条。
-- 内置简体中文日中常用词库（Japanese-Chinese-thesaurus）；选中一个词，右边就会显示释义。查日语词时，会先把常见变形还原成原形。安装时还可选择额外加入 Tomoshi 全量日中词典（CC BY-SA 4.0）。
+- 词典可选安装 Tomoshi 全量日中词典（CC BY-SA 4.0），选中一个词，右边就会显示简体中文释义。查日语词时，会先把常见变形还原成原形；安装时不强制，也不需要额外词典才能正常翻译。
 - 按 `Ctrl+D` 打开收藏窗口，把选中的词存进本机的个人词库；以后查这个词，会先显示你存的内容。
 
-本地词典、草稿和个人词库只存在这台电脑上。内置词库的署名与许可见 [`docs/release/THIRD_PARTY_DICTIONARIES.md`](docs/release/THIRD_PARTY_DICTIONARIES.md)。翻译记忆和术语的查询会发给你自己的 memoQ 服务器，和网页版一样。
+本地词典、草稿和个人词库只存在这台电脑上。Tomoshi 可选词典的署名与许可见 [`docs/release/THIRD_PARTY_DICTIONARIES.md`](docs/release/THIRD_PARTY_DICTIONARIES.md)。翻译记忆和术语的查询会发给你自己的 memoQ 服务器，和网页版一样。
 
 ## 按你的习惯来
 
@@ -87,7 +87,7 @@ Tag 会显示成看得懂的样子：换行直接换行，粗体、颜色标记�
 2. **连接你的 memoQ**：第一次打开时，填入你的 memoQ WebTrans 地址（形如 `https://your-server/memoqweb`），然后登录。
 3. **打开文档，开始翻译**：点开一段，就可以开始翻。
 
-> 目前只分发 Windows Setup 安装包，不再提供便携版。Setup 自带简体中文日中常用词库；全新安装时可勾选额外安装 Tomoshi 全量日中词典（更新安装或本机已有该词典时不再提示）。仍可把自己的 StarDict 词典放到 `%USERPROFILE%\.serapi\dictionaries\<词典名>\<词典名>.ifo/.idx/.dict`。没有外部词典也可以正常翻译。
+> 目前只分发 Windows Setup 安装包，不再提供便携版。Setup 不内置词典；全新安装时可勾选安装 Tomoshi 全量日中词典，应用内更新时也会在版本弹层里提供默认不勾选的选项（本机已有该词典时不再提示）。旧版或静默更新不会自动安装 Tomoshi。仍可把自己的 StarDict 词典放到 `%USERPROFILE%\.serapi\dictionaries\<词典名>\<词典名>.ifo/.idx/.dict`。没有外部词典也可以正常翻译。
 
 ## 你可能会问
 
