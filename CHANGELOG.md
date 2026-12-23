@@ -3,6 +3,18 @@
 > 这个文件只保留正式 Release 摘要；历史版本见 [`docs/archive/changelog/CHANGELOG_2026-12-08.md`](docs/archive/changelog/CHANGELOG_2026-12-08.md)。
 > 未发版变更写 [`docs/UNRELEASED.md`](docs/UNRELEASED.md)。
 
+## 2.5.1（2026-12-23，latest）
+
+- 词典只保留可选的 Tomoshi：移除随包的日中常用词库与资源；全新安装或应用内更新默认不勾选，只有明确勾选才安装，旧版/静默更新不自动补装；安装版 sidecar 随 dist 重建，修复安装后查不到词。
+- 完整词典弹层：词典卡片“查看全部”打开完整词典，按来源分组显示全部命中与同一来源全部词条（`かける` 5 条）；来源无编号/无专属颜色，只留名称 + 许可 + 中性来源栏；加载/空/错三态、长释义逐条展开、Esc/焦点陷阱与玻璃材质同步。
+- 浅色对比度新增“柔和”档（配置值仍为 `strong`）：只把原文提到标准译文深度，不改译文/标题/图标；高对比保持原强度、深色不变。Ctrl+K 搜索栏改为三列等宽网格，相对窗口严格居中。
+- 工作区 UI：更紧凑顶栏/去底栏、右栏参考/QA 分页、三栏可拖拽并持久化、TM 详情列表/阅读模式与清晰差异、QA 统一按规则分组的全部问题清单；TM 详情默认高度放宽、连接页返回修复。
+- 写回/确认/状态：确认事务终态保留草稿与失败回滚、确认失败反馈不被自动前进覆盖；跨文档/迟到响应隔离；锁定/只读/跟踪修改策略读取嵌套 flags；写回错误脱敏；额外换行复用最后有效模板；状态词表与 canonical 状态收敛。
+- 文档切换与长文档：canonical 文档身份与草稿 v3 迁移、opaque rowId、文档切换内存/性能优化、跳转 stale total、preview 超时/重试/缓存、同文档 TM 跳转/返回与 loading 收尾。
+- inline assist V3-lite：同文档句级对齐、字面相似与替换式续写（只读建议；Tab 才形成本地草稿），全文快照分页加载/逐页释放，避免切文档内存峰值；失败即关闭/失配不插入。
+- 适配器与契约：Bridge ready 握手/有界重试、version/schema 契约、memoQ 私有 DOM/React/ProseMirror 适配器隔离；新增 chrome-layout（ADR-0026）与 dictionary-view（ADR-0027）模块边界。
+- 本版为 latest；用户确认 2026-12-23 真机冒烟证据齐全。离线 177/177、Electron contracts 12/12、check_arch PASS、ADR 27；安装版 18:11 构建已验证 Tomoshi-only 资源与 sidecar。未重跑 N1–N24 全量安装版矩阵，已知边界见 `docs/release/RELEASE_2.5.1.md`。
+
 ## 2.5.0（2026-12-18，latest）
 
 - 新增 inline assist：当前段 TB 术语前缀补全、近形术语纠错、进入译文时的已保存同文档句级复用与 Tag token 映射；v2 第一片增加光标上下文、整句前缀续写、当前段 TM 精确命中、固定排序和来源/匹配原因说明；仍是本地确定性规则，单条 ghost、Tab 接受、Esc 关闭。

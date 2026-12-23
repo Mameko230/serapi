@@ -5,7 +5,7 @@
 
 - 更新时间：2026-12-23
 - 分支：`main`（以 `git log -1` 为准）
-- 发布：`v2.5.0`（latest）。既有 P0 写回/确认真机证据沿用安装版记录；本轮 #295–#310 未改 P0 语义（修复 E361–E368），安装版复测见 `docs/SMOKE.md` E329–E332。
+- 发布：`v2.5.1`（latest）。2026-12-23 发布词典/更新/UI/稳定性合集；安装版 18:11 构建已由用户确认冒烟证据齐全；既有 P0 写回/确认真机证据沿用并见 `docs/SMOKE_RESULTS.md`。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`。
 
 ## 验证状态（2026-12-23，本轮最终 main）

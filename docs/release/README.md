@@ -5,7 +5,7 @@
 | 主题 | 文档 |
 |---|---|
 | 发布检查清单、Windows Setup-only 约束 | 根目录 `docs/RELEASE_CHECKLIST.md`、`docs/RELEASE_WINDOWS_PRERELEASE.md`、`docs/release-evidence.json` |
-| 当前版本说明与模板 | [RELEASE_2.5.0.md](RELEASE_2.5.0.md)、[RELEASE_TEMPLATE.md](RELEASE_TEMPLATE.md) |
+| 当前版本说明与模板 | [RELEASE_2.5.1.md](RELEASE_2.5.1.md)、[RELEASE_TEMPLATE.md](RELEASE_TEMPLATE.md) |
 | 更新、分发、社区与平台签名 | [UPDATE_POLICY.md](UPDATE_POLICY.md)、[COMMUNITY.md](COMMUNITY.md)、[SIGNING_SIGNPATH.md](SIGNING_SIGNPATH.md) |
 | macOS 发布说明、第三方词典 | [RELEASE_MACOS.md](RELEASE_MACOS.md)、[THIRD_PARTY_DICTIONARIES.md](THIRD_PARTY_DICTIONARIES.md) |
 

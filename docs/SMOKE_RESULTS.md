@@ -21,7 +21,7 @@
 
 > 这个文件回答：**最近版本的真机/冒烟结果是什么？还有哪些待真机？**
 > 历史窗口：[archive/smoke/README.md](archive/smoke/README.md)（含 2026-12-08 与 2026-12-18 归档）。归档只移动，不删除。
-> 当前待办窗口：`v2.5.0` latest + 当前待办。v2.5.0 发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.5.0.md](release/RELEASE_2.5.0.md)；v2.4.1 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件只保留当前版本与当前待办窗口；12-22 前证据已归档，见 `archive/smoke/`。
+> 当前窗口：`v2.5.1` latest（2026-12-23）。发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.5.1.md](release/RELEASE_2.5.1.md)；v2.5.0 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件只保留当前版本与当前待办窗口；12-22 前证据已归档，见 `archive/smoke/`。
 
 ## 2026-12-23 UI 后 P0 关键回归（dev，仅本轮关键路径）
 
@@ -74,7 +74,7 @@
 | 关闭/焦点 | 运行时 harness 通过：关闭按钮、遮罩、Esc 均可关闭；Tab 焦点留在弹层内。live dev 在 workspace 隐藏时编程打开后退回焦点停留在隐藏弹层（无可见 opener，测试态）；正常从卡片打开时回焦 `#openDict`。 |
 | 玻璃材质 | 运行时 harness 在 `theme-graphite + dark + has-window-bg` 下截图核对：暗色面板、模糊背景、来源栏/卡片对比正常；CSS 复用 `--panel*` token、`--panel-alpha`、blur(22px) saturate 及 `bg-edge-only`/`perf-lite` 降级。live dev 也在自定义背景 + graphite + glass-low-alpha 下截图核对。 |
 | 契约/测试 | `tests/test_dictionary_view.js`、`tests/test_dictionary_view.py`、`workspace-contract`、`packaging-contract`、`syntax-contract`、`test_style_modules`（含 font audit）通过；全量结果见最终交付。 |
-| 安装版 | 17:31 已重打整合包（含 E370/E371/E372/E373）；`D:\` 现有安装仍旧，安装版 UI 待复测。 |
+| 安装版 | 18:11 整合包已包含 E370/E371/E372/E373；用户已安装 18:11 构建并确认 2026-12-23 真机冒烟证据齐全。 |
 
 ## 2026-12-23 E373 只保留 Tomoshi 可选词典（移除常用词库 + 不强制安装）
 
@@ -84,7 +84,7 @@
 | 只留 Tomoshi 自动发现 | 通过：`DEFAULT_DICTS`/`DICT_LABELS`/自动发现无 `ja-zh-thesaurus`；隔离安装 sidecar `dictionary.info` 为 `personal, tomoshi(ready), ja-zh, ja-ja, zh-ja, jmdict`（后四项为空用户扩展槽，不随包）；`かける` → 1 hit / 5 entries（Tomoshi），`見る` → 1 hit / 1 entry（Tomoshi），`食べる` → 1 hit / 1 entry；个人库与用户自放 StarDict 仍可用。 |
 | 不强制安装 | 代码/契约通过：`installer.nsh` 无 `/update-choice` 与旧版自动补装分支；`main.js` 仅更新浮层勾选时传 `/S /tomoshi`，否则 `/S`；`tests/test_update_overlay.js`（默认不勾、已装/仅浏览器隐藏）、`packaging-contract` 通过。未在“缺失 Tomoshi + 旧版 `/S`”的真实用户环境重跑（测试机已有 Tomoshi 且不移动用户数据），该路径由静态守卫覆盖，完整 GUI/更新实机待复测。 |
 | 全新安装可选页 | 策略保持：默认不勾选；本机已有 Tomoshi 时跳过；安装器页面本身未改，未重跑 GUI 截图。 |
-| 安装版 | 新 Setup 已生成（17:31）；`D:\软件\Serapi` 仍为旧构建，需退出后重装新 Setup 并复测词典卡片/完整弹层/无常用词库。 |
+| 安装版 | 18:11 Setup 已安装到 `D:\软件\Serapi`：`resources/dictionaries` 不存在、asar 含 `dictionary-view.js`、无 `ja-zh` 资源；用户确认 2026-12-23 真机冒烟证据齐全。 |
 
 ## 2026-12-23 E374 浅色柔和对比度与 Ctrl+K 搜索栏严格居中（浏览器 harness + 契约）
 
@@ -95,10 +95,17 @@
 | 配置/标签 | 通过：HTML 三档按钮为 标准 / 柔和 / 高对比；`data-texttone="strong"` 与 ui-config class 不变，旧 `strong` 配置兼容；`tests/test_ui_config.js` PASS。 |
 | 深色/高对比不变 | 通过：`body.text-tone-strong:not(.dark)` 仅浅色生效；`body.dark.text-tone-strong` / `body.text-tone-high` 保留；高对比 source/target 计算色与改前一致。 |
 | 守卫 | `tests/test_ui_contrast_search.py`（新增）、`electron/tests/workspace-contract.js`、`tests/test_ui_config.js`；全量门禁见最终交付。 |
-| 安装版 | 18:11 已与 E370–E373 一起重打一体化测试包（`Serapi-Setup-2.5.0.exe`，142,533,143 bytes）；`D:\` 现存安装仍旧，安装版 UI 待复测。 |
+| 安装版 | 18:11 已与 E370–E373 一起重打一体化测试包（本地仍以 2.5.0 版本号命名，`Serapi-Setup-2.5.0.exe`，142,533,143 bytes；2.5.1 版本号由本次 release 提交更新）；用户已安装 18:11 构建并确认 2026-12-23 真机冒烟证据齐全。 |
 
 
-## 当前按 v2.5.0（latest）发布证据的状态
+## 当前 v2.5.1（latest）发布证据状态（2026-12-23）
+
+- 发布范围：v2.5.0..v2.5.1（E326–E374）；离线 **177/177**、Electron contracts **12/12**、`check_arch PASS`（ADR 27）；用户确认 2026-12-23 真机冒烟证据齐全；安装版 18:11 构建已安装。
+- 安装版核验：`D:\软件\Serapi\Serapi.exe` 时间 2026-12-23 18:11；`resources/dictionaries` 不存在；`app.asar` 含 `dictionary-view.js`、`--source-ink` 与三列网格；sidecar `dictionary.info` 无 `ja-zh-thesaurus`、`tomoshi` ready；`かける` 1 hit/5 entries、`見る` 1 hit/1 entry、`食べる` 1 hit/1 entry。
+- P0：`docs/release-evidence.json` 记 `channel=latest`、`p0_touched=true`、`p0_latest_ready=true`、9 项 evidence 全 pass；依据为既有安装版 P0 证据沿用 + 2026-12-22 dev P0 矩阵 + 2026-12-23 UI 后关键回归 + 用户确认；未重跑 N1–N24，已知边界见 `docs/release/RELEASE_2.5.1.md`。
+- 未覆盖：全新安装 GUI 可选页三路径与旧版缺失 Tomoshi 的 `/S` 更新未逐项手测（E370/E371 历史安装包记录 + E373 静态/脚本守卫覆盖）；E370 源码目录误报、E307 启动首屏短前窗仍为已知问题；macOS 暂停。
+
+## 上一版 v2.5.0（latest）发布证据（历史）
 
 - v2.5.0 提升 latest：`release-evidence.json` 为 `channel=latest`、`p0_latest_ready=true`，P0-01–P0-09 均为 `pass`；用户确认 inline assist 新功能在安装版 v2.5.0 复测通过，其他写回/确认等功能沿用之前版本的真机测试证据。
 - 离线 157/157、Electron contracts 12/12、check_arch PASS；inline assist v2 合成评测 60/60、正例覆盖 30/30、误报 0。E310–E312 v1 已由用户确认安装版通过；用户确认 v2.5.0 安装版新功能复测通过。

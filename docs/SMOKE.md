@@ -150,7 +150,7 @@
 1. 设置 → 编辑器 → 文字对比度：三档为“标准 / 柔和 / 高对比”；配置保存仍为 `standard / strong / high`，已有 `strong` 自动显示为“柔和”；
 2. 浅色纸白/雾青下切“柔和”：原文 `--source-ink` 取标准 `--ink`，原文与译文等深；译文、标题、图标、右栏和面板不加深；高对比档保持原有 `--ink: #141210 / --body: #24201c`，深色模式保持原逻辑；
 3. 顶栏搜索栏：宽窗（≥1361 含 crumb）与窄窗（≤1360 crumb 隐藏）下，搜索栏宽 420px，搜索中心与窗口中心一致；1602/1440/1361/1360/1147/1100 实测 center delta 为 0；窄窗左右不被 crumb/actions 推歪；
-4. 守卫：`tests/test_ui_contrast_search.py`（标签/柔和不改 ink/深色与高对比保持/三列网格）、`tests/test_ui_config.js`、`electron/tests/workspace-contract.js`、SMOKE E374；安装版 UI 待复测。
+4. 守卫：`tests/test_ui_contrast_search.py`（标签/柔和不改 ink/深色与高对比保持/三列网格）、`tests/test_ui_config.js`、`electron/tests/workspace-contract.js`、SMOKE E374；18:11 构建已安装并由用户确认 2026-12-23 真机冒烟证据齐全。
 
 ## E98 右栏原布局 + 相似句抽屉（2026-11-30）
 
@@ -1413,7 +1413,7 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 4. 加载态：打开后立即出现“正在查询本机词库…”骨架与 `aria-busy=true`；空态：未找到「word」+ 候选词按钮；错误态：失败原因 + 重试按钮；`Esc`/遮罩/关闭按钮关闭，焦点回到触发按钮，Tab 在弹层内循环；
 5. 材质同步：浅色/theme-blue/violet/warm/mist、theme-graphite/dark、有无自定义背景、`panelOpacity`（`--panel-alpha`）、`bg-edge-only`、`perf-lite` 下弹层使用与 workspace panel 一致的背景/blur/边框/阴影降级规则，字体/颜色全部走现有 token（新增 `--font-dict-head`）；
 6. 守卫：`tests/test_dictionary_view.js`（真实词条解析：通用词条格式/Tomoshi/个人库/未知格式）、`tests/test_dictionary_view.py`（状态/多词条/来源无编号无配色/玻璃 token/侧车不截断）、`electron/tests/workspace-contract.js`、`electron/tests/packaging-contract.js`；运行时 harness 覆盖 Loading/Empty/Error+Retry/展开收起/多来源/同名多词条；live dev 实测 `見る`、`かける` 与 dark/custom-bg 玻璃；
-7. 安装版仍待重打并复测（本轮改动基于 main；完整安装需合入本次功能后再构建）。
+7. 18:11 整合包已安装到 `D:\软件\Serapi`；用户确认 2026-12-23 真机冒烟证据齐全（完整弹层渲染逻辑未变，安装版验收以用户复测为准）。
 
 ## E373 只保留 Tomoshi 可选词典（移除随包常用词库；不强制安装）（2026-12-23）
 
@@ -1422,4 +1422,4 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 3. 更新安装（`$INSTDIR` 已有 `Serapi.exe` 或卸载器）：不显示全新安装页；应用内更新页仅在缺少 Tomoshi 且存在静默安装包时显示默认不勾选的 Tomoshi 复选框；勾选才发送 `/tomoshi`，不勾选只发送 `/S`，**旧版或手动 `/S` 更新不带 `/tomoshi` 时不得自动安装 Tomoshi**；本机已有 Tomoshi 时隐藏复选框/跳过，不覆盖；
 4. 代码守卫：`installer.nsh` 不含 `update-choice` 或旧版自动补装分支；`main.js` 不再传 `update-choice`，`withTomoshi` 仅为 true 时才带 `/tomoshi`；
 5. 构建与侧车：Setup 含 Tomoshi 可选载荷、无常用词库资源；`dictionary.query かける` 返回 Tomoshi 5 条词条；`dictionary.query 食べる` 仍返回 Tomoshi 简体中文释义；
-6. 守卫：`tests/test_assets.py`、`tests/test_packaging.py`、`tests/test_release_ready.py`、`electron/tests/packaging-contract.js`、`tests/test_update_overlay.js`、SMOKE E373；安装版 UI 页面/更新链待真机复测。
+6. 守卫：`tests/test_assets.py`、`tests/test_packaging.py`、`tests/test_release_ready.py`、`electron/tests/packaging-contract.js`、`tests/test_update_overlay.js`、SMOKE E373；18:11 整合包已安装（`resources/dictionaries` 不存在、asar 无 `ja-zh`、Tomoshi ready）；用户确认 2026-12-23 真机冒烟证据齐全；全新安装 GUI 三路径与旧版缺失 Tomoshi 的 `/S` 未逐项重跑，由安装器脚本/静态守卫覆盖。
