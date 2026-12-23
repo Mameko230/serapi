@@ -1,6 +1,6 @@
 # 桌面端 UI 规范：Serapi Acrylic / Fluent 基线
 
-> 适用范围：本篇是 PyQt6 时代的历史 Acrylic/Fluent 基线；Electron workspace 的 Tag 视觉、层级和插入交互以 [docs/UI_TAG_SPEC.md](docs/UI_TAG_SPEC.md) 为准。其他通用原则（阅读优先、静态羽化、字体 token、状态色语义）继续适用，但不要强行照搬 QFluentWidgets/AcrylicLabel 实现。
+> 适用范围：本篇是 PyQt6 时代的历史 Acrylic/Fluent 基线；Electron workspace 的 Tag 视觉、层级和插入交互以 [docs/design/UI_TAG_SPEC.md](docs/UI_TAG_SPEC.md) 为准。其他通用原则（阅读优先、静态羽化、字体 token、状态色语义）继续适用，但不要强行照搬 QFluentWidgets/AcrylicLabel 实现。
 >
 > 供后续维护者与其他 agent 使用。当前基线来自 Serapi 的实际实现与渲染回归，不是通用风格建议。适用于本项目的 PyQt6 桌面界面；其他工具可复用原则，但不要照搬 memoQ 专属状态色和布局。
 

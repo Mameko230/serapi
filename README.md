@@ -123,7 +123,7 @@ Serapi is an unofficial third-party tool, not affiliated with, authorized by, or
 
 - 普通用户：直接下载安装包，不需要安装 Python。
 - 开发者与贡献者：先看 [docs/README.md](docs/README.md)（文档入口），再按需读 [AGENTS.md](AGENTS.md)、[docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md)、[docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md)、[docs/MODULE_GOVERNANCE.md](docs/MODULE_GOVERNANCE.md)。
-- 项目边界、开发计划和测试说明：[ROADMAP.md](ROADMAP.md)、[CONTRIBUTING.md](CONTRIBUTING.md)、[TESTING.md](TESTING.md)、[docs/SMOKE.md](docs/SMOKE.md)。
+- 项目边界、开发计划和测试说明：[CONTRIBUTING.md](CONTRIBUTING.md)、[docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md)、[docs/BACKLOG.md](docs/BACKLOG.md)、[docs/SMOKE.md](docs/SMOKE.md)。
 - 待做需求清单：[docs/BACKLOG.md](docs/BACKLOG.md)。
 - 桥接与页面结构：[docs/design/BRIDGE_CONTRACT.md](docs/design/BRIDGE_CONTRACT.md)。
 
@@ -169,7 +169,7 @@ python tests/run_all.py --full
 cd electron && npm test
 ```
 
-当前基线：`157/157` 离线测试、`12/12` Electron contracts、`check_arch PASS`。PR-only：所有改动开 PR，不直接 push `main`；新功能/修复必须在同一个 PR 更新 `docs/UNRELEASED.md`。
+验证数字以最近一次 `tests/run_all.py --full`、Electron `npm test` 与 CI 输出为准，本文不重复维护易漂移计数。PR-only：所有改动开 PR，不直接 push `main`；新功能/修复必须在同一个 PR 更新 `docs/UNRELEASED.md`。
 
 ## 打包隐私
 
@@ -215,7 +215,7 @@ cd electron
 npm test
 ```
 
-测试全部离线，不访问 memoQ，不使用真实项目内容。分层规则、改动到测试的映射见 [TESTING.md](TESTING.md)。
+测试全部离线，不访问 memoQ，不使用真实项目内容。分层规则、改动到测试的映射见 [docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md) §10。
 
 ## 架构概览
 

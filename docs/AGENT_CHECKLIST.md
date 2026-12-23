@@ -157,7 +157,7 @@
 ### 12.2 UI/UX skill
 
 - 涉及 UI 结构、视觉、交互、可访问性的任务，先加载并遵循 `ui-ux-pro-max` skill；
-- 同时遵守仓库 [桌面端UI规范.md](../桌面端UI规范.md) 的通用原则；
+- 同时遵守仓库 [PyQt6 历史 UI 规范](archive/1.x-pyqt/DESKTOP_UI_SPEC.md) 的通用原则；
 - Tag 的视觉与插入交互以 [UI_TAG_SPEC.md](design/UI_TAG_SPEC.md) 为准；
 - skill 的建议不能覆盖 P0、性能边界和隐私红线。
 
