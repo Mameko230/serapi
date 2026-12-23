@@ -55,7 +55,7 @@ docs/
 1. **CHANGELOG 只收已发布版本**；未发版变化写 `UNRELEASED.md`。
 2. **BUGS 只保留当前未闭环 + 最近版本**；更早历史移入 `docs/archive/bugs/`。
 3. **SMOKE_RESULTS 只保留当前版本 + 当前待办**；历史结果移入 `docs/archive/smoke/`。
-4. **RELEASE_$ver.md 是发布时快照**；发布后不再改正文，只允许修正安装包 checksum；上一版说明移入 `docs/archive/releases/`。
+4. **docs/release/RELEASE_$ver.md 是发布时快照**；发布后不再改正文，只允许修正安装包 checksum；上一版说明移入 `docs/archive/releases/`。
 5. **入口文档必须与现实一致**：README、`electron/README.md`、`CONTEXT_STATE.md` 每轮发版/架构变更后同步。
 6. **数据流向**：新增网络目的地、日志含正文、写入新本地文件时，按 [AGENTS.md](../AGENTS.md#数据流向) 声明；离开本机默认 C 类。
 7. **归档不删除**：历史文档只移动路径，不移出仓库；入口文档不引用归档内部实现细节。
