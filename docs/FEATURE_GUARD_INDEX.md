@@ -161,8 +161,8 @@
 | E361 复杂行 view lookup bounded budget(>400 nodes)与写回正确对象 | `tests/test_adapter_contract.js`、SMOKE E361 真机 | E361 |
 | E368 连接页返回（按钮/Esc/Ctrl+Shift+W）与 TM 折叠详情默认高度 | `tests/test_home_view.js`；`tests/test_hits_view.js`；workspace-contract | E368 dev 实测（Esc/按钮）；真实 OS 快捷键待复测 |
 | E369 内置 ja-zh-thesaurus、旧个人库路径迁移、Tomoshi 安装器可选页（常用词库部分已由 E373 移除） | `tests/test_assets.py`、`tests/test_userdata_migration.py`、`tests/test_packaging.py`、`tests/test_release_ready.py`、`electron/tests/packaging-contract.js` | E369（dev/构建）；安装器 UI 待真机 |
-| E372 完整词典弹层：全部来源/全部词条、加载/空/错、长释义展开、无编号中性来源、玻璃材质同步 | `tests/test_dictionary_view.js`、`tests/test_dictionary_view.py`、`electron/tests/workspace-contract.js`、`electron/tests/packaging-contract.js`、SMOKE E372 | dev live + 运行时 harness；安装版待测 |
-| E373 只留 Tomoshi 可选词典：移除随包常用词库；安装页/更新弹层默认不勾选；旧版/静默更新不强制安装 | `tests/test_assets.py`、`tests/test_packaging.py`、`tests/test_release_ready.py`、`electron/tests/packaging-contract.js`、`tests/test_update_overlay.js`、SMOKE E373 | 契约+构建+侧车实测；安装版 UI 待复测 |
+| E372 完整词典弹层：全部来源/全部词条、加载/空/错、长释义展开、无编号中性来源、玻璃材质同步 | `tests/test_dictionary_view.js`、`tests/test_dictionary_view.py`、`electron/tests/workspace-contract.js`、`electron/tests/packaging-contract.js`、SMOKE E372 | dev live + 运行时 harness；18:11 安装版 + 用户确认真机冒烟证据齐全 |
+| E373 只留 Tomoshi 可选词典：移除随包常用词库；安装页/更新弹层默认不勾选；旧版/静默更新不强制安装 | `tests/test_assets.py`、`tests/test_packaging.py`、`tests/test_release_ready.py`、`electron/tests/packaging-contract.js`、`tests/test_update_overlay.js`、SMOKE E373 | 契约+构建+侧车实测；18:11 安装版 + 用户确认真机冒烟证据齐全 |
 | E370 静默更新可选 Tomoshi、可选页页头独立、安装器 per-user 误报边界 | `tests/test_update_overlay.js`、`electron/tests/packaging-contract.js`、`electron/tests/workspace-contract.js`、`docs/SMOKE.md` E370 | 更新链路/静默安装通过；完整 GUI 三路径待复测 |
 | E371 安装版 sidecar 随包更新与词典查询恢复（旧版自动补装已由 E373 撤销） | `electron/tests/packaging-contract.js`、`tests/test_update_overlay.js`、`docs/SMOKE.md` E371 | 安装版 sidecar RPC 通过；强制补装已移除 |
-| E374 浅色柔和档只加深原文（不动译文/标题/高对比）；Ctrl+K 搜索栏三列等宽严格居中 | `tests/test_ui_contrast_search.py`、`electron/tests/workspace-contract.js`、SMOKE E374 | 浏览器几何/计算色 + 契约；安装版待测 |
+| E374 浅色柔和档只加深原文（不动译文/标题/高对比）；Ctrl+K 搜索栏三列等宽严格居中 | `tests/test_ui_contrast_search.py`、`electron/tests/workspace-contract.js`、SMOKE E374 | 浏览器几何/计算色 + 契约；18:11 安装版 + 用户确认真机冒烟证据齐全 |

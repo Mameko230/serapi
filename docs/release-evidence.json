@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.5.0",
+  "version": "2.5.1",
   "channel": "latest",
   "p0_touched": true,
   "p0_latest_ready": true,
@@ -8,48 +8,48 @@
     {
       "id": "P0-01",
       "status": "pass",
-      "smoke": "写回只作用于当前 rowId、写后服务器回读的真机证据沿用此前版本（v2.3.7/v2.4.1 latest）。用户确认 v2.5.0 inline assist 新功能在安装版复测通过，其他写回功能之前版本已做真机测试；release gate 记 pass。"
+      "smoke": "写回只作用于当前 rowId、写后服务器回读、乱序命中按行隔离的真机证据沿用 v2.3.7/v2.4.1/v2.5.0 安装版记录；v2.5.1 范围包含 E295（锁定源视图回退保护）、E299/E365（换行输出）等 P0 相邻修复，2026-12-22 dev P0 矩阵与离线守卫覆盖；用户确认 2026-12-23 本轮真机冒烟证据齐全，release gate 记 pass。"
     },
     {
       "id": "P0-02",
       "status": "pass",
-      "smoke": "写后回读/失败保留的真机证据沿用此前版本；v2.5.0 本轮不改 save payload/rowId。用户确认新功能安装版复测通过、其他写回功能此前版本已做真机测试，release gate 记 pass。"
+      "smoke": "不假保存/写后回读/失败保留的原安装版真机证据沿用；E326/E327 保存后拒绝事务与确认 watchdog 生命周期、E348 confirm pending 与终态失败回滚、E367 确认失败反馈竞态均有离线守卫，2026-12-22 dev P0 矩阵与 2026-12-23 UI 后关键回归通过；用户确认真机冒烟证据齐全，release gate 记 pass。"
     },
     {
       "id": "P0-03",
       "status": "pass",
-      "smoke": "E306 等既有编辑器内容不变量与 IME 修复的 v2.4.1 安装版真机证据沿用；用户确认 v2.5.0 inline assist 新功能安装版复测通过，未报新功能问题。E307 启动首屏仍短暂显示前窗口（骨架未出现），用户已接受为已知问题。"
+      "smoke": "不丢译文/IME/切段草稿的既有真机证据沿用；E328 V3-lite 只读校验失配不插入、替换式续写走普通编辑，E334/E349 跨文档状态与 draft v3 迁移、E337/E339 草稿刷新与 freshness 有离线守卫；2026-12-22/23 dev 矩阵与用户 2026-12-23 真机冒烟确认，release gate 记 pass。"
     },
     {
       "id": "P0-04",
       "status": "pass",
-      "smoke": "确认与写回同 rowId、确认后状态回读的此前版本真机证据沿用；E313/E314 状态/自动前进改动的离线守卫通过。用户确认新功能安装版复测通过、其他写回功能之前版本已做真机测试；release gate 记 pass。"
+      "smoke": "确认与写回使用同一 rowId、确认后状态回读的安装版证据沿用 v2.5.0；E326/E348 确认事务、E340 状态别名、E334 跨文档/迟到 ack 隔离经 dev 矩阵与离线守卫；用户确认真机冒烟证据齐全，release gate 记 pass。"
     },
     {
       "id": "P0-05",
       "status": "pass",
-      "smoke": "无编辑不改状态、确认后自动前进既有真机证据沿用；E313/E314 状态-only 更新与自动前进改动的离线守卫通过。用户确认新功能安装版复测通过、其他写回功能此前版本已做真机测试；release gate 记 pass。"
+      "smoke": "无编辑不改状态、确认后自动前进的既有真机证据沿用；E326/E327 watchdog、E334/E343/E344/E346 状态与定向事件收敛、E328 只读建议不置 dirty 经 dev 矩阵与离线守卫；用户确认真机冒烟证据齐全，release gate 记 pass。"
     },
     {
       "id": "P0-06",
       "status": "pass",
-      "smoke": "换行 Tag 写回/回读的此前版本真机证据沿用；v2.5.0 inline assist 复用既有 token Tag 映射，不改 canonical Tag 或写回语义。用户确认新功能安装版复测通过、其他写回功能此前版本已做真机测试；release gate 记 pass。"
+      "smoke": "换行 Tag 写回/回读真机证据沿用；E297 额外换行复用最后有效原文模板、E299/E365 缺失换行 Tag 输出规范化经 dev P0 矩阵（含真实多换行 Tag 行）与离线守卫；用户确认真机冒烟证据齐全，release gate 记 pass。"
     },
     {
       "id": "P0-07",
       "status": "pass",
-      "smoke": "只读/锁定/WritePolicy 的此前版本真机证据沿用；本范围未改权限路径。用户确认新功能安装版复测通过、其他写回功能之前版本已做真机测试；release gate 记 pass。"
+      "smoke": "只读/锁定/跟踪修改/WritePolicy 拒绝路径的既有安装版真机证据沿用；E301/E366 读取嵌套 editorState 标志、E326 拒绝事务 policy intent 经 dev 矩阵（锁定段确认/保存/拒绝）与离线守卫；用户确认真机冒烟证据齐全，release gate 记 pass。"
     },
     {
       "id": "P0-08",
       "status": "pass",
-      "smoke": "v2.4.1..v2.5.0 文档/测试记录仅含段号、布尔、长度/哈希、计数、时序、状态与合成文本；无新增外部目的地；离线守卫与文档扫描通过。"
+      "smoke": "v2.5.1 范围无新增外部目的地/遥测；E298/E364 写回错误 URL/GUID 脱敏、fixture synthetic 与账本/文档脱敏扫描通过；文档/测试记录只用段号、布尔、计数、长度/哈希与状态，不含真实项目名、正文、账号、URL/GUID；用户确认真机冒烟证据齐全。"
     },
     {
       "id": "P0-09",
       "status": "pass",
-      "smoke": "写回/确认失败保留本地草稿与回滚的此前版本真机证据沿用；v2.5.0 本轮不改变失败路径，E313/E314 相关离线守卫通过。用户确认新功能安装版复测通过、其他写回功能之前版本已做真机测试；release gate 记 pass。"
+      "smoke": "写回/确认失败保留本地草稿与失败回滚的既有安装版真机证据沿用；E326/E327/E348 confirm 终态回滚、E367 失败反馈不被待定 toast 覆盖经 dev 矩阵与离线守卫；用户确认 2026-12-23 真机冒烟证据齐全，release gate 记 pass。"
     }
   ],
-  "notes": "2.5.0 latest。范围 v2.4.1..v2.5.0：inline assist v1（E310–E312）与 v2 第一片 A+D（E323–E325），状态/确认/自动前进 E313/E314、TM/TB 请求与 loading E315、同文档 TM 跳转 E316–E321、长段高亮 E322。离线 157/157、Electron contracts 12/12、check_arch PASS；inline assist v2 合成评测 60/60。用户确认 inline assist 新功能在安装版 v2.5.0 复测通过；其他写回/确认等功能之前版本已做真机测试，采纳既有真机证据。据此 P0 evidence 记全 pass，channel=latest、p0_latest_ready=true。未重跑 N1–N24 全量安装版矩阵；E307 启动首屏短暂前窗口仍为已接受已知问题。"
+  "notes": "2.5.1 latest。范围 v2.5.0..v2.5.1：E326–E374，含 inline assist V3-lite、写回/确认/跨文档/适配器稳定性、工作区 UI 与 TM/QA、只保留 Tomoshi 可选词典并移除随包常用词库、完整词典弹层、柔和对比度与严格居中搜索栏。离线 177/177、Electron contracts 12/12、check_arch PASS（ADR 27）。用户确认 2026-12-23 真机冒烟证据齐全；安装版 18:11 构建已安装并由用户验收（D:\\软件\\Serapi），resources/dictionaries 不存在、asar 含 dictionary-view.js、sidecar Tomoshi ready 且无 ja-zh-thesaurus。p0_touched=true 因 main.js/sidecar.py/assets.py 有安装器/词典改动；写回/确认/权限/失败保留目标语义未变，P0 evidence 全 pass（既有安装版证据沿用 + dev P0 矩阵 + 用户确认）。未重跑 N1–N24 全量安装版矩阵；全新安装 GUI 可选页三路径与旧版缺失 Tomoshi 的 /S 更新未逐项手测（静态守卫/既有静默安装记录覆盖）；E370 源码目录 per-user 误报边界、E307 启动首屏短前窗仍为已知问题。"
 }
