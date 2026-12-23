@@ -72,7 +72,7 @@
 - [ ] `npm run dist` / `npm run dist:installer` 成功（或由 tag 触发的 Windows workflow）
 - [ ] `bridge/` 全部页面模块随 `resources/bridge` 打进包
 - [ ] `bridge/page_rules.json` 已随 `resources/bridge` 打进包
-- [ ] 只发 Setup：无 portable、无 `sidecar/dictionaries`、无词典 NSIS 页面
+- [ ] 只发 Setup：无 portable、无 `sidecar/dictionaries`；`resources/dictionaries/ja-zh-thesaurus` 已打包；可选 Tomoshi NSIS 页面已接线；更新/已安装跳过提示
 - [ ] 干净环境安装/启动一次
 
 ## 5. 发布节奏
@@ -109,4 +109,3 @@
 - [ ] `userData/profile-version.json` 的 `chromiumMajor` 与运行时 Chromium 主版本一致
 - [ ] macOS：`bash reset-login.command` 可用；profile 在 `~/Library/Application Support/Serapi`
 - [ ] Release notes 写明“升级后可能需要重新登录 memoQ 一次”；`docs/SMOKE.md` E18 已按新版本更新
-

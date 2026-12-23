@@ -160,3 +160,4 @@
 | E350 ADR-0022 阶段1：rows_store opaque string rowId/normalize/denseRowNo，前导零与 adapter rowNo | `tests/test_rows_store.js` | E350（阶段1离线通过） |
 | E361 复杂行 view lookup bounded budget(>400 nodes)与写回正确对象 | `tests/test_adapter_contract.js`、SMOKE E361 真机 | E361 |
 | E368 连接页返回（按钮/Esc/Ctrl+Shift+W）与 TM 折叠详情默认高度 | `tests/test_home_view.js`；`tests/test_hits_view.js`；workspace-contract | E368 dev 实测（Esc/按钮）；真实 OS 快捷键待复测 |
+| E369 内置 ja-zh-thesaurus、旧个人库路径迁移、Tomoshi 安装器可选页 | `tests/test_assets.py`、`tests/test_userdata_migration.py`、`tests/test_packaging.py`、`tests/test_release_ready.py`、`electron/tests/packaging-contract.js` | E369（dev/构建）；安装器 UI 待真机 |

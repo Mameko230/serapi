@@ -335,3 +335,5 @@
 - E367 确认失败反馈竞态（dev 真机回归发现）：快速失败事件早于 auto-advance 定时器时，待定 toast 会覆盖最终失败提示；仅在事务仍打开且未失败时显示待定 toast，并补 `tests/test_write_flow_guards.js` 回归。UI 后 P0 关键回归（写回/草稿恢复/额外换行/确认失败）记录见 SMOKE_RESULTS。
 
 - UI：TM 详情折叠态高度由 `clamp(130px, 30vh, 230px)` 放宽到 `clamp(260px, 38vh, 420px)`，常见条目无需为底部摘要滚动；E368 修复账户/服务器连接页返回：welcomeBack 不再因未定义 helper 隐藏，Esc 返回工作区并收起引擎页，Ctrl+Shift+W 在连接页也返回，帮助/连接页/README 文案与行为一致，回归见 `tests/test_home_view.js`、`tests/test_hits_view.js`。
+
+- 词典：内置 Japanese-Chinese-thesaurus 简体中文常用词库（Unlicense，来源/许可随包）；修复旧 `.memodesk` 个人库路径显示与配置迁移；全新安装可勾选 Tomoshi 全量日中词典（CC BY-SA 4.0，217,538 词条 StarDict），已有安装或本地词典时不显示该页；保留用户 StarDict 入口。详见 `docs/release/THIRD_PARTY_DICTIONARIES.md` 与 `docs/SMOKE.md` E369。

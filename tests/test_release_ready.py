@@ -39,22 +39,25 @@ assert build["win"]["icon"].endswith("app.ico")
 assert any(item.get("from") == "../bridge" for item in build["extraResources"])
 assert any(item.get("from") == "vendor/serapi-sidecar" for item in build["extraResources"])
 assert not any(item.get("to") == "sidecar/dictionaries" for item in build["extraResources"]), \
-    "Setup must not bundle dictionaries; users install them under ~/.serapi/dictionaries"
+    "bundled dictionaries must not be placed inside the PyInstaller sidecar folder"
+assert any(item.get("to") == "dictionaries" for item in build["extraResources"]), \
+    "bundled simplified-Chinese common dictionary resource is packaged"
 assert build["win"]["target"] == ["nsis"], "Windows distribution must be Setup-only"
 assert any("workspace/**" == item for item in build["files"])
 nsis = build["nsis"]
-assert "include" not in nsis, "remove the bundled-dictionary NSIS page"
+assert nsis.get("include") == "installer/installer.nsh", \
+    "optional Tomoshi installer page is wired"
 assert nsis["allowToChangeInstallationDirectory"] is True
 assert nsis["installerIcon"].endswith("app.ico")
 assert nsis["installerHeader"].endswith(".bmp") and nsis["installerSidebar"].endswith(".bmp")
 assert "Setup" in nsis["artifactName"]
 
-# 3) PyInstaller sidecar build; dictionaries are user-installed, not staged.
+# 3) PyInstaller sidecar build; the optional Tomoshi payload is staged for NSIS.
 sidecar_build = read(os.path.join("electron", "scripts", "build-sidecar.cjs"))
 for token in ["PyInstaller", "--onedir", "--hidden-import", "serapi_shared.assets", "sidecar.py"]:
     assert token in sidecar_build, f"build-sidecar.cjs missing {token!r}"
-assert "prepare-installer-dictionaries" not in scripts["dist:installer"], \
-    "Setup must not stage bundled dictionaries"
+assert "installer-dictionaries" in read(os.path.join("electron", "scripts", "prepare-app-build.cjs")), \
+    "build prep stages the optional Tomoshi dictionary payload"
 
 # 4) User dictionaries live under the user data directory.
 assets = read(os.path.join("serapi_shared", "assets.py"))

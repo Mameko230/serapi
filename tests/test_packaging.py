@@ -28,7 +28,13 @@ main = (ROOT / "electron" / "main.js").read_text(encoding="utf-8")
 assert "function loadBridgeBundle" in main and "bundle.js" in main, \
     "packaged app must inject the prebuilt bridge bundle"
 assert not any(item.get("to") == "sidecar/dictionaries" for item in pkg["build"]["extraResources"]), \
-    "Setup must not bundle dictionaries"
+    "bundled dictionaries must not be placed in the PyInstaller sidecar folder"
+assert any(item.get("to") == "dictionaries" for item in pkg["build"]["extraResources"]), \
+    "bundled simplified-Chinese common dictionary resource is packaged"
+assert pkg["build"]["nsis"].get("include") == "installer/installer.nsh", \
+    "installer optional Tomoshi page include is wired"
+assert "installer-assets" in prepare and "installer-dictionaries" in prepare, \
+    "build prep stages the optional Tomoshi payload"
 assert "nsis" in pkg["build"]["win"]["target"], "Windows distribution must be Setup-only"
 assert "portable" not in pkg["build"]["win"]["target"], "portable must not be built"
 

@@ -71,18 +71,59 @@ def _repair_personal_assets(target: Path, legacy: Path, report: dict) -> None:
     report.setdefault("copied", []).append("assets/personal*")
 
 
+def _repair_personal_dictionary_path(target: Path, legacy: Path, report: dict) -> None:
+    """Rewrite a stale legacy personal-library path in assets/config.json.
+
+    The old config points at ``.memodesk\\assets\\personal`` even after the
+    actual personal files were migrated to ``.serapi``. Keeping that path made
+    dictionary diagnostics and the dictionary card look at the wrong place.
+    """
+    cfg = target / "assets" / "config.json"
+    if not cfg.is_file():
+        return
+    try:
+        data = json.loads(cfg.read_text(encoding="utf-8"))
+        entries = data.get("dictionaries") if isinstance(data, dict) else None
+        if not isinstance(entries, list):
+            return
+        target_base = str(target / "assets" / "personal")
+        legacy_prefix = str(legacy).replace("\\", "/").rstrip("/").lower()
+        changed = False
+        for item in entries:
+            if not isinstance(item, dict) or str(item.get("name") or "") != "personal":
+                continue
+            old = str(item.get("path") or "").strip()
+            if not old:
+                continue
+            normalized = old.replace("\\", "/").lower()
+            if not (legacy_prefix and normalized.startswith(legacy_prefix)
+                    or "/.memodesk/" in normalized or normalized.endswith("/.memodesk")):
+                continue
+            if old != target_base:
+                item["path"] = target_base
+                changed = True
+        if changed:
+            cfg.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+            report.setdefault("copied", []).append("assets/config.json:personal-path")
+    except Exception:
+        # A malformed config must never block startup or personal migration.
+        pass
+
+
 def migrate_legacy_data(target: Path | None = None, legacy: Path | None = None) -> dict:
     target = Path(target) if target is not None else data_dir()
     legacy = Path(legacy) if legacy is not None else legacy_dir()
     report = {"ok": True, "target": str(target), "legacy": str(legacy), "copied": []}
     target.mkdir(parents=True, exist_ok=True)
     if not legacy.exists() or legacy.resolve() == target.resolve():
+        _repair_personal_dictionary_path(target, legacy, report)
         return report
     marker = target / MIGRATION_MARKER
     if marker.exists():
         report["skipped"] = True
         try:
             _repair_personal_assets(target, legacy, report)
+            _repair_personal_dictionary_path(target, legacy, report)
         except Exception as exc:  # repair must never block startup
             report["ok"] = False
             report["error"] = str(exc)
@@ -109,6 +150,7 @@ def migrate_legacy_data(target: Path | None = None, legacy: Path | None = None) 
             encoding="utf-8",
         )
         _repair_personal_assets(target, legacy, report)
+        _repair_personal_dictionary_path(target, legacy, report)
     except Exception as exc:  # migration must never block startup
         report["ok"] = False
         report["error"] = str(exc)

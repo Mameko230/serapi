@@ -4,3 +4,5 @@
 *.sh        text eol=lf
 *.command   text eol=lf
 .githooks/* text eol=lf
+# StarDict metadata is checksummed in installer-assets/tomoshi/README.md.
+*.ifo       text eol=lf

@@ -36,6 +36,16 @@
 
 **结论**：本轮 UI 改动后关键 P0 路径通过（E367 已修）；其余 P0-04/07/08 等细项未在本轮重新全跑，因此仍以 2026-12-22 dev 矩阵 + 本回归为准，不作新的全量通过声明。测试文档为破坏性测试副本；当前 dev 的草稿/标记状态不代表生产文档。
 
+## 2026-12-23 词典内置 / 个人库迁移 / Tomoshi 可选安装（dev + 构建）
+
+| 项 | 结果与证据 |
+|---|---|
+| 内置常用词库 | 通过：dev sidecar `dictionary.info` 中 `ja-zh-thesaurus` exists/ready=true；`dictionary.query 食べた` → hit 日中常用词库（Unlicense），entry 为 `食べる` + 简体释义；`確認` 词头保留日文汉字。 |
+| 旧个人库路径迁移 | 通过：实际 `assets/config.json` 的 personal path 从 `.memodesk\assets\personal` 改写为 `.serapi\assets\personal`；`dictionary.info` 报告 `.serapi` 路径，personal 仍可回退读取。 |
+| Tomoshi 载荷 | 通过：`scripts/build_tomoshi_dictionary.py` 从 Zenodo 开放数据重新生成，217,538 词条 / 495,646 词形 / 23,092,698 dict bytes；`tomoshi.dict.dz` 7,472,683 bytes；只含 entries/forms/zh_defs(zh-CN)，未包含 Tomoshi 其他表与例句。 |
+| 安装器构建 | 通过：`npm run dist` 编译 NSIS 成功；安装包含 `resources/dictionaries/ja-zh-thesaurus`；Setup 约 142.7 MB，含可选 Tomoshi 载荷；自定义页默认不勾选，检测已有安装/已有 tomoshi 时跳过（静态编译与代码守卫）。 |
+| 待真机 | 尚未实际跑 GUI 全新安装三种选择（不勾/勾选/更新），待安装版验证；不把本轮“构建通过”当成安装 UI 通过。 |
+
 ## 当前按 v2.5.0（latest）发布证据的状态
 
 - v2.5.0 提升 latest：`release-evidence.json` 为 `channel=latest`、`p0_latest_ready=true`，P0-01–P0-09 均为 `pass`；用户确认 inline assist 新功能在安装版 v2.5.0 复测通过，其他写回/确认等功能沿用之前版本的真机测试证据。

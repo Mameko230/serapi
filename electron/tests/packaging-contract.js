@@ -66,6 +66,24 @@ assert.ok(!resources.some((resource) => resource.to === 'app'), 'PyQt6 app tree 
 assert.ok(resources.some((resource) => resource.to === 'sidecar'), 'sidecar folder is packaged');
 assert.ok(!resources.some((resource) => resource.to === 'sidecar/dictionaries'),
   'Setup must not bundle StarDict dictionaries');
+const bundledDictionaries = resources.find((resource) => resource.to === 'dictionaries');
+assert.ok(bundledDictionaries && Array.isArray(bundledDictionaries.filter)
+  && bundledDictionaries.filter.includes('ja-zh-thesaurus/**'),
+  'bundled simplified-Chinese common dictionary is packaged as a resource');
+assert.ok(fs.existsSync(path.join(root, '..', 'dictionaries', 'ja-zh-thesaurus', 'ja-zh-thesaurus.json')),
+  'bundled common dictionary payload exists');
+assert.ok(fs.existsSync(path.join(root, '..', 'dictionaries', 'ja-zh-thesaurus', 'NOTICE.md')),
+  'bundled common dictionary ships provenance/license notice');
+assert.equal(build.nsis.include, 'installer/installer.nsh', 'NSIS custom page include is wired');
+const installerInclude = fs.readFileSync(path.join(root, 'installer', 'installer.nsh'), 'utf8');
+for (const token of ['Uninstall Serapi.exe', 'tomoshi.dict.dz', 'customPageAfterChangeDir', 'customInstall', 'TomoshiChoice']) {
+  assert.ok(installerInclude.includes(token), 'NSIS optional dictionary include missing ' + token);
+}
+for (const name of ['tomoshi.ifo', 'tomoshi.idx', 'tomoshi.dict.dz', 'LICENSE.md', 'NOTICE.md', 'README.md']) {
+  assert.ok(fs.existsSync(path.join(root, '..', 'installer-assets', 'tomoshi', name)),
+    'optional Tomoshi installer payload missing ' + name);
+}
+assert.match(prepareBuild, /installer-assets[\s\S]*tomoshi/, 'build prep stages the optional Tomoshi payload');
 assert.ok(build.win.target.includes('nsis') && !build.win.target.includes('portable'),
   'Windows distribution is Setup-only (no portable target)');
 assert.ok(!build.win.extraFiles || !build.win.extraFiles.length,

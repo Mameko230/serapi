@@ -13,6 +13,17 @@ execFileSync(process.execPath, [path.join(__dirname, 'build-bridge-bundle.cjs')]
 
 const electronDist = path.join(root, 'node_modules', 'electron', 'dist');
 const output = path.join(root, 'dist');
+const tomoshiSource = path.join(root, '..', 'installer-assets', 'tomoshi');
+const tomoshiStaged = path.join(root, 'build', 'installer-dictionaries', 'tomoshi');
+for (const required of ['tomoshi.ifo', 'tomoshi.idx', 'tomoshi.dict.dz', 'LICENSE.md', 'NOTICE.md']) {
+  if (!fs.existsSync(path.join(tomoshiSource, required))) {
+    throw new Error(`optional dictionary payload missing: installer-assets/tomoshi/${required}`);
+  }
+}
+fs.rmSync(tomoshiStaged, { recursive: true, force: true });
+fs.mkdirSync(path.dirname(tomoshiStaged), { recursive: true });
+fs.cpSync(tomoshiSource, tomoshiStaged, { recursive: true });
+console.log('staged optional Tomoshi dictionary for NSIS');
 const knownProfiles = ['SerapiSession', 'profile-test', '.profile', 'SerapiData', 'User Data', 'Default'];
 
 function removeProfile(base, name) {

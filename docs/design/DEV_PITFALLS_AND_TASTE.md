@@ -28,7 +28,7 @@ Serapi 的难点通常不在“功能能不能写出来”，而在：
 
 - 2.2.0 起只发布 `Serapi-Setup-*.exe`；
 - 不再构建 portable；
-- 不捆绑 StarDict 词典，用户自行放到 `%USERPROFILE%\.serapi\dictionaries`。
+- 内置 `dictionaries/ja-zh-thesaurus` 简体中文常用词库；Tomoshi 全量日中词典作为安装器可选组件复制到 `%USERPROFILE%\.serapi\dictionaries\tomoshi`（更新/已安装时跳过）；不把 StarDict 放进 `resources/sidecar/dictionaries`。
 
 **踩过的坑**
 

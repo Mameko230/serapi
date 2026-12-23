@@ -2,6 +2,7 @@
 """User data path migration: legacy .memodesk -> .serapi."""
 import sys
 import tempfile
+import json
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -52,6 +53,28 @@ def main():
         assert (target / "assets" / "personal.json").exists()
         assert (target / "assets" / "personal" / "personal.ifo").exists()
         assert '{"new":true}' == (target / "assets" / "config.json").read_text(encoding="utf-8")
+
+    # A legacy assets/config.json personal path must be rewritten to the
+    # migrated .serapi location, including when the legacy tree is already gone.
+    for legacy_exists in (True, False):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            legacy = root / ".memodesk"
+            target = root / ".serapi"
+            (target / "assets").mkdir(parents=True)
+            if legacy_exists:
+                (legacy / "assets" / "personal").mkdir(parents=True)
+                (legacy / "assets" / "personal.json").write_text("[]", encoding="utf-8")
+                (target / MIGRATION_MARKER).write_text("{}", encoding="utf-8")
+            (target / "assets" / "config.json").write_text(json.dumps({"dictionaries": [
+                {"name": "personal", "path": str(legacy / "assets" / "personal")},
+                {"name": "ja-zh", "path": ""},
+            ]}), encoding="utf-8")
+            migrated = migrate_legacy_data(target=target, legacy=legacy)
+            assert migrated["ok"], migrated
+            config = json.loads((target / "assets" / "config.json").read_text(encoding="utf-8"))
+            assert config["dictionaries"][0]["path"] == str(target / "assets" / "personal"), config
+            assert config["dictionaries"][1] == {"name": "ja-zh", "path": ""}, config
 
     print("USERDATA_MIGRATION_TEST: PASS")
 
