@@ -672,7 +672,8 @@ def _dictionary_info(_params):
             "name": name,
             "path": path,
             "exists": bool(path) and (
-                Path(str(path) + ".ifo").exists() or Path(str(path) + ".dict.dz").exists()
+                Path(str(path)).exists() if str(path).lower().endswith(".json")
+                else Path(str(path) + ".ifo").exists() or Path(str(path) + ".dict.dz").exists()
             ),
             "ready": ready,
         })

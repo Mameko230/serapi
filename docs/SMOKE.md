@@ -192,6 +192,8 @@
 
 ## E89 词典边界与个人库补迁（2026-11-30，2.2.0 起不随包）
 
+> 当前策略已由 E369 更新：内置 `ja-zh-thesaurus` 常用词库，Tomoshi 全量词典为安装器可选组件；E89 保留为 2.2.0 历史记录，不再作为当前 Setup 验收依据。
+>
 > 2.2.0 起 Setup 不再包含 `resources/sidecar/dictionaries`；原“词典随包”步骤已废止。
 
 1. 2.2.1 安装目录**不应存在** `resources/sidecar/dictionaries/ja-zh/ja-zh.ifo`、`ja-ja.ifo`、`zh-ja.ifo`；
@@ -1366,3 +1368,13 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 3. 帮助/连接页/README 不再把 Ctrl+Shift+W 写成唯一返回方式；Esc 返回与按钮、快捷键行为一致；
 4. TM 命中列表非阅读态详情默认最大高度为 `clamp(260px, 38vh, 420px)`；常见 1–2 行详情及底部差异摘要无需为看完而滚动，展开/阅读态仍占满并内部滚动；
 5. 守卫：`tests/test_home_view.js`、`tests/test_hits_view.js`、workspace-contract。
+
+## E369 内置常用词库、个人库迁移与 Tomoshi 可选安装（2026-12-23）
+
+1. dev / 安装包启动后 `dictionary.info`：`ja-zh-thesaurus` 的 `exists/ready=true`；查 `食べる`、`確認` 返回简体中文释义，且日文词头（如 `確認`）不被繁转简改写；
+2. 旧 `.memodesk\assets\personal` 配置：启动迁移后 `assets/config.json` 中 personal 路径改写为 `.serapi\assets\personal`；`dictionary.info` 不再显示旧路径，个人库查询仍命中；
+3. 全新安装首次出现可选词典页，默认不勾选；勾选并完成安装后 `%USERPROFILE%\.serapi\dictionaries\tomoshi\` 存在 `tomoshi.ifo/.idx/.dict.dz` 与 README/LICENSE；取消则不创建目录；
+4. 更新安装（`$INSTDIR` 已有 `Serapi.exe` 或卸载器）或本机已有 `%USERPROFILE%\.serapi\dictionaries\tomoshi\tomoshi.ifo` 时不显示可选页，不覆盖已有词典；
+5. `dictionary.info` 应列出已安装 tomoshi 且 ready；查 `珍しい` 等词显示 Tomoshi 简体中文完整义项；
+6. Setup 内包含 `resources/dictionaries/ja-zh-thesaurus`；不包含 `resources/sidecar/dictionaries`；
+7. 守卫：test_assets、test_userdata_migration、test_packaging、test_release_ready、packaging-contract；本轮完成 dev 查询/迁移与 NSIS 构建验证，真实 Setup 页面交互待安装版复测。

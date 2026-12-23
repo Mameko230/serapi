@@ -64,11 +64,46 @@ with tempfile.TemporaryDirectory() as tmp:
     gz = assets.StarDict(gzroot / "personal")
     assert gz.ok and gz.lookup("攻撃力"), "压缩 StarDict 应可读"
 
-# 仓库词典目录（有则检查路径解析；Setup 不打包，用户自行安装）
+    # Bundled Japanese-Chinese-thesaurus JSON: simplified-Chinese glosses for
+    # common words, with deinflection and attribution label.
+    jct_base = assets.bundled_dict_path("ja-zh-thesaurus")
+    assert jct_base.endswith("ja-zh-thesaurus.json") and Path(jct_base).exists(), jct_base
+    empty_lib = assets.PersonalLibrary(root / "empty-personal.json", root / "empty-personal")
+    jct_svc = assets.DictionaryService(personal=empty_lib, config_path=root / "missing-config.json")
+    jct_hits = jct_svc.query("食べた")["hits"]
+    assert jct_hits and "日中常用词库" in jct_hits[0]["name"], jct_hits
+    assert "吃" in "\n".join(jct_hits[0]["entries"]), jct_hits
+
+    # A stale legacy personal path must resolve and report the migrated target.
+    old_personal_json, old_personal_base = assets.PERSONAL_JSON, assets.PERSONAL_STARDICT
+    try:
+        migrated = root / "migrated"
+        migrated.mkdir()
+        assets.PERSONAL_JSON = migrated / "personal.json"
+        assets.PERSONAL_STARDICT = migrated / "personal"
+        assets.PERSONAL_JSON.write_text('{"entries":[]}', encoding="utf-8")
+        stale_config = root / "stale-config.json"
+        stale_config.write_text(json.dumps({"dictionaries": [
+            {"name": "personal", "path": str(legacy / "missing-personal")},
+        ]}), encoding="utf-8")
+        stale_svc = assets.DictionaryService(config_path=stale_config)
+        assert stale_svc.paths[0]["path"] == str(migrated / "personal"), stale_svc.paths
+    finally:
+        assets.PERSONAL_JSON, assets.PERSONAL_STARDICT = old_personal_json, old_personal_base
+
+# 仓库词典目录：ja-zh-thesaurus 为内置 JSON；Tomoshi 是安装器可选的用户词典。
 repo_dicts = Path(__file__).resolve().parent.parent / "dictionaries"
 if (repo_dicts / "ja-zh" / "ja-zh.ifo").exists():
     assert assets.bundled_dict_path("ja-zh"), "应能发现内置 ja-zh"
     assert assets.bundled_dict_path("ja-ja"), "应能发现内置 ja-ja"
     assert assets.bundled_dict_path("zh-ja"), "应能发现内置 zh-ja"
+
+# 安装器可选的 Tomoshi 载荷：完整 217k 词条、日文词头保留、简中释义。
+tomoshi_base = Path(__file__).resolve().parent.parent / "installer-assets" / "tomoshi" / "tomoshi"
+if (Path(str(tomoshi_base) + ".ifo")).exists():
+    tomoshi = assets.StarDict(tomoshi_base)
+    assert tomoshi.ok and tomoshi.preserve_script, "Tomoshi StarDict must load and preserve script"
+    tomoshi_entries = tomoshi.lookup("食べる")
+    assert tomoshi_entries and "食べる" in tomoshi_entries[0] and "吃" in tomoshi_entries[0], tomoshi_entries
 
 print("ASSETS_TEST: PASS")

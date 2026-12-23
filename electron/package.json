@@ -72,6 +72,13 @@
       {
         "from": "vendor/serapi-sidecar",
         "to": "sidecar"
+      },
+      {
+        "from": "../dictionaries",
+        "to": "dictionaries",
+        "filter": [
+          "ja-zh-thesaurus/**"
+        ]
       }
     ],
     "win": {
@@ -100,6 +107,7 @@
       "installerIcon": "assets/app.ico",
       "installerHeader": "assets/installer-header.bmp",
       "installerSidebar": "assets/installer-sidebar.bmp",
+      "include": "installer/installer.nsh",
       "artifactName": "${productName}-Setup-${version}.${ext}",
       "allowElevation": false,
       "selectPerMachineByDefault": false

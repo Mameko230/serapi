@@ -5,7 +5,7 @@
 
 ## 平台
 
-- **Windows 10/11 x64** 是当前主要验收平台；只分发 NSIS Setup，不再提供 portable。Setup 不捆绑词典，用户可自行放到 `%USERPROFILE%\.serapi\dictionaries`。
+- **Windows 10/11 x64** 是当前主要验收平台；只分发 NSIS Setup，不再提供 portable。Setup 内置 `Japanese-Chinese-thesaurus` 简体中文常用词库；Tomoshi 全量日中词典是安装器可选组件（更新安装或已有词典时不提示）。用户仍可把 StarDict 词典放到 `%USERPROFILE%\.serapi\dictionaries`。
 - **macOS**：当前阶段暂停，不打 macOS 包，也不跑仓库 macOS workflow；macOS 贡献者暂停。恢复时另评审。历史 arm64/x64 dmg/zip 未开发者签名、未公证，带 quarantine 首次打开需用户手动放行。
 - **Linux** 未作为发布平台验证。
 - PyQt6 / 1.x 已从 main 和当前发布链移除；历史代码仅通过归档 tag 查阅。
@@ -53,10 +53,11 @@
 
 ### 词典 / 个人资产
 
-- 内置 StarDict 词典随安装版分发；便携版词典位置按用户配置解析，旧配置路径有迁移/回退。
+- 内置 `ja-zh-thesaurus` 常用词库（JSON，Unlicense）；Tomoshi 全量日中词典（StarDict，CC BY-SA 4.0）由安装器可选安装到用户词典目录；其他 StarDict 词典仍由用户自行放置。旧 `.memodesk` 个人库配置路径会自动改写为 `.serapi` 并回退到实际路径。
 - 个人资产查询优先个人库；查询不包含 TB；捕获只写本地文件，不外发。
 - Jitendex（`.mdx/.mdd`）未内置；需要 MDict 支持时另行实现。
 - 日语活用还原覆盖常见形，不保证与 Yomitan 全规则一致；繁简转换只用于释义展示。
+- 本地 StarDict 读取器只支持 `.ifo/.idx/.dict(.dz)`，不支持压缩 `.idx.gz`；不支持 MDict。
 
 ### 实时 QA / 游戏语境 / 预览
 

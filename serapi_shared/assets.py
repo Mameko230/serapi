@@ -34,6 +34,7 @@ def _bundled_dict_roots():
         try:
             exe_dir = Path(sys.executable).resolve().parent
             roots.append(exe_dir / "dictionaries")          # resources/sidecar/dictionaries
+            roots.append(exe_dir.parent / "dictionaries")   # resources/dictionaries (extraResources)
             roots.append(exe_dir.parent.parent / "dictionaries")  # installer app-root/dictionaries
         except Exception:
             pass
@@ -51,6 +52,8 @@ def bundled_dict_path(name):
         return ""
     for root in _bundled_dict_roots():
         base = root / name / name
+        if Path(str(base) + ".json").exists():
+            return str(base) + ".json"
         if Path(str(base) + ".ifo").exists() or Path(str(base) + ".dict.dz").exists():
             return str(base)
     return ""
@@ -59,11 +62,18 @@ def bundled_dict_path(name):
 STATUSES = ("验证中", "已验证", "废弃")
 DEFAULT_DICTS = [
     {"name": "personal", "path": str(PERSONAL_STARDICT)},
+    {"name": "ja-zh-thesaurus", "path": ""},
+    {"name": "tomoshi", "path": ""},
     {"name": "ja-zh", "path": ""},
     {"name": "ja-ja", "path": ""},
     {"name": "zh-ja", "path": ""},
     {"name": "jmdict", "path": ""},
 ]
+
+DICT_LABELS = {
+    "ja-zh-thesaurus": "日中常用词库 · Unlicense",
+    "tomoshi": "Tomoshi 日中词典 · CC BY-SA 4.0",
+}
 
 # 常见繁体→简体（仅释义展示；查询词不动）。够覆盖游戏文本和词典释义高频字。
 _T2S = str.maketrans({
@@ -137,6 +147,7 @@ class StarDict:
         self.idx = self._find(".idx")
         self.dict = self._find(".dict") or self._find(".dict.dz")
         self.name = self.base.name
+        self.preserve_script = False
         self.entries = {}
         self.words = []
         self.ok = False
@@ -175,6 +186,9 @@ class StarDict:
                       if self.dict.suffix.lower() == ".dz"
                       else self.dict.read_bytes())
         self._seq = meta.get("sametypesequence") or ""
+        self.preserve_script = "simplified" in (
+            str(meta.get("description") or "") + " " + str(meta.get("bookname") or "")
+        ).lower()
 
     def lookup(self, word: str) -> list[str]:
         word = str(word or "")
@@ -197,6 +211,41 @@ class StarDict:
         return out
 
 
+class ThesaurusDictionary:
+    """Bundled term -> plain-text simplified-Chinese glossary (JSON object)."""
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self.name = self.path.stem
+        self.entries: dict[str, str] = {}
+        self.ok = False
+        self.preserve_script = True
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                self.entries = {
+                    str(term): str(meaning)
+                    for term, meaning in data.items()
+                    if str(term).strip() and isinstance(meaning, str) and meaning.strip()
+                }
+                self.ok = bool(self.entries)
+        except Exception:
+            self.ok = False
+
+    def lookup(self, word: str) -> list[str]:
+        word = str(word or "")
+        if not self.ok or not word:
+            return []
+        meaning = self.entries.get(word)
+        if meaning is None:
+            low = word.casefold()
+            for term, value in self.entries.items():
+                if term.casefold() == low:
+                    meaning = value
+                    break
+        return [f"{word}\n{meaning}"] if meaning is not None else []
+
+
 class DictionaryService:
     """查询优先级：个人库 > 配置的 ja-zh > ja-ja > jmdict；不含 TB。"""
 
@@ -209,6 +258,11 @@ class DictionaryService:
             spec = next((item for item in self.paths if item.get("name") == "personal"), {})
             personal_json, personal_base = self._personal_paths(spec.get("path"))
             self.personal = PersonalLibrary(personal_json, personal_base)
+        # The resolved personal library may have fallen back from a stale
+        # legacy config path. Report the real location, not the stale path.
+        for item in self.paths:
+            if item.get("name") == "personal":
+                item["path"] = str(self.personal.stardict_base)
         self._cache = {}
 
     @staticmethod
@@ -257,13 +311,26 @@ class DictionaryService:
         names = [x["name"] for x in out]
         if "personal" not in names:
             out.insert(0, {"name": "personal", "path": str(PERSONAL_STARDICT)})
+        names = [x["name"] for x in out]
+        insert_at = 1 if out and out[0].get("name") == "personal" else 0
+        for name in ("ja-zh-thesaurus", "tomoshi"):
+            if name in names:
+                continue
+            path = bundled_dict_path(name)
+            if not path:
+                continue
+            out.insert(insert_at, {"name": name, "path": path})
+            insert_at += 1
+            names.append(name)
         return out
 
     def _dict(self, path):
         if not path:
             return None
         if path not in self._cache:
-            self._cache[path] = StarDict(path)
+            self._cache[path] = (ThesaurusDictionary(path)
+                                 if str(path).lower().endswith(".json")
+                                 else StarDict(path))
         return self._cache[path]
 
     def query(self, word: str, max_candidates=3) -> dict:
@@ -286,18 +353,20 @@ class DictionaryService:
             if d is None or not d.ok:
                 continue
             found = []
+            simplify = not bool(getattr(d, "preserve_script", False))
             for cand in candidates:
                 for text in d.lookup(cand):
-                    found.append(_clean_definition(text))
+                    found.append(_clean_definition(text, simplify=simplify))
                 if found:
                     break
             if found:
-                hits.append({"name": spec["name"] or d.name, "priority": len(hits),
+                label = DICT_LABELS.get(spec["name"], spec["name"] or d.name)
+                hits.append({"name": label, "priority": len(hits),
                              "entries": found[:5]})
         return {"word": word, "hits": hits, "candidates": candidates}
 
 
-def _clean_definition(text: str) -> str:
+def _clean_definition(text: str, simplify: bool = True) -> str:
     import html
     import re
     text = str(text or "")
@@ -305,7 +374,9 @@ def _clean_definition(text: str) -> str:
     text = re.sub(r"<[^>]+>", " ", text)
     text = html.unescape(text)
     text = re.sub(r"[ \t]+", " ", text)
-    return to_simplified(text).strip()[:1200]
+    if simplify:
+        text = to_simplified(text)
+    return text.strip()[:1200]
 
 
 class PersonalLibrary:
