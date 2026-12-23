@@ -9,6 +9,7 @@
 
 - 不显示品牌字标或品牌图标；完整品牌只出现在启动/主页/About。
 - 从左到右：当前任务上下文（项目、文档、语言）→ 搜索/命令 → 高频动作。
+- Ctrl+K 搜索栏以**窗口中心**为准严格居中：三列网格 `minmax(0,1fr) / minmax(0,420px) / minmax(0,1fr)`，项目上下文与动作区各占等宽侧列，搜索宽度 420px 不随左右内容变化；≤1360 隐藏项目上下文时仍保持居中。
 - 常驻动作只保留：切换文档、memoQ 引擎页、更多、memoQ 连接状态。
 - 低频入口收进“更多”：个人资产/词典、账户/服务器、主题与背景、Tag 规则、设置、快捷键、查找替换、检查更新。
 - 窄窗口上下文文字可截断，搜索框弹性收缩，但主要动作不换行、不隐藏。
@@ -34,6 +35,7 @@
 - 顶部两个 tab：`参考`（默认）、`QA`。`参考` 包含记忆与术语、语境、词典；`QA` 只包含质量检查。
 - 不自动切到 QA。QA 徽标数字**等于该页签实际展示的全部问题数**：有错误用实心红、只有提醒用实心琥珀；无问题显示低调 0 + 绿点。
 - 页签支持点击和左右方向键切换；`aria-selected` 与 panel 的 `hidden` 同步。
+- 右栏词典卡片“查看全部”打开完整词典弹层：按来源分组展示全部命中词条；来源只以完整名称 + 许可标识（不用编号/专属颜色），主词条与释义用字体、位置与中性色阶区分；长释义逐条展开收起；加载/空/错三态；材质跟随主题 token 与背景/面板透明度设置（`--panel-alpha`、blur、`bg-edge-only`/`perf-lite` 降级）。详见 E372 / `docs/SMOKE.md`。
 - QA 只用一套严重度：`错误`（数字、Tag 等确定性不一致）/`提醒`（术语未采用、全半角、行长）。术语未采用归提醒，不再按 confidence 分层或出现“待确认”折叠桶。
 - QA 按规则卡片分组：组头 = 图标 + 规则名 + 数量 + 组级“忽略此规则”；子行只显示行号 + 原因，单条也保持同结构。组级忽略仍按 ruleKey 忽略本段当前正文。
 - QA 汇总、页签徽标和列表来自同一份 `qaIssues + quoteIssues` 扁平数组；引号提醒也计入总数但不提供规则忽略。
@@ -65,7 +67,13 @@
 
 ## 8. 实现位置
 
-- `electron/workspace/chrome-layout.js` / `chrome-layout.css`：workspace chrome（tabs、列宽、状态迁移样式）。
+- `electron/workspace/chrome-layout.js` / `chrome-layout.css`：workspace chrome（tabs、列宽、拖拽与布局偏好持久化；模块边界见 ADR-0026）。
 - `electron/workspace/hits-view.js`：diff 计算与 HTML；`hits-detail.js`：阅读模式与差异切换。
 - `electron/workspace/qa-view.js`、`qa-intelligence.js`：统一 QA 分组/计数/忽略与 severity。
 - `electron/workspace/index.html`：顶栏/三栏/右栏/底部布局结构。
+
+## 9. 文字对比度
+
+- 三档：标准 / 柔和 / 高对比（配置值 `standard / strong / high`；旧 `strong` 兼容为柔和）。
+- 浅色“柔和”只把原文专用 `--source-ink` 提到标准译文的 `--ink`；译文、标题、图标、右栏不变；不把 `--ink` 推到近黑。高对比档保持原强度作为无障碍上限；深色模式保持原逻辑。
+- 守卫：`tests/test_ui_contrast_search.py`、`electron/tests/workspace-contract.js`。

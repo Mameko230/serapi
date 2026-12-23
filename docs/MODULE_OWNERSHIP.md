@@ -73,3 +73,5 @@ bridge             bridge registry 与页面读/写契约
 - 下一批优先：`editor-actions`、`filter-view`、`qa-view`、`assets-core`。
 - `docs/module-owners.json` 已接入 `tests/test_module_contract.py`，检查 owner/文件/测试/冒烟/依赖和 app.js 组合根预算。
 - 不要求一次性覆盖全部模块；先保证高风险功能不会再回到 `app.js`。
+- 完整词典视图由 `workspace-dictionary` owner 的 `dictionary-view.js` 拥有（p0=false，已登记于 module-owners.json；E372；ADR-0027）。
+- Workspace chrome 布局交互（右栏 tab、三栏拖拽/宽度偏好）由 `chrome-layout.js` 拥有（owner `workspace-chrome`，p0=false；ADR-0026）；它不拥有 QA 内容或 P0 状态。

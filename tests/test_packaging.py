@@ -29,8 +29,10 @@ assert "function loadBridgeBundle" in main and "bundle.js" in main, \
     "packaged app must inject the prebuilt bridge bundle"
 assert not any(item.get("to") == "sidecar/dictionaries" for item in pkg["build"]["extraResources"]), \
     "bundled dictionaries must not be placed in the PyInstaller sidecar folder"
-assert any(item.get("to") == "dictionaries" for item in pkg["build"]["extraResources"]), \
-    "bundled simplified-Chinese common dictionary resource is packaged"
+assert not any(item.get("to") == "dictionaries" for item in pkg["build"]["extraResources"]), \
+    "no bundled dictionary resources remain; Tomoshi is installer-optional"
+assert not (ROOT / "dictionaries" / "ja-zh-thesaurus").exists(), \
+    "bundled common dictionary payload stays removed"
 assert pkg["build"]["nsis"].get("include") == "installer/installer.nsh", \
     "installer optional Tomoshi page include is wired"
 assert "installer-assets" in prepare and "installer-dictionaries" in prepare, \

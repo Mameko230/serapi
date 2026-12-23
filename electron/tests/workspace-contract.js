@@ -423,6 +423,7 @@ assert.ok(updateCenter.includes('function openUpdateOverlay'), 'update results u
 assert.ok(!app.includes('window.confirm'), 'update flow no longer uses native confirm');
 assert.ok(updateCenter.includes('function updateDeferUntil'), 'update reminders can be deferred for a day');
 assert.ok(html.includes('updateOverlay') && html.includes('updateDownload'), 'update overlay has download/skip controls');
+assert.ok(html.includes('id="updateTomoshi"') && updateCenter.includes('tomoshi: !!withTomoshi'), 'update overlay offers Tomoshi and forwards the opt-in flag');
 assert.ok(html.includes('tag-profile.js'), 'project tag profile module is loaded');
 assert.ok(html.includes('bgIntensity') && html.includes('bgEdgeOnly') && html.includes('bgPanelOpacity'), 'background intensity/blur/dim/panel/scope controls are exposed');
 assert.ok(html.includes('data-outer="paper"') && html.includes('data-outer="mist"') && html.includes('data-outer="graphite"'), 'paired outer themes are exposed');
@@ -970,8 +971,8 @@ assert.ok(html.includes('id="taskPickerOverlay"') && app.includes('function open
   && css.includes('.task-project-count') && css.includes('font-family: var(--font-ui)')
   && !app.includes('localStorage.setItem("serapi:tasks'),
   'task picker groups by project, uses UI font tokens, and shows long role progress bars');
-assert.ok(css.includes('.line-text.source-text { color: var(--body); }'),
-  'editor source text uses a near-body color instead of the faint grey');
+assert.ok(css.includes('.line-text.source-text { color: var(--source-ink, var(--body)); }'),
+  'editor source text uses a near-body color, liftable by the soft contrast preset');
 assert.ok(!app.includes('#segList .seg-src') && !app.includes('#segList .seg-tgt'),
   'segment list rows never receive term highlight ranges');
 assert.ok((app + targetCaret).includes('el.focus({ preventScroll: true })')
@@ -1153,7 +1154,7 @@ assert.ok(!sidecar.includes('"progress": project.get("progress") or'),
   'sidecar does not synthesize progress from the loaded row window');
 assert.ok(writeBackMod.includes('无修改，未写回'), 'Ctrl+S without edits must not PUT');
 assert.ok(!app.includes('Number.MAX_SAFE_INTEGER'), 'confirmed status is not pinned forever');
-assert.ok(app.includes('dictSelectionBound') && app.includes('dictLookupSeq'),
+assert.ok(app.includes('dictSelectionBound') && fs.readFileSync(path.join(root, 'workspace', 'dictionary-view.js'), 'utf8').includes('dictLookupSeq'),
   'dictionary binding is idempotent and races are sequenced');
 const bootStart = bootGlueMod.indexOf('async function bootWorkspace()');
 const dictInitAt = bootGlueMod.indexOf('initDictionarySelection();', bootStart);

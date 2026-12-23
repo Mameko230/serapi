@@ -36,7 +36,7 @@
 
 **结论**：本轮 UI 改动后关键 P0 路径通过（E367 已修）；其余 P0-04/07/08 等细项未在本轮重新全跑，因此仍以 2026-12-22 dev 矩阵 + 本回归为准，不作新的全量通过声明。测试文档为破坏性测试副本；当前 dev 的草稿/标记状态不代表生产文档。
 
-## 2026-12-23 词典内置 / 个人库迁移 / Tomoshi 可选安装（dev + 构建）
+## 2026-12-23 词典内置 / 个人库迁移 / Tomoshi 可选安装（dev + 构建；历史：常用词库部分已由 E373 移除）
 
 | 项 | 结果与证据 |
 |---|---|
@@ -45,6 +45,58 @@
 | Tomoshi 载荷 | 通过：`scripts/build_tomoshi_dictionary.py` 从 Zenodo 开放数据重新生成，217,538 词条 / 495,646 词形 / 23,092,698 dict bytes；`tomoshi.dict.dz` 7,472,683 bytes；只含 entries/forms/zh_defs(zh-CN)，未包含 Tomoshi 其他表与例句。 |
 | 安装器构建 | 通过：`npm run dist` 编译 NSIS 成功；安装包含 `resources/dictionaries/ja-zh-thesaurus`；Setup 约 142.7 MB，含可选 Tomoshi 载荷；自定义页默认不勾选，检测已有安装/已有 tomoshi 时跳过（静态编译与代码守卫）。 |
 | 待真机 | 尚未实际跑 GUI 全新安装三种选择（不勾/勾选/更新），待安装版验证；不把本轮“构建通过”当成安装 UI 通过。 |
+
+## 2026-12-23 E370 静默更新 Tomoshi 选项与安装器复测（历史）
+
+| 项 | 结果与证据 |
+|---|---|
+| 更新浮层/原生更新对话框 | 通过（离线）：`tests/test_update_overlay.js` 覆盖可选复选框默认不勾、隐藏条件（已装/仅浏览器）与 `tomoshi` 参数；`packaging-contract` 覆盖主进程 `/tomoshi` 与原生 `checkboxLabel`；`workspace-contract` 覆盖 HTML/JS 接线。 |
+| 静默更新 | 通过（当时构建）：不勾选时 `/S` 不创建 Tomoshi；勾选时 `/S /tomoshi` 将六个文件（ifo/idx/dict.dz/README/LICENSE/NOTICE）复制到用户词典目录；全新安装可选页页头为“可选词典 / Tomoshi 完整日中词典”。 |
+| 已知边界 | 从源码仓库 `electron/dist` 直接运行 Setup 时，electron-builder per-user 运行检测会误报“Serapi 无法关闭”；把同一 exe 复制到下载/临时目录后安装成功。正式用户从 Release 下载路径运行；源码目录路径待上游修复。 |
+| 历史策略 | E371 曾在旧版/手动更新无 `/update-choice` 时自动补装 Tomoshi；该行为已由 E373 撤销，改为纯 opt-in。 |
+
+## 2026-12-23 E371 安装版 sidecar 重建与词典查询恢复（历史：自动补装已由 E373 撤销）
+
+| 项 | 结果与证据 |
+|---|---|
+| 根因 | `electron/vendor/serapi-sidecar/serapi-sidecar.exe` 仍为 2026-12-16 旧构建，`npm run dist` 未重建 sidecar；安装版查询使用旧 sidecar，不识别新词典格式/Tomoshi。 |
+| 修复 | Windows dist 脚本先 `npm run build:sidecar`，`packaging-contract` 守卫；安装版 sidecar 重建后查询命中 Tomoshi。 |
+| 安装版 sidecar 实测 | 通过：`dictionary.info` 中 `tomoshi` 为 ready；`食べる`/`確認`/`珍しい` 等返回 Tomoshi 简体中文词条；E373 之后不再自动发现/安装常用词库。 |
+| 旧版自动补装 | E371 当时验证过 `/S`（无 `/update-choice`）自动补装 Tomoshi、`/update-choice` 保留取消权；E373 起该行为已删除，旧版/静默 `/S` 不安装 Tomoshi。 |
+
+## 2026-12-23 E372 完整词典弹层正式接入（dev + 运行时 harness）
+
+| 项 | 结果与证据 |
+|---|---|
+| 真实数据：`見る` | 移除常用词库前的历史验证：2 个来源（日中常用词库 / Tomoshi）、2 条词条；长释义“展开其余 3 个义项”展开/收起正常。E373 后只剩 Tomoshi；新构建 sidecar 实测 `見る` 返回 1 hit / 1 entry（完整弹层渲染逻辑未变，安装版 UI 待复测）。 |
+| 真实数据：`かける` | live dev 通过：1 个来源、5 条词条（掛ける/駆ける/欠ける/賭ける/翔る）全部渲染；侧车已移除 `entries[:2]`/`hits[:3]` 截断，`5 条词条` 来源栏与“展开其余 9 个义项”按钮正常。 |
+| Loading / Empty / Error + Retry | 运行时 harness 通过：加载骨架 + `aria-busy=true`；空态显示候选词并可点击再次查询；错误态显示失败原因与重试按钮，首次失败后重试可成功渲染 2 个来源。 |
+| 关闭/焦点 | 运行时 harness 通过：关闭按钮、遮罩、Esc 均可关闭；Tab 焦点留在弹层内。live dev 在 workspace 隐藏时编程打开后退回焦点停留在隐藏弹层（无可见 opener，测试态）；正常从卡片打开时回焦 `#openDict`。 |
+| 玻璃材质 | 运行时 harness 在 `theme-graphite + dark + has-window-bg` 下截图核对：暗色面板、模糊背景、来源栏/卡片对比正常；CSS 复用 `--panel*` token、`--panel-alpha`、blur(22px) saturate 及 `bg-edge-only`/`perf-lite` 降级。live dev 也在自定义背景 + graphite + glass-low-alpha 下截图核对。 |
+| 契约/测试 | `tests/test_dictionary_view.js`、`tests/test_dictionary_view.py`、`workspace-contract`、`packaging-contract`、`syntax-contract`、`test_style_modules`（含 font audit）通过；全量结果见最终交付。 |
+| 安装版 | 17:31 已重打整合包（含 E370/E371/E372/E373）；`D:\` 现有安装仍旧，安装版 UI 待复测。 |
+
+## 2026-12-23 E373 只保留 Tomoshi 可选词典（移除常用词库 + 不强制安装）
+
+| 项 | 结果与证据 |
+|---|---|
+| 移除随包常用词库 | 通过：`dictionaries/ja-zh-thesaurus` 已从仓库删除；`electron/package.json` 的 `extraResources` 无 `dictionaries`；17:31 Setup（142,534,469 bytes）隔离 per-user 安装后 `resources/dictionaries` 不存在、asar 无 `ja-zh` 资源；`tests/test_assets.py`、`test_packaging.py`、`test_release_ready.py`、`packaging-contract` 通过。 |
+| 只留 Tomoshi 自动发现 | 通过：`DEFAULT_DICTS`/`DICT_LABELS`/自动发现无 `ja-zh-thesaurus`；隔离安装 sidecar `dictionary.info` 为 `personal, tomoshi(ready), ja-zh, ja-ja, zh-ja, jmdict`（后四项为空用户扩展槽，不随包）；`かける` → 1 hit / 5 entries（Tomoshi），`見る` → 1 hit / 1 entry（Tomoshi），`食べる` → 1 hit / 1 entry；个人库与用户自放 StarDict 仍可用。 |
+| 不强制安装 | 代码/契约通过：`installer.nsh` 无 `/update-choice` 与旧版自动补装分支；`main.js` 仅更新浮层勾选时传 `/S /tomoshi`，否则 `/S`；`tests/test_update_overlay.js`（默认不勾、已装/仅浏览器隐藏）、`packaging-contract` 通过。未在“缺失 Tomoshi + 旧版 `/S`”的真实用户环境重跑（测试机已有 Tomoshi 且不移动用户数据），该路径由静态守卫覆盖，完整 GUI/更新实机待复测。 |
+| 全新安装可选页 | 策略保持：默认不勾选；本机已有 Tomoshi 时跳过；安装器页面本身未改，未重跑 GUI 截图。 |
+| 安装版 | 新 Setup 已生成（17:31）；`D:\软件\Serapi` 仍为旧构建，需退出后重装新 Setup 并复测词典卡片/完整弹层/无常用词库。 |
+
+## 2026-12-23 E374 浅色柔和对比度与 Ctrl+K 搜索栏严格居中（浏览器 harness + 契约）
+
+| 项 | 结果与证据 |
+|---|---|
+| 搜索栏居中 | 通过：用真实 workspace `index.html` 顶栏 markup + 完整 `styles.css` 在无头 Chrome 测量 1602 / 1440 / 1361 / 1360 / 1147 / 1100 六档：`.command` 宽均 420px，`cmdCenter` 与 `innerWidth/2` 差值全部为 `0`（此前 1602 宽约右偏 90px）；≤1360 crumb 隐藏，actions 仍在右列，不推动搜索中心。 |
+| 柔和档计算色 | 通过：paper 标准 source `rgb(62,57,49)` / target `rgb(40,36,30)`；柔和 source/target 均为 `rgb(40,36,30)`（译文/标题不变）；高对比 source `rgb(36,32,28)` / target `rgb(20,18,16)`（保持原强度）；mist 同样 source 由 `rgb(52,65,63)` 提到 `rgb(29,41,40)`，target 不变。 |
+| 配置/标签 | 通过：HTML 三档按钮为 标准 / 柔和 / 高对比；`data-texttone="strong"` 与 ui-config class 不变，旧 `strong` 配置兼容；`tests/test_ui_config.js` PASS。 |
+| 深色/高对比不变 | 通过：`body.text-tone-strong:not(.dark)` 仅浅色生效；`body.dark.text-tone-strong` / `body.text-tone-high` 保留；高对比 source/target 计算色与改前一致。 |
+| 守卫 | `tests/test_ui_contrast_search.py`（新增）、`electron/tests/workspace-contract.js`、`tests/test_ui_config.js`；全量门禁见最终交付。 |
+| 安装版 | 18:11 已与 E370–E373 一起重打一体化测试包（`Serapi-Setup-2.5.0.exe`，142,533,143 bytes）；`D:\` 现存安装仍旧，安装版 UI 待复测。 |
+
 
 ## 当前按 v2.5.0（latest）发布证据的状态
 

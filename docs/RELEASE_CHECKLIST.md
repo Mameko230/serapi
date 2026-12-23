@@ -72,7 +72,7 @@
 - [ ] `npm run dist` / `npm run dist:installer` 成功（或由 tag 触发的 Windows workflow）
 - [ ] `bridge/` 全部页面模块随 `resources/bridge` 打进包
 - [ ] `bridge/page_rules.json` 已随 `resources/bridge` 打进包
-- [ ] 只发 Setup：无 portable、无 `sidecar/dictionaries`；`resources/dictionaries/ja-zh-thesaurus` 已打包；可选 Tomoshi NSIS 页面已接线；更新/已安装跳过提示
+- [ ] 只发 Setup：无 portable、无 `sidecar/dictionaries`、无随包常用词库（`resources/dictionaries/ja-zh-thesaurus` 必须不存在）；Tomoshi 为唯一可选词典，NSIS 全新安装页与应用内更新页默认不勾选；旧版/静默更新不自动安装 Tomoshi；已安装 Tomoshi 时跳过提示
 - [ ] 干净环境安装/启动一次
 
 ## 5. 发布节奏
