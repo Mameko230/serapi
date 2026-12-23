@@ -67,7 +67,7 @@
 
 ## 8. 实现位置
 
-- `electron/workspace/chrome-layout.js` / `chrome-layout.css`：workspace chrome（tabs、列宽、状态迁移样式）。
+- `electron/workspace/chrome-layout.js` / `chrome-layout.css`：workspace chrome（tabs、列宽、拖拽与布局偏好持久化；模块边界见 ADR-0026）。
 - `electron/workspace/hits-view.js`：diff 计算与 HTML；`hits-detail.js`：阅读模式与差异切换。
 - `electron/workspace/qa-view.js`、`qa-intelligence.js`：统一 QA 分组/计数/忽略与 severity。
 - `electron/workspace/index.html`：顶栏/三栏/右栏/底部布局结构。
