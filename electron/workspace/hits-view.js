@@ -260,7 +260,6 @@
       requestTermBaseNames();
     }
 
-    const DIFF_ONLY_CONTEXT = 14;
     const DIFF_MAX_CELLS = 400000;
     let diffOnly = false;
     let diffOnlyKey = null;
@@ -396,49 +395,41 @@
       return ops;
     }
 
-    function collapseEqualRuns(ops) {
-      if (!ops.some((op) => op.t !== "equal")) return ops;
-      return ops.map((op, index) => {
-        if (op.t !== "equal") return op;
-        const chars = Array.from(op.v);
-        if (chars.length <= DIFF_ONLY_CONTEXT * 2 + 1) return op;
-        const prevChange = index > 0 && ops[index - 1].t !== "equal";
-        const nextChange = index < ops.length - 1 && ops[index + 1].t !== "equal";
-        const head = prevChange ? chars.slice(0, DIFF_ONLY_CONTEXT).join("") : "";
-        const tail = nextChange ? chars.slice(-DIFF_ONLY_CONTEXT).join("") : "";
-        let value = "…";
-        if (head && tail) value = `${head}…${tail}`;
-        else if (head) value = `${head}…`;
-        else if (tail) value = `…${tail}`;
-        return { t: "equal", v: value };
-      });
-    }
-
-    // Current-only text is a red "−" mark on the 当前原文 row; TM-only text is
-    // a jade "＋" mark on the TM 原文文本 row. Both texts stay real/readable.
+    // Current stays clean. In the TM row: jade tint = TM added text; dashed
+    // red outline = text present in current but missing from TM. No label
+    // badges are inserted into the reading flow.
     function diffMarkHtml(kind, text) {
       const add = kind === "add";
       const cls = add ? "tm-inline-add" : "tm-inline-del";
-      const label = add ? "TM 多出" : "TM 缺少";
-      const sign = add ? "＋" : "−";
-      return `<span class="${cls}" title="${label}" aria-label="${label}：${esc(text)}"><span class="tm-inline-badge" aria-hidden="true">${sign}</span>${esc(text)}</span>`;
+      const label = add ? "TM 新增（当前原文没有）" : "TM 缺少（当前原文有）";
+      return `<span class="${cls}" title="${label}" aria-label="${label}">${esc(text)}</span>`;
     }
 
-    function diffRowsHtml(ops) {
-      let currentHtml = "";
+    function diffTmHtml(ops) {
       let candidateHtml = "";
       for (const op of ops) {
         if (op.t === "equal") {
-          const equal = `<span class="diff-equal">${esc(op.v)}</span>`;
-          currentHtml += equal;
-          candidateHtml += equal;
+          candidateHtml += `<span class="diff-equal">${esc(op.v)}</span>`;
         } else if (op.t === "del") {
-          currentHtml += diffMarkHtml("del", op.v);
+          candidateHtml += diffMarkHtml("del", op.v);
         } else {
           candidateHtml += diffMarkHtml("add", op.v);
         }
       }
-      return { currentHtml, candidateHtml };
+      return candidateHtml;
+    }
+
+    function diffListHtml(ops) {
+      let missing = "";
+      let extra = "";
+      for (const op of ops) {
+        if (op.t === "del") missing += `<div class="tm-diff-item miss"><div class="tm-diff-frag">${esc(op.v)}</div></div>`;
+        else if (op.t === "add") extra += `<div class="tm-diff-item add"><div class="tm-diff-frag">${esc(op.v)}</div></div>`;
+      }
+      let body = "";
+      if (missing) body += `<div class="tm-diff-group miss"><div class="tm-diff-group-head"><b>TM 缺少</b><span>当前原文有，TM 没有</span></div>${missing}</div>`;
+      if (extra) body += `<div class="tm-diff-group add"><div class="tm-diff-group-head"><b>TM 多出</b><span>TM 有，当前原文没有</span></div>${extra}</div>`;
+      return `<div class="tm-diff-list"><div class="tm-diff-list-head"><b>差异明细</b><span>仅显示不同片段</span></div>${body}</div>`;
     }
 
     function tmDiff(hit, seg) {
@@ -447,16 +438,16 @@
       if (hitRateValue(hit) >= 100 || current === candidate) {
         return {
           identical: true, missing: 0, extra: 0,
-          currentHtml: esc(current || "—"), candidateHtml: esc(candidate || "—"),
+          currentHtml: esc(current || "—"), tmHtml: esc(candidate || "—"), listHtml: "",
         };
       }
       const ops = diffOps(current, candidate);
       const missing = ops.filter((op) => op.t === "del").length;
       const extra = ops.filter((op) => op.t === "add").length;
-      const rows = diffRowsHtml(diffOnlyFor(hit) ? collapseEqualRuns(ops) : ops);
       return {
         identical: false, missing, extra,
-        currentHtml: rows.currentHtml || "—", candidateHtml: rows.candidateHtml || "—",
+        currentHtml: esc(current || "—"), tmHtml: diffTmHtml(ops) || "—",
+        listHtml: diffListHtml(ops),
       };
     }
 
@@ -475,11 +466,11 @@
       const summary = diff.identical
         ? '<span class="tm-inline-chip tm-inline-chip-same">完全一致</span>'
         : `<span class="tm-inline-chip tm-inline-chip-del"><b aria-hidden="true">−</b> TM 缺少 ${diff.missing} 处</span><span class="tm-inline-chip tm-inline-chip-add"><b aria-hidden="true">＋</b> TM 多出 ${diff.extra} 处</span>`;
-      return `<div class="tm-detail">
-        <div class="tm-detail-block"><span class="tm-detail-label">当前原文</span><p class="tm-detail-text tm-inline-current" data-diff-side="current"><span class="tm-inline-diff">${diff.currentHtml}</span></p></div>
-        <div class="tm-detail-block"><span class="tm-detail-label">TM 原文文本</span><div class="tm-inline-bar"><div class="tm-inline-summary">${summary}</div>${diffOnlyButtonHtml(onlyDiff)}</div><p class="tm-detail-text tm-inline-candidate" data-diff-side="candidate"><span class="tm-inline-diff">${diff.candidateHtml}</span></p>${note}</div>
-        <div class="tm-detail-block"><span class="tm-detail-label">TM 译文文本</span><p class="tm-detail-text" data-hit-side="tgt" data-token-root="hit-tgt">${targetHtml || "—"}</p></div>
-      </div>`;
+      const readable = `<div class="tm-detail-block"><span class="tm-detail-label">当前原文</span><p class="tm-detail-text tm-inline-current" data-diff-side="current"><span class="tm-inline-diff">${diff.currentHtml}</span></p></div>
+        <div class="tm-detail-block"><span class="tm-detail-label">TM 原文文本</span><div class="tm-inline-bar"><div class="tm-inline-summary">${summary}</div>${diff.identical ? "" : diffOnlyButtonHtml(false)}</div><p class="tm-detail-text tm-inline-candidate" data-diff-side="candidate"><span class="tm-inline-diff">${diff.tmHtml}</span></p>${note}</div>
+        <div class="tm-detail-block"><span class="tm-detail-label">TM 译文文本</span><p class="tm-detail-text" data-hit-side="tgt" data-token-root="hit-tgt">${targetHtml || "—"}</p></div>`;
+      const focused = `<div class="tm-diff-summary-bar"><div class="tm-inline-summary">${summary}</div>${diffOnlyButtonHtml(true)}</div>${diff.listHtml}${note}`;
+      return `<div class="tm-detail${onlyDiff && !diff.identical ? " tm-detail-diffonly" : ""}">${onlyDiff && !diff.identical ? focused : readable}</div>`;
     }
 
     return {

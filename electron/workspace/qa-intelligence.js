@@ -76,7 +76,7 @@
     
     function qaIssuesFromLint(result) {
       return (result && result.warnings || []).map((w) => ({
-        severity: ["digits", "terms", "tags"].includes(w.rule) ? "error" : "warn",
+        severity: ["digits", "tags"].includes(w.rule) ? "error" : "warn",
         rule: w.label || w.rule || "",
         ruleKey: w.rule || "",
         msg: w.message || "",
@@ -142,8 +142,8 @@
       return new Set(Array.isArray(entry.rules) ? entry.rules.map(String) : []);
     }
     
-    function qaMainIssueCount(issues) {
-      return (Array.isArray(issues) ? issues : []).filter((issue) => !issue.confidence || issue.confidence === "high").length;
+    function qaIssueCount(issues) {
+      return Array.isArray(issues) ? issues.length : 0;
     }
     
     function ignoreQaRuleAt(index) {
@@ -161,7 +161,7 @@
       try { localStorage.setItem("serapi:qaIgnores", JSON.stringify(store)); } catch (_) {}
       const remainingIssues = selectQaIssues().filter((item) => String(item.ruleKey) !== String(issue.ruleKey));
       setQaIssues(remainingIssues);
-      live.qa = qaMainIssueCount(remainingIssues);
+      live.qa = qaIssueCount(remainingIssues);
       renderQA();
       toast(`已忽略本段「${issue.rule || issue.ruleKey}」；正文变化后恢复检查`);
     }
@@ -200,7 +200,7 @@
             const ignored = qaActiveIgnoreRules(live, qaTextFingerprint(source, target));
             const remainingIssues = qaIssuesFromLint(lint.result).filter((issue) => !ignored.has(String(issue.ruleKey)));
             setQaIssues(remainingIssues);
-            live.qa = qaMainIssueCount(remainingIssues);
+            live.qa = qaIssueCount(remainingIssues);
             renderQA();
           }
         } catch (_) {}

@@ -77,8 +77,8 @@ assert.strictEqual(section.classList.contains('is-loading'), false, 'loading cla
 assert.strictEqual(hint.hidden, true);
 
 // ---------------------------------------------------------------------------
-// Q14 Option A: both source rows show real text. Current-only runs get a red
-// minus mark on 当前原文; TM-only runs get a jade plus mark on TM 原文文本.
+// Q14 follow-up: current source stays clean; TM row owns both additions and
+// missing ghost fragments. 只看差异 switches to an explicit difference list.
 const escHtml = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const textOf = (html) => html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 function makeView(state, overrides) {
@@ -100,129 +100,115 @@ function makeView(state, overrides) {
   });
 }
 function sideHtml(html, side) {
-  const start = html.indexOf(`data-diff-side="${side}"`);
-  assert.ok(start >= 0, `diff ${side} row exists`);
+  const start = html.indexOf('data-diff-side="' + side + '"');
+  assert.ok(start >= 0, 'diff ' + side + ' row exists');
   const from = html.lastIndexOf('<p', start);
   const end = html.indexOf('</p>', from);
-  assert.ok(from >= 0 && end > from, `diff ${side} row is a paragraph`);
+  assert.ok(from >= 0 && end > from, 'diff ' + side + ' row is a paragraph');
   return html.slice(from, end);
 }
 const diffState = { selectedHit: 0, current: 0 };
 const DV = makeView(diffState);
 
-// Shorter TM: the deleted current-only text must stay on the current row and
-// must never be injected into the TM row.
+// Shorter TM: current stays clean; missing current-only text is shown as a
+// dashed ghost inside the TM row, never as normal TM text.
 const shorterHtml = DV.tmDetailHtml(
   { type: 'TM', rate: 81, src: 'Hello', key: 'shorter' },
   { src: 'Hello old' }, '', '<span>译文</span>');
 const shorterCurrent = sideHtml(shorterHtml, 'current');
 const shorterCandidate = sideHtml(shorterHtml, 'candidate');
-assert.ok(shorterCurrent.includes('tm-inline-del') && shorterCurrent.includes('old'),
-  'current row marks the run missing from TM');
-assert.ok(!shorterCurrent.includes('tm-inline-add'), 'current row never contains TM additions');
-assert.ok(shorterCandidate.includes('Hello'), 'TM row keeps the real candidate text');
-assert.ok(!shorterCandidate.includes('old'), 'deleted current text is not injected into the TM row');
-assert.ok(!shorterCandidate.includes('tm-inline-del'), 'TM row never gets the current-only deletion mark');
-assert.ok(textOf(shorterHtml).includes('− TM 缺少 1 处'), 'missing-run summary counts the short TM run');
-assert.ok(textOf(shorterHtml).includes('＋ TM 多出 0 处'), 'extra-run summary is zero for a shorter TM');
-assert.ok(shorterHtml.includes('只看差异') && shorterHtml.includes('aria-pressed="false"'),
-  '只看差异 defaults to off and is keyboard-focusable button markup');
+assert.ok(shorterCurrent.includes('Hello old') && !shorterCurrent.includes('tm-inline-add') && !shorterCurrent.includes('tm-inline-del'), 'current row is clean');
+assert.ok(shorterCandidate.includes('tm-inline-del') && shorterCandidate.includes('old'), 'TM row carries the missing ghost');
+assert.ok(!shorterCandidate.includes('tm-inline-add'), 'no addition mark for a shorter TM');
+assert.ok(textOf(shorterHtml).includes('TM 缺少 1 处') && textOf(shorterHtml).includes('TM 多出 0 处'));
+assert.ok(shorterHtml.includes('只看差异') && shorterHtml.includes('aria-pressed="false"'));
+assert.ok(!shorterHtml.includes('tm-inline-badge') && !shorterHtml.includes('＋ 多') && !shorterHtml.includes('− 缺'), 'no inline text badges');
 
-// Longer TM: the added run is only marked on the TM row.
+// Longer TM: current stays clean; addition is green-tinted text on TM row.
 const longerHtml = DV.tmDetailHtml(
   { type: 'TM', rate: 81, src: 'Hello new', key: 'longer' },
   { src: 'Hello' }, '', '<span>译文</span>');
 const longerCurrent = sideHtml(longerHtml, 'current');
 const longerCandidate = sideHtml(longerHtml, 'candidate');
-assert.ok(!longerCurrent.includes('new') && !longerCurrent.includes('tm-inline-add'),
-  'current row stays untouched when TM has an extra run');
-assert.ok(longerCandidate.includes('tm-inline-add') && longerCandidate.includes('new'),
-  'TM row marks its extra run with a plus');
-assert.ok(textOf(longerHtml).includes('− TM 缺少 0 处'));
-assert.ok(textOf(longerHtml).includes('＋ TM 多出 1 处'));
+assert.ok(longerCurrent.includes('Hello') && !longerCurrent.includes('tm-inline-add') && !longerCurrent.includes('tm-inline-del'), 'current row stays untouched');
+assert.ok(longerCandidate.includes('tm-inline-add') && longerCandidate.includes('new'), 'TM row marks its addition');
+assert.ok(!longerCandidate.includes('tm-inline-del'));
+assert.ok(textOf(longerHtml).includes('TM 缺少 0 处') && textOf(longerHtml).includes('TM 多出 1 处'));
 
-// Both directions at once: each row owns only its side of the change.
+// Both directions: current row remains clean; TM row contains both mark kinds.
 const bothHtml = DV.tmDetailHtml(
   { type: 'TM', rate: 81, src: 'Hello new', key: 'both' },
   { src: 'Hello old' }, '', '<span>译文</span>');
 const bothCurrent = sideHtml(bothHtml, 'current');
 const bothCandidate = sideHtml(bothHtml, 'candidate');
-assert.ok(bothCurrent.includes('tm-inline-del') && bothCurrent.includes('old') && !bothCurrent.includes('new'));
-assert.ok(bothCandidate.includes('tm-inline-add') && bothCandidate.includes('new') && !bothCandidate.includes('old'));
-assert.ok(textOf(bothHtml).includes('− TM 缺少 1 处') && textOf(bothHtml).includes('＋ TM 多出 1 处'));
+assert.ok(bothCurrent.includes('Hello old') && !bothCurrent.includes('tm-inline-add') && !bothCurrent.includes('tm-inline-del'));
+assert.ok(bothCandidate.includes('tm-inline-add') && bothCandidate.includes('tm-inline-del') && bothCandidate.includes('new') && bothCandidate.includes('old'));
+assert.ok(textOf(bothHtml).includes('TM 缺少 1 处') && textOf(bothHtml).includes('TM 多出 1 处'));
 
-// Two separate missing runs are counted as 2 (runs, not characters).
+// Two separate missing runs are counted as 2 and appear as two ghost fragments.
 const runsHtml = DV.tmDetailHtml(
   { type: 'TM', rate: 81, src: 'one three five', key: 'runs' },
   { src: 'one two three four five' }, '', '<span>译文</span>');
-assert.ok(textOf(runsHtml).includes('− TM 缺少 2 处'), 'summary counts contiguous change runs');
-assert.ok(textOf(runsHtml).includes('＋ TM 多出 0 处'));
-assert.ok(sideHtml(runsHtml, 'candidate').includes('one ') && sideHtml(runsHtml, 'candidate').includes('three'));
-assert.ok(!sideHtml(runsHtml, 'candidate').includes('two') && !sideHtml(runsHtml, 'candidate').includes('four'),
-  'deleted runs are absent from the TM row');
+assert.ok(textOf(runsHtml).includes('TM 缺少 2 处') && textOf(runsHtml).includes('TM 多出 0 处'));
+assert.ok(sideHtml(runsHtml, 'candidate').includes('tm-inline-del') && sideHtml(runsHtml, 'candidate').includes('two') && sideHtml(runsHtml, 'candidate').includes('four'));
 
-// Identical (or 100%) text: both rows are plain and the summary says 完全一致.
+// Identical / 100%: plain rows, no markers, no only-diff action.
 const equalHtml = DV.tmDetailHtml(
   { type: 'TM', rate: 91, src: 'Same text', key: 'eq' },
   { src: 'Same text' }, '', '<span>译文</span>');
-assert.ok(!equalHtml.includes('tm-inline-add') && !equalHtml.includes('tm-inline-del') && !equalHtml.includes('tm-inline-badge'),
-  'equal text renders no diff markers');
+assert.ok(!equalHtml.includes('tm-inline-add') && !equalHtml.includes('tm-inline-del'), 'equal text renders no diff markers');
 assert.ok(textOf(equalHtml).includes('完全一致') && !textOf(equalHtml).includes('TM 缺少'));
-assert.ok(sideHtml(equalHtml, 'current').includes('Same text') && sideHtml(equalHtml, 'candidate').includes('Same text'));
+assert.ok(!equalHtml.includes('tmDiffOnly'), 'no only-diff button when identical');
 const hundredHtml = DV.tmDetailHtml(
   { type: 'TM', rate: '100%', src: 'New', key: 'hundred' },
   { src: 'Old' }, '', '<span>译文</span>');
-assert.ok(!hundredHtml.includes('tm-inline-add') && !hundredHtml.includes('tm-inline-del'),
-  '100% hits skip diff marking');
+assert.ok(!hundredHtml.includes('tm-inline-add') && !hundredHtml.includes('tm-inline-del'));
 assert.ok(textOf(hundredHtml).includes('完全一致'));
-assert.ok(sideHtml(hundredHtml, 'current').includes('Old') && sideHtml(hundredHtml, 'candidate').includes('New'),
-  'both rows still show their real text at 100%');
+assert.ok(sideHtml(hundredHtml, 'current').includes('Old') && sideHtml(hundredHtml, 'candidate').includes('New'));
 
-// All current/TM text is untrusted and must stay escaped.
+// Untrusted text stays escaped.
 const escapeHtml = DV.tmDetailHtml(
   { type: 'TM', rate: 81, src: '<i>&y</i>', key: 'esc' },
   { src: '<b>&x</b>' }, '', '<span>译文</span>');
-assert.ok(!escapeHtml.includes('<b>') && !escapeHtml.includes('<i>'), 'diff text is escaped, not injected as HTML');
-assert.ok(escapeHtml.includes('&lt;') && escapeHtml.includes('&gt;') && escapeHtml.includes('&amp;'),
-  'escaped source text is visible');
+assert.ok(!escapeHtml.includes('<b>') && !escapeHtml.includes('<i>'));
+assert.ok(escapeHtml.includes('&lt;') && escapeHtml.includes('&gt;') && escapeHtml.includes('&amp;'));
 
-// 只看差异: off by default, collapses long equal runs on both rows with context,
-// and resets when the segment (or selected hit) changes.
+// 只看差异: always switches to a distinct difference-detail list, even for short text.
 {
   const state = { selectedHit: 0, current: 0 };
   const view = makeView(state, { hitDomKey: (hit) => hit.key });
   const prefix = 'あ'.repeat(80);
   const suffix = 'い'.repeat(80);
-  const seg = { src: `${prefix}OLD${suffix}` };
-  const hit = { type: 'TM', rate: 60, src: `${prefix}NEW${suffix}`, key: 'long' };
+  const seg = { src: prefix + 'OLD' + suffix };
+  const hit = { type: 'TM', rate: 60, src: prefix + 'NEW' + suffix, key: 'long' };
   const full = view.tmDetailHtml(hit, seg, '', '');
-  assert.ok(full.includes(prefix) && full.includes(suffix), '默认展示完整等值上下文');
-  assert.ok(!full.includes('…'), '默认不折叠');
-  assert.ok(full.includes('aria-pressed="false"'));
+  assert.ok(full.includes(prefix) && full.includes('OLD') && full.includes('NEW'));
+  assert.ok(!full.includes('差异明细'), 'full mode keeps complete context rows');
   view.setDiffOnly(true);
   const only = view.tmDetailHtml(hit, seg, '', '');
-  assert.ok(only.includes('aria-pressed="true"') && only.includes('tm-inline-only active'),
-    '只看差异 exposes its active state');
-  assert.ok(only.includes('…'), '只看差异 collapses long equal runs');
-  assert.ok(!only.includes('あ'.repeat(15)) && only.includes('あ'.repeat(14)),
-    'collapsed prefix keeps 14 chars of context');
-  assert.ok(!only.includes('い'.repeat(15)) && only.includes('い'.repeat(14)),
-    'collapsed suffix keeps 14 chars of context');
-  assert.ok(sideHtml(only, 'current').includes('…') && sideHtml(only, 'candidate').includes('…'),
-    'both rows collapse the same long equal runs');
-  assert.ok(sideHtml(only, 'current').includes('OLD') && sideHtml(only, 'candidate').includes('NEW'),
-    'diff runs stay visible when equal context is collapsed');
+  assert.ok(only.includes('aria-pressed="true"') && only.includes('tm-inline-only active'));
+  assert.ok(only.includes('tm-diff-list') && only.includes('差异明细'));
+  assert.ok(only.includes('TM 缺少') && only.includes('TM 多出') && only.includes('OLD') && only.includes('NEW'));
+  assert.ok(!only.includes(prefix), 'full equal prefix is not rendered in difference-detail mode');
+  assert.ok(!only.includes('data-diff-side='), 'full source rows are hidden in difference-detail mode');
   state.current = 1;
   const reset = view.tmDetailHtml(hit, seg, '', '');
-  assert.ok(!reset.includes('…'), 'segment change resets 只看差异 to off');
-  assert.ok(reset.includes(prefix) && reset.includes(suffix));
+  assert.ok(reset.includes(prefix) && !reset.includes('差异明细'), 'segment change resets 只看差异');
   assert.strictEqual(view.getDiffOnly(hit), false);
   view.setDiffOnly(true);
   view.tmDetailHtml(hit, seg, '', '');
   const other = { ...hit, key: 'other' };
   const otherHtml = view.tmDetailHtml(other, seg, '', '');
-  assert.ok(!otherHtml.includes('…') && otherHtml.includes('aria-pressed="false"'),
-    'selecting another hit resets 只看差异 to off');
+  assert.ok(!otherHtml.includes('差异明细') && otherHtml.includes('aria-pressed="false"'));
+  // Short text still produces a visibly different diff list.
+  const shortView = makeView({ selectedHit: 0, current: 0 }, { hitDomKey: (hit) => hit.key });
+  const shortSeg = { src: '島民掲示板' };
+  const shortHit = { type: 'TM', rate: 80, src: '掲示板', key: 'short' };
+  const shortFull = shortView.tmDetailHtml(shortHit, shortSeg, '', '');
+  assert.ok(!shortFull.includes('差异明细'));
+  shortView.setDiffOnly(true);
+  const shortOnly = shortView.tmDetailHtml(shortHit, shortSeg, '', '');
+  assert.ok(shortOnly.includes('差异明细') && shortOnly.includes('島民') && shortOnly.includes('tm-diff-item miss'));
 }
 
 // ---------------------------------------------------------------------------
@@ -254,7 +240,7 @@ vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspac
 
 const rState = { current: 0, selectedHit: 0, hitFilter: 'all' };
 const rHits = [
-  { type: 'TM', rate: '81%', src: 'Hello old', tgt: '你好', key: 'r1' },
+  { type: 'TM', rate: '81%', src: 'Hello new', tgt: '你好', key: 'r1' },
   { type: 'TM', rate: '92%', src: 'World', tgt: '世界', key: 'r2' },
 ];
 const rSegs = [

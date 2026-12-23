@@ -66,7 +66,8 @@
 
     function syncQaState() {
       const n = Number(qaCount && qaCount.textContent) || 0;
-      rail.dataset.qaState = n > 0 ? "issues" : "clean";
+      const hasError = !!(document.querySelector && document.querySelector("#qaSeverity .qa-summary-chip.error"));
+      rail.dataset.qaState = n > 0 ? (hasError ? "error" : "warn") : "clean";
       const qaTab = tabs.find((tab) => tab.dataset.railTab === "qa");
       if (qaTab) qaTab.setAttribute("aria-label", n > 0 ? `QA，${n} 个问题` : "QA，无问题");
     }
