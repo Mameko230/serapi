@@ -95,7 +95,7 @@
 | 配置/标签 | 通过：HTML 三档按钮为 标准 / 柔和 / 高对比；`data-texttone="strong"` 与 ui-config class 不变，旧 `strong` 配置兼容；`tests/test_ui_config.js` PASS。 |
 | 深色/高对比不变 | 通过：`body.text-tone-strong:not(.dark)` 仅浅色生效；`body.dark.text-tone-strong` / `body.text-tone-high` 保留；高对比 source/target 计算色与改前一致。 |
 | 守卫 | `tests/test_ui_contrast_search.py`（新增）、`electron/tests/workspace-contract.js`、`tests/test_ui_config.js`；全量门禁见最终交付。 |
-| 安装版 | 待重打并复测（本轮基于 main，独立于 #314 的词典/安装器改动）。 |
+| 安装版 | 18:11 已与 E370–E373 一起重打一体化测试包（`Serapi-Setup-2.5.0.exe`，142,533,143 bytes）；`D:\` 现存安装仍旧，安装版 UI 待复测。 |
 
 
 ## 当前按 v2.5.0（latest）发布证据的状态
