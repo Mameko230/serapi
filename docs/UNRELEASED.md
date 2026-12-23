@@ -327,3 +327,5 @@
 - 文档收尾：SMOKE_RESULTS 顶部归档指针更新；RELEASE_MACOS 底部判定明确仅在恢复 macOS 发布后适用，当前暂停不要求 macOS 回执。
 
 - 文档治理：新增 AGENTS 规则 14 文档同步闭环，PR_COLLABORATION §11、AGENT_CHECKLIST §14、PR 模板 Docs impact 同步；修复全部47处历史归档 Markdown 失效链接并新增活跃/归档链接与皮套防回流守卫。
+
+- Workspace UI 密度优化：顶栏去品牌改48px并合并低频入口；移除底部 statusbar（状态反馈迁到编辑区 footer）；右栏改为默认参考 + QA tab（QA 徽标提示）；TM 详情列表/阅读模式 + 双向真实文本差异与只看差异；左中右三栏可拖拽宽度并持久化。设计规范见 docs/design/WORKSPACE_CHROME.md，守卫 test_chrome_layout / test_hits_view / workspace-contract。

@@ -260,6 +260,35 @@
       requestTermBaseNames();
     }
 
+    const DIFF_ONLY_CONTEXT = 14;
+    const DIFF_MAX_CELLS = 400000;
+    let diffOnly = false;
+    let diffOnlyKey = null;
+
+    // “只看差异” is a transient reading aid. Reset it whenever the segment or
+    // the selected hit changes so an active state never leaks to another hit.
+    function diffContextKey(hit) {
+      const current = state && state.current != null ? state.current : "";
+      const filter = state && state.hitFilter != null ? state.hitFilter : "";
+      let hitKey = "";
+      try { hitKey = hitDomKey(hit); } catch (_) { hitKey = ""; }
+      return String(current) + "\u0001" + String(filter) + "\u0001" + hitKey;
+    }
+
+    function diffOnlyFor(hit) {
+      const key = diffContextKey(hit);
+      if (key !== diffOnlyKey) {
+        diffOnlyKey = key;
+        diffOnly = false;
+      }
+      return diffOnly;
+    }
+
+    function setDiffOnly(value) {
+      diffOnly = !!value;
+      return diffOnly;
+    }
+
     function diffTokens(text) {
       const value = String(text || "");
       if (!value) return [];
@@ -335,20 +364,104 @@
       return { current, candidate: { tags, newlines } };
     }
 
-    function diffHtml(hit, seg) {
-      if (!seg || !hit || hit.type !== "TM") return "";
-      const current = diffPlainText(seg.src || "");
-      const candidate = diffPlainText(hit.src || "");
-      if (!candidate) return "";
-      if (hitRateValue(hit) >= 100 || current === candidate) {
-        return `<span class="tm-inline-diff"><span class="diff-equal">${esc(candidate)}</span></span>`;
+    function pushDiffOp(ops, t, v) {
+      const value = String(v == null ? "" : v);
+      if (!value) return;
+      const last = ops[ops.length - 1];
+      if (last && last.t === t) last.v += value;
+      else ops.push({ t, v: value });
+    }
+
+    function diffOps(current, candidate) {
+      const a = diffTokens(current);
+      const b = diffTokens(candidate);
+      let start = 0;
+      while (start < a.length && start < b.length && a[start] === b[start]) start += 1;
+      let endA = a.length;
+      let endB = b.length;
+      while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) { endA -= 1; endB -= 1; }
+      const midA = a.slice(start, endA);
+      const midB = b.slice(start, endB);
+      const ops = [];
+      for (let i = 0; i < start; i += 1) pushDiffOp(ops, "equal", a[i]);
+      // Common prefix/suffix is removed above. For a very long unrelated
+      // middle, skip the O(n*m) table and report one delete run + one add run.
+      if (midA.length && midB.length && midA.length * midB.length <= DIFF_MAX_CELLS) {
+        for (const op of lcsDiff(midA, midB)) pushDiffOp(ops, op.t, op.v);
+      } else {
+        for (const token of midA) pushDiffOp(ops, "del", token);
+        for (const token of midB) pushDiffOp(ops, "add", token);
       }
-      const html = lcsDiff(diffTokens(current), diffTokens(candidate)).map((op) => {
-        if (op.t === "equal") return `<span class="diff-equal">${esc(op.v)}</span>`;
-        if (op.t === "add") return `<span class="tm-inline-add">${esc(op.v)}</span>`;
-        return `<span class="tm-inline-del">${esc(op.v)}</span>`;
-      }).join("");
-      return `<span class="tm-inline-diff">${html || "—"}</span>`;
+      for (let i = endA; i < a.length; i += 1) pushDiffOp(ops, "equal", a[i]);
+      return ops;
+    }
+
+    function collapseEqualRuns(ops) {
+      if (!ops.some((op) => op.t !== "equal")) return ops;
+      return ops.map((op, index) => {
+        if (op.t !== "equal") return op;
+        const chars = Array.from(op.v);
+        if (chars.length <= DIFF_ONLY_CONTEXT * 2 + 1) return op;
+        const prevChange = index > 0 && ops[index - 1].t !== "equal";
+        const nextChange = index < ops.length - 1 && ops[index + 1].t !== "equal";
+        const head = prevChange ? chars.slice(0, DIFF_ONLY_CONTEXT).join("") : "";
+        const tail = nextChange ? chars.slice(-DIFF_ONLY_CONTEXT).join("") : "";
+        let value = "…";
+        if (head && tail) value = `${head}…${tail}`;
+        else if (head) value = `${head}…`;
+        else if (tail) value = `…${tail}`;
+        return { t: "equal", v: value };
+      });
+    }
+
+    // Current-only text is a red "−" mark on the 当前原文 row; TM-only text is
+    // a jade "＋" mark on the TM 原文文本 row. Both texts stay real/readable.
+    function diffMarkHtml(kind, text) {
+      const add = kind === "add";
+      const cls = add ? "tm-inline-add" : "tm-inline-del";
+      const label = add ? "TM 多出" : "TM 缺少";
+      const sign = add ? "＋" : "−";
+      return `<span class="${cls}" title="${label}" aria-label="${label}：${esc(text)}"><span class="tm-inline-badge" aria-hidden="true">${sign}</span>${esc(text)}</span>`;
+    }
+
+    function diffRowsHtml(ops) {
+      let currentHtml = "";
+      let candidateHtml = "";
+      for (const op of ops) {
+        if (op.t === "equal") {
+          const equal = `<span class="diff-equal">${esc(op.v)}</span>`;
+          currentHtml += equal;
+          candidateHtml += equal;
+        } else if (op.t === "del") {
+          currentHtml += diffMarkHtml("del", op.v);
+        } else {
+          candidateHtml += diffMarkHtml("add", op.v);
+        }
+      }
+      return { currentHtml, candidateHtml };
+    }
+
+    function tmDiff(hit, seg) {
+      const current = diffPlainText(seg && seg.src || "");
+      const candidate = diffPlainText(hit && hit.src || "");
+      if (hitRateValue(hit) >= 100 || current === candidate) {
+        return {
+          identical: true, missing: 0, extra: 0,
+          currentHtml: esc(current || "—"), candidateHtml: esc(candidate || "—"),
+        };
+      }
+      const ops = diffOps(current, candidate);
+      const missing = ops.filter((op) => op.t === "del").length;
+      const extra = ops.filter((op) => op.t === "add").length;
+      const rows = diffRowsHtml(diffOnlyFor(hit) ? collapseEqualRuns(ops) : ops);
+      return {
+        identical: false, missing, extra,
+        currentHtml: rows.currentHtml || "—", candidateHtml: rows.candidateHtml || "—",
+      };
+    }
+
+    function diffOnlyButtonHtml(active) {
+      return `<button class="tm-inline-only${active ? " active" : ""}" id="tmDiffOnly" type="button" aria-pressed="${active ? "true" : "false"}" title="只显示差异附近的文字">只看差异</button>`;
     }
 
     function tmDetailHtml(hit, seg, sourceHtml, targetHtml) {
@@ -357,14 +470,22 @@
       const note = stats.current.tags !== stats.candidate.tags || stats.current.newlines !== stats.candidate.newlines
         ? `<div class="tm-struct-note">结构差异 · Tag ${stats.current.tags} → ${stats.candidate.tags} · 换行 ${stats.current.newlines} → ${stats.candidate.newlines}</div>`
         : "";
+      const diff = tmDiff(hit, seg);
+      const onlyDiff = diffOnlyFor(hit);
+      const summary = diff.identical
+        ? '<span class="tm-inline-chip tm-inline-chip-same">完全一致</span>'
+        : `<span class="tm-inline-chip tm-inline-chip-del"><b aria-hidden="true">−</b> TM 缺少 ${diff.missing} 处</span><span class="tm-inline-chip tm-inline-chip-add"><b aria-hidden="true">＋</b> TM 多出 ${diff.extra} 处</span>`;
       return `<div class="tm-detail">
-        <div class="tm-detail-block"><span class="tm-detail-label">有效的原文句段</span><p class="tm-detail-text">${sourceHtml || "—"}</p></div>
-        <div class="tm-detail-block"><span class="tm-detail-label">TM 原文文本</span><p class="tm-detail-text">${diffHtml(hit, seg)}</p>${note}</div>
+        <div class="tm-detail-block"><span class="tm-detail-label">当前原文</span><p class="tm-detail-text tm-inline-current" data-diff-side="current"><span class="tm-inline-diff">${diff.currentHtml}</span></p></div>
+        <div class="tm-detail-block"><span class="tm-detail-label">TM 原文文本</span><div class="tm-inline-bar"><div class="tm-inline-summary">${summary}</div>${diffOnlyButtonHtml(onlyDiff)}</div><p class="tm-detail-text tm-inline-candidate" data-diff-side="candidate"><span class="tm-inline-diff">${diff.candidateHtml}</span></p>${note}</div>
         <div class="tm-detail-block"><span class="tm-detail-label">TM 译文文本</span><p class="tm-detail-text" data-hit-side="tgt" data-token-root="hit-tgt">${targetHtml || "—"}</p></div>
       </div>`;
     }
 
-    return { rowHtml, bindHitRow, updateRows, renderHits, reset, tmDetailHtml, cancelPendingJump };
+    return {
+      rowHtml, bindHitRow, updateRows, renderHits, reset, tmDetailHtml,
+      cancelPendingJump, getDiffOnly: diffOnlyFor, setDiffOnly,
+    };
   }
 
   window.SerapiHitsView = { create };

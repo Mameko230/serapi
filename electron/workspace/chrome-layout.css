@@ -1,0 +1,232 @@
+/* Workspace chrome: compact topbar, three-pane resizing, rail tabs.
+   Loaded after styles.css so layout overrides stay in one owner module. */
+
+:root {
+  --pane-left: 306px;
+  --pane-right: 424px;
+  --pane-resizer: 10px;
+  --pane-center-min: 440px;
+}
+
+@media (max-width: 1360px) {
+  :root { --pane-left: 280px; --pane-right: 390px; }
+}
+
+@media (max-width: 1140px) {
+  :root { --pane-left: 250px; --pane-right: 340px; }
+}
+
+.app {
+  grid-template-rows: 48px minmax(0, 1fr);
+}
+
+/* Topbar: no brand wordmark; context + command + high-frequency actions. */
+.topbar {
+  gap: 12px;
+  padding: 0 12px;
+  border-radius: 15px;
+}
+
+.topbar .crumb {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.topbar .crumb-project,
+.topbar .crumb-file {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar .crumb-project { max-width: 210px; }
+.topbar .crumb-file { max-width: min(26vw, 310px); }
+
+.topbar .command-wrap {
+  flex: 1 1 320px;
+  min-width: 160px;
+}
+
+.topbar .command {
+  width: min(500px, 100%);
+  height: 32px;
+}
+
+.topbar .actions { flex: 0 0 auto; }
+
+.more-menu {
+  max-height: calc(100vh - 92px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 1360px) {
+  .topbar .crumb { display: flex; }
+  .topbar .crumb-file { max-width: 190px; }
+}
+
+@media (max-width: 1140px) {
+  .topbar .crumb-project { max-width: 120px; }
+  .topbar .crumb-file { max-width: 130px; }
+  .topbar .command span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+/* Three-pane resizing: two gutter handles; center automatically fills. */
+.workspace {
+  grid-template-columns: var(--pane-left) var(--pane-resizer) minmax(0, 1fr) var(--pane-resizer) var(--pane-right);
+  gap: 0;
+}
+
+.pane-resizer {
+  position: relative;
+  min-width: 0;
+  cursor: col-resize;
+  touch-action: none;
+  border-radius: 8px;
+  outline: none;
+}
+
+.pane-resizer::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 18px;
+  bottom: 18px;
+  width: 2px;
+  border-radius: 99px;
+  background: transparent;
+  transition: background var(--motion-fast) var(--ease-out);
+}
+
+.pane-resizer:hover::before {
+  background: color-mix(in srgb, var(--jade) 40%, transparent);
+}
+
+.pane-resizer:focus-visible::before {
+  background: var(--jade);
+  box-shadow: 0 0 0 3px var(--jade-soft);
+}
+
+body.resizing-cols { cursor: col-resize; user-select: none; }
+body.resizing-cols iframe,
+body.resizing-cols .ProseMirror { pointer-events: none; }
+
+/* Footer removal: status note moves into editor footer (no extra row). */
+.editor-foot .status-note {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(36vw, 380px);
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--muted);
+  font-size: 9.5px;
+}
+
+@media (max-width: 1180px) {
+  .editor-foot > span:not(.status-note):not(.autosave) { display: none; }
+  .editor-foot > .spacer { display: none; }
+  .editor-foot .status-note { max-width: 52%; }
+}
+
+/* Right rail: Reference (default) and QA are mutually exclusive tasks. */
+.rail-head {
+  align-items: center;
+  padding: 10px 14px 4px;
+}
+
+.rail-tabs {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-width: 0;
+}
+
+.rail-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 1px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.rail-tab:hover { color: var(--ink); }
+.rail-tab:focus-visible { outline: 2px solid var(--jade); outline-offset: 2px; }
+
+.rail-tab::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  border-radius: 99px;
+  background: transparent;
+}
+
+.rail-tab[aria-selected="true"] {
+  color: var(--ink);
+}
+
+.rail-tab[aria-selected="true"]::after {
+  background: var(--jade);
+}
+
+.rail-qa-badge {
+  min-width: 16px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--muted);
+  font: 600 9px/16px var(--font-mono);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.rail-qa-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--green);
+  display: inline-block;
+}
+
+.rail[data-qa-state="issues"] .rail-qa-dot { display: none; }
+.rail[data-qa-state="issues"] .rail-qa-badge {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.rail .qa-section[hidden] { display: none !important; }
+.rail[data-rail-tab="qa"] .hits-section,
+.rail[data-rail-tab="qa"] .context-rail,
+.rail[data-rail-tab="qa"] .dict-section {
+  display: none !important;
+}
+
+.rail[data-rail-tab="qa"] > .qa-section {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 12px;
+}
+
+.rail[data-rail-tab="qa"] > .qa-section .qa-list {
+  max-height: none;
+  flex: 1 1 auto;
+}
+
+.rail[data-rail-tab="reference"] .rail-head-actions { margin-left: auto; }

@@ -64,6 +64,7 @@
         "autosave-manager.js",
         "document-switch.js",
         "workspace-splitter.js",
+        "chrome-layout.js",
         "status-authority.js",
         "engine-events.js",
         "ui-config.js",
@@ -134,15 +135,15 @@
       "hits-detail.js",
       "target-selection.js",
       "tag-render.js",
-        "segment-list.js",
-        "engine-sync.js",
-        "segment-select.js",
-        "tag-profile-ui.js",
-        "editor-render.js",
-        "write-back.js",
-        "filter-glue.js",
-        "workspace-panels.js",
-        "boot-glue.js",
+      "segment-list.js",
+      "engine-sync.js",
+      "segment-select.js",
+      "tag-profile-ui.js",
+      "editor-render.js",
+      "write-back.js",
+      "filter-glue.js",
+      "workspace-panels.js",
+      "boot-glue.js",
       "filter-view.js",
       "qa-view.js",
       "qa-focus.js",
@@ -213,7 +214,10 @@
     "target-selection.js": [],
     "tag-render.js": [],
     "segment-list.js": [],
-    "engine-sync.js": ["local-edit-state.js", "tag-render.js"],
+    "engine-sync.js": [
+      "local-edit-state.js",
+      "tag-render.js"
+    ],
     "segment-select.js": [],
     "tag-profile-ui.js": [],
     "editor-render.js": [],
@@ -297,8 +301,12 @@
       "settings-view.js",
       "settings-word-limits.js"
     ],
-    "tag-projection.js": ["tag-core.js"],
-    "tag-write-plan.js": ["tag-core.js"],
+    "tag-projection.js": [
+      "tag-core.js"
+    ],
+    "tag-write-plan.js": [
+      "tag-core.js"
+    ],
     "similar-overlay.js": [],
     "overlay-bindings.js": [],
     "home-view.js": [],
@@ -311,9 +319,14 @@
     "target-caret.js": [],
     "target-edit.js": [],
     "autosave-manager.js": [],
-    "document-switch.js": ["autosave-manager.js"],
+    "document-switch.js": [
+      "autosave-manager.js"
+    ],
     "workspace-splitter.js": [],
-    "engine-events.js": ["status-authority.js"],
+    "chrome-layout.js": [],
+    "engine-events.js": [
+      "status-authority.js"
+    ],
     "ui-config.js": [],
     "workspace-preferences.js": [],
     "filter-native.js": [
@@ -328,10 +341,17 @@
     ],
     "hits-manager.js": [],
     "row-switch-orchestrator.js": [],
-    "segment-detail.js": ["row-switch-orchestrator.js", "tag-render.js"],
+    "segment-detail.js": [
+      "row-switch-orchestrator.js",
+      "tag-render.js"
+    ],
     "status-authority.js": [],
-    "confirm-coordinator.js": ["status-authority.js"],
-    "status-sync.js": ["status-authority.js"],
+    "confirm-coordinator.js": [
+      "status-authority.js"
+    ],
+    "status-sync.js": [
+      "status-authority.js"
+    ],
     "page-meta.js": [],
     "virtual-block.js": []
   }

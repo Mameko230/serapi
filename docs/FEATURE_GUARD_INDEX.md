@@ -99,6 +99,8 @@
 | 字体/样式 token | `tests/test_style_modules.py`；workspace-contract | E224 |
 | 全角拉丁字母/数字使用 Latin 字体 run（E309）：全角标点、半角片假名仍 CJK | `tests/test_font_settings.js` | E309 |
 
+| Workspace chrome：右栏参考/QA tabs、列表/阅读模式、只读差异、三栏拖拽与持久化 | `tests/test_chrome_layout.js`、`tests/test_hits_detail.js`、`tests/test_hits_view.js`、`electron/tests/workspace-contract.js` | dev 1100/1440/1920 截图；无真实数据读取 |
+
 ## 历史
 
 - [完整功能守卫索引归档](archive/feature-guard/FEATURE_GUARD_INDEX_2026-12-08.md)

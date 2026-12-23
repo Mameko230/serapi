@@ -23,10 +23,11 @@ const V = context.window.SerapiHitsView.create({
 const seg = { src: 'Hello old', srcRuns: [[{ t: 'text', v: 'Hello old' }]] };
 const hit = { type: 'TM', rate: 81, src: 'Hello new', srcTokens: [{ t: 'text', v: 'Hello new' }] };
 const html = V.tmDetailHtml(hit, seg, '<span>Hello old</span>', '<span>译文</span>');
-assert.ok(html.includes('有效的原文句段'));
+assert.ok(html.includes('当前原文'));
 assert.ok(html.includes('TM 原文文本'));
 assert.ok(html.includes('TM 译文文本'));
 assert.ok(html.includes('tm-inline-add'));
-assert.ok(html.includes('<span>Hello old</span>'));
+assert.ok(html.includes('tm-inline-del') && html.includes('Hello'));
+assert.ok(!html.includes('<span>Hello old</span>'), 'current rich HTML is replaced by real-text diff rows');
 assert.ok(html.includes('<span>译文</span>'));
 console.log('HITS_DETAIL_TEST: PASS');

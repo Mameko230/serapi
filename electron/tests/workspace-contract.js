@@ -7,6 +7,7 @@ const allowJson = fs.readFileSync(path.join(__dirname, '..', 'engine-api-allowli
 const app = fs.readFileSync(path.join(root, 'workspace', 'app.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'workspace', 'index.html'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'workspace', 'styles.css'), 'utf8');
+const chromeLayoutCss = fs.readFileSync(path.join(root, 'workspace', 'chrome-layout.css'), 'utf8'); const chromeLayout = fs.readFileSync(path.join(root, 'workspace', 'chrome-layout.js'), 'utf8');
 const tagProfile = fs.readFileSync(path.join(root, 'workspace', 'tag-profile.js'), 'utf8');
 const editorDom = fs.readFileSync(path.join(root, 'workspace', 'editor-dom-core.js'), 'utf8');
 const hitsView = fs.readFileSync(path.join(root, 'workspace', 'hits-view.js'), 'utf8');
@@ -254,7 +255,7 @@ assert.ok(similarOverlay.includes('drawer.classList.toggle("wide"') && html.incl
   'similar panel switches to a wide list/detail layout when resized');
 assert.ok(html.includes('id="textTone"') && app.includes('text_tone'), 'text contrast setting is wired');
 assert.ok(uiConfigJs.includes('text-tone-strong') && uiConfigJs.includes('text-tone-high'), 'text contrast presets apply body classes');
-assert.ok(html.indexOf('class="rail-section qa-section"') < html.indexOf('class="rail-section hits-section"'), 'QA stays above memory hits');
+assert.ok(html.includes('data-rail-tab="reference"') && html.includes('id="railTabReference"') && html.includes('id="railTabQa"') && /class="rail-section qa-section"[^>]*hidden/.test(html) && /class="rail-section hits-section"/.test(html) && chromeLayout.includes('select(rail.dataset.railTab || "reference", false)'), 'right rail defaults to reference and QA is an explicit tab, not the default stack');
 assert.ok(html.indexOf('id="infoSection"') < html.indexOf('class="panel editor"'),
   'segment info is fixed above the editor, not competing with rail hits');
 assert.ok(css.includes('rgba(248,244,237,var(--panel-alpha))')
@@ -853,9 +854,7 @@ assert.ok(html.includes('id="uiFontSize"') && app.includes('ui_font_size')
 assert.ok(segmentDetail.includes('preview-context table is a separate document API')
   && virtualBlock.includes('first boot can finish the virtual-block load'),
   'the first segment loads preview context even when readSegment is unavailable');
-assert.ok(hitsDetail.includes('HIT_DETAIL_EXPANDED_KEY') && hitsDetail.includes('localStorage.getItem(HIT_DETAIL_EXPANDED_KEY)')
-  && hitsDetail.includes('localStorage.setItem(HIT_DETAIL_EXPANDED_KEY'),
-  'TM/TB detail expanded state is remembered across sessions');
+assert.ok(!hitsDetail.includes('HIT_DETAIL_EXPANDED_KEY') && !hitsDetail.includes('localStorage') && hitsDetail.includes('hitDetailExpanded = false') && hitsDetail.includes('detail-reading'), 'TM/TB detail starts compact; reading mode is explicit and not persisted');
 assert.ok(app.includes('target.closest(".source-text, .target-text, #editorActions")')
   && !app.includes('if (!selection || selection.isCollapsed) clearPaneSelections();'),
   'toolbar and pane clicks preserve both source and target selections');
@@ -896,10 +895,7 @@ assert.ok(!html.includes('id="filterBtn"') && !html.includes('id="filterBar" hid
   && html.includes('id="jumpBtn"') && !html.includes('M5 12h13M13 6l6 6-6 6')
   && css.includes('background: transparent; padding: 0;'),
   'filter bar stays open without a toggle button; jump trigger has no arrow and the action group has no white frame');
-assert.ok(hitsDetail.includes('hitDetailExpanded') && hitsDetail.includes('hitDetailToggle')
-  && css.includes('.hit-detail.expanded') && css.includes('flex: 0 0 44%; min-height: 260px; max-height: none')
-  && css.includes('font-size: 13px') && css.includes('padding: 7px 5px 14px'),
-  'TM/TB detail expands to a fixed readable share without touching the glass edge');
+assert.ok(hitsDetail.includes('hitDetailExpanded') && hitsDetail.includes('hitDetailToggle') && css.includes('.hit-detail.expanded') && css.includes('flex: 1 1 auto; min-height: 0; max-height: none') && css.includes('.hits-section.detail-reading .hits-scroll { display: none; }') && css.includes('.hits-section.detail-reading .hit-detail') && css.includes('padding: 7px 5px 14px'), 'TM/TB detail reading mode fills the hits section and hides the list');
 assert.ok(app.includes('function applyQaFocus') && qaFocus.includes('function rangesForMatch')
   && qaFocus.includes('CSS.highlights.set(highlightName') && qaFocus.includes('qa-source-focus')
   && qaFocus.includes('side: String(q.side') && qaFocus.includes('if (!row && !target) return;'),
@@ -1110,8 +1106,7 @@ assert.ok(css.includes('.hit-tag-badge') && css.includes('.tm-tag-preview'),
   'TM tag/newline indicators are styled');
 assert.ok(app.includes('refreshNativeProgress') && app.includes('rowMeta'),
   'progress comes from native rows/meta, not sidecar row-window defaults');
-assert.ok(html.includes('id="statusProgress" title="">—</b>'),
-  'empty workspace does not show a fake demo progress');
+assert.ok(!html.includes('class="statusbar"') && !html.includes('id="statusCurrent"') && !html.includes('id="statusProgress"') && !html.includes('id="buildInfo"') && html.includes('class="status-note" id="statusNote"') && chromeLayoutCss.includes('grid-template-rows: 48px minmax(0, 1fr)'), 'bottom status bar is removed; status feedback lives in the editor footer');
 assert.ok(html.includes('id="limitChip"') && html.includes('id="limitPopover"'),
   'limits are editable from the editor header');
 assert.ok(app.includes('editorRender.computeLimitSnapshot') && app.includes('editorRender.applyLimitSnapshot'),
@@ -1130,6 +1125,8 @@ assert.ok(css.includes('.rail > .hits-section { flex: 1 1 auto; min-height: 180p
   && css.includes('max-height: min(230px, 36vh)')
   && css.includes('.info-section.collapsed .info-body'),
   'long segment info is capped and collapsible without hiding TM/TB');
+assert.ok(html.includes('id="leftResizer"') && html.includes('id="rightResizer"') && chromeLayoutCss.includes('grid-template-columns: var(--pane-left) var(--pane-resizer) minmax(0, 1fr) var(--pane-resizer) var(--pane-right)') && chromeLayout.includes('CENTER_MIN = 440') && chromeLayout.includes('serapi:paneWidths:v1') && chromeLayout.includes('ArrowLeft') && chromeLayout.includes('dblclick'), 'three-pane widths are resizable, keyboard accessible, persisted, and center keeps a minimum');
+assert.ok(!html.includes('class="brand"') && !html.includes('id="themeToggle"') && html.includes('data-action="资产"') && html.includes('data-action="账号"') && html.includes('data-action="Tag 规则"') && html.includes('data-action="设置"') && html.includes('id="moreBtn"'), 'topbar drops the brand and keeps only high-frequency actions; low-frequency entries live in More');
 assert.ok(html.includes('id="punctMode"') && html.includes('id="showSpacesToggle"'),
   'punctuation and space visualization have explicit controls');
 assert.ok((app + punctuationView).includes('renderPunctuationView') && punctuationView.includes('CSS.highlights'),
