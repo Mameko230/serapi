@@ -95,7 +95,8 @@
         "update-center.js",
         "assets-core.js",
         "asset-capture.js",
-        "assets-panel.js"
+        "assets-panel.js",
+        "dictionary-view.js"
       ]
     },
     {
@@ -291,6 +292,7 @@
     "assets-panel.js": [
       "assets-core.js"
     ],
+    "dictionary-view.js": [],
     "settings-word-limits.js": [
       "store-core.js"
     ],

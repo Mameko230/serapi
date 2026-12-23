@@ -46,6 +46,18 @@
 | 安装器构建 | 通过：`npm run dist` 编译 NSIS 成功；安装包含 `resources/dictionaries/ja-zh-thesaurus`；Setup 约 142.7 MB，含可选 Tomoshi 载荷；自定义页默认不勾选，检测已有安装/已有 tomoshi 时跳过（静态编译与代码守卫）。 |
 | 待真机 | 尚未实际跑 GUI 全新安装三种选择（不勾/勾选/更新），待安装版验证；不把本轮“构建通过”当成安装 UI 通过。 |
 
+## 2026-12-23 E372 完整词典弹层正式接入（dev + 运行时 harness）
+
+| 项 | 结果与证据 |
+|---|---|
+| 真实数据：`見る` | live dev 通过：2 个来源（日中常用词库 / Tomoshi）、2 条词条；长释义显示“展开其余 3 个义项”，点击展开/收起正常；来源名 + 许可完整显示，无编号、无专属颜色。 |
+| 真实数据：`かける` | live dev 通过：1 个来源、5 条词条（掛ける/駆ける/欠ける/賭ける/翔る）全部渲染；侧车已移除 `entries[:2]`/`hits[:3]` 截断，`5 条词条` 来源栏与“展开其余 9 个义项”按钮正常。 |
+| Loading / Empty / Error + Retry | 运行时 harness 通过：加载骨架 + `aria-busy=true`；空态显示候选词并可点击再次查询；错误态显示失败原因与重试按钮，首次失败后重试可成功渲染 2 个来源。 |
+| 关闭/焦点 | 运行时 harness 通过：关闭按钮、遮罩、Esc 均可关闭；Tab 焦点留在弹层内。live dev 在 workspace 隐藏时编程打开后退回焦点停留在隐藏弹层（无可见 opener，测试态）；正常从卡片打开时回焦 `#openDict`。 |
+| 玻璃材质 | 运行时 harness 在 `theme-graphite + dark + has-window-bg` 下截图核对：暗色面板、模糊背景、来源栏/卡片对比正常；CSS 复用 `--panel*` token、`--panel-alpha`、blur(22px) saturate 及 `bg-edge-only`/`perf-lite` 降级。live dev 也在自定义背景 + graphite + glass-low-alpha 下截图核对。 |
+| 契约/测试 | `tests/test_dictionary_view.js`、`tests/test_dictionary_view.py`、`workspace-contract`、`packaging-contract`、`syntax-contract`、`test_style_modules`（含 font audit）通过；全量结果见最终交付。 |
+| 安装版 | 待重打与安装版复测；本分支基于 main，不含未合入的安装器/侧车 E370/E371 变更。 |
+
 ## 当前按 v2.5.0（latest）发布证据的状态
 
 - v2.5.0 提升 latest：`release-evidence.json` 为 `channel=latest`、`p0_latest_ready=true`，P0-01–P0-09 均为 `pass`；用户确认 inline assist 新功能在安装版 v2.5.0 复测通过，其他写回/确认等功能沿用之前版本的真机测试证据。

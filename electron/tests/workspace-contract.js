@@ -1153,7 +1153,7 @@ assert.ok(!sidecar.includes('"progress": project.get("progress") or'),
   'sidecar does not synthesize progress from the loaded row window');
 assert.ok(writeBackMod.includes('无修改，未写回'), 'Ctrl+S without edits must not PUT');
 assert.ok(!app.includes('Number.MAX_SAFE_INTEGER'), 'confirmed status is not pinned forever');
-assert.ok(app.includes('dictSelectionBound') && app.includes('dictLookupSeq'),
+assert.ok(app.includes('dictSelectionBound') && fs.readFileSync(path.join(root, 'workspace', 'dictionary-view.js'), 'utf8').includes('dictLookupSeq'),
   'dictionary binding is idempotent and races are sequenced');
 const bootStart = bootGlueMod.indexOf('async function bootWorkspace()');
 const dictInitAt = bootGlueMod.indexOf('initDictionarySelection();', bootStart);

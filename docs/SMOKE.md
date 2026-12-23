@@ -1378,3 +1378,13 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 5. `dictionary.info` 应列出已安装 tomoshi 且 ready；查 `珍しい` 等词显示 Tomoshi 简体中文完整义项；
 6. Setup 内包含 `resources/dictionaries/ja-zh-thesaurus`；不包含 `resources/sidecar/dictionaries`；
 7. 守卫：test_assets、test_userdata_migration、test_packaging、test_release_ready、packaging-contract；本轮完成 dev 查询/迁移与 NSIS 构建验证，真实 Setup 页面交互待安装版复测。
+
+## E372 完整词典弹层正式接入（2026-12-23）
+
+1. 在右栏查到 `見る` 后点击“查看全部”：不要求重新选中文本，打开完整词典弹层；标题、来源图例、2 个词库分组（日中常用词库 / Tomoshi 日中词典）、2 条词条全部可见；
+2. 查 `かける`：同一 Tomoshi 来源下 5 条词条（掛ける / 駆ける / 欠ける / 賭ける / 翔る）全部展示；来源栏显示“5 条词条”；长释义按钮“展开其余 9 个义项 / 收起”可逐条操作；
+3. 展示全部命中来源（侧车不再 `hits[:3]`）与每个来源全部词条（不再 `entries[:2]`）；来源不用编号、不用词库专属颜色，只靠来源名 + 许可 + 中性来源栏；颜色仅作 Serapi 品牌强调；
+4. 加载态：打开后立即出现“正在查询本机词库…”骨架与 `aria-busy=true`；空态：未找到「word」+ 候选词按钮；错误态：失败原因 + 重试按钮；`Esc`/遮罩/关闭按钮关闭，焦点回到触发按钮，Tab 在弹层内循环；
+5. 材质同步：浅色/theme-blue/violet/warm/mist、theme-graphite/dark、有无自定义背景、`panelOpacity`（`--panel-alpha`）、`bg-edge-only`、`perf-lite` 下弹层使用与 workspace panel 一致的背景/blur/边框/阴影降级规则，字体/颜色全部走现有 token（新增 `--font-dict-head`）；
+6. 守卫：`tests/test_dictionary_view.js`（真实词条解析：常见词库/Tomoshi/个人库/未知格式）、`tests/test_dictionary_view.py`（状态/多词条/来源无编号无配色/玻璃 token/侧车不截断）、`electron/tests/workspace-contract.js`、`electron/tests/packaging-contract.js`；运行时 harness 覆盖 Loading/Empty/Error+Retry/展开收起/多来源/同名多词条；live dev 实测 `見る`、`かける` 与 dark/custom-bg 玻璃；
+7. 安装版仍待重打并复测（本轮改动基于 main；完整安装需合入本次功能后再构建）。

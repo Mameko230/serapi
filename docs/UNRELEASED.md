@@ -37,6 +37,7 @@
 | 待发版 | 架构改造（C 类，ADR-0022，阶段1） | E350 rows_store 引入 opaque string rowId normalize/denseRowNo，entry 不再 Number(id) 丢 opaque，保留前导零与 adapter rowNo | 本分支 | agent | 离线通过，后续阶段待做 |
 | 待发版 | 架构改造（C 类，ADR-0023，初版） | E351 Bridge 注入 injectId/buildId handshake、registry 失败追踪、main 有界重试+脱敏 bridge-status；ready 去 URL | 本分支 | agent | 真机正常握手通过；负向/风控待补 |
 | 待发版 | Bug 修复（B 类） | E346 大文档虚拟占位行缺 rowId 导致批量状态只刷新100行；按 rowNo-1 补 dense id 后全量收敛 | 本分支 | agent | 真机验证 |
+| 待发版 | 功能（B 类） | E372：完整词典弹层正式接入——真实多来源/同来源多词条、加载/空/错三态、长释义展开收起、无编号中性来源；玻璃材质跟随主题/背景/面板透明度 | 本分支 | agent | dev 实测 + 运行时 harness/契约通过；安装版待测 |
 
 ## 详细记录
 
@@ -337,3 +338,5 @@
 - UI：TM 详情折叠态高度由 `clamp(130px, 30vh, 230px)` 放宽到 `clamp(260px, 38vh, 420px)`，常见条目无需为底部摘要滚动；E368 修复账户/服务器连接页返回：welcomeBack 不再因未定义 helper 隐藏，Esc 返回工作区并收起引擎页，Ctrl+Shift+W 在连接页也返回，帮助/连接页/README 文案与行为一致，回归见 `tests/test_home_view.js`、`tests/test_hits_view.js`。
 
 - 词典：内置 Japanese-Chinese-thesaurus 简体中文常用词库（Unlicense，来源/许可随包）；修复旧 `.memodesk` 个人库路径显示与配置迁移；全新安装可勾选 Tomoshi 全量日中词典（CC BY-SA 4.0，217,538 词条 StarDict），已有安装或本地词典时不显示该页；保留用户 StarDict 入口。详见 `docs/release/THIRD_PARTY_DICTIONARIES.md` 与 `docs/SMOKE.md` E369。
+
+- E372 完整词典弹层（owner `dictionary-view.js` / `workspace-dictionary`）：右侧词典卡片“查看全部”改为打开完整词典（不再重新查询选中词）；按来源分组渲染全部命中和同一来源的全部词条（侧车移除 `entries[:2]`/`hits[:3]` 截断，`かける` 的 5 条 Tomoshi 全部可见）。来源不使用编号或颜色区分，只保留完整来源名 + 许可标签 + 中性来源栏；主词条用明朝体/衬线体大字、释义用无衬线正文右列。加载中骨架、空态候选、失败重试三态；长释义按实际溢出提供“展开其余 N 个义项 / 收起”（逐条独立）。玻璃材质复用 workspace 的 `--panel*` token 与规则：`has-window-bg` 时 `--panel-alpha` + blur 22px saturate、dark/theme-graphite 边框阴影、`bg-edge-only`/`perf-lite` 降级；`--font-dict-head` 使用统一字体 token。Esc/遮罩/关闭按钮关闭，焦点陷阱与关闭回焦。详见 `docs/SMOKE.md` E372。
