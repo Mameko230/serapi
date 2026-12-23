@@ -25,7 +25,7 @@
 | UI / Tag / i18n / 开发规范 | [UI_TAG_SPEC.md](design/UI_TAG_SPEC.md)、[TAG_PROFILE_DESIGN.md](design/TAG_PROFILE_DESIGN.md)、[i18n.md](design/i18n.md)、[MOTION.md](design/MOTION.md)、[DEV_PITFALLS_AND_TASTE.md](design/DEV_PITFALLS_AND_TASTE.md) |
 | 发 Windows 版 | [RELEASE_2.5.0.md](release/RELEASE_2.5.0.md)、[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[RELEASE_WINDOWS_PRERELEASE.md](RELEASE_WINDOWS_PRERELEASE.md)、[RELEASE_EVIDENCE.example.json](RELEASE_EVIDENCE.example.json)、[历史 Release](archive/releases/README.md) |
 | 待发版变更 | [UNRELEASED.md](UNRELEASED.md) |
-| 更新策略/隐私 | [UPDATE_POLICY.md](release/UPDATE_POLICY.md)、[UPDATES.md](release/UPDATES.md) |
+| 更新策略/隐私 | [UPDATE_POLICY.md](release/UPDATE_POLICY.md) |
 | 跨平台路径/打包/签名 | [ELECTRON_PARITY.md](design/ELECTRON_PARITY.md)、[SIGNING_SIGNPATH.md](release/SIGNING_SIGNPATH.md) |
 | 查历史 bug / 老的冒烟结果 / 旧设计计划 | [archive/bugs/README.md](archive/bugs/README.md)、[archive/smoke/README.md](archive/smoke/README.md)、`archive/` 下方各子目录 |
 
@@ -71,7 +71,7 @@ docs/
 
 - 版本：`2.5.0`（latest）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
-- `main`：以 `git log -1` 为准；截至 2026-12-21 已含 #253–#256（V3-lite、E329–E332）
+- `main`：以 `git log -1` 为准；截至 2026-12-23 已含到 #303（文档清理；近期含 E361–E366）
 - 门禁：`check_arch PASS`、`full 172/172`、Electron contracts `12/12`
 - ADR：19 份；P0/写回语义未变
 - 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md) E329–E332；当前未发版变更见 [UNRELEASED.md](UNRELEASED.md)

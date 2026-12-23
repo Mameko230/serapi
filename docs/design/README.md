@@ -10,6 +10,6 @@
 | 动效 token 与降级规则 | [MOTION.md](MOTION.md) |
 | Tag 视觉/交互规范与 profile 设计 | [UI_TAG_SPEC.md](UI_TAG_SPEC.md)、[TAG_PROFILE_DESIGN.md](TAG_PROFILE_DESIGN.md) |
 | i18n、任务列表 API、跨平台 parity | [i18n.md](i18n.md)、[TASK_LIST_API.md](TASK_LIST_API.md)、[ELECTRON_PARITY.md](ELECTRON_PARITY.md) |
-| 开发坑位、口味与需求对照 | [DEV_PITFALLS_AND_TASTE.md](DEV_PITFALLS_AND_TASTE.md)、[REQUIREMENTS_AND_PROCESS_COMPARISON.md](REQUIREMENTS_AND_PROCESS_COMPARISON.md) |
+| 开发坑位、口味与需求对照 | [DEV_PITFALLS_AND_TASTE.md](DEV_PITFALLS_AND_TASTE.md)、[历史需求对照（归档）](../archive/legacy-entry/REQUIREMENTS_AND_PROCESS_COMPARISON_2026-12-04.md) |
 
 修订规则：规范正文只改本目录对应文档；历史决策只在 `docs/adr/` 追加/修订，已废弃计划只移 `docs/archive/`，不得复制成第二份“当前规范”。测试/脚本按路径读取的治理入口、账本与发布约束保留 `docs/` 根目录（见根目录入口表）。

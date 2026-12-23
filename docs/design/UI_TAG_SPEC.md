@@ -4,7 +4,7 @@
 >
 > 适用范围：Electron workspace 的 TM/TB 详情、编辑框内联 Tag、片段插入与整句插入。
 >
-> 关联文档：[桌面端UI规范.md](../../archive/1.x-pyqt/DESKTOP_UI_SPEC.md)（PyQt6/Acrylic 历史基线）、[MUST_DO.md](../MUST_DO.md)、[P0_GUARD_INDEX.md](../P0_GUARD_INDEX.md)、[DEV_PITFALLS_AND_TASTE.md](DEV_PITFALLS_AND_TASTE.md)。
+> 关联文档：[桌面端UI规范.md](../archive/1.x-pyqt/DESKTOP_UI_SPEC.md)（PyQt6/Acrylic 历史基线）、[MUST_DO.md](../MUST_DO.md)、[P0_GUARD_INDEX.md](../P0_GUARD_INDEX.md)、[DEV_PITFALLS_AND_TASTE.md](DEV_PITFALLS_AND_TASTE.md)。
 >
 > 预览：[F3-B 预览](../archive/design-iterations/tag-design-options/option-f3-scrim-only.html) · [F3-B PNG](../archive/design-iterations/tag-design-options/option-f3-scrim-only.png) · [纸底对比](../archive/design-iterations/tag-design-options/option-f3-scrim-comparison.png)
 

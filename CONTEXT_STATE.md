@@ -3,12 +3,12 @@
 > 换 agent / 压缩上下文时先读这里，再看 `ARCHITECTURE.md`、`AGENTS.md` 和 `docs/README.md`。
 > 这是当前事实快照，不是路线图；逐次变更只查 `docs/UNRELEASED.md`、`docs/SMOKE.md` 和 `docs/adr/`，不在本文件堆历史流水账。
 
-- 更新时间：2026-12-21
+- 更新时间：2026-12-23
 - 分支：`main`（以 `git log -1` 为准）
-- 发布：`v2.5.0`（latest）。既有 P0 写回/确认真机证据沿用安装版记录；本轮 #253–#256 未改 P0 语义，安装版复测见 `docs/SMOKE.md` E329–E332。
+- 发布：`v2.5.0`（latest）。既有 P0 写回/确认真机证据沿用安装版记录；本轮 #295–#303 未改 P0 语义（修复 E361–E366），安装版复测见 `docs/SMOKE.md` E329–E332。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`。
 
-## 验证状态（2026-12-21，本轮最终 main）
+## 验证状态（2026-12-23，本轮最终 main）
 
 ```text
 python tests/run_all.py --full    172/172 passed
@@ -20,7 +20,7 @@ python scripts/check_arch.py      PASS（19 ADR；governance/arch limits/workspa
 
 - workspace：`electron/workspace/module-graph.json` 登记 90 scripts；`app.js` 4,318 行组合根（预算 4,318）；bridge 38/38 ESM 源 + 预构建 bundle。模块职责与依赖顺序以 module graph 与 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md` 为准。
 - 模块治理：`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记高风险 owner；`tests/test_module_contract.py`、`tests/test_architecture_limits.py` 共用 `tests/architecture_budget.py` 预算源；新业务逻辑必须落 owner module，`app.js` 只做组合根/wiring。
-- ADR：19 份（`docs/adr/0001`–`0019`）。V3-lite 当前决策是 ADR-0018；E332 性能实现登记在 `docs/UNRELEASED.md`、`docs/BUGS.md`、`docs/SMOKE.md` 与 `docs/design/PERFORMANCE.md`。
+- ADR：25 份（`docs/adr/0001`–`0025`）。V3-lite 当前决策是 ADR-0018；E332 性能实现登记在 `docs/UNRELEASED.md`、`docs/BUGS.md`、`docs/SMOKE.md` 与 `docs/design/PERFORMANCE.md`。
 - 文档切换与状态：`documentGeneration`、切换锁和 `engine-sync` 负责快照/切换事务；`local-edit-state` 捕获/恢复本地编辑；`segment-select` 只读消费门闩。虚拟块/详情/hits 请求按代次或 rowId 请求 token 丢弃迟到响应。
 - 虚拟列表：E332 后只有视口附近 `.seg` DOM；高度测量 rAF 合并、批量读→写并缓存。进一步合并编辑区布局/滚动调度等未验证试验未保留。切换回深段仍有约 0.3s 残余间隔，GC 后常驻内存未明显下降，详见 `docs/design/PERFORMANCE.md` E329–E332 与 `docs/SMOKE.md` E332。
 - 持久化：草稿 v2、Tag rules v2、sidecar config v2；用户数据目录 `~/.serapi/`。P0 状态与写回规则以 `ARCHITECTURE.md`、`docs/MUST_DO.md`、`docs/P0_GUARD_INDEX.md` 为准。
@@ -57,7 +57,7 @@ scripts/check_arch.py
 .github/CODEOWNERS
 ```
 
-## 文档目录（2026-12-21 整理后）
+## 文档目录（2026-12-23 整理后）
 
 - 根目录只保留入口、当前账本与路径契约文件；不要移动 `BUGS.md`、`UNRELEASED.md`、`SMOKE.md`、`P0_GUARD_INDEX.md`、`FEATURE_GUARD_INDEX.md`、`MODULE_GOVERNANCE.md`、`MODULE_OWNERSHIP.md`、`FONT_AUDIT.md`、`module-owners.json`、`release-evidence.json`、`RELEASE_*` 等被脚本/测试引用文件。
 - 新专题文档放 `docs/design/`（设计规范、性能、评测）；发布/更新/签名/分发资料放 `docs/release/`；已完成计划与旧原型放 `docs/archive/`。

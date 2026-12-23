@@ -6,6 +6,7 @@
 ## 文件
 
 - [SMOKE_RESULTS_2026-12-08.md](SMOKE_RESULTS_2026-12-08.md)：截至 2.3.1 的完整历史结果（从原 `docs/SMOKE_RESULTS.md` 迁移）。
+- [SMOKE_RESULTS_2026-12-18.md](SMOKE_RESULTS_2026-12-18.md)：v2.4.1 及更早窗口到 2026-12-18 的发布/dev 证据（2026-12-23 归档）。
 
 ## 规则
 
