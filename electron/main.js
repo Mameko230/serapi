@@ -2235,11 +2235,9 @@ async function downloadAndInstallUpdate(sender, payload) {
         fs.renameSync(target, finalTarget);
         if (sender && !sender.isDestroyed()) sender.send('update:progress', { phase: 'verified', percent: 100 });
         if (process.platform !== 'win32') return { ok: false, error: 'unsupported-platform' };
-        // /update-choice tells the installer that this app's update UI already
-        // offered Tomoshi; only then does an unchecked box mean "skip it".
-        // Older builds update with plain /S and the installer auto-installs
-        // Tomoshi for them so existing users are not left with a half dictionary.
-        const installerArgs = withTomoshi ? ['/S', '/tomoshi', '/update-choice'] : ['/S', '/update-choice'];
+        // Tomoshi is opt-in only: forward /tomoshi only when the update UI
+        // checkbox was selected. A plain /S never installs any dictionary.
+        const installerArgs = withTomoshi ? ['/S', '/tomoshi'] : ['/S'];
         const child = spawn(finalTarget, installerArgs, { detached: true, stdio: 'ignore', windowsHide: true });
         child.unref();
         if (sender && !sender.isDestroyed()) sender.send('update:progress', { phase: 'installing', percent: 100 });

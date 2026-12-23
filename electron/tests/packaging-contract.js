@@ -69,20 +69,18 @@ assert.ok(!resources.some((resource) => resource.to === 'app'), 'PyQt6 app tree 
 assert.ok(resources.some((resource) => resource.to === 'sidecar'), 'sidecar folder is packaged');
 assert.ok(!resources.some((resource) => resource.to === 'sidecar/dictionaries'),
   'Setup must not bundle StarDict dictionaries');
-const bundledDictionaries = resources.find((resource) => resource.to === 'dictionaries');
-assert.ok(bundledDictionaries && Array.isArray(bundledDictionaries.filter)
-  && bundledDictionaries.filter.includes('ja-zh-thesaurus/**'),
-  'bundled simplified-Chinese common dictionary is packaged as a resource');
-assert.ok(fs.existsSync(path.join(root, '..', 'dictionaries', 'ja-zh-thesaurus', 'ja-zh-thesaurus.json')),
-  'bundled common dictionary payload exists');
-assert.ok(fs.existsSync(path.join(root, '..', 'dictionaries', 'ja-zh-thesaurus', 'NOTICE.md')),
-  'bundled common dictionary ships provenance/license notice');
+assert.ok(!resources.some((resource) => resource.to === 'dictionaries'),
+  'no bundled dictionary resource is packaged; Tomoshi stays installer-optional');
+assert.ok(!fs.existsSync(path.join(root, '..', 'dictionaries')),
+  'bundled common dictionary payload is removed from the repo');
 assert.equal(build.nsis.include, 'installer/installer.nsh', 'NSIS custom page include is wired');
 const installerInclude = fs.readFileSync(path.join(root, 'installer', 'installer.nsh'), 'utf8');
 for (const token of ['Uninstall Serapi.exe', 'tomoshi.dict.dz', 'customPageAfterChangeDir', 'customInstall', 'TomoshiChoice']) {
   assert.ok(installerInclude.includes(token), 'NSIS optional dictionary include missing ' + token);
 }
 assert.ok(installerInclude.includes('"/tomoshi"'), 'silent updates can request the optional Tomoshi payload');
+assert.ok(!installerInclude.includes('/update-choice') && !installerInclude.includes('auto-installs'),
+  'installer never forces Tomoshi on legacy/manual updates; opt-in only');
 assert.ok(installerInclude.includes('STR:可选词典') && installerInclude.includes('STR:Tomoshi 完整日中词典'),
   'the optional dictionary page sets its own MUI header instead of inheriting the directory page header');
 for (const name of ['tomoshi.ifo', 'tomoshi.idx', 'tomoshi.dict.dz', 'LICENSE.md', 'NOTICE.md', 'README.md']) {
@@ -102,8 +100,8 @@ assert.match(build.mac.artifactName, /\$\{arch\}/, 'macOS artifact names disting
 assert.match(main, /app\.isPackaged/, 'main switches to packaged resources');
 assert.match(main, /function tomoshiInstalled\s*\(/, 'main can tell whether Tomoshi is already installed');
 assert.match(main, /payload\.tomoshi/, 'main accepts the optional Tomoshi flag from the update UI');
-assert.match(main, /'\/S', '\/tomoshi', '\/update-choice'/, 'main passes the optional Tomoshi flag and update-choice to the silent installer');
-assert.match(main, /'\/S', '\/update-choice'/, 'main tells the installer when its update UI already offered Tomoshi');
+assert.match(main, /'\/S', '\/tomoshi'/, 'main forwards the opt-in Tomoshi flag to the silent installer');
+assert.ok(!main.includes('/update-choice'), 'main no longer asks the installer to force Tomoshi on legacy updates');
 assert.match(main, /checkboxLabel[^\n]*Tomoshi/, 'the native update dialog offers the optional Tomoshi dictionary');
 assert.match(main, /process\.resourcesPath/, 'main resolves packaged resources');
 assert.match(main, /getPackagedSidecarPath/, 'main resolves the sidecar for the current platform');

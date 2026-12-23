@@ -60,7 +60,7 @@ assert.equal(generic.reading, '');
 assert.equal(generic.items.length, 2);
 assert.equal(generic.items[1].text, 'line two');
 
-assert.deepEqual(splitSourceLabel('日中常用词库 · Unlicense'), { name: '日中常用词库', license: 'Unlicense' });
+assert.deepEqual(splitSourceLabel('用户词库 · Unlicense'), { name: '用户词库', license: 'Unlicense' });
 assert.deepEqual(splitSourceLabel('Tomoshi 日中词典 · CC BY-SA 4.0'), { name: 'Tomoshi 日中词典', license: 'CC BY-SA 4.0' });
 assert.deepEqual(splitSourceLabel('个人库'), { name: '个人库', license: '' });
 assert.deepEqual(splitSourceLabel('Custom · My License'), { name: 'Custom · My License', license: '' });

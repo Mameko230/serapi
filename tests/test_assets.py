@@ -64,15 +64,22 @@ with tempfile.TemporaryDirectory() as tmp:
     gz = assets.StarDict(gzroot / "personal")
     assert gz.ok and gz.lookup("攻撃力"), "压缩 StarDict 应可读"
 
-    # Bundled Japanese-Chinese-thesaurus JSON: simplified-Chinese glosses for
-    # common words, with deinflection and attribution label.
-    jct_base = assets.bundled_dict_path("ja-zh-thesaurus")
-    assert jct_base.endswith("ja-zh-thesaurus.json") and Path(jct_base).exists(), jct_base
+    # Bundled common dictionary is gone. Only Tomoshi is auto-discovered when
+    # present; a missing Tomoshi stays absent and is never installed implicitly.
     empty_lib = assets.PersonalLibrary(root / "empty-personal.json", root / "empty-personal")
-    jct_svc = assets.DictionaryService(personal=empty_lib, config_path=root / "missing-config.json")
-    jct_hits = jct_svc.query("食べた")["hits"]
-    assert jct_hits and "日中常用词库" in jct_hits[0]["name"], jct_hits
-    assert "吃" in "\n".join(jct_hits[0]["entries"]), jct_hits
+    original_bundled = assets.bundled_dict_path
+    try:
+        assets.bundled_dict_path = lambda name: str(root / ("found-" + name)) if name == "tomoshi" else ""
+        tomoshi_only = assets.DictionaryService(personal=empty_lib, config_path=root / "missing-config.json")
+        assert [p["name"] for p in tomoshi_only.paths if p["name"] == "tomoshi"] == ["tomoshi"], tomoshi_only.paths
+        assert all(p["name"] != "ja-zh-thesaurus" for p in tomoshi_only.paths), tomoshi_only.paths
+        assets.bundled_dict_path = lambda name: ""
+        no_dict = assets.DictionaryService(personal=empty_lib, config_path=root / "missing-config.json")
+        assert all(not (p["name"] == "tomoshi" and p["path"]) for p in no_dict.paths), no_dict.paths
+    finally:
+        assets.bundled_dict_path = original_bundled
+    assert "ja-zh-thesaurus" not in assets.DICT_LABELS
+    assert all(item["name"] != "ja-zh-thesaurus" for item in assets.DEFAULT_DICTS)
 
     # A stale legacy personal path must resolve and report the migrated target.
     old_personal_json, old_personal_base = assets.PERSONAL_JSON, assets.PERSONAL_STARDICT
@@ -91,8 +98,9 @@ with tempfile.TemporaryDirectory() as tmp:
     finally:
         assets.PERSONAL_JSON, assets.PERSONAL_STARDICT = old_personal_json, old_personal_base
 
-# 仓库词典目录：ja-zh-thesaurus 为内置 JSON；Tomoshi 是安装器可选的用户词典。
+# 仓库不再随包内置常用词库；Tomoshi 仍为安装器可选的用户词典。
 repo_dicts = Path(__file__).resolve().parent.parent / "dictionaries"
+assert not (repo_dicts / "ja-zh-thesaurus").exists(), "bundled common dictionary must stay removed"
 if (repo_dicts / "ja-zh" / "ja-zh.ifo").exists():
     assert assets.bundled_dict_path("ja-zh"), "应能发现内置 ja-zh"
     assert assets.bundled_dict_path("ja-ja"), "应能发现内置 ja-ja"

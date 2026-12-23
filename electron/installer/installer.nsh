@@ -48,21 +48,12 @@ FunctionEnd
 !macro customInit
   StrCpy $TomoshiChoice "0"
   ${GetParameters} $R0
-  ; The E370+ in-app updater always sends /update-choice; only then does an
-  ; unchecked box mean "skip Tomoshi". Older apps/manual GUI updates send no
-  ; such flag, so an update keeps existing users' dictionary working by
-  ; installing Tomoshi when it is not already present.
+  ; Tomoshi is opt-in only. Clean installs use the unchecked page checkbox;
+  ; the in-app update overlay passes /tomoshi only when the user checks it.
+  ; A plain /S (legacy or silent update) never installs the dictionary.
   ${GetOptions} $R0 "/tomoshi" $R1
   ${IfNot} ${Errors}
     StrCpy $TomoshiChoice "1"
-  ${EndIf}
-  ${GetOptions} $R0 "/update-choice" $R1
-  ${If} ${Errors}
-    ${If} ${FileExists} "$INSTDIR\Serapi.exe"
-    ${AndIfNot} ${FileExists} "$PROFILE\.serapi\dictionaries\tomoshi\tomoshi.ifo"
-    ${AndIfNot} ${FileExists} "$PROFILE\.serapi\dictionaries\tomoshi\tomoshi.dict.dz"
-      StrCpy $TomoshiChoice "1"
-    ${EndIf}
   ${EndIf}
   ClearErrors
 !macroend

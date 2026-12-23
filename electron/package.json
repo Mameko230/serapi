@@ -72,13 +72,6 @@
       {
         "from": "vendor/serapi-sidecar",
         "to": "sidecar"
-      },
-      {
-        "from": "../dictionaries",
-        "to": "dictionaries",
-        "filter": [
-          "ja-zh-thesaurus/**"
-        ]
       }
     ],
     "win": {
