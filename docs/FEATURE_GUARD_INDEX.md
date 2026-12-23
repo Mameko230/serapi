@@ -159,3 +159,4 @@
 | E349 canonical docKey/generation；URL 别名不升代；draft v3 hash + v2 读迁移 | `tests/test_persistence_core.js`、`tests/test_engine_generation_guards.js`、`tests/test_filter_runtime.js`、SMOKE E349（待） | E349（离线通过，待真机） |
 | E350 ADR-0022 阶段1：rows_store opaque string rowId/normalize/denseRowNo，前导零与 adapter rowNo | `tests/test_rows_store.js` | E350（阶段1离线通过） |
 | E361 复杂行 view lookup bounded budget(>400 nodes)与写回正确对象 | `tests/test_adapter_contract.js`、SMOKE E361 真机 | E361 |
+| E368 连接页返回（按钮/Esc/Ctrl+Shift+W）与 TM 折叠详情默认高度 | `tests/test_home_view.js`；`tests/test_hits_view.js`；workspace-contract | E368 dev 实测（Esc/按钮）；真实 OS 快捷键待复测 |

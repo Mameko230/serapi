@@ -855,7 +855,9 @@ body.dark .hit-tag-badge { background: rgba(224, 161, 121, .15); color: #e0a179;
   border-top: 1px solid var(--line-soft);
   padding: 7px 5px 14px;
   min-height: 86px;
-  max-height: clamp(130px, 30vh, 230px);
+  /* Leave enough room for a normal TM entry + its diff summary without
+     forcing a scrollbar; reading/expanded modes still own the full section. */
+  max-height: clamp(260px, 38vh, 420px);
   overflow-y: auto;
   color: var(--muted); font-size: 12px; line-height: 1.55;
   overflow-wrap: anywhere; scrollbar-width: thin;

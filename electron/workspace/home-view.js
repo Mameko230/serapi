@@ -6,20 +6,41 @@
     const document = deps.document;
     const window = deps.window;
     const storage = deps.storage;
+function hasLoadedWorkspace() {
+  let hasWorkspace = false;
+  try {
+    const rows = typeof deps.getSegments === "function" ? deps.getSegments() : [];
+    const docUrl = typeof deps.getCurrentDocumentUrl === "function" ? deps.getCurrentDocumentUrl() : "";
+    const virtualUrl = typeof deps.getVirtualDocumentUrl === "function" ? deps.getVirtualDocumentUrl() : "";
+    hasWorkspace = (Array.isArray(rows) && rows.length > 0) || Boolean(String(docUrl || virtualUrl || ""));
+  } catch (_) {
+    hasWorkspace = false;
+  }
+  return hasWorkspace;
+}
+
 function syncWelcomeBack() {
   const button = document.querySelector("#welcomeBack");
   if (!button) return;
-  const hasWorkspace = (typeof segments !== "undefined" && getSegments().length > 0)
-    || Boolean(String(getCurrentDocumentUrl() || getVirtualDocumentUrl() || ""));
+  const hasWorkspace = hasLoadedWorkspace();
   const hasHome = document.body.classList.contains("home-mode");
+  const label = hasWorkspace ? "返回工作区" : "返回首页";
   button.hidden = !(hasWorkspace || hasHome);
-  button.textContent = hasWorkspace ? "返回工作区" : "返回首页";
+  button.textContent = label;
+  button.setAttribute("aria-label", label);
 }
 
-document.querySelector("#welcomeBack")?.addEventListener("click", () => {
+function closeConnectionSheet() {
   const welcome = document.querySelector("#welcome");
   if (welcome) welcome.hidden = true;
-});
+  syncWelcomeBack();
+  const host = window.serapiHost;
+  if (hasLoadedWorkspace() && host && typeof host.hideEngine === "function") {
+    Promise.resolve(host.hideEngine()).catch(() => {});
+  }
+}
+
+document.querySelector("#welcomeBack")?.addEventListener("click", closeConnectionSheet);
 
 const REMEMBER_DOC_KEY = "serapi:rememberLastDocument";
 const LAST_DOC_KEY = "serapi:lastDocumentUrl";
@@ -126,7 +147,7 @@ function openConnectionSheet() {
   const welcome = document.querySelector("#welcome");
   if (!welcome) return;
   welcome.hidden = false;
-  if (typeof syncWelcomeBack === "function") syncWelcomeBack();
+  syncWelcomeBack();
   if (typeof welcomeRefreshHistory === "function") welcomeRefreshHistory().catch(() => {});
   const input = document.querySelector("#serverInput");
   if (input) setTimeout(() => { try { input.focus(); input.select(); } catch (_) {} }, 30);
@@ -229,6 +250,19 @@ function initHome(config) {
 function initHomeBindings() {
   if (initHomeBindings.bound) return;
   initHomeBindings.bound = true;
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+    const welcome = document.querySelector("#welcome");
+    if (!welcome || welcome.hidden) return;
+    event.preventDefault();
+    closeConnectionSheet();
+  }, true);
+  if (window.serapiHost && typeof window.serapiHost.onCloseWelcome === "function") {
+    window.serapiHost.onCloseWelcome(() => {
+      const welcome = document.querySelector("#welcome");
+      if (welcome && !welcome.hidden) closeConnectionSheet();
+    });
+  }
   document.querySelector("#homeConnect")?.addEventListener("click", () => openConnectionSheet());
   document.querySelector("#homeOpenLast")?.addEventListener("click", async () => {
     const last = readLastDocument();
@@ -455,6 +489,7 @@ function handleEngineDocumentOpened() {
       enterWorkspaceView,
       showHomeView,
       openConnectionSheet,
+      closeConnectionSheet,
       setHomeConfig: (config) => { homeConfig = config || homeConfig || {}; },
       getHomeConfig: () => homeConfig,
       isEngineAuthRequired: () => engineAuthRequired,

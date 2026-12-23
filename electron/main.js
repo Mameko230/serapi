@@ -2515,7 +2515,23 @@ app.whenReady().then(async () => {
   // did-finish-load fallback; make one tray attempt unconditional.
   setTimeout(() => { if (!tray) createTray(); }, 2600);
   try {
-    globalShortcut.register('CommandOrControl+Shift+W', () => {
+    globalShortcut.register('CommandOrControl+Shift+W', async () => {
+      let welcomeOpen = false;
+      try {
+        if (workspace && !workspace.webContents.isDestroyed()) {
+          welcomeOpen = await workspace.webContents.executeJavaScript(
+            "Boolean(document.querySelector('#welcome') && !document.querySelector('#welcome').hidden)", true);
+        }
+      } catch (_) {}
+      if (welcomeOpen) {
+        try {
+          if (workspace && !workspace.webContents.isDestroyed()) {
+            workspace.webContents.send('workspace:close-welcome');
+          }
+        } catch (_) {}
+        setEngineVisible(false);
+        return;
+      }
       if (engineVisible) setEngineVisible(false);
       else { autoReturnArmed = false; setEngineVisible(true); }
     });

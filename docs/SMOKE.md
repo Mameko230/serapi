@@ -1358,3 +1358,11 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 ## E362 跳转旧 total100（2026-12-22 真机）
 
 - 强制 documentRowTotal=100 后 set #jumpInput=1500 调 performJumpToSegment：返回 total=2500、cur=1500、toast 已定位到第1500段。新探测目标行成功扩张，不再误报只有100段。
+
+## E368 连接页返回与 TM 详情默认高度（2026-12-23，dev）
+
+1. 工作区加载后从账户/服务器打开连接页：右上角显示“返回工作区”，点击后回到当前段，文档/选择不丢；
+2. 连接页按 Esc 或 Ctrl+Shift+W：关闭连接页并收起引擎页，回到工作区；仅首页时按钮显示“返回首页”；
+3. 帮助/连接页/README 不再把 Ctrl+Shift+W 写成唯一返回方式；Esc 返回与按钮、快捷键行为一致；
+4. TM 命中列表非阅读态详情默认最大高度为 `clamp(260px, 38vh, 420px)`；常见 1–2 行详情及底部差异摘要无需为看完而滚动，展开/阅读态仍占满并内部滚动；
+5. 守卫：`tests/test_home_view.js`、`tests/test_hits_view.js`、workspace-contract。

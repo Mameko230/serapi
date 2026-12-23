@@ -376,4 +376,6 @@ assert.ok(/\.hit-detail\.expanded\s*\{[^}]*flex:\s*1 1 auto\s*;[^}]*min-height:\
   'expanded detail grows instead of keeping the old fixed 44% share');
 assert.ok(/\.hit-detail\s*\{[^}]*overflow-y:\s*auto\s*;/.test(detailCss),
   'reading mode detail scrolls internally');
+assert.ok(/\.hit-detail\s*\{[^}]*max-height:\s*clamp\(260px,\s*38vh,\s*420px\)\s*;/.test(detailCss),
+  'collapsed TM detail leaves generous default height instead of clipping short entries');
 console.log('HITS_VIEW_TEST: PASS');

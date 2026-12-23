@@ -123,6 +123,12 @@ contextBridge.exposeInMainWorld('serapiHost', {
     ipcRenderer.on('update:progress', listener);
     return () => ipcRenderer.removeListener('update:progress', listener);
   },
+  onCloseWelcome: (handler) => {
+    if (typeof handler !== 'function') return () => {};
+    const listener = () => handler();
+    ipcRenderer.on('workspace:close-welcome', listener);
+    return () => ipcRenderer.removeListener('workspace:close-welcome', listener);
+  },
   projectInfo: () => ipcRenderer.invoke('host:project-info'),
   openExternal: (url) => ipcRenderer.invoke('host:open-external', String(url)),
   pickBackground: () => ipcRenderer.invoke('host:pick-background'),
