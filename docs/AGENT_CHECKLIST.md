@@ -1,7 +1,7 @@
 # Serapi 开发操作清单（agent 执行版）
 
 > 目的：在最少 token 消耗下保持质量。核心思想一句话：**让失败发生在便宜的位置——离线测试 < 打包自检 < 真机冒烟 < 用户手上，越靠右越贵。**
-> 适用：Serapi 所有开发 session。冲突时以本清单为准。
+> 适用：Serapi 所有开发 session。冲突时以 `AGENTS.md`、`ARCHITECTURE.md`、P0/MUST_DO 与 `MODULE_GOVERNANCE.md` 为准；本清单用于执行核对。
 > 仓库固化版本：2026-11-27；最近更新：2026-12-07（PR 范围 / 最小验证 / 协作规范）；来源：维护者提供的 `serapi-agent-checklist.md`。
 
 ---
@@ -14,7 +14,7 @@
 - [ ] 只读固定简报：交接文档 + `docs/UNRELEASED.md` + `docs/LIMITATIONS.md` + `docs/SMOKE.md` + `docs/BUGS.md`，按需展开，不全仓重读
 - [ ] 任务分类：A / B / C（C 类先写 ADR，等批准）
 - [ ] 先确定 owner module / Source-of-truth module；功能不默认写进 `app.js`
-- [ ] 当前主线是 Electron 2.3.4；先读 `docs/README.md` 入口，不读取已归档的 HANDOFF；1.x/PyQt 历史仅保留在 `docs/archive/1.x-pyqt/`，不要从旧代码继续开发
+- [ ] 当前主线是 Electron 2.5.0；先读 `docs/README.md` 入口，不读取已归档的 HANDOFF；1.x/PyQt 历史仅保留在 `docs/archive/1.x-pyqt/`，不要从旧代码继续开发
 - [ ] 接收任务时只要三样：最小复现步骤、期望行为、实际行为（+相关日志片段，不要整份日志）
 - [ ] 读 [docs/PR_COLLABORATION.md](PR_COLLABORATION.md) 和 [docs/MODULE_GOVERNANCE.md](MODULE_GOVERNANCE.md)：PR-only、模块 owner、Scope lock、最小验证
 

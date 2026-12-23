@@ -7,7 +7,7 @@
 
 | 目录 | 内容 | 当前入口 |
 |---|---|---|
-| [releases/](releases/README.md) | 历史 `RELEASE_$ver.md` | `docs/RELEASE_2.3.1.md` |
+| [releases/](releases/README.md) | 历史 `RELEASE_$ver.md` | `releases/RELEASE_2.3.1.md` |
 | [bugs/](bugs/README.md) | 历史 BUGS 账本 | `docs/BUGS.md` |
 | [smoke/](smoke/README.md) | 历史 SMOKE_RESULTS | `docs/SMOKE_RESULTS.md` |
 | [feature-guard/](feature-guard/README.md) | 历史功能守卫索引 | `docs/FEATURE_GUARD_INDEX.md` |

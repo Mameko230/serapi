@@ -1,7 +1,7 @@
 # 未发版变更
 
 > 基线：`v2.5.0`
-> 最后更新：2026-12-18
+> 最后更新：2026-12-23
 > 维护规则：**每个合入 `main` 的功能或修复，作者在同一个 PR 里加一条**。`CHANGELOG.md` 和 `docs/RELEASE_$ver.md` 只在发版时由 release manager 从本文件整理，不在这里写发布历史。
 
 ## 待发版摘要
@@ -321,3 +321,5 @@
 - 真机注入真实 editorState flags.readOnly=true -> save stage policy 当前文档为只读；flags.tracking=true -> stage policy 文档已开启跟踪修改；均 wrote=false、dirty 保留，服务端无新文本。
 
 - 根文档清理：删除纯入口 ROADMAP.md；TESTING.md 合并入 docs/PR_COLLABORATION.md §10 后删除；桌面端UI规范归档 docs/archive/1.x-pyqt/DESKTOP_UI_SPEC.md；README/CONTRIBUTING/引用同步；taxonomy守卫扩展防回根；当前测试/ADR计数刷新。
+
+- docs 内部去重与归档：UPDATES 摘要归档（UPDATE_POLICY 唯一源）；完成的历史需求审计归档 legacy-entry；MACOS 发布步骤标注暂停；AGENT_CHECKLIST 冲突优先级/主版本修正，DEV_PITFALLS 历史快照标识；SMOKE_RESULTS 旧窗口归档 archive/smoke；README 导航收拢。

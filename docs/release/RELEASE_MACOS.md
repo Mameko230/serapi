@@ -1,5 +1,7 @@
 # macOS 验证（暂停）
 
+> **当前状态：暂停。** 本文的打包、回执、promote/upload 步骤仅作为恢复 macOS 发布后的历史流程参考；暂停期间不要执行。当前发布门禁以 `RELEASE_WINDOWS_PRERELEASE.md` / `RELEASE_CHECKLIST.md` 为准。
+
 > **2026-12-02 起暂停**：Windows 直接发正式 release，不再等待 macOS 回执；macOS 贡献者暂停，恢复前不要按本文件构建/上传。
 
 > 目的：macOS 不再占用本仓库的 GitHub runner；Windows CI 保持必需，macOS 由贡献者在本机验证。
@@ -58,7 +60,7 @@ macOS 验证回执
 
 不得附带真实项目 URL/GUID/正文/截图。只要一项 FAIL，不要 promote 为 latest，先修再重跑。
 
-## 4. 维护者 promote
+## 4. 维护者 promote（仅恢复 macOS 发布后适用）
 
 确认回执后，在 GitHub 上把同一 Release 取消 Prerelease 并设为 latest，或使用：
 

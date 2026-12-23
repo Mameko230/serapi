@@ -2,7 +2,7 @@
 
 > 这份文档总结本仓库开发过程中真实踩过、且容易再次踩到的坑，以及用户偏好的视觉与交互方向。
 >
-> 它不替代 [MUST_DO.md](../MUST_DO.md)、[P0_GUARD_INDEX.md](../P0_GUARD_INDEX.md)、[桌面端UI规范.md](../../archive/1.x-pyqt/DESKTOP_UI_SPEC.md) 和 [AGENT_CHECKLIST.md](../AGENT_CHECKLIST.md)，而是给接手者一份“先知道哪里会翻车”的索引。
+> 它不替代 [MUST_DO.md](../MUST_DO.md)、[P0_GUARD_INDEX.md](../P0_GUARD_INDEX.md)、[桌面端UI规范.md](../archive/1.x-pyqt/DESKTOP_UI_SPEC.md) 和 [AGENT_CHECKLIST.md](../AGENT_CHECKLIST.md)，而是给接手者一份“先知道哪里会翻车”的索引。
 >
 > 真实 URL、项目/文档 GUID、账号、正文、注释和客户信息一律不得写入本文档、截图或测试 fixture。
 
@@ -401,13 +401,15 @@ python tests/run_all.py --full
 
 ---
 
-## 7. 当前设计状态（2026-12-03）
+## 7. 设计状态历史快照（2026-12-03，仅追溯）
+
+> 本节是当时快照，可能已过时；当前实现以 [UI_TAG_SPEC.md](UI_TAG_SPEC.md) 为准。
 
 - F3-B 最终预览：
   - [option-f3-scrim-only.html](../archive/design-iterations/tag-design-options/option-f3-scrim-only.html)
   - [option-f3-scrim-only.png](../archive/design-iterations/tag-design-options/option-f3-scrim-only.png)
   - [纸底 vs scrim 对比](../archive/design-iterations/tag-design-options/option-f3-scrim-comparison.png)
-- F3-B 展示已接入编辑器和 TM 详情；片段插入仍是旧路径，待做。规范见 [UI_TAG_SPEC.md](UI_TAG_SPEC.md)。
+- F3-B 展示当时已接入编辑器和 TM 详情；历史快照中的“片段插入待做”已过时，现状见 `UI_TAG_SPEC.md`。规范见 [UI_TAG_SPEC.md](UI_TAG_SPEC.md)。
 - UI UX Pro Max skill 已安装到仓库的 `.agents/skills/`，当前会话可加载；是否提交该目录由用户决定。
 - 下一步实现时应先做统一 token renderer，再接 TM 详情和编辑框，不要直接把预览 HTML 塞进应用。
 
@@ -418,7 +420,7 @@ python tests/run_all.py --full
 - [MUST_DO.md](../MUST_DO.md)
 - [P0_GUARD_INDEX.md](../P0_GUARD_INDEX.md)
 - [AGENT_CHECKLIST.md](../AGENT_CHECKLIST.md)
-- [桌面端UI规范.md](../../archive/1.x-pyqt/DESKTOP_UI_SPEC.md)
+- [桌面端UI规范.md](../archive/1.x-pyqt/DESKTOP_UI_SPEC.md)
 - [BUGS.md](../BUGS.md)
 - [FEATURE_GUARD_INDEX.md](../FEATURE_GUARD_INDEX.md)
 - [SMOKE.md](../SMOKE.md)
@@ -426,4 +428,4 @@ python tests/run_all.py --full
 - [LIMITATIONS.md](../LIMITATIONS.md)
 - [UI_TAG_SPEC.md](UI_TAG_SPEC.md)
 - [UPDATE_POLICY.md](../release/UPDATE_POLICY.md)
-- [REQUIREMENTS_AND_PROCESS_COMPARISON.md](REQUIREMENTS_AND_PROCESS_COMPARISON.md)
+- [历史需求对照（归档）](../archive/legacy-entry/REQUIREMENTS_AND_PROCESS_COMPARISON_2026-12-04.md)
