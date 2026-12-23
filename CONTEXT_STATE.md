@@ -11,7 +11,7 @@
 ## 验证状态（2026-12-23，本轮最终 main）
 
 ```text
-python tests/run_all.py --full    172/172 passed
+python tests/run_all.py --full    173/173 passed
 Electron contracts                12/12 passed（electron/package.json 的 npm test）
 python scripts/check_arch.py      PASS（19 ADR；governance/arch limits/workspace graph/bridge/platform/packaging）
 ```

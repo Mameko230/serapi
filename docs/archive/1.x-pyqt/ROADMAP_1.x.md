@@ -1,10 +1,10 @@
 # ROADMAP
 
-> 待做需求池见 [docs/BACKLOG.md](docs/BACKLOG.md)：换行 tag 编号、QA 与 Tag 长短显联动、性能跟手、TB 详情排版、游戏语境栏。
+> 待做需求池见 [docs/BACKLOG.md](../../BACKLOG.md)：换行 tag 编号、QA 与 Tag 长短显联动、性能跟手、TB 详情排版、游戏语境栏。
 
 ## P0：发布前必须
 
-- [ ] 按 [docs/SMOKE.md](docs/SMOKE.md) 完成真机冒烟（用户自己的服务器即可，不共享访问）。
+- [ ] 按 [docs/SMOKE.md](../../SMOKE.md) 完成真机冒烟（用户自己的服务器即可，不共享访问）。
 - [ ] 桥接契约：合成/脱敏 HTML fixture + mock `__md.api` 覆盖新旧编辑器。
 - [ ] 合规：`CONTRIBUTING.md` 红线、memoQ 服务条款确认、客户部署与安全说明。
 - [ ] 跟踪修改：识别 + 禁止整段写回（已实现，保留回归）。

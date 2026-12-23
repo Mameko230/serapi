@@ -72,6 +72,6 @@ docs/
 - 版本：`2.5.0`（latest）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
 - `main`：以 `git log -1` 为准；截至 2026-12-23 已含到 #303（文档清理；近期含 E361–E366）
-- 门禁：`check_arch PASS`、`full 172/172`、Electron contracts `12/12`
+- 门禁：`check_arch PASS`、`full 173/173`、Electron contracts `12/12`
 - ADR：19 份；P0/写回语义未变
 - 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md) E329–E332；当前未发版变更见 [UNRELEASED.md](UNRELEASED.md)
