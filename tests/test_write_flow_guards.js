@@ -236,7 +236,30 @@ async function confirmPendingRetainsDraftUntilTerminal() {
   assert.deepStrictEqual(ok.clearedDrafts, ['6'], 'terminal success clears draft exactly once');
 }
 
+// Real-device race: a failed confirm event can arrive before the deferred
+// auto-advance timer. The stale "waiting for server" toast must not overwrite
+// the failure feedback after the transaction has already settled.
+async function earlyConfirmFailureToastIsNotOverwritten() {
+  const h = makeHarness({
+    freshStatuses: false,
+    nextVisible: { no: 8 },
+    confirmReply: { ok: true, value: { ok: true, pending: true, rowId: '6' } },
+  });
+  await h.api.saveCurrentSegment(true);
+  const requestId = h.confirms[0][2];
+  assert.ok(requestId, 'confirm request has a transaction token');
+  h.api.handleRowActionResult({ action: 'confirm', ok: false, rowId: '6', requestId, err: 'network down' });
+  assert.ok(h.toasts.some((message) => message.includes('第 7 段确认未生效')), h.toasts);
+  // Let the auto-advance timer run after the failure event.
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  assert.strictEqual(h.seg._confirmFailed, true, 'failed transaction stays failed');
+  assert.ok(!h.toasts.some((message) => message.includes('等待服务端结果')),
+    'auto-advance must not overwrite failure feedback with pending text: ' + JSON.stringify(h.toasts));
+  assert.deepStrictEqual(h.selected, [[8, 'auto-advance']], 'failed confirm still advances away without blocking');
+}
+
 (async () => {
+  await earlyConfirmFailureToastIsNotOverwritten();
   await confirmPendingRetainsDraftUntilTerminal();
   await serverWriteFailureKeepsLocalEdit();
   await writePolicyBlockDoesNotCallWrite();

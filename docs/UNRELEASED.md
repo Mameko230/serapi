@@ -331,3 +331,5 @@
 - Workspace UI 密度优化：顶栏去品牌改48px并合并低频入口；移除底部 statusbar（状态反馈迁到编辑区 footer）；右栏改为默认参考 + QA tab（QA 徽标提示）；TM 详情列表/阅读模式 + 双向真实文本差异与只看差异；左中右三栏可拖拽宽度并持久化。设计规范见 docs/design/WORKSPACE_CHROME.md，守卫 test_chrome_layout / test_hits_view / workspace-contract。
 
 - Workspace UI 二次打磨：QA 取消 confidence/待确认分层，统一为按规则分组的全部问题清单（错误/提醒），徽标/顶部/列表同一计数，组级忽略，术语归提醒；TM 差异改为当前原文干净、TM 行统一标新增（轻青绿实心）与缺少（红色虚线），去掉行内文字徽标和顶部图例；只看差异改为差异明细列表。规范见 docs/design/WORKSPACE_CHROME.md。
+
+- E367 确认失败反馈竞态（dev 真机回归发现）：快速失败事件早于 auto-advance 定时器时，待定 toast 会覆盖最终失败提示；仅在事务仍打开且未失败时显示待定 toast，并补 `tests/test_write_flow_guards.js` 回归。UI 后 P0 关键回归（写回/草稿恢复/额外换行/确认失败）记录见 SMOKE_RESULTS。

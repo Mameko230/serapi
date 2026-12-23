@@ -340,7 +340,12 @@ async function saveCurrentSegmentInner(confirm, options) {
         const next = nextVisibleSegmentFrom(start);
         if (next) {
           selectSegment(next.no, "auto-advance");
-          toast(`已提交第 ${confirmedNo} 段确认，等待服务端结果；已前进到第 ${next.no} 段`);
+          // A fast terminal failure/success event can arrive before this
+          // timer runs. Do not overwrite that final feedback with a stale
+          // "waiting for server" toast after the transaction already settled.
+          if (confirmTransactions.has(confirmTx.requestId) && !seg._confirmFailed) {
+            toast(`已提交第 ${confirmedNo} 段确认，等待服务端结果；已前进到第 ${next.no} 段`);
+          }
         } else if (current && String(current.key) === String(seg.key)) {
           renderEditor(seg);
         }
