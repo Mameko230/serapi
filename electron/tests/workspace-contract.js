@@ -1195,3 +1195,5 @@ assert.ok(assetsPanel.includes('导入第一个术语表') && assetsPanel.includ
   && hitsView.includes('记忆与术语读取失败') && hitsView.includes('data-hits-retry')
   && concordanceView.includes('缩短关键词') && concordanceView.includes('切换方向') && concordanceView.includes('清空检索'),
   'empty states expose their requested actions and distinguish empty from failure');
+assert.ok(qaView.includes('qa-group-card') && qaView.includes('qa-summary-chip') && qaView.includes('data-qa-group-ignore') && !qaView.includes('待确认') && !qaView.includes('confidence') && qaIntelligence.includes('severity: ["digits", "tags"]') && qaIntelligence.includes('function qaIssueCount') && !qaIntelligence.includes('qaMainIssueCount'), 'QA unifies severity/count source and renders rule cards');
+assert.ok(hitsView.includes('diffTmHtml') && hitsView.includes('diffListHtml') && hitsView.includes('tm-diff-item miss') && hitsView.includes('tm-inline-del') && !hitsView.includes('tm-inline-badge') && css.includes('border: 1px dashed var(--tm-inline-del-line);') && css.includes('border: 1px solid var(--tm-inline-add-line);'), 'TM unified diff: clean current, TM row markers, diff list, no label badges');
