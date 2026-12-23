@@ -161,3 +161,4 @@
 | E361 复杂行 view lookup bounded budget(>400 nodes)与写回正确对象 | `tests/test_adapter_contract.js`、SMOKE E361 真机 | E361 |
 | E368 连接页返回（按钮/Esc/Ctrl+Shift+W）与 TM 折叠详情默认高度 | `tests/test_home_view.js`；`tests/test_hits_view.js`；workspace-contract | E368 dev 实测（Esc/按钮）；真实 OS 快捷键待复测 |
 | E369 内置 ja-zh-thesaurus、旧个人库路径迁移、Tomoshi 安装器可选页 | `tests/test_assets.py`、`tests/test_userdata_migration.py`、`tests/test_packaging.py`、`tests/test_release_ready.py`、`electron/tests/packaging-contract.js` | E369（dev/构建）；安装器 UI 待真机 |
+| E374 浅色柔和档只加深原文（不动译文/标题/高对比）；Ctrl+K 搜索栏三列等宽严格居中 | `tests/test_ui_contrast_search.py`、`electron/tests/workspace-contract.js`、SMOKE E374 | 浏览器几何/计算色 + 契约；安装版待测 |

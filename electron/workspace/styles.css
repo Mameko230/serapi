@@ -117,7 +117,8 @@ body.platform-win.is-fullscreen .app { padding-top: 12px; }
 
 /* module: shell (owner: shared) — top bar */
 .topbar {
-  position: relative; display: flex; align-items: center; gap: 16px; padding: 0 14px;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px) minmax(0, 1fr);
+  align-items: center; column-gap: 16px; padding: 0 14px;
   border: 1px solid rgba(255,255,255,.74); border-radius: 17px;
   background: var(--chrome); box-shadow: var(--shadow); backdrop-filter: blur(22px);
 }
@@ -128,10 +129,13 @@ body.platform-win.is-fullscreen .app { padding-top: 12px; }
 }
 .brand-mark img { width: 100%; height: 100%; display: block; }
 .brand-name { font-family: var(--font-brand); font-size: 22px; letter-spacing: -.4px; color: var(--ink); }
-.crumb { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; white-space: nowrap; }
-.crumb-project { color: var(--body); font-weight: 600; }
+.crumb { grid-column: 1; min-width: 0; max-width: 100%; display: flex; align-items: center; gap: 7px; overflow: hidden; justify-self: start; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.crumb-project, .crumb-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crumb-project { flex: 0 1 auto; color: var(--body); font-weight: 600; }
+.crumb-file { flex: 0 1 auto; }
+.crumb svg, .crumb .lang { flex: 0 0 auto; }
 .lang { color: var(--jade); background: var(--jade-soft); border-radius: 999px; padding: 2px 7px; font-size: 9px; font-weight: 700; letter-spacing: .04em; }
-.command-wrap { flex: 1; display: flex; justify-content: center; }
+.command-wrap { grid-column: 2; min-width: 0; display: flex; justify-content: center; }
 .command {
   width: min(420px, 100%); height: 33px; display: flex; align-items: center; gap: 8px;
   padding: 0 10px; border: 1px solid var(--line-soft); border-radius: 9px;
@@ -140,7 +144,7 @@ body.platform-win.is-fullscreen .app { padding-top: 12px; }
 }
 .command:hover { border-color: var(--line); background: var(--row-hover); }
 .command span { flex: 1; text-align: left; font-size: 12px; }
-.actions { display: flex; align-items: center; gap: 2px; }
+.actions { grid-column: 3; min-width: 0; display: flex; align-items: center; justify-self: end; gap: 2px; }
 .action-sep { width: 1px; height: 20px; background: var(--line-soft); margin: 0 5px; }
 .icon-btn {
   width: 31px; height: 31px; border: 0; border-radius: 8px; background: transparent;
@@ -546,7 +550,7 @@ body.dark .line-limit.row-over { background: rgba(74, 48, 32, .72); color: #f0b2
 .line-text:focus { outline: none; background: rgba(255,255,255,.38); box-shadow: 0 0 0 2px rgba(31,111,92,.22); }
 .source-text { font-family: var(--font-src, var(--font-ui)); }
 .source-text .font-latin { font-family: var(--font-latin, var(--font-src)); }
-.line-text.source-text { color: var(--body); }
+.line-text.source-text { color: var(--source-ink, var(--body)); }
 .line-text.target-text { color: var(--ink); font-size: var(--editor-fs, 16px); font-family: var(--font-tgt, var(--font-ui)); }
 .b-source-stack { min-width: 0; }
 .b-target-editor {
@@ -2653,11 +2657,13 @@ body.ui-font-comfortable .badge { font-size: 10px; }
 body.ui-font-comfortable .seg-foot,
 body.ui-font-comfortable .seg-rate { font-size: 10px; }
 
-/* Text contrast presets: keep the warm palette but darken secondary text. */
-body.text-tone-strong {
-  --body: #332e28;
-  --muted: #5c5245;
-  --faint: #6b6255;
+/* Text contrast presets.
+   "柔和" keeps the stored value strong for compatibility. In light themes it
+   only lifts source text to the standard target ink: source no longer looks
+   washed out over glass, while target/title/icon ink stays where it was.
+   High contrast remains the accessibility ceiling and still darkens ink. */
+body.text-tone-strong:not(.dark) {
+  --source-ink: var(--ink);
 }
 body.text-tone-high {
   --ink: #141210;

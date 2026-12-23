@@ -37,6 +37,7 @@
 | 待发版 | 架构改造（C 类，ADR-0022，阶段1） | E350 rows_store 引入 opaque string rowId normalize/denseRowNo，entry 不再 Number(id) 丢 opaque，保留前导零与 adapter rowNo | 本分支 | agent | 离线通过，后续阶段待做 |
 | 待发版 | 架构改造（C 类，ADR-0023，初版） | E351 Bridge 注入 injectId/buildId handshake、registry 失败追踪、main 有界重试+脱敏 bridge-status；ready 去 URL | 本分支 | agent | 真机正常握手通过；负向/风控待补 |
 | 待发版 | Bug 修复（B 类） | E346 大文档虚拟占位行缺 rowId 导致批量状态只刷新100行；按 rowNo-1 补 dense id 后全量收敛 | 本分支 | agent | 真机验证 |
+| 待发版 | UI 功能（B 类） | E374：浅色文字对比度新增柔和档（原“加深”重调为柔和，只让原文追上标准译文，不动译文/标题/高对比）；Ctrl+K 搜索栏改为三列等宽网格，相对窗口严格居中 | 本分支 | agent | 浏览器几何/计算色实测 + 契约；安装版待测 |
 
 ## 详细记录
 
@@ -337,3 +338,5 @@
 - UI：TM 详情折叠态高度由 `clamp(130px, 30vh, 230px)` 放宽到 `clamp(260px, 38vh, 420px)`，常见条目无需为底部摘要滚动；E368 修复账户/服务器连接页返回：welcomeBack 不再因未定义 helper 隐藏，Esc 返回工作区并收起引擎页，Ctrl+Shift+W 在连接页也返回，帮助/连接页/README 文案与行为一致，回归见 `tests/test_home_view.js`、`tests/test_hits_view.js`。
 
 - 词典：内置 Japanese-Chinese-thesaurus 简体中文常用词库（Unlicense，来源/许可随包）；修复旧 `.memodesk` 个人库路径显示与配置迁移；全新安装可勾选 Tomoshi 全量日中词典（CC BY-SA 4.0，217,538 词条 StarDict），已有安装或本地词典时不显示该页；保留用户 StarDict 入口。详见 `docs/release/THIRD_PARTY_DICTIONARIES.md` 与 `docs/SMOKE.md` E369。
+
+- E374 浅色柔和文字与搜索栏严格居中：文字对比度三档改为 **标准 / 柔和 / 高对比**（配置值仍为 `standard / strong / high`，旧 `strong` 直接兼容）。浅色主题下柔和档只设 `--source-ink: var(--ink)`，让原文追上标准译文的暖黑；`--ink` 不改，所以译文/标题/图标不变成近黑；深色模式保持原逻辑，高对比档保持 `#141210/#24201c` 作为无障碍上限。移除旧的浅色 `text-tone-strong` 全局 body/muted/faint 加深。顶栏 `.topbar` 从 `flex + command-wrap flex:1` 改为 `grid-template-columns: minmax(0,1fr) minmax(0,420px) minmax(0,1fr)`，crumb/command/actions 各占一列；搜索宽度仍 420px，三列等宽使搜索中心等于窗口中心（1602/1440/1361/1360/1147/1100 实测 delta 0）。守卫：`tests/test_ui_contrast_search.py`、`electron/tests/workspace-contract.js`、SMOKE E374；详见 SMOKE_RESULTS。

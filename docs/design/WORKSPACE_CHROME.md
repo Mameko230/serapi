@@ -9,6 +9,7 @@
 
 - 不显示品牌字标或品牌图标；完整品牌只出现在启动/主页/About。
 - 从左到右：当前任务上下文（项目、文档、语言）→ 搜索/命令 → 高频动作。
+- Ctrl+K 搜索栏以**窗口中心**为准严格居中：三列网格 `minmax(0,1fr) / minmax(0,420px) / minmax(0,1fr)`，项目上下文与动作区各占等宽侧列，搜索宽度 420px 不随左右内容变化；≤1360 隐藏项目上下文时仍保持居中。
 - 常驻动作只保留：切换文档、memoQ 引擎页、更多、memoQ 连接状态。
 - 低频入口收进“更多”：个人资产/词典、账户/服务器、主题与背景、Tag 规则、设置、快捷键、查找替换、检查更新。
 - 窄窗口上下文文字可截断，搜索框弹性收缩，但主要动作不换行、不隐藏。
@@ -69,3 +70,9 @@
 - `electron/workspace/hits-view.js`：diff 计算与 HTML；`hits-detail.js`：阅读模式与差异切换。
 - `electron/workspace/qa-view.js`、`qa-intelligence.js`：统一 QA 分组/计数/忽略与 severity。
 - `electron/workspace/index.html`：顶栏/三栏/右栏/底部布局结构。
+
+## 9. 文字对比度
+
+- 三档：标准 / 柔和 / 高对比（配置值 `standard / strong / high`；旧 `strong` 兼容为柔和）。
+- 浅色“柔和”只把原文专用 `--source-ink` 提到标准译文的 `--ink`；译文、标题、图标、右栏不变；不把 `--ink` 推到近黑。高对比档保持原强度作为无障碍上限；深色模式保持原逻辑。
+- 守卫：`tests/test_ui_contrast_search.py`、`electron/tests/workspace-contract.js`。

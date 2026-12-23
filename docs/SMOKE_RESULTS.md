@@ -46,6 +46,17 @@
 | 安装器构建 | 通过：`npm run dist` 编译 NSIS 成功；安装包含 `resources/dictionaries/ja-zh-thesaurus`；Setup 约 142.7 MB，含可选 Tomoshi 载荷；自定义页默认不勾选，检测已有安装/已有 tomoshi 时跳过（静态编译与代码守卫）。 |
 | 待真机 | 尚未实际跑 GUI 全新安装三种选择（不勾/勾选/更新），待安装版验证；不把本轮“构建通过”当成安装 UI 通过。 |
 
+## 2026-12-23 E374 浅色柔和对比度与 Ctrl+K 搜索栏严格居中（浏览器 harness + 契约）
+
+| 项 | 结果与证据 |
+|---|---|
+| 搜索栏居中 | 通过：用真实 workspace `index.html` 顶栏 markup + 完整 `styles.css` 在无头 Chrome 测量 1602 / 1440 / 1361 / 1360 / 1147 / 1100 六档：`.command` 宽均 420px，`cmdCenter` 与 `innerWidth/2` 差值全部为 `0`（此前 1602 宽约右偏 90px）；≤1360 crumb 隐藏，actions 仍在右列，不推动搜索中心。 |
+| 柔和档计算色 | 通过：paper 标准 source `rgb(62,57,49)` / target `rgb(40,36,30)`；柔和 source/target 均为 `rgb(40,36,30)`（译文/标题不变）；高对比 source `rgb(36,32,28)` / target `rgb(20,18,16)`（保持原强度）；mist 同样 source 由 `rgb(52,65,63)` 提到 `rgb(29,41,40)`，target 不变。 |
+| 配置/标签 | 通过：HTML 三档按钮为 标准 / 柔和 / 高对比；`data-texttone="strong"` 与 ui-config class 不变，旧 `strong` 配置兼容；`tests/test_ui_config.js` PASS。 |
+| 深色/高对比不变 | 通过：`body.text-tone-strong:not(.dark)` 仅浅色生效；`body.dark.text-tone-strong` / `body.text-tone-high` 保留；高对比 source/target 计算色与改前一致。 |
+| 守卫 | `tests/test_ui_contrast_search.py`（新增）、`electron/tests/workspace-contract.js`、`tests/test_ui_config.js`；全量门禁见最终交付。 |
+| 安装版 | 待重打并复测（本轮基于 main，独立于 #314 的词典/安装器改动）。 |
+
 ## 当前按 v2.5.0（latest）发布证据的状态
 
 - v2.5.0 提升 latest：`release-evidence.json` 为 `channel=latest`、`p0_latest_ready=true`，P0-01–P0-09 均为 `pass`；用户确认 inline assist 新功能在安装版 v2.5.0 复测通过，其他写回/确认等功能沿用之前版本的真机测试证据。
