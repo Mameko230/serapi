@@ -58,7 +58,7 @@ macOS 验证回执
 - 备注（未签名/Gatekeeper/其他）:
 ```
 
-不得附带真实项目 URL/GUID/正文/截图。只要一项 FAIL，不要 promote 为 latest，先修再重跑。
+不得附带真实项目 URL/GUID/正文/截图。恢复 macOS 发布后，只要一项 FAIL 就不要 promote 为 latest，先修再重跑；当前暂停期间不执行 release 操作。
 
 ## 4. 维护者 promote（仅恢复 macOS 发布后适用）
 
@@ -82,4 +82,4 @@ macOS 产物按贡献者实际架构命名；没有 Mac 构建时保持 Windows-
 - 本仓库 `ci.yml` 只要求 `offline / Windows`；
 - 不在本仓库添加 `offline / macOS` 或 `build-mac` job；
 - 未来有稳定的 self-hosted macOS runner，再另开 `workflow_dispatch` 工作流，不要直接塞回 PR CI；
-- 稳定版判定 = Windows CI 通过 + 本轮改动面 Windows 真机验证 + 贡献者 macOS 回执（涉及 macOS 时）。
+- 恢复 macOS 发布后，稳定版判定 = Windows CI 通过 + 本轮改动面 Windows 真机验证 + 贡献者 macOS 回执（涉及 macOS 时）。当前暂停期间不要求 macOS 回执。
