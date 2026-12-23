@@ -5,7 +5,7 @@
 
 - 更新时间：2026-12-23
 - 分支：`main`（以 `git log -1` 为准）
-- 发布：`v2.5.0`（latest）。既有 P0 写回/确认真机证据沿用安装版记录；本轮 #295–#307 未改 P0 语义（修复 E361–E366），安装版复测见 `docs/SMOKE.md` E329–E332。
+- 发布：`v2.5.0`（latest）。既有 P0 写回/确认真机证据沿用安装版记录；本轮 #295–#310 未改 P0 语义（修复 E361–E368），安装版复测见 `docs/SMOKE.md` E329–E332。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`。
 
 ## 验证状态（2026-12-23，本轮最终 main）
@@ -13,12 +13,13 @@
 ```text
 python tests/run_all.py --full    174/174 passed
 Electron contracts                12/12 passed（electron/package.json 的 npm test）
-python scripts/check_arch.py      PASS（19 ADR；governance/arch limits/workspace graph/bridge/platform/packaging）
+python scripts/check_arch.py      PASS（25 ADR；governance/arch limits/workspace graph/bridge/platform/packaging）
 ```
 
 ## 当前架构事实
 
 - workspace：`electron/workspace/module-graph.json` 登记 91 scripts；`app.js` 4,313 行组合根（预算 4,318）；bridge 38/38 ESM 源 + 预构建 bundle。模块职责与依赖顺序以 module graph 与 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md` 为准。
+- Workspace chrome：右栏参考/QA tabs、三栏拖拽、无底栏；QA 统一问题清单并按规则卡片；TM 当前原文干净、TM 行统一差异、只看差异为明细列表；折叠详情默认最大高度 `clamp(260px, 38vh, 420px)`；账户/服务器连接页保留返回工作区，Esc 返回并收起引擎页，Ctrl+Shift+W 在连接页同样返回（E368）。
 - 模块治理：`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记高风险 owner；`tests/test_module_contract.py`、`tests/test_architecture_limits.py` 共用 `tests/architecture_budget.py` 预算源；新业务逻辑必须落 owner module，`app.js` 只做组合根/wiring。
 - ADR：25 份（`docs/adr/0001`–`0025`）。V3-lite 当前决策是 ADR-0018；E332 性能实现登记在 `docs/UNRELEASED.md`、`docs/BUGS.md`、`docs/SMOKE.md` 与 `docs/design/PERFORMANCE.md`。
 - 文档切换与状态：`documentGeneration`、切换锁和 `engine-sync` 负责快照/切换事务；`local-edit-state` 捕获/恢复本地编辑；`segment-select` 只读消费门闩。虚拟块/详情/hits 请求按代次或 rowId 请求 token 丢弃迟到响应。
