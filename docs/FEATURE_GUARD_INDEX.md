@@ -166,3 +166,4 @@
 | E370 静默更新可选 Tomoshi、可选页页头独立、安装器 per-user 误报边界 | `tests/test_update_overlay.js`、`electron/tests/packaging-contract.js`、`electron/tests/workspace-contract.js`、`docs/SMOKE.md` E370 | 更新链路/静默安装通过；完整 GUI 三路径待复测 |
 | E371 安装版 sidecar 随包更新与词典查询恢复（旧版自动补装已由 E373 撤销） | `electron/tests/packaging-contract.js`、`tests/test_update_overlay.js`、`docs/SMOKE.md` E371 | 安装版 sidecar RPC 通过；强制补装已移除 |
 | E374 浅色柔和档只加深原文（不动译文/标题/高对比）；Ctrl+K 搜索栏三列等宽严格居中 | `tests/test_ui_contrast_search.py`、`electron/tests/workspace-contract.js`、SMOKE E374 | 浏览器几何/计算色 + 契约；18:11 安装版 + 用户确认真机冒烟证据齐全 |
+| E375 release workflow 发布说明路径修正（`docs/release/RELEASE_$ver.md`） | `tests/test_release_workflow.py`、release workflow run | 重打 tag 后 workflow 通过；v2.5.1 Release 已发布 |

@@ -129,8 +129,8 @@ jobs:
         run: |
           $ver = $env:APP_VERSION
           $setup = Get-Item "dist\Serapi-Setup-$ver.exe"
-          $notes = "..\docs\RELEASE_$ver.md"
-          if (-not (Test-Path $notes)) { throw "missing release notes: docs/RELEASE_$ver.md" }
+          $notes = "..\docs\release\RELEASE_$ver.md"
+          if (-not (Test-Path $notes)) { throw "missing release notes: docs/release/RELEASE_$ver.md" }
           $setupHash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash
           $body = Get-Content $notes -Raw
           $body += "`n`nrelease-channel: $env:RELEASE_CHANNEL`n`n## CI artifact checksums`n`n"
@@ -156,4 +156,3 @@ jobs:
           name: Serapi-win64
           path: |
             electron/dist/Serapi-Setup-${{ env.APP_VERSION }}.exe
-
