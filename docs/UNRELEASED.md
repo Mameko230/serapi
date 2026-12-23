@@ -323,3 +323,5 @@
 - 根文档清理：删除纯入口 ROADMAP.md；TESTING.md 合并入 docs/PR_COLLABORATION.md §10 后删除；桌面端UI规范归档 docs/archive/1.x-pyqt/DESKTOP_UI_SPEC.md；README/CONTRIBUTING/引用同步；taxonomy守卫扩展防回根；当前测试/ADR计数刷新。
 
 - docs 内部去重与归档：UPDATES 摘要归档（UPDATE_POLICY 唯一源）；完成的历史需求审计归档 legacy-entry；MACOS 发布步骤标注暂停；AGENT_CHECKLIST 冲突优先级/主版本修正，DEV_PITFALLS 历史快照标识；SMOKE_RESULTS 旧窗口归档 archive/smoke；README 导航收拢。
+
+- 文档收尾：SMOKE_RESULTS 顶部归档指针更新；RELEASE_MACOS 底部判定明确仅在恢复 macOS 发布后适用，当前暂停不要求 macOS 回执。
