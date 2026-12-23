@@ -1388,3 +1388,12 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 5. 已验证：更新浮层单测 + 契约；最终 Setup 从正常文件夹 `%TEMP%` 执行 per-user 静默安装（不勾选）成功且 Tomoshi 不存在；随后同一安装目录静默更新并带 `/tomoshi`，安装仍成功且六个文件到位；
 6. 已知边界：直接在源码仓库 `electron/dist` 运行 Setup 时，electron-builder 26.18 per-user 运行检测会误报“Serapi 无法关闭”（无自定义页/新 appId 对照也复现）；把同一 exe 复制到下载或临时目录后安装成功。正式用户从 Release 下载后正常安装；源码目录内运行待上游修复/后续处理；
 7. 守卫：`tests/test_update_overlay.js`、`electron/tests/packaging-contract.js`、`electron/tests/workspace-contract.js`；完整 GUI 全新安装三路径（不勾/勾选/本地已有词典跳过）仍未作为真机通过结论。
+
+## E371 安装版词典 sidecar 与旧版静默更新补装（2026-12-23）
+
+1. Windows `dist` / `dist:dir` / `dist:installer` / `dist:zip` 先执行 `npm run build:sidecar`；打包内 `resources/sidecar/serapi-sidecar.exe` 时间与当前源码一致，不能是 2026-12-16 旧构建；
+2. 安装版（per-user 隔离安装）的 sidecar 通过 stdio JSON-RPC：`dictionary.info` 中 `ja-zh-thesaurus` 为 `exists=true, ready=true`；`dictionary.query 食べる/確認/珍しい` 命中“日中常用词库 · Unlicense”；
+3. 勾选/安装 Tomoshi 后 `dictionary.info` 中 `tomoshi` 为 `exists=true, ready=true`，同一查询同时返回 Tomoshi 义项；
+4. 旧版应用静默更新/手动 GUI 更新（参数只有 `/S` 或 `/currentuser`，无 `/update-choice`）且已有 `Serapi.exe`、本地无 Tomoshi：自动补装 Tomoshi；
+5. E370+ 更新 UI 未勾选：参数含 `/S /update-choice`，不装 Tomoshi；勾选：`/S /tomoshi /update-choice`，安装 Tomoshi；
+6. 守卫：`electron/tests/packaging-contract.js`（Windows dist 必须 build:sidecar、`/update-choice` 参数）、`tests/test_update_overlay.js`、SMOKE_RESULTS E371。

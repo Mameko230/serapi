@@ -38,6 +38,7 @@
 | 待发版 | 架构改造（C 类，ADR-0023，初版） | E351 Bridge 注入 injectId/buildId handshake、registry 失败追踪、main 有界重试+脱敏 bridge-status；ready 去 URL | 本分支 | agent | 真机正常握手通过；负向/风控待补 |
 | 待发版 | Bug 修复（B 类） | E346 大文档虚拟占位行缺 rowId 导致批量状态只刷新100行；按 rowNo-1 补 dense id 后全量收敛 | 本分支 | agent | 真机验证 |
 | 待发版 | 功能/修复（B 类） | E370：静默更新可选装 Tomoshi（更新浮层/原生对话框），全新安装可选页页头独立；源码目录直接运行 Setup 的 per-user 误报边界已登记 | 本分支 | agent | 更新浮层/契约/最终 Setup 静默安装通过；完整 GUI 三路径待复测 |
+| 待发版 | Bug 修复（B 类） | E371：Windows dist 重建 sidecar，修复安装版仍查不到内置常用词库；旧版应用静默更新/手动更新默认补装 Tomoshi，E370+ 更新 UI 通过 `/update-choice` 保留取消权 | 本分支 | agent | 安装版 sidecar RPC 查询通过；三种 `/S` 更新参数路径通过 |
 
 ## 详细记录
 
@@ -340,3 +341,5 @@
 - 词典：内置 Japanese-Chinese-thesaurus 简体中文常用词库（Unlicense，来源/许可随包）；修复旧 `.memodesk` 个人库路径显示与配置迁移；全新安装可勾选 Tomoshi 全量日中词典（CC BY-SA 4.0，217,538 词条 StarDict），已有安装或本地词典时不显示该页；保留用户 StarDict 入口。详见 `docs/release/THIRD_PARTY_DICTIONARIES.md` 与 `docs/SMOKE.md` E369。
 
 - E370 静默更新入口：老用户自动更新仍走 `/S` 静默安装、不弹安装器页面；在应用内更新浮层和原生“检查更新”对话框新增“同时安装 Tomoshi 完整日中词典（约 19 MB，可选）”复选框（默认不勾；已装 Tomoshi 或无静默安装包时隐藏）。勾选后主进程给安装器追加 `/tomoshi`，NSIS `customInit` 解析并在 `customInstall` 复制到用户词典目录。全新安装可选页页头改为“可选词典 / Tomoshi 完整日中词典”。已知边界：从源码仓库 `electron/dist` 直接运行 Setup 时，electron-builder 26.18 的 per-user 运行检测会误报“Serapi 无法关闭”；同一 exe 复制到下载/临时目录后安装成功，正式用户从 Release 下载路径运行不受源码目录影响。守卫：`tests/test_update_overlay.js`、`electron/tests/packaging-contract.js`、`electron/tests/workspace-contract.js`；详见 `docs/SMOKE.md` E370。
+
+- E371 安装版词典查不到词与旧版静默更新：根因是 Windows `dist`/`dist:installer` 未重建 sidecar，安装包带的是 2026-12-16 的旧 `serapi-sidecar.exe`（不认识 `ja-zh-thesaurus` JSON 与 Tomoshi）；Windows dist 脚本现统一先执行 `npm run build:sidecar`（CI 原有 release workflow 也已单独重建），并在 packaging-contract 守卫。旧版应用静默更新或手动 GUI 更新不带 `/update-choice`，安装器在已有 `$INSTDIR\Serapi.exe` 且本地无 Tomoshi 时默认补装 Tomoshi；E370+ 更新 UI 始终带 `/update-choice`，此时未勾选就保持不装。安装版新 sidecar 实测 `ja-zh-thesaurus` / `tomoshi` ready，`食べる`、`確認`、`珍しい` 均返回词条；`/S`、`/S /update-choice`、`/S /tomoshi /update-choice` 三种路径通过。守卫：`electron/tests/packaging-contract.js`、`tests/test_update_overlay.js`、SMOKE E371。

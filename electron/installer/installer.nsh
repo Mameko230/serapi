@@ -46,13 +46,23 @@ Function SerapiTomoshiPageLeave
 FunctionEnd
 
 !macro customInit
-  ; Silent updates launched from the in-app update overlay can request Tomoshi.
+  StrCpy $TomoshiChoice "0"
   ${GetParameters} $R0
+  ; The E370+ in-app updater always sends /update-choice; only then does an
+  ; unchecked box mean "skip Tomoshi". Older apps/manual GUI updates send no
+  ; such flag, so an update keeps existing users' dictionary working by
+  ; installing Tomoshi when it is not already present.
   ${GetOptions} $R0 "/tomoshi" $R1
   ${IfNot} ${Errors}
     StrCpy $TomoshiChoice "1"
-  ${Else}
-    StrCpy $TomoshiChoice "0"
+  ${EndIf}
+  ${GetOptions} $R0 "/update-choice" $R1
+  ${If} ${Errors}
+    ${If} ${FileExists} "$INSTDIR\Serapi.exe"
+    ${AndIfNot} ${FileExists} "$PROFILE\.serapi\dictionaries\tomoshi\tomoshi.ifo"
+    ${AndIfNot} ${FileExists} "$PROFILE\.serapi\dictionaries\tomoshi\tomoshi.dict.dz"
+      StrCpy $TomoshiChoice "1"
+    ${EndIf}
   ${EndIf}
   ClearErrors
 !macroend

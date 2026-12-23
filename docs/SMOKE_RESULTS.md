@@ -57,6 +57,17 @@
 | 源码目录误报边界 | 待处理：从 `electron/dist` 直接运行 Setup 时 per-user 检查误报“Serapi 无法关闭”；无自定义页/新 appId 对照也复现；同一 exe 复制到 `%TEMP%`/Documents 后安装成功。正式用户从下载目录运行；已在 SMOKE E370 与 BUGS 记录，不声称源码目录路径已修复。 |
 | 结论 | 静默更新可选 Tomoshi 链路（UI 参数 → 主进程 → NSIS `/tomoshi` → 用户词典目录）已跑通；完整 GUI 三路径仍未全部真机复测。 |
 
+## 2026-12-23 E371 用户反馈“安装后词典查不到词”复测
+
+| 项 | 结果与证据 |
+|---|---|
+| 根因 | 已确认：`electron/vendor/serapi-sidecar/serapi-sidecar.exe` 仍为 2026-12-16 旧构建（`npm run dist` 未重建 sidecar；release workflow 会重建）；安装版 `resources/sidecar/serapi-sidecar.exe` 同旧，且用户配置缺少新词典项时旧 sidecar 不会补 `ja-zh-thesaurus`/`tomoshi`，因此查不到词。 |
+| 修复 | Windows dist 脚本先 `npm run build:sidecar`；本地用 `SERAPI_PYTHON=<带 PyInstaller 的 Python>` 重建 sidecar（2,245,904 bytes）后重打 Setup；`packaging-contract` 增加守卫。 |
+| 安装版 sidecar 实测（隔离 per-user 安装） | 通过：`dictionary.info` 的 `ja-zh-thesaurus` `exists/ready=true`；`食べる`、`確認`、`珍しい` 均由“日中常用词库 · Unlicense”命中；安装 Tomoshi 后 `tomoshi` `ready=true`，同一查询追加 Tomoshi 义项。 |
+| 旧版静默更新/手动更新 | 通过：在已有 per-user 安装、本地无 Tomoshi 上执行 `/currentuser /S`（无 `/update-choice`），更新后 Tomoshi 六文件到位。 |
+| E370+ UI 未勾选/勾选 | 通过：`/currentuser /S /update-choice` 不装 Tomoshi；`/currentuser /S /tomoshi /update-choice` 装 Tomoshi。 |
+| 用户当前 D:\ 安装 | 该安装仍是 15:34 构建（旧 sidecar，无 Tomoshi）；需重跑本轮新 Setup（更新路径仍跳过选择页，但会自动补 Tomoshi 并换新 sidecar）。 |
+
 ## 当前按 v2.5.0（latest）发布证据的状态
 
 - v2.5.0 提升 latest：`release-evidence.json` 为 `channel=latest`、`p0_latest_ready=true`，P0-01–P0-09 均为 `pass`；用户确认 inline assist 新功能在安装版 v2.5.0 复测通过，其他写回/确认等功能沿用之前版本的真机测试证据。

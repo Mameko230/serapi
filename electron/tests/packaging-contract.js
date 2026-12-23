@@ -14,6 +14,9 @@ assert.equal(pkg.main, 'main.js');
 assert.equal(build.appId, 'com.serapi.app');
 assert.equal(build.asar, true, 'asar must stay enabled');
 assert.ok(pkg.scripts['build:sidecar'], 'sidecar build script is wired');
+for (const name of ['dist', 'dist:dir', 'dist:installer', 'dist:zip']) {
+  assert.match(pkg.scripts[name] || '', /build:sidecar/, `${name} rebuilds the sidecar so packaged dictionary logic is current`);
+}
 for (const name of ['dist', 'dist:dir', 'dist:installer']) {
   assert.match(pkg.scripts[name] || '', /prepare-app-build\.cjs/, `${name} cleans local Chromium profiles first`);
   assert.match(pkg.scripts[name] || '', /verify-clean-package\.cjs/, `${name} verifies no user data leaked`);
@@ -99,7 +102,8 @@ assert.match(build.mac.artifactName, /\$\{arch\}/, 'macOS artifact names disting
 assert.match(main, /app\.isPackaged/, 'main switches to packaged resources');
 assert.match(main, /function tomoshiInstalled\s*\(/, 'main can tell whether Tomoshi is already installed');
 assert.match(main, /payload\.tomoshi/, 'main accepts the optional Tomoshi flag from the update UI');
-assert.match(main, /'\/S', '\/tomoshi'/, 'main passes the optional Tomoshi flag only to the silent installer');
+assert.match(main, /'\/S', '\/tomoshi', '\/update-choice'/, 'main passes the optional Tomoshi flag and update-choice to the silent installer');
+assert.match(main, /'\/S', '\/update-choice'/, 'main tells the installer when its update UI already offered Tomoshi');
 assert.match(main, /checkboxLabel[^\n]*Tomoshi/, 'the native update dialog offers the optional Tomoshi dictionary');
 assert.match(main, /process\.resourcesPath/, 'main resolves packaged resources');
 assert.match(main, /getPackagedSidecarPath/, 'main resolves the sidecar for the current platform');
