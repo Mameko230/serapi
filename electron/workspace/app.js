@@ -34,11 +34,6 @@ let previewRows = {};
 let previewContextDoc = "";
 let quoteQaIssues = [];
 let tmReturnState = null;
-const HIT_DETAIL_EXPANDED_KEY = "serapi:hitDetailExpanded";
-let hitDetailSignature = "";
-let hitDetailExpanded = (() => {
-  try { return localStorage.getItem(HIT_DETAIL_EXPANDED_KEY) !== "0"; } catch (_) { return true; }
-})();
 const hitsManager = window.SerapiHitsManager.create();
 const hitsCache = new Map();
 const hitsRefreshTimers = new Map();

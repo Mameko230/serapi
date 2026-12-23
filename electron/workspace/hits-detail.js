@@ -29,11 +29,13 @@
     const sourceTokensFromRuns = deps.sourceTokensFromRuns;
     const isProjectNewlineToken = deps.isProjectNewlineToken;
 
-    const HIT_DETAIL_EXPANDED_KEY = "serapi:hitDetailExpanded";
     let hitDetailSignature = "";
-    let hitDetailExpanded = (() => {
-      try { return localStorage.getItem(HIT_DETAIL_EXPANDED_KEY) !== "0"; } catch (_) { return true; }
-    })();
+    // Q10: the detail starts in compact list mode. Reading mode is entered only
+    // through the explicit toggle and is intentionally not persisted.
+    let hitDetailExpanded = false;
+    let lastDetailCurrent = null;
+    let lastDetailSelected = null;
+    let lastDetailFilter = null;
 
 function requestTbDetail(h) {
   if (!h || h.type !== "TB" || !h.tbGuid || !h.entryId) return;
@@ -286,18 +288,44 @@ function hitTargetPreview(hit) {
 function renderHitDetail() {
   const h = selectHits()[getState().selectedHit];
   const hostEl = $("#hitDetail");
-  if (!h) { hitDetailSignature = ""; hostEl.innerHTML = ""; hostEl.classList.remove("expanded"); return; }
+  const sectionEl = hostEl && typeof hostEl.closest === "function" ? hostEl.closest(".hits-section") : null;
+  const current = getState().current;
+  if (!h) {
+    hitDetailSignature = "";
+    hostEl.innerHTML = "";
+    hostEl.classList.remove("expanded", "reading");
+    if (sectionEl && sectionEl.classList) sectionEl.classList.remove("detail-reading");
+    lastDetailCurrent = null;
+    lastDetailSelected = null;
+    lastDetailFilter = null;
+    if (hitsView && typeof hitsView.setDiffOnly === "function") hitsView.setDiffOnly(false);
+    return;
+  }
+  // Re-entering a segment, selecting another hit, or changing the hit filter
+  // returns to list mode so an old reading-mode class never leaks onto a
+  // different hit (the filter chips stay available in the section head).
+  const selected = getState().selectedHit;
+  const filter = getState().hitFilter;
+  if (lastDetailCurrent !== current || lastDetailSelected !== selected || lastDetailFilter !== filter) {
+    hitDetailExpanded = false;
+  }
+  lastDetailCurrent = current;
+  lastDetailSelected = selected;
+  lastDetailFilter = filter;
+  const diffOnly = hitsView && typeof hitsView.getDiffOnly === "function" ? (hitsView.getDiffOnly(h) ? 1 : 0) : 0;
   const signature = [
     getState().current, hitIdentity(h), h.type, h.rate, h.src, h.tgt, h.meta, h.res,
     h.created, h.modifiedTime, h._tbDetailLoading ? 1 : 0, h._tbDetailError || "",
-    h._tbDetail ? 1 : 0, hitDetailExpanded ? 1 : 0, termBaseDisplayName(h),
+    h._tbDetail ? 1 : 0, hitDetailExpanded ? 1 : 0, diffOnly, termBaseDisplayName(h),
   ].join("");
   if (signature === hitDetailSignature && hostEl.firstChild) return;
   hitDetailSignature = signature;
   hostEl.classList.toggle("expanded", hitDetailExpanded);
+  hostEl.classList.toggle("reading", hitDetailExpanded);
+  if (sectionEl && sectionEl.classList) sectionEl.classList.toggle("detail-reading", hitDetailExpanded);
   const typeLabel = h.type === "TB" ? "术语" : (h.type === "AR" ? "AR 增强替换" : "TM 记忆");
   const detail = h.type === "TB" ? tbDetailHtml(h) : "";
-  hostEl.innerHTML = `<div class="detail-head"><div class="detail-title"><span class="detail-rate">${h.type === "TB" ? "TB" : (h.type === "AR" ? "AR" : h.rate)}</span><span>${typeLabel}</span>${hitTagBadge(h)}</div><button class="detail-toggle" id="hitDetailToggle" type="button">${hitDetailExpanded ? "收起" : "展开"}</button></div>
+  hostEl.innerHTML = `<div class="detail-head"><div class="detail-title"><span class="detail-rate">${h.type === "TB" ? "TB" : (h.type === "AR" ? "AR" : h.rate)}</span><span>${typeLabel}</span>${hitTagBadge(h)}</div><button class="detail-toggle" id="hitDetailToggle" type="button" aria-expanded="${hitDetailExpanded ? "true" : "false"}" aria-controls="hitDetail" title="${hitDetailExpanded ? "收起详情，返回命中列表" : "展开详情，进入阅读模式"}">${hitDetailExpanded ? "收起详情" : "展开详情"}</button></div>
     ${h.type === "TB" && termBaseDisplayName(h) ? `<div class="detail-tb"><span>术语库</span><b>${esc(termBaseDisplayName(h))}</b></div>` : ""}
     ${(() => {
       const info = detailMetaParts(h);
@@ -312,9 +340,17 @@ function renderHitDetail() {
   if (toggle) toggle.addEventListener("click", (event) => {
     event.stopPropagation();
     hitDetailExpanded = !hitDetailExpanded;
-    try { localStorage.setItem(HIT_DETAIL_EXPANDED_KEY, hitDetailExpanded ? "1" : "0"); } catch (_) {}
     renderHitDetail();
   });
+  const diffToggle = document.querySelector("#tmDiffOnly");
+  if (diffToggle && hitsView && typeof hitsView.setDiffOnly === "function") {
+    diffToggle.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const active = typeof hitsView.getDiffOnly === "function" ? hitsView.getDiffOnly(h) : false;
+      hitsView.setDiffOnly(!active);
+      renderHitDetail();
+    });
+  }
   if (h.type === "TB" && h.tbGuid && h.entryId) requestTbDetail(h);
 }
 

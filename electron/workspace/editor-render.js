@@ -308,7 +308,8 @@ function renderVirtualEditor(seg) {
   $("#editorRow").textContent = "第 " + seg.no + " 段";
   $("#editorKey").textContent = "加载中";
   $("#codePane").innerHTML = '<div class="editor-loading">第 ' + esc(String(seg.no)) + ' 段加载中…</div>';
-  $("#statusCurrent").textContent = `${seg.no} / ${Number(getDocumentRowTotal()) || virtualTotal || seg.no}`;
+  const statusCurrent = document.querySelector("#statusCurrent");
+  if (statusCurrent) statusCurrent.textContent = `${seg.no} / ${Number(getDocumentRowTotal()) || virtualTotal || seg.no}`;
   $("#railId").textContent = "#" + seg.no;
   $("#targetState").textContent = "加载中";
   $("#statusNote").textContent = `第 ${seg.no} 段 · 加载中…`;
@@ -441,7 +442,8 @@ function renderEditor(seg) {
     ? `第 ${seg.no} 段 · memoQ 已锁定（只读）` : `第 ${seg.no} 段 · ${statusLabel(seg.status)}`;
   renderSegmentInfoExtras();
   const totalRows = Number(getDocumentRowTotal()) || (getSegments().length ? getSegments()[getSegments().length - 1].no : seg.no);
-  document.querySelector("#statusCurrent").textContent = `${seg.no} / ${totalRows}`;
+  const statusCurrentEl = document.querySelector("#statusCurrent");
+  if (statusCurrentEl) statusCurrentEl.textContent = `${seg.no} / ${totalRows}`;
   document.querySelector("#railId").textContent = "#" + seg.no;
   requestAnimationFrame(updateSplitHandle);
   if (PERF_ON) perfAdd("renderEditor", performance.now() - __perfT0,

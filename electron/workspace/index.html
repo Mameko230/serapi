@@ -6,13 +6,13 @@
 <title>Serapi</title>
 <link rel="icon" href="icon-a.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="chrome-layout.css">
 </head>
 <body class="theme-paper">
 <div class="workspace-backdrop" aria-hidden="true"></div>
 <div class="titlebar-drag" aria-hidden="true"></div>
 <div class="app">
   <header class="topbar">
-    <div class="brand"><span class="brand-mark"><img src="icon-a.svg" alt=""></span><span class="brand-name">Serapi</span></div>
     <div class="crumb">
       <span class="crumb-project">memoQ</span>
       <svg class="icon xs" viewBox="0 0 24 24" style="display:none"><path d="m9 18 6-6-6-6"/></svg>
@@ -28,24 +28,8 @@
       <button class="icon-btn" id="switchDocBtn" title="切换文档">
         <svg class="icon" viewBox="0 0 24 24"><path d="M6 3h9l3 3v9H6z"/><path d="M4 7v12h12"/><path d="m14 10 3 3-3 3M10 13h7"/></svg>
       </button>
-      <button class="icon-btn" title="个人资产 / 词典（Ctrl+D）" data-action="资产">
-        <svg class="icon" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 7h8M8 11h6"/></svg>
-      </button>
-      <button class="icon-btn" title="memoQ 引擎页" data-action="引擎">
+      <button class="icon-btn" id="engineBtn" title="memoQ 引擎页" data-action="引擎">
         <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
-      </button>
-      <button class="icon-btn" title="账号 / 服务器" data-action="账号">
-        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
-      </button>
-      <span class="action-sep"></span>
-      <button class="icon-btn" id="themeToggle" title="切换亮/暗主题">
-        <svg class="icon" viewBox="0 0 24 24"><path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/><circle cx="12" cy="12" r="4"/></svg>
-      </button>
-      <button class="icon-btn" title="Tag 规则" data-action="Tag 规则">
-        <svg class="icon" viewBox="0 0 24 24"><path d="M20 13 11 22l-9-9V3h10z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>
-      </button>
-      <button class="icon-btn" title="设置" data-action="设置">
-        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 1.7-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V20h-2.4v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L8 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 6.8 14H6.7v-2.4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9L8 8.5l1.7-1.7.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 12.8 6V6h2.4v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.7 1.7-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.1V14h-.1a1.7 1.7 0 0 0-1.7 1Z"/></svg>
       </button>
       <button class="icon-btn" id="moreBtn" title="更多入口（快捷键 / 视图）" aria-haspopup="true" aria-expanded="false">
         <svg class="icon" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>
@@ -53,6 +37,10 @@
       <span class="conn offline" id="connState"><i></i><span id="connText">memoQ 未连接</span></span>
     </div>
     <div class="more-menu" id="moreMenu" role="menu">
+      <button role="menuitem" data-action="资产">个人资产 / 词典 <kbd>Ctrl D</kbd></button>
+      <button role="menuitem" data-action="账号">账户 / 服务器</button>
+      <button role="menuitem" data-action="Tag 规则">Tag 规则</button>
+      <button role="menuitem" data-action="设置">设置</button>
       <button role="menuitem" data-action="快捷键">快捷键 <kbd>?</kbd></button>
       <button role="menuitem" data-action="主题与背景" data-setting="settingTheme">主题与背景</button>
       <button role="menuitem" data-action="编辑器字号" data-setting="settingFontSize">编辑器字号</button>
@@ -133,6 +121,8 @@
       <div class="seg-foot"><span>已翻译 <b id="progressText">—</b></span><span class="mini-progress"><i style="width:0%"></i></span></div>
     </section>
 
+    <div class="pane-resizer" id="leftResizer" role="separator" aria-orientation="vertical" aria-label="拖动调整段列表宽度" tabindex="0" title="拖动调整宽度，双击恢复默认"></div>
+
     <section class="center">
       <section class="info-section info-promoted" id="infoSection" hidden>
         <div class="section-head info-head">
@@ -200,25 +190,32 @@
         </div>
         <div class="editor-foot">
           <span><kbd>Ctrl</kbd><kbd>↵</kbd> 确认</span><span><kbd>Ctrl</kbd><kbd>S</kbd> 保存</span>
-          <span class="spacer"></span><span class="autosave"><i></i><span id="autosaveNote">草稿已保存</span></span>
+          <span class="spacer"></span>
+          <span class="status-note" id="statusNote" aria-live="polite">QA · 点击检查项定位</span>
+          <span class="autosave"><i></i><span id="autosaveNote">草稿已保存</span></span>
         </div>
       </section>
     </section>
 
-    <aside class="panel rail" id="rail">
+    <div class="pane-resizer" id="rightResizer" role="separator" aria-orientation="vertical" aria-label="拖动调整参考栏宽度" tabindex="0" title="拖动调整宽度，双击恢复默认"></div>
+
+    <aside class="panel rail" id="rail" data-rail-tab="reference">
       <div class="rail-reading-layer" aria-hidden="true"></div>
       <div class="rail-head">
-        <div><div class="eyebrow">当前段</div><h2>检查 <span class="count" id="qaCount">0</span></h2></div>
+        <div class="rail-tabs" role="tablist" aria-label="右栏视图">
+          <button class="rail-tab active" id="railTabReference" type="button" role="tab" aria-selected="true" aria-controls="referencePane" data-rail-tab="reference">参考</button>
+          <button class="rail-tab" id="railTabQa" type="button" role="tab" aria-selected="false" aria-controls="qaPane" data-rail-tab="qa">QA <span class="rail-qa-badge" id="qaCount">0</span><i class="rail-qa-dot" aria-hidden="true"></i></button>
+        </div>
         <div class="rail-head-actions"><button class="rail-link" id="similarToggle" type="button" title="查找同句式组">相似句 <b id="similarCount">0</b></button><span class="rail-id" id="railId">#3</span></div>
       </div>
 
-      <section class="rail-section qa-section">
+      <section class="rail-section qa-section" id="qaPane" role="tabpanel" aria-labelledby="railTabQa" hidden>
         <div class="section-head"><span>质量检查</span><span class="severity-summary" id="qaSeverity"><i class="dot error"></i>1 错误 <i class="dot warn"></i>2 警告</span></div>
         <div class="qa-scope"><span>范围：当前句段</span><button class="text-btn" id="qaOpenMemoq" type="button">在 memoQ 中批量 QA ↗</button></div>
         <div class="qa-list" id="qaList"></div>
       </section>
 
-      <section class="rail-section hits-section">
+      <section class="rail-section hits-section" id="referencePane" role="tabpanel" aria-labelledby="railTabReference">
         <div class="section-head"><span>记忆与术语 <b id="hitCount">0</b></span>
           <div class="hit-filters" id="hitFilters"><button class="mini-filter active" data-type="all">全部</button><button class="mini-filter" data-type="TM">TM</button><button class="mini-filter" data-type="TB">TB</button><button class="mini-filter" data-type="AR">AR</button></div>
         </div>
@@ -247,15 +244,6 @@
     </aside>
   </main>
 
-  <footer class="statusbar">
-    <div class="status-group"><span>当前段</span><b class="mono" id="statusCurrent">— / —</b></div>
-    <div class="status-group"><span>进度</span><b class="mono" id="statusProgress" title="">—</b></div>
-    <div class="status-group"><span>草稿</span><b>已保存 14:32</b></div>
-    <span class="spacer"></span>
-    <div class="status-note" id="statusNote">QA · 点击检查项定位</div>
-    <div class="status-source" id="dataSource">数据：未连接</div>
-    <div class="status-prototype" id="buildInfo">Serapi</div>
-  </footer>
 </div>
 <div class="overlay" id="concordanceOverlay" hidden>
   <div class="overlay-card concordance-card" role="dialog" aria-modal="true" aria-label="语词检索">
@@ -858,6 +846,7 @@
 <script src="autosave-manager.js"></script>
 <script src="document-switch.js"></script>
 <script src="workspace-splitter.js"></script>
+<script src="chrome-layout.js"></script>
 <script src="status-authority.js"></script>
 <script src="engine-events.js"></script>
 <script src="ui-config.js"></script>

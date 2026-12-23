@@ -261,7 +261,7 @@ $("#ctxToggle").addEventListener("click", () => {
   $("#contextPanel").classList.toggle("collapsed", state.contextCollapsed);
   $("#ctxToggle").textContent = state.contextCollapsed ? "展开" : "收起";
 });
-$("#themeToggle").addEventListener("click", () => {
+$("#themeToggle")?.addEventListener("click", () => {
   const next = getUiConfig().outer_theme === "graphite" ? "paper" : "graphite";
   saveUiConfig({ outer_theme: next, editor_theme: "follow" });
 });

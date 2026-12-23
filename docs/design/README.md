@@ -9,6 +9,7 @@
 | 性能、虚拟列表、长任务与评测 | [PERFORMANCE.md](PERFORMANCE.md) |
 | 动效 token 与降级规则 | [MOTION.md](MOTION.md) |
 | Tag 视觉/交互规范与 profile 设计 | [UI_TAG_SPEC.md](UI_TAG_SPEC.md)、[TAG_PROFILE_DESIGN.md](TAG_PROFILE_DESIGN.md) |
+| Workspace 顶栏、三栏拖拽、右栏页签与 TM 差异阅读 | [WORKSPACE_CHROME.md](WORKSPACE_CHROME.md) |
 | i18n、任务列表 API、跨平台 parity | [i18n.md](i18n.md)、[TASK_LIST_API.md](TASK_LIST_API.md)、[ELECTRON_PARITY.md](ELECTRON_PARITY.md) |
 | 开发坑位、口味与需求对照 | [DEV_PITFALLS_AND_TASTE.md](DEV_PITFALLS_AND_TASTE.md)、[历史需求对照（归档）](../archive/legacy-entry/REQUIREMENTS_AND_PROCESS_COMPARISON_2026-12-04.md) |
 
