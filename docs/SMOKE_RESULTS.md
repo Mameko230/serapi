@@ -23,6 +23,19 @@
 > 历史窗口：[archive/smoke/README.md](archive/smoke/README.md)（含 2026-12-08 与 2026-12-18 归档）。归档只移动，不删除。
 > 当前待办窗口：`v2.5.0` latest + 当前待办。v2.5.0 发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.5.0.md](release/RELEASE_2.5.0.md)；v2.4.1 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件只保留当前版本与当前待办窗口；12-22 前证据已归档，见 `archive/smoke/`。
 
+## 2026-12-23 UI 后 P0 关键回归（dev，仅本轮关键路径）
+
+> 范围：在 QA 统一列表 + TM 统一差异 + 三栏拖拽等 UI 改动后，于最新 dev / memoQ 测试文档复跑关键写回、确认失败、草稿恢复、额外换行路径。不是新的全量 P0-01–09 或安装版矩阵。
+
+| 路径 | 结果与证据 |
+|---|---|
+| 写回单行 + 回读 | 通过：row3 追加 UIR1 保存返回 ok/wrote=true、rowId=2；服务端 row3 为 edited 且含 UIR1，邻 row4 文本/状态未变；本地 dirty=false。 |
+| 草稿恢复 | 通过：row3 编辑 UIDRAFT 后本地 dirty/draft 保存；切 row4 再回 row3 内容仍在。dev 重启后以引擎激活 row3（detail 到达）出现本地草稿对比，点击“恢复草稿”后 dirty/userEdited/_draftRestored=true、内容含 UIDRAFT；后续保存 wrote=true、服务端含 UIDRAFT。 |
+| 额外换行 | 通过：row19 6行；追加额外 Enter 写前计划为 [rxt<br>, mq:ch, rxt\n, rxt\n copy, rxt\n copy]；保存 ok/wrote=true rowId=18，服务端 tags 5 个、显示顺序 <br>/br/\n/\n/\n，文本含 P0NLQ/R；状态 edited。 |
+| 确认失败 | 首先发现并修复 E367（快速失败 toast 被自动前进待定 toast 覆盖，状态正确）。修复后 row5 真实离线 confirm：返回 pendingConfirm=true，最终本地 reviewer2 + dirty/userEdited/_confirmFailed=true，草稿保留，服务端仍 reviewer2；toast 最终为“第 5 段确认未生效，草稿已保留；回到该行可恢复”。确认事务不假成功。 |
+
+**结论**：本轮 UI 改动后关键 P0 路径通过（E367 已修）；其余 P0-04/07/08 等细项未在本轮重新全跑，因此仍以 2026-12-22 dev 矩阵 + 本回归为准，不作新的全量通过声明。测试文档为破坏性测试副本；当前 dev 的草稿/标记状态不代表生产文档。
+
 ## 当前按 v2.5.0（latest）发布证据的状态
 
 - v2.5.0 提升 latest：`release-evidence.json` 为 `channel=latest`、`p0_latest_ready=true`，P0-01–P0-09 均为 `pass`；用户确认 inline assist 新功能在安装版 v2.5.0 复测通过，其他写回/确认等功能沿用之前版本的真机测试证据。
