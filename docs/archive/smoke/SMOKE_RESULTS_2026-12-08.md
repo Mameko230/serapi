@@ -339,7 +339,7 @@
 - 术语详情、快捷添加；
 - 语词检索、段信息、锁定保护、跟踪写保护、文档切换。
 
-按 [docs/RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)，真机冒烟项已完成；发版仍需全量测试、打包和 Prerelease soak。
+按 [docs/RELEASE_CHECKLIST.md](../../RELEASE_CHECKLIST.md)，真机冒烟项已完成；发版仍需全量测试、打包和 Prerelease soak。
 
 
 ## 2026-11-29 Windows 测试文档真机冒烟（已脱敏）

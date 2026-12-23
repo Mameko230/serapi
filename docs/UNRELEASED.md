@@ -325,3 +325,5 @@
 - docs 内部去重与归档：UPDATES 摘要归档（UPDATE_POLICY 唯一源）；完成的历史需求审计归档 legacy-entry；MACOS 发布步骤标注暂停；AGENT_CHECKLIST 冲突优先级/主版本修正，DEV_PITFALLS 历史快照标识；SMOKE_RESULTS 旧窗口归档 archive/smoke；README 导航收拢。
 
 - 文档收尾：SMOKE_RESULTS 顶部归档指针更新；RELEASE_MACOS 底部判定明确仅在恢复 macOS 发布后适用，当前暂停不要求 macOS 回执。
+
+- 文档治理：新增 AGENTS 规则 14 文档同步闭环，PR_COLLABORATION §11、AGENT_CHECKLIST §14、PR 模板 Docs impact 同步；修复全部47处历史归档 Markdown 失效链接并新增活跃/归档链接与皮套防回流守卫。

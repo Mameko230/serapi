@@ -2,13 +2,13 @@
 
 > 给新工作区/新会话用。**不要**把真实 memoQ URL、项目/文档/术语库 GUID、用户名、原文/译文、抓包样例写进本文件、提交、Issue 或 fixture。
 >
-> 1.x/PyQt 历史交接、路线、限制和需求已归档到 [docs/archive/1.x-pyqt/](docs/archive/1.x-pyqt/README.md)，不要从旧文档继续开发。
+> 1.x/PyQt 历史交接、路线、限制和需求已归档到 [docs/archive/1.x-pyqt/](../1.x-pyqt/README.md)，不要从旧文档继续开发。
 
 ## 身份与状态
 
 - 项目：**Serapi**，GitHub 仓库 `Mameko230/serapi`（public）
 - 当前版本：`2.3.2`（prerelease），单一来源 `serapi_shared/version.py` 的 `APP_VERSION`
-- 未发版变更账本：[docs/UNRELEASED.md](docs/UNRELEASED.md)（贡献者必填；CHANGELOG 只收已发版）
+- 未发版变更账本：[docs/UNRELEASED.md](../../UNRELEASED.md)（贡献者必填；CHANGELOG 只收已发版）
 - 最新 Release/tag：准备 `v2.3.2`（Windows Setup-only，prerelease）
 - 当前 `main`：2.3.2 右栏可读性、跨节点术语高亮、TM/TB loading 稳定性（以 `git log -1` 为准）
 - 技术栈：Electron 45 宿主 + 本地 workspace + memoQ Engine BrowserView + Python stdio sidecar
@@ -82,9 +82,9 @@
 
 **展示已接入（2026-12-04）**：编辑器和 TM 详情使用 F3-B renderer；片段插入仍按旧路径，待做。最新设计预览：
 
-- [docs/tag-design-options/option-f3-scrim-only.html](docs/tag-design-options/option-f3-scrim-only.html)
-- [docs/tag-design-options/option-f3-scrim-only.png](docs/tag-design-options/option-f3-scrim-only.png)
-- [纸底 vs scrim 对比](docs/tag-design-options/option-f3-scrim-comparison.png)
+- [docs/tag-design-options/option-f3-scrim-only.html](../design-iterations/tag-design-options/option-f3-scrim-only.html)
+- [docs/tag-design-options/option-f3-scrim-only.png](../design-iterations/tag-design-options/option-f3-scrim-only.png)
+- [纸底 vs scrim 对比](../design-iterations/tag-design-options/option-f3-scrim-comparison.png)
 
 落地要求：
 
@@ -132,9 +132,9 @@
 
 下次接手先看本节，不要直接把设计稿当已实现；不要把真实项目内容写进截图或 fixture。
 
-开发坑位与审美索引见：[docs/DEV_PITFALLS_AND_TASTE.md](docs/DEV_PITFALLS_AND_TASTE.md)。
-用户要求与仓库流程对照见：[docs/REQUIREMENTS_AND_PROCESS_COMPARISON.md](docs/REQUIREMENTS_AND_PROCESS_COMPARISON.md)。
-Tag 视觉/交互规范见：[docs/UI_TAG_SPEC.md](docs/UI_TAG_SPEC.md)；更新与下载边界见：[docs/UPDATE_POLICY.md](docs/UPDATE_POLICY.md)。
+开发坑位与审美索引见：[docs/DEV_PITFALLS_AND_TASTE.md](../../design/DEV_PITFALLS_AND_TASTE.md)。
+用户要求与仓库流程对照见：[docs/REQUIREMENTS_AND_PROCESS_COMPARISON.md](./REQUIREMENTS_AND_PROCESS_COMPARISON_2026-12-04.md)。
+Tag 视觉/交互规范见：[docs/UI_TAG_SPEC.md](../../design/UI_TAG_SPEC.md)；更新与下载边界见：[docs/UPDATE_POLICY.md](../../release/UPDATE_POLICY.md)。
 
 
 ## 2026-12-03 2.1.7 改动
@@ -182,7 +182,7 @@ npm test
 
 ## 当前功能边界
 
-以 [docs/LIMITATIONS.md](docs/LIMITATIONS.md) 为准，重点：
+以 [docs/LIMITATIONS.md](../../LIMITATIONS.md) 为准，重点：
 
 - 新版编辑器写回/确认走 rowId + HTTP 行接口，非合成快捷键；
 - 段列表按行数据 API 分页，长文档行号连续；过滤/相似句/角色历史等只覆盖已加载窗口；
@@ -193,7 +193,7 @@ npm test
 
 ## 当前 P0 红线
 
-见 [docs/MUST_DO.md](docs/MUST_DO.md) 与 [docs/P0_GUARD_INDEX.md](docs/P0_GUARD_INDEX.md)。摘要：
+见 [docs/MUST_DO.md](../../MUST_DO.md) 与 [docs/P0_GUARD_INDEX.md](../../P0_GUARD_INDEX.md)。摘要：
 
 - 不写错行、不假保存、不丢译文；
 - 确认与写回使用同一 rowId；

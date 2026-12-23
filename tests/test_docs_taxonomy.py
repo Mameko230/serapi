@@ -27,3 +27,7 @@ assert (DOCS / "design" / "README.md").exists()
 assert (DOCS / "release" / "README.md").exists()
 assert (DOCS / "archive" / "README.md").exists()
 print("DOCS_TAXONOMY_TEST: PASS")
+
+assert not (ROOT / "ROADMAP.md").exists(), "entry-only ROADMAP wrapper must not return"
+assert not (ROOT / "TESTING.md").exists(), "TESTING merged into docs/PR_COLLABORATION.md"
+assert not (ROOT / "桌面端UI规范.md").exists(), "legacy desktop UI spec archived"

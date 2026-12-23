@@ -221,3 +221,15 @@ $env:SERAPI_NODE = "C:\path\to\node.exe"
 ### 输出与 token
 
 `tests/run_all.py` 只打印失败详情和一行汇总，屏蔽 Qt/组件库提示；调试单个测试时再直接运行对应文件。
+
+## 11. 文档同步闭环（Documentation Closure）
+
+> 本节落实 AGENTS.md 不可违反规则 14；文档同步是提交的一部分，不是收尾可选步骤。
+
+- 有对应权威文档/账本/守卫索引时，必须在同一 commit/PR 实质更新；禁止只改代码或只写模板连接。
+- 对应关系：行为/bug/P0 → `UNRELEASED` / `BUGS` / SMOKE / guard index；API/架构/模块/数据流 → `ARCHITECTURE` / `CONTEXT_STATE` / 模块规范；测试/协作/发布 → 本节 / `RELEASE_*` / `UPDATE_POLICY`；UI → 现役设计规范。
+- 移动、重命名或删除文档/入口：同一 PR 内更新全部引用、索引、taxonomy/allowlist、归档映射；禁止留下只指向别处的皮套文件。
+- 当前状态、日期、计数、版本、ADR 数、测试数必须刷新，或改为链接/可复现命令，禁止多处手抄漂移。
+- 单一权威源：同一规则只留一份正文，其它摘要+链接；历史审计、旧流程、旧窗口必须标注归档/暂停/仅追溯及替代入口。
+- 无对应文档时允许例外，但 commit message 与 PR 必须写 `Docs: no-impact — 理由`；不能省略。
+- 提交前运行文档守卫（taxonomy/governance/release/link）；PR 填写 Docs impact。无法自动检查的语义同步由作者和 reviewer 负责。

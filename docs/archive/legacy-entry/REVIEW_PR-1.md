@@ -45,11 +45,11 @@ electron/HANDOFF.md
 
 | PR 的落点 | 现状 | 位置 |
 |---|---|---|
-| `app.setPath('userData', …)` + Windows 专属开关 | 已加 `chooseSessionDataDir()`（sessionData 用 `process.execPath` 旁目录） | [electron/main.js:27-56](../electron/main.js#L27-L56) |
-| `FALLBACK_LOCK` | 仍存在，但单实例已升级为 `requestSingleInstanceLock` + PID 锁 + **命名管道仲裁** | [electron/main.js:79](../electron/main.js#L79)、[:108-154](../electron/main.js#L108-L154) |
-| 打包 sidecar 路径 | 结构仍在，但周边多了 cookie 快照、tab strip | [electron/main.js:634-675](../electron/main.js#L634-L675) |
-| 托盘 | 加了「检查更新」、`tray.on('click')` 显隐 | [electron/main.js:694-720](../electron/main.js#L694-L720) |
-| `docs/SMOKE.md` | **已被整体重写成散记**（只剩 `FINAL_PACKAGE_SMOKE` / `PACKAGED_RETURN_TB` 两段），PR 要插入 M1–M7 的 N1–N29 表格已不存在 | [docs/SMOKE.md](../docs/SMOKE.md) |
+| `app.setPath('userData', …)` + Windows 专属开关 | 已加 `chooseSessionDataDir()`（sessionData 用 `process.execPath` 旁目录） | [electron/main.js:27-56](../../../electron/main.js#L27-L56) |
+| `FALLBACK_LOCK` | 仍存在，但单实例已升级为 `requestSingleInstanceLock` + PID 锁 + **命名管道仲裁** | [electron/main.js:79](../../../electron/main.js#L79)、[:108-154](../../../electron/main.js#L108-L154) |
+| 打包 sidecar 路径 | 结构仍在，但周边多了 cookie 快照、tab strip | [electron/main.js:634-675](../../../electron/main.js#L634-L675) |
+| 托盘 | 加了「检查更新」、`tray.on('click')` 显隐 | [electron/main.js:694-720](../../../electron/main.js#L694-L720) |
+| `docs/SMOKE.md` | **已被整体重写成散记**（只剩 `FINAL_PACKAGE_SMOKE` / `PACKAGED_RETURN_TB` 两段），PR 要插入 M1–M7 的 N1–N29 表格已不存在 | [docs/SMOKE.md](../../SMOKE.md) |
 
 下表说明的是**语义**冲突，不是文本冲突——文本冲突 git 会告诉你，语义冲突不会（例如 macOS 上 `sessionData` 到底该走 `userData` 还是 exe 旁目录，只能人来定）。
 
@@ -63,7 +63,7 @@ PR 改后的脚本是：
 node tests/host-contract.js && node tests/platform-paths.test.js && node tests/sidecar-contract.js && node tests/packaging-contract.js
 ```
 
-但基线现在有 5 个契约文件，且 `test` 显式列了 `workspace-contract.js`（[electron/package.json:9](../electron/package.json#L9)、[electron/tests/workspace-contract.js](../electron/tests/workspace-contract.js)）。按 PR 的文本合并，**`workspace-contract.js` 会从门禁里消失**，而且不会有人发现——这正是「守卫被静默移除」的典型。rebase 时必须保留：
+但基线现在有 5 个契约文件，且 `test` 显式列了 `workspace-contract.js`（[electron/package.json:9](../../../electron/package.json#L9)、[electron/tests/workspace-contract.js](../../../electron/tests/workspace-contract.js)）。按 PR 的文本合并，**`workspace-contract.js` 会从门禁里消失**，而且不会有人发现——这正是「守卫被静默移除」的典型。rebase 时必须保留：
 
 ```
 node tests/host-contract.js && node tests/platform-contract.js && node tests/sidecar-contract.js && node tests/workspace-contract.js && node tests/packaging-contract.js
@@ -73,7 +73,7 @@ node tests/host-contract.js && node tests/platform-contract.js && node tests/sid
 
 ### B3 冒烟账本已被改成散记，M1–M7 无处落地
 
-`docs/SMOKE.md` 已经不是 PR 打补丁时那份 N1–N29 表格，现在只剩两段散记（`FINAL_PACKAGE_SMOKE`、`PACKAGED_RETURN_TB`），没有任何 E 系列段落。而 [docs/BUGS.md:35-53](../docs/BUGS.md#L35-L53) 里 Electron 段的守卫全部指向 `docs/SMOKE.md` 的 `E1`/`E3`/`E4`/`E5`/`E9`/`E10`——这些段落已经不在文件里了（这是既有债务，不是本 PR 造成的）。
+`docs/SMOKE.md` 已经不是 PR 打补丁时那份 N1–N29 表格，现在只剩两段散记（`FINAL_PACKAGE_SMOKE`、`PACKAGED_RETURN_TB`），没有任何 E 系列段落。而 [docs/BUGS.md:35-53](../../BUGS.md#L35-L53) 里 Electron 段的守卫全部指向 `docs/SMOKE.md` 的 `E1`/`E3`/`E4`/`E5`/`E9`/`E10`——这些段落已经不在文件里了（这是既有债务，不是本 PR 造成的）。
 
 PR 的补丁是把 M1–M7 插到 N1–N29 表格之后、并把「发布判定 / 回报模板」重排为第 5、6 节；这个上下文整段都不存在，`git apply` 必然冲突。
 
@@ -85,7 +85,7 @@ PR 的补丁是把 M1–M7 插到 N1–N29 表格之后、并把「发布判定 
 
 ### C1（严重，已在 Windows 上实测失败）启动器的执行位断言不可跨平台
 
-[electron/tests/packaging-contract.js](../electron/tests/packaging-contract.js) 新增：
+[electron/tests/packaging-contract.js](../../../electron/tests/packaging-contract.js) 新增：
 
 ```js
 assert.ok(fs.statSync(launcher).mode & 0o111, 'macOS launcher is executable');
@@ -135,13 +135,13 @@ function resolveActivateAction({ windowCount }) {
 
 ### C3 `build-sidecar.cjs` 删掉了 PyInstaller 预检，Windows 报错质量退化
 
-基线在 [electron/scripts/build-sidecar.cjs:13-16](../electron/scripts/build-sidecar.cjs#L13-L16) 先检查 `pyinstaller.exe` 是否存在，报错是 `pyinstaller not found: …`。PR 改为 `python -m PyInstaller`，只剩 Python 解释器检查；Windows 上 venv 有 python 但没装 PyInstaller 时，用户看到的是 Python 的 `No module named PyInstaller` 堆栈。
+基线在 [electron/scripts/build-sidecar.cjs:13-16](../../../electron/scripts/build-sidecar.cjs#L13-L16) 先检查 `pyinstaller.exe` 是否存在，报错是 `pyinstaller not found: …`。PR 改为 `python -m PyInstaller`，只剩 Python 解释器检查；Windows 上 venv 有 python 但没装 PyInstaller 时，用户看到的是 Python 的 `No module named PyInstaller` 堆栈。
 
 修法：保留解释器检查，再加一次 `spawnSync(python, ['-c', 'import PyInstaller'], …)`，失败时打印可复制的安装命令（`.venv314\Scripts\python.exe -m pip install pyinstaller`）。
 
 ### C4 `isExecutablePath` 放宽了 `SERAPI_PYTHON` 的失败时机（相对基线的行为变化）
 
-[electron/main.js:648-653](../electron/main.js#L648-L653) 由 `if (!fs.existsSync(python))` 改成 `if (isExecutablePath(python) && !fs.existsSync(python))`。于是 `SERAPI_PYTHON=py`（裸命令名）跳过了存在性检查，失败推迟到 spawn 时的 `ENOENT`。
+[electron/main.js:648-653](../../../electron/main.js#L648-L653) 由 `if (!fs.existsSync(python))` 改成 `if (isExecutablePath(python) && !fs.existsSync(python))`。于是 `SERAPI_PYTHON=py`（裸命令名）跳过了存在性检查，失败推迟到 spawn 时的 `ENOENT`。
 
 这在 macOS 上是有意为之（`python3` 在 PATH 上），但 PR 正文写的「Windows 侧无行为改动」不成立。要么在 PR 里声明这是刻意的行为变更，要么 Windows 保持基线的严格检查：
 
@@ -159,7 +159,7 @@ PR 正文说 `second-instance` 与基线「逐字节相同」，但守卫只断�
 
 ### C7 `start-serapi.command` 与真实使用方式不符
 
-[start-serapi.command](../start-serapi.command)：
+[start-serapi.command](../../../start-serapi.command)：
 
 ```bash
 BIN_DIR="dist/mac-arm64"
@@ -179,7 +179,7 @@ exec "$BIN_DIR/Serapi.app/Contents/MacOS/Serapi"
 
 ### M1 `sessionData` 会写进 `.app` 内部（最严重）
 
-[electron/main.js:35-49](../electron/main.js#L35-L49)：
+[electron/main.js:35-49](../../../electron/main.js#L35-L49)：
 
 ```js
 const candidate = override ? path.resolve(override)
@@ -198,7 +198,7 @@ macOS 必须单独分流（Windows 的 ACL 兜底逻辑保留）：
 if (process.platform === 'darwin') return path.join(USER_DATA_PATH, 'session');
 ```
 
-并且 [docs/LIMITATIONS.md](../docs/LIMITATIONS.md) 里「macOS 的 Chromium profile 在 `~/Library/Application Support/Serapi`」这句只有在这个修法之后才成立。
+并且 [docs/LIMITATIONS.md](../../LIMITATIONS.md) 里「macOS 的 Chromium profile 在 `~/Library/Application Support/Serapi`」这句只有在这个修法之后才成立。
 
 ### M2 菜单栏图标应该是 Template Image，不是彩色图标
 
@@ -213,15 +213,15 @@ PR 现在的做法是彩色 `tray-mac-22.png` + `tray-mac-44.png` + 手工 `addR
 
 ### M3 关窗隐藏后，从菜单栏唤回这条路没有验证过
 
-[electron/main.js:713-716](../electron/main.js#L713-L716) 依赖 `tray.on('click')` 做显隐切换。Electron Tray 文档在 `mouse-up` 事件下明确写着：*This will not be emitted if you have set a context menu for your Tray using `tray.setContextMenu`, as a result of macOS-level constraints.* 也就是说 macOS 上「设了 context menu 的托盘」在鼠标事件层就已经和 Windows 不同；`click` 是否照常派发需要真机确认，不能按 Windows 的直觉假定。
+[electron/main.js:713-716](../../../electron/main.js#L713-L716) 依赖 `tray.on('click')` 做显隐切换。Electron Tray 文档在 `mouse-up` 事件下明确写着：*This will not be emitted if you have set a context menu for your Tray using `tray.setContextMenu`, as a result of macOS-level constraints.* 也就是说 macOS 上「设了 context menu 的托盘」在鼠标事件层就已经和 Windows 不同；`click` 是否照常派发需要真机确认，不能按 Windows 的直觉假定。
 
 结论：macOS 上「关窗 → 点菜单栏图标 → 窗口回来」这条路径**没有证据表明与 Windows 相同**。PR 修的 `activate`（Dock 重开）是对的，但托盘路径必须单列真机项，不能并入 M5 的「通过」。
 
 ### M4 单实例命名管道在 macOS 上是 Windows 语法
 
-[electron/main.js:119](../electron/main.js#L119)：`const INSTANCE_PIPE = '\\\\.\\pipe\\serapi-single-instance';`
+[electron/main.js:119](../../../electron/main.js#L119)：`const INSTANCE_PIPE = '\\\\.\\pipe\\serapi-single-instance';`
 
-POSIX 上这串会被当普通路径处理：cwd 可写时真的会建出一个名字很怪的 unix socket 文件（污染目录）；不可写时 bind 失败 → 走 `finish(true)`（[:149-151](../electron/main.js#L149-L151) 的「pipe namespace 坏了也照常启动」）→ **仲裁静默失效**。不会崩，但这条 mac 分支 PR 从未覆盖（它写于这段代码之前）。
+POSIX 上这串会被当普通路径处理：cwd 可写时真的会建出一个名字很怪的 unix socket 文件（污染目录）；不可写时 bind 失败 → 走 `finish(true)`（[:149-151](../../../electron/main.js#L149-L151) 的「pipe namespace 坏了也照常启动」）→ **仲裁静默失效**。不会崩，但这条 mac 分支 PR 从未覆盖（它写于这段代码之前）。
 
 移植时改成：
 
@@ -237,7 +237,7 @@ const INSTANCE_PIPE = process.platform === 'win32'
 
 ### D1 真机 bug 修复没有登记 `docs/BUGS.md`（违反 AGENTS.md 规则 4）
 
-M5 的「关窗后重开窗口不回来」是明确的真机 bug，PR 修了、也补了 `host-contract` 守卫，但没有在 [docs/BUGS.md](../docs/BUGS.md) 的 Electron 段加一行。仓库规则是「每个真机 bug 必须留下守卫**并登记 BUGS.md**」。应补：
+M5 的「关窗后重开窗口不回来」是明确的真机 bug，PR 修了、也补了 `host-contract` 守卫，但没有在 [docs/BUGS.md](../../BUGS.md) 的 Electron 段加一行。仓库规则是「每个真机 bug 必须留下守卫**并登记 BUGS.md**」。应补：
 
 | bug | 根因类别 | 守卫 |
 |---|---|---|
@@ -245,7 +245,7 @@ M5 的「关窗后重开窗口不回来」是明确的真机 bug，PR 修了、�
 
 ### D2 CHANGELOG 里的链接是断的
 
-`CHANGELOG.md` 在仓库根，PR 写的是 `[SMOKE_RESULTS.md](SMOKE_RESULTS.md)` → 解析成 `/SMOKE_RESULTS.md`（404）。应为 `docs/SMOKE_RESULTS.md`。
+`CHANGELOG.md` 在仓库根，PR 写的是 `[SMOKE_RESULTS.md](../../SMOKE_RESULTS.md)` → 解析成 `/SMOKE_RESULTS.md`（404）。应为 `docs/SMOKE_RESULTS.md`。
 
 ### D3 M4 把「没测到」记成了「测过了」
 
@@ -253,7 +253,7 @@ M5 的「关窗后重开窗口不回来」是明确的真机 bug，PR 修了、�
 
 ### D4 README 的图标重生成步骤不可直接执行
 
-[electron/README.md](../electron/README.md) 的 Icon assets 节给了 PyQt6 渲染片段，但 iconset 构造是散文（「build the iconset (16…512 plus @2x) and convert it」）。PR 自己说目的是「避免以后出现第三套 artwork」，而一次不可复制的生成流程正是第三套 artwork 的来源。应给成可直接粘贴的完整脚本（含 `mkdir Serapi.iconset`、`sips`/`iconutil` 调用），或干脆提交 `electron/scripts/build-icons.sh`。
+[electron/README.md](../../../electron/README.md) 的 Icon assets 节给了 PyQt6 渲染片段，但 iconset 构造是散文（「build the iconset (16…512 plus @2x) and convert it」）。PR 自己说目的是「避免以后出现第三套 artwork」，而一次不可复制的生成流程正是第三套 artwork 的来源。应给成可直接粘贴的完整脚本（含 `mkdir Serapi.iconset`、`sips`/`iconutil` 调用），或干脆提交 `electron/scripts/build-icons.sh`。
 
 ### D5 既有债务提醒
 
@@ -279,7 +279,7 @@ M5 的「关窗后重开窗口不回来」是明确的真机 bug，PR 修了、�
 | 9 | `chooseSessionDataDir()` 用 `path.dirname(process.execPath)`，macOS 上等于写进 `Serapi.app/Contents/MacOS` | ✅ 已修 | macOS/Linux 改到 `<userData>/session`；Windows 保留 exe 旁目录（ACL 兜底）。M3 需在推送后复测 |
 | 10 | `INSTANCE_PIPE` 是 Windows 语法，POSIX 下会被当普通路径 | ✅ 已修（换方案） | 没有改成 `os.tmpdir()` 的 socket，而是**限定 Windows 才启用管道选举**：POSIX 的 unix socket 文件在崩溃后会残留，下次启动会被误判成「已有实例」而直接退出，风险更大 |
 | 11 | PR 修的是真机 bug，应按仓库规则补 `docs/BUGS.md` | ✅ 已修 | 已补 `activate` 那一行（现象 → 逻辑错误 → host-contract 断言 + SMOKE M5） |
-| 12 | `CHANGELOG.md` 的 `[SMOKE_RESULTS.md](SMOKE_RESULTS.md)` 断链 | ✅ 已修 | 改为 `docs/SMOKE_RESULTS.md`，并更正守卫数量与 M1–M8 编号 |
+| 12 | `CHANGELOG.md` 的 `[SMOKE_RESULTS.md](../../SMOKE_RESULTS.md)` 断链 | ✅ 已修 | 改为 `docs/SMOKE_RESULTS.md`，并更正守卫数量与 M1–M8 编号 |
 | 13 | `docs/SMOKE.md` M4：quarantine 未触发 = Gatekeeper 未验证 | ✅ 已修 | 改为 ☐ 未验证；后续按贡献者的 `codesign` 证据细化了判定口径（见 D3 补充） |
 
 ---

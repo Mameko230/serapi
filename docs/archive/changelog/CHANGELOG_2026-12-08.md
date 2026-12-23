@@ -620,10 +620,10 @@ SHA256 1A9199BC4B1E82AEAE8E2E9B14DE40177AE4791DE938A017728CF9D9F2F664D0
 ### 守卫
 
 - 五个 Electron 契约全过（宿主 / 平台 / sidecar / 工作区 / 打包），平台契约改名 `platform-contract.js`。
-- 全量离线测试除 `test_assets.py` 的环境性失败外全绿；该失败是 Python 3.14 + Windows `TemporaryDirectory` 的 ACL 问题，与代码无关（见 [docs/REVIEW_PR-1.md](docs/REVIEW_PR-1.md) §7）。
+- 全量离线测试除 `test_assets.py` 的环境性失败外全绿；该失败是 Python 3.14 + Windows `TemporaryDirectory` 的 ACL 问题，与代码无关（见 [docs/REVIEW_PR-1.md](../legacy-entry/REVIEW_PR-1.md) §7）。
 - i18n 骨架接入后：`npm test` 覆盖 9 个 Electron 契约（含 net-trust、session-cookies、error-codes、i18n），`scripts/check_i18n.py` 0 errors。
 - 打包版 sidecar ping/version 通过（Python 3.14.10）；合成 Engine fixture 的 `bridge-ready` 与 `ENGINE_SMOKE: ready` 通过。
-- 新增 M1–M8 macOS 冒烟步骤；真实 memoQ 登录、写回、托盘/菜单栏交互仍列在 [docs/SMOKE_RESULTS.md](docs/SMOKE_RESULTS.md) 与 [docs/SMOKE.md](docs/SMOKE.md) 待验证。
+- 新增 M1–M8 macOS 冒烟步骤；真实 memoQ 登录、写回、托盘/菜单栏交互仍列在 [docs/SMOKE_RESULTS.md](../../SMOKE_RESULTS.md) 与 [docs/SMOKE.md](../../SMOKE.md) 待验证。
 
 ## 1.2.2（2026-11-27）
 
