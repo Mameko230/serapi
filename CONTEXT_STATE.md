@@ -11,7 +11,7 @@
 ## 验证状态（2026-12-21，本轮最终 main）
 
 ```text
-python tests/run_all.py --full    164/164 passed
+python tests/run_all.py --full    172/172 passed
 Electron contracts                12/12 passed（electron/package.json 的 npm test）
 python scripts/check_arch.py      PASS（19 ADR；governance/arch limits/workspace graph/bridge/platform/packaging）
 ```
@@ -59,7 +59,7 @@ scripts/check_arch.py
 
 ## 文档目录（2026-12-21 整理后）
 
-- 根目录只保留入口、当前账本与路径契约文件；不要移动 `BUGS.md`、`UNRELEASED.md`、`SMOKE.md`、`P0_GUARD_INDEX.md`、`FEATURE_GUARD_INDEX.md`、`MODULE_GOVERNANCE.md`、`MODULE_OWNERSHIP.md`、`FONT_AUDIT.md`、`MOTION.md`、`module-owners.json`、`release-evidence.json`、`RELEASE_*` 等被脚本/测试引用文件。
+- 根目录只保留入口、当前账本与路径契约文件；不要移动 `BUGS.md`、`UNRELEASED.md`、`SMOKE.md`、`P0_GUARD_INDEX.md`、`FEATURE_GUARD_INDEX.md`、`MODULE_GOVERNANCE.md`、`MODULE_OWNERSHIP.md`、`FONT_AUDIT.md`、`module-owners.json`、`release-evidence.json`、`RELEASE_*` 等被脚本/测试引用文件。
 - 新专题文档放 `docs/design/`（设计规范、性能、评测）；发布/更新/签名/分发资料放 `docs/release/`；已完成计划与旧原型放 `docs/archive/`。
 - 历史 Inline assist v1/v2 计划与评测已移入 `docs/archive/inline-assist/`；旧 Ctrl+Enter 性能专项已并入 `docs/design/PERFORMANCE.md` 后归档；旧设计原型/预览移入 `docs/archive/design-iterations/`。
 - 新文档先遵守 `docs/README.md` 的目录分层和账本规则；已完成计划不再占入口，历史归档只移动不删除。

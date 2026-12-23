@@ -319,3 +319,5 @@
 - 根因：page_api.editorState 真实返回 flags 嵌在 value.flags；write-back 只读 value.tracking/readOnly，漏掉 flags.flags，导致只读/跟踪写入策略可被绕过。
 - 修复 editorStateFlags 同时兼容真实 value.flags 与旧 flat；save/confirm 与 rejectAllowed 共用。
 - 真机注入真实 editorState flags.readOnly=true -> save stage policy 当前文档为只读；flags.tracking=true -> stage policy 文档已开启跟踪修改；均 wrote=false、dirty 保留，服务端无新文本。
+
+- 根文档清理：删除纯入口 ROADMAP.md；TESTING.md 合并入 docs/PR_COLLABORATION.md §10 后删除；桌面端UI规范归档 docs/archive/1.x-pyqt/DESKTOP_UI_SPEC.md；README/CONTRIBUTING/引用同步；taxonomy守卫扩展防回根；当前测试/ADR计数刷新。

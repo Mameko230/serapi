@@ -2,7 +2,7 @@
 
 > 日期：2026-12-04  
 > 范围：本项目开发过程中用户明确提出的产品/交互/审美/发布要求，与仓库现有 MD 流程文档的对照。  
-> 依据：[AGENTS.md](../../AGENTS.md)、[AGENT_CHECKLIST.md](../AGENT_CHECKLIST.md)、[MUST_DO.md](../MUST_DO.md)、[P0_GUARD_INDEX.md](../P0_GUARD_INDEX.md)、[RELEASE_CHECKLIST.md](../RELEASE_CHECKLIST.md)、[TESTING.md](../../TESTING.md)、[桌面端UI规范.md](../../桌面端UI规范.md)、[DEV_PITFALLS_AND_TASTE.md](DEV_PITFALLS_AND_TASTE.md)、[UI_TAG_SPEC.md](UI_TAG_SPEC.md)、[UPDATE_POLICY.md](../release/UPDATE_POLICY.md)。
+> 依据：[AGENTS.md](../../AGENTS.md)、[AGENT_CHECKLIST.md](../AGENT_CHECKLIST.md)、[MUST_DO.md](../MUST_DO.md)、[P0_GUARD_INDEX.md](../P0_GUARD_INDEX.md)、[RELEASE_CHECKLIST.md](../RELEASE_CHECKLIST.md)、[TESTING.md](../PR_COLLABORATION.md)、[桌面端UI规范.md](../../archive/1.x-pyqt/DESKTOP_UI_SPEC.md)、[DEV_PITFALLS_AND_TASTE.md](DEV_PITFALLS_AND_TASTE.md)、[UI_TAG_SPEC.md](UI_TAG_SPEC.md)、[UPDATE_POLICY.md](../release/UPDATE_POLICY.md)。
 >
 > **2026-12-04 文档补齐状态**：`UI_TAG_SPEC.md`、`UPDATE_POLICY.md` 已新增；`AGENT_CHECKLIST.md`、`MUST_DO.md`、`P0_GUARD_INDEX.md`、`RELEASE_CHECKLIST.md` 和 UI 规范指针已同步。下表的“文档缺口”已收敛，剩余主要是**实现与真机验证**。
 
@@ -279,7 +279,7 @@
    - Atom 优先、API 缓存/ETag；
    - 镜像只下载；
    - 断点续传暂不做。
-7. 更新 [桌面端UI规范.md](../../桌面端UI规范.md)：
+7. 更新 [桌面端UI规范.md](../../archive/1.x-pyqt/DESKTOP_UI_SPEC.md)：
    - 标注 PyQt6 历史基线；
    - Electron Tag 以 UI_TAG_SPEC 为准。
 

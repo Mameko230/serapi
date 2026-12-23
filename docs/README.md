@@ -63,7 +63,7 @@ docs/
 
 ## 归档记录
 
-2026-12-08 第一批归档已完成（2.3.1 窗口）；后续每发一版滚动迁移上一版说明/结果。2026-12-13 旧 HANDOFF、模块化交接与迁移审查已归入 `legacy-entry/`，不再作为入口。2026-12-16：2.3.3–2.3.6 Release 归入 `archive/releases/`；旧 `ROADMAP_2.0.4`、历史审计/调研文档归入 `archive/legacy-entry/`，根目录 `ROADMAP.md` 改为当前入口。2026-12-17：2.3.7、2.4.0 Release 归入 `archive/releases/`。2026-12-18：2.4.1 Release 归入 `archive/releases/`。迁移前先保证入口文档和当前账本已指向新的 Source-of-truth。
+2026-12-08 第一批归档已完成（2.3.1 窗口）；后续每发一版滚动迁移上一版说明/结果。2026-12-13 旧 HANDOFF、模块化交接与迁移审查已归入 `legacy-entry/`，不再作为入口。2026-12-16：2.3.3–2.3.6 Release 归入 `archive/releases/`；旧 `ROADMAP_2.0.4`、历史审计/调研文档归入 `archive/legacy-entry/`，根目录 ROADMAP 入口已删除，待办统一在 `docs/BACKLOG.md`。2026-12-17：2.3.7、2.4.0 Release 归入 `archive/releases/`。2026-12-18：2.4.1 Release 归入 `archive/releases/`。迁移前先保证入口文档和当前账本已指向新的 Source-of-truth。
 
 2026-12-21（Q1–Q4 确认后的保守整理）：20 个无代码/测试硬引用的根文档移入 `design/`、`release/`、`archive/inline-assist/`、`archive/performance/`；旧设计原型目录与预览 HTML 移入 `archive/design-iterations/`；`CTRL_ENTER_PERFORMANCE.md` 有效结论并入 [PERFORMANCE.md](design/PERFORMANCE.md)；本入口与 `CONTEXT_STATE.md` 刷新为当前事实。只移动文档并修内链，不改代码/测试路径契约。
 
@@ -72,6 +72,6 @@ docs/
 - 版本：`2.5.0`（latest）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
 - `main`：以 `git log -1` 为准；截至 2026-12-21 已含 #253–#256（V3-lite、E329–E332）
-- 门禁：`check_arch PASS`、`full 164/164`、Electron contracts `12/12`
+- 门禁：`check_arch PASS`、`full 172/172`、Electron contracts `12/12`
 - ADR：19 份；P0/写回语义未变
 - 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md) E329–E332；当前未发版变更见 [UNRELEASED.md](UNRELEASED.md)

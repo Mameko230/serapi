@@ -2,7 +2,7 @@
 
 > 这份文档总结本仓库开发过程中真实踩过、且容易再次踩到的坑，以及用户偏好的视觉与交互方向。
 >
-> 它不替代 [MUST_DO.md](../MUST_DO.md)、[P0_GUARD_INDEX.md](../P0_GUARD_INDEX.md)、[桌面端UI规范.md](../../桌面端UI规范.md) 和 [AGENT_CHECKLIST.md](../AGENT_CHECKLIST.md)，而是给接手者一份“先知道哪里会翻车”的索引。
+> 它不替代 [MUST_DO.md](../MUST_DO.md)、[P0_GUARD_INDEX.md](../P0_GUARD_INDEX.md)、[桌面端UI规范.md](../../archive/1.x-pyqt/DESKTOP_UI_SPEC.md) 和 [AGENT_CHECKLIST.md](../AGENT_CHECKLIST.md)，而是给接手者一份“先知道哪里会翻车”的索引。
 >
 > 真实 URL、项目/文档 GUID、账号、正文、注释和客户信息一律不得写入本文档、截图或测试 fixture。
 
@@ -418,7 +418,7 @@ python tests/run_all.py --full
 - [MUST_DO.md](../MUST_DO.md)
 - [P0_GUARD_INDEX.md](../P0_GUARD_INDEX.md)
 - [AGENT_CHECKLIST.md](../AGENT_CHECKLIST.md)
-- [桌面端UI规范.md](../../桌面端UI规范.md)
+- [桌面端UI规范.md](../../archive/1.x-pyqt/DESKTOP_UI_SPEC.md)
 - [BUGS.md](../BUGS.md)
 - [FEATURE_GUARD_INDEX.md](../FEATURE_GUARD_INDEX.md)
 - [SMOKE.md](../SMOKE.md)
