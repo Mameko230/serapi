@@ -22,6 +22,10 @@ Function SerapiTomoshiPage
     Abort
   ${endif}
 
+  GetDlgItem $0 $HWNDPARENT 1037
+  SendMessage $0 0x000C 0 "STR:可选词典"
+  GetDlgItem $0 $HWNDPARENT 1038
+  SendMessage $0 0x000C 0 "STR:Tomoshi 完整日中词典"
   nsDialogs::Create 1018
   Pop $TomoshiDialog
   ${If} $TomoshiDialog == error
@@ -40,6 +44,28 @@ FunctionEnd
 Function SerapiTomoshiPageLeave
   ${NSD_GetState} $TomoshiCheckbox $TomoshiChoice
 FunctionEnd
+
+!macro customInit
+  StrCpy $TomoshiChoice "0"
+  ${GetParameters} $R0
+  ; The E370+ in-app updater always sends /update-choice; only then does an
+  ; unchecked box mean "skip Tomoshi". Older apps/manual GUI updates send no
+  ; such flag, so an update keeps existing users' dictionary working by
+  ; installing Tomoshi when it is not already present.
+  ${GetOptions} $R0 "/tomoshi" $R1
+  ${IfNot} ${Errors}
+    StrCpy $TomoshiChoice "1"
+  ${EndIf}
+  ${GetOptions} $R0 "/update-choice" $R1
+  ${If} ${Errors}
+    ${If} ${FileExists} "$INSTDIR\Serapi.exe"
+    ${AndIfNot} ${FileExists} "$PROFILE\.serapi\dictionaries\tomoshi\tomoshi.ifo"
+    ${AndIfNot} ${FileExists} "$PROFILE\.serapi\dictionaries\tomoshi\tomoshi.dict.dz"
+      StrCpy $TomoshiChoice "1"
+    ${EndIf}
+  ${EndIf}
+  ClearErrors
+!macroend
 
 !macro customPageAfterChangeDir
   Page custom SerapiTomoshiPage SerapiTomoshiPageLeave

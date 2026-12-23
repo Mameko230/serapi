@@ -98,12 +98,15 @@ async function assertUpdateOverlay(equal, visible) {
   equal(select('#updateCurrent').textContent, '当前 ' + version, 'version comparison current');
   equal(select('#updateLatest').textContent, '最新 ' + latest, 'version comparison latest');
   equal(download.textContent, '下载并安装', 'installer action');
+  equal(visible('#updateTomoshiRow'), true, 'Tomoshi option is offered for an installer update');
+  equal(select('#updateTomoshi').checked, false, 'Tomoshi option defaults off');
 
   const pendingDownload = download.onclick();
   expect(foundTitle, installerDetail, versionRow, actions, notes, progressBox);
   equal(request.version, latest, 'installer request version');
   equal(request.url, release.installer.url, 'installer request URL');
   equal(request.digest, release.installer.digest, 'installer request digest');
+  equal(request.tomoshi, false, 'Tomoshi is not requested unless checked');
   equal(download.disabled, true, 'install action disabled during download');
   equal(select('#updateProgressPct').textContent, '0%', 'initial progress');
   reportProgress('source', 0, release.installer.url);
@@ -156,7 +159,9 @@ async function assertUpdateOverlay(equal, visible) {
   reportProgress('installing', 100);
   equal(visible(progressBox), false, 'old progress cannot restore failed download');
 
+  select('#updateTomoshi').checked = true;
   const successfulDownload = download.onclick();
+  equal(request.tomoshi, true, 'checked Tomoshi option is forwarded to the installer');
   expectProgress('准备下载…', 0, 'retry starts with fresh progress');
   reportProgress('download', 45, release.installer.url);
   expectProgress(downloadText, 45, 'retry accepts fresh download events');
@@ -166,10 +171,17 @@ async function assertUpdateOverlay(equal, visible) {
   equal(select('#updateProgressPct').textContent, '100%', 'late progress cannot replace completion');
   equal(select('#updateProgressText').textContent, '正在启动安装程序…', 'completed progress stays in install state');
 
+  const installedCheck = runUpdateCheck(true);
+  finishCheck({ ...release, tomoshiInstalled: true, notes: '' });
+  await installedCheck;
+  expect(foundTitle, installerDetail, versionRow, actions);
+  equal(visible('#updateTomoshiRow'), false, 'Tomoshi option is hidden when already installed');
+
   const browserCheck = runUpdateCheck(true);
   finishCheck({ ...release, installer: { url: release.installer.url }, notes: '' });
   await browserCheck;
   expect(foundTitle, '将通过系统浏览器打开 GitHub Release 页面。', versionRow, actions);
+  equal(visible('#updateTomoshiRow'), false, 'Tomoshi option is hidden without a silent installer');
   equal(download.textContent, '打开下载页', 'browser-only action');
   request = opened = null;
   await download.onclick();

@@ -423,6 +423,7 @@ assert.ok(updateCenter.includes('function openUpdateOverlay'), 'update results u
 assert.ok(!app.includes('window.confirm'), 'update flow no longer uses native confirm');
 assert.ok(updateCenter.includes('function updateDeferUntil'), 'update reminders can be deferred for a day');
 assert.ok(html.includes('updateOverlay') && html.includes('updateDownload'), 'update overlay has download/skip controls');
+assert.ok(html.includes('id="updateTomoshi"') && updateCenter.includes('tomoshi: !!withTomoshi'), 'update overlay offers Tomoshi and forwards the opt-in flag');
 assert.ok(html.includes('tag-profile.js'), 'project tag profile module is loaded');
 assert.ok(html.includes('bgIntensity') && html.includes('bgEdgeOnly') && html.includes('bgPanelOpacity'), 'background intensity/blur/dim/panel/scope controls are exposed');
 assert.ok(html.includes('data-outer="paper"') && html.includes('data-outer="mist"') && html.includes('data-outer="graphite"'), 'paired outer themes are exposed');
