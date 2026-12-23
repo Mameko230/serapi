@@ -20,7 +20,7 @@ python scripts/check_arch.py      PASS（25 ADR；governance/arch limits/workspa
 
 - workspace：`electron/workspace/module-graph.json` 登记 91 scripts；`app.js` 4,313 行组合根（预算 4,318）；bridge 38/38 ESM 源 + 预构建 bundle。模块职责与依赖顺序以 module graph 与 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md` 为准。
 - Workspace chrome：右栏参考/QA tabs、三栏拖拽、无底栏；QA 统一问题清单并按规则卡片；TM 当前原文干净、TM 行统一差异、只看差异为明细列表；折叠详情默认最大高度 `clamp(260px, 38vh, 420px)`；账户/服务器连接页保留返回工作区，Esc 返回并收起引擎页，Ctrl+Shift+W 在连接页同样返回（E368）。
-- 词典：内置 `dictionaries/ja-zh-thesaurus`（Japanese-Chinese-thesaurus，Unlicense）；个人库旧 `.memodesk` 路径迁移后在 `dictionary.info`/config 中回报 `.serapi` 实际路径；Tomoshi 全量日中词典为 NSIS 全新安装可选组件（`installer-assets/tomoshi` → `%USERPROFILE%\.serapi\dictionaries\tomoshi`），更新/本机已有词典时不显示页面（E369）。用户 StarDict 仍放用户词典目录。
+- 词典：内置 `dictionaries/ja-zh-thesaurus`（Japanese-Chinese-thesaurus，Unlicense）；个人库旧 `.memodesk` 路径迁移后在 `dictionary.info`/config 中回报 `.serapi` 实际路径；Tomoshi 全量日中词典为 NSIS 全新安装可选组件（`installer-assets/tomoshi` → `%USERPROFILE%\.serapi\dictionaries\tomoshi`），更新/本机已有词典时不显示页面（E369）；静默更新在应用内更新浮层/原生“检查更新”提供可选 Tomoshi 复选框（`/tomoshi`，默认不勾，已装时隐藏，E370）。用户 StarDict 仍放用户词典目录。
 - 模块治理：`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记高风险 owner；`tests/test_module_contract.py`、`tests/test_architecture_limits.py` 共用 `tests/architecture_budget.py` 预算源；新业务逻辑必须落 owner module，`app.js` 只做组合根/wiring。
 - ADR：25 份（`docs/adr/0001`–`0025`）。V3-lite 当前决策是 ADR-0018；E332 性能实现登记在 `docs/UNRELEASED.md`、`docs/BUGS.md`、`docs/SMOKE.md` 与 `docs/design/PERFORMANCE.md`。
 - 文档切换与状态：`documentGeneration`、切换锁和 `engine-sync` 负责快照/切换事务；`local-edit-state` 捕获/恢复本地编辑；`segment-select` 只读消费门闩。虚拟块/详情/hits 请求按代次或 rowId 请求 token 丢弃迟到响应。

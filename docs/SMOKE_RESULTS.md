@@ -46,6 +46,17 @@
 | 安装器构建 | 通过：`npm run dist` 编译 NSIS 成功；安装包含 `resources/dictionaries/ja-zh-thesaurus`；Setup 约 142.7 MB，含可选 Tomoshi 载荷；自定义页默认不勾选，检测已有安装/已有 tomoshi 时跳过（静态编译与代码守卫）。 |
 | 待真机 | 尚未实际跑 GUI 全新安装三种选择（不勾/勾选/更新），待安装版验证；不把本轮“构建通过”当成安装 UI 通过。 |
 
+## 2026-12-23 E370 静默更新 Tomoshi 选项与安装器复测
+
+| 项 | 结果与证据 |
+|---|---|
+| 更新浮层/原生更新对话框 | 通过（离线）：`tests/test_update_overlay.js` 覆盖可选复选框默认不勾、隐藏条件（已装/仅浏览器）与 `tomoshi` 参数；`packaging-contract` 覆盖主进程 `/tomoshi` 参数与原生 `checkboxLabel`；`workspace-contract` 覆盖 HTML/JS 接线。 |
+| 全新安装不勾选（最终构建，正常文件夹） | 通过：将最终 `Serapi-Setup-2.5.0.exe` 复制到 `%TEMP%` 后 `/currentuser /S /D=<temp target>` 安装；`Serapi.exe` 与 `resources/dictionaries/ja-zh-thesaurus` 到位，`%USERPROFILE%\.serapi\dictionaries\tomoshi` 不存在。 |
+| 静默更新勾选 Tomoshi（最终构建，正常文件夹） | 通过：同一 per-user 目录以 `/currentuser /S /tomoshi` 静默更新；`Serapi.exe` 仍在，Tomoshi 六文件（ifo/idx/dict.dz/README/LICENSE/NOTICE）复制到位。 |
+| 可选页页头 | 已改代码并通过编译/契约：`可选词典 / Tomoshi 完整日中词典`；完整 GUI 全新安装页未在最终构建上重新逐项截图确认。 |
+| 源码目录误报边界 | 待处理：从 `electron/dist` 直接运行 Setup 时 per-user 检查误报“Serapi 无法关闭”；无自定义页/新 appId 对照也复现；同一 exe 复制到 `%TEMP%`/Documents 后安装成功。正式用户从下载目录运行；已在 SMOKE E370 与 BUGS 记录，不声称源码目录路径已修复。 |
+| 结论 | 静默更新可选 Tomoshi 链路（UI 参数 → 主进程 → NSIS `/tomoshi` → 用户词典目录）已跑通；完整 GUI 三路径仍未全部真机复测。 |
+
 ## 当前按 v2.5.0（latest）发布证据的状态
 
 - v2.5.0 提升 latest：`release-evidence.json` 为 `channel=latest`、`p0_latest_ready=true`，P0-01–P0-09 均为 `pass`；用户确认 inline assist 新功能在安装版 v2.5.0 复测通过，其他写回/确认等功能沿用之前版本的真机测试证据。

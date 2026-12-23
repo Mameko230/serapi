@@ -54,7 +54,7 @@ function hideUpdateProgress() {
   if (progress) progress.hidden = true;
 }
 
-async function startUpdateDownload(update) {
+async function startUpdateDownload(update, withTomoshi) {
   const host = window.serapiHost;
   const installer = update && update.installer;
   const button = document.querySelector("#updateDownload");
@@ -75,6 +75,7 @@ async function startUpdateDownload(update) {
       version: update.latest,
       url: installer.url,
       digest: installer.digest,
+      tomoshi: !!withTomoshi,
     });
     if (!result || !result.ok) {
       showRetry();
@@ -128,6 +129,10 @@ function setUpdateOverlayContent(title, detail, available = false) {
   const notes = overlay.querySelector("#updateNotes");
   notes.hidden = true;
   notes.textContent = "";
+  const tomoshiRow = overlay.querySelector("#updateTomoshiRow");
+  const tomoshiBox = overlay.querySelector("#updateTomoshi");
+  if (tomoshiRow) tomoshiRow.hidden = true;
+  if (tomoshiBox) tomoshiBox.checked = false;
   hideUpdateProgress();
   const close = overlay.querySelector("#updateOverlayClose");
   close.textContent = available ? "稍后" : "关闭";
@@ -168,6 +173,10 @@ function openUpdateOverlay(update, manual) {
   notes.hidden = !releaseNotes;
   notes.textContent = releaseNotes;
   notes.scrollTop = 0;
+  const tomoshiRow = overlay.querySelector("#updateTomoshiRow");
+  const tomoshiBox = overlay.querySelector("#updateTomoshi");
+  if (tomoshiRow) tomoshiRow.hidden = !(canInstall && tomoshiBox && !update.tomoshiInstalled);
+  if (tomoshiBox) tomoshiBox.checked = false;
   // Avoid painting the settings scrim and the update scrim in the same frame.
   if (manual) closeSettingsOnUpdateOpen();
   overlay.hidden = false;
@@ -183,7 +192,9 @@ function openUpdateOverlay(update, manual) {
   download.hidden = !canInstall && !canOpenRelease;
   download.textContent = canInstall ? "下载并安装" : "打开下载页";
   download.onclick = async () => {
-    if (canInstall) return startUpdateDownload(update);
+    if (canInstall) {
+      return startUpdateDownload(update, !!(tomoshiBox && tomoshiRow && !tomoshiRow.hidden && tomoshiBox.checked));
+    }
     if (!canOpenRelease) return;
     try {
       const opened = await host.openExternal(update.url);

@@ -37,6 +37,7 @@
 | 待发版 | 架构改造（C 类，ADR-0022，阶段1） | E350 rows_store 引入 opaque string rowId normalize/denseRowNo，entry 不再 Number(id) 丢 opaque，保留前导零与 adapter rowNo | 本分支 | agent | 离线通过，后续阶段待做 |
 | 待发版 | 架构改造（C 类，ADR-0023，初版） | E351 Bridge 注入 injectId/buildId handshake、registry 失败追踪、main 有界重试+脱敏 bridge-status；ready 去 URL | 本分支 | agent | 真机正常握手通过；负向/风控待补 |
 | 待发版 | Bug 修复（B 类） | E346 大文档虚拟占位行缺 rowId 导致批量状态只刷新100行；按 rowNo-1 补 dense id 后全量收敛 | 本分支 | agent | 真机验证 |
+| 待发版 | 功能/修复（B 类） | E370：静默更新可选装 Tomoshi（更新浮层/原生对话框），全新安装可选页页头独立；源码目录直接运行 Setup 的 per-user 误报边界已登记 | 本分支 | agent | 更新浮层/契约/最终 Setup 静默安装通过；完整 GUI 三路径待复测 |
 
 ## 详细记录
 
@@ -337,3 +338,5 @@
 - UI：TM 详情折叠态高度由 `clamp(130px, 30vh, 230px)` 放宽到 `clamp(260px, 38vh, 420px)`，常见条目无需为底部摘要滚动；E368 修复账户/服务器连接页返回：welcomeBack 不再因未定义 helper 隐藏，Esc 返回工作区并收起引擎页，Ctrl+Shift+W 在连接页也返回，帮助/连接页/README 文案与行为一致，回归见 `tests/test_home_view.js`、`tests/test_hits_view.js`。
 
 - 词典：内置 Japanese-Chinese-thesaurus 简体中文常用词库（Unlicense，来源/许可随包）；修复旧 `.memodesk` 个人库路径显示与配置迁移；全新安装可勾选 Tomoshi 全量日中词典（CC BY-SA 4.0，217,538 词条 StarDict），已有安装或本地词典时不显示该页；保留用户 StarDict 入口。详见 `docs/release/THIRD_PARTY_DICTIONARIES.md` 与 `docs/SMOKE.md` E369。
+
+- E370 静默更新入口：老用户自动更新仍走 `/S` 静默安装、不弹安装器页面；在应用内更新浮层和原生“检查更新”对话框新增“同时安装 Tomoshi 完整日中词典（约 19 MB，可选）”复选框（默认不勾；已装 Tomoshi 或无静默安装包时隐藏）。勾选后主进程给安装器追加 `/tomoshi`，NSIS `customInit` 解析并在 `customInstall` 复制到用户词典目录。全新安装可选页页头改为“可选词典 / Tomoshi 完整日中词典”。已知边界：从源码仓库 `electron/dist` 直接运行 Setup 时，electron-builder 26.18 的 per-user 运行检测会误报“Serapi 无法关闭”；同一 exe 复制到下载/临时目录后安装成功，正式用户从 Release 下载路径运行不受源码目录影响。守卫：`tests/test_update_overlay.js`、`electron/tests/packaging-contract.js`、`electron/tests/workspace-contract.js`；详见 `docs/SMOKE.md` E370。

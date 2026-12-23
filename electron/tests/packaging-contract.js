@@ -79,6 +79,9 @@ const installerInclude = fs.readFileSync(path.join(root, 'installer', 'installer
 for (const token of ['Uninstall Serapi.exe', 'tomoshi.dict.dz', 'customPageAfterChangeDir', 'customInstall', 'TomoshiChoice']) {
   assert.ok(installerInclude.includes(token), 'NSIS optional dictionary include missing ' + token);
 }
+assert.ok(installerInclude.includes('"/tomoshi"'), 'silent updates can request the optional Tomoshi payload');
+assert.ok(installerInclude.includes('STR:可选词典') && installerInclude.includes('STR:Tomoshi 完整日中词典'),
+  'the optional dictionary page sets its own MUI header instead of inheriting the directory page header');
 for (const name of ['tomoshi.ifo', 'tomoshi.idx', 'tomoshi.dict.dz', 'LICENSE.md', 'NOTICE.md', 'README.md']) {
   assert.ok(fs.existsSync(path.join(root, '..', 'installer-assets', 'tomoshi', name)),
     'optional Tomoshi installer payload missing ' + name);
@@ -94,6 +97,10 @@ assert.ok(fs.existsSync(path.join(root, build.mac.icon)), 'macOS app icon exists
 assert.match(build.mac.artifactName, /\$\{arch\}/, 'macOS artifact names distinguish CPU architecture');
 
 assert.match(main, /app\.isPackaged/, 'main switches to packaged resources');
+assert.match(main, /function tomoshiInstalled\s*\(/, 'main can tell whether Tomoshi is already installed');
+assert.match(main, /payload\.tomoshi/, 'main accepts the optional Tomoshi flag from the update UI');
+assert.match(main, /'\/S', '\/tomoshi'/, 'main passes the optional Tomoshi flag only to the silent installer');
+assert.match(main, /checkboxLabel[^\n]*Tomoshi/, 'the native update dialog offers the optional Tomoshi dictionary');
 assert.match(main, /process\.resourcesPath/, 'main resolves packaged resources');
 assert.match(main, /getPackagedSidecarPath/, 'main resolves the sidecar for the current platform');
 assert.equal(getPackagedSidecarPath('/resources', 'win32'), path.win32.join('/resources', 'sidecar', 'serapi-sidecar.exe'));

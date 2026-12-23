@@ -22,6 +22,10 @@ Function SerapiTomoshiPage
     Abort
   ${endif}
 
+  GetDlgItem $0 $HWNDPARENT 1037
+  SendMessage $0 0x000C 0 "STR:可选词典"
+  GetDlgItem $0 $HWNDPARENT 1038
+  SendMessage $0 0x000C 0 "STR:Tomoshi 完整日中词典"
   nsDialogs::Create 1018
   Pop $TomoshiDialog
   ${If} $TomoshiDialog == error
@@ -40,6 +44,18 @@ FunctionEnd
 Function SerapiTomoshiPageLeave
   ${NSD_GetState} $TomoshiCheckbox $TomoshiChoice
 FunctionEnd
+
+!macro customInit
+  ; Silent updates launched from the in-app update overlay can request Tomoshi.
+  ${GetParameters} $R0
+  ${GetOptions} $R0 "/tomoshi" $R1
+  ${IfNot} ${Errors}
+    StrCpy $TomoshiChoice "1"
+  ${Else}
+    StrCpy $TomoshiChoice "0"
+  ${EndIf}
+  ClearErrors
+!macroend
 
 !macro customPageAfterChangeDir
   Page custom SerapiTomoshiPage SerapiTomoshiPageLeave

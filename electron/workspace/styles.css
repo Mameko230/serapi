@@ -1879,6 +1879,8 @@ body.dark .confirm-card { background: #202425; border-color: rgba(255,255,255,.1
 .update-arrow { color: var(--jade); }
 .update-copy { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.65; }
 .update-notes { max-height: 220px; overflow: auto; padding: 9px 11px; border: 1px solid var(--line-soft); border-radius: 8px; background: var(--panel-soft); color: var(--body); font-size: 10px; line-height: 1.65; white-space: pre-wrap; }
+.update-tomoshi { display: flex; align-items: flex-start; gap: 8px; color: var(--body); font-size: 12px; line-height: 1.55; cursor: pointer; }
+.update-tomoshi input { margin-top: 2px; accent-color: var(--jade); }
 .update-progress { display: grid; gap: 6px; }
 .update-progress > div:first-child { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 10px; }
 .update-progress b { color: var(--jade); font: 600 10px var(--font-mono); }

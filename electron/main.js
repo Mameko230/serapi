@@ -2102,6 +2102,15 @@ function updateInstaller(release) {
   };
 }
 
+function tomoshiInstalled() {
+  try {
+    const dir = path.join(app.getPath('home'), '.serapi', 'dictionaries', 'tomoshi');
+    return fs.existsSync(path.join(dir, 'tomoshi.ifo')) || fs.existsSync(path.join(dir, 'tomoshi.dict.dz'));
+  } catch (_) {
+    return false;
+  }
+}
+
 function releaseSummary(body) {
   const raw = String(body || '').trim();
   const marked = raw.match(/##\s*更新摘要\s*\n([\s\S]*?)(?=\n##\s|$)/i);
@@ -2184,6 +2193,7 @@ async function downloadAndInstallUpdate(sender, payload) {
   const version = String(payload && payload.version || '').replace(/[^0-9.]/g, '');
   const url = String(payload && payload.url || '');
   const expected = String(payload && payload.digest || '').toLowerCase().replace(/^sha256:/, '');
+  const withTomoshi = !!(payload && payload.tomoshi);
   let parsed = null;
   try { parsed = new URL(url); } catch (_) {}
   const allowedHosts = new Set(['github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com']);
@@ -2225,7 +2235,7 @@ async function downloadAndInstallUpdate(sender, payload) {
         fs.renameSync(target, finalTarget);
         if (sender && !sender.isDestroyed()) sender.send('update:progress', { phase: 'verified', percent: 100 });
         if (process.platform !== 'win32') return { ok: false, error: 'unsupported-platform' };
-        const child = spawn(finalTarget, ['/S'], { detached: true, stdio: 'ignore', windowsHide: true });
+        const child = spawn(finalTarget, withTomoshi ? ['/S', '/tomoshi'] : ['/S'], { detached: true, stdio: 'ignore', windowsHide: true });
         child.unref();
         if (sender && !sender.isDestroyed()) sender.send('update:progress', { phase: 'installing', percent: 100 });
         setTimeout(() => { try { app.quit(); } catch (_) {} }, 500);
@@ -2250,24 +2260,32 @@ async function checkForUpdates(showDialog, options) {
     const current = String(app.getVersion());
     const newer = compareVersions(latest, current) > 0;
     const installer = updateInstaller(release);
+    const hasTomoshi = tomoshiInstalled();
     const result = {
       ok: true, current, latest, newer,
       url: String(release.html_url || 'https://github.com/Mameko230/serapi/releases/latest'),
       installer,
       notes: releaseSummary(release.body),
       source,
+      tomoshiInstalled: hasTomoshi,
     };
     if (showDialog) {
       const detail = newer
-        ? `当前版本 ${current}，最新版本 ${latest}。\n是否下载并安装？`
+        ? `当前版本 ${current}，最新版本 ${latest}。\n是否下载并安装？${installer && !hasTomoshi ? '\n\n可选：同时安装 Tomoshi 完整日中词典（约 19 MB）；勾选后会在更新时静默安装。' : ''}`
         : `当前版本 ${current} 已是最新（远端 ${latest}）。`;
-      const answer = await dialog.showMessageBox(win, {
+      const dialogOptions = {
         type: 'info', title: 'Serapi 更新', message: newer ? '发现新版本' : '已是最新版本',
         detail, buttons: newer ? ['下载并安装', '稍后'] : ['确定'], defaultId: 0, cancelId: 1,
-      });
+      };
+      if (newer && installer && !hasTomoshi) {
+        dialogOptions.checkboxLabel = '同时安装 Tomoshi 完整日中词典（约 19 MB）';
+        dialogOptions.checkboxChecked = false;
+      }
+      const answer = await dialog.showMessageBox(win, dialogOptions);
       if (newer && answer.response === 0) {
         downloadAndInstallUpdate(win && win.webContents, {
           version: latest, url: installer && installer.url, digest: installer && installer.digest,
+          tomoshi: !!(answer.checkboxChecked && installer && !hasTomoshi),
         }).catch(() => {});
       }
     }

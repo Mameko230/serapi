@@ -1378,3 +1378,13 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 5. `dictionary.info` 应列出已安装 tomoshi 且 ready；查 `珍しい` 等词显示 Tomoshi 简体中文完整义项；
 6. Setup 内包含 `resources/dictionaries/ja-zh-thesaurus`；不包含 `resources/sidecar/dictionaries`；
 7. 守卫：test_assets、test_userdata_migration、test_packaging、test_release_ready、packaging-contract；本轮完成 dev 查询/迁移与 NSIS 构建验证，真实 Setup 页面交互待安装版复测。
+
+## E370 静默更新可选 Tomoshi 与可选页页头（2026-12-23）
+
+1. 已有安装发现新版本：更新浮层显示“同时安装 Tomoshi 完整日中词典（约 19 MB，可选，CC BY-SA 4.0）”，默认不勾选；已安装 Tomoshi 或只有浏览器下载时该项隐藏；
+2. 勾选后点“下载并安装”：主进程收到 `tomoshi=true`，静默安装器参数带 `/tomoshi`，更新完成后 `%USERPROFILE%\.serapi\dictionaries\tomoshi\` 存在 `tomoshi.ifo/.idx/.dict.dz` 与 README/LICENSE/NOTICE；
+3. 不勾选时静默更新不创建该目录；原生“检查更新”对话框同样提供可选复选框，已装 Tomoshi 时不显示；
+4. 全新安装可选词典页页头两行为“可选词典 / Tomoshi 完整日中词典”，不再沿用目录页的“选定安装位置”；
+5. 已验证：更新浮层单测 + 契约；最终 Setup 从正常文件夹 `%TEMP%` 执行 per-user 静默安装（不勾选）成功且 Tomoshi 不存在；随后同一安装目录静默更新并带 `/tomoshi`，安装仍成功且六个文件到位；
+6. 已知边界：直接在源码仓库 `electron/dist` 运行 Setup 时，electron-builder 26.18 per-user 运行检测会误报“Serapi 无法关闭”（无自定义页/新 appId 对照也复现）；把同一 exe 复制到下载或临时目录后安装成功。正式用户从 Release 下载后正常安装；源码目录内运行待上游修复/后续处理；
+7. 守卫：`tests/test_update_overlay.js`、`electron/tests/packaging-contract.js`、`electron/tests/workspace-contract.js`；完整 GUI 全新安装三路径（不勾/勾选/本地已有词典跳过）仍未作为真机通过结论。
