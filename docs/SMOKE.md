@@ -1424,6 +1424,16 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 5. 构建与侧车：Setup 含 Tomoshi 可选载荷、无常用词库资源；`dictionary.query かける` 返回 Tomoshi 5 条词条；`dictionary.query 食べる` 仍返回 Tomoshi 简体中文释义；
 6. 守卫：`tests/test_assets.py`、`tests/test_packaging.py`、`tests/test_release_ready.py`、`electron/tests/packaging-contract.js`、`tests/test_update_overlay.js`、SMOKE E373；18:11 整合包已安装（`resources/dictionaries` 不存在、asar 无 `ja-zh`、Tomoshi ready）；用户确认 2026-12-23 真机冒烟证据齐全；全新安装 GUI 三路径与旧版缺失 Tomoshi 的 `/S` 未逐项重跑，由安装器脚本/静态守卫覆盖。
 
+## E379 单字中文术语高亮（待真机验证）（2026-12-24）
+
+> 状态：☐ 未验证（离线单测 + fake DOM 通过，真实 memoQ 页面/安装版待真机）。只改术语高亮资格，不涉及写回/状态。
+
+1. 准备含单个汉字 TB 术语（如「猫」「犬」）的合成测试段，打开该段，确认右栏 TB 命中列表显示该单字术语；
+2. 观察编辑器：该单字汉字在对应原文/译文侧应出现术语高亮（`::highlight(serapi-term-src)` / `::highlight(serapi-term-tgt)` 背景），不再因只有一个字而不高亮；
+3. 同段准备只含单个 ASCII 字母/数字/标点的 TB 命中（如 `A`、`7`、`.`）：确认这些单字符**不**触发术语高亮，正文中相同字母/数字/标点不得整片染色；空白与假名/谚文/emoji 等单字符同样不触发；
+4. 回归：双字及以上 TB 术语仍高亮；重复命中仍只保留一条；长术语仍优先；同一侧仍最多 80 个术语；跨文本节点术语（如 `@` + 拉丁 token）仍高亮；
+5. 守卫：`tests/test_term_highlight.js`（单字常见/扩展 A/兼容/增补平面 Han 放行；单字母/数字/标点/空白/假名/谚文/emoji 排除；去重/最长优先/80 条上限；fake DOM 断言单字 Han 生成 1 个 range 且同文本单字母不生成）、`tests/test_term_highlight_cross_node.js`、`tests/test_term_overlap_index.js`；离线结果见 PR；
+6. 结果：☐ 未验证（待真实 memoQ 页面 + 安装版复测）。
 ## E378 编辑器单列复制 / 跨行 Tag 剪贴板 / 目的地校验粘贴（待安装版真机）
 
 > 用户确认计划：Q3 单列复制 / Q4A 跨列回退 / Q5 粘贴按当前原文校验。当前只有离线、模块与静态契约证据；**未跑安装版真机前不得写成已修复**。使用合成数据（不要用真实正文/项目名/GUID）。
