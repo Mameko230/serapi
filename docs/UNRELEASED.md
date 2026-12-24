@@ -12,7 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
-| 待发版 | 修复 | E379 单字中文术语高亮（TB 命中仅一个汉字时也高亮；单字母等仍排除） | 本 PR（`fix/single-char-term-highlight`） | term-fixer | 离线单测 + fake DOM apply 通过；真实应用/安装版待真机 |
+| 待发版 | 修复 | E379 单字中文术语高亮（TB 命中仅一个汉字时也高亮；单字母等仍排除） | #319（`fix/single-char-term-highlight`） | term-fixer | 离线单测 + fake DOM apply 通过；真实应用/安装版待真机 |
 | — | — | （2.5.1 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.5.1.md，含 #254–#314 / E326–E374） | — | — | — |
 
 ## 详细记录
