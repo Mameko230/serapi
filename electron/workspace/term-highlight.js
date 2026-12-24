@@ -24,13 +24,25 @@
     let timer = null;
     const pending = { force: false, targetOnly: false, roots: new Map() };
 
+    // E379: highlight trimmed TB terms of two or more Unicode code points, plus
+    // exactly one Han character (CJK Unified Ideographs, Ext A, compatibility
+    // and astral Han via \p{Script=Han}). Single Latin letters/digits/
+    // punctuation/spaces and other singletons stay out to avoid noise. Count
+    // code points, not UTF-16 units, so an astral Han surrogate pair is one.
+    const SINGLE_HAN = /^\p{Script=Han}$/u;
+    function isHighlightableTerm(term) {
+      const chars = Array.from(term);
+      if (chars.length >= 2) return true;
+      return chars.length === 1 && SINGLE_HAN.test(chars[0]);
+    }
+
     function termsForSide(side) {
       const terms = [];
       for (const hit of selectHits()) {
         if (!hit || hit.type !== "TB") continue;
         const value = side === "src" ? hit.src : hit.tgt;
         const term = String(value || "").trim();
-        if (term.length >= 2 && !terms.includes(term)) terms.push(term);
+        if (isHighlightableTerm(term) && !terms.includes(term)) terms.push(term);
       }
       return terms.sort((a, b) => b.length - a.length).slice(0, 80);
     }

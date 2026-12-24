@@ -6,6 +6,7 @@
 
 ## 待发版摘要
 
+- **E379 单字中文术语高亮**：TB 命中里的单字汉字术语（常见汉字、扩展 A、兼容汉字及增补平面汉字）现在会进入 CSS Custom Highlight；单 ASCII 字母/数字/标点/空白及其他单字符仍排除，双字及以上术语、去重、最长优先与每侧 80 条上限不变。
 - E378：编辑器单列复制（原文/译文列，跨行保留普通 Tag 与换行 Tag 身份）、跨列纯文本回退、自包含 v2 剪贴板 payload（MIME + HTML metadata）与按当前原文校验的粘贴（未匹配 Tag 跳过并计数，换行 Tag 无目的地模板时退化为纯换行）。dev/离线通过，安装版待真机。
 - **E376 启动幕布 + 短动效**：首帧纸幕（paper / mist）/ 墨玉（graphite）启动幕布，按缓存主题同步选色；`bootWorkspace()` 就绪即退（最短 650ms / 最长 2800ms / 820ms 蒙版揭开）；主页 → 工作区 280ms 退出 + 360ms 进场；右栏参考/QA 指示条 160ms `translateX + scaleX` 滑动 + 面板 6px 淡入。仅动画 `opacity / transform`（启动幕布 `mask-image` 为唯一例外）；reduced-motion / perf-lite 仅淡出或即时。
 
@@ -13,6 +14,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | 修复 | E379 单字中文术语高亮（TB 命中仅一个汉字时也高亮；单字母等仍排除） | #319（`fix/single-char-term-highlight`） | term-fixer | 离线单测 + fake DOM apply 通过；真实应用/安装版待真机 |
 | 待发版 | 功能 / 体验 | E376 启动幕布（纸幕 / 墨玉）+ 主页→工作区转场 + 右栏参考/QA 页签短动效 | #318（`feat/startup-and-motion`） | lead | dev 运行时已验证启动幕布/主题/指示条；主页→工作区由单测覆盖；安装版待 |
 | — | — | （2.5.1 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.5.1.md，含 #254–#314 / E326–E374） | — | — | — |
 | 待合入 | feat | E378 编辑器单列复制 / 跨行 Tag 剪贴板 / 目的地校验粘贴 | #321（587dba1） | clipboard-dev | 离线/模块通过；安装版待真机（SMOKE E378） |
@@ -22,6 +24,16 @@
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
 
+### E379 单字中文术语高亮（2026-12-24，待发版）
+
+- **根因**：`electron/workspace/term-highlight.js` 的 `termsForSide()` 只收 `term.length >= 2` 的 TB 术语，单字汉字在构造 CSS Custom Highlight range 之前就被丢弃。核查 `bridge/hits.js` / `bridge/hits_api.js`、`electron/sidecar.py` 的 TB 命中归一化，以及 `termsForSide`/`terms`/`apply` 全链路：没有其他术语长度门槛，这是唯一闸门。
+- **修复**：新增 `isHighlightableTerm()`：按 `Array.from(term)` 的 Unicode 码点计数，`>= 2` 保持不变；恰好 1 个码点时仅放行 `\p{Script=Han}`（常见汉字、扩展 A、兼容汉字、增补平面/astral 汉字均覆盖）。单 ASCII 字母/数字/标点/空白及其他单字符（假名、谚文、emoji 等）仍排除。`termsForSide` 与派生的 `terms()` 共用该规则；去重、最长优先排序、每侧 80 条上限和 ranges/overlaps 逻辑未改。
+- **数据流向**：仅在本地渲染进程内对已有 TB 命中文本做字符判定与高亮，不新增读取、网络、IPC、存储、日志或遥测。
+- **守卫**：`tests/test_term_highlight.js`（纯 `termsForSide`/`terms`：单字常见/扩展 A/兼容/增补平面汉字通过，单字母/数字/标点/空白/假名/谚文/emoji 排除，重复去重、最长优先、80 条上限；另以 fake DOM 断言单字汉字生成 CSS Custom Highlight range、同文本单字母不生成）、`tests/test_term_highlight_cross_node.js`、`tests/test_term_overlap_index.js`、SMOKE E379。
+- **最小验证**：修复前 `node tests/test_term_highlight.js` 失败（`termsForSide('src')` 实际 `[]`，期望 `['猫','㐀','\uF900']`）；修复后同一命令通过。
+- **全量门禁**：`python scripts/check_arch.py`、`python tests/run_all.py --full`、`cd electron && npm test` 见 PR 最终结果。
+- **待真机**：真实 memoQ 页面/安装版确认单字中文 TB 术语出现高亮、单 Latin 字母不出现（`docs/SMOKE.md` E379）；当前仅离线单测 + fake DOM。
+- **回滚**：还原 `term-highlight.js` 的 `isHighlightableTerm()` 为原 `term.length >= 2` 判断，并回退测试与账本即可；无数据/存储/协议迁移。
 ### E378 编辑器单列复制 / 跨行 Tag 剪贴板 / 目的地校验粘贴
 
 - 类型/分类：feat（用户确认 Q3/Q4A/Q5 的行为变更）；B 类——跨 `clipboard-core.js`、`target-selection.js`、`editor-insert.js` 与 `app.js` 最小接线，不新增模块/IPC/存储/网络。
