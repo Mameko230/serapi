@@ -177,11 +177,13 @@
 - P0-06 行数/tag 数回归；
 - 真机 E164：TM 多行 Tag 插入、片段插入、闭 Tag 完整性。
 
-### 4.6 剪贴板与粘贴校验（E378）
+### 4.6 剪贴板与粘贴校验（E378 / E384）
 
 > 用户确认的 Q3/Q4A/Q5 计划；当前只确认离线/模块证据，安装版真机步骤见 `docs/SMOKE.md` E378。
 
 - **单列复制**：只读选区所在的列——原文列 `.code-row .source-text` 或译文列 `.b-target-line`。按行裁剪选区，首尾行只取所选 span，行间插入换行，裁掉尾部换行；**不读取**行号、行网格、目标行号/计数、另一列、行分隔线或右侧每行字数/总统计。Tag pill 原子处理：选区边界落在 pill 内时按整颗 Tag 处理。
+- **剪切（E384）**：`cut` 事件必须走与 `copy` 相同的选区提取和自包含 payload（不能依赖浏览器原生 cut 的纯文本）。仅当选区只位于可编辑译文列：`preventDefault()`、写入三种格式，再用 `execCommand("delete")` 走原生 `beforeinput/input` 删除事务，让模型从 DOM 重建（不直接 `range.deleteContents()`）。选区只位于只读原文列、跨原文/译文两列或锁定段：不删除任何内容；原文-cut 按复制写入完整 payload，mixed 只写 `text/plain`（不含 Tag）并 toast 说明未删除。若 `execCommand("delete")` 失败，保留已写入的 payload 并提示「剪切未生效，已按复制处理」。
+- **Tag 单 pill 剪切**：与复制单 pill 相同，plain 只含可读标签文本（无前导换行），HTML/MIME payload 携带完整 Tag 身份和 `nativeRef`；粘贴按当前目的地原文绑定。不得再把浏览器默认 cut 的纯文本当成回退来源。
 - **跨行 Tag 身份**：原文列跨行时，行间换行携带 `srcRuns` 中真实换行 Tag 的身份（`{t:"newline",token}` / 原生换行 Tag run）；译文列跨行时按当前原文换行模板按序派生身份，没有可用模板时用普通 `{t:"newline"}`。普通 Tag 与换行 Tag 都保留完整 `nativeRef` 并标记 `copyOfSource`。
 - **跨列混合选区**：选区同时含原文与译文列内容时只写 `text/plain`（两列所选可读文本），不写 Tag、HTML metadata 或自定义 MIME；toast 明确提示已按纯文本复制、不含 Tag。
 - **自包含 payload（v2）**：
@@ -196,7 +198,7 @@
   - 外部纯文本、只保留 `text/plain` 的剪贴板管理器、或没有本 payload metadata 的外部 HTML（含 `data-tag-id` pill）一律按纯文本插入，不猜 Tag、不重建 Tag 胶囊（`sanitizeHtml` 只保留可读文本）；
   - 单 pill 快捷复制（聚焦 pill Ctrl+C / 复制事件）继续保留 Tag 身份；粘贴到缺少该 Tag 的段时跳过并计数，不插入未绑定 Tag；
   - 粘贴后用同一 token 投影刷新右侧行/字统计；多行粘贴按顺序插入并在行拆分后同步定位新行光标，模型 `tgtRuns/tgtLines/tgt` 与 DOM 行数一致。
-- **守卫**：`tests/test_clipboard_e378.js`（纯 token 管线 + fake DOM 列选择）、`electron/tests/workspace-contract.js`、`docs/SMOKE.md` E378。
+- **守卫**：`tests/test_clipboard_e378.js`（纯 token 管线 + fake DOM 列选择）、`tests/test_confirm_badge_e383.js`（`cut` 监听/三格式/`execCommand("delete")` 静态接线）、`electron/tests/workspace-contract.js`、`docs/SMOKE.md` E378 / E384。
 
 ---
 

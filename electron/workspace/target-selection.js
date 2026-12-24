@@ -377,6 +377,22 @@ async function copyTagPill(pill) {
   } catch (_) { toast("复制失败"); }
 }
 
+function writeSelectionPayload(event, picked) {
+  if (!picked || !event || !event.clipboardData) return false;
+  if (picked.mode === "mixed") {
+    // Mixed source+target selection: plain text only, no Tag identity/HTML.
+    event.clipboardData.setData("text/plain", picked.text);
+    toast("选区跨原文/译文两栏，已按纯文本复制（不含 Tag）");
+    return false;
+  }
+  const payload = clipboardCore.buildPayload(picked.tokens, picked.text);
+  if (!payload.text && !picked.tokens.length) return false;
+  event.clipboardData.setData("text/plain", payload.text);
+  event.clipboardData.setData("text/html", payload.html);
+  event.clipboardData.setData("application/x-serapi-fragment", payload.fragment);
+  return true;
+}
+
 document.addEventListener("copy", (event) => {
   const sel = window.getSelection && window.getSelection();
   if (!sel || !sel.rangeCount || sel.isCollapsed) return;
@@ -384,17 +400,71 @@ document.addEventListener("copy", (event) => {
   const picked = clipboardCore.copySelection(range, currentSourceTokens());
   if (!picked || picked.mode === "none" || !event.clipboardData) return;
   event.preventDefault();
+  writeSelectionPayload(event, picked);
+}, true);
+
+// E384: Ctrl+X / menu Cut must use the same self-contained E378 payload as
+// Copy. The browser's default cut writes only its own plain text (and strips
+// our custom MIME), so we must preventDefault and perform the delete ourselves.
+// execCommand("delete") keeps the native edit transaction (beforeinput/input),
+// which lets the workspace model rebuild from the DOM exactly as a normal cut.
+function closestTargetEditor(node) {
+  let el = node && node.nodeType === 3 ? node.parentElement : (node || null);
+  while (el) {
+    if (el.classList && el.classList.contains("b-target-editor")) return el;
+    el = el.parentElement;
+  }
+  return null;
+}
+function cutTargetEditorForRange(range) {
+  if (!range) return null;
+  const startHost = closestTargetEditor(range.startContainer);
+  const endHost = closestTargetEditor(range.endContainer);
+  if (!startHost || startHost !== endHost) return null;
+  if (startHost.getAttribute && startHost.getAttribute("contenteditable") === "false") return null;
+  if (startHost.isContentEditable === false) return null;
+  return startHost;
+}
+document.addEventListener("cut", (event) => {
+  const sel = window.getSelection && window.getSelection();
+  if (!sel || !sel.rangeCount || sel.isCollapsed) return;
+  const range = sel.getRangeAt(0);
+  const picked = clipboardCore.copySelection(range, currentSourceTokens());
+  if (!picked || picked.mode === "none" || !event.clipboardData) return;
+  event.preventDefault();
   if (picked.mode === "mixed") {
-    // Mixed source+target selection: plain text only, no Tag identity/HTML.
+    // Cutting across the read-only source column must never delete it; keep
+    // the same plain-text-only clipboard semantics as mixed Copy.
     event.clipboardData.setData("text/plain", picked.text);
-    toast("选区跨原文/译文两栏，已按纯文本复制（不含 Tag）");
+    toast("选区跨原文/译文两栏，已按纯文本剪切（不含 Tag，未删除内容）");
     return;
   }
-  const payload = clipboardCore.buildPayload(picked.tokens, picked.text);
-  if (!payload.text && !picked.tokens.length) return;
-  event.clipboardData.setData("text/plain", payload.text);
-  event.clipboardData.setData("text/html", payload.html);
-  event.clipboardData.setData("application/x-serapi-fragment", payload.fragment);
+  if (!writeSelectionPayload(event, picked)) return;
+  if (picked.mode !== "target") {
+    // Source column is read-only: Cut behaves as Copy with the Tag payload.
+    toast("原文只读，已复制所选内容");
+    return;
+  }
+  const seg = getSegments()[state.current];
+  const editorHost = cutTargetEditorForRange(range);
+  if (!editorHost) {
+    // mode=target alone does not prove both range endpoints are editable
+    // target content (e.g. a range starting in a source gutter/empty line);
+    // without that proof a cut must not delete anything.
+    toast("选区不在可编辑译文内，已按复制处理");
+    return;
+  }
+  if (seg && seg.locked) {
+    toast("当前段已锁定，已复制所选内容，未剪切");
+    return;
+  }
+  let deleted = false;
+  try {
+    deleted = !!(document.execCommand && document.execCommand("delete"));
+  } catch (_) {
+    deleted = false;
+  }
+  if (!deleted) toast("剪切未生效，已按复制处理");
 }, true);
 
 document.querySelector("#codePane")?.addEventListener("keydown", (event) => {

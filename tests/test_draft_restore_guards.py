@@ -35,7 +35,7 @@ def test_restore_marks_row_as_user_edited():
 
 
 def test_not_confirmed_hint_mentions_local_draft():
-    match = re.search(r"onFailure: \(\{ seg, reason \}\) => \{", APP)
+    match = re.search(r"onFailure: \(\{ seg, reason(?:, localSeq)? \}\) => \{", APP)
     assert match, "confirmCoordinator onFailure wiring not found"
     start = match.end()
     depth = 1

@@ -1488,6 +1488,7 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 
 ## E381 确认写回单通道 + 确认后静默核验（A+C，ADR-0028，安装版关键路径已验证）
 
+> 历史时序：本条记录的是 2.5.3 的「6.5 s 静默窗 + 两次 1 s 读回」行为；2026-12-24 E383（ADR-0030）已把 ack 后结算修订为立即单次只读读回，当前验收以 E383 为准。单写回/回退/零重确认不变量不变。
 > 状态：☑ 关键路径通过（2026-12-24 安装版 2.5.3 真机，真实 memoQ 合成测试文档；另有真实 dev 受控对照）。未重跑全部 8 项（锁定/只读/跟踪/失败注入沿用既有真机证据与离线守卫）。P0 相邻：写回、确认、状态。
 
 1. **挂载条件复现基线**：打开 400 段以上长文档（当前测试文档 2500 段），准备一个“上一段 R2、当前段编辑”的位置；先把 Engine 标签页滚到目标段所在窗口（目标行 ProseMirror view 已挂载），再回到工作区。
@@ -1515,3 +1516,31 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 6. **环境矩阵（至少记录未覆盖项）**：RDP/远程会话、虚拟机、多显示器、高 DPI（125%/150%）、录屏/共享屏幕、Intel/NVIDIA/AMD 显卡、Windows 10/11。异常时先判断是否 Chromium GPU 黑名单/驱动问题；可临时设 `SERAPI_DISABLE_HW_ACCEL=1` 或 `--disable-gpu` 验证软件路径是否正常，再回报。
 7. **验收/回退**：默认路径流畅且无渲染异常；显式关闭回到原软件路径。若某环境出现黑屏/崩溃且无法快速定位，回滚 `electron/main.js`/`gpu-policy.js` 或指导用户使用 `SERAPI_DISABLE_HW_ACCEL=1`（发布说明需附）。**真实安装版未复测前只能写“已实现，待安装版真机验证”。**
 8. 结果：☑ 安装版真机通过（2026-12-24 安装版 2.5.3：GPU 默认 `use-angle=default`/无 `--disable-gpu-compositing`；真实 2500 段测试文档启动整段 56–72fps、揭开段 84.5–96.4fps，仍有少量启动长帧；显式 env/CLI 回 WARP）。环境矩阵仍未覆盖（见 `docs/SMOKE_RESULTS.md` E381/E382 真机节）。
+
+## E383 确认核验提速 + 待核验徽标（ADR-0030，修订 ADR-0028 §B）
+
+> 状态：☑ 真实 memoQ dev 通过（合成 2500 段测试文档；1.31 s / 旧 9.115 s ≈ 7.0×；安装版 2.5.4 待构建后复测）。离线守卫通过；记录见 `docs/SMOKE_RESULTS.md`。P0 相邻：确认、状态、草稿保留。
+> 重点：**提速不等于放宽正确性**——ack 仍要有连续两次 confirmed 整行读回，结算仍只读、可回退、零重确认/零补写。
+
+1. **基线对照**：打开真实 memoQ 测试文档（如 2500 段合成文档），准备一个 R2 之前的段，做一处临时编辑并记录 keydown=0 ms 的时间线（事件 `row-write-result`、`row-action-result`、HTTP `/rows` 读回、DOM 徽标/toast/`#targetState`）。
+2. **正常确认（核心）**：编辑后按 `Ctrl+Enter`。预期：仍只有 1 次 `PUT /rows/<rowId>` + 1 次确认 POST；确认被受理后该行左栏徽标应为**「待核验」而不是「草稿」**（`#targetState` 若还停在原段，应为 `<状态> · 待核验`），正文与核验前逐字一致，草稿保护仍在；ack 到达后立即一次只读 metaOnly 读回，状态 `>= ack` 则徽标整体消失（不再有草稿/待核验），toast/状态提示「已核验」。预期总时长显著低于旧 9.1 s（目标约 ack+一次读回，通常 ~1 s 量级；以真实记录为准）。
+3. **ack 读回次数**：确认 ack 仍须经两次连续 confirmed `/rows`（`scope: entireRow`）读回；可在 bridge/trace 观察两次读回 + 一次 ack 后 refreshRow；把任一读回改成非确认态必须继续轮询，不得提前 ack。
+4. **回退/失败可见（可注入或现网制造）**：ack 后立即读回低于 ack 等级 → 状态投影真实状态、提示「确认未落地」、徽标退回「草稿」、草稿保留、不自动重确认；若读空/异常 → 「确认结果读取失败」，徽标不可残留「待核验」；`handleConfirmFailure` 后行回到草稿/可恢复状态。
+5. **新编辑/保存/拒绝/切换**：待核验期间回到该行输入、普通保存、拒绝或切换文档：旧结算作废，徽标不得残留；新草稿不得被旧 settlement 清掉；确认处理中 bridge 超时（pending）时徽标应退回草稿并显示「确认处理中」，不能永久挂「待核验」。
+6. **正文不变**：核验前（待核验）与核验后（已核验）的 `tgt`/DOM 文本、行数、Tag 结构完全一致；结算只做状态/草稿投影与单行 patch，不重建编辑器。
+7. **回退保护回归**：只读/锁定/跟踪/WritePolicy、写回失败、确认请求失败语义不变；不出现第二次 PUT/自动重确认。
+8. **守卫**：`tests/test_confirm_settlement.js`、`tests/test_new_editor_actions.js`、`tests/test_write_flow_guards.js`、`tests/test_confirm_badge_e383.js`、`tests/test_direct_write.js`、`tests/test_engine_generation_guards.js`、`electron/tests/*`；离线结果见 PR/`docs/UNRELEASED.md`，真实数据记录在 `docs/SMOKE_RESULTS.md` E383 节。
+9. 结果：☑ 真实 memoQ dev 通过（2026-12-24，合成 2500 段测试文档）：编辑后 Ctrl+Enter → 151 ms 写回、1079 ms ack、1310 ms「已核验」；171 ms 起显示 `R2|待核验`，结算后仅 `R2`；1 次 PUT + 1 次确认，无第二次 PUT；row3 恢复 68 字/edited。安装版 2.5.4 复测结果补记于 `docs/SMOKE_RESULTS.md`/发布说明。
+
+## E384 Ctrl+X 剪切 Tag 接入 E378 剪贴板协议（ADR-0030）
+
+> 状态：☑ 真实 memoQ dev 通过（合成 2500 段测试文档 row9；fixture 亦通过；安装版 2.5.4 待构建后复测；锁定/pill-only/多行真机边界未全跑）。P0 相邻：Tag 身份、换行 Tag、正文/行结构。
+
+1. **单 Target Tag 剪切→粘贴**：打开含 `<sprite=...>` 等普通 Tag 的测试段，单击/拖选**只选中一个 Tag pill**（目标译文列），按 `Ctrl+X`。预期：pill 被删除、该段进入草稿（有 input 更新，无丢字/多行错位）；在目标 caret 处 `Ctrl+V`，应粘贴出**原 Tag pill**（绑定到当前原文），`plain` 文本不含前导换行、不出现仅 Tag 键值文本，行数与 Tag 数正确。
+2. **只读原文剪切**：在原文列选中一个 Tag pill 按 `Ctrl+X`：原文 pill 不得被删除（只复制），随后粘贴到译文应得到带身份的 Tag（缺模板/当前原文没有则按 E378 跳过并计数），toast 说明原文只读已复制。
+3. **跨列/锁定**：同时选中原文与译文按 `Ctrl+X`：只写纯文本、不含 Tag、不得删除原文；提示说明未删除。锁定段的译文选区按复制处理不删除。
+4. **pill-only 行与多行**：在只有 Tag 的行或跨多行选区执行剪切→粘贴：验证原 Tag 身份、行数/换行 Tag 计数与服务端原文约束；如选区只剩空行/合并行，应与浏览器原生剪切后的行结构一致，可用 `Ctrl+Z` 撤销。
+5. **复制回归**：普通 `Ctrl+C` 单 Tag/跨行/跨列、聚焦 pill Ctrl+C、粘贴绑定/跳过与插入统计刷新保持 E378 行为，不出现新回归。
+6. **外部纯文本回退**：将剪切所得纯文本粘贴（无 payload）仍只插入可读文本、不猜 Tag；不出现额外换行。
+7. **守卫**：`tests/test_clipboard_e378.js`、`tests/test_confirm_badge_e383.js`（cut 静态接线）、`electron/tests/workspace-contract.js`、`docs/design/UI_TAG_SPEC.md` §4.6；fixture 实测记录在 `docs/SMOKE_RESULTS.md` E384 节。
+8. 结果：☑ 真实 memoQ dev 通过（row9 单 target pill Ctrl+X→Ctrl+V：pill 1→0→1、行数 1、字数 34→24→34、提示「已插入 TM 片段」无跳过/无额外换行；source-only 与 mixed 剪切均未删除；row9 重载后恢复 34 字/1 原生 pill/R2）。锁定段、pill-only 行、多行剪切与安装版 2.5.4 待后续/发布后补测。

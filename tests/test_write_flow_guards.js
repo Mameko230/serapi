@@ -278,6 +278,8 @@ async function confirmAckKeepsDraftUntilQuietWindowSettlement() {
   });
   await h.api.saveCurrentSegment(true);
   await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.strictEqual(h.seg._confirmSettling, true,
+    'accepted confirm shows pending verification instead of the draft badge before the ack');
   const requestId = h.confirms[0][2];
   const handled = h.api.handleRowActionResult({
     action: 'confirm', ok: true, rowId: '6', requestId,
@@ -336,6 +338,24 @@ async function settlementCallbacksProjectOnlyVerifiedTerminalState() {
   assert.ok(g.toasts.some((m) => m.includes('确认未落地')), g.toasts);
   assert.ok(g.status.textContent.includes('确认未落地'), g.status.textContent);
   assert.ok(g.patchedStatuses.some(([no, status]) => no === 7 && status === 'edited'));
+
+  // A settlement readback failure must clear the pending badge while keeping
+  // the recoverable draft/dirty state and never reporting final success.
+  const f = makeHarness({ freshStatuses: false, settlementArmed: true, segment: { status: 'edited' } });
+  await f.api.saveCurrentSegment(true);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  f.api.handleRowActionResult({
+    action: 'confirm', ok: true, rowId: '6', requestId: f.confirms[0][2],
+    status: 'proofread', mappedStatus: 'reviewer2',
+  });
+  assert.strictEqual(f.seg._confirmSettling, true);
+  f.api.handleConfirmFailure({ seg: f.seg, reason: 'verification-failed' });
+  assert.strictEqual(f.seg._confirmSettling, undefined, 'failed verification cannot leave the pending badge stuck');
+  assert.strictEqual(f.seg._dirty, true, 'verification failure keeps the draft-protective dirty state');
+  assert.strictEqual(f.seg._userEdited, true);
+  assert.strictEqual(f.seg._confirmFailed, true);
+  assert.deepStrictEqual(f.clearedDrafts, [], 'verification failure never clears the draft');
+  assert.ok(!f.toasts.some((m) => m.includes('已核验')), 'verification failure must not be reported as final success');
 }
 
 (async () => {

@@ -6,6 +6,8 @@
 - Supersedes: none
 - Amends: ADR-0009（§4 确认/watchdog）、ADR-0010（行写回路径）、ADR-0020（pending/终态回滚）
 
+> 2026-12-24 更新：§B 的固定静默窗/双读时序已由 [ADR-0030](0030-confirm-verification-latency-and-cut-clipboard.md)（E383）修订为 ack 后立即单次只读读回；单写回、连续确认读回、回退保留草稿与零重确认不变。
+
 ## Context
 
 v2.5.2 的 E377 只阻止了「滞后 `listRows` 把已确认行降级成编辑」。用户反馈（当前视频/网页端复核）显示：回退行在 memoQ 网页端**本身就是编辑态**，即确认没有真正落地，不是单纯前端显示问题。

@@ -244,9 +244,13 @@ function segmentRowHtml(s, active) {
   const lock = s.locked
     ? `<span class="seg-lock" title="memoQ 已锁定此行" aria-label="已锁定">锁定</span>`
     : "";
-  const draft = s._dirty || s._userEdited
-    ? `<span class="seg-draft" title="本地草稿未写回；筛选使用 memoQ 已保存内容">草稿</span>`
-    : "";
+  // E383：确认一旦被受理就进入只读核验；草稿仍保留（用于回退恢复），但
+  // 徽标显示「待核验」而不是刺眼的「草稿」，核验通过后整个徽标消失。
+  const draft = s._confirmSettling
+    ? `<span class="seg-verify" title="确认已提交，正在只读核验；通过前本地草稿仍保留">待核验</span>`
+    : (s._dirty || s._userEdited
+      ? `<span class="seg-draft" title="本地草稿未写回；筛选使用 memoQ 已保存内容">草稿</span>`
+      : "");
   return `<div class="seg ${active ? "active" : ""}${s.locked ? " locked" : ""}" data-no="${s.no}" data-status="${normalizeStatus(s.status)}"${s.locked ? ' data-locked="1"' : ""}>
     <div class="seg-no">${s.no}</div><div class="seg-indicator"></div>
     <div class="seg-txt"><div class="seg-src">${sourceInlineHtml(s, "seg-tag", true)}</div><div class="seg-tgt">${targetInlineHtml(s, "seg-tag", true)}</div>
@@ -551,7 +555,7 @@ function renderSegmentList(options) {
   bindSegmentListDelegation();
   updateSegReturn();
 }
-
+
     return {
       segTagsHtml,
       inlineRunHtml,

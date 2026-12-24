@@ -1,6 +1,6 @@
 # 性能方案与实测记录
 
-更新时间：2026-12-24（v2.5.3；性能结论沿用 E329–E332；E380 高亮调度核对见 E380 节；E382 GPU 合成见 E382 节）
+更新时间：2026-12-24（v2.5.3；性能结论沿用 E329–E332；E380 高亮调度核对见 E380 节；E382 GPU 合成见 E382 节；E383 确认核验见文末）
 
 ## 目标
 
@@ -136,3 +136,10 @@
 - **E332（整体切换）**：虚拟切换不再提前关闭 `virtualRowsEnabled`、不整表重建；行高测量改合并 rAF + 批读→批写 + 缓存 + 最多一次修正；`applyPreviewContext` 一次建 rowNo→seg Map、`previewRows` 仅保留 maxLen/previewTextLines；`syncTargetEditorLayout` 批量读 natural heights 后统一写回。
 - **E332 dev 单实例对比（真实 MTPE 3618 ↔ 合成2500；只记元数据）**：修复前 GC后 WS约951MB/private446MB，切换未GC峰值1529/997MB，DOM峰值挂载3618个`.seg`/34898节点，首次READY约6.0s、50ms timer最大间隔约1037ms；修复后主方向READY约0.39s、最大间隔159ms（clean run115ms）、`.seg`最多14、节点峰值2811，private峰值约598–650MB；反向切回READY约0.44s、最大间隔约322–340ms（近期干净对照286ms），仍高于250ms目标，作为残余项保留。GC后曾测约private 552MB/WS1043MB（含新文档缓存/V3索引），稳定态绝对值未明显低于初始，后续仍需观察。
 - **范围约束（Q1–Q4 用户确认）**：先切换抖动/峰值再常驻内存；保留虚拟列表架构；不改 Electron/Chromium flags、不手动GC、不加常驻worker/第三方库。未保留无收益且有时回退的 rAF/占位渲染/滚动分派/inline调度试验；真实结果只写 dev，安装版按 `docs/SMOKE.md` E329–E332 复测。
+
+## E383：确认后核验延迟（2026-12-24，ADR-0030）
+
+- **旧基线（真实 memoQ dev，合成 2500 段，keydown=0 ms）**：写回完成 154 ms、确认 POST 结束 254 ms、bridge ack 1280 ms；ack 后固定 6.5 s 静默窗 + 两次 `rowStatuses`（间隔 1 s）→ 首次读回 7799–7958 ms、第二次 8978–9113 ms，DOM 在 9115 ms 才清掉「R2+草稿」。总延迟约 9.1 s。
+- **结论**：协议等待不是主要耗时；6.5 s 是 E381 移除 view dispatch 后的遗留保护窗，且 bridge ack 本身已由两次连续 confirmed 整行读回构成。E383 把首次 poll 250→0 ms、两次 confirmed 间隔 350→200 ms，并在 ack 后立即做一次只读 `rowStatuses` 结算（不再等 6.5 s + 两次 1 s）。契约仍要求两次 bridge 读回 + 一次结算读回，回退/读空/取消/零重确认语义不变。
+- **预期**：总时长从约 9.1 s 降到确认 POST + 两次读回 + 一次 metaOnly 读回（约 1 s 量级）；真实数字与 DOM 时间线记录在 `docs/SMOKE_RESULTS.md` E383 节（待真实会话复测后更新）。离线守卫：`tests/test_confirm_settlement.js`、`tests/test_new_editor_actions.js`。
+- **风险**：单次立即结算不再覆盖 ack 后 >0.1–0.3 s 的晚到服务端回退；依赖 E381 单写回后 33 s 稳定实测与后续只读刷新纠正。若未来重新引入双写/新原生覆盖，需恢复更长观察窗。
