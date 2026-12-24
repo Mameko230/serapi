@@ -1,5 +1,20 @@
 # SMOKE 结果（当前窗口）
 
+## 2026-12-24 v2.5.2 本日改动 dev 冒烟（E376–E380，用户指定 dev，不是安装版真机）
+
+> 环境：release 分支源码 dev Electron 45.5.0，隔离临时 profile/data（SERAPI_ENGINE_FIXTURE_API=1、SERAPI_WORKSPACE_ONLY=1、临时 LOCALAPPDATA/SERAPI_DATA_DIR + 合成 fixture）；没有读/改真实项目，也没有构建/安装 Setup。仅记录计数、状态、token 结构；测试用合成文本，无真实正文/URL/GUID。用户随后自行在 dev 复测动画并确认可发版。
+
+| 项 | 结果与证据 |
+|---|---|
+| E376 启动幕布/转场/页签 | 通过（dev fixture）：Page.reload 后 125ms #startupSplash 可见（startup-veil、opacity 1）、232ms startup-booting、约 1049ms is-leaving，随后工作区出现（300 段虚拟脚手架、代码行就绪）；指示条 translateX(0px) scaleX(27)，参考 27px / QA offset 42 width 43 → QA translateX(42px) scaleX(43) 对齐。未做帧率级 profiling；用户 dev 观感由用户复测。 |
+| E377 确认状态不回退 | 通过（dev fixture，300 段虚拟列表 + 注入 capabilities.features.rowStatuses=true）：初始第 1 段 manuallyConfirmed / 徽标「已确认」、virtualRowsEnabled=true、freshStatusAvailable=true；仅把 listRows 的第 1 行改成 partiallyEdited、rowStatuses 保持 manuallyConfirmed，并让测试用 refreshRowCacheByRow 把缓存同步为 meta 后，4.5s 与 7.5s 后第 1 段仍「已确认」。补充观察：若把 rowStatuses 也改成 edited（双源一致）则按既有规则降为「编辑」。另：在 fixture 的 refreshRowCacheByRow 完全 no-op 的不真实模型下，2.4s 验证会把 list 当 tie-breaker 短暂降级、下一轮 poll 又恢复；真实 bridge 的 refresh 会 POST /rows 刷新缓存，这提示真实慢刷新场景仍值得日常观察（见 release notes 未覆盖）。 |
+| E378 剪贴板单列/绑定/回退 | 通过（dev fixture，原文/译文合成行含普通 Tag、换行）：Ctrl+C 真实复制原文两行 → text/plain 2 行、无译文列/无行号/无空行，fragment v2 的 tokens 为 text×3 + tag:mq:rxt*×1 + newline×1；复制译文只含译文 2 行（text×2 + newline）；混合跨列只写 text/plain（html/fragment 长度 0）且 toast「选区跨原文/译文两栏，已按纯文本复制（不含 Tag）」。失焦后贴回同段原文：目标插入 1 个 Tag pill，tgtLines/.b-target-line 均 3、#editorStat「3 行 · 30 / 46 字」。复制原文行 2 贴到原文无该 Tag 的行 1：目标 pill 0、toast「跳过 1 个当前原文没有的 Tag」、文字与普通换行仍插入、tgtLines/DOM 均 2、统计「2 行 · 9 / 38 字」。>30s/剪贴板管理器只保留 text/plain 仅由无内存缓存/离线测试覆盖，未做实际长等待。 |
+| E379 单字中文术语 | 通过（dev fixture）：注入 TB 命中「力」（单字 Han）及「が」/「3」（单字符非 Han，排除）；CSS.highlights 中 serapi-term-src=1、serapi-term-tgt=1，ranges 文本均为「力」；punct-full=2 同时存在。 |
+| E380 标点首屏自动高亮 | 通过（dev fixture）：正常选中且已 detail loaded 时、不输入任何字符 punct-full=2；将 fixture readSegment 改为返回 {ok:false} 后重载，_detailUnavailable=true、_detailLoading=false、_detailLoaded=false，临时正文仍显示（1 行）且未输入时 punct-full=2。 |
+| 离线门禁 | python tests/run_all.py --full → 180/180 passed（40 py + 140 js）；cd electron && npm test → 12/12 contracts PASS；python scripts/check_arch.py → PASS（27 ADR；92 scripts；21 modules；app.js 4,275）；node --check bridge/bridge.js 通过（release 分支）。 |
+| 冒烟限制 | 以上为隔离 dev + 合成 fixture；不是安装版 N1–N24，不是真实 memoQ 长文档确认/回读；E377/E378 的真实 memoQ 语义与慢刷新仍应在使用中观察。Setup 由 v2.5.2 tag 触发的 Windows workflow 构建；本地曾构建但未使用、未安装。 |
+
+
 ## 2026-12-22 dev P0 矩阵（当前修复后版本，仅 dev 非安装版）
 
 > 范围为真实 memoQ 测试文档 + dev Electron；不是安装版 N1–N24。结果包含破坏性测试修改的测试文档行，不能作为清洁文档核验。
@@ -21,7 +36,7 @@
 
 > 这个文件回答：**最近版本的真机/冒烟结果是什么？还有哪些待真机？**
 > 历史窗口：[archive/smoke/README.md](archive/smoke/README.md)（含 2026-12-08 与 2026-12-18 归档）。归档只移动，不删除。
-> 当前窗口：`v2.5.1` latest（2026-12-23）。发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.5.1.md](release/RELEASE_2.5.1.md)；v2.5.0 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件只保留当前版本与当前待办窗口；12-22 前证据已归档，见 `archive/smoke/`。
+> 当前窗口：`v2.5.2` latest（2026-12-24）。发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.5.2.md](release/RELEASE_2.5.2.md)；v2.5.0 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件只保留当前版本与当前待办窗口；12-22 前证据已归档，见 `archive/smoke/`。
 
 ## E376 启动幕布与短动效 dev 运行时记录（2026-12-24，仅 dev，安装版待）
 
