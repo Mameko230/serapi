@@ -4,7 +4,7 @@
 > 这是当前事实快照，不是路线图；逐次变更只查 `docs/UNRELEASED.md`、`docs/SMOKE.md` 和 `docs/adr/`，不在本文件堆历史流水账。
 
 - 更新时间：2026-12-24
-- 分支：`feat/startup-and-motion`（从 `main` 852eed1 切出，PR 待开/待合）；`main` 仍为 v2.5.1 latest
+- 分支：`feat/startup-and-motion`（从 `main` 852eed1 切出，PR #318 待 review/合入）；`main` 仍为 v2.5.1 latest
 - 发布：`v2.5.1`（latest）。2026-12-23 发布词典/更新/UI/稳定性合集；安装版 18:11 构建已由用户确认冒烟证据齐全；既有 P0 写回/确认真机证据沿用并见 `docs/SMOKE_RESULTS.md`。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`。
 
