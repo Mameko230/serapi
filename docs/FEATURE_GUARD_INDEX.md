@@ -12,7 +12,7 @@
 | 不假保存/失败保留内容 | `tests/test_direct_write.js`；`tests/test_row_statuses_api.js`；`tests/test_write_flow_guards.js`；workspace-contract | E65/E168 |
 | 确认与写回同一 rowId | `tests/test_new_editor_actions.js`；workspace-contract | E68/E87 |
 | 无编辑不改状态 | `tests/test_row_status.js`；`tests/test_row_statuses_api.js`；workspace-contract | E57/E71/E80/E88 |
-| 换行 Tag 不丢/不多 | `tests/test_newline_runs.js`；`tests/test_newline_tags.py`；`tests/test_newline_write_attrs.js` | E56/E72/E82 |
+| 换行 Tag 不丢/不多 | `tests/test_newline_runs.js`；`tests/test_newline_tags.py`；`tests/test_newline_write_attrs.js`；`tests/test_clipboard_e378.js` | E56/E72/E82/E378 |
 | 权限/只读/WritePolicy | `tests/test_write_policy.py`；`tests/test_direct_write.js`；`tests/test_write_flow_guards.js` | 待真机 |
 | 隐私脱敏 | `tests/test_api_fixtures.py`；`tests/test_process_guards.py` | 提交前人工 |
 | 切行草稿按输入时快照保存，旧 timer 不读取新行 DOM | `tests/test_autosave_manager.js`；`tests/test_document_switch.js`；workspace-contract | E264 |
@@ -167,6 +167,7 @@
 | E371 安装版 sidecar 随包更新与词典查询恢复（旧版自动补装已由 E373 撤销） | `electron/tests/packaging-contract.js`、`tests/test_update_overlay.js`、`docs/SMOKE.md` E371 | 安装版 sidecar RPC 通过；强制补装已移除 |
 | E374 浅色柔和档只加深原文（不动译文/标题/高对比）；Ctrl+K 搜索栏三列等宽严格居中 | `tests/test_ui_contrast_search.py`、`electron/tests/workspace-contract.js`、SMOKE E374 | 浏览器几何/计算色 + 契约；18:11 安装版 + 用户确认真机冒烟证据齐全 |
 | E375 release workflow 发布说明路径修正（`docs/release/RELEASE_$ver.md`） | `tests/test_release_workflow.py`、release workflow run | 重打 tag 后 workflow 通过；v2.5.1 Release 已发布 |
+| E378 编辑器单列复制/跨行 Tag 剪贴板/目的地校验粘贴：复制只取所选列（排除行号/网格/另一列/右侧统计）；跨行保留普通与换行 Tag 身份；跨列→纯文本 + hint；粘贴按当前原文绑定 Tag（未匹配跳过并计数、换行 Tag 无模板退化纯换行）；自包含 v2 payload（MIME + HTML metadata），无内存缓存/失焦清空；粘贴后右侧行列统计刷新 | `tests/test_clipboard_e378.js`、`electron/tests/workspace-contract.js` | E378（离线/dev 通过；安装版待真机） |
 | E377 虚拟列表周期 `listRows` 补丁状态单调（P0-05 相邻）：已确认/已审校行不被滞后行缓存降回已编辑；被拦下的低状态走既有 `scheduleStatusVerification` 只读双源校验；`statusDowngradeAllowed` 本机写回放行与无 `rowStatuses` 旧适配器语义保留；正文/锁定/字数更新仍应用；`app.js` 仅两行依赖接线 | `tests/test_engine_generation_guards.js`、`electron/tests/module-wiring-contract.js`、SMOKE E377 | E377（离线通过，待真机） |
 | E376 启动幕布（纸幕/墨玉，缓存主题首帧）+ 主页→工作区 280/360ms 转场 + 右栏参考/QA 页签指示条/面板淡入 | `tests/test_startup_motion.py`、`tests/test_home_view.js`、`tests/test_chrome_layout.js`、`tests/test_ui_config.js`、`tests/test_motion_spec.py`、SMOKE E376 | dev Electron 启动时间线/主题/指示条通过；主页→工作区单测通过；安装版待真机 |
 | E380 初始标点高亮：detail 加载中不画临时 pass（防闪）；detail 成功 `renderEditor` 后重排；detail 失败保留已渲染正文 / 本地编辑期间 detail 到达时 `_detailLoading` 清除后补发一次共享高亮；缓存/reselect 正常；单 rAF 合并 + 35ms 去抖 + IME guard，无第二绘制通道 | `tests/test_punctuation_initial_highlight.js`（真实 segment-detail/term-highlight/punctuation-view + fake DOM 定时器/rAF 生命周期与调度守卫）、`tests/test_punctuation_view.js`、`tests/test_segment_detail.js`、`tests/test_row_switch_orchestrator.js`、`tests/test_hits_select_start.js`、`electron/tests/workspace-contract.js`、SMOKE E380 | 离线 fake DOM + 隔离 fixture 通过；真实应用/安装版待真机 |
