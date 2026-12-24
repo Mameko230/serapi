@@ -72,6 +72,7 @@ docs/
 - 版本：`2.5.1`（latest）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
 - `main`：以 `git log -1` 为准；截至 2026-12-23 已含到 #314（词典/更新/UI/稳定性合集；E326–E374）
-- 门禁：`check_arch PASS`、`full 177/177`、Electron contracts `12/12`
+- 门禁：`check_arch PASS`、`full 178/178`、Electron contracts `12/12`
 - ADR：27 份；P0/写回语义沿用既有安装版证据，2026-12-23 P0 矩阵/关键回归见 SMOKE_RESULTS
-- 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md) E329–E332；当前待发版以 [UNRELEASED.md](UNRELEASED.md) 为准（发布后已清空）
+- 待发版：E378 编辑器单列复制/跨行 Tag 剪贴板/目的地校验粘贴（dev/离线通过，安装版真机待验；见 [UNRELEASED.md](UNRELEASED.md) 与 [SMOKE.md](SMOKE.md) E378）
+- 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md) E329–E332；当前待发版以 [UNRELEASED.md](UNRELEASED.md) 为准

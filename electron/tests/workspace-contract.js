@@ -55,11 +55,11 @@ assert.ok(app.includes('function insertNextTag('), 'F9 tag insert wired');
 assert.ok(editorRenderMod.includes('contenteditable="${locked ? "false" : "true"}"')
   && app.includes('function targetStateText('),
   'locked segments render read-only while keeping their status visible');
-assert.ok(app.includes('function sanitizeTargetClipboardHtml')
-  && targetSel.includes('selectedTargetContainsTag') && app.includes('function copyTagPill(')
-  && targetSel.includes('document.addEventListener("copy"')
-  && targetSel.includes('internalTagClipboard') && app.includes('clipboardTokensFromHtml'),
-  'Tag copy/paste keeps canonical tokens and a document-wide fallback');
+assert.ok(app.includes('function sanitizeTargetClipboardHtml') && app.includes('function copyTagPill(')
+  && targetSel.includes('document.addEventListener("copy"') && targetSel.includes('clipboardCore.copySelection')
+  && targetSel.includes('clipboardCore.preparePasteTokens') && targetSel.includes('application/x-serapi-fragment')
+  && targetSel.includes('跳过 ${prepared.skipped} 个当前原文没有的 Tag') && !targetSel.includes('internalTagClipboard')
+  && !targetSel.includes('window.addEventListener("blur"'), 'E378 clipboard payload binds to destination source');
 assert.ok(css.includes('#targetEditor .tag-pill,')
   && css.includes('#codePane .source-text .tag-pill { user-select: text;'),
   'target and source Tag pills are selectable for copy');

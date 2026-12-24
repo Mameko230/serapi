@@ -47,7 +47,7 @@
 ## E218 锁定段 / Tag clipboard / F9 后标点（待真机）
 
 1. 打开含 memoQ 锁定段的新版文档：左栏该行显示锁定标记，段状态仍显示 R1/R2；点进后 target 只读，普通输入、F9、Enter、Ctrl+S/Ctrl+Enter 都不能改内容。
-2. 在未锁段选中一个 Tag pill 复制，粘贴到另一段/同一段：Tag 身份和显示名保留，不变成纯文本；复制文本+Tag 的混合选区同样保留 Tag。
+2. 在未锁段选中一个 Tag pill 复制，粘贴到原文含该 Tag 的另一段/同一段：Tag 身份和显示名保留，不变成纯文本；复制文本+Tag 的单列混合选区同样保留 Tag。粘贴到原文没有该 Tag 的段时按 E378 跳过并 toast 计数，不插入未绑定 Tag（E378 起语义变更）。
 3. 在未锁段按 F9 插入 Tag 后，用中文输入法打一次句号，只出现一个标点；英文句号同样只出现一个。
 4. TM/TB 面板在切换段和强制刷新后不再出现 “Cannot read properties of undefined (reading 'map')”。
 5. 守卫：workspace-contract、test_filter_runtime.js、test_store_core.js；结果记录 E218。
@@ -1423,3 +1423,20 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 4. 代码守卫：`installer.nsh` 不含 `update-choice` 或旧版自动补装分支；`main.js` 不再传 `update-choice`，`withTomoshi` 仅为 true 时才带 `/tomoshi`；
 5. 构建与侧车：Setup 含 Tomoshi 可选载荷、无常用词库资源；`dictionary.query かける` 返回 Tomoshi 5 条词条；`dictionary.query 食べる` 仍返回 Tomoshi 简体中文释义；
 6. 守卫：`tests/test_assets.py`、`tests/test_packaging.py`、`tests/test_release_ready.py`、`electron/tests/packaging-contract.js`、`tests/test_update_overlay.js`、SMOKE E373；18:11 整合包已安装（`resources/dictionaries` 不存在、asar 无 `ja-zh`、Tomoshi ready）；用户确认 2026-12-23 真机冒烟证据齐全；全新安装 GUI 三路径与旧版缺失 Tomoshi 的 `/S` 未逐项重跑，由安装器脚本/静态守卫覆盖。
+
+## E378 编辑器单列复制 / 跨行 Tag 剪贴板 / 目的地校验粘贴（待安装版真机）
+
+> 用户确认计划：Q3 单列复制 / Q4A 跨列回退 / Q5 粘贴按当前原文校验。当前只有离线、模块与静态契约证据；**未跑安装版真机前不得写成已修复**。使用合成数据（不要用真实正文/项目名/GUID）。
+
+准备：一段原文两行以上、含普通 Tag 与至少一个换行 Tag（如 `mq:ch`），译文多行（可用合成段或粘贴合成内容），或选两段原文同类 Tag 不同的段落。
+
+1. **单列复制 · 原文**：只在原文列跨行拖选（首尾都落在行中间）→ 粘到外部纯文本编辑器：只出现原文列所选文本，不含行号/目标计数/行网格/右侧每行字数或总数/译文列；行数与选区一致、无成串空行；首尾只含所选 span；Tag 只以可见标签文本出现，不含 token JSON/`nativeRef`/metadata。
+2. **单列复制 · 译文**：只在译文列跨行拖选 → 外部粘贴同样不含原文列/行号/计数；无空行；末行末尾没有多余空行。
+3. **混合跨列**：从原文列拖选到译文列（或反向）→ 应用 toast 明确提示按纯文本复制（不含 Tag）；外部粘贴只有两列可读文本、无 Tag 数据；剪贴板检查只有 `text/plain`（没有 Serapi 的 HTML metadata / `application/x-serapi-fragment`）。
+4. **跨行 Tag 回贴 + 统计**：复制原文列含普通 Tag + 换行 Tag 的跨行范围 → 粘到当前译文光标处（也试另一段原文含同类 Tag 的段）：普通 Tag 绑定当前段原文身份，换行位置/行数正确；粘贴后右侧「N 行 · 源/译 字」、每行字数徽标、DOM 行数、模型 `tgtRuns/tgtLines/tgt` 一致；Ctrl+S / 确认后重开回读，换行 Tag 与原文对应、不丢不多。
+5. **未匹配普通 Tag 跳过**：复制含当前段原文没有的普通 Tag 的片段（从另一段/另一文档）→ 粘到当前译文：该 Tag 不插入，周围文本仍插入，toast 显示 `跳过 N 个当前原文没有的 Tag`（N 为跳过 Tag token 数）；保存后没有未绑定/无编号 Tag。
+6. **换行 Tag 无目的地模板**：复制带换行 Tag 的片段 → 粘到当前段原文没有换行 Tag 的译文：不插入换行 Tag，只留普通换行、文本仍跨行；toast 的 N 包含该 Tag；保存/回读不伪造原生编号。
+7. **纯文本回退**：把同一内容粘到只保留纯文本的外部工具再复制回来，或只保留 `text/plain` 的剪贴板管理器：只按纯文本插入，不生成 Tag；从外部网页 HTML 复制带 `tag-pill data-tag-id` 的片段：粘后只是文本（胶囊外壳被剥离），不恢复为 Tag。
+8. **自包含 / 失焦 / 跨段文档**：复制后切换窗口失焦、等待 >30s 再回来粘贴仍保留 Tag；跨段、跨文档粘贴有效；不要求跨应用重启（外部只留纯文本时按第 7 条）。确认没有写盘/localStorage/网络。
+9. **单 pill 快捷复制**：聚焦一个 Tag pill 按 Ctrl+C → 粘到含该 Tag 的段：身份保留；粘到原文没有该 Tag 的段：跳过并 toast 计数，不插入未绑定 Tag。
+10. **守卫**：`tests/test_clipboard_e378.js`（纯 token 管线 + fake DOM 单列/混合/跨行/绑定/HTML-only 往返/纯文本回退）；`electron/tests/workspace-contract.js`。离线/dev 通过；安装版真机待验。
