@@ -139,6 +139,7 @@ body.resizing-cols .ProseMirror { pointer-events: none; }
 }
 
 .rail-tabs {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 15px;
@@ -180,8 +181,29 @@ body.resizing-cols .ProseMirror { pointer-events: none; }
 }
 
 .rail-tab[aria-selected="true"]::after {
-  background: var(--jade);
+  background: transparent;
 }
+
+.rail-tab-indicator {
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  height: 2px;
+  width: 1px;
+  border-radius: 99px;
+  background: var(--jade);
+  transform-origin: left center;
+  transition: transform 160ms var(--ease-out);
+  will-change: transform;
+  pointer-events: none;
+}
+
+/* The incoming pane fades in 6px; the outgoing pane is hidden immediately so
+   the tab can never be perceived as stale or duplicate in the accessibility tree. */
+.rail-section:not([hidden]) { animation: rail-pane-in 160ms var(--ease-out) both; }
+@keyframes rail-pane-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.rail-qa-badge, .rail-qa-dot { transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out); }
 
 .rail-qa-badge {
   min-width: 22px;

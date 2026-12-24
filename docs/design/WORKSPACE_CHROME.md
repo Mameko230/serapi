@@ -77,3 +77,11 @@
 - 三档：标准 / 柔和 / 高对比（配置值 `standard / strong / high`；旧 `strong` 兼容为柔和）。
 - 浅色“柔和”只把原文专用 `--source-ink` 提到标准译文的 `--ink`；译文、标题、图标、右栏不变；不把 `--ink` 推到近黑。高对比档保持原强度作为无障碍上限；深色模式保持原逻辑。
 - 守卫：`tests/test_ui_contrast_search.py`、`electron/tests/workspace-contract.js`。
+
+## 10. 启动幕布与短动效（E376）
+
+- **启动幕布**：`#startupSplash` 是 `.app` 之前的真实首帧节点，不是 boot 完成后才插入的空壳；浅色系（paper/mist）用**纸幕**，深色系（graphite）用**墨玉**。`ui-config.js` 在应用主题时把 `light|dark` 写入 `localStorage["serapi:startup-tone"]`，`boot-glue.js` 在 `bootWorkspace()` 同步读取，所以不需要为读主题多等侧车/配置；首次无缓存默认纸幕，配置到达后随 `ui-config` 切换。最短显示 `650ms`、最长 `2800ms`，就绪即退；退出为 `820ms` 径向蒙版揭开 + 淡出。`prefers-reduced-motion` 与 `perf-lite` 只淡出（`200ms`，最短 `120ms` / 最长 `500ms`）。启动时真实落地页始终是 `#homeScreen`（无文档时的主页），不是 `#welcome` 连接卡片。
+- **主页 → 工作区**：`applySnapshot()` 传入 `enterWorkspaceView({ animate: true })` 时，`#homeScreen` 上浮 `-8px` 淡出 `280ms`，随后隐藏 home 并加 `body.view-entering-workspace`，工作区 `360ms` 上移 `6px` 淡入，`420ms` 后清理；boot、测试、reduced-motion、`startup-booting` 均走原即时切换。只动 `opacity + transform`，不重排布局。
+- **右栏参考 / QA 页签**：`.rail-tabs` 内的独立 `.rail-tab-indicator` 是唯一指示条；active `::after` 保持透明占位。指示条固定 `width: 1px`，只通过 `transform: translateX(offsetLeft) scaleX(offsetWidth)` 在 `160ms` 内滑动与伸展（不动画 `width`）。进入面板用 `rail-pane-in 160ms` 从 `translateY(6px)` + `opacity: 0` 淡入；离场继续立即 `hidden`，保证无重复/过期面板。窗口尺寸变化与 `ResizeObserver` 会重新对齐；主页模式隐藏 rail 时指示条可为 0，进入工作区后自动恢复。
+- 动效 token、禁止项和降级规则以 [MOTION.md](MOTION.md) 为准；`mask-image` 仅用于启动幕布固定覆盖层。
+- 守卫：`tests/test_startup_motion.py`、`tests/test_home_view.js`、`tests/test_chrome_layout.js`、`tests/test_ui_config.js`；SMOKE E376。

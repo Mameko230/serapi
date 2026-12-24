@@ -55,6 +55,10 @@ function applyUiConfig(config) {
     if (deps.getSegments().length && document.querySelector("#segList")) deps.renderSegmentList();
   }
   document.body.classList.toggle("dark", next.outer_theme === "graphite");
+  const startupTone = next.outer_theme === "graphite" ? "dark" : "light";
+  try { if (typeof localStorage !== "undefined") localStorage.setItem("serapi:startup-tone", startupTone); } catch (_) {}
+  const startupSplash = document.querySelector("#startupSplash");
+  if (startupSplash) startupSplash.dataset.tone = startupTone;
   if (next.tag_palette !== "follow") document.body.classList.add("tag-palette-" + next.tag_palette);
   document.documentElement.style.setProperty("--editor-fs", next.editor_font_size + "px");
   document.documentElement.style.setProperty("--detail-content-size", next.detail_font_size + "px");

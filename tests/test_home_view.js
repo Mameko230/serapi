@@ -25,6 +25,12 @@ const els = {
   '#welcomeBack': welcomeBack,
   '#homeStatus': { textContent: '', classList: { toggle() {} } },
 };
+const homeClasses = new Set();
+els['#homeScreen'].classList = {
+  add: (name) => homeClasses.add(name),
+  remove: (name) => homeClasses.delete(name),
+  contains: (name) => homeClasses.has(name),
+};
 const document = {
   body: { classList: { add: (...names) => names.forEach((n) => classes.add(n)), remove: (...names) => names.forEach((n) => classes.delete(n)), contains: (n) => classes.has(n) } },
   querySelector: (sel) => els[sel] || null,
@@ -96,6 +102,62 @@ assert.strictEqual(welcomeBack.hidden, false);
 welcomeBack.clickHandler();
 assert.strictEqual(els['#welcome'].hidden, true);
 assert.strictEqual(hideCalls, 3, 'home-only close does not touch an engine that has no workspace to restore');
+
+// E376: home -> workspace is a two-step handoff (home leaves 280ms, workspace
+// settles 360ms) and only runs for an explicit animated transition. Reduced
+// motion and the startup-booting gate take the original instant path.
+const pendingTimers = new Map();
+let nextTimerId = 1;
+context.setTimeout = (fn, ms) => {
+  const id = nextTimerId++;
+  pendingTimers.set(id, { fn, ms });
+  return id;
+};
+context.clearTimeout = (id) => { pendingTimers.delete(id); };
+function runNextTimer(expectedMs) {
+  const [id, timer] = pendingTimers.entries().next().value || [];
+  assert.ok(timer, 'expected a pending transition timer');
+  pendingTimers.delete(id);
+  assert.strictEqual(timer.ms, expectedMs);
+  timer.fn();
+}
+
+context.window.matchMedia = () => ({ matches: false });
+api.showHomeView();
+assert.strictEqual(els['#homeScreen'].hidden, false);
+api.enterWorkspaceView({ animate: true });
+assert.strictEqual(els['#homeScreen'].hidden, false, 'home stays painted while it leaves');
+assert.ok(homeClasses.has('is-leaving'), 'home gets the leave class');
+assert.ok(classes.has('home-mode'), 'home-mode persists until the leave completes');
+assert.ok(!classes.has('view-entering-workspace'));
+runNextTimer(280);
+assert.strictEqual(els['#homeScreen'].hidden, true, 'home hides when its 280ms exit ends');
+assert.ok(!homeClasses.has('is-leaving'));
+assert.ok(!classes.has('home-mode'));
+assert.ok(classes.has('view-entering-workspace'), 'workspace settles only after home is gone');
+runNextTimer(420);
+assert.ok(!classes.has('view-entering-workspace'));
+assert.strictEqual(pendingTimers.size, 0);
+
+context.window.matchMedia = () => ({ matches: true });
+api.showHomeView();
+api.enterWorkspaceView({ animate: true });
+assert.strictEqual(els['#homeScreen'].hidden, true, 'reduced motion switches immediately');
+assert.ok(!classes.has('view-entering-workspace'));
+assert.strictEqual(pendingTimers.size, 0);
+
+context.window.matchMedia = () => ({ matches: false });
+api.showHomeView();
+classes.add('startup-booting');
+api.enterWorkspaceView({ animate: true });
+assert.strictEqual(els['#homeScreen'].hidden, true, 'startup veil suppresses the handoff animation');
+assert.strictEqual(pendingTimers.size, 0);
+classes.delete('startup-booting');
+
+api.showHomeView();
+api.enterWorkspaceView();
+assert.strictEqual(els['#homeScreen'].hidden, true, 'boot and other callers keep the instant path');
+assert.strictEqual(pendingTimers.size, 0);
 
 const mainJs = fs.readFileSync(path.join(__dirname, '..', 'electron', 'main.js'), 'utf8');
 const preloadJs = fs.readFileSync(path.join(__dirname, '..', 'electron', 'preload.js'), 'utf8');
