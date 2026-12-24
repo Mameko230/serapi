@@ -1,5 +1,18 @@
 # SMOKE 结果（当前窗口）
 
+## 2026-12-24 E381 真实 memoQ dev 挂载/未挂载对照（A+C，非安装版）
+
+> 环境：`Serapi-wt-write` 分支源码 dev Electron，独立 temp profile/data（仅复制 `app.json`，不复制草稿/正文；登录会话为本地已有测试会话）。测试文档为合成 `serapi_smoke_2500_zh-ja_tags.xlsx`；测试前第 18 段 R2、第 19/20 段 edited（上一轮已修改）。只记录行号、rowId、状态、请求时序与字数长度，不记录正文/URL/GUID。**安装版待真机。**
+
+| 阶段 | 结果与证据 |
+|---|---|
+| 修复前对照（v2.5.2 源码，临时只读 trace） | row19 未挂载 view：`row-write-result direct:true`，15:41:14.141 仅一次 PUT `/rows/18`，confirm 后 reviewer2，1 分半后仍 R2；row20 已挂载 view：`direct:false`，15:42:07.500 手动 PUT `/rows/19`、confirm，09.369 ack reviewer2，随后 12.545 出现 memoQ 原生 autosave 第二次 PUT `/rows/19`（首次 PUT 后 5.0 s）→ 服务端 `partiallyEdited`，左栏显示编辑。 |
+| E381 A（单写回） | 挂载第 20 行 view（Engine 网格滚到 18–24 行）且已隐藏 Engine；编辑第 20 段（追加测试字符）后 Ctrl+Enter：`row-write-result direct:true`、仅一次 PUT `/rows/19`（08:02:40.085，响应 partiallyEdited）；20 s 内**无**第二次 PUT。 |
+| E381 C（静默核验） | 同一确认：ack reviewer2 后约 1.2/3.7/7.7 s 轮询，左栏第 20 段一直 R2 且草稿徽标保留，toast「reviewer2（待核验）」；随后 toast「R2 · 已核验」、草稿徽标消失（约 8 s 终态）；状态保持 R2 超过 60 s，无回退。另一轮重复（row20 再次编辑 Z 并确认）同样在约 7.7 s 后「已核验」，无回退。 |
+| E381 Engine 只读刷新 | 写时 Engine 第 20 行 view 挂载：写后隐藏视图文字仍为旧长度 44；`showEngine` 后约 4 s 主进程自动只读 reload 完成并挂载行，滚到 18–24 行读到新长度 45（与写入一致）；工作区当前段/状态不变。未向活 ProseMirror dispatch。 |
+| 离线门禁 | `python tests/run_all.py --full` → **181/181 passed**（含新 `tests/test_confirm_settlement.js` 等）；`npm --prefix electron test` → **12/12 contracts PASS**；`python scripts/check_arch.py` PASS。 |
+| 冒烟限制 | 仅 dev 真实 memoQ + 合成测试文档；非安装版、非 N1–N24 全矩阵；回退路径未在真实服务端人为制造（由 `tests/test_confirm_settlement.js` / `test_write_flow_guards.js` 合成覆盖）。测试文档 row20 正文追加了测试字符并确认；row19 已是 R2。 |
+
 ## 2026-12-24 v2.5.2 本日改动 dev 冒烟（E376–E380，用户指定 dev，不是安装版真机）
 
 > 环境：release 分支源码 dev Electron 45.5.0，隔离临时 profile/data（SERAPI_ENGINE_FIXTURE_API=1、SERAPI_WORKSPACE_ONLY=1、临时 LOCALAPPDATA/SERAPI_DATA_DIR + 合成 fixture）；没有读/改真实项目，也没有构建/安装 Setup。仅记录计数、状态、token 结构；测试用合成文本，无真实正文/URL/GUID。用户随后自行在 dev 复测动画并确认可发版。

@@ -226,6 +226,7 @@ let bridgeBundle = null;
 let lastEngineEvent = null;
 let engineBridgeReady = false;
 let engineLastLoadOk = false;
+let engineViewStale = false;
 let sidecar = null;
 let sidecarReady = false;
 let tray = null;
@@ -1142,6 +1143,10 @@ function setEngineVisible(visible) {
     try { win.addBrowserView(engine); } catch (_) {}
     engine.setBounds(engineAreaBounds());
     engine.webContents.focus();
+    if (engineViewStale) {
+      engineViewStale = false;
+      reloadEngineNow();
+    }
     broadcastTabs();
   } else {
     // Do not remove: an attached offscreen BrowserView keeps its renderer and
@@ -1680,7 +1685,7 @@ ipcMain.handle('config:update-ui', (_event, patch) => {
   }
 });
 ipcMain.handle('engine:show', () => { autoReturnArmed = false; setEngineVisible(true); return true; });
-ipcMain.handle('engine:reload', () => {
+function reloadEngineNow() {
   if (!engine || engine.webContents.isDestroyed()) return false;
   engineInjected = false; engineBridgeReady = false;
   engine.__serapiInjected = false; engine.__serapiBridgeReady = false;
@@ -1688,6 +1693,10 @@ ipcMain.handle('engine:reload', () => {
   bridgeBundle = null;
   engine.webContents.reload();
   return true;
+}
+ipcMain.handle('engine:reload', () => {
+  engineViewStale = false;
+  return reloadEngineNow();
 });
 ipcMain.handle('tabs:list', () => tabPayload());
 ipcMain.handle('tabs:create', () => {
@@ -1710,6 +1719,10 @@ ipcMain.on('engine:bridge', (_event, payload) => {
   try {
     const parsed = JSON.parse(String(payload));
     lastEngineEvent = { type: parsed.type || '', time: Date.now() };
+    if (parsed.type === 'row-view-stale') {
+      engineViewStale = true;
+      if (engineVisible) { engineViewStale = false; reloadEngineNow(); }
+    }
     if (parsed.type === 'bridge-ready') {
       const readyData = parsed.data || {};
       if (!currentInjectExpectation
@@ -1738,6 +1751,7 @@ ipcMain.handle('engine:load', (_event, rawUrl, options) => {
   }
   if (parsed.username || parsed.password) return { ok: false, error: 'credentials-in-url' };
   autoReturnArmed = true;
+  engineViewStale = false;
   const active = activeEngineTab();
   if (active) active.url = url;
   engine.webContents.loadURL(url);

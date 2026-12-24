@@ -32,6 +32,7 @@ window.SerapiWriteBack = (() => {
     refreshVisibleStatuses,
     scheduleStatusSync,
     armConfirmWatchdog,
+    armConfirmSettlement,
     clearConfirmWatchdog,
     traceStatusSources,
     canUseFreshStatuses,
@@ -431,7 +432,16 @@ function handleRowActionResult(data) {
       seg.status = mapped;
       const newer = (Number(seg._localEditSeq) || 0) !== Number(tx.savedSeq);
       statusAuthority.begin(seg.key, mapped, 5000, "row-action-ack");
-      if (!newer) {
+      let settling = false;
+      if (!newer && typeof armConfirmSettlement === "function") {
+        settling = !!armConfirmSettlement(seg, String(seg.tgt || ""), Number(tx.savedSeq) || 0, mapped, String(d.status || ""));
+      }
+      if (settling) {
+        // C: the first ack is not final. Keep the draft and dirty state until
+        // the quiet-window readback proves the status did not regress.
+        seg._confirmSettling = true;
+        delete seg._confirmFailed;
+      } else if (!newer) {
         seg._dirty = false; seg._userEdited = false; delete seg._confirmFailed;
         clearDraft(seg);
       }
@@ -439,9 +449,13 @@ function handleRowActionResult(data) {
       patchSegmentListRow(seg);
       if (getSegments()[state.current] === seg) {
         if (typeof targetStateText === "function") $("#targetState").textContent = targetStateText(seg);
-        $("#statusNote").textContent = `第 ${seg.no} 段 · ${mapped}`;
+        $("#statusNote").textContent = settling
+          ? `第 ${seg.no} 段 · ${mapped} · 确认待核验`
+          : `第 ${seg.no} 段 · ${mapped}`;
       }
-      toast(newer ? `第 ${seg.no} 段旧版本已确认，新编辑仍保留` : `第 ${seg.no} 段 · ${mapped}`);
+      toast(newer ? `第 ${seg.no} 段旧版本已确认，新编辑仍保留`
+        : settling ? `第 ${seg.no} 段 · ${mapped}（待核验）`
+          : `第 ${seg.no} 段 · ${mapped}`);
       return true;
     }
     if ((Number(seg._localEditSeq) || 0) === Number(tx.savedSeq)) {
@@ -472,6 +486,54 @@ function handleRowActionResult(data) {
     timeout: false,
   });
   return true;
+}
+
+// ADR-0028 C: terminal quiet-window settlement callbacks. The coordinator owns
+// when these fire; this module projects the verified terminal state onto the
+// row UI and only now releases the draft/dirty protection.
+function handleConfirmSettled(info) {
+  const data = info || {};
+  const seg = data.seg
+    ? (getSegments().find((item) => item && String(item.key) === String(data.seg.key)) || data.seg)
+    : null;
+  if (!seg) return;
+  if (data.localSeq !== undefined && (Number(seg._localEditSeq) || 0) !== Number(data.localSeq)) return;
+  const finalStatus = normalizeStatus ? normalizeStatus(data.status || seg.status || "") : String(data.status || "");
+  if (finalStatus) seg.status = finalStatus;
+  seg._dirty = false;
+  seg._userEdited = false;
+  delete seg._confirmSettling;
+  delete seg._confirmFailed;
+  clearDraft(seg);
+  noteFilterStatusChange(seg.no, seg.status, true);
+  patchSegmentListRow(seg);
+  if (getSegments()[state.current] === seg) {
+    if (typeof targetStateText === "function") $("#targetState").textContent = targetStateText(seg);
+    $("#statusNote").textContent = `第 ${seg.no} 段 · ${statusLabel(seg.status)} · 已核验`;
+  }
+  toast(`第 ${seg.no} 段 · ${statusLabel(seg.status)} · 已核验`);
+}
+
+function handleConfirmRegressed(info) {
+  const data = info || {};
+  const seg = data.seg
+    ? (getSegments().find((item) => item && String(item.key) === String(data.seg.key)) || data.seg)
+    : null;
+  if (!seg) return;
+  if (data.localSeq !== undefined && (Number(seg._localEditSeq) || 0) !== Number(data.localSeq)) return;
+  const finalStatus = (normalizeStatus ? normalizeStatus(data.status || "edited") : String(data.status || "")) || "edited";
+  seg.status = finalStatus;
+  seg._dirty = true;
+  seg._userEdited = true;
+  seg._confirmFailed = true;
+  delete seg._confirmSettling;
+  noteFilterStatusChange(seg.no, seg.status, true);
+  patchSegmentListRow(seg);
+  if (getSegments()[state.current] === seg) {
+    if (typeof targetStateText === "function") $("#targetState").textContent = targetStateText(seg);
+    $("#statusNote").textContent = `第 ${seg.no} 段 · 确认未落地 · 已回到${statusLabel(seg.status)} · 草稿已保留`;
+  }
+  toast(`第 ${seg.no} 段确认未落地：memoQ 已回到「${statusLabel(seg.status)}」，草稿已保留；回到该行可重新确认`);
 }
 
 async function rejectAllowed(host, seg) {
@@ -678,7 +740,9 @@ async function rejectCurrentSegment() {
       writeFailureText,
       saveCurrentSegment,
       rejectCurrentSegment,
-      handleRowActionResult
+      handleRowActionResult,
+      handleConfirmSettled,
+      handleConfirmRegressed
     };
   }
   return { create };

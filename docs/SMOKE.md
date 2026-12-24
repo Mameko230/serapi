@@ -1485,3 +1485,17 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 6. 回归：双字/单字术语高亮仍由 `term-highlight` 控制；术语内标点不叠两种样式；`perf-lite`、深色/主题、IME 组合输入下行为不变；
 7. 守卫：`tests/test_punctuation_initial_highlight.js`（fake DOM/定时器驱动真实 segment-detail/term-highlight/punctuation-view：加载中 0 次、慢失败/本地编辑各补 1 次、detail 成功 1 次、缓存/reselect 1 次、同帧合并 1 次、单调度入口/单去抖/无第二通道源码守卫）、`tests/test_punctuation_view.js`、`tests/test_segment_detail.js`、`tests/test_row_switch_orchestrator.js`、`tests/test_hits_select_start.js`、`electron/tests/workspace-contract.js`；离线结果见 PR；
 8. 结果：☐ 未验证（待真实 memoQ 页面 + 安装版复测）。
+
+## E381 确认写回单通道 + 确认后静默核验（A+C，ADR-0028，待真机验证）
+
+> 状态：☐ 未验证（真实 dev 受控对照通过；安装版/完整真机矩阵待验证）。P0 相邻：写回、确认、状态。
+
+1. **挂载条件复现基线**：打开 400 段以上长文档（当前测试文档 2500 段），准备一个“上一段 R2、当前段编辑”的位置；先把 Engine 标签页滚到目标段所在窗口（目标行 ProseMirror view 已挂载），再回到工作区。
+2. **编辑+确认（view 已挂载）**：在当前段译文做一处临时修改（出现草稿/已保存提示）后按 `Ctrl+Enter`。预期：只发一次 `PUT /rows/<rowId>`（DevTools Network/本机 trace 无约 5 秒后的第二次 PUT）；`row-write-result.direct === true`；左栏先显示 R2/确认态且草稿徽标保留，toast「待核验」；约 8 秒后 toast 显示「已核验」、草稿徽标消失、状态仍为 R2。静置 ≥20 秒，状态不得回退；memoQ 网页端该行也为 R2/proofread，正文与写入一致。
+3. **对照（view 未挂载）**：把 Engine 网格滚回顶部/目标段不在挂载窗口，用另一待测段重复第 2 步。预期同样只发一次 PUT、同样「待核验」→约 8 秒「已核验」、状态稳定；无晚到 autosave。
+4. **回退可见（如可制造）**：在确认回执后、约 6.5 秒静默窗口内，用 memoQ 网页端/另一个会话把该行改回 edited（若现场难制造，可由 harness 注入）。预期 Serapi 不把它当成功：回退 toast/状态提示包含「确认未落地」、行回到编辑+草稿、草稿保留、不自动重新确认、不抢当前焦点。
+5. **新编辑/切走**：在待核验期间回到该行再输入（或换文档），旧 settlement 必须作废，不得在稍后清掉新草稿/把旧快照覆盖回来；普通保存/拒绝仍按既有语义。
+6. **Engine 只读刷新**：挂载条件下确认完成后切到 Engine 标签页（或让其显示）：Engine 页应只读重载并显示最新译文（不是旧文本）；工作区当前段/草稿/状态保持不变。不得通过向活编辑器 dispatch 伪造编辑来刷新。
+7. **权限/失败语义回归**：锁定、只读、跟踪修改、WritePolicy 拒绝仍零写回且保留草稿；写回失败、确认请求失败仍保留草稿并提示；watchdog 不自动二次确认。
+8. **守卫**：`tests/test_direct_write.js`（挂载 view 仍单 PUT/`direct:true`/`writeView` 零调用/`row-view-stale` 与 main 只读刷新静态契约）、`tests/test_newline_write_attrs.js`、`tests/test_confirm_settlement.js`、`tests/test_write_flow_guards.js`、`tests/test_new_editor_actions.js`、`tests/test_engine_generation_guards.js`、`tests/test_engine_events.js`、`electron/tests/*`；`docs/SMOKE_RESULTS.md` 2026-12-24 E381 节记录真实 dev 数据。
+9. 结果：☐ 未验证（安装版待真机；真实 dev 已完成挂载/未挂载/Engine 刷新对照，记录见 `docs/SMOKE_RESULTS.md`）。

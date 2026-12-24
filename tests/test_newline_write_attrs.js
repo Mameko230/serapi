@@ -1,5 +1,6 @@
-// 换行 Tag 写回契约：view 节点必须复用源段 mq:ch 的 PM attrs（含 output），
-// PUT symbols 也必须带同一个 output。合成 view/rows，不联网。
+// 换行 Tag 单通道写回契约（A）：即使目标 view 已挂载，writeSegment 也只走
+// rowId PUT，不得 dispatch memoQ 活编辑器；PUT 里的 mq:ch 仍复用源段
+// output/属性（从只读源 view 补齐），direct 结果返回服务端 readback。
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -15,23 +16,21 @@ for (const file of ['adapter_dom.js', 'tag_identity.js', 'segment_view.js', 'seg
 const viewApi = context.window.__mdSegmentView.create({ tagIdentity: context.window.__mdTagIdentity });
 assert(viewApi && typeof viewApi.newWriteSegment === 'function');
 
-const createdTags = [];
 const schema = {
   marks: {},
   text: (text) => ({ isText: true, text, marks: [] }),
-  nodes: { tag: { create: (attrs) => { createdTags.push(attrs); return { type: { name: 'tag' }, attrs }; } } },
+  nodes: { tag: { create: (attrs) => ({ type: { name: 'tag' }, attrs }) } },
 };
-let viewNodes = [];
 const doc = {
   attrs: { rowId: 0, segmentType: 'target', locked: false },
-  forEach(fn) { viewNodes.forEach(fn); },
+  forEach() {},
   content: { size: 0 },
   textBetween: () => '',
 };
 const view = {
   dom: null,
   state: { schema, doc, tr: { replaceWith: (from, to, nodes) => ({ nodes }) } },
-  dispatch(tr) { viewNodes = tr && Array.isArray(tr.nodes) ? tr.nodes : []; },
+  dispatch() { throw new Error('writeSegment must not dispatch into the live Engine view'); },
 };
 
 const sourceAttrs = {
@@ -44,6 +43,7 @@ const rawSourceTag = {
   attributes: [{ type: 1, name: 'val', value: '\r\n' }],
 };
 let putBody = null;
+let viewWrites = 0;
 
 const api = context.window.__mdSegmentApi.create({
   detect: () => 'new',
@@ -54,7 +54,7 @@ const api = context.window.__mdSegmentApi.create({
   readView: () => ({ srcTokens: [{ t: 'tag', name: 'mq:ch', display: { text: 'br' }, attrs: sourceAttrs }] }),
   oldRead: () => ({}),
   editFlags: () => ({ tracking: false, readOnly: false }),
-  writeView: viewApi.newWriteSegment,
+  writeView: () => { viewWrites += 1; return { ok: true }; },
   refreshRow: () => {},
   putRow: (rid, body) => {
     putBody = body;
@@ -62,7 +62,6 @@ const api = context.window.__mdSegmentApi.create({
       target: { symbols: body.symbols.map((symbol) => ({ ...symbol, output: undefined })) } };
   },
   tokenSymbols: viewApi.newTokenSymbols,
-  readbackSymbols: viewApi.newReadbackSymbols,
   rowStatus: () => 'edited',
   symbolsText: () => 'AB',
   symbolsPlain: () => 'AB',
@@ -74,20 +73,19 @@ const api = context.window.__mdSegmentApi.create({
 const wrote = api.writeSegment(
   [{ t: 'text', v: 'A' }, { t: 'newline' }, { t: 'text', v: 'B' }], '0');
 assert.strictEqual(wrote.ok, true, wrote);
-assert.ok(createdTags.length >= 1, 'view tag node created');
-const nlNode = createdTags.find((attrs) => attrs && attrs.name === 'mq:ch');
-assert.ok(nlNode, createdTags);
-assert.strictEqual(String(nlNode.output), '1', nlNode);
-assert.deepStrictEqual(JSON.parse(JSON.stringify(nlNode.attributes)), {
-  val: { type: 1, name: 'val', value: '\r\n' },
-}, 'ProseMirror receives name-keyed attrs while the wire format stays an array');
+assert.strictEqual(viewWrites, 0, 'single-writer: a mounted target view must not be dispatched');
+assert.strictEqual(wrote.direct, true, 'single-writer: result is a direct row PUT');
 assert.ok(putBody && Array.isArray(putBody.symbols), putBody);
 const nlSymbol = putBody.symbols.find((sym) => sym && sym.name === 'mq:ch');
 assert.ok(nlSymbol, putBody.symbols);
 assert.strictEqual(String(nlSymbol.output), '1', nlSymbol);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(nlSymbol.attributes)), [
+  { type: 1, name: 'val', value: '\r\n' },
+], 'wire format keeps name-keyed attributes as an array');
 const readbackNl = wrote.targetSymbols.find((sym) => sym && sym.name === 'mq:ch');
-assert.strictEqual(String(readbackNl.output), '1',
-  'post-write readback combines server symbols with the editor native output');
+assert.ok(readbackNl, 'direct write keeps server target symbols for Tag verification');
+assert.strictEqual(readbackNl.output, undefined,
+  'direct readback is the server response; missing native output is tolerated by direct verification');
 
 const rawRxt = {
   type: 2, tagType: 1, inlineTagType: 2, name: 'mq:rxt', output: '7',

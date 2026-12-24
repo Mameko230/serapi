@@ -11,16 +11,18 @@
 ## 验证状态（2026-12-24，v2.5.2 发布）
 
 ```text
-python tests/run_all.py --full    180/180 passed
+python tests/run_all.py --full    181/181 passed（含 E381）
 Electron contracts                12/12 passed（electron/package.json 的 npm test）
-python scripts/check_arch.py      PASS（27 ADR；governance/arch limits/workspace graph/bridge/platform/packaging）
+python scripts/check_arch.py      PASS（28 ADR；governance/arch limits/workspace graph/bridge/platform/packaging）
 ```
 
 > 本轮 E376–E380 的 dev 合成 fixture 冒烟与离线门禁通过；真实 memoQ 长文档/安装版未逐项复跑（SMOKE_RESULTS 2026-12-24；P0 既有真机证据沿用）。
+> E381（A+C，ADR-0028）离线 181/181 + Electron 12/12 通过；真实 dev 挂载/未挂载对照与 Engine 只读刷新通过，安装版待真机（见 `docs/SMOKE_RESULTS.md` 2026-12-24 E381 节）。
 
 ## 当前架构事实
 
-- workspace：`electron/workspace/module-graph.json` 登记 92 scripts；`app.js` 4,275 行组合根（预算 4,318）；bridge 38/38 ESM 源 + 预构建 bundle。模块职责与依赖顺序以 module graph 与 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md` 为准。
+- workspace：`electron/workspace/module-graph.json` 登记 92 scripts；`app.js` 4,280 行组合根（预算 4,318）；bridge 38/38 ESM 源 + 预构建 bundle。模块职责与依赖顺序以 module graph 与 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md` 为准。
+- 确认写回（E381，ADR-0028）：`writeSegment` 只走一次 rowId `PUT /rows/{rowId}`（不 dispatch Engine 活 ProseMirror）；挂载 view 只读，写后发 `row-view-stale`，main 下次显示 Engine 时只读 reload。确认回执不立即算成功：`confirm-coordinator` 在静默 6.5s 后连续两次 `rowStatuses` ≥ ack 才 `onSettled` 清草稿/报「已核验」；回落 `onRegressed` 投影真实状态、保留草稿并提示「确认未落地」，不自动重确认。
 - 剪贴板（E378）：编辑器复制按列裁剪（原文 `.source-text` / 译文 `.b-target-line`），排除行号、网格、目标计数、另一列与右侧字数；跨行保留普通 Tag 与换行 Tag 身份；混合跨列只复制纯文本并 toast。payload 为 v2 自包含（`application/x-serapi-fragment` + 带 metadata 的 `text/html` + `text/plain`），不依赖 30s 内存缓存/blur，不写盘/localStorage/网络。粘贴（仅译文编辑器）按当前目的地原文用 `TagCore.sourceOccurrences`/`bindSourceTags` 校验：未匹配普通 Tag 跳过、无目的地模板的换行 Tag 退化为普通换行，N>0 toast `跳过 N 个当前原文没有的 Tag`；外部纯文本/HTML 不猜 Tag。粘贴后刷新右侧行列统计；纯 token/fake DOM 守卫 `tests/test_clipboard_e378.js`。
 - Workspace chrome：右栏参考/QA tabs、三栏拖拽、无底栏；QA 统一问题清单并按规则卡片；TM 当前原文干净、TM 行统一差异、只看差异为明细列表；折叠详情默认最大高度 `clamp(260px, 38vh, 420px)`；账户/服务器连接页保留返回工作区，Esc 返回并收起引擎页，Ctrl+Shift+W 在连接页同样返回（E368）；Ctrl+K 搜索栏三列等宽严格窗口居中（E374）。
 - 高亮渲染：`editor-render` 拥有编辑 DOM，`term-highlight` 拥有术语 CSS ranges，`punctuation-view` 拥有标点/引号/空格绘制与唯一合并 rAF 入口 `scheduleHighlightView`（`schedulePunctuationView` 为别名）；E380 修复 `_detailLoading` 清除后不 `renderEditor` 的失败/本地编辑路径不补发标点高亮（详见 `docs/design/PERFORMANCE.md` E380）。
