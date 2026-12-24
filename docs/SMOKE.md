@@ -1440,6 +1440,14 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 8. **自包含 / 失焦 / 跨段文档**：复制后切换窗口失焦、等待 >30s 再回来粘贴仍保留 Tag；跨段、跨文档粘贴有效；不要求跨应用重启（外部只留纯文本时按第 7 条）。确认没有写盘/localStorage/网络。
 9. **单 pill 快捷复制**：聚焦一个 Tag pill 按 Ctrl+C → 粘到含该 Tag 的段：身份保留；粘到原文没有该 Tag 的段：跳过并 toast 计数，不插入未绑定 Tag。
 10. **守卫**：`tests/test_clipboard_e378.js`（纯 token 管线 + fake DOM 单列/混合/跨行/绑定/HTML-only 往返/纯文本回退）；`electron/tests/workspace-contract.js`。离线/dev 通过；安装版真机待验。
+## E377 长文档确认后已确认行不回退为“已编辑”（2026-12-24，已实现，待真机验证）
+
+1. 打开 400 段以上的长文档（走虚拟列表），把第 1 段确认，再确认下一段并等待至少 3 个周期刷新（约 10 秒）观察左栏状态徽标：先前已确认的段必须保持“已确认”，不能跳回“已编辑”（修复前：`listRows` 旧缓存把前一行 confirmed 覆盖为 edited）；
+2. 连续确认多行并触发自动跳转，回到前面的已确认行（含 100 段虚拟块边界两侧）滚动/等待：状态不抖动，`rowStatuses` 与界面一致；确认保护窗（约 20 秒）到期后再等一个刷新周期仍保持；
+3. 真实降级仍可达：在 memoQ 侧把某条已确认行改回编辑（或由服务端返回更低的权威状态），等待只读双源校验/状态同步后，该行应正确显示为“已编辑”，不得永久卡在“已确认”；
+4. 本机写回放行：对已确认段做真实编辑后 Ctrl+S，状态可随服务端返回呈现“已编辑”；若内容未变 Ctrl+S，不得发 PUT、不得改成“已编辑”；
+5. 恢复测试段：把测试段恢复为原始内容与状态（必要时从 memoQ 历史恢复），不记录真实正文、项目名、GUID 或 URL；
+6. 守卫：`node tests/test_engine_generation_guards.js`（虚拟列表 stale `listRows` 不降级、正文更新仍应用、`statusDowngradeAllowed` 放行、无 `rowStatuses` 旧适配器、双源验证可降级）、`node electron/tests/module-wiring-contract.js`；离线通过；真机结果待记录，不得写成“已修复”。
 ## E376 启动幕布（纸幕 / 墨玉）与短动效（2026-12-24，待安装版真机）
 
 > 守卫：`tests/test_startup_motion.py`、`tests/test_home_view.js`、`tests/test_chrome_layout.js`、`tests/test_ui_config.js`、`tests/test_motion_spec.py`。

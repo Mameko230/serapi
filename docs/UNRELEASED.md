@@ -16,6 +16,7 @@
 | 待发版 | 功能 / 体验 | E376 启动幕布（纸幕 / 墨玉）+ 主页→工作区转场 + 右栏参考/QA 页签短动效 | #318（`feat/startup-and-motion`） | lead | dev 运行时已验证启动幕布/主题/指示条；主页→工作区由单测覆盖；安装版待 |
 | — | — | （2.5.1 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.5.1.md，含 #254–#314 / E326–E374） | — | — | — |
 | 待合入 | feat | E378 编辑器单列复制 / 跨行 Tag 剪贴板 / 目的地校验粘贴 | #321（587dba1） | clipboard-dev | 离线/模块通过；安装版待真机（SMOKE E378） |
+| 待发版 | Bug 修复（B 类，P0-05 相邻） | E377：虚拟列表周期 `listRows` 补丁加状态单调守卫，旧行缓存不得把已确认/已审校行降回已编辑；低状态改走既有只读双源校验 | #320 / ea02553 | status-fixer | 离线守卫通过，待真机（SMOKE E377） |
 
 ## 详细记录
 
@@ -30,6 +31,14 @@
 - 插入/统计：多行粘贴同步把光标落到新行再插入下一行并跳过延迟聚焦；粘贴/程序化插入后刷新右侧行列统计（`computeLimitSnapshot`/`applyLimitSnapshot`），模型由 DOM 重建保持一致。
 - 守卫：`tests/test_clipboard_e378.js`（纯 token 管线 + fake DOM 列选择/跨行/混合/绑定/HTML-only 往返）、`electron/tests/workspace-contract.js`；真机步骤见 `docs/SMOKE.md` E378。
 - 真机/状态：离线、模块与静态契约通过；安装版复制/粘贴/跨列/失焦/回读待真机，不得写成已修复。
+### PR #320：E377 虚拟列表周期补丁状态单调保护
+
+- 现象（v2.5.1 用户报告，P0-05 相邻）：确认当前行后，先前已确认的行偶发变回“已编辑”/“确认不上”，长文档（虚拟列表）中更明显。
+- 根因：`engine-sync.js` 的虚拟列表周期补丁分支（`getVirtualRowsEnabled() && !docChanged && getVirtualTotal() === getDocumentRowTotal()`）直接执行 `seg.status = row.status`，缺少 `applySnapshot` / status-sync 的单调规则。确认保护窗到期后，迟到的 `listRows` 行缓存 `edited` 投影可把先前 confirmed/reviewer 行降级；非虚拟路径的 `applySnapshot` 已有保护，故只在长文档虚拟列表命中。
+- 修复：虚拟列表周期补丁复用同一规则——当前 rank ≥ confirmed、incoming rank 更低、且 `statusDowngradeAllowed` 未放行本机写回时，不再直接降级；改为调用既有 `scheduleStatusVerification` 只读双源校验（`rowStatuses` + `listRows`，必要时 `refreshRowCacheByRow` 重读）。`statusDowngradeAllowed` 放行语义与 `getFreshStatusAvailable() === false` 的旧适配器语义保持不变；`srcRuns/tgtRuns/locked/maxLen` 等正文更新照常应用。
+- 改动文件：`electron/workspace/engine-sync.js`（owner `workspace-engine-sync`，守卫）；`electron/workspace/app.js` 仅补两行组合根接线（`scheduleStatusVerification`、`getFreshStatusAvailable`，4270→4272 行，预算 4318）；`tests/test_engine_generation_guards.js` 扩展虚拟列表 harness 与 E377 用例。
+- 守卫：`node tests/test_engine_generation_guards.js`（修复前 FAIL：row1 confirmed→edited；修复后 PASS）；`node electron/tests/module-wiring-contract.js`；`docs/SMOKE.md` E377 待真机。
+- 数据流向：仅本机 memoQ Engine 行状态读取（`listRows`/`rowStatuses`/`refreshRowCacheByRow`，均为既有只读接口），不新增网络目的地、本地持久化、日志字段或遥测；测试使用合成行数据。
 ### E376 启动幕布与短动效（2026-12-24，待发版）
 
 - **启动幕布**：`index.html` 在 `.app` 前新增真实首帧 `#startupSplash`（默认 `data-tone="light"`）：纸幕（paper / mist）与墨玉（graphite）两套；含 logo、`Serapi` 字标、“少切几次窗口，多翻一句”、细金线进度、`正在准备你的工作区`。`ui-config.js` 应用主题时写 `localStorage["serapi:startup-tone"]` 并同步幕布；`boot-glue.js` 的 `beginStartupVeil()` 在 `bootWorkspace()` 第一行同步读取缓存，不额外等主题/侧车。`finishStartupVeil()` 在 `initHome(config)`（无文档）或 `enterWorkspaceView()` + 渲染完成（有文档）后触发：最短 650ms、最长 2800ms、退出 820ms rAF 径向 `mask-image` 揭开 + 淡出；reduced-motion / `perf-lite` 为 200ms 淡出（最短 120ms / 最长 500ms）。

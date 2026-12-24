@@ -2,7 +2,7 @@
 
 > 目的：让功能改动落在正确的模块里，避免“文件拆了，状态和行为又回到 app.js”。  
 > 关系：本文件是 `ARCHITECTURE.md` / `AGENTS.md` / `docs/PR_COLLABORATION.md` 的模块维度补充；冲突时以架构红线、P0 和 `AGENTS.md` 为准。  
-> 当前事实：workspace 模块图 90 个脚本，`app.js` 实际 4,318 行、硬上限 4,318 行（唯一预算源 `tests/architecture_budget.py`）；bridge 38/38 个源模块已 ESM 化并由 registry 导出；20 个高风险 owner 模块已登记。
+> 当前事实：workspace 模块图 90 个脚本，`app.js` 实际 4,272 行、硬上限 4,318 行（唯一预算源 `tests/architecture_budget.py`）；bridge 38/38 个源模块已 ESM 化并由 registry 导出；20 个高风险 owner 模块已登记。
 
 ## 1. 什么是“模块”
 
@@ -96,7 +96,7 @@ A 类仍然需要 Scope lock 和最小验证；“都在一个大文件里”不
 
 - 新业务逻辑不得进入 `app.js`；只允许创建/注入/事件接线/启动顺序。
 - 功能 PR 的 `app.js` 行数净增长必须有明确理由；没有理由时默认回退到 owner 模块。
-- `app.js` 当前 4,318 行，只降不升；硬上限 4,318 行，见 `tests/test_architecture_limits.py`。
+- `app.js` 当前 4,272 行，只降不升；硬上限 4,318 行，见 `tests/test_architecture_limits.py`。
 - 新增全局状态、全局 DOM、全局事件监听前，先问：owner 模块是谁？生命周期由谁清理？
 - 退出/切文档/切任务时的清理逻辑必须有 owner，不能继续堆在 app 的全局 handler 里。
 
