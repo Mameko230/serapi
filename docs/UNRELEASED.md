@@ -14,7 +14,7 @@
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
 | 待发版 | 功能 / 体验 | E376 启动幕布（纸幕 / 墨玉）+ 主页→工作区转场 + 右栏参考/QA 页签短动效 | #318（`feat/startup-and-motion`） | lead | dev 运行时已验证启动幕布/主题/指示条；主页→工作区由单测覆盖；安装版待 |
-| 待发版 | 修复 | E380 初始渲染标点高亮不自动出现（详情失败 / 本地编辑路径在 `_detailLoading` 清除后补发共享高亮） | 本 PR（`fix/punctuation-initial-highlight`） | term-fixer | 离线 fake DOM + 隔离 fixture 通过；真实应用/安装版待真机 |
+| 待发版 | 修复 | E380 初始渲染标点高亮不自动出现（详情失败 / 本地编辑路径在 `_detailLoading` 清除后补发共享高亮） | #322（`fix/punctuation-initial-highlight`） | term-fixer | 离线 fake DOM + 隔离 fixture 通过；真实应用/安装版待真机 |
 | — | — | （2.5.1 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.5.1.md，含 #254–#314 / E326–E374） | — | — | — |
 | 待发版 | Bug 修复（B 类，P0-05 相邻） | E377：虚拟列表周期 `listRows` 补丁加状态单调守卫，旧行缓存不得把已确认/已审校行降回已编辑；低状态改走既有只读双源校验 | #320 / ea02553 | status-fixer | 离线守卫通过，待真机（SMOKE E377） |
 
