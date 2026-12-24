@@ -71,7 +71,7 @@ docs/
 
 - 版本：`2.5.2`（latest）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
-- `main`：以 `git log -1` 为准；截至 2026-12-24 已含 #322（E376–E380）、#324（E381 确认单通道 + 静默核验）；待发版 E382（Windows 默认 GPU 合成，ADR-0029）见 [UNRELEASED.md](UNRELEASED.md)
+- `main`：以 `git log -1` 为准；截至 2026-12-24 已含 #322（E376–E380）、#324（E381 确认单通道 + 静默核验）、#325（E382 Windows 默认 GPU 合成，ADR-0029）；E381/E382 均待发版，见 [UNRELEASED.md](UNRELEASED.md)
 - 门禁：`check_arch PASS`、`full 182/182`、Electron contracts `12/12`
 - ADR：29 份；P0/写回语义沿用既有真机证据 + 2026-12-24 dev 合成 fixture 冒烟；见 SMOKE_RESULTS 与 release-evidence
 - 已发版：v2.5.2（2026-12-24，latest）；待发版条目的记录见 [UNRELEASED.md](UNRELEASED.md)

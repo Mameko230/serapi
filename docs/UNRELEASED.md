@@ -17,7 +17,7 @@
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
 | 待发版 | 修复（P0-01/04/05/06/07 相邻） | E381：确认写回单通道（禁止双写）+ 确认后静默核验/回退提示（A+C） | #324（`fix/confirm-single-writer`） | lead | 离线 181/181 + Electron 12/12；真实 dev 挂载/未挂载对照通过；安装版待真机（SMOKE E381） |
-| 待发版 | 性能 / 渲染 | E382：Windows 默认跟随 Electron GPU 合成 + 显式软件回退（B，ADR-0029） | 待 PR（`fix/windows-gpu-compositing`） | lead | 离线 182/182 + Electron 12/12；默认 GPU 路径 / 显式关闭 dev 实测；安装版待真机（SMOKE E382） |
+| 待发版 | 性能 / 渲染 | E382：Windows 默认跟随 Electron GPU 合成 + 显式软件回退（B，ADR-0029） | #325（`fix/windows-gpu-compositing`） | lead | 离线 182/182 + Electron 12/12；默认 GPU 路径 / 显式关闭 dev 实测；安装版待真机（SMOKE E382） |
 
 ## 详细记录
 
