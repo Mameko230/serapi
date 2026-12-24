@@ -23,7 +23,7 @@
 | 查 inline assist 当前边界 | [ADR-0018](adr/0018-inline-assist-v3-lite-document-alignment.md)、[ADR-0016](adr/0016-inline-assist-layer.md)、[ADR-0017](adr/0017-inline-assist-v2-contextual-suggestions.md)；历史计划在 `archive/inline-assist/` |
 | 性能方案、实测与已知瓶颈 | [PERFORMANCE.md](design/PERFORMANCE.md) |
 | UI / Tag / i18n / 开发规范 | [WORKSPACE_CHROME.md](design/WORKSPACE_CHROME.md)、[UI_TAG_SPEC.md](design/UI_TAG_SPEC.md)、[TAG_PROFILE_DESIGN.md](design/TAG_PROFILE_DESIGN.md)、[i18n.md](design/i18n.md)、[MOTION.md](design/MOTION.md)、[DEV_PITFALLS_AND_TASTE.md](design/DEV_PITFALLS_AND_TASTE.md) |
-| 发 Windows 版 | [RELEASE_2.5.2.md](release/RELEASE_2.5.2.md)、[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[RELEASE_WINDOWS_PRERELEASE.md](RELEASE_WINDOWS_PRERELEASE.md)、[RELEASE_EVIDENCE.example.json](RELEASE_EVIDENCE.example.json)、[历史 Release](archive/releases/README.md) |
+| 发 Windows 版 | [RELEASE_2.5.3.md](release/RELEASE_2.5.3.md)、[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[RELEASE_WINDOWS_PRERELEASE.md](RELEASE_WINDOWS_PRERELEASE.md)、[RELEASE_EVIDENCE.example.json](RELEASE_EVIDENCE.example.json)、[历史 Release](archive/releases/README.md) |
 | 待发版变更 | [UNRELEASED.md](UNRELEASED.md) |
 | 更新策略/隐私 | [UPDATE_POLICY.md](release/UPDATE_POLICY.md) |
 | 跨平台路径/打包/签名 | [ELECTRON_PARITY.md](design/ELECTRON_PARITY.md)、[SIGNING_SIGNPATH.md](release/SIGNING_SIGNPATH.md) |
@@ -69,10 +69,10 @@ docs/
 
 ## 当前事实（2026-12-24）
 
-- 版本：`2.5.2`（latest）
+- 版本：`2.5.3`（latest）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
-- `main`：以 `git log -1` 为准；截至 2026-12-24 已含 #322（E376–E380）、#324（E381 确认单通道 + 静默核验）、#325（E382 Windows 默认 GPU 合成，ADR-0029）；E381/E382 均待发版，见 [UNRELEASED.md](UNRELEASED.md)
+- `main`：以 `git log -1` 为准；截至 2026-12-24 已含 #322（E376–E380）、#324（E381 确认单通道 + 静默核验）、#325（E382 Windows 默认 GPU 合成，ADR-0029）及 2.5.3 发布提交
 - 门禁：`check_arch PASS`、`full 182/182`、Electron contracts `12/12`
-- ADR：29 份；P0/写回语义沿用既有真机证据 + 2026-12-24 dev 合成 fixture 冒烟；见 SMOKE_RESULTS 与 release-evidence
-- 已发版：v2.5.2（2026-12-24，latest）；待发版条目的记录见 [UNRELEASED.md](UNRELEASED.md)
-- 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md) E329–E332；当前待发版以 [UNRELEASED.md](UNRELEASED.md) 为准（v2.5.1/v2.5.2 条目已清空）
+- ADR：29 份；P0/写回语义见 2026-12-24 安装版 2.5.3 真机（E381 关键路径）+ 既有真机证据 + 离线守卫；见 SMOKE_RESULTS 与 release-evidence
+- 已发版：v2.5.3（2026-12-24，latest）；待发版条目已清空（见 [UNRELEASED.md](UNRELEASED.md)）
+- 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md) E381/E382（E329–E332 历史记录保留）；当前待发版以 [UNRELEASED.md](UNRELEASED.md) 为准（v2.5.3 条目已清空）

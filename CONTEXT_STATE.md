@@ -4,11 +4,11 @@
 > 这是当前事实快照，不是路线图；逐次变更只查 `docs/UNRELEASED.md`、`docs/SMOKE.md` 和 `docs/adr/`，不在本文件堆历史流水账。
 
 - 更新时间：2026-12-24
-- 分支：`main`（以 `git log -1` 为准）；v2.5.2 已发版
-- 发布：`v2.5.2`（latest）。2026-12-24：确认状态回退/单列复制粘贴/单字中文术语高亮/初始标点高亮修复 + 启动幕布/短动效；离线 180/180、Electron contracts 12/12；2026-12-24 隔离 dev 合成 fixture 冒烟通过（用户指定以 dev 复测；未重跑真实 memoQ N1–N24 全量）。
+- 分支：`main`（以 `git log -1` 为准）；v2.5.3 已发版
+- 发布：`v2.5.3`（latest）。2026-12-24：E381 确认写回单通道 + 静默核验、E382 Windows 默认 GPU 合成；离线 182/182、Electron 12/12、check_arch PASS（29 ADR）；安装版 2.5.3 真机（真实 memoQ 合成测试文档）：E381 单 PUT/确认、约 9.13s「已核验」、33s 不回退；E382 启动幕布真实 2500 段 56–72fps、揭开 84.5–96.4fps（仍有少量启动长帧）；未重跑 N1–N24 全量。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`。
 
-## 验证状态（2026-12-24，v2.5.2 已发布；待发版 E381/E382）
+## 验证状态（2026-12-24，v2.5.3 已发布）
 
 ```text
 python tests/run_all.py --full    182/182 passed（含 E382）
@@ -17,14 +17,14 @@ python scripts/check_arch.py      PASS（29 ADR；governance/arch limits/workspa
 ```
 
 > 本轮 E376–E380 的 dev 合成 fixture 冒烟与离线门禁通过；真实 memoQ 长文档/安装版未逐项复跑（SMOKE_RESULTS 2026-12-24；P0 既有真机证据沿用）。
-> E381（A+C，ADR-0028）离线 181/181 + Electron 12/12 通过；真实 dev 挂载/未挂载对照与 Engine 只读刷新通过，安装版待真机（见 `docs/SMOKE_RESULTS.md` 2026-12-24 E381 节）。
-> E382（B，ADR-0029）离线 182/182 + Electron 12/12 通过；dev 默认 GPU 路径（启动幕布 91–93fps、揭开 100fps 0 长帧、主页进入 90.7–93.2fps）与显式关闭回 WARP 已实测；安装版待真机（见 `docs/SMOKE_RESULTS.md` 2026-12-24 E382 节）。
+> E381（A+C，ADR-0028）离线 181/181 + Electron 12/12 通过；2026-12-24 安装版 2.5.3 真机关键路径通过（真实 memoQ 合成测试文档：1 次 PUT + 1 次确认、1.46s 待核验、9.13s 已核验、33s 不回退、Engine reload 后回读落库）；真实 dev 挂载/未挂载对照亦通过（见 `docs/SMOKE_RESULTS.md` E381/E382 真机节）。
+> E382（B，ADR-0029）离线 182/182 + Electron 12/12 通过；dev 合成 fixture 默认 GPU 路径（启动幕布 91–93fps、揭开 100fps 0 长帧、主页进入 90.7–93.2fps）与显式关闭回 WARP 已实测；2026-12-24 安装版 2.5.3 真机默认 GPU 路径通过（真实 2500 段测试文档启动幕布 56–72fps、揭开 84.5–96.4fps，仍有少量启动长帧）；RDP/VM/多屏/高 DPI/录屏/其他显卡未验证（见 `docs/SMOKE_RESULTS.md` E381/E382 真机节）。
 
 ## 当前架构事实
 
 - workspace：`electron/workspace/module-graph.json` 登记 92 scripts；`app.js` 4,280 行组合根（预算 4,318）；bridge 38/38 ESM 源 + 预构建 bundle。模块职责与依赖顺序以 module graph 与 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md` 为准。
 - 确认写回（E381，ADR-0028）：`writeSegment` 只走一次 rowId `PUT /rows/{rowId}`（不 dispatch Engine 活 ProseMirror）；挂载 view 只读，写后发 `row-view-stale`，main 下次显示 Engine 时只读 reload。确认回执不立即算成功：`confirm-coordinator` 在静默 6.5s 后连续两次 `rowStatuses` ≥ ack 才 `onSettled` 清草稿/报「已核验」；回落 `onRegressed` 投影真实状态、保留草稿并提示「确认未落地」，不自动重确认。
-- GPU 合成（E382，ADR-0029）：Windows 不再无条件 `app.disableHardwareAcceleration()`，默认跟随 Electron/Chromium（GPU 可用即硬件加速；黑名单/远程会话/GPU 崩溃回退由 Chromium 负责）；仅显式 `SERAPI_DISABLE_HW_ACCEL=1` 或 `--disable-gpu` 走软件 WARP（纯函数 `electron/gpu-policy.js`）。不弹窗、不加设置项/状态提示、不采样 FPS、不改 OS/驱动/注册表设置；不改 E376 动效与视觉。真实安装版待真机。
+- GPU 合成（E382，ADR-0029）：Windows 不再无条件 `app.disableHardwareAcceleration()`，默认跟随 Electron/Chromium（GPU 可用即硬件加速；黑名单/远程会话/GPU 崩溃回退由 Chromium 负责）；仅显式 `SERAPI_DISABLE_HW_ACCEL=1` 或 `--disable-gpu` 走软件 WARP（纯函数 `electron/gpu-policy.js`）。不弹窗、不加设置项/状态提示、不采样 FPS、不改 OS/驱动/注册表设置；不改 E376 动效与视觉。2026-12-24 安装版 2.5.3 真机验证通过；真实重文档启动仍有少量长帧，待后续启动任务分片优化。
 - 剪贴板（E378）：编辑器复制按列裁剪（原文 `.source-text` / 译文 `.b-target-line`），排除行号、网格、目标计数、另一列与右侧字数；跨行保留普通 Tag 与换行 Tag 身份；混合跨列只复制纯文本并 toast。payload 为 v2 自包含（`application/x-serapi-fragment` + 带 metadata 的 `text/html` + `text/plain`），不依赖 30s 内存缓存/blur，不写盘/localStorage/网络。粘贴（仅译文编辑器）按当前目的地原文用 `TagCore.sourceOccurrences`/`bindSourceTags` 校验：未匹配普通 Tag 跳过、无目的地模板的换行 Tag 退化为普通换行，N>0 toast `跳过 N 个当前原文没有的 Tag`；外部纯文本/HTML 不猜 Tag。粘贴后刷新右侧行列统计；纯 token/fake DOM 守卫 `tests/test_clipboard_e378.js`。
 - Workspace chrome：右栏参考/QA tabs、三栏拖拽、无底栏；QA 统一问题清单并按规则卡片；TM 当前原文干净、TM 行统一差异、只看差异为明细列表；折叠详情默认最大高度 `clamp(260px, 38vh, 420px)`；账户/服务器连接页保留返回工作区，Esc 返回并收起引擎页，Ctrl+Shift+W 在连接页同样返回（E368）；Ctrl+K 搜索栏三列等宽严格窗口居中（E374）。
 - 高亮渲染：`editor-render` 拥有编辑 DOM，`term-highlight` 拥有术语 CSS ranges，`punctuation-view` 拥有标点/引号/空格绘制与唯一合并 rAF 入口 `scheduleHighlightView`（`schedulePunctuationView` 为别名）；E380 修复 `_detailLoading` 清除后不 `renderEditor` 的失败/本地编辑路径不补发标点高亮（详见 `docs/design/PERFORMANCE.md` E380）。
@@ -44,6 +44,8 @@ python scripts/check_arch.py      PASS（29 ADR；governance/arch limits/workspa
 - #254：保存后拒绝事务、watchdog 生命周期修复（E326/E327，ADR-0019）；待真机项仍见 `docs/BUGS.md`。
 - #255：V3-lite 实现及分页快照/逐页释放修复（E329–E331）；V3 索引额外瞬态约 50MB 级。
 - #256：E332 整体切换内存/性能（虚拟列表切换期保留、批量测量、preview Map/紧凑字段、编辑器布局批读批写）；主方向 READY 约 6s→0.4s、峰值 private 997→约600MB、最多挂载3618→14行；反向残余 ~0.3s。
+- #324：E381 确认写回单通道（仅 rowId 一次 PUT）+ 确认后静默核验（ADR-0028）；2026-12-24 安装版 2.5.3 真机关键路径通过。
+- #325：E382 Windows 默认跟随 Electron GPU 合成 + 显式软件回退（ADR-0029）；2026-12-24 安装版 2.5.3 真机通过（仍有少量启动长帧）。
 
 历史 PR 流水请查 `docs/UNRELEASED.md`、`docs/SMOKE.md`、`docs/archive/`，不在本入口复述。
 
@@ -80,5 +82,5 @@ scripts/check_arch.py
 
 - E332 反向切回深段仍有约 0.3s 最大间隔（>250ms 目标），GC 后常驻内存也没有明显低于初始；用户已接受当前改善并合入 PR #256，残余作为后续专项，不在本轮继续堆未验证补丁。
 - E329–E332 的真机结果目前仍是 dev/离线证据；安装版复测清单见 `docs/SMOKE.md` E329–E332，未完成项不得写成已修复。
-- v2.5.2 已发布；E377–E380 已通过 2026-12-24 dev 合成 fixture 冒烟与离线守卫；真实 memoQ 的确认保护窗到期/长文档 Tag 复制回读仍建议在日常使用中复核。
+- v2.5.3 已发布；E381/E382 已通过 2026-12-24 安装版 2.5.3 真机关键路径（真实 memoQ 合成测试文档）；启动重文档仍有少量长帧、Engine 旧视图需显示一次 Engine 后只读 reload，RDP/VM/多屏/高 DPI/录屏/其他显卡与 N1–N24 全量仍待后续观察。
 - P0 写回/确认、状态与发布证据的未闭环项以 `docs/BUGS.md`、`docs/SMOKE_RESULTS.md`、`docs/release-evidence.json` 为准；本文件只保留当前事实与入口，不复述历史流水。

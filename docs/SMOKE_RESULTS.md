@@ -1,5 +1,23 @@
 # SMOKE 结果（当前窗口）
 
+## 2026-12-24 v2.5.3 安装版真机验证（E381 + E382，ADR-0028/0029）
+
+> 环境：Windows x64 本机，AMD Radeon，1920×1080@100Hz（最大 100Hz）；本地构建的 `Serapi-Setup-2.5.3.exe` 覆盖安装到 `D:\软件\Serapi`（FileVersion 2.5.3）。用户保存并退出安装版后，以**独立临时 profile/data + 复制的已登录测试会话**启动安装目录 `Serapi.exe`（不打开/不修改真实用户项目；真实用户配置与会话文件保留）。测试文档：真实 memoQ 上的合成 `serapi_smoke_2500_zh-ja_tags.xlsx`。只记录行号/状态/请求时序/字数/布尔，不记录正文/URL/GUID。**安装版实测为本轮本地构建 2.5.3；正式 Release 资产由 v2.5.3 tag workflow 重新构建。**
+
+| 项 | 结果与证据 |
+|---|---|
+| E382 · 默认 GPU 路径 | 安装版（无任何开关）：GPU 进程 `--use-angle=default`、renderer 无 `--disable-gpu-compositing`；真实测试文档可正常编辑/确认/回读与渲染。 |
+| E382 · 安装版启动（真实 2500 段测试文档，2 次，窗口前台，probe reload） | 整段 56.4fps（avg 17.7ms，p95 59.8ms，>33ms 9 帧，max 229.9ms）/ 72.0fps（avg 13.9ms，p95 40ms，>33ms 6，max 90ms）；揭开段 84.5fps（2 帧 >33ms，max 50ms）/ 96.4fps（0 帧 >33ms，max 30.1ms）。仍偶发启动长帧；比 v2.5.2 WARP 明显改善但不是零卡顿。 |
+| E382 · 打包版合成 3 行 fixture 启动（同构建） | 整段 84.8/95.9fps；揭开段 98.8fps×2、0/83 帧 >33ms、max 19.9ms；第一次整段有 1 帧 199.7ms（揭开前）。 |
+| E382 · 显式关闭（打包版） | `SERAPI_DISABLE_HW_ACCEL=1` 与 `--disable-gpu` 启动均回 `d3d11-warp-webgl` + renderer `--disable-gpu-compositing`（旧软件路径）。 |
+| E381 · 写回 + 确认（安装版，真实 memoQ） | 第 3 段行内真实追加测试标记后 Ctrl+Enter：请求 trace 仅 **1 次 PUT `/rows/<id>`**（符号编码 body 1706B，解码正文 74 字）+ 1 次确认 POST；约 0.28s「已提交…」并前进到第 4 段；1.46s 第 3 段 R2 + 草稿徽标「待核验」；9.13s「第 3 段 · R2 · 已核验」并清草稿；无第二次 PUT（观察至约 14s 后重载 Engine）。 |
+| E381 · 服务端落库/回读 | 显示一次 Engine 触发只读 reload 后刷新工作区并选第 3 段：正文 74 字、末尾含标记、状态 R2 → 写入已落库。删除标记→Ctrl+S：trace 1 次 PUT（请求正文解码 68 字、无标记、200）→ 强制 Engine reload + 工作区重载后回读 68 字无标记、edited。 |
+| E381 · 仅确认对照（安装版） | 另一轮只确认不改正文：33 秒后第 2 段仍 R2、无第二次 PUT（观察期内 1 次 PUT）；约 1.4s 待核验 / 约 9.1s 已核验。 |
+| E381 · 只读视图刷新与限制 | Engine 未重载前从工作区重读该行可能显示旧正文（readSegment 读 Engine view）；写后仅 `row-view-stale` 记录，下次显示 Engine 才只读 reload；期间曾出现提示「远端副本与本地写回不一致，已保留本地」（本地保留、服务端正确）。强制 Engine reload 后一致。属 ADR-0028 已知取舍。 |
+| 测试文档状态 | 合成文档第 2 段由 edited 经一次无正文变更的确认成为 R2；第 3 段测试标记已删除、正文恢复原 68 字、状态 edited（原为 edited）。真实用户项目未打开/修改。 |
+| 离线门禁 | `python tests/run_all.py --full` → 182/182；`npm --prefix electron test` → 12/12；`python scripts/check_arch.py` → PASS（29 ADR）。 |
+| 冒烟限制 | 未跑完整 N1–N24 安装版矩阵；未在 RDP/VM/多屏/高 DPI/录屏/Intel/NVIDIA 显卡上验证；真实失败注入未在真机重做（离线/既有证据沿用）；安装版启动仍有少量长帧；不宣称 120fps。正式 Release 资产待 v2.5.3 tag workflow 构建。 |
+
 ## 2026-12-24 E382 默认 GPU 合成 / 显式软件回退 dev 验证（非安装版）
 
 > 环境：`Serapi-wt-hw` 分支源码 dev Electron 45.5.0（基于 `040c550` + E382 改动），隔离 `.dev-runtime` 临时 profile/data（`SERAPI_ENGINE_FIXTURE_API=1 SERAPI_WORKSPACE_ONLY=1`，合成 3 行 fixture），窗口置前；显示器 1920×1080@100Hz（Win32_VideoController：Current=Max=100）。未登录/未连接真实 memoQ、未读取真实正文/URL/GUID。**安装版待真机。**
@@ -66,7 +84,7 @@
 
 > 这个文件回答：**最近版本的真机/冒烟结果是什么？还有哪些待真机？**
 > 历史窗口：[archive/smoke/README.md](archive/smoke/README.md)（含 2026-12-08 与 2026-12-18 归档）。归档只移动，不删除。
-> 当前窗口：`v2.5.2` latest（2026-12-24）。发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.5.2.md](release/RELEASE_2.5.2.md)；v2.5.0 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件只保留当前版本与当前待办窗口；12-22 前证据已归档，见 `archive/smoke/`。
+> 当前窗口：`v2.5.3` latest（2026-12-24）。发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.5.3.md](release/RELEASE_2.5.3.md)；v2.5.2 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件只保留当前版本与当前待办窗口；12-22 前证据已归档，见 `archive/smoke/`。
 
 ## E376 启动幕布与短动效 dev 运行时记录（2026-12-24，仅 dev，安装版待）
 
