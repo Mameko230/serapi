@@ -5,7 +5,7 @@
 
 - 更新时间：2026-12-24
 - 分支：`main`（以 `git log -1` 为准）；v2.5.4 已发版
-- 发布：`v2.5.4`（latest）。2026-12-24：E383 确认核验提速 + 待核验徽标、E384 Ctrl+X 剪切接入 E378 剪贴板协议（ADR-0030）；离线 183/183、Electron 12/12、check_arch PASS（30 ADR）；真实 memoQ 合成测试文档（隔离 dev + 2.5.4 打包版 win-unpacked）：E383 已核验 1.31s/1.343s（旧 9.115s，约 7.0×/6.8×），E384 单 target Tag `Ctrl+X→Ctrl+V` 恢复 1 pill/1 行/34 字、无额外换行；row3 68 字/edited、row9 34 字/R2/1 原生 pill；未重跑 N1–N24 全量。
+- 发布：`v2.5.4`（latest；2026-12-24，PR #328，Release https://github.com/Mameko230/serapi/releases/tag/v2.5.4；资产 `Serapi-Setup-2.5.4.exe` 142,940,504 bytes，SHA256 `0168B897086E0AEECC8E79622787A0DCFFBE7A9B8E7274CCD98A56D94CEA28AB`）。E383 确认核验提速 + 待核验徽标、E384 Ctrl+X 剪切接入 E378 剪贴板协议（ADR-0030）；离线 183/183、Electron 12/12、check_arch PASS（30 ADR）；真实 memoQ 合成测试文档（隔离 dev + 2.5.4 打包版 win-unpacked）：E383 已核验 1.31s/1.343s（旧 9.115s，约 7.0×/6.8×），E384 单 target Tag `Ctrl+X→Ctrl+V` 恢复 1 pill/1 行/34 字、无额外换行；row3 68 字/edited、row9 34 字/R2/1 原生 pill；未重跑 N1–N24 全量；NSIS 静默安装本次未完成，未覆盖 `D:\软件\Serapi`。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`。
 
 ## 验证状态（2026-12-24，v2.5.4 已发布）
