@@ -63,6 +63,16 @@
     const qaPane = document.getElementById("qaPane");
     const qaCount = document.getElementById("qaCount");
     if (!tabs.length || !refPane || !qaPane) return null;
+    const indicator = document.getElementById("railTabIndicator");
+
+    function syncIndicator(tab) {
+      if (!indicator || !tab) return;
+      if (typeof tab.offsetLeft !== "number" || typeof tab.offsetWidth !== "number") return;
+      indicator.style.transform = "translateX(" + tab.offsetLeft + "px) scaleX(" + tab.offsetWidth + ")";
+    }
+    function activeTab() {
+      return tabs.find((tab) => tab.dataset.railTab === (rail.dataset.railTab || "reference")) || tabs[0];
+    }
 
     function syncQaState() {
       const n = Number(qaCount && qaCount.textContent) || 0;
@@ -83,6 +93,7 @@
       }
       qaPane.hidden = target !== "qa";
       refPane.hidden = target !== "reference";
+      syncIndicator(tabs.find((tab) => tab.dataset.railTab === target));
     }
 
     for (const tab of tabs) {
@@ -102,7 +113,13 @@
     if (qaCount && typeof MutationObserver !== "undefined") {
       new MutationObserver(syncQaState).observe(qaCount, { childList: true, characterData: true, subtree: true });
     }
+    window.addEventListener("resize", () => syncIndicator(activeTab()));
+    if (typeof ResizeObserver === "function") {
+      const tabsEl = tabs[0] && tabs[0].parentElement;
+      if (tabsEl) new ResizeObserver(() => syncIndicator(activeTab())).observe(tabsEl);
+    }
     select(rail.dataset.railTab || "reference", false);
+    requestAnimationFrame(() => syncIndicator(activeTab()));
     syncQaState();
     return { select };
   }
