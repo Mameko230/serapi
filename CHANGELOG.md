@@ -3,6 +3,15 @@
 > 这个文件只保留正式 Release 摘要；历史版本见 [`docs/archive/changelog/CHANGELOG_2026-12-08.md`](docs/archive/changelog/CHANGELOG_2026-12-08.md)。
 > 未发版变更写 [`docs/UNRELEASED.md`](docs/UNRELEASED.md)。
 
+## 2.5.2（2026-12-24，latest）
+
+- 修复长文档确认状态回退：虚拟列表周期 `listRows` 补丁不再用滞后行缓存把已确认/已审校行降回「编辑」；低状态改走既有只读双源校验，本机写回与旧适配器语义保留。
+- 复制粘贴重做：原文/译文单列复制，不带行号、网格、另一列和右侧字数，不再出现成堆空行；跨行保留普通 Tag 与换行 Tag 身份；粘贴按当前原文绑定校验，未匹配 Tag 跳过并提示，换行 Tag 无模板时保留普通换行；跨段/跨文档/失焦仍有效（同应用会话）。
+- 单字中文术语高亮：单字汉字 TB 术语进入高亮（单 ASCII 字母/数字/标点等仍排除）；切段后标点高亮自动出现，不必先输入（详情失败/本地编辑路径在 loading 结束后补发一次共享刷新）。
+- 将 2.5.1 之后待发的启动幕布与短动效带入正式版：纸幕/墨玉首帧、主页→工作区 280/360ms 转场、右栏参考/QA 页签指示条与面板淡入；仅动 opacity/transform（启动幕布 mask-image 为规范唯一例外），reduced-motion / perf-lite 降级。
+- 渲染所有权核对：编辑 DOM 仍由 editor-render 单一渲染；术语 ranges 归 term-highlight，标点/引号/空格绘制归 punctuation-view，scheduleHighlightView 为唯一合并 rAF 入口；无新增独立绘制通道。
+- 本版为 latest；离线 180/180、Electron contracts 12/12、check_arch PASS（27 ADR）。2026-12-24 按用户指示在隔离 dev（临时 profile + 合成 fixture）完成本日改动冒烟；未重跑真实 memoQ N1–N24 全量矩阵，P0 既有真机证据沿用；详情见 `docs/release/RELEASE_2.5.2.md`。
+
 ## 2.5.1（2026-12-23，latest）
 
 - 词典只保留可选的 Tomoshi：移除随包的日中常用词库与资源；全新安装或应用内更新默认不勾选，只有明确勾选才安装，旧版/静默更新不自动补装；安装版 sidecar 随 dist 重建，修复安装后查不到词。

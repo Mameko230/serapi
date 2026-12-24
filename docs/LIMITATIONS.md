@@ -1,4 +1,4 @@
-# 已知限制与能力边界（Electron / v2.5.1 主线）
+# 已知限制与能力边界（Electron / v2.5.2 主线）
 
 > 本文只描述当前 Electron 主线。1.x/PyQt 历史边界已归档到 [archive/1.x-pyqt/LIMITATIONS_1.x.md](archive/1.x-pyqt/LIMITATIONS_1.x.md)。
 > 发布前仍以 `docs/SMOKE.md`、`docs/SMOKE_RESULTS.md` 和 Release notes 为最终验收依据。

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.5.1",
+  "version": "2.5.2",
   "channel": "latest",
   "p0_touched": true,
   "p0_latest_ready": true,
@@ -8,48 +8,48 @@
     {
       "id": "P0-01",
       "status": "pass",
-      "smoke": "写回只作用于当前 rowId、写后服务器回读、乱序命中按行隔离的真机证据沿用 v2.3.7/v2.4.1/v2.5.0 安装版记录；v2.5.1 范围包含 E295（锁定源视图回退保护）、E299/E365（换行输出）等 P0 相邻修复，2026-12-22 dev P0 矩阵与离线守卫覆盖；用户确认 2026-12-23 本轮真机冒烟证据齐全，release gate 记 pass。"
+      "smoke": "本轮无写回语义改动（E377 仅状态投影/只读校验、E378 仅剪贴板本地插入）；写回只作用于当前 rowId、写后服务器回读、乱序命中按行隔离的既有真机证据沿用 v2.5.1 及更早版本安装版记录；离线 direct_write/write_flow/workspace-contract 通过。"
     },
     {
       "id": "P0-02",
       "status": "pass",
-      "smoke": "不假保存/写后回读/失败保留的原安装版真机证据沿用；E326/E327 保存后拒绝事务与确认 watchdog 生命周期、E348 confirm pending 与终态失败回滚、E367 确认失败反馈竞态均有离线守卫，2026-12-22 dev P0 矩阵与 2026-12-23 UI 后关键回归通过；用户确认真机冒烟证据齐全，release gate 记 pass。"
+      "smoke": "本轮未改 save/confirm 成功失败语义；不假保存/写后回读/失败保留草稿的既有安装版真机证据沿用；E377 只读双源校验与 E378 本地插入均不自动保存/确认；离线 write_flow/reject/status 守卫通过。"
     },
     {
       "id": "P0-03",
       "status": "pass",
-      "smoke": "不丢译文/IME/切段草稿的既有真机证据沿用；E328 V3-lite 只读校验失配不插入、替换式续写走普通编辑，E334/E349 跨文档状态与 draft v3 迁移、E337/E339 草稿刷新与 freshness 有离线守卫；2026-12-22/23 dev 矩阵与用户 2026-12-23 真机冒烟确认，release gate 记 pass。"
+      "smoke": "本轮未改草稿/快照/文档切换语义；既有真机证据沿用。E378 在 dev 合成 fixture 验证粘贴后 tgtLines/tgtRuns/DOM 行数与右侧统计一致；2000+ 行真实长文档未逐项复跑。"
     },
     {
       "id": "P0-04",
       "status": "pass",
-      "smoke": "确认与写回使用同一 rowId、确认后状态回读的安装版证据沿用 v2.5.0；E326/E348 确认事务、E340 状态别名、E334 跨文档/迟到 ack 隔离经 dev 矩阵与离线守卫；用户确认真机冒烟证据齐全，release gate 记 pass。"
+      "smoke": "确认与写回使用同一 rowId 的既有安装版证据沿用；本轮未改 rowId/确认请求路径（E377 仅状态校验），离线 write_flow/module-wiring 通过。"
     },
     {
       "id": "P0-05",
       "status": "pass",
-      "smoke": "无编辑不改状态、确认后自动前进的既有真机证据沿用；E326/E327 watchdog、E334/E343/E344/E346 状态与定向事件收敛、E328 只读建议不置 dirty 经 dev 矩阵与离线守卫；用户确认真机冒烟证据齐全，release gate 记 pass。"
+      "smoke": "E377（已实现）：虚拟列表周期 listRows 补丁不再直接降级已确认/已审校行，低状态先走既有 scheduleStatusVerification 双源校验；2026-12-24 dev 合成 fixture（300 段虚拟）中仅 listRows 陈旧 edited、rowStatuses 保持 confirmed 时等待 7.5s 行 1 仍「已确认」，两源都 edited 时按既有规则降为「编辑」；既有安装版状态保护真机证据沿用。真实 memoQ 长文档未逐项复跑。"
     },
     {
       "id": "P0-06",
       "status": "pass",
-      "smoke": "换行 Tag 写回/回读真机证据沿用；E297 额外换行复用最后有效原文模板、E299/E365 缺失换行 Tag 输出规范化经 dev P0 矩阵（含真实多换行 Tag 行）与离线守卫；用户确认真机冒烟证据齐全，release gate 记 pass。"
+      "smoke": "换行 Tag 写回/回读既有安装版真机证据沿用；本轮 E378 仅改剪贴板复制/粘贴前绑定（复用 TagCore.sourceOccurrences/bindSourceTags），未改写回算法；dev 合成 fixture 验证含 Tag/换行的原文复制后失焦粘贴可绑定目标 Tag，缺对应 Tag 时跳过并保留普通换行、不产生未绑定 Tag；离线 clipboard/tag/newline 守卫通过。"
     },
     {
       "id": "P0-07",
       "status": "pass",
-      "smoke": "只读/锁定/跟踪修改/WritePolicy 拒绝路径的既有安装版真机证据沿用；E301/E366 读取嵌套 editorState 标志、E326 拒绝事务 policy intent 经 dev 矩阵（锁定段确认/保存/拒绝）与离线守卫；用户确认真机冒烟证据齐全，release gate 记 pass。"
+      "smoke": "只读/锁定/跟踪修改/WritePolicy 拒绝路径的既有安装版真机证据沿用；本轮未改权限/写回策略；离线 write_flow/policy/workspace-contract 通过。"
     },
     {
       "id": "P0-08",
       "status": "pass",
-      "smoke": "v2.5.1 范围无新增外部目的地/遥测；E298/E364 写回错误 URL/GUID 脱敏、fixture synthetic 与账本/文档脱敏扫描通过；文档/测试记录只用段号、布尔、计数、长度/哈希与状态，不含真实项目名、正文、账号、URL/GUID；用户确认真机冒烟证据齐全。"
+      "smoke": "本轮无新增外部目的地/遥测；E376 仅新增 localStorage serapi:startup-tone（light|dark，不含正文/账号/URL/GUID）；E378 剪贴板只在 OS 剪贴板（text/plain、text/html、application/x-serapi-fragment），不写盘/localStorage/网络；E379/E380 仅本地高亮。文档/测试只含合成数据与计数/状态，不含真实项目名/正文/URL/GUID。"
     },
     {
       "id": "P0-09",
       "status": "pass",
-      "smoke": "写回/确认失败保留本地草稿与失败回滚的既有安装版真机证据沿用；E326/E327/E348 confirm 终态回滚、E367 失败反馈不被待定 toast 覆盖经 dev 矩阵与离线守卫；用户确认 2026-12-23 真机冒烟证据齐全，release gate 记 pass。"
+      "smoke": "本轮未改写回/确认失败回滚语义；既有安装版失败保留草稿/失败提示真机证据沿用；E377 不自动确认，E378 粘贴保留本地草稿走既有路径；离线 write_flow/reject 守卫通过。"
     }
   ],
-  "notes": "2.5.1 latest。范围 v2.5.0..v2.5.1：E326–E374，含 inline assist V3-lite、写回/确认/跨文档/适配器稳定性、工作区 UI 与 TM/QA、只保留 Tomoshi 可选词典并移除随包常用词库、完整词典弹层、柔和对比度与严格居中搜索栏。离线 177/177、Electron contracts 12/12、check_arch PASS（ADR 27）。用户确认 2026-12-23 真机冒烟证据齐全；安装版 18:11 构建已安装并由用户验收（D:\\软件\\Serapi），resources/dictionaries 不存在、asar 含 dictionary-view.js、sidecar Tomoshi ready 且无 ja-zh-thesaurus。p0_touched=true 因 main.js/sidecar.py/assets.py 有安装器/词典改动；写回/确认/权限/失败保留目标语义未变，P0 evidence 全 pass（既有安装版证据沿用 + dev P0 矩阵 + 用户确认）。未重跑 N1–N24 全量安装版矩阵；全新安装 GUI 可选页三路径与旧版缺失 Tomoshi 的 /S 更新未逐项手测（静态守卫/既有静默安装记录覆盖）；E370 源码目录 per-user 误报边界、E307 启动首屏短前窗仍为已知问题。"
+  "notes": "2.5.2 latest（2026-12-24）。范围 v2.5.1..v2.5.2：E376–E380——启动幕布/短动效、虚拟列表状态单调（确认后前一行不回退）、单列复制/跨行 Tag 剪贴板/目的地校验粘贴、单字中文术语高亮、初始标点高亮与渲染所有权核对。离线 180/180、Electron contracts 12/12、check_arch PASS（27 ADR，app.js 4,275）。2026-12-24 按用户指示以隔离 dev（临时 profile + 合成 fixture，未读/未改真实文档）完成本日改动冒烟：E376 启动幕布时间线/指示条、E377 虚拟状态回退保护、E378 单列/混合复制与绑定/跳过粘贴及统计、E379 单字术语、E380 正常与 detail 失败路径标点首屏高亮均通过；用户随后确认可发版。p0_touched=true 因 engine-sync/segment-detail/app 接线与剪贴板 Tag 绑定属 P0 相邻改动，写回/确认/权限/失败保留目标语义未变；P0 既有安装版真机证据沿用 + 本轮 dev 冒烟/离线守卫，P0 evidence 全 pass。未重跑 N1–N24 全量安装版矩阵与真实 memoQ 长文档 E377/E378 逐项复测；E380 既有正常路径 2 次顺序高亮 pass（第二次缓存命中、无可见闪烁）未消除；E332 反向切换 ~0.3s 与 E307 启动短前窗等已知边界沿用；logo/图标未改。"
 }
