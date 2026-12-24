@@ -1,6 +1,6 @@
 # 性能方案与实测记录
 
-更新时间：2026-12-24（v2.5.2；性能结论沿用 E329–E332；E380 高亮调度核对见 E380 节）
+更新时间：2026-12-24（v2.5.2；性能结论沿用 E329–E332；E380 高亮调度核对见 E380 节；E382 GPU 合成见 E382 节）
 
 ## 目标
 
@@ -86,6 +86,17 @@
 - **所有权（核对现行代码）**：编辑器 DOM 由 `editor-render.renderEditor` 重建，结束处只发一次 `scheduleTermHighlights({ force: true })`；术语 CSS Custom Highlight ranges 由 `term-highlight` 拥有（35ms 去抖，`apply` 仅在 changed 时调 `scheduleHighlightView()`）；标点/引号/空格 overlay 与 `punct-full`/`punct-half`/`quote-*` 由 `punctuation-view` 拥有；合并入口是 `punctuation-view.scheduleHighlightView()` 的单个 rAF（`punctRaf` 去重、`punctComposing` IME guard），`schedulePunctuationView()` 只是它的别名。输入/粘贴/布局 `workspace-splitter.update`/段信息等触发的标点刷新都走同一入口；`scheduleAmbientWork` 已不再调度高亮。
 - **初始刷新生命周期**：`segment-select` 选中未缓存 detail 的行时先置 `_detailLoading=true` 并临时 `renderEditor`；`renderPunctuationView()` 在 loading 时早退，避免临时正文先画一次、detail 到达替换 DOM 后再画一次的闪烁。正常 detail 成功会再 `renderEditor` 并由其 force 调度重排；**E380 漏洞**是 detail 读取失败但正文已显示（`alreadyPainted`，不再 `renderEditor`）与本地编辑期间 detail 到达（`localEditing`，不 `renderEditor`）只把 `_detailLoading=false`，没有后续调度，标点高亮要等下一次输入才画。修复为在 `segment-detail.js` 这两条分支复用 `deps.scheduleTermHighlights({ force: true })`（同一 35ms 去抖 → 同一 rAF → 同一绘制），不重绘正文、不新增定时器或第二绘制通道；`app.js` 仅传参（行数不变）。
 - **隔离 fixture 实测（合成 3 段；`SERAPI_ENGINE_FIXTURE_API=1 SERAPI_WORKSPACE_ONLY=1`；只记录调用/次数与 DOM 连接性）**：慢 detail 失败（300ms）修复前 detail 清除后 `renderPunctuationView` 0 次、标点高亮不出现，输入 1 次后才画；修复后 1 次、`punct-full` 2 ranges 均指向当前 `#codePane` 文本节点，`renderEditor` 未再重绘（pane DOM 替换 1 次）。正常 detail 成功/缓存 reselect 时观测到 2 次 `renderPunctuationView`（布局 update 的 rAF + 术语去抖 35ms 各一次），但第二次 ranges 相同、`CSS.highlights.set('punct-full')` 全程仅 1 次、overlay 无 DOM 变化——属于既有调度形态，无可见二次闪烁；本轮只修 E380 的漏画，不重构该双 pass（后续若优化需先证明去掉术语去抖后的 overlap 正确性）。离线单测 `tests/test_punctuation_initial_highlight.js` 固定「加载中 0 次、detail 成功/慢失败/本地编辑/缓存各 1 次、同帧合并 1 次」与单入口源码守卫；真实页面待 `docs/SMOKE.md` E380。
+
+## E382：Windows 默认跟随 Electron GPU 合成（2026-12-24，待发版，安装版待真机）
+
+- **根因**：`electron/main.js` 在 win32 无条件 `app.disableHardwareAcceleration()`，GPU 进程走 `--use-angle=d3d11-warp-webgl`（WARP 软件光栅），renderer 带 `--disable-gpu-compositing`；E376 的径向 mask 揭开、毛玻璃 `backdrop-filter` 与入场动画在软件合成下逐帧重绘。显示器 1920×1080@100Hz（最大 100Hz），故不追求 120fps。
+- **决策（ADR-0029，B）**：Windows 默认交回 Electron/Chromium（GPU 可用就用；黑名单/远程会话/崩溃回退由 Chromium 负责）；只有显式 `SERAPI_DISABLE_HW_ACCEL=1` 或 `--disable-gpu` 才强制软件渲染（纯函数 `electron/gpu-policy.js`）。不弹窗、不加设置项/状态提示、不采样 FPS、不改 OS/驱动/注册表设置、不改 E376 动效/视觉。
+- **dev A/B（同一合成 fixture、窗口前台；HW-on 为上一轮实验开关）**：启动幕布揭开段 HW off 19–21fps（14–17/17–19 帧 >33ms）→ HW on 59.9fps（0/51 帧 >33ms，重复 3 次）；整段 17.4–26.7fps → 56.1–56.4fps（当时 60Hz 节奏）。主页→工作区 3 行 25–37fps → 93–100fps；300 行 32.9 → 85.5fps。CSS-only 在 HW-on 收益很小；HW-off 下须去掉 mask/毛玻璃/入场动画才能到 66–85fps，作为既有 `reduced-motion`/`perf-lite` 手动降级保留，不作为主方案。
+- **E382 实施后 dev 实测（Electron 45.5.0，AMD Radeon，1920×1080@100Hz，合成 3 行 fixture，窗口置前；非安装版）**：
+  - 默认路径（plain 启动、无任何开关，2 次）：启动幕布整体 **91.1–93.3fps**（avg 10.7–11.0ms），揭开段 **100fps、0/83 帧 >33ms、max 10.1–10.2ms**；整段仅 2–3 帧 >33ms、max 40–50ms（均在揭开之前）。
+  - 主页→工作区（临时合成 rows 切换触发真实 `applySnapshot` 动画，fixture 已还原）：3 行主页退出 100fps / 0 长帧，进入 90.7fps（0/39 >33ms、max 30ms），整段 94.6fps；300 行退出 100fps，进入 93.2fps（0/41 >33ms、max 30ms），整段 96.1fps。
+  - 显式关闭：`SERAPI_DISABLE_HW_ACCEL=1` 与 `--disable-gpu` 均得到 GPU 进程 `use-angle=d3d11-warp-webgl`、renderer `--disable-gpu-compositing`；默认路径为 `use-angle=default` 且无该 renderer 标志。默认路径工作区 CDP 截图 1600×1000 渲染正常（列表/编辑器/毛玻璃），未加载真实 memoQ。
+- **残余/风险**：启动幕布揭开前仍有 2–3 帧 40–50ms（HW-on 既有）；300 行进入在本轮默认路径 max 30ms，但上一轮另一 HW-on 运行曾出现 2×60ms，仍有随机 hitch 风险；不宣称 120fps。安装版、RDP/虚拟机、多屏/高 DPI/录屏、真实 memoQ Engine 叠加待真机复测（SMOKE E382）。
 
 ## 尚未完成 / 已知瓶颈
 

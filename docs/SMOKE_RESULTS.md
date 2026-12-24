@@ -1,5 +1,22 @@
 # SMOKE 结果（当前窗口）
 
+## 2026-12-24 E382 默认 GPU 合成 / 显式软件回退 dev 验证（非安装版）
+
+> 环境：`Serapi-wt-hw` 分支源码 dev Electron 45.5.0（基于 `040c550` + E382 改动），隔离 `.dev-runtime` 临时 profile/data（`SERAPI_ENGINE_FIXTURE_API=1 SERAPI_WORKSPACE_ONLY=1`，合成 3 行 fixture），窗口置前；显示器 1920×1080@100Hz（Win32_VideoController：Current=Max=100）。未登录/未连接真实 memoQ、未读取真实正文/URL/GUID。**安装版待真机。**
+
+| 项 | 结果与证据 |
+|---|---|
+| 默认路径 · 进程标志 | 无任何开关 plain 启动：GPU 进程 `--use-angle=default`，renderer 无 `--disable-gpu-compositing`；与旧版 WARP 不同。 |
+| 默认路径 · 启动幕布（plain，2 次） | 整体 91.1–93.3fps（avg 10.7–11.0ms）；揭开段 100fps、0/83 帧 >33ms、max 10.1–10.2ms；整段仅 2–3 帧 >33ms（max 40–50ms，均在揭开前）。 |
+| 默认路径 · 主页→工作区（临时合成 rows，已还原 fixture） | 3 行：退出 100fps / 0 长帧，进入 90.7fps（0/39 >33ms、max 30ms），整段 94.6fps。300 行：退出 100fps，进入 93.2fps（0/41 >33ms、max 30ms），整段 96.1fps。 |
+| 默认路径 · 渲染 | CDP 截图 1600×1000：三行列表、编辑器、毛玻璃面板正常，无黑屏/错位；未加载真实 memoQ。 |
+| 显式关闭 · 环境变量 | `SERAPI_DISABLE_HW_ACCEL=1` 启动：GPU 进程 `--use-angle=d3d11-warp-webgl`、renderer 带 `--disable-gpu-compositing`（旧软件路径）。 |
+| 显式关闭 · 启动参数 | `--disable-gpu` 启动：同上 WARP 软件路径。 |
+| 修复前对照（上一轮同机 dev 合成 fixture） | WARP 默认：启动幕布整体 17.4–26.7fps、揭开段 19–21fps（14–17/17–19 帧 >33ms）；主页→工作区 3 行 25–37fps，300 行 32.9fps。上一轮 HW-on A/B 使用主进程实验开关，非最终实现。 |
+| 残余 | 揭开前 2–3 帧 40–50ms（HW-on 既有，不是 veil）；300 行进入本轮默认 max 30ms，但上一轮另一 HW-on 运行曾见 2×60ms，需真机观察。100Hz 上限，不宣称 120fps。 |
+| 离线门禁 | `python tests/run_all.py --full` → 182/182 passed（40 py + 142 js）；`npm --prefix electron test` → 12/12 contracts PASS；`python scripts/check_arch.py` → PASS（29 ADR，126 源文件）。 |
+| 冒烟限制 | 仅隔离 dev + 合成 fixture；未测真实 memoQ Engine 叠加、RDP/VM/多屏/高 DPI/录屏、N1–N24；安装版待真机（SMOKE E382）。 |
+
 ## 2026-12-24 E381 真实 memoQ dev 挂载/未挂载对照（A+C，非安装版）
 
 > 环境：`Serapi-wt-write` 分支源码 dev Electron，独立 temp profile/data（仅复制 `app.json`，不复制草稿/正文；登录会话为本地已有测试会话）。测试文档为合成 `serapi_smoke_2500_zh-ja_tags.xlsx`；测试前第 18 段 R2、第 19/20 段 edited（上一轮已修改）。只记录行号、rowId、状态、请求时序与字数长度，不记录正文/URL/GUID。**安装版待真机。**

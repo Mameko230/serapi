@@ -31,6 +31,7 @@ const {
   resolveDevelopmentPython,
   isExecutablePath,
 } = require('./platform-paths');
+const { shouldDisableHardwareAcceleration } = require('./gpu-policy');
 const ENGINE_API = require('./engine-api-allowlist.json').methods;
 const EXTERNAL_ENGINE_DEBUG = String(process.env.SERAPI_EXTERNAL_ENGINE_DEBUG || '').trim();
 // Passive network log for the Engine session. Off unless an explicit path is
@@ -206,6 +207,11 @@ if (/^\d+$/.test(remoteDebugPort)) {
 }
 if (process.platform === 'win32') {
   app.commandLine.appendSwitch('disable-features', 'NetworkServiceSandbox,CalculateNativeWinOcclusion');
+}
+// E382 / ADR-0029: follow Electron's GPU default on Windows (hardware
+// acceleration when available). Only an explicit opt-out may force software
+// rendering: SERAPI_DISABLE_HW_ACCEL=1 or the standard --disable-gpu switch.
+if (shouldDisableHardwareAcceleration(process.env, process.argv)) {
   app.disableHardwareAcceleration();
 }
 

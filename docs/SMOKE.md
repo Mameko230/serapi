@@ -1499,3 +1499,19 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 7. **权限/失败语义回归**：锁定、只读、跟踪修改、WritePolicy 拒绝仍零写回且保留草稿；写回失败、确认请求失败仍保留草稿并提示；watchdog 不自动二次确认。
 8. **守卫**：`tests/test_direct_write.js`（挂载 view 仍单 PUT/`direct:true`/`writeView` 零调用/`row-view-stale` 与 main 只读刷新静态契约）、`tests/test_newline_write_attrs.js`、`tests/test_confirm_settlement.js`、`tests/test_write_flow_guards.js`、`tests/test_new_editor_actions.js`、`tests/test_engine_generation_guards.js`、`tests/test_engine_events.js`、`electron/tests/*`；`docs/SMOKE_RESULTS.md` 2026-12-24 E381 节记录真实 dev 数据。
 9. 结果：☐ 未验证（安装版待真机；真实 dev 已完成挂载/未挂载/Engine 刷新对照，记录见 `docs/SMOKE_RESULTS.md`）。
+
+## E382 Windows 默认跟随 Electron GPU 合成 + 显式软件回退（ADR-0029，待安装版真机）
+
+> 状态：☐ 未验证（隔离 dev 合成 fixture 与显式关闭已实测；安装版/真实 memoQ/远程/多屏待真机）。分类 B；不涉及写回/确认/状态/P0。
+> 守卫：`tests/test_gpu_compositing.js`、`tests/test_startup_motion.py`、`tests/test_motion_spec.py`、`electron/tests/packaging-contract.js`。
+> 数据流向：只读本机环境变量/启动参数；无新网络/遥测/持久化；不改 OS/驱动/注册表。
+> 用户决定：B（GPU 可用就用、显式关闭优先）；**不弹窗、不加设置项/状态提示/替代 UI**；本轮不以 120fps 为验收（本机 100Hz 上限）。
+
+1. **默认 GPU 路径（安装版，无任何开关）**：正常启动安装版。确认 GPU 进程不再使用 `--use-angle=d3d11-warp-webgl`、renderer 不带 `--disable-gpu-compositing`。启动幕布与主页→工作区动画应明显顺滑（本机 dev 参考：幕布整体 91–93fps、揭开段 100fps / 0 帧 >33ms；3 行主页进入 90.7fps、300 行进入 93.2fps、max 30ms）。揭开前可能有 2–3 帧 40–50ms，属已知残余；不要求 120fps。
+2. **显式关闭 · 环境变量**：退出 Serapi；设 `SERAPI_DISABLE_HW_ACCEL=1` 启动。确认 GPU 进程回 `--use-angle=d3d11-warp-webgl`、renderer 带 `--disable-gpu-compositing`（旧软件路径）；移除环境变量后下次启动恢复默认 GPU 路径。该变量不写入 config/localStorage。
+3. **显式关闭 · 启动参数**：用 `Serapi.exe --disable-gpu` 启动（或快捷方式目标末尾加该参数）。确认同样回到 WARP；去掉参数后恢复默认。**不得**在启动、升级或低帧率探测时自动把用户显式关闭翻回开启，也不得修改系统/显卡设置。
+4. **无提示/无 UI**：确认没有新增硬件加速弹窗、toast、气泡、主页横幅、设置项或状态行；设置页只有原有项。`prefers-reduced-motion` 与设置里的“性能模式（关模糊/背景）”行为不变。
+5. **Engine/工作区回归**：GPU 默认路径下用一份真实文档走 N1–N24 的关键路径（主页/连接/打开、切段、Engine 标签页切换与滚动、保存/确认提示）；确认无黑屏/白块/撕裂/残影；毛玻璃面板与启动幕布渲染正常；记录真实 memoQ Engine 与 BrowserView 叠加、GPU 进程是否崩溃/重启。
+6. **环境矩阵（至少记录未覆盖项）**：RDP/远程会话、虚拟机、多显示器、高 DPI（125%/150%）、录屏/共享屏幕、Intel/NVIDIA/AMD 显卡、Windows 10/11。异常时先判断是否 Chromium GPU 黑名单/驱动问题；可临时设 `SERAPI_DISABLE_HW_ACCEL=1` 或 `--disable-gpu` 验证软件路径是否正常，再回报。
+7. **验收/回退**：默认路径流畅且无渲染异常；显式关闭回到原软件路径。若某环境出现黑屏/崩溃且无法快速定位，回滚 `electron/main.js`/`gpu-policy.js` 或指导用户使用 `SERAPI_DISABLE_HW_ACCEL=1`（发布说明需附）。**真实安装版未复测前只能写“已实现，待安装版真机验证”。**
+8. 结果：☐ 未验证（安装版/真实 memoQ/环境矩阵待真机；dev 合成 fixture 证据见 `docs/SMOKE_RESULTS.md` 2026-12-24 E382 节）。

@@ -71,8 +71,8 @@ docs/
 
 - 版本：`2.5.2`（latest）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
-- `main`：以 `git log -1` 为准；截至 2026-12-24 已含 #322（E376 启动幕布/短动效、E377 状态单调、E378 单列复制粘贴、E379 单字术语高亮、E380 初始标点高亮）
-- 门禁：`check_arch PASS`、`full 180/180`、Electron contracts `12/12`
-- ADR：27 份；P0/写回语义沿用既有真机证据 + 2026-12-24 dev 合成 fixture 冒烟；见 SMOKE_RESULTS 与 release-evidence
+- `main`：以 `git log -1` 为准；截至 2026-12-24 已含 #322（E376–E380）、#324（E381 确认单通道 + 静默核验）；待发版 E382（Windows 默认 GPU 合成，ADR-0029）见 [UNRELEASED.md](UNRELEASED.md)
+- 门禁：`check_arch PASS`、`full 182/182`、Electron contracts `12/12`
+- ADR：29 份；P0/写回语义沿用既有真机证据 + 2026-12-24 dev 合成 fixture 冒烟；见 SMOKE_RESULTS 与 release-evidence
 - 已发版：v2.5.2（2026-12-24，latest）；待发版条目的记录见 [UNRELEASED.md](UNRELEASED.md)
 - 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md) E329–E332；当前待发版以 [UNRELEASED.md](UNRELEASED.md) 为准（v2.5.1/v2.5.2 条目已清空）

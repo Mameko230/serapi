@@ -31,6 +31,14 @@ Sidecar development uses the repository `.venv314` Python. Override it with
 `SERAPI_PYTHON`; set `SERAPI_REMOTE_DEBUG=<port>` to expose the CDP endpoint
 for real-machine diagnostics.
 
+GPU compositing (E382 / [ADR-0029](../docs/adr/0029-windows-gpu-compositing.md)):
+Windows follows Electron/Chromium's default — hardware acceleration when it is
+available (OS policy, GPU blocklists and GPU-process crash fallback remain
+Chromium's). Serapi never changes OS/driver settings. To force software
+rendering explicitly, set `SERAPI_DISABLE_HW_ACCEL=1` (also accepts
+`true`/`yes`/`on`) or pass `--disable-gpu`; these are the only opt-outs. There
+is no in-app GPU toggle, no prompt and no FPS-based suggestion.
+
 Gates before a PR:
 
 ```bash
