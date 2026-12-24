@@ -36,11 +36,12 @@
     const insertHtmlAtTarget = deps.insertHtmlAtTarget;
     const insertTokenFragmentAtTarget = deps.insertTokenFragmentAtTarget;
     const insertTargetLineBreak = deps.insertTargetLineBreak;
+    const sourceTokensFromRuns = deps.sourceTokensFromRuns;
+    const isProjectNewlineToken = typeof deps.isProjectNewlineToken === "function"
+      ? deps.isProjectNewlineToken : () => false;
 
-// In-app fallback for clipboard managers that drop text/html. Copying a Tag
-// stores the canonical tokens here; a matching paste uses tokens directly
-// instead of letting the browser reconstruct line blocks from HTML.
-let internalTagClipboard = null;
+// E378: clipboard data is self-contained (text/plain + metadata HTML + custom
+// MIME). There is no in-memory clipboard cache and blur never clears a paste.
 
 function targetElementOf(node) {
   if (!node) return null;
@@ -329,76 +330,72 @@ const clipboardCore = window.SerapiClipboardCore.create({
     t: "tag", label: hitTokenLabel(token), name: String(token.name || ""), token,
   }),
   escape: esc,
+  TagCore,
+  isProjectNewline: isProjectNewlineToken,
 });
 
+function currentSourceTokens() {
+  const seg = getSegments()[state.current];
+  return seg && typeof sourceTokensFromRuns === "function"
+    ? sourceTokensFromRuns(seg) : [];
+}
+
 function clipboardTokensFromRange(range) {
-  return clipboardCore.tokensFromRange(range).map((token) => (
-    token && token.t === "tag" ? TagCore.copyToken(token) : token
-  ));
+  return clipboardCore.copySelection(range, currentSourceTokens()).tokens;
 }
 function clipboardTokensFromHtml(html) { return clipboardCore.tokensFromHtml(html); }
 function sanitizeTargetClipboardHtml(html) { return clipboardCore.sanitizeHtml(html); }
-
-function selectedTargetContainsTag(event) {
-  const sel = window.getSelection && window.getSelection();
-  if (!sel || !sel.rangeCount || sel.isCollapsed) return false;
-  const editor = document.querySelector("#codePane");
-  if (!editor || !editor.contains(sel.anchorNode) || !editor.contains(sel.focusNode)) return false;
-  const range = sel.getRangeAt(0);
-  const holder = document.createElement("div");
-  holder.appendChild(range.cloneContents());
-  let html = holder.innerHTML;
-  let text = String(sel.toString() || "");
-  let tokens = clipboardTokensFromRange(range);
-  if (!holder.querySelector("[data-tag-id]")) {
-    // Selecting the contents of a single contenteditable=false pill clones its
-    // children, not the pill itself. Keep the Tag identity for that case too.
-    let node = range.commonAncestorContainer;
-    if (node.nodeType === 3) node = node.parentElement;
-    const pill = node && node.closest ? node.closest(".tag-pill") : null;
-    if (!pill || !editor.contains(pill)) return false;
-    html = pill.outerHTML;
-    text = String(pill.textContent || "").trim();
-    const token = domTagToken(pill.getAttribute("data-tag-id"));
-    tokens = token ? [TagCore.copyToken(token)] : [];
-  }
-  if (!event.clipboardData) return false;
-  event.preventDefault();
-  event.clipboardData.setData("text/plain", text);
-  event.clipboardData.setData("text/html", html);
-  if (tokens.length) {
-    internalTagClipboard = { at: Date.now(), text, tokens };
-    event.clipboardData.setData("application/x-serapi-fragment",
-      JSON.stringify({ v: 1, tokens }));
-  }
-  return true;
-}
 
 async function copyTagPill(pill) {
   if (!pill) return;
   const sourceToken = domTagToken(pill.getAttribute("data-tag-id"));
   if (!sourceToken) return;
   const token = TagCore.copyToken(sourceToken);
-  const html = renderTagPill({ t: "tag", label: hitTokenLabel(token), name: String(token.name || ""), token });
   const text = String(pill.textContent || "").trim();
+  const payload = clipboardCore.buildPayload([token], text);
   try {
     if (navigator.clipboard && window.ClipboardItem) {
-      await navigator.clipboard.write([new window.ClipboardItem({
+      const base = {
         "text/plain": new Blob([text], { type: "text/plain" }),
-        "text/html": new Blob([html], { type: "text/html" }),
-      })]);
+        "text/html": new Blob([payload.html], { type: "text/html" }),
+      };
+      try {
+        await navigator.clipboard.write([new window.ClipboardItem(Object.assign({}, base, {
+          "application/x-serapi-fragment": new Blob([payload.fragment], {
+            type: "application/x-serapi-fragment",
+          }),
+        }))]);
+      } catch (_) {
+        // Some ClipboardItem implementations reject web custom formats; the
+        // HTML metadata mirror keeps the payload self-contained.
+        await navigator.clipboard.write([new window.ClipboardItem(base)]);
+      }
     } else if (navigator.clipboard) {
       await navigator.clipboard.writeText(text);
     }
     toast("已复制 Tag");
-    internalTagClipboard = { at: Date.now(), text, tokens: [token] };
   } catch (_) { toast("复制失败"); }
 }
 
 document.addEventListener("copy", (event) => {
-  if (!selectedTargetContainsTag(event)) internalTagClipboard = null;
+  const sel = window.getSelection && window.getSelection();
+  if (!sel || !sel.rangeCount || sel.isCollapsed) return;
+  const range = sel.getRangeAt(0);
+  const picked = clipboardCore.copySelection(range, currentSourceTokens());
+  if (!picked || picked.mode === "none" || !event.clipboardData) return;
+  event.preventDefault();
+  if (picked.mode === "mixed") {
+    // Mixed source+target selection: plain text only, no Tag identity/HTML.
+    event.clipboardData.setData("text/plain", picked.text);
+    toast("选区跨原文/译文两栏，已按纯文本复制（不含 Tag）");
+    return;
+  }
+  const payload = clipboardCore.buildPayload(picked.tokens, picked.text);
+  if (!payload.text && !picked.tokens.length) return;
+  event.clipboardData.setData("text/plain", payload.text);
+  event.clipboardData.setData("text/html", payload.html);
+  event.clipboardData.setData("application/x-serapi-fragment", payload.fragment);
 }, true);
-window.addEventListener("blur", () => { internalTagClipboard = null; });
 
 document.querySelector("#codePane")?.addEventListener("keydown", (event) => {
   if (!(event.ctrlKey || event.metaKey) || String(event.key).toLowerCase() !== "c") return;
@@ -409,31 +406,33 @@ document.querySelector("#codePane")?.addEventListener("keydown", (event) => {
 }, true);
 
 document.querySelector("#codePane")?.addEventListener("paste", (event) => {
-  const target = targetElementOf(event.target);
+  const direct = targetElementOf(event.target);
+  const inTargetEditor = !!(event.target && event.target.closest
+    && event.target.closest("#codePane .b-target-editor"));
+  const target = direct || (inTargetEditor ? activeTargetText() : null);
   if (!target) return;
   event.preventDefault();
+  const seg = getSegments()[state.current];
+  if (seg && seg.locked) return;
   const data = event.clipboardData;
   const text = data && data.getData ? data.getData("text/plain") : "";
-  const cached = internalTagClipboard;
-  if (cached && Date.now() - cached.at < 30000
-      && (!text || text === cached.text)
-      && insertTokenFragmentAtTarget(cached.tokens)) return;
   const fragment = data && data.getData ? data.getData("application/x-serapi-fragment") : "";
-  if (fragment) {
-    try {
-      const parsed = JSON.parse(fragment);
-      if (parsed && parsed.v === 1 && Array.isArray(parsed.tokens) && parsed.tokens.length
-          && insertTokenFragmentAtTarget(parsed.tokens)) return;
-    } catch (_) {}
-  }
   const html = data && data.getData ? data.getData("text/html") : "";
-  if (html) {
-    const tokens = clipboardTokensFromHtml(html);
-    if (tokens.length && insertTokenFragmentAtTarget(tokens)) return;
+  const payload = clipboardCore.readClipboardData({ fragment, html, text });
+  if (payload.hasPayload) {
+    // Validate every pasted Tag against the CURRENT destination source, using
+    // the write-back binding; unmatched Tags are skipped, never inserted
+    // unbound. Newline Tags degrade to plain line breaks when unbound.
+    const prepared = clipboardCore.preparePasteTokens(
+      payload.tokens, currentSourceTokens());
+    if (prepared.tokens.length) insertTokenFragmentAtTarget(prepared.tokens);
+    if (prepared.skipped > 0) toast(`跳过 ${prepared.skipped} 个当前原文没有的 Tag`);
+    return;
   }
-  const tagHtml = html ? sanitizeTargetClipboardHtml(html) : "";
-  if (tagHtml && insertHtmlAtTarget(tagHtml)) return;
-  if (text) insertPlainTextAtTarget(text);
+  // No self-contained payload (external copy, or a clipboard manager that kept
+  // only plain text): insert readable text only; never guess Tags from labels
+  // or foreign HTML pills.
+  if (payload.text) insertPlainTextAtTarget(payload.text);
 }, true);
 
 function stripHitTagMarkers(text) {

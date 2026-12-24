@@ -6,6 +6,7 @@
 
 ## 待发版摘要
 
+- E378：编辑器单列复制（原文/译文列，跨行保留普通 Tag 与换行 Tag 身份）、跨列纯文本回退、自包含 v2 剪贴板 payload（MIME + HTML metadata）与按当前原文校验的粘贴（未匹配 Tag 跳过并计数，换行 Tag 无目的地模板时退化为纯换行）。dev/离线通过，安装版待真机。
 - **E376 启动幕布 + 短动效**：首帧纸幕（paper / mist）/ 墨玉（graphite）启动幕布，按缓存主题同步选色；`bootWorkspace()` 就绪即退（最短 650ms / 最长 2800ms / 820ms 蒙版揭开）；主页 → 工作区 280ms 退出 + 360ms 进场；右栏参考/QA 指示条 160ms `translateX + scaleX` 滑动 + 面板 6px 淡入。仅动画 `opacity / transform`（启动幕布 `mask-image` 为唯一例外）；reduced-motion / perf-lite 仅淡出或即时。
 
 ## 条目
@@ -14,12 +15,22 @@
 |---|---|---|---|---|---|
 | 待发版 | 功能 / 体验 | E376 启动幕布（纸幕 / 墨玉）+ 主页→工作区转场 + 右栏参考/QA 页签短动效 | #318（`feat/startup-and-motion`） | lead | dev 运行时已验证启动幕布/主题/指示条；主页→工作区由单测覆盖；安装版待 |
 | — | — | （2.5.1 条目已折入 CHANGELOG.md 与 docs/RELEASE_2.5.1.md，含 #254–#314 / E326–E374） | — | — | — |
+| 待合入 | feat | E378 编辑器单列复制 / 跨行 Tag 剪贴板 / 目的地校验粘贴 | #321（587dba1） | clipboard-dev | 离线/模块通过；安装版待真机（SMOKE E378） |
 | 待发版 | Bug 修复（B 类，P0-05 相邻） | E377：虚拟列表周期 `listRows` 补丁加状态单调守卫，旧行缓存不得把已确认/已审校行降回已编辑；低状态改走既有只读双源校验 | #320 / ea02553 | status-fixer | 离线守卫通过，待真机（SMOKE E377） |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
 
+### E378 编辑器单列复制 / 跨行 Tag 剪贴板 / 目的地校验粘贴
+
+- 类型/分类：feat（用户确认 Q3/Q4A/Q5 的行为变更）；B 类——跨 `clipboard-core.js`、`target-selection.js`、`editor-insert.js` 与 `app.js` 最小接线，不新增模块/IPC/存储/网络。
+- 复制：只读所选列（`.source-text` 或 `.b-target-line`）的逐行选区，首尾行按选区裁剪，行间插入换行 token 并裁掉尾部换行；不读取行号、行网格、目标计数、另一列或右侧字数/统计。源列跨行携带普通 Tag 与真实换行 Tag 身份（`srcRuns` 的 newline token / 原生换行 Tag run）；译文列跨行按源换行模板派生身份，无模板时为 `{t:"newline"}`。混合跨列选区只写 `text/plain`，不写 Tag/HTML metadata，并 toast 提示。
+- Payload：`application/x-serapi-fragment` v2 JSON `{v:2,kind:"serapi-fragment",mime,text,tokens}`；`text/html` 通过 `data-serapi-fragment`（URL-encoded JSON）与注释镜像携带同一 metadata；`text/plain` 只含可读文本（Tag 为可见标签，不含 token JSON）。不依赖 30s 内存缓存/失焦清空，不写磁盘/localStorage/网络。
+- 粘贴（仅译文编辑器）：普通 Tag 用 `TagCore.sourceOccurrences` + `TagCore.bindSourceTags` 按**当前目的地原文**绑定，只插入带 nativeRef 的结果；写回的 foreign-tag 兜底被跳过。换行 Tag 必须匹配当前原文换行模板，否则退化为纯换行。未绑定 Tag 计数并在 N>0 时 toast `跳过 N 个当前原文没有的 Tag`。纯文本/外部 HTML/剥离 metadata 的复制只走纯文本，不猜 Tag、不重建 Tag 胶囊。
+- 插入/统计：多行粘贴同步把光标落到新行再插入下一行并跳过延迟聚焦；粘贴/程序化插入后刷新右侧行列统计（`computeLimitSnapshot`/`applyLimitSnapshot`），模型由 DOM 重建保持一致。
+- 守卫：`tests/test_clipboard_e378.js`（纯 token 管线 + fake DOM 列选择/跨行/混合/绑定/HTML-only 往返）、`electron/tests/workspace-contract.js`；真机步骤见 `docs/SMOKE.md` E378。
+- 真机/状态：离线、模块与静态契约通过；安装版复制/粘贴/跨列/失焦/回读待真机，不得写成已修复。
 ### PR #320：E377 虚拟列表周期补丁状态单调保护
 
 - 现象（v2.5.1 用户报告，P0-05 相邻）：确认当前行后，先前已确认的行偶发变回“已编辑”/“确认不上”，长文档（虚拟列表）中更明显。
