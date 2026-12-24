@@ -150,6 +150,7 @@
 - 原文没有，直接不写；
 - 同类空值 Tag 不要求和原文位置逐行对齐；
 - 多行 newline tag 不要求和原文一一对齐。
+- 剪贴板粘贴走同一原文校验：按当前目的地原文的 native 身份绑定，只插入可绑定 Tag；未匹配的普通 Tag 跳过并计数，不采用写回的外来 Tag 兜底（E378，见 4.6）。
 
 ### 4.3 片段与整句
 
@@ -175,6 +176,27 @@
 - 目标 caret/选区两种插入；
 - P0-06 行数/tag 数回归；
 - 真机 E164：TM 多行 Tag 插入、片段插入、闭 Tag 完整性。
+
+### 4.6 剪贴板与粘贴校验（E378）
+
+> 用户确认的 Q3/Q4A/Q5 计划；当前只确认离线/模块证据，安装版真机步骤见 `docs/SMOKE.md` E378。
+
+- **单列复制**：只读选区所在的列——原文列 `.code-row .source-text` 或译文列 `.b-target-line`。按行裁剪选区，首尾行只取所选 span，行间插入换行，裁掉尾部换行；**不读取**行号、行网格、目标行号/计数、另一列、行分隔线或右侧每行字数/总统计。Tag pill 原子处理：选区边界落在 pill 内时按整颗 Tag 处理。
+- **跨行 Tag 身份**：原文列跨行时，行间换行携带 `srcRuns` 中真实换行 Tag 的身份（`{t:"newline",token}` / 原生换行 Tag run）；译文列跨行时按当前原文换行模板按序派生身份，没有可用模板时用普通 `{t:"newline"}`。普通 Tag 与换行 Tag 都保留完整 `nativeRef` 并标记 `copyOfSource`。
+- **跨列混合选区**：选区同时含原文与译文列内容时只写 `text/plain`（两列所选可读文本），不写 Tag、HTML metadata 或自定义 MIME；toast 明确提示已按纯文本复制、不含 Tag。
+- **自包含 payload（v2）**：
+  - `application/x-serapi-fragment`：JSON `{v:2, kind:"serapi-fragment", mime, text, tokens}`；`tokens` 为规范扁平 token 流 `{t:"text",v} | {t:"tag",...} | {t:"newline"}`，换行 Tag 为 NEWLINE 分类的 `{t:"tag"}` token，普通换行为 `{t:"newline"}`；
+  - `text/html`：同一 metadata 的 URL-encoded JSON 写入 `data-serapi-fragment` 属性并带注释镜像，正文为转义文本与 Tag 显示；不复用易失的 `data-tag-id`；
+  - `text/plain`：只含可读文本（Tag 显示为可见标签文本，不含 token JSON/`nativeRef`/metadata）；
+  - 不写盘、不写 localStorage、不发网络；不依赖 30s 内存缓存，窗口 blur 不清空；跨段/跨文档在同一应用会话有效，跨应用重启不保证（外部工具只留纯文本时按纯文本回退）。
+- **粘贴（仅译文编辑器）**：
+  - 普通 Tag 用 `TagCore.sourceOccurrences` + `TagCore.bindSourceTags` 按**当前目的地段原文**校验与绑定，只插入带 `nativeRef` 的结果；未匹配的普通 Tag 跳过，周围文本照常插入；不使用写回的外来 Tag 兜底插入未绑定 Tag；
+  - 换行 Tag 同样校验：匹配当前原文同类换行模板时绑定目的地模板；没有对应模板时不插入该 Tag，保留普通换行 `{t:"newline"}` 让文本仍跨行；两者都计入跳过数；
+  - 有跳过的 Tag token 时 toast：`跳过 N 个当前原文没有的 Tag`（N 为未绑定普通 Tag + 未绑定换行 Tag 总数）；
+  - 外部纯文本、只保留 `text/plain` 的剪贴板管理器、或没有本 payload metadata 的外部 HTML（含 `data-tag-id` pill）一律按纯文本插入，不猜 Tag、不重建 Tag 胶囊（`sanitizeHtml` 只保留可读文本）；
+  - 单 pill 快捷复制（聚焦 pill Ctrl+C / 复制事件）继续保留 Tag 身份；粘贴到缺少该 Tag 的段时跳过并计数，不插入未绑定 Tag；
+  - 粘贴后用同一 token 投影刷新右侧行/字统计；多行粘贴按顺序插入并在行拆分后同步定位新行光标，模型 `tgtRuns/tgtLines/tgt` 与 DOM 行数一致。
+- **守卫**：`tests/test_clipboard_e378.js`（纯 token 管线 + fake DOM 列选择）、`electron/tests/workspace-contract.js`、`docs/SMOKE.md` E378。
 
 ---
 

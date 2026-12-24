@@ -20,7 +20,6 @@
     const targetTextElements = deps.targetTextElements;
     const selectionCoversAllTargets = deps.selectionCoversAllTargets;
     const clearAllTargetText = deps.clearAllTargetText;
-    const insertTargetLineBreak = deps.insertTargetLineBreak;
     const renderTagPill = deps.renderTagPill;
     const esc = deps.esc;
     const runsFor = deps.runsFor;
@@ -32,6 +31,37 @@
     const revealCodeRow = deps.revealCodeRow;
     const commitPendingTarget = deps.commitPendingTarget;
     const isComposing = typeof deps.isComposing === "function" ? deps.isComposing : () => false;
+    const applyLimitSnapshot = typeof deps.applyLimitSnapshot === "function"
+      ? deps.applyLimitSnapshot : null;
+    const computeLimitSnapshot = typeof deps.computeLimitSnapshot === "function"
+      ? deps.computeLimitSnapshot : null;
+
+    // E378: programmatic paste/insertion does not rely on a browser input event,
+    // so the right-side line/char stats must be refreshed explicitly from the
+    // same token projection as renderEditor.
+    function refreshLimitSnapshot(seg) {
+      if (!seg || !applyLimitSnapshot || !computeLimitSnapshot) return;
+      try { applyLimitSnapshot(seg, computeLimitSnapshot(seg)); } catch (_) {}
+    }
+
+    // After a structural split the selection can still point at the removed
+    // line. Put it at the start of the freshly rendered line before the next
+    // pasted line is inserted, so multi-line paste keeps its visual order.
+    function placeCaretAtLineStart(lineIndex) {
+      const line = document.querySelector(`#codePane .b-target-line[data-line="${lineIndex}"]`);
+      if (!line) return false;
+      const host = line.closest ? line.closest(".b-target-editor") : null;
+      if (host && typeof host.focus === "function") host.focus({ preventScroll: true });
+      const range = document.createRange();
+      range.selectNodeContents(line);
+      range.collapse(true);
+      const sel = window.getSelection();
+      if (!sel) return false;
+      sel.removeAllRanges();
+      sel.addRange(range);
+      rememberTargetSelection();
+      return true;
+    }
 
     function insertText(text) {
       if (isComposing()) return false;
@@ -80,6 +110,7 @@
       $("#targetState").textContent = "草稿";
       if (autosaveNote()) autosaveNote().textContent = "草稿保存中…";
       schedulePunctuationView();
+      refreshLimitSnapshot(seg);
       return true;
     }
 
@@ -147,6 +178,7 @@ function insertHtmlAtTarget(html) {
   $("#targetState").textContent = "草稿";
   if (autosaveNote()) autosaveNote().textContent = "草稿保存中…";
   schedulePunctuationView();
+  refreshLimitSnapshot(seg);
   return true;
 }
 
@@ -161,8 +193,10 @@ function insertTokenFragmentAtTarget(tokens) {
   const lines = tokensToRuns(tokens);
   for (let i = 0; i < lines.length; i += 1) {
     if (i > 0) {
-      insertTargetLineBreak(activeTargetText());
-      rememberTargetSelection();
+      // E378: do not let insertLineBreak's deferred focus race the next line;
+      // place the caret synchronously at the new line start instead.
+      insertLineBreak(activeTargetText(), { focus: false });
+      placeCaretAtLineStart(state.currentLine);
     }
     const html = (lines[i] || []).map((run) => run.t === "tag"
       ? renderTagPill(run)
@@ -172,10 +206,11 @@ function insertTokenFragmentAtTarget(tokens) {
   $("#statusNote").textContent = "草稿 · 已插入 TM 片段";
   $("#targetState").textContent = "草稿";
   if (autosaveNote()) autosaveNote().textContent = "草稿保存中…";
+  refreshLimitSnapshot(getSegments()[state.current]);
   return true;
 }
 
-function insertLineBreak(target) {
+function insertLineBreak(target, options) {
   if (isComposing()) return false;
   if ((getSegments()[state.current] || {}).locked) return false;
   if (!target) return;
@@ -239,7 +274,10 @@ function insertLineBreak(target) {
     renderSegmentList();
     saveDraftSoon(seg);
     $("#statusNote").textContent = `第 ${seg.no} 段 · 已插入第 ${lineIndex + 2} 行`;
-    requestAnimationFrame(() => focusTargetLine(lineIndex + 1, true));
+    requestAnimationFrame(() => {
+      if (options && options.focus === false) return;
+      focusTargetLine(lineIndex + 1, true);
+    });
   } catch (_) {
     // Last-resort fallback: keep the caret in the same line instead of losing it.
     try { document.execCommand("insertLineBreak"); } catch (_) {}
