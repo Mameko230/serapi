@@ -1,10 +1,10 @@
 # SMOKE 结果（当前窗口）
 
-## 2026-12-24 E383/E384 离线 + 隔离 dev 验证（ADR-0030，非安装版）
+## 2026-12-24 E383/E384 离线 + dev + 2.5.4 打包版验证（ADR-0030）
 
-> 环境：dev Electron 来自 worktree `Serapi-wt-383`（基于 main `a4e1a2b` + 本 PR 改动），独立临时 profile/data。真实 memoQ 会话：`real-session-fresh` 副本（初始已登录，后因测试会话失效转入登录页，未继续）；只记行号/状态/请求计数/时长/布尔，不记正文/URL/GUID。fixture：`SERAPI_ENGINE_FIXTURE_API=1 SERAPI_WORKSPACE_ONLY=1` 合成 3 行。**安装版待真机。**
+> 环境：dev Electron 来自 worktree `Serapi-wt-383`（基于 main `a4e1a2b` + PR #328 改动），独立临时 profile/data。真实 memoQ 会话：隔离会话副本（cookie 导出中途失效过一次，后从完整 session 目录重制 `real-session-full5` 成功；只用测试文档）；只记行号/状态/请求计数/时长/布尔，不记正文/URL/GUID。fixture：`SERAPI_ENGINE_FIXTURE_API=1 SERAPI_WORKSPACE_ONLY=1` 合成 3 行。**NSIS 交互安装未在本次复测；2.5.4 `win-unpacked` 打包版已测。**
 
-> **2026-12-24 2.5.4 打包版复测（win-unpacked，2.5.4.0）**：同一合成 2500 段测试文档、同一真实 memoQ 会话（`SERAPI_SESSION_DIR` 隔离副本，`SERAPI_ISOLATED_PROFILE=1`），sidecar 为打包版 `resources/sidecar`。E383：写回 244 ms、ack 1225 ms、「已核验」**1343 ms**（旧 9115 ms，约 **6.8×**）；353 ms 起 `编辑|待核验`（无「草稿」）、1225 ms `R2|待核验`、1343 ms 仅 `R2`；1 次 PUT + 1 次确认。E384 row9 单 target pill Ctrl+X→Ctrl+V：pill 1→0→1、1 行、34→24→34 字、提示已插入 TM 片段（无跳过/无额外换行）；之后 row3 恢复 68 字/edited、row9 重新确认回 R2/34 字/1 原生 pill；清本地草稿并强制 reload 后复核一致。NSIS Setup 2.5.4 已构建成功（142,543,501 bytes，SHA256 `E368066CBEF106859C801511ADBCA7DD0F65AF6FA6D28C2C624E731DE69A68CF`）；本次静默安装进程卡在 NSIS 初始化未完成，未在 `D:\软件\Serapi` 覆盖安装；打包版验证等价覆盖 app.asar/resources/sidecar，安装脚本未改动。
+> **2026-12-24 2.5.4 打包版复测（win-unpacked，2.5.4.0）**：同一合成 2500 段测试文档、同一真实 memoQ 会话（`SERAPI_SESSION_DIR` 隔离副本，`SERAPI_ISOLATED_PROFILE=1`），sidecar 为打包版 `resources/sidecar`。E383：写回 244 ms、ack 1225 ms、「已核验」**1343 ms**（旧 9115 ms，约 **6.8×**）；353 ms 起 `编辑|待核验`（无「草稿」）、1225 ms `R2|待核验`、1343 ms 仅 `R2`；1 次 PUT + 1 次确认。E384 row9 单 target pill Ctrl+X→Ctrl+V：pill 1→0→1、1 行、34→24→34 字、提示已插入 TM 片段（无跳过/无额外换行）；之后 row3 恢复 68 字/edited、row9 重新确认回 R2/34 字/1 原生 pill；清本地草稿并强制 reload 后复核一致。本地 NSIS Setup 2.5.4 已构建成功（142,543,501 bytes，SHA256 `E368066CBEF106859C801511ADBCA7DD0F65AF6FA6D28C2C624E731DE69A68CF`）；本次静默安装进程卡在 NSIS 初始化未完成，未在 `D:\软件\Serapi` 覆盖安装；打包版验证覆盖 app.asar/resources/sidecar，安装脚本未改动。最终 CI 发布资产：142,940,504 bytes，SHA256 `0168B897086E0AEECC8E79622787A0DCFFBE7A9B8E7274CCD98A56D94CEA28AB`，Release v2.5.4 latest。
 
 | 项 | 结果与证据 |
 |---|---|

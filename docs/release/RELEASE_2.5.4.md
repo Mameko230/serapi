@@ -48,3 +48,4 @@ Windows x64 稳定版（2026-12-24）。本版让确认后的「已核验」明�
 
 - Windows Setup 由 `v2.5.4` tag 触发的 Windows release workflow 构建并附加资产；Release body 由本说明与 CI 生成的 installer checksum 组成。channel=`latest`。
 - 本地构建的 `Serapi-Setup-2.5.4.exe`：142,543,501 bytes，SHA256 `E368066CBEF106859C801511ADBCA7DD0F65AF6FA6D28C2C624E731DE69A68CF`（CI 将重新构建并给出最终 checksum）。本次 NSIS 静默安装进程卡在初始化，未在 `D:\软件\Serapi` 覆盖安装；改用同一构建的 `win-unpacked\Serapi.exe`（ver 2.5.4.0）完成上述真机复测，安装脚本未改动。
+- **最终发布资产（2026-12-24 CI 构建）**：`Serapi-Setup-2.5.4.exe`，142,940,504 bytes，SHA256 `0168B897086E0AEECC8E79622787A0DCFFBE7A9B8E7274CCD98A56D94CEA28AB`；Release：<https://github.com/Mameko230/serapi/releases/tag/v2.5.4>（latest，非 prerelease）。
