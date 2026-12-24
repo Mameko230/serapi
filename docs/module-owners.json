@@ -223,7 +223,7 @@
       "state": "远端行补丁队列、虚拟块加载、周期刷新、整快照本地编辑态保护编排与文档切换事务/代次闸门（ADR-0014）",
       "deps": ["segment-detail.js", "row-core.js", "tag-core.js", "tag-render.js", "virtual-block.js", "local-edit-state.js"],
       "tests": ["tests/test_e282_hits_pane.py", "tests/test_e283_write_guards.py", "tests/test_e288_apply_snapshot_local_edits.py", "tests/test_filter_runtime.js", "tests/test_virtual_block_generation.js", "tests/test_engine_generation_guards.js"],
-      "smoke": ["E148", "E283", "E288", "E294", "E303"],
+      "smoke": ["E148", "E283", "E288", "E294", "E303", "E377"],
       "p0": true
     },
     {

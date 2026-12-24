@@ -21,6 +21,7 @@ function create(deps) {
     similarSeen,
     statusDowngradeAllowed,
     statusVerifyTimers,
+    scheduleStatusVerification,
     hitsCache,
     hitsManager,
     writeDivergedNotified,
@@ -135,6 +136,7 @@ function create(deps) {
     const setVirtualTotal = deps.setVirtualTotal;
     const getWorkspaceEpoch = deps.getWorkspaceEpoch;
     const getWorkspaceSource = deps.getWorkspaceSource;
+    const getFreshStatusAvailable = deps.getFreshStatusAvailable;
     const hasPendingRememberedRowRestore = typeof deps.hasPendingRememberedRowRestore === "function"
       ? deps.hasPendingRememberedRowRestore
       : () => false;
@@ -628,7 +630,21 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
           const before = [seg.status, seg.tgt, seg.src, seg.locked, seg.maxLen].join("\u0001");
           if (row.status && statusAuthority.canProject({
             key: seg.key, status: row.status, source: "listRows",
-          })) seg.status = row.status;
+          })) {
+            // E377（P0-05）：周期 listRows 补丁与 applySnapshot / status-sync 同一单调
+            // 规则——滞后的行缓存不得把已确认/已审校行降回已编辑。真实降级交给
+            // 只读双源校验；本机写回放行的 key 与无 rowStatuses 的旧适配器保持原语义。
+            const key = String(seg.key || "");
+            const currentRank = statusRank(seg.status);
+            const incomingRank = statusRank(row.status);
+            const protectedRow = currentRank >= statusRank("confirmed") && incomingRank < currentRank;
+            if (protectedRow && !statusDowngradeAllowed.has(key)) {
+              if (getFreshStatusAvailable() === false) seg.status = row.status;
+              else if (typeof scheduleStatusVerification === "function") scheduleStatusVerification(seg);
+            } else {
+              seg.status = row.status;
+            }
+          }
           // ADR-0013：listRows 的 src/tgt 只是 plainText 摘要，不能直接覆盖
           // 模型基线。以 raw runs 为权威更新并重新走同一行投影；旧版
           // draftKey/srcLen 依赖该路径原先写入的摘要长度，这里同时保留。
