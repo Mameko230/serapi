@@ -71,8 +71,8 @@ docs/
 
 - 版本：`2.5.1`（latest）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
-- `main`：以 `git log -1` 为准；截至 2026-12-24 已含到 #317（v2.5.1 发布 + release 路径 hotfix）；当前分支 `feat/startup-and-motion`（E376，PR #318）
-- 门禁：`check_arch PASS`、`full 178/178`、Electron contracts `12/12`
+- `main`：以 `git log -1` 为准；截至 2026-12-24 已含到 #320（E376 启动幕布/短动效、E377 虚拟列表状态单调）；E380（PR #322）待发版
+- 门禁：`check_arch PASS`、`full 179/179`、Electron contracts `12/12`
 - ADR：27 份；P0/写回语义沿用既有安装版证据，2026-12-23 P0 矩阵/关键回归见 SMOKE_RESULTS
-- 待发版：E378 编辑器单列复制/跨行 Tag 剪贴板/目的地校验粘贴（dev/离线通过，安装版真机待验；见 [UNRELEASED.md](UNRELEASED.md) 与 [SMOKE.md](SMOKE.md) E378）
-- 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md) E329–E332；本日还包含 E376 启动幕布/短动效；当前待发版以 [UNRELEASED.md](UNRELEASED.md) 为准（E376 启动幕布/短动效待发版；v2.5.1 条目已清空）
+- 待发版：E376 启动幕布/短动效、E377 状态单调、E378 编辑器单列复制/跨行 Tag 剪贴板/目的地校验粘贴、E380 初始标点高亮（离线/模块测试通过，安装版真机待验；见 [UNRELEASED.md](UNRELEASED.md) 与 [SMOKE.md](SMOKE.md)）
+- 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md) E329–E332；当前待发版以 [UNRELEASED.md](UNRELEASED.md) 为准（E376、E377、E378、E380 待发版；v2.5.1 条目已清空）

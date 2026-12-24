@@ -67,7 +67,7 @@ async function staleDetailRace() {
     segmentDetailCache: cache, segmentDetailInFlight: new Map(),
     SEGMENT_DETAIL_CACHE_TTL_MS: 15000, PERF_ON: false, perfAdd: noop,
     loadVirtualBlock: async () => {}, renderEditor: noop,
-    applyTermHighlights: noop, scheduleAmbientWork: noop, markDraftPending: () => false,
+    applyTermHighlights: noop, scheduleTermHighlights: noop, scheduleAmbientWork: noop, markDraftPending: () => false,
     renderSegmentList: noop, loadHitsForSegment: async () => {},
     loadContextForSegment: noop, scheduleLiveQaLint: noop, scheduleHitsPrefetch: noop,
     nextVisibleSegmentFrom: () => null, targetStateText: () => '', applyLimitSnapshot: noop,

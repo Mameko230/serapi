@@ -1472,3 +1472,16 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 7. **降级**：开启系统 `prefers-reduced-motion` 或设置里的 `perf-lite` 后重启/打开文档：启动幕布只做约 200ms 淡出（无径向蒙版/缩放循环/旋转），主页→工作区即时切换，页签无滑动/面板无淡入（全局硬门即时生效）。主题切换仍只换色，不改布局。
 8. **扩展屏/窗口尺寸**：1600×1000 与 1100×720 下启动幕布居中、不出现滚动条；主页转场不产生布局抖动；右栏指示条与页签基线对齐（2px 高，距底 2px）。
 9. **验收证据**：记录系统主题/窗口尺寸/启动耗时（可见幕布起止）与是否首次启动；安装版复测前只能写“已实现，待安装版真机验证”。
+
+## E380 初始标点高亮（待真机验证）（2026-12-24）
+
+> 状态：☐ 未验证（离线 fake DOM + 隔离 fixture 通过，真实 memoQ 页面/安装版待真机）。只改高亮刷新时机，不涉及写回/状态/正文。
+
+1. 打开含标点的段（中文句号/逗号、日文句读如 `。`、`、`），选中该段后**不要输入任何字符**：右栏/编辑器在 detail 到达后应自动出现标点高亮（`::highlight(punct-full)` / `punct-half`），空白点 overlay 按设置同步显示；不再需要先输入一个字才出现；
+2. 切换标点模式（弱/强/关）与空格显示开关：立即按模式重绘；关闭标点模式不显示标点高亮，重新打开后恢复；
+3. 切到另一段再切回（缓存/reselect）：标点高亮自动出现，无残留旧段范围、无重复叠加；
+4. 详情读取失败/较慢或刚选段立即输入（本地编辑期间 detail 到达）：`_detailLoading` 清除后标点高亮仍应自动出现，不应等到下一次输入；失败路径不得替换/重绘已显示的正文（无高亮闪烁）；可结合控制台/Performance 观察确认只出现一次最终可见高亮；
+5. 确认后自动前进到下一段（Ctrl+Enter）、连续切段：detail 到达后最终高亮出现，不出现「先无高亮 → 打字才补」「闪一下又消失」或多次明显抖动；如需定位，可临时记录 `renderPunctuationView` 次数与 `CSS.highlights.set` 次数（只记次数/时长，不记正文）；
+6. 回归：双字/单字术语高亮仍由 `term-highlight` 控制；术语内标点不叠两种样式；`perf-lite`、深色/主题、IME 组合输入下行为不变；
+7. 守卫：`tests/test_punctuation_initial_highlight.js`（fake DOM/定时器驱动真实 segment-detail/term-highlight/punctuation-view：加载中 0 次、慢失败/本地编辑各补 1 次、detail 成功 1 次、缓存/reselect 1 次、同帧合并 1 次、单调度入口/单去抖/无第二通道源码守卫）、`tests/test_punctuation_view.js`、`tests/test_segment_detail.js`、`tests/test_row_switch_orchestrator.js`、`tests/test_hits_select_start.js`、`electron/tests/workspace-contract.js`；离线结果见 PR；
+8. 结果：☐ 未验证（待真实 memoQ 页面 + 安装版复测）。
