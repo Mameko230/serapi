@@ -11,6 +11,17 @@
 <body class="theme-paper">
 <div class="workspace-backdrop" aria-hidden="true"></div>
 <div class="titlebar-drag" aria-hidden="true"></div>
+<div class="startup-veil" id="startupSplash" data-tone="light" role="status" aria-live="polite" aria-label="正在准备 Serapi 工作区">
+  <div class="startup-glow" aria-hidden="true"></div>
+  <div class="startup-content">
+    <div class="startup-mark"><img src="icon-a.svg" alt=""></div>
+    <div class="startup-word">Serapi</div>
+    <div class="startup-tagline">少切几次窗口，多翻一句</div>
+    <div class="startup-progress" aria-hidden="true"><i></i></div>
+    <div class="startup-status">正在准备你的工作区</div>
+  </div>
+  <div class="startup-foot">SERAPI · 本机工作区</div>
+</div>
 <div class="app">
   <header class="topbar">
     <div class="crumb">
@@ -205,6 +216,7 @@
         <div class="rail-tabs" role="tablist" aria-label="右栏视图">
           <button class="rail-tab active" id="railTabReference" type="button" role="tab" aria-selected="true" aria-controls="referencePane" data-rail-tab="reference">参考</button>
           <button class="rail-tab" id="railTabQa" type="button" role="tab" aria-selected="false" aria-controls="qaPane" data-rail-tab="qa">QA <span class="rail-qa-badge" id="qaCount">0</span><i class="rail-qa-dot" aria-hidden="true"></i></button>
+          <span class="rail-tab-indicator" id="railTabIndicator" aria-hidden="true"></span>
         </div>
         <div class="rail-head-actions"><button class="rail-link" id="similarToggle" type="button" title="查找同句式组">相似句 <b id="similarCount">0</b></button><span class="rail-id" id="railId">#3</span></div>
       </div>

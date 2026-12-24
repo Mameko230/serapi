@@ -168,3 +168,4 @@
 | E374 浅色柔和档只加深原文（不动译文/标题/高对比）；Ctrl+K 搜索栏三列等宽严格居中 | `tests/test_ui_contrast_search.py`、`electron/tests/workspace-contract.js`、SMOKE E374 | 浏览器几何/计算色 + 契约；18:11 安装版 + 用户确认真机冒烟证据齐全 |
 | E375 release workflow 发布说明路径修正（`docs/release/RELEASE_$ver.md`） | `tests/test_release_workflow.py`、release workflow run | 重打 tag 后 workflow 通过；v2.5.1 Release 已发布 |
 | E377 虚拟列表周期 `listRows` 补丁状态单调（P0-05 相邻）：已确认/已审校行不被滞后行缓存降回已编辑；被拦下的低状态走既有 `scheduleStatusVerification` 只读双源校验；`statusDowngradeAllowed` 本机写回放行与无 `rowStatuses` 旧适配器语义保留；正文/锁定/字数更新仍应用；`app.js` 仅两行依赖接线 | `tests/test_engine_generation_guards.js`、`electron/tests/module-wiring-contract.js`、SMOKE E377 | E377（离线通过，待真机） |
+| E376 启动幕布（纸幕/墨玉，缓存主题首帧）+ 主页→工作区 280/360ms 转场 + 右栏参考/QA 页签指示条/面板淡入 | `tests/test_startup_motion.py`、`tests/test_home_view.js`、`tests/test_chrome_layout.js`、`tests/test_ui_config.js`、`tests/test_motion_spec.py`、SMOKE E376 | dev Electron 启动时间线/主题/指示条通过；主页→工作区单测通过；安装版待真机 |
