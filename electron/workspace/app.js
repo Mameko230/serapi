@@ -3690,6 +3690,7 @@ const engineSync = window.SerapiEngineSync.create({
   updateDataSource,
   scheduleAmbientWork,
   refreshVisibleStatuses,
+  scheduleStatusVerification,
   rememberWorkspaceRows,
   ensureVirtualScaffold,
   enableVirtualRows,
@@ -3769,6 +3770,7 @@ const engineSync = window.SerapiEngineSync.create({
   setVirtualTotal: (v) => { virtualTotal = v; },
   getWorkspaceEpoch: () => workspaceEpoch,
   getWorkspaceSource: () => workspaceSource,
+  getFreshStatusAvailable: () => freshStatusAvailable,
 });
 const segSelect = window.SerapiSegmentSelect.create({
   window,
