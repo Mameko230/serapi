@@ -1423,3 +1423,18 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 4. 代码守卫：`installer.nsh` 不含 `update-choice` 或旧版自动补装分支；`main.js` 不再传 `update-choice`，`withTomoshi` 仅为 true 时才带 `/tomoshi`；
 5. 构建与侧车：Setup 含 Tomoshi 可选载荷、无常用词库资源；`dictionary.query かける` 返回 Tomoshi 5 条词条；`dictionary.query 食べる` 仍返回 Tomoshi 简体中文释义；
 6. 守卫：`tests/test_assets.py`、`tests/test_packaging.py`、`tests/test_release_ready.py`、`electron/tests/packaging-contract.js`、`tests/test_update_overlay.js`、SMOKE E373；18:11 整合包已安装（`resources/dictionaries` 不存在、asar 无 `ja-zh`、Tomoshi ready）；用户确认 2026-12-23 真机冒烟证据齐全；全新安装 GUI 三路径与旧版缺失 Tomoshi 的 `/S` 未逐项重跑，由安装器脚本/静态守卫覆盖。
+
+## E376 启动幕布（纸幕 / 墨玉）与短动效（2026-12-24，待安装版真机）
+
+> 守卫：`tests/test_startup_motion.py`、`tests/test_home_view.js`、`tests/test_chrome_layout.js`、`tests/test_ui_config.js`、`tests/test_motion_spec.py`。
+> 数据流向：仅新增 localStorage `serapi:startup-tone`（`light|dark`，由已选主题得出，不含正文/账号/URL/GUID）；无新网络请求/IPC/文件/遥测。
+
+1. **浅色启动幕布**：把主题设为纸白或雾青，注销/重启 Serapi：启动瞬间（无空壳、无白屏）就是暖纸色**纸幕**，logo/`Serapi`/“少切几次窗口，多翻一句”/细金线进度/“正在准备你的工作区”依次出现；就绪后从中心径向揭开并淡出，直接落到真实主页或已恢复的工作区。实测目标：停留不短于 ~0.65s、不长于 2.8s，退出约 0.82s。
+2. **深色启动幕布**：把主题设为石墨，重启：首帧即**墨玉**（深玉底 + 浅色字标/玉金进度），不得先闪一帧纸幕；缓存值仅 `light|dark`，`graphite` 切到 `dark`。
+3. **首次无缓存**：清掉 `localStorage["serapi:startup-tone"]` 后启动：先纸幕，配置到达若为石墨则加载阶段切墨玉（不额外等侧车/配置）；下次启动首帧即缓存色调。
+4. **真实落地页**：无上次文档时，幕布退场后应看到 `#homeScreen` 主页（“把翻译放回一个窗口里” / 连接 memoQ / 设置），**不是** `#welcome` 账户连接卡片；有上次文档时直接见已渲染的工作区。启动期间主页处于轻微缩放/降低透明度，退场时回到清晰，不重排。
+5. **主页 → 工作区**：从主页连接/打开文档、拿到段快照后：主页卡片上浮约 8px 淡出（280ms）→ 工作区上移 6px 淡入（360ms）；不得同帧硬切或两页同时占满；启动完成后的首次进入才播放；reduced-motion / perf-lite / 启动幕布尚未退完时走原即时切换。
+6. **右栏参考 / QA 页签**：在工作区点击或方向键切换参考 ↔ QA：独立指示条约 160ms 平滑滑到新页签并匹配其宽度（`translateX + scaleX`，不得拉伸/重排布局）；进入面板 6px 淡入约 160ms，离场立即隐藏（无重复面板/无障碍树残留）。改变窗口宽度后指示条仍对齐。主页模式下 rail 隐藏时指示条可为 0，进入工作区后应自动出现在当前页签下。
+7. **降级**：开启系统 `prefers-reduced-motion` 或设置里的 `perf-lite` 后重启/打开文档：启动幕布只做约 200ms 淡出（无径向蒙版/缩放循环/旋转），主页→工作区即时切换，页签无滑动/面板无淡入（全局硬门即时生效）。主题切换仍只换色，不改布局。
+8. **扩展屏/窗口尺寸**：1600×1000 与 1100×720 下启动幕布居中、不出现滚动条；主页转场不产生布局抖动；右栏指示条与页签基线对齐（2px 高，距底 2px）。
+9. **验收证据**：记录系统主题/窗口尺寸/启动耗时（可见幕布起止）与是否首次启动；安装版复测前只能写“已实现，待安装版真机验证”。

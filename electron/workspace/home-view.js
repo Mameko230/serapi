@@ -126,6 +126,9 @@ function setHomeStatus(text, tone) {
 function showHomeView() {
   const home = document.querySelector("#homeScreen");
   if (!home) return;
+  clearViewTransition();
+  if (home.classList) home.classList.remove("is-leaving");
+  document.body.classList.remove("view-entering-workspace");
   document.body.classList.add("workspace-empty", "home-mode");
   home.hidden = false;
   const welcome = document.querySelector("#welcome");
@@ -133,11 +136,43 @@ function showHomeView() {
   deps.updateDataSource();
 }
 
-function enterWorkspaceView() {
+let viewLeaveTimer = 0;
+let viewEnterTimer = 0;
+
+function clearViewTransition() {
+  clearTimeout(viewLeaveTimer);
+  clearTimeout(viewEnterTimer);
+  viewLeaveTimer = 0;
+  viewEnterTimer = 0;
+}
+
+function enterWorkspaceView(options) {
   const home = document.querySelector("#homeScreen");
-  if (home) home.hidden = true;
-  document.body.classList.remove("workspace-empty", "home-mode");
   const welcome = document.querySelector("#welcome");
+  const animate = !!(options && options.animate);
+  let reduced = false;
+  try { reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (_) {}
+  const fromHome = !!(home && !home.hidden) || document.body.classList.contains("home-mode");
+  clearViewTransition();
+  if (home && home.classList) home.classList.remove("is-leaving");
+  document.body.classList.remove("view-entering-workspace");
+  if (animate && fromHome && !reduced && !document.body.classList.contains("startup-booting")) {
+    // Welcome/home hands off first; the workspace settles in only after the
+    // card has left, so the app grid never lays out two full pages at once.
+    if (welcome) welcome.hidden = true;
+    homeAutoLoading = false;
+    clearTimeout(homeAutoRestoreTimer);
+    if (home && home.classList) home.classList.add("is-leaving");
+    viewLeaveTimer = setTimeout(() => {
+      if (home) { home.hidden = true; if (home.classList) home.classList.remove("is-leaving"); }
+      document.body.classList.remove("workspace-empty", "home-mode");
+      document.body.classList.add("view-entering-workspace");
+      viewEnterTimer = setTimeout(() => document.body.classList.remove("view-entering-workspace"), 420);
+    }, 280);
+    return;
+  }
+  if (home) home.hidden = true;
+  document.body.classList.remove("workspace-empty", "home-mode", "view-entering-workspace");
   if (welcome) welcome.hidden = true;
   homeAutoLoading = false;
   clearTimeout(homeAutoRestoreTimer);

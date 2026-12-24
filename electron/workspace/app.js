@@ -371,7 +371,7 @@ async function loadBuildInfo() {
 function applySnapshot(snapshot, options) {
   if (!snapshot || !Array.isArray(snapshot.segments) || !snapshot.segments.length) return false;
   tagRender.projectSegments(snapshot.segments);
-  enterWorkspaceView();
+  enterWorkspaceView({ animate: true });
   const welcome = document.querySelector("#welcome");
   if (welcome) welcome.hidden = true;
   // 段列表快照来自 Engine 行缓存，可能比服务端旧。已确认/已审校的行不能被
@@ -4235,7 +4235,7 @@ function initHome(config) { return bootGlue.initHome(config); }
 function initHomeBindings() { return bootGlue.initHomeBindings(); }
 function initWelcome(forceShow) { return bootGlue.initWelcome(forceShow); }
 function maybeRestoreSession(config) { return bootGlue.maybeRestoreSession(config); }
-function enterWorkspaceView() { return bootGlue.enterWorkspaceView(); }
+function enterWorkspaceView(options) { return bootGlue.enterWorkspaceView(options); }
 function showHomeView() { return bootGlue.showHomeView(); }
 function openConnectionSheet() { return bootGlue.openConnectionSheet(); }
 function setHomeConfig(config) { return bootGlue.setHomeConfig(config); }

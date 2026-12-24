@@ -67,11 +67,11 @@ docs/
 
 2026-12-21（Q1–Q4 确认后的保守整理）：20 个无代码/测试硬引用的根文档移入 `design/`、`release/`、`archive/inline-assist/`、`archive/performance/`；旧设计原型目录与预览 HTML 移入 `archive/design-iterations/`；`CTRL_ENTER_PERFORMANCE.md` 有效结论并入 [PERFORMANCE.md](design/PERFORMANCE.md)；本入口与 `CONTEXT_STATE.md` 刷新为当前事实。只移动文档并修内链，不改代码/测试路径契约。
 
-## 当前事实（2026-12-23）
+## 当前事实（2026-12-24）
 
 - 版本：`2.5.1`（latest）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
-- `main`：以 `git log -1` 为准；截至 2026-12-23 已含到 #314（词典/更新/UI/稳定性合集；E326–E374）
-- 门禁：`check_arch PASS`、`full 177/177`、Electron contracts `12/12`
+- `main`：以 `git log -1` 为准；截至 2026-12-24 已含到 #317（v2.5.1 发布 + release 路径 hotfix）；当前分支 `feat/startup-and-motion`（E376，PR 待开）
+- 门禁：`check_arch PASS`、`full 178/178`、Electron contracts `12/12`
 - ADR：27 份；P0/写回语义沿用既有安装版证据，2026-12-23 P0 矩阵/关键回归见 SMOKE_RESULTS
-- 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md) E329–E332；当前待发版以 [UNRELEASED.md](UNRELEASED.md) 为准（发布后已清空）
+- 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md) E329–E332；当前待发版以 [UNRELEASED.md](UNRELEASED.md) 为准（E376 启动幕布/短动效待发版；v2.5.1 条目已清空）

@@ -167,3 +167,4 @@
 | E371 安装版 sidecar 随包更新与词典查询恢复（旧版自动补装已由 E373 撤销） | `electron/tests/packaging-contract.js`、`tests/test_update_overlay.js`、`docs/SMOKE.md` E371 | 安装版 sidecar RPC 通过；强制补装已移除 |
 | E374 浅色柔和档只加深原文（不动译文/标题/高对比）；Ctrl+K 搜索栏三列等宽严格居中 | `tests/test_ui_contrast_search.py`、`electron/tests/workspace-contract.js`、SMOKE E374 | 浏览器几何/计算色 + 契约；18:11 安装版 + 用户确认真机冒烟证据齐全 |
 | E375 release workflow 发布说明路径修正（`docs/release/RELEASE_$ver.md`） | `tests/test_release_workflow.py`、release workflow run | 重打 tag 后 workflow 通过；v2.5.1 Release 已发布 |
+| E376 启动幕布（纸幕/墨玉，缓存主题首帧）+ 主页→工作区 280/360ms 转场 + 右栏参考/QA 页签指示条/面板淡入 | `tests/test_startup_motion.py`、`tests/test_home_view.js`、`tests/test_chrome_layout.js`、`tests/test_ui_config.js`、`tests/test_motion_spec.py`、SMOKE E376 | dev Electron 启动时间线/主题/指示条通过；主页→工作区单测通过；安装版待真机 |
