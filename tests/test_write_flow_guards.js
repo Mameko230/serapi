@@ -39,6 +39,7 @@ function makeHarness(options) {
   const patchedStatuses = [];
   const renders = [];
   const selected = [];
+  const settlementCalls = [];
   const host = {
     invokeEngineApi: async (name, args) => {
       if (name === 'editorState') return { ok: true, value: { tracking: false, readOnly: false } };
@@ -78,13 +79,20 @@ function makeHarness(options) {
     patchSegmentListRow: (target) => { patchedStatuses.push([target.no, target.status]); },
     normalizeStatus: (status) => {
       const low = String(status || '').toLowerCase();
-      return low === 'reviewer2' ? 'reviewer2' : low === 'confirmed' ? 'confirmed' : low === 'edited' ? 'edited' : low;
+      return (low === 'reviewer2' || low === 'proofread') ? 'reviewer2' : low === 'confirmed' ? 'confirmed'
+        : (low === 'edited' || low === 'partiallyedited') ? 'edited' : low;
     },
+    statusLabel: (value) => ({ reviewer2: 'R2', confirmed: '已确认', edited: '编辑', rejected: '拒绝' }[value] || String(value || '')),
+    targetStateText: (target) => String(target && target.status || ''),
     refreshHitsAfterAction: () => {}, refreshNativeProgress: async () => {},
     noteFilterStatusChange: () => {}, patchFilterCorpusRow: () => {},
     nextVisibleSegmentFrom: () => opts.nextVisible || null,
     refreshVisibleStatuses: async (force) => { refreshCalls.push(!!force); },
     scheduleStatusSync: () => {}, armConfirmWatchdog: () => {},
+    armConfirmSettlement: (target, expectedText, localSeq, mappedStatus, rawStatus) => {
+      settlementCalls.push({ target, expectedText, localSeq, mappedStatus, rawStatus });
+      return !!opts.settlementArmed;
+    },
     traceStatusSources: () => {}, canUseFreshStatuses: async () => !!opts.freshStatuses,
     statusAuthority: { begin: () => 'status-op', clear: () => {} },
     tagWritePlan: { write: (tokens) => tokens },
@@ -94,7 +102,7 @@ function makeHarness(options) {
     getStatusDowngradeAllowed: () => downgrade,
     getSegments: () => segments, cleanTargetLines: () => ['new'],
   });
-  return { api, seg, status, toasts, clearedDrafts, savedDrafts, writes, confirms, decisions, downgrade, refreshCalls, patchedStatuses, renders, selected };
+  return { api, seg, status, toasts, clearedDrafts, savedDrafts, writes, confirms, decisions, downgrade, refreshCalls, patchedStatuses, renders, selected, settlementCalls };
 }
 
 async function serverWriteFailureKeepsLocalEdit() {
@@ -258,8 +266,82 @@ async function earlyConfirmFailureToastIsNotOverwritten() {
   assert.deepStrictEqual(h.selected, [[8, 'auto-advance']], 'failed confirm still advances away without blocking');
 }
 
+// ADR-0028 C: an ack is only a candidate. When settlement is armed, write-back
+// must retain draft/dirty and must not report final success; only the
+// coordinator's quiet-window callback may clear them.
+async function confirmAckKeepsDraftUntilQuietWindowSettlement() {
+  const h = makeHarness({
+    freshStatuses: false,
+    settlementArmed: true,
+    nextVisible: { no: 8 },
+    segment: { status: 'edited' },
+  });
+  await h.api.saveCurrentSegment(true);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const requestId = h.confirms[0][2];
+  const handled = h.api.handleRowActionResult({
+    action: 'confirm', ok: true, rowId: '6', requestId,
+    status: 'proofread', mappedStatus: 'reviewer2',
+  });
+  assert.strictEqual(handled, true);
+  assert.strictEqual(h.settlementCalls.length, 1, 'ack arms quiet-window settlement');
+  assert.strictEqual(h.settlementCalls[0].target, h.seg);
+  assert.strictEqual(h.settlementCalls[0].expectedText, 'new');
+  assert.strictEqual(h.settlementCalls[0].localSeq, h.seg._localEditSeq);
+  assert.strictEqual(h.settlementCalls[0].mappedStatus, 'reviewer2');
+  assert.strictEqual(h.seg.status, 'reviewer2');
+  assert.strictEqual(h.seg._confirmSettling, true);
+  assert.strictEqual(h.seg._dirty, true, 'ack keeps draft-protective dirty state until settlement');
+  assert.strictEqual(h.seg._userEdited, true);
+  assert.deepStrictEqual(h.clearedDrafts, [], 'ack must not delete draft before quiet-window verification');
+  assert.ok(h.toasts.some((m) => m.includes('待核验')), h.toasts);
+  assert.ok(!h.toasts.some((m) => /第 7 段 · reviewer2$/.test(m)), 'ack is not reported as final success');
+}
+
+async function settlementCallbacksProjectOnlyVerifiedTerminalState() {
+  const h = makeHarness({ freshStatuses: false, settlementArmed: true, segment: { status: 'edited' } });
+  await h.api.saveCurrentSegment(true);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  h.api.handleRowActionResult({
+    action: 'confirm', ok: true, rowId: '6', requestId: h.confirms[0][2],
+    status: 'proofread', mappedStatus: 'reviewer2',
+  });
+  const seq = h.seg._localEditSeq;
+  h.api.handleConfirmSettled({ seg: h.seg, status: 'reviewer2', localSeq: seq + 5 });
+  assert.strictEqual(h.seg._dirty, true, 'stale settlement callback cannot release a newer local state');
+  assert.deepStrictEqual(h.clearedDrafts, []);
+  h.api.handleConfirmSettled({ seg: h.seg, status: 'proofread', localSeq: seq });
+  assert.strictEqual(h.seg.status, 'reviewer2', 'settled status is the verified server status');
+  assert.strictEqual(h.seg._dirty, false);
+  assert.strictEqual(h.seg._userEdited, false);
+  assert.strictEqual(h.seg._confirmSettling, undefined);
+  assert.deepStrictEqual(h.clearedDrafts, ['6'], 'only quiet-window settlement clears the draft');
+  assert.ok(h.toasts.some((m) => m.includes('已核验')), 'settled success has its own toast');
+
+  const g = makeHarness({ freshStatuses: false, settlementArmed: true, segment: { status: 'edited' } });
+  await g.api.saveCurrentSegment(true);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  g.api.handleRowActionResult({
+    action: 'confirm', ok: true, rowId: '6', requestId: g.confirms[0][2],
+    status: 'proofread', mappedStatus: 'reviewer2',
+  });
+  const gseq = g.seg._localEditSeq;
+  g.api.handleConfirmRegressed({ seg: g.seg, status: 'partiallyEdited', localSeq: gseq });
+  assert.strictEqual(g.seg.status, 'edited', 'regression projects the real lower server status');
+  assert.strictEqual(g.seg._dirty, true, 'regression keeps recoverable draft/dirty');
+  assert.strictEqual(g.seg._userEdited, true);
+  assert.strictEqual(g.seg._confirmFailed, true);
+  assert.strictEqual(g.seg._confirmSettling, undefined);
+  assert.deepStrictEqual(g.clearedDrafts, [], 'regression never clears the draft');
+  assert.ok(g.toasts.some((m) => m.includes('确认未落地')), g.toasts);
+  assert.ok(g.status.textContent.includes('确认未落地'), g.status.textContent);
+  assert.ok(g.patchedStatuses.some(([no, status]) => no === 7 && status === 'edited'));
+}
+
 (async () => {
   await earlyConfirmFailureToastIsNotOverwritten();
+  await confirmAckKeepsDraftUntilQuietWindowSettlement();
+  await settlementCallbacksProjectOnlyVerifiedTerminalState();
   await confirmPendingRetainsDraftUntilTerminal();
   await serverWriteFailureKeepsLocalEdit();
   await writePolicyBlockDoesNotCallWrite();

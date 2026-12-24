@@ -3111,6 +3111,8 @@ const confirmCoordinator = window.SerapiConfirmCoordinator.create({
   readLines: draftLinesFromDom,
   setTimeout,
   clearTimeout,
+  onSettled: (info) => writeBack.handleConfirmSettled(info),
+  onRegressed: (info) => writeBack.handleConfirmRegressed(info),
   onFailure: ({ seg, reason }) => {
     const message = reason === "text-changed"
       ? "确认后文本发生变化"
@@ -3137,6 +3139,8 @@ function clearConfirmWatchdog(key) {
 function armConfirmWatchdog(seg, expectedText, localSeq) {
   confirmCoordinator.arm(seg, expectedText, localSeq);
 }
+
+function armConfirmSettlement(seg, expectedText, localSeq, mappedStatus, rawStatus) { return confirmCoordinator.armSettlement(seg, expectedText, localSeq, mappedStatus, rawStatus); }
 
 function rowsSignature(rows) {
   return (rows || []).map((row) => [
@@ -3934,6 +3938,7 @@ const writeBack = window.SerapiWriteBack.create({
   refreshVisibleStatuses,
   scheduleStatusSync,
   armConfirmWatchdog,
+  armConfirmSettlement,
   clearConfirmWatchdog,
   traceStatusSources,
   canUseFreshStatuses,

@@ -6,6 +6,11 @@
     const watchdogs = new Map();
     const schedule = deps.setTimeout || setTimeout;
     const unschedule = deps.clearTimeout || clearTimeout;
+    // C: a first confirm ack is not terminal. Wait past memoQ's native
+    // autosave window (observed ~5 s after a ProseMirror dispatch) and require
+    // two consecutive confirmed readbacks before declaring final success.
+    const SETTLE_DELAY_MS = 6500;
+    const SETTLE_CONFIRM_MS = 1000;
 
     function normalizeConfirmText(value) {
       return String(value == null ? "" : value)
@@ -63,8 +68,8 @@
       let seg = deps.getSegments().find((item) => String(item.key) === key);
       if (!seg) { clear(key); return; }
       if ((Number(seg._localEditSeq) || 0) !== state.localSeq) { clear(key); return; }
-      if (seg._userEdited) { clear(key); return; }
-      const wait = pendingDelay(key);
+      if (state.phase !== "settle" && seg._userEdited) { clear(key); return; }
+      const wait = state.phase === "settle" ? 0 : pendingDelay(key);
       if (wait) { later(state, wait); return; }
       try {
         let status = "";
@@ -87,7 +92,38 @@
         seg = deps.getSegments().find((item) => String(item.key) === key);
         if (!seg) { clear(key); return; }
         if ((Number(seg._localEditSeq) || 0) !== state.localSeq) { clear(key); return; }
-        if (seg._userEdited) { clear(key); return; }
+        if (state.phase !== "settle" && seg._userEdited) { clear(key); return; }
+        if (state.phase === "settle") {
+          if (!status) {
+            deps.statusAuthority.clear(key);
+            fail(state, seg, "verification-failed", "");
+            return;
+          }
+          const statusValue = String(status);
+          const ackRank = deps.statusRank(state.ackStatus || "confirmed");
+          if (deps.statusRank(statusValue) < ackRank) {
+            deps.statusAuthority.clear(key);
+            clear(key);
+            if (deps.onRegressed) {
+              deps.onRegressed({
+                seg, key, status: statusValue, mappedStatus: state.ackStatus,
+                rawStatus: state.rawStatus, localSeq: state.localSeq,
+              });
+            }
+            return;
+          }
+          state.settleStable = (state.settleStable || 0) + 1;
+          if (state.settleStable < 2) { later(state, SETTLE_CONFIRM_MS); return; }
+          deps.statusAuthority.clear(key);
+          clear(key);
+          if (deps.onSettled) {
+            deps.onSettled({
+              seg, key, status: statusValue, mappedStatus: state.ackStatus,
+              rawStatus: state.rawStatus, localSeq: state.localSeq,
+            });
+          }
+          return;
+        }
         const retryAfter = pendingDelay(key);
         if (retryAfter) { later(state, retryAfter); return; }
         const current = deps.getSegments()[deps.getState().current];
@@ -123,17 +159,54 @@
       clear(key);
       const state = {
         key,
+        phase: "pending",
         expectedText: String(expectedText == null ? "" : expectedText),
         localSeq: Number(localSeq) || 0,
         generation: typeof deps.getDocumentGeneration === "function" ? Number(deps.getDocumentGeneration()) || 0 : 0,
+        ackStatus: "",
+        rawStatus: "",
         stableChecks: 0,
+        settleStable: 0,
         timer: null,
       };
       watchdogs.set(key, state);
       state.timer = schedule(() => run(state), 3000);
     }
 
-    return { arm, clear, watchdogDecision };
+    // Called by write-back on a successful terminal ack. The ack is only a
+    // candidate: this replaces the pending watchdog with a quiet-window
+    // settlement verification and returns true when settlement owns the row.
+    function armSettlement(seg, expectedText, localSeq, mappedStatus, rawStatus) {
+      if (!seg || !seg.key || deps.getWorkspaceSource() !== "engine-listRows") return false;
+      const key = String(seg.key);
+      const previous = watchdogs.get(key);
+      if (previous && previous.timer) unschedule(previous.timer);
+      const state = {
+        key,
+        phase: "settle",
+        expectedText: String(expectedText == null ? "" : expectedText),
+        localSeq: Number(localSeq) || 0,
+        generation: typeof deps.getDocumentGeneration === "function" ? Number(deps.getDocumentGeneration()) || 0 : 0,
+        ackStatus: String(mappedStatus || "confirmed"),
+        rawStatus: String(rawStatus || ""),
+        stableChecks: 0,
+        settleStable: 0,
+        timer: null,
+      };
+      watchdogs.set(key, state);
+      // Keep non-authoritative status projections from overwriting the row
+      // while the quiet-window verification is still in flight (a late ack may
+      // arrive after the original confirm pin already expired).
+      try {
+        if (deps.statusAuthority && deps.statusAuthority.begin) {
+          deps.statusAuthority.begin(key, state.ackStatus, SETTLE_DELAY_MS + SETTLE_CONFIRM_MS + 2000, "confirm-settle");
+        }
+      } catch (_) {}
+      state.timer = schedule(() => run(state), SETTLE_DELAY_MS);
+      return true;
+    }
+
+    return { arm, armSettlement, clear, watchdogDecision };
   }
 
   window.SerapiConfirmCoordinator = { create };

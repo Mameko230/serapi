@@ -44,7 +44,7 @@
 | 跳行（Ctrl+G） | `windowRows` 连续块 / `jumpToRows` 原子窗口 | 视口块 | 跳行前校验目标段号范围；过滤状态下目标不在命中集合时明确提示先清除筛选，不把隐藏段当可见结果；跳行只换数据窗口，不改文档总数 | 只取目标附近约 100 段，不扫全文；`jumpBusy` 防重入 |
 | 状态刷新（左栏/事件） | `rowStatuses` `metaOnly` + bridge `rows-updated`/rowIds 事件 | 全量 scan（轻量 metaOnly） | 左栏状态以服务端 `meta.status` 为准；旧快照/缓存不得把已确认行降级（双源校验）；过滤中的本地状态变化直接补进命中集合 | 事件驱动只刷变化行；批量兜底 8–18s 自适应退避；回退状态索引额外 5s TTL，仅在原生过滤不可用时使用 |
 | TM/TB 命中 | 视口块：`prefetchHits`/`GET /rows/<rowId>/hits`（仅当前焦点行，按 rowId） | 视口块（当前焦点行） | 命中只绑定当前焦点行 rowId；过滤结果里点段后仍按该段 rowId 读取，不用活动行兜底 | 相邻行预取 + 60s 缓存 + 后台校验；过滤不改变 TM/TB 绑定 |
-| 写回/确认/拒绝 | 视口块：`writeSegment`/`confirmSegment`/`rejectSegment`（按显式 rowId 单行） | 视口块（单行真实 rowId） | 写回/确认使用同一 rowId；不因为过滤、跳行、刷新换行；成功后回读/事件更新状态；过滤只影响“显示哪些行”，绝不能绕过写回校验 | 单行 HTTP；过滤命中集合按行补丁更新，不为写回触发全文重扫或重发原生过滤 |
+| 写回/确认/拒绝 | 视口块：`writeSegment`/`confirmSegment`/`rejectSegment`（按显式 rowId 单行） | 视口块（单行真实 rowId） | 写回/确认使用同一 rowId；不因为过滤、跳行、刷新换行；写回只走一次 rowId `PUT`（不 dispatch Engine 活 view，避免 autosave 二次写入，E381/ADR-0028）；确认 ack 只是候选，静默 6.5 s + 两次 `rowStatuses`≥ack 才终态；回退保留草稿并提示「确认未落地」；过滤只影响“显示哪些行”，绝不能绕过写回校验 | 单行 HTTP；过滤命中集合按行补丁更新，不为写回触发全文重扫或重发原生过滤；Engine 已挂载视图写后仅发 `row-view-stale`，下次显示只读 reload，不伪造编辑 |
 
 ## 明确不做 / 待真机验证
 

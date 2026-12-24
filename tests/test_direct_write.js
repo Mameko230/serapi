@@ -9,6 +9,7 @@ vm.createContext(context);
 vm.runInContext(source, context);
 
 const calls = [];
+const pushes = [];
 const cachedRow = { rowNo: 11, rowId: '10', locked: false, srcTags: [] };
 const fakeView = { state: { doc: { attrs: {} } } };
 const deps = {
@@ -32,7 +33,7 @@ const deps = {
   symbolsText: () => 'T',
   symbolsPlain: () => '',
   rowStatus: () => 'edited',
-  push: () => {},
+  push: (type, data) => pushes.push({ type, data }),
   refreshRow: () => {},
 };
 
@@ -45,6 +46,8 @@ assert.strictEqual(calls.length, 1, 'one PUT is issued');
 assert.strictEqual(calls[0].rid, '10');
 assert.strictEqual(calls[0].side, 'target');
 assert.deepStrictEqual(calls[0].symbols, [{ type: 1, value: 84 }]);
+assert.strictEqual(pushes.some((p) => p.type === 'row-view-stale'), false,
+  'unmounted view write does not mark Engine view stale');
 
 
 // Stale/unmounted view + row absent from window cache: fetch just this row
@@ -59,5 +62,40 @@ const api2 = context.window.__mdSegmentApi.create(deps2);
 const result2 = api2.writeSegment([{ t: 'text', v: 'T' }], '10');
 assert(result2 && result2.ok && result2.direct === true, 'cache-miss direct write should fetch the target row');
 assert.deepStrictEqual(fetchedCalls, ['10'], 'only the selected rowId is fetched');
+
+// A: even when the Engine target view IS mounted, writeSegment must use the
+// single rowId PUT path. Dispatching the live ProseMirror editor arms memoQ's
+// own autosave, which can land after confirm and revert the row to edited.
+calls.length = 0;
+let viewWrites = 0;
+const mountedView = {
+  state: { doc: { attrs: { rowId: '10', segmentType: 'target', locked: false } } },
+  dispatch() { throw new Error('writeSegment must not dispatch the mounted Engine view'); },
+};
+const api3 = context.window.__mdSegmentApi.create({
+  ...deps,
+  findViewByRow: () => mountedView,
+  activeView: () => mountedView,
+  anyView: () => mountedView,
+  readView: () => ({ srcTokens: [] }),
+  writeView: () => { viewWrites += 1; return { ok: true }; },
+  push: (type, data) => pushes.push({ type, data }),
+});
+const result3 = api3.writeSegment([{ t: 'text', v: 'T' }], '10');
+assert(result3 && result3.ok && result3.direct === true, 'mounted view still uses the direct rowId PUT');
+assert.strictEqual(viewWrites, 0, 'mounted view must not be dispatched (no second writer)');
+assert.strictEqual(calls.length, 1, 'single-writer: exactly one PUT even with a mounted view');
+assert.strictEqual(calls[0].rid, '10');
+const stalePush = pushes.reverse().find((p) => p.type === 'row-view-stale');
+assert.ok(stalePush && String(stalePush.data.rowId) === '10',
+  'mounted view write requests read-only Engine view refresh');
+
+// The host must consume that request: mark stale and reload only on next show
+// (never write into the live editor and never reload while settlement runs).
+const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'electron', 'main.js'), 'utf8');
+assert.ok(mainSrc.includes("parsed.type === 'row-view-stale'") && mainSrc.includes('engineViewStale'),
+  'main tracks the stale Engine view request');
+assert.ok(/if \(engineViewStale\) \{\s*engineViewStale = false;\s*reloadEngineNow\(\);/.test(mainSrc),
+  'Engine view reloads read-only the next time it is shown');
 
 console.log('DIRECT_WRITE_TEST: PASS');
