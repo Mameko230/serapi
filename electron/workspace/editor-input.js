@@ -101,6 +101,9 @@
       $("#targetState").textContent = "草稿";
       normalizeTargetEditorDom();
       clearConfirmWatchdog(seg.key);
+      // E383: a new local edit supersedes any pending confirm verification; the
+      // row is a draft again and must not keep showing the pending badge.
+      delete seg._confirmSettling;
       deletePendingRowStatus(seg.key);
       seg._dirty = true;
       seg._userEdited = true;

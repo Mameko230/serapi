@@ -48,8 +48,8 @@ def check(text):
         problems.append("发布说明路径必须从 APP_VERSION 取")
     if "..\\docs\\release\\RELEASE_$ver.md" not in text:
         problems.append("发布说明必须从当前 docs/release/ 目录读取（v2.5.0 起说明位于该目录）")
-    if not (ROOT / "docs" / "release" / "RELEASE_2.5.3.md").is_file():
-        problems.append("当前版本发布说明 docs/release/RELEASE_2.5.3.md 缺失")
+    if not (ROOT / "docs" / "release" / "RELEASE_2.5.4.md").is_file():
+        problems.append("当前版本发布说明 docs/release/RELEASE_2.5.4.md 缺失")
     if not re.search(r"\$wanted\s*-ne\s*\$env:APP_VERSION", text):
         problems.append("必须校验 tag 与 APP_VERSION 一致")
     if "npm test" not in text:

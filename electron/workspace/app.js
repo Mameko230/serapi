@@ -220,7 +220,7 @@ function statusLabel(status) {
 
 function targetStateText(seg) {
   if (!seg) return "—";
-  return seg.locked ? `${statusLabel(seg.status)} · 锁定` : statusLabel(seg.status);
+  return (seg.locked ? `${statusLabel(seg.status)} · 锁定` : statusLabel(seg.status)) + (seg._confirmSettling ? " · 待核验" : "");
 }
 function statusClassOf(status) {
   return statusClass[normalizeStatus(status)] || "edited";
@@ -3113,7 +3113,10 @@ const confirmCoordinator = window.SerapiConfirmCoordinator.create({
   clearTimeout,
   onSettled: (info) => writeBack.handleConfirmSettled(info),
   onRegressed: (info) => writeBack.handleConfirmRegressed(info),
-  onFailure: ({ seg, reason }) => {
+  onFailure: ({ seg, reason, localSeq }) => {
+    if (typeof writeBack.handleConfirmFailure === "function") {
+      writeBack.handleConfirmFailure({ seg, reason, localSeq });
+    }
     const message = reason === "text-changed"
       ? "确认后文本发生变化"
       : reason === "verification-failed" ? "确认结果读取失败" : "确认状态未收敛";

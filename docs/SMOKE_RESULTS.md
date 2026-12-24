@@ -1,5 +1,19 @@
 # SMOKE 结果（当前窗口）
 
+## 2026-12-24 E383/E384 离线 + 隔离 dev 验证（ADR-0030，非安装版）
+
+> 环境：dev Electron 来自 worktree `Serapi-wt-383`（基于 main `a4e1a2b` + 本 PR 改动），独立临时 profile/data。真实 memoQ 会话：`real-session-fresh` 副本（初始已登录，后因测试会话失效转入登录页，未继续）；只记行号/状态/请求计数/时长/布尔，不记正文/URL/GUID。fixture：`SERAPI_ENGINE_FIXTURE_API=1 SERAPI_WORKSPACE_ONLY=1` 合成 3 行。**安装版待真机。**
+
+> **2026-12-24 2.5.4 打包版复测（win-unpacked，2.5.4.0）**：同一合成 2500 段测试文档、同一真实 memoQ 会话（`SERAPI_SESSION_DIR` 隔离副本，`SERAPI_ISOLATED_PROFILE=1`），sidecar 为打包版 `resources/sidecar`。E383：写回 244 ms、ack 1225 ms、「已核验」**1343 ms**（旧 9115 ms，约 **6.8×**）；353 ms 起 `编辑|待核验`（无「草稿」）、1225 ms `R2|待核验`、1343 ms 仅 `R2`；1 次 PUT + 1 次确认。E384 row9 单 target pill Ctrl+X→Ctrl+V：pill 1→0→1、1 行、34→24→34 字、提示已插入 TM 片段（无跳过/无额外换行）；之后 row3 恢复 68 字/edited、row9 重新确认回 R2/34 字/1 原生 pill；清本地草稿并强制 reload 后复核一致。NSIS Setup 2.5.4 已构建成功（142,543,501 bytes，SHA256 `E368066CBEF106859C801511ADBCA7DD0F65AF6FA6D28C2C624E731DE69A68CF`）；本次静默安装进程卡在 NSIS 初始化未完成，未在 `D:\软件\Serapi` 覆盖安装；打包版验证等价覆盖 app.asar/resources/sidecar，安装脚本未改动。
+
+| 项 | 结果与证据 |
+|---|---|
+| E383 · 旧基线（改动前，真实 dev） | 同一测试文档第 3 段：`row-write-result` 154 ms；确认 POST 162→254 ms；`row-action-result` ack 1280 ms；旧 coordinator 在 7799–7958 ms 与 8978–9113 ms 两次 `metaOnly` 后 9115 ms 才「已核验」。DOM：176 ms 起「草稿」、1297 ms 起 R2+草稿、9115 ms 才清徽标。 |
+| E383 · 提速后（真实 memoQ dev，合成 2500 段测试文档） | 第 3 段编辑后 Ctrl+Enter：`row-write-result` 151 ms；确认 POST ~247 ms 结束；`row-action-result` ack **1079 ms**；「已核验」**1310 ms**（旧基线 9115 ms → 约 **7.0×**）。DOM：171 ms 起第 3 段 `R2\|待核验`（不再闪现长时间「草稿」），1079 ms ack 仍待核验，1310 ms 只剩 `R2`；核验前后无正文重建/改动（73/74/80 字实验编辑与最终 68 字恢复分别核对）。期间仅 1 次 PUT + 1 次确认，无第二次 PUT。离线守卫验证：ack 仍两次 confirmed 整行读回（中间非确认态复位 streak；之后跟一次 refresh），coordinator ack 后 0 ms 立即单次只读读回结算；单次瞬时低读 250 ms 重读；连续两次低读 `onRegressed`；读异常 `verification-failed` 且清 pin；零重确认。安装版 2.5.4 Setup 待构建后复测（若仅 dev 证据则发 prerelease）。 |
+| E384 · fixture 实测（真实 dev 前） | 只选中原文 Tag pill → Ctrl+X：原文 pill 仍在（只复制不删除）；剪贴板有 `application/x-serapi-fragment`（1 个 tag token，`text/plain` 干净无前导换行）且 HTML metadata 存在。fixture 缺 nativeRef，粘贴按 E378 跳过并 toast「跳过 1 个当前原文没有的 Tag」（预期）；不产生额外换行。目标文本选区 Ctrl+X：DOM 删除所选 2 字、状态提示「草稿 · 有未保存修改」、剪贴板 fragment 含 1 个 text token；Ctrl+V 还原该文本。 |
+| E384 · 真实 memoQ dev（合成 2500 段测试文档 row9） | 只选中 target 的一个 Tag pill → Ctrl+X：pill 1→0，行数仍 1，长度 34→24，提示「草稿 · 有未保存修改」；在行尾 Ctrl+V：pill 0→1（原 Tag 绑定到当前原文，提示「草稿 · 已插入 TM 片段」，无「跳过」），长度 24→34，行数仍 1，无额外换行/仅键值文本。原文只读：选 source pill Ctrl+X 后 source pill 仍 1、target 1 pill/34 字不变，toast「原文只读，已复制所选内容」。跨原文+译文选区 Ctrl+X：source/target 均未删除、target 34 字不变，toast「选区跨原文/译文两栏，已按纯文本剪切（不含 Tag，未删除内容）」。测试后清本地草稿：row9 回到服务端 34 字/1 原生 pill/R2；row3 恢复 68 字/无测试标记/edited（Engine 重载 + 工作区重载回读）。 |
+| 离线门禁 | `npm --prefix electron test` → 12/12 PASS；`python scripts/check_arch.py` → PASS（30 ADR）；`python tests/run_all.py --full` → 见 PR / v2.5.4 发布说明。 |
+
 ## 2026-12-24 v2.5.3 安装版真机验证（E381 + E382，ADR-0028/0029）
 
 > 环境：Windows x64 本机，AMD Radeon，1920×1080@100Hz（最大 100Hz）；本地构建的 `Serapi-Setup-2.5.3.exe` 覆盖安装到 `D:\软件\Serapi`（FileVersion 2.5.3）。用户保存并退出安装版后，以**独立临时 profile/data + 复制的已登录测试会话**启动安装目录 `Serapi.exe`（不打开/不修改真实用户项目；真实用户配置与会话文件保留）。测试文档：真实 memoQ 上的合成 `serapi_smoke_2500_zh-ja_tags.xlsx`。只记录行号/状态/请求时序/字数/布尔，不记录正文/URL/GUID。**安装版实测为本轮本地构建 2.5.3；正式 Release 资产由 v2.5.3 tag workflow 重新构建。**

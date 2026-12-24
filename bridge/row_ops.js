@@ -93,7 +93,9 @@ export function create(deps) {
             jobId: (res.body && res.body.jobId) || '', requestId: reqId,
           });
         }
-        // 原生批量 job 返回 jobId；轮询目标行拿到真实 meta.status（TR/R1/R2 阶段不同）
+        // 原生批量 job 返回 jobId；轮询目标行拿到真实 meta.status（TR/R1/R2 阶段不同）。
+        // E383：动作已被受理就立刻开始读回，已确认的第二次读回也不再额外等 350ms；
+        // ack 仍要求连续两次确认态，只缩短无意义的固定等待，不放宽“确认态”判定。
         var tries = 0;
         var confirmedSeen = false;
         function isConfirmedStatus(st) {
@@ -110,6 +112,9 @@ export function create(deps) {
             var row = (rows && rows[0]) || {};
             var st = (row.meta && row.meta.status) ? String(row.meta.status) : '';
             if (!isConfirmedStatus(st)) {
+              // E383: “连续两次确认态”必须真的连续；中间读到非确认态
+              // 要复位，否则 confirmed→edited→confirmed 会被误当成两次连续。
+              confirmedSeen = false;
               // 不能把刚发确认前的 edited/partiallyEdited 当成成功；
               // 继续等原生 job 把状态推进到 confirmed/proofread。
               // memoQ's batch job can spend several seconds in partiallyEdited
@@ -132,7 +137,7 @@ export function create(deps) {
             if (!confirmedSeen) {
               // 连续两次读到确认态：防止第一次读到旧缓存/中间态，关闭后重新打开又回到 edited。
               confirmedSeen = true;
-              setTimeout(poll, 350);
+              setTimeout(poll, 200);
               return;
             }
             var mapped = '';
@@ -153,7 +158,7 @@ export function create(deps) {
             });
           });
         }
-        setTimeout(poll, 250);
+        setTimeout(poll, 0);
       }).catch(function (e) {
         deps.push('row-action-result', {
           ok: false, action: action, rowNo: target, rowId: rowId,

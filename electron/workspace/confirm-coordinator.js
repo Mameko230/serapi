@@ -6,11 +6,16 @@
     const watchdogs = new Map();
     const schedule = deps.setTimeout || setTimeout;
     const unschedule = deps.clearTimeout || clearTimeout;
-    // C: a first confirm ack is not terminal. Wait past memoQ's native
-    // autosave window (observed ~5 s after a ProseMirror dispatch) and require
-    // two consecutive confirmed readbacks before declaring final success.
-    const SETTLE_DELAY_MS = 6500;
-    const SETTLE_CONFIRM_MS = 1000;
+    // E383: the bridge ack already requires two consecutive confirmed server
+    // readbacks. Settlement adds one immediate read-only check after the ack
+    // instead of waiting out the legacy 6.5 s window (the window only guarded
+    // against the removed view-dispatch autosave). It still never finalizes on
+    // a regressed/empty readback and never re-confirms or re-writes.
+    const SETTLE_DELAY_MS = 0;
+    // A single transiently-low metaOnly read must not be reported as a
+    // regression: retry once shortly before declaring the confirm unlanded.
+    const SETTLE_REGRESS_RETRY_MS = 250;
+    const SETTLE_PIN_MS = 5000;
 
     function normalizeConfirmText(value) {
       return String(value == null ? "" : value)
@@ -33,9 +38,18 @@
     function clear(key) {
       const normalized = String(key || "");
       const state = watchdogs.get(normalized);
-      if (!state) return;
-      if (state.timer) unschedule(state.timer);
-      watchdogs.delete(normalized);
+      if (state) {
+        if (state.timer) unschedule(state.timer);
+        watchdogs.delete(normalized);
+      }
+      // E383: the pending badge is a projection of confirm transaction
+      // ownership. Any cancellation path (new edit, generation switch, ack
+      // loss, terminal callback) clears it together with the watchdog, so a
+      // non-input edit path can never leave "待核验" stuck forever.
+      if (typeof deps.getSegments === "function") {
+        const seg = deps.getSegments().find((item) => item && String(item.key) === normalized);
+        if (seg) delete seg._confirmSettling;
+      }
     }
 
     function isCurrent(state) {
@@ -54,7 +68,10 @@
     function fail(state, seg, reason, status) {
       if (!isCurrent(state)) return;
       clear(state.key);
-      if (deps.onFailure) deps.onFailure({ seg, key: state.key, reason, status: String(status || "") });
+      try { deps.statusAuthority.clear(state.key); } catch (_) {}
+      if (deps.onFailure) deps.onFailure({
+        seg, key: state.key, reason, status: String(status || ""), localSeq: state.localSeq,
+      });
     }
 
     async function run(state) {
@@ -102,6 +119,8 @@
           const statusValue = String(status);
           const ackRank = deps.statusRank(state.ackStatus || "confirmed");
           if (deps.statusRank(statusValue) < ackRank) {
+            state.regressChecks = (state.regressChecks || 0) + 1;
+            if (state.regressChecks < 2) { later(state, SETTLE_REGRESS_RETRY_MS); return; }
             deps.statusAuthority.clear(key);
             clear(key);
             if (deps.onRegressed) {
@@ -112,8 +131,6 @@
             }
             return;
           }
-          state.settleStable = (state.settleStable || 0) + 1;
-          if (state.settleStable < 2) { later(state, SETTLE_CONFIRM_MS); return; }
           deps.statusAuthority.clear(key);
           clear(key);
           if (deps.onSettled) {
@@ -166,7 +183,7 @@
         ackStatus: "",
         rawStatus: "",
         stableChecks: 0,
-        settleStable: 0,
+        regressChecks: 0,
         timer: null,
       };
       watchdogs.set(key, state);
@@ -190,16 +207,17 @@
         ackStatus: String(mappedStatus || "confirmed"),
         rawStatus: String(rawStatus || ""),
         stableChecks: 0,
-        settleStable: 0,
+        regressChecks: 0,
         timer: null,
       };
       watchdogs.set(key, state);
       // Keep non-authoritative status projections from overwriting the row
-      // while the quiet-window verification is still in flight (a late ack may
-      // arrive after the original confirm pin already expired).
+      // while verification is in flight. statusAuthority.begin never shortens
+      // an existing pin (the confirm pin is 20 s), so this is a floor, not a
+      // cap; every terminal/cancel path clears the pin explicitly.
       try {
         if (deps.statusAuthority && deps.statusAuthority.begin) {
-          deps.statusAuthority.begin(key, state.ackStatus, SETTLE_DELAY_MS + SETTLE_CONFIRM_MS + 2000, "confirm-settle");
+          deps.statusAuthority.begin(key, state.ackStatus, SETTLE_PIN_MS, "confirm-settle");
         }
       } catch (_) {}
       state.timer = schedule(() => run(state), SETTLE_DELAY_MS);

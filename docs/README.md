@@ -69,10 +69,10 @@ docs/
 
 ## 当前事实（2026-12-24）
 
-- 版本：`2.5.3`（latest）
+- 版本：`2.5.4`（latest）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
-- `main`：以 `git log -1` 为准；截至 2026-12-24 已含 #322（E376–E380）、#324（E381 确认单通道 + 静默核验）、#325（E382 Windows 默认 GPU 合成，ADR-0029）及 2.5.3 发布提交
-- 门禁：`check_arch PASS`、`full 182/182`、Electron contracts `12/12`
-- ADR：29 份；P0/写回语义见 2026-12-24 安装版 2.5.3 真机（E381 关键路径）+ 既有真机证据 + 离线守卫；见 SMOKE_RESULTS 与 release-evidence
-- 已发版：v2.5.3（2026-12-24，latest）；待发版条目已清空（见 [UNRELEASED.md](UNRELEASED.md)）
-- 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md) E381/E382（E329–E332 历史记录保留）；当前待发版以 [UNRELEASED.md](UNRELEASED.md) 为准（v2.5.3 条目已清空）
+- `main`：以 `git log -1` 为准；截至 2026-12-24 已含 #322（E376–E380）、#324（E381 确认单通道 + 静默核验）、#325（E382 Windows 默认 GPU 合成，ADR-0029）、#327（2.5.3 状态）及 2.5.4（E383 确认核验提速 + 待核验徽标、E384 Tag 剪切剪贴板，ADR-0030）
+- 门禁：`check_arch PASS`、`full 183/183`、Electron contracts `12/12`
+- ADR：30 份；P0/写回语义见 2026-12-24 2.5.4 真机（E383/E384 关键路径）+ 2.5.3 安装版真机（E381）+ 既有真机证据 + 离线守卫；见 SMOKE_RESULTS 与 release-evidence
+- 已发版：v2.5.4（2026-12-24，latest）；待发版条目已清空（见 [UNRELEASED.md](UNRELEASED.md)）
+- 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md) E383/E384（E329–E332 历史记录保留）；当前待发版以 [UNRELEASED.md](UNRELEASED.md) 为准（v2.5.4 条目已清空）

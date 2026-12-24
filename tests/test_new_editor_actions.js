@@ -133,10 +133,12 @@ function load() {
         });
       }
       if (url.endsWith('/rows')) {
+        const queued = Array.isArray(context.__rowStatusQueue) && context.__rowStatusQueue.length
+          ? context.__rowStatusQueue.shift() : null;
         return Promise.resolve({
           ok: true, status: 200,
           json: () => Promise.resolve([{
-            id: 4, meta: { status: lastBatchAction === 'reject' ? 'rejected' : 'reviewer1Confirmed' },
+            id: 4, meta: { status: queued || (lastBatchAction === 'reject' ? 'rejected' : 'reviewer1Confirmed') },
             source: { symbols: [{ type: 2, name: 'mq:rxt', tagType: 1, inlineTagType: 1,
               display: { isSpecial: true, text: '2' },
               attributes: [{ type: 1, name: 'val', value: '${a}' }] }] },
@@ -197,6 +199,30 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   assert.strictEqual(confirmPush.data.rowNo, 5);
   assert.strictEqual(confirmPush.data.status, 'reviewer1Confirmed');
   assert.strictEqual(confirmPush.data.mappedStatus, 'reviewer1');
+  const confirmRowPolls = ctx.__fetches.filter((f) => f.url.endsWith('/rows'));
+  // First two are the consecutive confirmed readbacks required before the ack;
+  // the third is refreshRow(rowId) fired after the second confirmed readback.
+  assert.strictEqual(confirmRowPolls.length, 3,
+    'confirm ack still requires two consecutive confirmed row readbacks (E383 shortens delays, never the count)');
+  assert.ok(confirmRowPolls.every((f) => f.body && f.body.scope === 'entireRow'),
+    'both confirm readbacks are full-row reads of the target row');
+
+  // E383: “two consecutive confirmed reads” must be truly consecutive. A
+  // confirmed→edited→confirmed sequence must reset the streak and keep
+  // polling until a further confirmed readback (4 reads + refreshRow = 5).
+  ctx.__fetches.length = 0;
+  ctx.__pushes.length = 0;
+  ctx.__rowStatusQueue = ['reviewer1Confirmed', 'partiallyEdited', 'reviewer1Confirmed', 'reviewer1Confirmed'];
+  ret = api.confirmSegment(5);
+  assert.strictEqual(ret.ok, true);
+  await delay(1200);
+  const nonConsecutivePolls = ctx.__fetches.filter((f) => f.url.endsWith('/rows'));
+  assert.strictEqual(nonConsecutivePolls.length, 5,
+    'a non-confirmed read resets confirmedSeen; ack waits for two truly consecutive confirmed reads');
+  assert.ok(ctx.__pushes.map((p) => JSON.parse(p)).some((p) => p.type === 'row-action-result'
+    && p.data && p.data.action === 'confirm' && p.data.ok === true),
+  'confirm ack is emitted only after the consecutive streak is re-established');
+  ctx.__rowStatusQueue = [];
 
   // 2) 拒绝第 3 行：rowNo=3 → rowId=2，走逐行 rows/<id>/reject，并从服务端复核。
   ctx.__fetches.length = 0;

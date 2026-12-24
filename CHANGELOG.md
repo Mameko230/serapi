@@ -3,6 +3,13 @@
 > 这个文件只保留正式 Release 摘要；历史版本见 [`docs/archive/changelog/CHANGELOG_2026-12-08.md`](docs/archive/changelog/CHANGELOG_2026-12-08.md)。
 > 未发版变更写 [`docs/UNRELEASED.md`](docs/UNRELEASED.md)。
 
+## 2.5.4（2026-12-24，latest）
+
+- 确认后核验提速：bridge 仍要求连续两次 confirmed 整行读回（首次轮询 250→0ms、第二次读回间隔 350→200ms，读到非确认态复位连续计数）；coordinator 在 ack 后立即做一次只读 `rowStatuses` 结算，不再固定等 6.5 秒 + 两次 1 秒读回；低于 ack 先 250ms 重读一次、两次都低才报回退；读异常仍失败并清保护 pin，绝不自动重确认或补写（E383，ADR-0030，修订 ADR-0028 §B）。
+- 确认后左栏用「待核验」替代长时间「草稿」徽标：确认受理即显示，结算通过后徽标整体消失；回退/失败/新编辑/新保存退回草稿并保留恢复能力；核验前后不重建、不改变正文（E383）。
+- 修复 Ctrl+X 剪切 Tag 再粘贴丢失原 Tag、多出换行/只剩键值：`cut` 接入 E378 自包含剪贴板协议（plain/html/自定义 MIME），仅可编辑译文选区用 `execCommand("delete")` 走原生 input；只读原文、跨列 mixed、锁定段只复制不删除（E384，ADR-0030）。
+- 本版为 latest；离线 183/183、Electron contracts 12/12、check_arch PASS（30 ADR）。真实 memoQ 合成测试文档（隔离 dev + 2.5.4 打包版 win-unpacked）：确认「已核验」从旧 9.115s 降到 dev 1.31s / 打包版 1.343s（约 7.0×/6.8×），171/353ms 起待核验、1079/1225ms ack、1310/1343ms 清徽标；row9 单 target Tag `Ctrl+X→Ctrl+V` 恢复 1 pill/1 行/34 字、无额外换行，只读原文/跨列不删除；row3 恢复 68 字/edited、row9 恢复 34 字/1 原生 pill/R2。NSIS Setup 已构建；本次静默安装未完成，未在安装目录覆盖（详见 `docs/release/RELEASE_2.5.4.md`）。未重跑 N1–N24 全量矩阵。
+
 ## 2.5.3（2026-12-24，latest）
 
 - 修复确认写回被二次写入打回「编辑」：所有保存/确认写回统一走一次 rowId `PUT /rows/{rowId}`，不再 dispatch memoQ 活 ProseMirror；已挂载的 Engine 视图仅在下次显示时只读 reload（E381，ADR-0028）。

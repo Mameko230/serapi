@@ -128,6 +128,7 @@ async function saveCurrentSegmentInner(confirm, options) {
     return { ok: false, wrote: false, stage: "busy", reason: "reject-pending" };
   }
   if (typeof clearConfirmWatchdog === "function") clearConfirmWatchdog(seg.key);
+  delete seg._confirmSettling;
   getSegmentDetailCache().delete(String(seg.key));
   // E293: pill badges are decoration — compare/store clean text runs only,
   // otherwise every tag row reads as "changed" and the written baseline can
@@ -300,7 +301,13 @@ async function saveCurrentSegmentInner(confirm, options) {
     if (confirm) getStatusDowngradeAllowed().delete(String(seg.key));
     else if (shouldWrite) getStatusDowngradeAllowed().add(String(seg.key));
     // memoQ 原生 autosave 可能晚到：watchdog 只读核对，未收敛时保留现场，绝不自动二次确认或覆盖后续编辑。
-    if (confirm) armConfirmWatchdog(seg, joined, seg._localEditSeq);
+    if (confirm) {
+      armConfirmWatchdog(seg, joined, seg._localEditSeq);
+      // E383: set the pending marker AFTER arm() replaced any old watchdog (a
+      // cancellation clears the marker); show 待核验 while the draft stays
+      // protected until the coordinator's readback settles or regresses.
+      seg._confirmSettling = true;
+    }
     if (!confirm) clearDraft(seg);
     if (autosaveNote()) autosaveNote().textContent = confirm ? "确认处理中，草稿保留" : "草稿已保存";
     patchSegmentListRow(seg);
@@ -422,6 +429,11 @@ function handleRowActionResult(data) {
     if (!seg) return true;
     if (d.pending) {
       statusAuthority.begin(seg.key, "confirmed", 30000, "confirm");
+      delete seg._confirmSettling;
+      patchSegmentListRow(seg);
+      if (getSegments()[state.current] === seg && typeof targetStateText === "function") {
+        $("#targetState").textContent = targetStateText(seg);
+      }
       $("#statusNote").textContent = `第 ${seg.no} 段 · 确认处理中`;
       return true;
     }
@@ -438,12 +450,15 @@ function handleRowActionResult(data) {
       }
       if (settling) {
         // C: the first ack is not final. Keep the draft and dirty state until
-        // the quiet-window readback proves the status did not regress.
+        // the coordinator's immediate readback proves the status did not regress.
         seg._confirmSettling = true;
         delete seg._confirmFailed;
-      } else if (!newer) {
-        seg._dirty = false; seg._userEdited = false; delete seg._confirmFailed;
-        clearDraft(seg);
+      } else {
+        delete seg._confirmSettling;
+        if (!newer) {
+          seg._dirty = false; seg._userEdited = false; delete seg._confirmFailed;
+          clearDraft(seg);
+        }
       }
       noteFilterStatusChange(seg.no, mapped, true);
       patchSegmentListRow(seg);
@@ -462,6 +477,7 @@ function handleRowActionResult(data) {
       seg.status = tx.originalStatus || seg.status;
       seg._dirty = true; seg._userEdited = true; seg._confirmFailed = true;
     }
+    delete seg._confirmSettling;
     statusAuthority.clear(seg.key);
     patchSegmentListRow(seg);
     if (getSegments()[state.current] === seg) {
@@ -488,7 +504,7 @@ function handleRowActionResult(data) {
   return true;
 }
 
-// ADR-0028 C: terminal quiet-window settlement callbacks. The coordinator owns
+// ADR-0028 C / E383: terminal settlement callbacks. The coordinator owns
 // when these fire; this module projects the verified terminal state onto the
 // row UI and only now releases the draft/dirty protection.
 function handleConfirmSettled(info) {
@@ -534,6 +550,26 @@ function handleConfirmRegressed(info) {
     $("#statusNote").textContent = `第 ${seg.no} 段 · 确认未落地 · 已回到${statusLabel(seg.status)} · 草稿已保留`;
   }
   toast(`第 ${seg.no} 段确认未落地：memoQ 已回到「${statusLabel(seg.status)}」，草稿已保留；回到该行可重新确认`);
+}
+
+// A settlement readback failure (or a text-changed/not-confirmed watchdog
+// result) must not leave the pending "待核验" badge stuck: the draft stays and
+// the row returns to an honest draft state until the user retries.
+function handleConfirmFailure(info) {
+  const data = info || {};
+  const seg = data.seg
+    ? (getSegments().find((item) => item && String(item.key) === String(data.seg.key)) || data.seg)
+    : null;
+  if (!seg) return;
+  if (data.localSeq !== undefined && (Number(seg._localEditSeq) || 0) !== Number(data.localSeq)) return;
+  seg._dirty = true;
+  seg._userEdited = true;
+  seg._confirmFailed = true;
+  delete seg._confirmSettling;
+  patchSegmentListRow(seg);
+  if (getSegments()[state.current] === seg && typeof targetStateText === "function") {
+    $("#targetState").textContent = targetStateText(seg);
+  }
 }
 
 async function rejectAllowed(host, seg) {
@@ -742,7 +778,8 @@ async function rejectCurrentSegment() {
       rejectCurrentSegment,
       handleRowActionResult,
       handleConfirmSettled,
-      handleConfirmRegressed
+      handleConfirmRegressed,
+      handleConfirmFailure
     };
   }
   return { create };

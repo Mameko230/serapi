@@ -4,35 +4,35 @@
 > 这是当前事实快照，不是路线图；逐次变更只查 `docs/UNRELEASED.md`、`docs/SMOKE.md` 和 `docs/adr/`，不在本文件堆历史流水账。
 
 - 更新时间：2026-12-24
-- 分支：`main`（以 `git log -1` 为准）；v2.5.3 已发版
-- 发布：`v2.5.3`（latest）。2026-12-24：E381 确认写回单通道 + 静默核验、E382 Windows 默认 GPU 合成；离线 182/182、Electron 12/12、check_arch PASS（29 ADR）；安装版 2.5.3 真机（真实 memoQ 合成测试文档）：E381 单 PUT/确认、约 9.13s「已核验」、33s 不回退；E382 启动幕布真实 2500 段 56–72fps、揭开 84.5–96.4fps（仍有少量启动长帧）；未重跑 N1–N24 全量。
+- 分支：`main`（以 `git log -1` 为准）；v2.5.4 已发版
+- 发布：`v2.5.4`（latest）。2026-12-24：E383 确认核验提速 + 待核验徽标、E384 Ctrl+X 剪切接入 E378 剪贴板协议（ADR-0030）；离线 183/183、Electron 12/12、check_arch PASS（30 ADR）；真实 memoQ 合成测试文档（隔离 dev + 2.5.4 打包版 win-unpacked）：E383 已核验 1.31s/1.343s（旧 9.115s，约 7.0×/6.8×），E384 单 target Tag `Ctrl+X→Ctrl+V` 恢复 1 pill/1 行/34 字、无额外换行；row3 68 字/edited、row9 34 字/R2/1 原生 pill；未重跑 N1–N24 全量。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`。
 
-## 验证状态（2026-12-24，v2.5.3 已发布）
+## 验证状态（2026-12-24，v2.5.4 已发布）
 
 ```text
-python tests/run_all.py --full    182/182 passed（含 E382）
+python tests/run_all.py --full    183/183 passed（含 E383/E384）
 Electron contracts                12/12 passed（electron/package.json 的 npm test）
-python scripts/check_arch.py      PASS（29 ADR；governance/arch limits/workspace graph/bridge/platform/packaging）
+python scripts/check_arch.py      PASS（30 ADR；governance/arch limits/workspace graph/bridge/platform/packaging）
 ```
 
 > 本轮 E376–E380 的 dev 合成 fixture 冒烟与离线门禁通过；真实 memoQ 长文档/安装版未逐项复跑（SMOKE_RESULTS 2026-12-24；P0 既有真机证据沿用）。
-> E381（A+C，ADR-0028）离线 181/181 + Electron 12/12 通过；2026-12-24 安装版 2.5.3 真机关键路径通过（真实 memoQ 合成测试文档：1 次 PUT + 1 次确认、1.46s 待核验、9.13s 已核验、33s 不回退、Engine reload 后回读落库）；真实 dev 挂载/未挂载对照亦通过（见 `docs/SMOKE_RESULTS.md` E381/E382 真机节）。
-> E382（B，ADR-0029）离线 182/182 + Electron 12/12 通过；dev 合成 fixture 默认 GPU 路径（启动幕布 91–93fps、揭开 100fps 0 长帧、主页进入 90.7–93.2fps）与显式关闭回 WARP 已实测；2026-12-24 安装版 2.5.3 真机默认 GPU 路径通过（真实 2500 段测试文档启动幕布 56–72fps、揭开 84.5–96.4fps，仍有少量启动长帧）；RDP/VM/多屏/高 DPI/录屏/其他显卡未验证（见 `docs/SMOKE_RESULTS.md` E381/E382 真机节）。
+> E381（A+C，ADR-0028）与 E382（B，ADR-0029）的证据保留在 `docs/SMOKE_RESULTS.md` E381/E382 真机节（2.5.3 安装版）。
+> E383（ADR-0030，修订 ADR-0028 §B）：离线通过；真实 memoQ 合成测试文档（隔离 dev + 2.5.4 打包版 win-unpacked）确认回执后立即单次只读核验，旧 9.115s → 1.31s/1.343s（约 7.0×/6.8×），徽标显示 `待核验` 后清；仍 1 次 PUT + 1 次确认、无第二次 PUT。E384：row9 单 target Tag `Ctrl+X→Ctrl+V` 恢复 1 pill/1 行/34 字、无额外换行；source-only/mixed 不删除。NSIS 静默安装本次未完成，未覆盖 `D:\软件\Serapi`；详见 `docs/SMOKE_RESULTS.md` 2026-12-24 E383/E384 节。
 
 ## 当前架构事实
 
 - workspace：`electron/workspace/module-graph.json` 登记 92 scripts；`app.js` 4,280 行组合根（预算 4,318）；bridge 38/38 ESM 源 + 预构建 bundle。模块职责与依赖顺序以 module graph 与 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md` 为准。
-- 确认写回（E381，ADR-0028）：`writeSegment` 只走一次 rowId `PUT /rows/{rowId}`（不 dispatch Engine 活 ProseMirror）；挂载 view 只读，写后发 `row-view-stale`，main 下次显示 Engine 时只读 reload。确认回执不立即算成功：`confirm-coordinator` 在静默 6.5s 后连续两次 `rowStatuses` ≥ ack 才 `onSettled` 清草稿/报「已核验」；回落 `onRegressed` 投影真实状态、保留草稿并提示「确认未落地」，不自动重确认。
+- 确认写回（E381/E383，ADR-0028/0030）：`writeSegment` 只走一次 rowId `PUT /rows/{rowId}`（不 dispatch Engine 活 ProseMirror）；挂载 view 只读，写后发 `row-view-stale`，main 下次显示 Engine 时只读 reload。bridge ack 仍要求连续两次 confirmed 整行读回（非确认态复位 streak）；coordinator 在 ack 后立即单次只读 `rowStatuses` 结算（低于先 250ms 重读一次，两次都低才 `onRegressed`；读空/异常 `verification-failed` 并清 pin），不自动重确认。确认受理即 `_confirmSettling` 显示「待核验」替代「草稿」，结算通过才清草稿；回退/失败/新编辑/新保存退回草稿；正文核验前后不变。
 - GPU 合成（E382，ADR-0029）：Windows 不再无条件 `app.disableHardwareAcceleration()`，默认跟随 Electron/Chromium（GPU 可用即硬件加速；黑名单/远程会话/GPU 崩溃回退由 Chromium 负责）；仅显式 `SERAPI_DISABLE_HW_ACCEL=1` 或 `--disable-gpu` 走软件 WARP（纯函数 `electron/gpu-policy.js`）。不弹窗、不加设置项/状态提示、不采样 FPS、不改 OS/驱动/注册表设置；不改 E376 动效与视觉。2026-12-24 安装版 2.5.3 真机验证通过；真实重文档启动仍有少量长帧，待后续启动任务分片优化。
-- 剪贴板（E378）：编辑器复制按列裁剪（原文 `.source-text` / 译文 `.b-target-line`），排除行号、网格、目标计数、另一列与右侧字数；跨行保留普通 Tag 与换行 Tag 身份；混合跨列只复制纯文本并 toast。payload 为 v2 自包含（`application/x-serapi-fragment` + 带 metadata 的 `text/html` + `text/plain`），不依赖 30s 内存缓存/blur，不写盘/localStorage/网络。粘贴（仅译文编辑器）按当前目的地原文用 `TagCore.sourceOccurrences`/`bindSourceTags` 校验：未匹配普通 Tag 跳过、无目的地模板的换行 Tag 退化为普通换行，N>0 toast `跳过 N 个当前原文没有的 Tag`；外部纯文本/HTML 不猜 Tag。粘贴后刷新右侧行列统计；纯 token/fake DOM 守卫 `tests/test_clipboard_e378.js`。
+- 剪贴板（E378/E384）：编辑器复制/剪切按列裁剪（原文 `.source-text` / 译文 `.b-target-line`），排除行号、网格、目标计数、另一列与右侧字数；跨行保留普通 Tag 与换行 Tag 身份；混合跨列只复制纯文本并 toast。payload 为 v2 自包含（`application/x-serapi-fragment` + 带 metadata 的 `text/html` + `text/plain`），不依赖 30s 内存缓存/blur，不写盘/localStorage/网络。`cut` 仅可编辑译文选区 `preventDefault` + 写三格式 + `execCommand("delete")` 走原生 input；只读原文/mixed/锁定只复制不删除。粘贴（仅译文编辑器）按当前目的地原文用 `TagCore.sourceOccurrences`/`bindSourceTags` 校验：未匹配普通 Tag 跳过、无目的地模板的换行 Tag 退化为普通换行，N>0 toast `跳过 N 个当前原文没有的 Tag`；外部纯文本/HTML 不猜 Tag。粘贴后刷新右侧行列统计；守卫 `tests/test_clipboard_e378.js`、`tests/test_confirm_badge_e383.js`。
 - Workspace chrome：右栏参考/QA tabs、三栏拖拽、无底栏；QA 统一问题清单并按规则卡片；TM 当前原文干净、TM 行统一差异、只看差异为明细列表；折叠详情默认最大高度 `clamp(260px, 38vh, 420px)`；账户/服务器连接页保留返回工作区，Esc 返回并收起引擎页，Ctrl+Shift+W 在连接页同样返回（E368）；Ctrl+K 搜索栏三列等宽严格窗口居中（E374）。
 - 高亮渲染：`editor-render` 拥有编辑 DOM，`term-highlight` 拥有术语 CSS ranges，`punctuation-view` 拥有标点/引号/空格绘制与唯一合并 rAF 入口 `scheduleHighlightView`（`schedulePunctuationView` 为别名）；E380 修复 `_detailLoading` 清除后不 `renderEditor` 的失败/本地编辑路径不补发标点高亮（详见 `docs/design/PERFORMANCE.md` E380）。
 - 文字对比度：标准 / 柔和 / 高对比（E374）；浅色柔和只把 `--source-ink` 提到标准译文 `--ink`，不改译文/标题，高对比与深色保持；旧 `strong` 配置兼容。
 - 词典：不再随包内置常用词库（`dictionaries/ja-zh-thesaurus` 已删除，安装包/配置不再出现）；只保留 Tomoshi 全量日中词典作为可选组件（`installer-assets/tomoshi` → `%USERPROFILE%\.serapi\dictionaries\tomoshi`），全新安装页与更新弹层默认不勾选，旧版/静默更新不自动安装（E373 取代 E369 的随包常用词库部分与 E371 的自动补装）；E370 更新浮层/原生对话框可选复选框保留，E371 的 Windows dist 先重建 sidecar 保留。个人库旧 `.memodesk` 路径迁移后在 `dictionary.info`/config 中回报 `.serapi` 实际路径；用户 StarDict 仍放用户词典目录。完整词典弹层由 `dictionary-view.js` 承接（E372）：全部来源/同来源多词条、加载/空/错、逐条展开；来源不用编号/专属颜色，材质跟随主题/背景/面板透明度；侧车不再截断 `entries`/`hits`。
 - 启动与短动效（E376，v2.5.2）：`index.html` 首帧真实 `#startupSplash`（纸白/雾青→纸幕，石墨→墨玉；主题缓存 `localStorage["serapi:startup-tone"]`，`ui-config` 写、`boot-glue` 首帧同步读）；`bootWorkspace()` 就绪即退，最短 650ms / 最长 2800ms / 820ms rAF 蒙版揭开，reduced-motion 与 `perf-lite` 仅 200ms 淡出。真实落地页是 `#homeScreen`（不是 `#welcome`）。`applySnapshot()` 的 `enterWorkspaceView({ animate: true })` 做主页 280ms 退 + 工作区 360ms 进（顺序交接，无 filter 动画）；`chrome-layout.js` 的 `.rail-tab-indicator` 用 `translateX + scaleX` 160ms + 面板 6px 淡入；`mask-image` 是 MOTION 规范唯一例外。守卫：`tests/test_startup_motion.py`、`test_home_view.js`、`test_chrome_layout.js`、`test_ui_config.js`、SMOKE E376。
 - 模块治理：`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记高风险 owner；`tests/test_module_contract.py`、`tests/test_architecture_limits.py` 共用 `tests/architecture_budget.py` 预算源；新业务逻辑必须落 owner module，`app.js` 只做组合根/wiring。
-- ADR：29 份（`docs/adr/0001`–`0029`；0026/0027 为 2026-12-23 模块边界审计补齐的 retro-ADR）。V3-lite 当前决策是 ADR-0018；E332 性能实现登记在 `docs/UNRELEASED.md`、`docs/BUGS.md`、`docs/SMOKE.md` 与 `docs/design/PERFORMANCE.md`。E382 的 GPU 合成决策见 ADR-0029。
+- ADR：30 份（`docs/adr/0001`–`0030`；0026/0027 为 2026-12-23 模块边界审计补齐的 retro-ADR）。V3-lite 当前决策是 ADR-0018；E332 性能实现登记在 `docs/UNRELEASED.md`、`docs/BUGS.md`、`docs/SMOKE.md` 与 `docs/design/PERFORMANCE.md`。E382 的 GPU 合成决策见 ADR-0029；E383/E384 见 ADR-0030。
 - 文档切换与状态：`documentGeneration`、切换锁和 `engine-sync` 负责快照/切换事务；`local-edit-state` 捕获/恢复本地编辑；`segment-select` 只读消费门闩。虚拟块/详情/hits 请求按代次或 rowId 请求 token 丢弃迟到响应。
 - 虚拟列表：E332 后只有视口附近 `.seg` DOM；高度测量 rAF 合并、批量读→写并缓存。进一步合并编辑区布局/滚动调度等未验证试验未保留。切换回深段仍有约 0.3s 残余间隔，GC 后常驻内存未明显下降，详见 `docs/design/PERFORMANCE.md` E329–E332 与 `docs/SMOKE.md` E332。
 - 持久化：草稿 v2、Tag rules v2、sidecar config v2；用户数据目录 `~/.serapi/`。P0 状态与写回规则以 `ARCHITECTURE.md`、`docs/MUST_DO.md`、`docs/P0_GUARD_INDEX.md` 为准。
