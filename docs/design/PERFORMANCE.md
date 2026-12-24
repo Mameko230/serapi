@@ -81,6 +81,12 @@
 
 结论：输入卡顿的最大主线程热点是 term overlap 的 O(n×m) Range 边界比较，改为按文本平面区间二分后，标点重绘约降 87%，单键输入约降 33%（后续重复中位 24ms）。无 TB 高亮时同机 input event 约 24ms，仍有浏览器长文本重排成本；本轮不引入视口虚拟行/分片 DOM，不改变单行/换行语义，也不把 24ms 说成 16ms。安装版与更多硬件待 `docs/SMOKE.md` E322 复测。
 
+## E380 高亮所有权、合并入口与初始标点刷新（2026-12-24）
+
+- **所有权（核对现行代码）**：编辑器 DOM 由 `editor-render.renderEditor` 重建，结束处只发一次 `scheduleTermHighlights({ force: true })`；术语 CSS Custom Highlight ranges 由 `term-highlight` 拥有（35ms 去抖，`apply` 仅在 changed 时调 `scheduleHighlightView()`）；标点/引号/空格 overlay 与 `punct-full`/`punct-half`/`quote-*` 由 `punctuation-view` 拥有；合并入口是 `punctuation-view.scheduleHighlightView()` 的单个 rAF（`punctRaf` 去重、`punctComposing` IME guard），`schedulePunctuationView()` 只是它的别名。输入/粘贴/布局 `workspace-splitter.update`/段信息等触发的标点刷新都走同一入口；`scheduleAmbientWork` 已不再调度高亮。
+- **初始刷新生命周期**：`segment-select` 选中未缓存 detail 的行时先置 `_detailLoading=true` 并临时 `renderEditor`；`renderPunctuationView()` 在 loading 时早退，避免临时正文先画一次、detail 到达替换 DOM 后再画一次的闪烁。正常 detail 成功会再 `renderEditor` 并由其 force 调度重排；**E380 漏洞**是 detail 读取失败但正文已显示（`alreadyPainted`，不再 `renderEditor`）与本地编辑期间 detail 到达（`localEditing`，不 `renderEditor`）只把 `_detailLoading=false`，没有后续调度，标点高亮要等下一次输入才画。修复为在 `segment-detail.js` 这两条分支复用 `deps.scheduleTermHighlights({ force: true })`（同一 35ms 去抖 → 同一 rAF → 同一绘制），不重绘正文、不新增定时器或第二绘制通道；`app.js` 仅传参（行数不变）。
+- **隔离 fixture 实测（合成 3 段；`SERAPI_ENGINE_FIXTURE_API=1 SERAPI_WORKSPACE_ONLY=1`；只记录调用/次数与 DOM 连接性）**：慢 detail 失败（300ms）修复前 detail 清除后 `renderPunctuationView` 0 次、标点高亮不出现，输入 1 次后才画；修复后 1 次、`punct-full` 2 ranges 均指向当前 `#codePane` 文本节点，`renderEditor` 未再重绘（pane DOM 替换 1 次）。正常 detail 成功/缓存 reselect 时观测到 2 次 `renderPunctuationView`（布局 update 的 rAF + 术语去抖 35ms 各一次），但第二次 ranges 相同、`CSS.highlights.set('punct-full')` 全程仅 1 次、overlay 无 DOM 变化——属于既有调度形态，无可见二次闪烁；本轮只修 E380 的漏画，不重构该双 pass（后续若优化需先证明去掉术语去抖后的 overlap 正确性）。离线单测 `tests/test_punctuation_initial_highlight.js` 固定「加载中 0 次、detail 成功/慢失败/本地编辑/缓存各 1 次、同帧合并 1 次」与单入口源码守卫；真实页面待 `docs/SMOKE.md` E380。
+
 ## 尚未完成 / 已知瓶颈
 
 - 虚拟化只覆盖可见段窗口，段模型仍有 `1..N` 紧凑骨架；过滤列表、非虚拟阈值及修改已加载块后的重排路径需继续观察。10,000 段的 DOM 内存与滚动性能未做专门冒烟；

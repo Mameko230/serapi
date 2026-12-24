@@ -4,14 +4,14 @@
 > 这是当前事实快照，不是路线图；逐次变更只查 `docs/UNRELEASED.md`、`docs/SMOKE.md` 和 `docs/adr/`，不在本文件堆历史流水账。
 
 - 更新时间：2026-12-24
-- 分支：`main`（以 `git log -1` 为准）
+- 分支：`main`（以 `git log -1` 为准）；E376 #318、E377 #320 已合入；E380（PR #322）待合入
 - 发布：`v2.5.1`（latest）。2026-12-23 发布词典/更新/UI/稳定性合集；安装版 18:11 构建已由用户确认冒烟证据齐全；既有 P0 写回/确认真机证据沿用并见 `docs/SMOKE_RESULTS.md`。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`。
 
-## 验证状态（2026-12-24，本轮 feat/startup-and-motion）
+## 验证状态（2026-12-24，main + E376 + E380）
 
 ```text
-python tests/run_all.py --full    178/178 passed
+python tests/run_all.py --full    179/179 passed
 Electron contracts                12/12 passed（electron/package.json 的 npm test）
 python scripts/check_arch.py      PASS（27 ADR；governance/arch limits/workspace graph/bridge/platform/packaging）
 ```
@@ -20,6 +20,7 @@ python scripts/check_arch.py      PASS（27 ADR；governance/arch limits/workspa
 
 - workspace：`electron/workspace/module-graph.json` 登记 92 scripts；`app.js` 4,272 行组合根（预算 4,318）；bridge 38/38 ESM 源 + 预构建 bundle。模块职责与依赖顺序以 module graph 与 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md` 为准。
 - Workspace chrome：右栏参考/QA tabs、三栏拖拽、无底栏；QA 统一问题清单并按规则卡片；TM 当前原文干净、TM 行统一差异、只看差异为明细列表；折叠详情默认最大高度 `clamp(260px, 38vh, 420px)`；账户/服务器连接页保留返回工作区，Esc 返回并收起引擎页，Ctrl+Shift+W 在连接页同样返回（E368）；Ctrl+K 搜索栏三列等宽严格窗口居中（E374）。
+- 高亮渲染：`editor-render` 拥有编辑 DOM，`term-highlight` 拥有术语 CSS ranges，`punctuation-view` 拥有标点/引号/空格绘制与唯一合并 rAF 入口 `scheduleHighlightView`（`schedulePunctuationView` 为别名）；E380 修复 `_detailLoading` 清除后不 `renderEditor` 的失败/本地编辑路径不补发标点高亮（详见 `docs/design/PERFORMANCE.md` E380）。
 - 文字对比度：标准 / 柔和 / 高对比（E374）；浅色柔和只把 `--source-ink` 提到标准译文 `--ink`，不改译文/标题，高对比与深色保持；旧 `strong` 配置兼容。
 - 词典：不再随包内置常用词库（`dictionaries/ja-zh-thesaurus` 已删除，安装包/配置不再出现）；只保留 Tomoshi 全量日中词典作为可选组件（`installer-assets/tomoshi` → `%USERPROFILE%\.serapi\dictionaries\tomoshi`），全新安装页与更新弹层默认不勾选，旧版/静默更新不自动安装（E373 取代 E369 的随包常用词库部分与 E371 的自动补装）；E370 更新浮层/原生对话框可选复选框保留，E371 的 Windows dist 先重建 sidecar 保留。个人库旧 `.memodesk` 路径迁移后在 `dictionary.info`/config 中回报 `.serapi` 实际路径；用户 StarDict 仍放用户词典目录。完整词典弹层由 `dictionary-view.js` 承接（E372）：全部来源/同来源多词条、加载/空/错、逐条展开；来源不用编号/专属颜色，材质跟随主题/背景/面板透明度；侧车不再截断 `entries`/`hits`。
 - 启动与短动效（E376，待发版）：`index.html` 首帧真实 `#startupSplash`（纸白/雾青→纸幕，石墨→墨玉；主题缓存 `localStorage["serapi:startup-tone"]`，`ui-config` 写、`boot-glue` 首帧同步读）；`bootWorkspace()` 就绪即退，最短 650ms / 最长 2800ms / 820ms rAF 蒙版揭开，reduced-motion 与 `perf-lite` 仅 200ms 淡出。真实落地页是 `#homeScreen`（不是 `#welcome`）。`applySnapshot()` 的 `enterWorkspaceView({ animate: true })` 做主页 280ms 退 + 工作区 360ms 进（顺序交接，无 filter 动画）；`chrome-layout.js` 的 `.rail-tab-indicator` 用 `translateX + scaleX` 160ms + 面板 6px 淡入；`mask-image` 是 MOTION 规范唯一例外。守卫：`tests/test_startup_motion.py`、`test_home_view.js`、`test_chrome_layout.js`、`test_ui_config.js`、SMOKE E376。

@@ -3379,7 +3379,7 @@ function getSegmentDetailController() {
     perfAdd,
     loadVirtualBlock,
     renderEditor,
-    applyTermHighlights,
+    applyTermHighlights, scheduleTermHighlights,
     scheduleAmbientWork,
     markDraftPending,
     renderSegmentList,

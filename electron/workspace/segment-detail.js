@@ -153,7 +153,12 @@ async function loadSegmentDetail(index) {
         // The provisional editable body is already on screen. Replacing it on
         // a failed detail read destroys and recreates the term-highlight DOM
         // (visible highlight jitter) without adding any text.
+        // E380: _detailLoading is false again, so release the highlight pass
+        // that renderPunctuationView() skipped while it was loading. Reuse the
+        // existing term-highlight debounce that feeds the single coalesced
+        // punctuation/quote/term-adjacent scheduler; do not repaint the editor.
         if (!alreadyPainted) deps.renderEditor(seg);
+        else deps.scheduleTermHighlights({ force: true });
         // Hits are rowId-based and do not need the Engine detail view. Load
         // them even when the virtual row is not rendered/activated.
         if (!seg._hitsStartedOnSelect) deps.loadHitsForSegment(seg, index).catch(() => {});
@@ -242,6 +247,11 @@ async function loadSegmentDetail(index) {
     else {
       deps.$("#targetState").textContent = deps.targetStateText(seg);
       deps.applyLimitSnapshot(seg, deps.computeLimitSnapshot(seg));
+      // E380: a row edited while its detail was in flight never gets the
+      // detail-success renderEditor(), so schedule the same post-render
+      // highlight pass now that _detailLoading is false. Without this, the
+      // punctuation/quote ranges stay unpainted until the next input.
+      deps.scheduleTermHighlights({ force: true });
     }
     if (deps.PERF_ON) deps.perfAdd("detailFirstEditable", performance.now() - __detailT0);
     // Start the slow TM/TB request alongside QA; segment metadata is no longer
