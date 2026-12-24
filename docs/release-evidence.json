@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.5.2",
+  "version": "2.5.3",
   "channel": "latest",
   "p0_touched": true,
   "p0_latest_ready": true,
@@ -8,48 +8,48 @@
     {
       "id": "P0-01",
       "status": "pass",
-      "smoke": "本轮无写回语义改动（E377 仅状态投影/只读校验、E378 仅剪贴板本地插入）；写回只作用于当前 rowId、写后服务器回读、乱序命中按行隔离的既有真机证据沿用 v2.5.1 及更早版本安装版记录；离线 direct_write/write_flow/workspace-contract 通过。"
+      "smoke": "2026-12-24 安装版 2.5.3 真机（真实 memoQ + 合成测试文档 serapi_smoke_2500_zh-ja_tags.xlsx，独立临时 profile）：第 3 段行内追加测试标记后 Ctrl+Enter，请求 trace 仅 1 次 PUT /rows/{rowId}（正文 74 字、符号编码）和 1 次确认；显示一次 Engine 触发只读 reload 后回读 74 字含标记、同一 rowId 状态 R2；邻行未变。删除标记保存（PUT 请求正文解码 68 字）并强制 Engine reload 后回读 68 字无标记。另一次仅确认（正文未改）33 秒后仍 R2、期间只 1 次 PUT。"
     },
     {
       "id": "P0-02",
       "status": "pass",
-      "smoke": "本轮未改 save/confirm 成功失败语义；不假保存/写后回读/失败保留草稿的既有安装版真机证据沿用；E377 只读双源校验与 E378 本地插入均不自动保存/确认；离线 write_flow/reject/status 守卫通过。"
+      "smoke": "2026-12-24 安装版 2.5.3 真机：确认回执后约 1.46 s 显示 R2「待核验」且保留草稿徽标，9.13 s 才显示「R2 · 已核验」并清草稿；33 秒静默观察（另一轮）无第二次 PUT、无回退；不假成功。失败保留草稿语义未改，沿用既有真机证据与离线 write_flow/reject/status 守卫。"
     },
     {
       "id": "P0-03",
       "status": "pass",
-      "smoke": "本轮未改草稿/快照/文档切换语义；既有真机证据沿用。E378 在 dev 合成 fixture 验证粘贴后 tgtLines/tgtRuns/DOM 行数与右侧统计一致；2000+ 行真实长文档未逐项复跑。"
+      "smoke": "本轮不改草稿/快照/文档切换语义；测试使用独立临时 profile（不复制用户草稿），真实用户 drafts.json 未被触碰；第 3 段标记已删回原正文并保存。2000+ 行真实长文档未在本版本做长时遍历，既有证据沿用。"
     },
     {
       "id": "P0-04",
       "status": "pass",
-      "smoke": "确认与写回使用同一 rowId 的既有安装版证据沿用；本轮未改 rowId/确认请求路径（E377 仅状态校验），离线 write_flow/module-wiring 通过。"
+      "smoke": "2026-12-24 安装版 2.5.3 真机：确认与写回使用同一 rowId（测试第 3 段）；确认后 UI 状态 R2、Engine reload 后正文与写入一致；另一仅确认测试 33 s 仍 R2；无 confirm-row-mismatch 提示。离线 write_flow/confirm_settlement 守卫通过。"
     },
     {
       "id": "P0-05",
       "status": "pass",
-      "smoke": "E377（已实现）：虚拟列表周期 listRows 补丁不再直接降级已确认/已审校行，低状态先走既有 scheduleStatusVerification 双源校验；2026-12-24 dev 合成 fixture（300 段虚拟）中仅 listRows 陈旧 edited、rowStatuses 保持 confirmed 时等待 7.5s 行 1 仍「已确认」，两源都 edited 时按既有规则降为「编辑」；既有安装版状态保护真机证据沿用。真实 memoQ 长文档未逐项复跑。"
+      "smoke": "无编辑不写回、确认后状态单调：离线 direct_write/write_flow/engine_generation 守卫通过；2026-12-24 安装版 2.5.3 真机确认后 33 秒 R2 保持、无第二次写入；本轮未单独重测全部 E377 虚拟列表边界，既有安装版证据沿用。"
     },
     {
       "id": "P0-06",
       "status": "pass",
-      "smoke": "换行 Tag 写回/回读既有安装版真机证据沿用；本轮 E378 仅改剪贴板复制/粘贴前绑定（复用 TagCore.sourceOccurrences/bindSourceTags），未改写回算法；dev 合成 fixture 验证含 Tag/换行的原文复制后失焦粘贴可绑定目标 Tag，缺对应 Tag 时跳过并保留普通换行、不产生未绑定 Tag；离线 clipboard/tag/newline 守卫通过。"
+      "smoke": "测试文档第 3 段为含 HTML 换行/Tag 的合成段；真机写入→确认→Engine reload 回读内容一致，再删标记保存恢复原正文；newline/Tag 算法未改，离线 newline_write_attrs/direct_write/confirm_settlement 通过；完整真实复杂换行矩阵未重跑，既有证据沿用。"
     },
     {
       "id": "P0-07",
       "status": "pass",
-      "smoke": "只读/锁定/跟踪修改/WritePolicy 拒绝路径的既有安装版真机证据沿用；本轮未改权限/写回策略；离线 write_flow/policy/workspace-contract 通过。"
+      "smoke": "权限/只读/锁定/跟踪修改/WritePolicy 本轮未改（E382 仅渲染策略；E381 保留 flags 与策略检查并新增单写回）；沿用既有安装版真机证据与离线 write_policy/write_flow 守卫；本轮未在真机逐项复测。"
     },
     {
       "id": "P0-08",
       "status": "pass",
-      "smoke": "本轮无新增外部目的地/遥测；E376 仅新增 localStorage serapi:startup-tone（light|dark，不含正文/账号/URL/GUID）；E378 剪贴板只在 OS 剪贴板（text/plain、text/html、application/x-serapi-fragment），不写盘/localStorage/网络；E379/E380 仅本地高亮。文档/测试只含合成数据与计数/状态，不含真实项目名/正文/URL/GUID。"
+      "smoke": "本轮无新增外部目的地/遥测/自动上传；E381 只新增本机 row-view-stale（rowNo/rowId，无正文）；E382 只读 env/argv，不写盘/localStorage/日志。测试文档为合成数据，独立临时 profile 已清理；文档/测试无真实项目名/正文/URL/GUID。"
     },
     {
       "id": "P0-09",
       "status": "pass",
-      "smoke": "本轮未改写回/确认失败回滚语义；既有安装版失败保留草稿/失败提示真机证据沿用；E377 不自动确认，E378 粘贴保留本地草稿走既有路径；离线 write_flow/reject 守卫通过。"
+      "smoke": "失败保留草稿/不假成功语义本轮未改；离线 write_flow/reject/status/confirm_settlement 守卫通过；真机未人为制造写失败/确认失败，沿用既有安装版失败证据；E381 真机确认成功路径与回退提示由合成守卫覆盖。"
     }
   ],
-  "notes": "2.5.2 latest（2026-12-24）。范围 v2.5.1..v2.5.2：E376–E380——启动幕布/短动效、虚拟列表状态单调（确认后前一行不回退）、单列复制/跨行 Tag 剪贴板/目的地校验粘贴、单字中文术语高亮、初始标点高亮与渲染所有权核对。离线 180/180、Electron contracts 12/12、check_arch PASS（27 ADR，app.js 4,275）。2026-12-24 按用户指示以隔离 dev（临时 profile + 合成 fixture，未读/未改真实文档）完成本日改动冒烟：E376 启动幕布时间线/指示条、E377 虚拟状态回退保护、E378 单列/混合复制与绑定/跳过粘贴及统计、E379 单字术语、E380 正常与 detail 失败路径标点首屏高亮均通过；用户随后确认可发版。p0_touched=true 因 engine-sync/segment-detail/app 接线与剪贴板 Tag 绑定属 P0 相邻改动，写回/确认/权限/失败保留目标语义未变；P0 既有安装版真机证据沿用 + 本轮 dev 冒烟/离线守卫，P0 evidence 全 pass。未重跑 N1–N24 全量安装版矩阵与真实 memoQ 长文档 E377/E378 逐项复测；E380 既有正常路径 2 次顺序高亮 pass（第二次缓存命中、无可见闪烁）未消除；E332 反向切换 ~0.3s 与 E307 启动短前窗等已知边界沿用；logo/图标未改。"
+  "notes": "2.5.3 latest（2026-12-24）。范围 v2.5.2..v2.5.3：E381（确认写回单通道 + 6.5s 静默核验，ADR-0028，P0 相邻修复）、E382（Windows 默认跟随 Electron GPU 合成 + 显式软件回退，ADR-0029，性能）。离线 182/182、Electron contracts 12/12、check_arch PASS（29 ADR，app.js 4,280）。真机：用户保存并退出安装版后，将本地 2.5.3 Setup 安装到 D:\\软件\\Serapi（FileVersion 2.5.3；用户 profile/session 保留），以独立临时 profile + 复制的测试会话启动；真实 memoQ 合成测试文档 serapi_smoke_2500_zh-ja_tags.xlsx 上验证。E381：行内真实编辑→Ctrl+Enter，只 1 次 PUT + 1 次确认，1.46s R2「待核验」保草稿，9.13s「R2 · 已核验」清草稿；Engine reload 后回读正文含标记且 R2；标记删除保存后强制 reload 回读原 68 字无标记；另一仅确认测试 33s 仍 R2、只 1 次 PUT。E382：安装版 GPU 进程 use-angle=default、renderer 无 --disable-gpu-compositing；真实 2500 段测试文档启动幕布整段 56.4–72.0fps、揭开段 84.5–96.4fps（仍有少量启动长帧，首轮 max≈230ms、次轮 max≈90ms）；打包版显式 SERAPI_DISABLE_HW_ACCEL=1 / --disable-gpu 回到 WARP。测试文档第 2 段被仅确认一次（正文未变，现 R2）、第 3 段标记已删回原正文并保存（edited）；真实用户项目未打开/修改；测试 profile 与临时文件已清理。未覆盖：完整 N1–N24 安装版矩阵、真实用户长文档、RDP/VM/多屏/高 DPI/录屏/Intel/NVIDIA 显卡、真实失败注入；启动残余长帧与 E381 Engine 视图按需 reload/旧副本提示为已知边界，详见 RELEASE_2.5.3.md 与 SMOKE_RESULTS。"
 }

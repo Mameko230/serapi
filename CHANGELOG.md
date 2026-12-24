@@ -3,6 +3,13 @@
 > 这个文件只保留正式 Release 摘要；历史版本见 [`docs/archive/changelog/CHANGELOG_2026-12-08.md`](docs/archive/changelog/CHANGELOG_2026-12-08.md)。
 > 未发版变更写 [`docs/UNRELEASED.md`](docs/UNRELEASED.md)。
 
+## 2.5.3（2026-12-24，latest）
+
+- 修复确认写回被二次写入打回「编辑」：所有保存/确认写回统一走一次 rowId `PUT /rows/{rowId}`，不再 dispatch memoQ 活 ProseMirror；已挂载的 Engine 视图仅在下次显示时只读 reload（E381，ADR-0028）。
+- 确认回执不再立即算成功：6.5 秒静默 + 连续两次只读 `rowStatuses` ≥ ack 等级才清草稿/报「已核验」；回落则保留草稿、提示「确认未落地」、不自动重确认（E381）。
+- 启动幕布与主页→工作区动画恢复显卡合成：Windows 不再无条件 `app.disableHardwareAcceleration()`，默认跟随 Electron/Chromium；仅显式 `SERAPI_DISABLE_HW_ACCEL=1` 或 `--disable-gpu` 强制软件渲染；不弹窗、不加设置项/状态提示、不采样 FPS、不改 OS 设置、不改 E376 动效与视觉（E382，ADR-0029）。
+- 本版为 latest；离线 182/182、Electron contracts 12/12、check_arch PASS（29 ADR）。安装版 2.5.3 真机（真实 memoQ + 合成测试文档、独立临时 profile）：写回只 1 次 PUT + 1 次确认，约 9.13 秒「R2 · 已核验」，33 秒后不回退；启动幕布整段 56–72fps、揭开段 84.5–96.4fps（仍有少量启动长帧）。未重跑 N1–N24 全量矩阵，GPU 路径未覆盖 RDP/VM/多屏/高 DPI/录屏与其他显卡；详情见 `docs/release/RELEASE_2.5.3.md`。
+
 ## 2.5.2（2026-12-24，latest）
 
 - 修复长文档确认状态回退：虚拟列表周期 `listRows` 补丁不再用滞后行缓存把已确认/已审校行降回「编辑」；低状态改走既有只读双源校验，本机写回与旧适配器语义保留。

@@ -1486,9 +1486,9 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 7. 守卫：`tests/test_punctuation_initial_highlight.js`（fake DOM/定时器驱动真实 segment-detail/term-highlight/punctuation-view：加载中 0 次、慢失败/本地编辑各补 1 次、detail 成功 1 次、缓存/reselect 1 次、同帧合并 1 次、单调度入口/单去抖/无第二通道源码守卫）、`tests/test_punctuation_view.js`、`tests/test_segment_detail.js`、`tests/test_row_switch_orchestrator.js`、`tests/test_hits_select_start.js`、`electron/tests/workspace-contract.js`；离线结果见 PR；
 8. 结果：☐ 未验证（待真实 memoQ 页面 + 安装版复测）。
 
-## E381 确认写回单通道 + 确认后静默核验（A+C，ADR-0028，待真机验证）
+## E381 确认写回单通道 + 确认后静默核验（A+C，ADR-0028，安装版关键路径已验证）
 
-> 状态：☐ 未验证（真实 dev 受控对照通过；安装版/完整真机矩阵待验证）。P0 相邻：写回、确认、状态。
+> 状态：☑ 关键路径通过（2026-12-24 安装版 2.5.3 真机，真实 memoQ 合成测试文档；另有真实 dev 受控对照）。未重跑全部 8 项（锁定/只读/跟踪/失败注入沿用既有真机证据与离线守卫）。P0 相邻：写回、确认、状态。
 
 1. **挂载条件复现基线**：打开 400 段以上长文档（当前测试文档 2500 段），准备一个“上一段 R2、当前段编辑”的位置；先把 Engine 标签页滚到目标段所在窗口（目标行 ProseMirror view 已挂载），再回到工作区。
 2. **编辑+确认（view 已挂载）**：在当前段译文做一处临时修改（出现草稿/已保存提示）后按 `Ctrl+Enter`。预期：只发一次 `PUT /rows/<rowId>`（DevTools Network/本机 trace 无约 5 秒后的第二次 PUT）；`row-write-result.direct === true`；左栏先显示 R2/确认态且草稿徽标保留，toast「待核验」；约 8 秒后 toast 显示「已核验」、草稿徽标消失、状态仍为 R2。静置 ≥20 秒，状态不得回退；memoQ 网页端该行也为 R2/proofread，正文与写入一致。
@@ -1498,11 +1498,11 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 6. **Engine 只读刷新**：挂载条件下确认完成后切到 Engine 标签页（或让其显示）：Engine 页应只读重载并显示最新译文（不是旧文本）；工作区当前段/草稿/状态保持不变。不得通过向活编辑器 dispatch 伪造编辑来刷新。
 7. **权限/失败语义回归**：锁定、只读、跟踪修改、WritePolicy 拒绝仍零写回且保留草稿；写回失败、确认请求失败仍保留草稿并提示；watchdog 不自动二次确认。
 8. **守卫**：`tests/test_direct_write.js`（挂载 view 仍单 PUT/`direct:true`/`writeView` 零调用/`row-view-stale` 与 main 只读刷新静态契约）、`tests/test_newline_write_attrs.js`、`tests/test_confirm_settlement.js`、`tests/test_write_flow_guards.js`、`tests/test_new_editor_actions.js`、`tests/test_engine_generation_guards.js`、`tests/test_engine_events.js`、`electron/tests/*`；`docs/SMOKE_RESULTS.md` 2026-12-24 E381 节记录真实 dev 数据。
-9. 结果：☐ 未验证（安装版待真机；真实 dev 已完成挂载/未挂载/Engine 刷新对照，记录见 `docs/SMOKE_RESULTS.md`）。
+9. 结果：☑ 关键路径通过（2026-12-24 安装版 2.5.3 真机：仅 1 次 PUT + 1 次确认；约 1.46 s「待核验」保留草稿、9.13 s「R2 · 已核验」清草稿；Engine reload 后回读落库、33 秒不回退；另含仅确认对照；记录见 `docs/SMOKE_RESULTS.md` E381/E382 真机节）。
 
-## E382 Windows 默认跟随 Electron GPU 合成 + 显式软件回退（ADR-0029，待安装版真机）
+## E382 Windows 默认跟随 Electron GPU 合成 + 显式软件回退（ADR-0029，安装版已验证）
 
-> 状态：☐ 未验证（隔离 dev 合成 fixture 与显式关闭已实测；安装版/真实 memoQ/远程/多屏待真机）。分类 B；不涉及写回/确认/状态/P0。
+> 状态：☑ 安装版默认 GPU 路径与显式关闭通过（2026-12-24 安装版 2.5.3 + 真实 memoQ 合成测试文档；仍有少量启动长帧）。RDP/VM/多屏/高 DPI/录屏/其他显卡未验证。分类 B；不涉及写回/确认/状态/P0。
 > 守卫：`tests/test_gpu_compositing.js`、`tests/test_startup_motion.py`、`tests/test_motion_spec.py`、`electron/tests/packaging-contract.js`。
 > 数据流向：只读本机环境变量/启动参数；无新网络/遥测/持久化；不改 OS/驱动/注册表。
 > 用户决定：B（GPU 可用就用、显式关闭优先）；**不弹窗、不加设置项/状态提示/替代 UI**；本轮不以 120fps 为验收（本机 100Hz 上限）。
@@ -1514,4 +1514,4 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 5. **Engine/工作区回归**：GPU 默认路径下用一份真实文档走 N1–N24 的关键路径（主页/连接/打开、切段、Engine 标签页切换与滚动、保存/确认提示）；确认无黑屏/白块/撕裂/残影；毛玻璃面板与启动幕布渲染正常；记录真实 memoQ Engine 与 BrowserView 叠加、GPU 进程是否崩溃/重启。
 6. **环境矩阵（至少记录未覆盖项）**：RDP/远程会话、虚拟机、多显示器、高 DPI（125%/150%）、录屏/共享屏幕、Intel/NVIDIA/AMD 显卡、Windows 10/11。异常时先判断是否 Chromium GPU 黑名单/驱动问题；可临时设 `SERAPI_DISABLE_HW_ACCEL=1` 或 `--disable-gpu` 验证软件路径是否正常，再回报。
 7. **验收/回退**：默认路径流畅且无渲染异常；显式关闭回到原软件路径。若某环境出现黑屏/崩溃且无法快速定位，回滚 `electron/main.js`/`gpu-policy.js` 或指导用户使用 `SERAPI_DISABLE_HW_ACCEL=1`（发布说明需附）。**真实安装版未复测前只能写“已实现，待安装版真机验证”。**
-8. 结果：☐ 未验证（安装版/真实 memoQ/环境矩阵待真机；dev 合成 fixture 证据见 `docs/SMOKE_RESULTS.md` 2026-12-24 E382 节）。
+8. 结果：☑ 安装版真机通过（2026-12-24 安装版 2.5.3：GPU 默认 `use-angle=default`/无 `--disable-gpu-compositing`；真实 2500 段测试文档启动整段 56–72fps、揭开段 84.5–96.4fps，仍有少量启动长帧；显式 env/CLI 回 WARP）。环境矩阵仍未覆盖（见 `docs/SMOKE_RESULTS.md` E381/E382 真机节）。
