@@ -33,6 +33,7 @@
     "files": [
       "main.js",
       "platform-paths.js",
+      "gpu-policy.js",
       "net-trust.js",
       "session-cookies.js",
       "preload.js",

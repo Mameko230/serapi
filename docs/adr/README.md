@@ -46,5 +46,6 @@ superseded   被更新的 ADR 取代
 | 0026 | Workspace chrome layout 模块边界（retro-ADR） | accepted |
 | 0027 | Dictionary view 模块边界（retro-ADR） | accepted |
 | 0028 | 确认写回单通道与确认后静默核验（A+C） | accepted |
+| 0029 | Windows 默认跟随 Electron GPU 合成与显式软件回退（E382） | accepted |
 
 > 部分早期 ADR 与本次补齐的 0026（#307 chrome-layout）、0027（#314 dictionary-view）为追溯记录（retro-ADR），用于固定已经落地但此前只存在于 commit/roadmap 的决定；模块边界审计见 2026-12-23 release 记录。

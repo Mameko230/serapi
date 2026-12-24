@@ -116,6 +116,7 @@ prefers-reduced-motion / perf-lite
 - 启动幕布（E376）：`index.html` 中 `#startupSplash` 位于 `.app` 之前，默认 `data-tone="light"`；`ui-config.js` 应用主题时写 `localStorage["serapi:startup-tone"]`（`graphite` → `dark`，其他 → `light`）并同步已挂载幕布；`boot-glue.js` 的 `beginStartupVeil()` 在 `bootWorkspace()` 第一行同步读取缓存色调，最短 `650ms`、最长 `2800ms`，`finishStartupVeil()` 在工作区/主页就绪后以 `820ms` rAF 推进 `--startup-hole`（`mask-image` 从中心打开）并淡出；reduced-motion 与 `body.perf-lite` 只做 `200ms` 淡出；
 - 启动幕布出现时 `body.startup-booting` 让真实 `#homeScreen` 处于轻微 `scale(1.012)` / `opacity: .42`，幕布退场时通过 `.home-screen` 的 `opacity/transform` 过渡回到原位；不设 `filter` 动画；
 - 主页 → 工作区（E376）：`home-view.js` 的 `enterWorkspaceView({ animate: true })` 给 `#homeScreen` 加 `.is-leaving`（上浮 `-8px` 淡出），`280ms` 后隐藏 home 并加 `body.view-entering-workspace`，由 `workspace-settle 360ms` 上移 `6px` 淡入，`420ms` 后移除类；只有 `app.js` 的 `applySnapshot` 传入 `animate: true`，boot / 测试 / reduced-motion / `startup-booting` 走原即时路径；
+- 渲染后端（E382 / ADR-0029）：Windows 默认跟随 Electron/Chromium GPU 合成（不再强制软件渲染）；显式 `SERAPI_DISABLE_HW_ACCEL=1`/`--disable-gpu` 仍走软件 WARP 与既有 `reduced-motion`/`perf-lite` 降级。本轮不改任何动效时长、`mask-image` 例外或视觉参数；验收以动画窗口长帧/满刷新节奏为准（100Hz 屏不宣称 120fps）。
 - 不允许新增未登记的 duration 字面量；新增动效前先查本文件。
 
 对应 keyframes：
