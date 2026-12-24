@@ -450,9 +450,9 @@ function maybeRestoreSession(config) {
   if (controller) controller.maybeRestoreSession(config);
 }
 
-function enterWorkspaceView() {
+function enterWorkspaceView(options) {
   const controller = getHomeViewController();
-  if (controller) controller.enterWorkspaceView();
+  if (controller) controller.enterWorkspaceView(options);
 }
 
 function showHomeView() {
@@ -609,7 +609,98 @@ function initSimilarScan() {
   });
 }
 
+const STARTUP_TONE_KEY = "serapi:startup-tone";
+let startupStartedAt = 0;
+let startupTimer = 0;
+let startupExitFrame = 0;
+let startupExitTimer = 0;
+let startupExiting = false;
+let startupHidden = false;
+let startupForced = false;
+
+function startupEl() { return document.querySelector("#startupSplash"); }
+function startupReduced() {
+  try {
+    if (document.body && document.body.classList && document.body.classList.contains("perf-lite")) return true;
+    return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  } catch (_) { return false; }
+}
+function setStartupTone(tone) {
+  const el = startupEl();
+  if (el) el.dataset.tone = tone === "dark" ? "dark" : "light";
+}
+function beginStartupVeil() {
+  const el = startupEl();
+  if (!el) return;
+  startupStartedAt = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+  startupHidden = false;
+  startupExiting = false;
+  startupForced = false;
+  let tone = "light";
+  try { if (typeof localStorage !== "undefined" && localStorage.getItem(STARTUP_TONE_KEY) === "dark") tone = "dark"; } catch (_) {}
+  setStartupTone(tone);
+  el.hidden = false;
+  el.classList.remove("is-leaving", "is-fading");
+  el.style.removeProperty("--startup-hole");
+  el.style.removeProperty("opacity");
+  document.body.classList.add("startup-booting");
+  window.clearTimeout(startupTimer);
+  // Never hold the app forever if boot stalls; the veil is not a second boot gate.
+  startupTimer = window.setTimeout(() => { startupForced = true; finishStartupVeil(); }, startupReduced() ? 500 : 2800);
+}
+function endStartupVeil() {
+  const el = startupEl();
+  if (el) {
+    el.hidden = true;
+    el.classList.remove("is-leaving", "is-fading");
+    el.style.removeProperty("--startup-hole");
+    el.style.removeProperty("opacity");
+  }
+  document.body.classList.remove("startup-booting");
+  startupExiting = false;
+  startupHidden = true;
+  startupExitFrame = 0;
+  window.clearTimeout(startupExitTimer);
+}
+function finishStartupVeil(options) {
+  const el = startupEl();
+  if (!el) { document.body.classList.remove("startup-booting"); return; }
+  if (startupExiting) return;
+  const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+  const min = startupReduced() ? 120 : 650;
+  if (!startupForced && !(options && options.force) && now - startupStartedAt < min) {
+    window.clearTimeout(startupTimer);
+    startupTimer = window.setTimeout(() => finishStartupVeil(), min - (now - startupStartedAt));
+    return;
+  }
+  window.clearTimeout(startupTimer);
+  if (el.hidden || startupHidden) { document.body.classList.remove("startup-booting"); return; }
+  startupExiting = true;
+  // Releasing this class lets the real homeScreen settle from blur/scale; the
+  // workspace branch simply reveals the already-rendered workspace through the mask.
+  document.body.classList.remove("startup-booting");
+  el.classList.add("is-leaving");
+  if (startupReduced()) {
+    el.classList.add("is-fading");
+    startupExitTimer = window.setTimeout(endStartupVeil, 200);
+    return;
+  }
+  const started = now;
+  const duration = 820;
+  const tick = (at) => {
+    const raw = Math.max(0, Math.min(1, ((at || started) - started) / duration));
+    const hole = (1 - Math.pow(1 - raw, 3)) * 112;
+    const fade = raw < .56 ? 1 : Math.max(0, 1 - (raw - .56) / .44);
+    el.style.setProperty("--startup-hole", hole.toFixed(2) + "%");
+    el.style.opacity = fade.toFixed(3);
+    if (raw < 1) startupExitFrame = window.requestAnimationFrame(tick);
+    else endStartupVeil();
+  };
+  startupExitFrame = window.requestAnimationFrame(tick);
+}
+
 async function bootWorkspace() {
+  beginStartupVeil();
   if (window.serapiHost && window.serapiHost.platform === "win32") {
     document.body.classList.add("platform-win");
   }
@@ -650,6 +741,7 @@ async function bootWorkspace() {
     document.body.classList.remove("workspace-booting");
     initHomeBindings();
     initHome(config);
+    finishStartupVeil();
     scheduleEngineRefresh(1200);
     pollEngineForRealRows();
     maybeRestoreSession(config);
@@ -670,6 +762,7 @@ async function bootWorkspace() {
   try { restoredRememberedRow = await restoreRememberedRow({ totalAuthoritative: false }); } catch (_) {}
   enterWorkspaceView();
   document.body.classList.remove("workspace-booting");
+  finishStartupVeil();
   scheduleEngineRefresh(2500);
   pollEngineForRealRows();
   if (!restoredRememberedRow) loadSegmentDetail(state.current);

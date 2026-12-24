@@ -23,6 +23,22 @@
 > 历史窗口：[archive/smoke/README.md](archive/smoke/README.md)（含 2026-12-08 与 2026-12-18 归档）。归档只移动，不删除。
 > 当前窗口：`v2.5.1` latest（2026-12-23）。发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.5.1.md](release/RELEASE_2.5.1.md)；v2.5.0 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件只保留当前版本与当前待办窗口；12-22 前证据已归档，见 `archive/smoke/`。
 
+## E376 启动幕布与短动效 dev 运行时记录（2026-12-24，仅 dev，安装版待）
+
+> 环境：源码目录 dev Electron 45.5.0，隔离配置目录（`SERAPI_DATA_DIR` / `SERAPI_CONFIG_PATH` 指向临时目录，无真实项目数据），窗口 1600×1000；**不是安装版**。未写入提交的截图；无项目正文/账号数据。
+
+| 项 | 结果与证据 |
+|---|---|
+| 纸幕首帧与时间线 | 通过（dev）：`localStorage["serapi:startup-tone"]` 为 `light`、默认 paper 配置重载。采样：88ms 起 `#startupSplash` 可见（`startup-veil`、无 mask、opacity 1）；`body.startup-booting`；`#homeScreen.hidden=true`；902ms 仍停留；953ms 进入 `is-leaving`（`--startup-hole` 1.51%，mask 已建立），1065ms 43.43%、1203ms 71.06%、1342ms 92.70%，1481ms hole 106.16% / opacity .849，1620ms opacity .572，1760ms opacity .017，**1802ms `hidden=true`**。停留约 0.9s（就绪晚于最短 650ms），退出约 0.85s 与 rAF 820ms 一致。 |
+| 墨玉（dark）首帧 | 通过（dev 真实 dev profile，缓存 `dark` + 实际 graphite）：首帧 `#startupSplash[data-tone=dark]`，body 随后为 `theme-graphite dark`；`ui-config` 同步保持 `cache=dark`。另一次缓存 `light` 但配置 graphite 的采样：102–1037ms 纸幕 → 1145ms 起 `tone=dark` 并 `is-leaving`，说明首次无缓存时配置到达会切墨玉且不额外等待。 |
+| 真实落地页 | 通过（dev 无文档）：退场后 `home-mode`、`#homeScreen.hidden=false`、`#welcome.hidden=true`；主页是“把翻译放回一个窗口里”，不是连接卡片。 |
+| 主题缓存写入 | 通过（dev + `tests/test_ui_config.js`）：`graphite → dark`、`paper/mist → light`；同步已挂载幕布的 `data-tone`。 |
+| 右栏指示条 | 通过（dev 运行时 DOM/几何）：`home-mode` 下 rail 未布局，指示条 `scaleX(0)`；工作区显示后 `ResizeObserver` 恢复为 `translateX(0px) scaleX(27)`（参考 tab offsetWidth=27）；点击 QA 后指示条 `translateX(42px) scaleX(43)`，与 QA tab `offsetLeft=42 / offsetWidth=43` 一致；`qaPane.hidden=false / referencePane.hidden=true`。页面刷新后当前页签 `aria-selected` 与面板同样同步。 |
+| 主页 → 工作区动画 | 未在 dev 用真实文档打开路径触发（本轮隔离配置无连接/文档）；由 `tests/test_home_view.js` 假时钟单测覆盖 280ms / 420ms、`is-leaving`、`view-entering-workspace`、reduced-motion、`startup-booting` 即时路径。安装版/联机文档真实路径待复测。 |
+| 降级 | 静态与单测：`prefers-reduced-motion` / `body.perf-lite` 走 200ms 淡出与即时切换；CSS 全局硬门已有。dev 未切换系统 reduced-motion 实测。 |
+
+**结论（dev-only）**：E376 启动幕布的真实首帧、纸/墨玉主题同步、650ms/2800ms 边界、820ms 揭开时间线，以及右栏指示条的显示/对齐已在 dev 运行时验证；主页→工作区动画与降级为单测 + 静态守卫覆盖。安装版真机清单见 `docs/SMOKE.md` E376，未验证项不得写成已通过。
+
 ## 2026-12-23 UI 后 P0 关键回归（dev，仅本轮关键路径）
 
 > 范围：在 QA 统一列表 + TM 统一差异 + 三栏拖拽等 UI 改动后，于最新 dev / memoQ 测试文档复跑关键写回、确认失败、草稿恢复、额外换行路径。不是新的全量 P0-01–09 或安装版矩阵。

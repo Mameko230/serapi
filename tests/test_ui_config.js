@@ -13,10 +13,16 @@ const classes = new Set();
 const body = { classList: { remove: (...n) => n.forEach((x) => classes.delete(x)), add: (n) => classes.add(n), toggle: (n, on) => { if (on) classes.add(n); else classes.delete(n); } } };
 const editor = { classList: { remove() {}, add(n) { classes.add(n); } } };
 const rootStyle = new Map();
+const storedTone = new Map();
+const splash = { dataset: { tone: 'light' } };
+context.localStorage = {
+  getItem: (key) => (storedTone.has(key) ? storedTone.get(key) : null),
+  setItem: (key, value) => storedTone.set(key, String(value)),
+};
 const document = {
   body,
   documentElement: { style: { setProperty: (k, v) => rootStyle.set(k, v) } },
-  querySelector: (sel) => (sel === '.editor' ? editor : null),
+  querySelector: (sel) => (sel === '.editor' ? editor : sel === '#startupSplash' ? splash : null),
 };
 const initialConfig = { outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow', editor_font_size: 16, editor_line_style: 'zebra', tag_display: 'long', hit_order: 'tm', hit_insert_mode: 'caret', line_count_mode: 'all', text_tone: 'standard', ui_font_size: 'comfortable', show_context_card: true, show_dict_card: false };
 let current = initialConfig;
@@ -43,4 +49,9 @@ assert.strictEqual(rootStyle.get('--detail-content-size'), '16px');
 assert.strictEqual(captured.hit_insert_mode, 'caret');
 assert.strictEqual(captured.outer_theme, 'graphite');
 assert.strictEqual(current, captured, 'uiConfig identity stays stable for target-selection/tag-render/segment-list snapshots');
+assert.strictEqual(storedTone.get('serapi:startup-tone'), 'dark', 'graphite persists the dark startup tone for first paint');
+assert.strictEqual(splash.dataset.tone, 'dark', 'a still-mounted startup veil follows the applied theme');
+api.apply({ outer_theme: 'mist' });
+assert.strictEqual(storedTone.get('serapi:startup-tone'), 'light', 'mist (like paper) uses the paper veil');
+assert.strictEqual(splash.dataset.tone, 'light');
 console.log('UI_CONFIG_TEST: PASS');
