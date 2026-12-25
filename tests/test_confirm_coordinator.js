@@ -35,15 +35,17 @@ function setup(options = {}) {
   const statusAuthority = context.window.SerapiStatusAuthority.create({ now: () => Date.now() });
   const failures = [];
   const calls = [];
+  const statusArgs = [];
   let confirmCalls = 0;
   const host = {
-    async invokeEngineApi(method) {
+    async invokeEngineApi(method, args) {
       calls.push(method);
       if (method === 'confirmSegment') {
         confirmCalls += 1;
         return { ok: true, value: { ok: true, rowId: seg.key } };
       }
       if (method === 'rowStatuses') {
+        statusArgs.push(args);
         if (options.readError) throw new Error('synthetic read failure');
         if (options.deferred) return options.deferred.promise;
         return { ok: true, value: { rows: [{ rowId: seg.key, status: options.status || 'edited' }] } };
@@ -65,7 +67,7 @@ function setup(options = {}) {
     clearTimeout: clearTimeoutFake,
     onFailure: (failure) => failures.push(failure),
   });
-  return { api, seg, statusAuthority, failures, calls, confirmCalls: () => confirmCalls,
+  return { api, seg, statusAuthority, failures, calls, statusArgs, confirmCalls: () => confirmCalls,
     setGeneration: (value) => { generation = Number(value) || 0; } };
 }
 
@@ -86,6 +88,11 @@ function setup(options = {}) {
   assert.strictEqual(env.confirmCalls(), 0);
   assert.strictEqual(env.failures.length, 0);
   assert.strictEqual(timers.size, 0);
+  assert.ok(env.statusArgs.length > 0
+    && Array.isArray(env.statusArgs[0])
+    && Array.isArray(env.statusArgs[0][0])
+    && env.statusArgs[0][0][0] === 'row-a',
+  'confirm watchdog passes the rowId as a one-element array to rowStatuses');
 
   // A new target edit clears the transaction while its read is in flight.
   let resolveRead;
@@ -134,6 +141,58 @@ function setup(options = {}) {
   assert.strictEqual(env.confirmCalls(), 0);
   assert.strictEqual(env.failures[0].reason, 'verification-failed');
   assert.strictEqual(timers.size, 0);
+
+  // E280: a not-confirmed failure with a surviving local draft must point the
+  // user at that draft instead of a generic retry message. Execute the real
+  // app.js onFailure callback in a minimal host context.
+  {
+    const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
+    const marker = 'onFailure: ({ seg, reason, localSeq }) => {';
+    const start = app.indexOf(marker);
+    assert.ok(start >= 0, 'app.js confirmCoordinator onFailure callback exists');
+    const braceStart = start + marker.length - 1;
+    let depth = 0;
+    let end = -1;
+    for (let i = braceStart; i < app.length; i += 1) {
+      if (app[i] === '{') depth += 1;
+      else if (app[i] === '}') {
+        depth -= 1;
+        if (depth === 0) { end = i + 1; break; }
+      }
+    }
+    assert.ok(end > braceStart, 'onFailure callback body is balanced');
+    const fnSource = '(' + app.slice(start + 'onFailure: '.length, end) + ')';
+    const draftStore = new Map();
+    const failureWrites = [];
+    const hintToasts = [];
+    const status = { textContent: '' };
+    const hintContext = {
+      console, JSON, String,
+      localStorage: { getItem: (key) => (draftStore.has(key) ? draftStore.get(key) : null) },
+      draftKey: (seg) => 'draft:' + seg.key,
+      writeBack: { handleConfirmFailure: (info) => failureWrites.push(info) },
+      $: (selector) => (selector === '#statusNote' ? status : {}),
+      toast: (message) => hintToasts.push(String(message)),
+    };
+    vm.createContext(hintContext);
+    const onFailure = vm.runInContext(fnSource, hintContext);
+    const seg = { no: 7, key: 'k7' };
+    onFailure({ seg, reason: 'not-confirmed', localSeq: 3 });
+    assert.strictEqual(failureWrites.length, 1, 'the real failure projection still runs');
+    assert.strictEqual(failureWrites[0].seg, seg);
+    assert.ok(status.textContent.includes('当前内容已保留') && !status.textContent.includes('本地草稿'),
+      'no surviving draft uses the generic retained-content hint');
+    draftStore.set('draft:k7', '{"synthetic":true}');
+    onFailure({ seg, reason: 'not-confirmed', localSeq: 3 });
+    assert.ok(status.textContent.includes('该段存在本地草稿'),
+      'a not-confirmed failure with a surviving draft points at the local draft');
+    assert.ok(hintToasts[hintToasts.length - 1].includes('该段存在本地草稿'),
+      'the toast also mentions the surviving local draft');
+    status.textContent = '';
+    onFailure({ seg, reason: 'verification-failed', localSeq: 3 });
+    assert.ok(status.textContent.includes('当前内容已保留') && !status.textContent.includes('本地草稿'),
+      'other failure reasons keep the generic hint even if a draft exists');
+  }
 
   console.log('CONFIRM_COORDINATOR_TEST: PASS (G8 read-only watchdog)');
 })().catch((error) => {
