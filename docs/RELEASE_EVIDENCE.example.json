@@ -16,5 +16,5 @@
       "smoke": "E87"
     }
   ],
-  "notes": "Replace this example with docs/release-evidence.json for a real tag. status: pass | partial | pending | skip. latest requires p0_latest_ready=true and all listed P0 evidence pass."
+  "notes": "Replace this example with docs/release-evidence.json for a real tag. Include user-visible changes and known boundaries, without '##' headings; scripts/release_notes.py renders this as the Release summary. status: pass | partial | pending | skip. latest requires p0_latest_ready=true and all listed P0 evidence pass."
 }

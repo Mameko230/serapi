@@ -55,7 +55,7 @@
 - 守卫（测试文件或 SMOKE 编号）；
 - 待真机编号（没有写“无”）。
 
-`CHANGELOG.md` 只记录已发布版本，不在功能 PR 里更新；发版时由 release manager 从 `docs/UNRELEASED.md` 整理。PR 模板有对应勾选项。
+`CHANGELOG.md` 只记录已发布版本，不在功能 PR 里更新；发版时由 release manager 从 `docs/UNRELEASED.md` 整理摘要到 `docs/release-evidence.json.notes`，Release body 由 `scripts/release_notes.py` 生成。PR 模板有对应勾选项。
 
 ## macOS 贡献者（Electron 版）
 
