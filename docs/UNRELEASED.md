@@ -6,6 +6,8 @@
 
 ## 待发版摘要
 
+E390：修复旧版 HKCU `CookieSnapshot` 注册表清理使用错误键名——`electron/main.js` 的单反斜杠 JS 字面量导致运行时实参丢失反斜杠（`HKCUSoftwareSerapi`），清理命令静默无效；改为真实 `HKCU\Software\Serapi`。文件快照清理/profile 迁移/退出清理逻辑不变。
+
 E389：修复真实工作区快照命中面板误清空——`electron/sidecar.py` 的 `workspace.normalize` 快照不再输出显式 `hits: []`，使 `applySnapshot` 的“同文档快照缺 hits 才保留可见命中”契约对真实 envelope 生效；`docChanged` 仍由 engine-sync 先清空/失效命中再换快照。
 
 E388：修复 Ctrl+Q quick-add 空响应体诊断不可达——HTTP 失败且无显式服务端消息时，空 500 显示 `HTTP 500 · 空响应体`、空 409 归一为「术语已存在」，非空非 JSON 响应只报 `HTTP <status>`；服务端显式错误消息与 HTTP 200 业务错误保持原样。真机（真实 memoQ 合成测试文档）：真实 `/terms/quick-add` 成功路径通过，真实页面响应注错 5/5；真实服务器自然空响应/409 仍待复现。
@@ -20,6 +22,7 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | 修复（旧 profile cookie 快照清理；A，owner `electron/main.js`） | E390 旧版 HKCU `CookieSnapshot` 清理命令使用错误键名（单反斜杠被转义丢失） | 待建 PR | lead | 离线行为（修复前红/后绿）；真实 Windows 旧键清理待真机 |
 | 待发版 | 修复（命中面板生命周期；A，owner electron/sidecar.py 快照形状） | E389 sidecar normalize 快照省略 `hits`，同文档全量快照不再清空命中面板 | 待建 PR | lead | 离线行为 + 全量 183/183；真实 memoQ/安装版待验证 |
 | 待发版 | 修复（术语添加错误诊断；A，owner bridge/terms_api） | E388 Ctrl+Q quick-add 空响应体诊断（空 500 → `HTTP 500 · 空响应体`，空 409 → 术语已存在） | #338 / `527dd36` | lead | 离线行为通过；真实 memoQ 合成文档成功路径 + 页面响应注错 5/5；真实服务器自然空响应/409 待复现 |
 | 待发版 | 修复（文档打开/恢复，P0-03 相邻） | E385 重开/切换文档首个窗口直接定位记忆段（根因修复，不靠遮罩延迟显示） | 待建 PR | lead | 离线 + fixture 2500 段 E2E；真实 memoQ/安装版待验证 |
@@ -86,3 +89,11 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 - **不改/边界**：不改 `applySnapshot` 的保留/显式 hits 契约、不改真实写入/确认/状态语义、不改 `normalize_hits` 端点/缓存、不改网络/隐私/存储；仅移除 normalize 快照中多余的 `hits: []` 字段。
 - **守卫**：`tests/test_e282_hits_pane.py` 驱动真实 `sidecar._workspace_normalize` 处理合成行，断言结果无 `hits` 字段且 E282 设计契约仍由 `tests/test_filter_runtime.js`（缺 hits 保留、显式 hits 替换、docChanged/窗口滑动重载）与 `tests/test_engine_generation_guards.js` 覆盖。离线全量 183/183、Electron 12/12、check_arch PASS。
 - **真机/状态**：仅离线合成行验证；真实 memoQ/安装版同文档全量快照刷新待真机复测（SMOKE E282）。v2.5.4 仍 latest；E389 进入待发版。
+
+### E390 旧版 HKCU CookieSnapshot 注册表清理键名（2026-12-25）
+
+- **问题（守卫迁移 batch 9 发现）**：`electron/main.js::removeCookieSnapshots` 里 `const key = 'HKCU\Software\Serapi';` 是单反斜杠 JS 字面量；字符串中的 `\S` 被转义为 `S`，实际传给 `execFile('reg', ...)` 的键变成 `HKCUSoftwareSerapi`。因此升级/退出时对旧版 `HKCU\Software\Serapi\CookieSnapshot` 的 best-effort 清理静默失败（回调忽略错误），旧注册表快照可能残留。文件快照清理、profile 迁移与登录 cookie 主路径不受影响。
+- **修复（A，owner `electron/main.js`）**：把键名改为 `'HKCU\\Software\\Serapi'`（运行时 `HKCU\Software\Serapi`）；清理调用形状（`delete`、`/v CookieSnapshot /f`、`windowsHide: true`、win32-only、best-effort 不阻塞）保持不变。
+- **不改/边界**：不改 cookie 存储/恢复/登录逻辑，不改文件快照候选与 profile 自愈，不改网络/隐私/存储；只修正传给 `reg` 的键名参数。
+- **守卫**：`electron/tests/host-contract.js` 在假 `reg`/fs/child_process 下执行真实 `removeCookieSnapshots`，断言实参精确为 `HKCU\Software\Serapi` 且仍带 `/v CookieSnapshot /f`、`windowsHide`、仅 Windows 调用。修复前红（`actual: 'HKCUSoftwareSerapi'`）/修复后绿；全量 183/183、Electron 12/12、check_arch PASS。`docs/SMOKE.md` E390 记录真机步骤。
+- **真机/状态**：仅离线假 `reg` 行为验证，未写真实注册表；真实 Windows 安装版旧键清理待真机按 SMOKE E390 复测。v2.5.4 仍 latest；E390 进入待发版。
