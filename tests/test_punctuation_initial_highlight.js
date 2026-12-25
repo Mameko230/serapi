@@ -67,6 +67,8 @@ function makeEnv() {
   const pane = {
     id: 'codePane',
     style: {},
+    addEventListener: noop,
+    removeEventListener: noop,
     scrollLeft: 0,
     scrollTop: 0,
     scrollWidth: 800,
@@ -99,7 +101,10 @@ function makeEnv() {
     return node;
   }
 
+  const documentListeners = {};
+  const body = { classList: { add: noop, remove: noop, toggle: noop } };
   const document = {
+    body,
     querySelector(sel) {
       if (sel === '#codePane') return pane;
       if (sel === '#codePane .b-target-editor') return docState.hasEditor ? {} : null;
@@ -156,6 +161,13 @@ function makeEnv() {
         remove() {},
       };
     },
+    addEventListener(type, handler) {
+      (documentListeners[type] = documentListeners[type] || []).push(handler);
+    },
+    removeEventListener() {},
+    fire(type, event) {
+      for (const handler of documentListeners[type] || []) handler(event || { type });
+    },
   };
 
   const storage = {
@@ -174,6 +186,8 @@ function makeEnv() {
     NodeFilter: { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 },
     CSS: { highlights }, Highlight, Range: FakeRange,
     document,
+    addEventListener: noop,
+    removeEventListener: noop,
   };
   context.window = context;
   context.innerWidth = 1200;
@@ -204,7 +218,7 @@ function makeEnv() {
     punctName: () => '',
     quoteTextEvents: () => [],
     rangeOverlapsTerm: (range) => term.overlapsTerm(range),
-    scheduleTermHighlights: (opts) => term.schedule(opts),
+    scheduleTermHighlights: (opts) => { stats.termSchedules.push(opts || {}); term.schedule(opts); },
     syncTargetEditorLayout: noop,
   });
   punct.loadPrefs(); // showSpaces=0; punctMode stays weak
@@ -215,6 +229,11 @@ function makeEnv() {
     Range: FakeRange,
     Highlight,
   });
+  // initPunctuationUI registers the real compositionstart/compositionend and
+  // selection listeners; the fake document records them so IME behavior can be
+  // driven through those listeners (not by poking module internals).
+  punct.init();
+  flushFrames(); // initial init paint; every behavior block resets stats first
 
   let pendingRead = null;
   const host = {
@@ -337,7 +356,7 @@ function makeEnv() {
     label + ': painted ranges point at the live editor DOM');
   }
 
-  return { context, env, stats, highlights, punct, term, makeSeg, select, detail, resolveRead, detailValue, paintedRanges, assertPainted };
+  return { context, env, stats, highlights, punct, term, makeSeg, select, detail, resolveRead, detailValue, paintedRanges, assertPainted, fireDocument: (type, event) => document.fire(type, event) };
 }
 
 const E = makeEnv();
@@ -455,33 +474,68 @@ const E = makeEnv();
     E.term.schedule({ force: true }); E.term.schedule({ force: true });
     advance(35); flushFrames();
     assert.strictEqual(E.stats.paints - beforeTerm, 1, 'repeated term-highlight debounce requests coalesce into one pass');
+
+    // A punctuation request and the term-highlight debounce landing in the
+    // same frame must share the one pending rAF: a second independent paint
+    // channel would render this as two passes.
+    const beforeShared = E.stats.paints;
+    E.punct.schedule();
+    E.term.schedule({ force: true });
+    advance(35); flushFrames();
+    assert.strictEqual(E.stats.paints - beforeShared, 1,
+      'punctuation and term-highlight requests share one coalesced highlight pass');
+  }
+
+  // 6. IME composition: the shared scheduler must not paint while a
+  // composition is active (input/term requests are dropped, not queued into a
+  // second channel); the real compositionend listener releases exactly one
+  // pass and re-arms target-only term highlights.
+  {
+    const seg = E.makeSeg('k-ime', 5);
+    seg._detailLoaded = true;
+    E.env.segments = [seg];
+    E.env.state.current = 0;
+    E.highlights.clear();
+    E.stats.paints = 0;
+    E.stats.termSchedules.length = 0;
+    E.select(seg);
+    advance(35); flushFrames();
+    assert.ok(E.stats.paints >= 1, 'baseline paint before composition');
+    E.stats.paints = 0;
+    E.stats.termSchedules.length = 0;
+    E.fireDocument('compositionstart');
+    E.punct.schedule();
+    flushFrames();
+    assert.strictEqual(E.stats.paints, 0, 'IME composition blocks the shared highlight pass');
+    E.term.schedule({ force: true });
+    advance(35); flushFrames();
+    assert.strictEqual(E.stats.paints, 0,
+      'term-highlight debounce is also dropped while the IME composition is active');
+    E.fireDocument('compositionend');
+    flushFrames();
+    assert.strictEqual(E.stats.paints, 1,
+      'compositionend releases exactly one coalesced highlight pass');
+    E.assertPainted('after compositionend');
+    assert.ok(E.stats.termSchedules.some((opts) => opts && opts.targetOnly === true),
+      'compositionend re-arms target-only term highlights');
+    advance(35); flushFrames();
+    assert.strictEqual(E.stats.paints, 1, 'compositionend does not leave a second paint pass queued');
   }
 
   // ---- wiring / ownership guards ----
-  const punctSource = read('punctuation-view.js');
-  const termSource = read('term-highlight.js');
+  // The behavior blocks above execute the real punctuation-view /
+  // term-highlight / segment-detail modules with the real rAF + timer clock,
+  // so the coalescing, IME guard, shared channel and no-render detail re-arm
+  // are behavior-tested. What remains below is genuine wiring the in-file
+  // harness stubs out: editor-render must re-arm the same shared highlight
+  // path (never a second punctuation channel), and app.js must inject the
+  // scheduler into segment-detail.
   const editorRender = read('editor-render.js');
-  const editorInput = read('editor-input.js');
-  const segmentDetail = read('segment-detail.js');
   const app = read('app.js');
-  assert.ok(/function schedulePunctuationView\(\) \{\s*scheduleHighlightView\(\);\s*\}/.test(punctSource),
-    'all punctuation requests funnel through scheduleHighlightView');
-  const schedStart = punctSource.indexOf('function scheduleHighlightView');
-  const schedEnd = punctSource.indexOf('function schedulePunctuationView');
-  const schedBlock = punctSource.slice(schedStart, schedEnd);
-  assert.ok(schedBlock.includes('if (punctComposing) return;') && schedBlock.includes('if (punctRaf) return;')
-    && (schedBlock.match(/requestAnimationFrame/g) || []).length === 1,
-  'one coalesced rAF highlight entry with the IME composition guard');
-  assert.strictEqual((termSource.match(/scheduleHighlightView\(\);/g) || []).length, 1,
-    'term-highlight feeds the shared scheduler from one place (apply when changed)');
-  assert.strictEqual((editorRender.match(/scheduleTermHighlights\(\{ force: true \}\)/g) || []).length, 1,
-    'renderEditor schedules the shared highlight path once after each render');
+  assert.ok(editorRender.includes('scheduleTermHighlights({ force: true })'),
+    'renderEditor re-arms the shared term/punctuation highlight path after a render');
   assert.ok(!editorRender.includes('schedulePunctuationView') && !editorRender.includes('renderPunctuationView'),
     'editor-render does not start a second independent punctuation paint');
-  assert.strictEqual((editorInput.match(/schedulePunctuationView\(\);/g) || []).length, 1,
-    'input has one punctuation schedule call, not a per-edit full repaint');
-  assert.strictEqual((segmentDetail.match(/deps\.scheduleTermHighlights\(\{ force: true \}\)/g) || []).length, 2,
-    'segment-detail re-arms the shared highlight pass only on the two no-render _detailLoading exits');
   const sdStart = app.indexOf('function getSegmentDetailController()');
   const sdEnd = app.indexOf('return segmentDetailController;', app.indexOf('factory.create({', sdStart));
   assert.ok(sdStart > 0 && sdEnd > sdStart && /scheduleTermHighlights/.test(app.slice(sdStart, sdEnd)),

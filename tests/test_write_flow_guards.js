@@ -32,6 +32,7 @@ function makeHarness(options) {
   const savedDrafts = [];
   const writes = [];
   const confirms = [];
+  const rejects = [];
   const decisions = [];
   const downgrade = new Set();
   const detailCache = new Map();
@@ -41,6 +42,9 @@ function makeHarness(options) {
   const selected = [];
   const settlementCalls = [];
   const hitRefreshes = [];
+  // Default to the healthy bridge health the app reports once the handshake
+  // succeeded; tests may pass a mutable object so a failed bridge can recover.
+  const bridge = opts.bridgeStatus || { state: 'ready', adapterSchema: 1 };
   const host = {
     invokeEngineApi: async (name, args) => {
       if (name === 'editorState') return opts.editorStateReply || { ok: true, value: { tracking: false, readOnly: false } };
@@ -51,6 +55,10 @@ function makeHarness(options) {
       if (name === 'confirmSegment') {
         confirms.push(args);
         return opts.confirmReply || { ok: true, value: { ok: true, rowId: seg.key } };
+      }
+      if (name === 'rejectSegment') {
+        rejects.push(args);
+        return opts.rejectReply || { ok: true, value: { ok: false, err: 'synthetic-reject-not-accepted' } };
       }
       if (name === 'refreshRowCacheByRow') return { ok: true, value: { ok: true } };
       if (name === 'refreshNativeProgress') return { ok: true, value: { ok: true } };
@@ -103,8 +111,9 @@ function makeHarness(options) {
     getSegmentDetailCache: () => detailCache,
     getStatusDowngradeAllowed: () => downgrade,
     getSegments: () => segments, cleanTargetLines: () => (opts.cleanLines || ['new']).slice(),
+    getBridgeStatus: () => bridge,
   });
-  return { api, seg, status, toasts, clearedDrafts, savedDrafts, writes, confirms, decisions, downgrade, refreshCalls, patchedStatuses, renders, selected, settlementCalls, hitRefreshes };
+  return { api, seg, status, toasts, clearedDrafts, savedDrafts, writes, confirms, rejects, decisions, downgrade, refreshCalls, patchedStatuses, renders, selected, settlementCalls, hitRefreshes, bridge };
 }
 
 async function serverWriteFailureKeepsLocalEdit() {
@@ -472,6 +481,154 @@ async function nestedEditorStateFlagsFeedWritePolicy() {
   assert.strictEqual(h.writes.length, 1, 'the policy decision still owns the write gate');
 }
 
+// Bridge health is a fail-closed preflight for every write path. `failed`,
+// `timeout` and `degraded` must stop save/confirm/reject before any PUT,
+// confirmation, reject request or WritePolicy decision, while the local edit
+// and its dirty/draft markers stay recoverable.
+async function bridgeNotReadyFailsClosedForAllWritePaths() {
+  const blockedStates = [
+    { state: 'failed', errorCode: 'module-init-failed', adapterSchema: 1 },
+    { state: 'timeout', errorCode: 'handshake-timeout', adapterSchema: 1 },
+    { state: 'degraded', errorCode: 'engine-reload-required', adapterSchema: 1 },
+  ];
+  for (const bridgeStatus of blockedStates) {
+    const label = 'bridge ' + bridgeStatus.state;
+    for (const confirm of [false, true]) {
+      const h = makeHarness({
+        bridgeStatus: Object.assign({}, bridgeStatus),
+        segment: {
+          tgt: 'local-bridge-edit', tgtLines: ['local-bridge-edit'],
+          _serverTgt: 'server-baseline', _dirty: true, _userEdited: true,
+        },
+      });
+      const result = await h.api.saveCurrentSegment(confirm);
+      const action = label + (confirm ? ' confirm' : ' save');
+      assert.strictEqual(result.ok, false, action + ' must fail closed');
+      assert.strictEqual(result.wrote, false, action + ' must not report a write');
+      assert.strictEqual(result.confirmed, false, action + ' must not report a confirmation');
+      assert.strictEqual(result.stage, 'bridge', action + ' must fail at the bridge stage');
+      assert.strictEqual(result.reason, 'bridge-not-ready:' + bridgeStatus.errorCode,
+        action + ' must carry the bridge error code');
+      assert.strictEqual(h.writes.length, 0, action + ' must issue zero PUTs');
+      assert.strictEqual(h.confirms.length, 0, action + ' must issue zero confirmations');
+      assert.strictEqual(h.rejects.length, 0, action + ' must issue zero reject requests');
+      assert.strictEqual(h.decisions.length, 0,
+        action + ' must not consult WritePolicy before the bridge is ready');
+      assert.strictEqual(h.savedDrafts.length, 0, action + ' must not rewrite the draft during preflight');
+      assert.deepStrictEqual(h.clearedDrafts, [], action + ' must keep the draft');
+      assert.strictEqual(h.seg._dirty, true, action + ' must keep dirty state');
+      assert.strictEqual(h.seg._userEdited, true, action + ' must keep the edit marker');
+      assert.strictEqual(h.seg.tgt, 'local-bridge-edit', action + ' must keep the local text');
+      assert.strictEqual(h.seg._serverTgt, 'server-baseline',
+        action + ' must not advance the server baseline');
+      assert.strictEqual(h.seg.status, 'edited', action + ' must not project a status');
+      assert.strictEqual(h.status.textContent, '', action + ' must not claim success in the status bar');
+      assert.deepStrictEqual(h.toasts, [], action + ' must not toast success');
+      assert.deepStrictEqual(h.patchedStatuses, [], action + ' must not patch the list row');
+      assert.deepStrictEqual(h.selected, [], action + ' must not auto-advance');
+      assert.deepStrictEqual(h.hitRefreshes, [], action + ' must not refresh hits');
+    }
+    const r = makeHarness({
+      bridgeStatus: Object.assign({}, bridgeStatus),
+      segment: {
+        tgt: 'local-bridge-edit', tgtLines: ['local-bridge-edit'],
+        _serverTgt: 'server-baseline', _dirty: true, _userEdited: true,
+      },
+    });
+    const rejected = await r.api.rejectCurrentSegment();
+    const action = label + ' reject';
+    assert.strictEqual(rejected.ok, false, action + ' must fail closed');
+    assert.strictEqual(rejected.rejected, false, action + ' must not report a rejection');
+    assert.strictEqual(rejected.stage, 'bridge', action + ' must fail at the bridge stage');
+    assert.strictEqual(rejected.reason, 'bridge-not-ready:' + bridgeStatus.errorCode,
+      action + ' must carry the bridge error code');
+    assert.strictEqual(r.writes.length, 0, action + ' must issue zero PUTs (no implicit save)');
+    assert.strictEqual(r.confirms.length, 0, action + ' must issue zero confirmations');
+    assert.strictEqual(r.rejects.length, 0, action + ' must issue zero reject requests');
+    assert.strictEqual(r.decisions.length, 0, action + ' must not consult WritePolicy');
+    assert.strictEqual(r.savedDrafts.length, 0, action + ' must not rewrite the draft during preflight');
+    assert.deepStrictEqual(r.clearedDrafts, [], action + ' must keep the draft');
+    assert.strictEqual(r.seg._dirty, true, action + ' must keep dirty state');
+    assert.strictEqual(r.seg._userEdited, true, action + ' must keep the edit marker');
+    assert.strictEqual(r.seg.tgt, 'local-bridge-edit', action + ' must keep the local text');
+    assert.strictEqual(r.seg._serverTgt, 'server-baseline',
+      action + ' must not advance the server baseline');
+    assert.strictEqual(r.seg._rejecting, undefined, action + ' must not leave a reject attempt pending');
+    assert.strictEqual(r.status.textContent, '', action + ' must not write a status note');
+    assert.deepStrictEqual(r.toasts, [], action + ' must not toast');
+  }
+}
+
+async function unsupportedAdapterSchemaFailsClosedEvenWhenReady() {
+  const h = makeHarness({
+    bridgeStatus: { state: 'ready', adapterSchema: 2, errorCode: 'adapter-schema-unsupported' },
+    segment: { tgt: 'local-bridge-edit', tgtLines: ['local-bridge-edit'], _dirty: true, _userEdited: true },
+  });
+  const result = await h.api.saveCurrentSegment(true);
+  assert.strictEqual(result.ok, false, 'an unsupported adapter schema must fail closed even when state is ready');
+  assert.strictEqual(result.stage, 'bridge');
+  assert.strictEqual(result.reason, 'bridge-not-ready:adapter-schema-unsupported');
+  assert.strictEqual(h.writes.length, 0, 'schema mismatch must not issue a PUT');
+  assert.strictEqual(h.confirms.length, 0, 'schema mismatch must not issue a confirmation');
+  assert.strictEqual(h.decisions.length, 0, 'schema mismatch must not consult WritePolicy');
+  assert.deepStrictEqual(h.clearedDrafts, [], 'schema mismatch must keep the draft');
+  assert.strictEqual(h.seg._dirty, true);
+  assert.strictEqual(h.seg.tgt, 'local-bridge-edit');
+}
+
+async function healthyBridgeStateAllowsWritesAndRejectFlow() {
+  const h = makeHarness({ bridgeStatus: { state: 'ready', adapterSchema: 1 } });
+  const saved = await h.api.saveCurrentSegment(false);
+  assert.strictEqual(saved.ok, true, 'a ready bridge allows the normal save');
+  assert.strictEqual(saved.wrote, true);
+  assert.strictEqual(h.writes.length, 1, 'a ready bridge still performs the single PUT');
+  assert.strictEqual(h.decisions.length, 1, 'a ready bridge still runs WritePolicy');
+
+  const c = makeHarness({
+    bridgeStatus: { state: 'ready', adapterSchema: 1 },
+    freshStatuses: true, nextVisible: { no: 8 }, segment: { status: 'edited' },
+  });
+  await c.api.saveCurrentSegment(true);
+  assert.strictEqual(c.writes.length, 1, 'a ready bridge allows the save half of confirm');
+  assert.strictEqual(c.confirms.length, 1, 'a ready bridge allows the confirmation request');
+  assert.strictEqual(c.decisions.length, 1, 'a ready bridge runs WritePolicy for confirm');
+
+  // Reject must pass the bridge gate once healthy: it saves first, asks the
+  // policy for the reject intent and only then reaches rejectSegment.
+  const r = makeHarness({ bridgeStatus: { state: 'ready', adapterSchema: 1 } });
+  const rejected = await r.api.rejectCurrentSegment();
+  assert.strictEqual(r.writes.length, 1, 'a ready bridge lets reject save the edited row first');
+  assert.strictEqual(r.rejects.length, 1, 'a ready bridge reaches the reject request');
+  assert.ok(r.decisions.some((decision) => decision.intent === 'reject'),
+    'a ready bridge lets WritePolicy evaluate the reject intent');
+  assert.strictEqual(rejected.stage, 'reject',
+    'a server-side reject failure is reported past the bridge gate');
+}
+
+async function recoveredBridgeAllowsRetainedEditToWrite() {
+  const bridge = { state: 'failed', errorCode: 'module-init-failed', adapterSchema: 1 };
+  const h = makeHarness({
+    bridgeStatus: bridge,
+    segment: {
+      tgt: 'local-bridge-edit', tgtLines: ['local-bridge-edit'],
+      _serverTgt: 'server-baseline', _dirty: true, _userEdited: true,
+    },
+  });
+  const blocked = await h.api.saveCurrentSegment(false);
+  assert.strictEqual(blocked.stage, 'bridge');
+  assert.strictEqual(h.writes.length, 0);
+  // The same row is still selected and still dirty; a later handshake/retry
+  // reports ready and the retained edit must now write normally.
+  bridge.state = 'ready';
+  bridge.errorCode = '';
+  const saved = await h.api.saveCurrentSegment(false);
+  assert.strictEqual(saved.ok, true, 'a recovered bridge lets the retained edit write');
+  assert.strictEqual(h.writes.length, 1, 'the recovered save is the only PUT');
+  assert.strictEqual(h.seg.tgt, 'new', 'the retained local text is what gets written');
+  assert.strictEqual(h.seg._dirty, false, 'the successful recovered write clears dirty');
+  assert.deepStrictEqual(h.clearedDrafts, ['6'], 'the successful recovered write clears the draft');
+}
+
 (async () => {
   await earlyConfirmFailureToastIsNotOverwritten();
   await confirmAckKeepsDraftUntilQuietWindowSettlement();
@@ -490,6 +647,10 @@ async function nestedEditorStateFlagsFeedWritePolicy() {
   await successfulConfirmAlsoRefreshesHits();
   await newerEditCancelsConfirmAutoAdvance();
   await nestedEditorStateFlagsFeedWritePolicy();
+  await bridgeNotReadyFailsClosedForAllWritePaths();
+  await unsupportedAdapterSchemaFailsClosedEvenWhenReady();
+  await healthyBridgeStateAllowsWritesAndRejectFlow();
+  await recoveredBridgeAllowsRetainedEditToWrite();
   await staleWriteDoesNotOverwriteNewerLocalEdit();
   await saveIsSingleFlightForSameDocumentRow();
   console.log('WRITE_FLOW_GUARDS_TEST: PASS');

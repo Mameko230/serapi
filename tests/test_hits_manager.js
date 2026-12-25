@@ -24,6 +24,14 @@ function managerLifecycle() {
   assert.ok(!manager.matches(currentB, '{bad json'));
   manager.invalidate();
   assert.ok(!manager.isCurrent(currentB));
+  // Remote invalidation abandons the in-flight request; the reopened request
+  // for the current row must own a fresh generation while the old one stays
+  // stale (E315 re-epoch).
+  const reopened = manager.begin({ no: 1, key: 'A' });
+  assert.ok(manager.isCurrent(reopened), 'a request begun after invalidate is current');
+  assert.ok(!manager.isCurrent(currentB), 'the pre-invalidation request stays stale after re-epoch');
+  assert.ok(manager.matches(reopened, { rowId: 'A', status: 'done' }));
+  assert.ok(!manager.matches(reopened, { rowId: 'B', status: 'done' }));
 }
 
 async function termMutationLocal() {

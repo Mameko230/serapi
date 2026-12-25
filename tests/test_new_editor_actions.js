@@ -207,6 +207,25 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   assert.ok(confirmRowPolls.every((f) => f.body && f.body.scope === 'entireRow'),
     'both confirm readbacks are full-row reads of the target row');
 
+  // E340: row_status canonical reviewer aliases (r1Confirmed/r2Confirmed) must
+  // count as confirmed in the confirm polling allowlist, just like the
+  // long-form reviewerNConfirmed spellings.
+  for (const [alias, mapped] of [['r1Confirmed', 'reviewer1'], ['r2Confirmed', 'reviewer2']]) {
+    ctx.__fetches.length = 0;
+    ctx.__pushes.length = 0;
+    ctx.__rowStatusQueue = [alias, alias];
+    ret = api.confirmSegment(5);
+    assert.strictEqual(ret.ok, true);
+    await delay(900);
+    const aliasAck = ctx.__pushes.map((p) => JSON.parse(p))
+      .find((p) => p.type === 'row-action-result' && p.data && p.data.action === 'confirm');
+    assert.ok(aliasAck && aliasAck.data.ok === true,
+      `confirm ack accepts the ${alias} alias as a confirmed readback`);
+    assert.strictEqual(aliasAck.data.mappedStatus, mapped,
+      `${alias} maps to the canonical ${mapped} status`);
+  }
+  ctx.__rowStatusQueue = [];
+
   // E383: “two consecutive confirmed reads” must be truly consecutive. A
   // confirmed→edited→confirmed sequence must reset the streak and keep
   // polling until a further confirmed readback (4 reads + refreshRow = 5).

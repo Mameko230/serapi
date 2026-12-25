@@ -67,7 +67,7 @@ function harness(seg, detail) {
     SEGMENT_DETAIL_CACHE_TTL_MS: 15000, PERF_ON: false, perfAdd: noop,
     loadVirtualBlock: async () => {}, renderEditor: () => calls.push('render'),
     applyTermHighlights: noop, scheduleTermHighlights: noop, scheduleAmbientWork: noop, markDraftPending: () => false,
-    renderSegmentList: noop, loadHitsForSegment: async () => {},
+    renderSegmentList: noop, loadHitsForSegment: async () => { calls.push('hits'); },
     loadContextForSegment: noop, scheduleLiveQaLint: noop, scheduleHitsPrefetch: noop,
     nextVisibleSegmentFrom: () => null, targetStateText: () => '', applyLimitSnapshot: noop,
     computeLimitSnapshot: () => ({}), toast: () => {}, $: () => ({ textContent: '' }),
@@ -125,6 +125,23 @@ async function main() {
     assert.strictEqual(sourceOutput(current), 'native-strong',
       'weak detail must not downgrade strong source identity; editing=' + editing);
   }
+
+  // E282: a row whose hits request was already started at selection must not
+  // issue a duplicate hits request when its cached detail is refreshed.
+  const hitGate = segment('native-strong', '${x}', false);
+  hitGate._detailLoaded = true;
+  hitGate._hitsStartedOnSelect = true;
+  const hitGateHarness = harness(hitGate, null);
+  await hitGateHarness.api.load(0);
+  assert.ok(!hitGateHarness.calls.includes('hits'),
+    'a detail refresh skips the duplicate hits request already started on select');
+  const noEarlyHits = segment('native-strong', '${x}', false);
+  noEarlyHits._detailLoaded = true;
+  noEarlyHits._hitsStartedOnSelect = false;
+  const noEarlyHitsHarness = harness(noEarlyHits, null);
+  await noEarlyHitsHarness.api.load(0);
+  assert.ok(noEarlyHitsHarness.calls.includes('hits'),
+    'a cached detail without an early hits request still starts the hits request');
 
   const changed = segment('old-native', '${x}', true);
   const changedHarness = harness(changed, detail(null, '${y}'));
