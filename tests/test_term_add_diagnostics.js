@@ -77,6 +77,14 @@ function baseFetch(requests, targetSuffix, failure) {
   };
 }
 
+async function quickAddWith(failure) {
+  const requests = [];
+  const page = makePage(baseFetch(requests, '/terms/quick-add', failure));
+  page.context.__md.api.termQuickAddReq(1, { source: '原文A', target: '译文B' });
+  const result = await waitFor(page.pushed, 'term-quick-err');
+  return { result, requests, log: page.diagnostics.join('\n') };
+}
+
 (async () => {
   // Ctrl+E explicit termbase add: empty HTTP 500 body from entries/create.
   {
@@ -104,26 +112,61 @@ function baseFetch(requests, targetSuffix, failure) {
 
   // Ctrl+Q quick add: empty HTTP 500 body from terms/quick-add.
   {
-    const requests = [];
-    const failure = {
+    const { result, requests, log } = await quickAddWith({
       ok: false, status: 500,
       url: 'https://example.test/terms/quick-add?token=secret-value',
       text: () => Promise.resolve(''),
-    };
-    const page = makePage(baseFetch(requests, '/terms/quick-add', failure));
-    page.context.__md.api.termQuickAddReq(1, { source: '原文A', target: '译文B' });
-    const result = await waitFor(page.pushed, 'term-quick-err');
-    // terms_api's responseFailure label ("术语快速添加 HTTP 500") is non-empty,
-    // so the dead `if (!err)` empty-body suffix is not reached here; assert the
-    // actual surfaced error instead of the unreachable branch's wording.
-    assert.strictEqual(result.data.err, '术语快速添加 HTTP 500',
-      'quick-add surfaces a non-empty labelled HTTP error for an empty 500 body');
+    });
+    assert.strictEqual(result.data.err, 'HTTP 500 · 空响应体',
+      'quick-add distinguishes an empty 500 body from a server message');
     assert.ok(requests.some((url) => url.indexOf('/terms/quick-add') >= 0),
       'Ctrl+Q keeps using the terms/quick-add endpoint');
-    const log = page.diagnostics.join('\n');
     assert.ok(log.includes('[serapi:term-add]') && log.includes('terms/quick-add') && log.includes('HTTP 500'),
       'quick-add failure logs a searchable endpoint/status trail: ' + log);
     assert.ok(!log.includes('secret-value'), 'the quick-add diagnostic log strips the query string');
+  }
+
+  // A server-provided error message must win over the HTTP fallback.
+  {
+    const { result, log } = await quickAddWith({
+      ok: false, status: 500, url: 'https://example.test/terms/quick-add',
+      text: () => Promise.resolve(JSON.stringify({ ErrorMessage: 'synthetic server exploded' })),
+    });
+    assert.strictEqual(result.data.err, 'synthetic server exploded',
+      'quick-add keeps the explicit server error message');
+    assert.ok(log.includes('terms/quick-add HTTP 500'));
+  }
+
+  // An empty 409 (no server message) is still recognized as a duplicate.
+  {
+    const { result } = await quickAddWith({
+      ok: false, status: 409, url: 'https://example.test/terms/quick-add',
+      text: () => Promise.resolve(''),
+    });
+    assert.strictEqual(result.data.err, '术语已存在',
+      'an empty duplicate response maps to the stable duplicate message');
+  }
+
+  // Non-empty non-JSON/HTML error bodies are not called "empty".
+  {
+    const { result } = await quickAddWith({
+      ok: false, status: 502, url: 'https://example.test/terms/quick-add',
+      text: () => Promise.resolve('<html>synthetic bad gateway</html>'),
+    });
+    assert.strictEqual(result.data.err, 'HTTP 502',
+      'a non-empty non-JSON error body does not get the empty-body suffix');
+  }
+
+  // HTTP 200 + business failure still surfaces the server message.
+  {
+    const { result } = await quickAddWith({
+      ok: true, status: 200, url: 'https://example.test/terms/quick-add',
+      text: () => Promise.resolve(JSON.stringify({
+        Success: false, ErrorMessage: 'synthetic business rejection',
+      })),
+    });
+    assert.strictEqual(result.data.err, 'synthetic business rejection',
+      'responseFailure business errors are preserved after the empty-body handling');
   }
 
   console.log('TERM_ADD_DIAGNOSTICS_TEST: PASS');
