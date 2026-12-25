@@ -39,13 +39,20 @@ const document = {
 };
 const calls = [];
 const noop = () => {};
+const DOC_URL = 'https://example.test/memoqweb/editor/projects/p/docs/d';
+const storageData = new Map();
+const storage = {
+  getItem: (key) => (storageData.has(key) ? storageData.get(key) : null),
+  setItem: (key, value) => { storageData.set(key, String(value)); },
+  removeItem: (key) => { storageData.delete(key); },
+};
 const api = context.window.SerapiHomeView.create({
-  document, window: context.window, storage: { getItem: () => null, setItem: noop, removeItem: noop },
+  document, window: context.window, storage,
   esc: (s) => String(s), appConfirm: async () => true, toast: noop, toastError: () => '',
   i18nText: (key, params, fallback) => fallback,
   setConnectionState: (value) => calls.push(['connection', value]),
   showConnectError: (text) => calls.push(['connect-error', text]),
-  scheduleEngineRefresh: () => calls.push(['refresh']),
+  scheduleEngineRefresh: (ms) => calls.push(['refresh', ms]),
   updateDataSource: () => calls.push(['data']),
   applyUiConfig: noop, openSettings: noop, runUpdateCheck: noop,
   getSegments: () => segments, getCurrentDocumentUrl: () => '', getVirtualDocumentUrl: () => '',
@@ -58,9 +65,23 @@ assert.ok(calls.some((c) => c[0] === 'data'));
 api.enterWorkspaceView();
 assert.ok(!classes.has('home-mode'));
 assert.strictEqual(api.isEngineAuthRequired(), false);
+context.window.serapiHost = { info: async () => ({ engineUrl: DOC_URL }) };
 api.handleEngineDocumentOpened();
-assert.ok(calls.some((c) => c[0] === 'connection' && c[1] === true));
-assert.ok(calls.some((c) => c[0] === 'refresh'));
+assert.ok(calls.some((c) => c[0] === 'connection' && c[1] === true),
+  'opening a document shows the workspace as connected');
+assert.ok(calls.some((c) => c[0] === 'refresh' && c[1] === 60),
+  'engine-document-opened auto-loads the workspace within 60ms');
+assert.strictEqual(api.isEngineAuthRequired(), false,
+  'a document-open event clears any previous auth-required state');
+
+// In home mode the document-open event tells the user the workspace is loading.
+api.showHomeView();
+assert.ok(classes.has('home-mode'));
+api.handleEngineDocumentOpened();
+assert.strictEqual(els['#homeStatus'].textContent, '文档已打开，正在载入工作区…',
+  'home status acknowledges the document-open event');
+api.enterWorkspaceView();
+
 api.handleEngineNavFailed('boom');
 assert.ok(calls.some((c) => c[0] === 'connect-error' && c[1] === 'boom'));
 
@@ -71,6 +92,7 @@ let closeWelcomeHandler = null;
 let hideCalls = 0;
 context.window.serapiHost = {
   hideEngine: async () => { hideCalls += 1; return true; },
+  info: async () => ({ engineUrl: DOC_URL }),
   onCloseWelcome: (handler) => { closeWelcomeHandler = handler; return () => {}; },
 };
 api.initHomeBindings();
@@ -166,4 +188,11 @@ assert.ok(mainJs.includes("workspace:close-welcome") && mainJs.includes('welcome
   && preloadJs.includes('onCloseWelcome'), 'the global shortcut closes an open account sheet before toggling engine visibility');
 assert.ok(html.includes('Esc 返回工作区') || html.includes('Esc</b><span>返回工作区'),
   'connection-page shortcut copy matches the implemented Escape return');
-console.log('HOME_VIEW_TEST: PASS');
+
+(async () => {
+  // rememberCurrentDocument() is fire-and-forget from the event handler.
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.strictEqual(storageData.get('serapi:lastDocumentUrl'), DOC_URL,
+    'engine-document-opened remembers the opened document URL for the home screen');
+  console.log('HOME_VIEW_TEST: PASS');
+})().catch((error) => { console.error(error.stack || error); process.exitCode = 1; });

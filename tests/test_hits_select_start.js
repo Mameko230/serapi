@@ -9,7 +9,6 @@ const vm = require('vm');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'segment-select.js'), 'utf8');
 const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
-const hitsDetail = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'hits-detail.js'), 'utf8');
 
 function makeHarness(options = {}) {
   const events = [];
@@ -120,15 +119,15 @@ function makeHarness(options = {}) {
     'dirty-row switch reconciles the previous DOM into the model before saving its draft');
 }
 
+// Behavior: tests/test_hits_view.js proves an unchanged hit-detail signature
+// skips the DOM rewrite while a changed signature repaints.
 // Static checks still cover wiring-only facts that do not have a cheap
 // behavioral seam yet: bounded bridge calls, non-blocking foreground
-// invalidation, the detail duplicate-hits gate, ambient repaint gate, and the
-// hit-detail signature short-circuit.
+// invalidation and the ambient repaint gate.
 assert.ok(app.includes('promiseWithTimeout'), 'hit bridge calls are bounded');
 assert.ok(app.includes('pending.catch'), 'foreground invalidate does not block the hit request');
 // Behavior: tests/test_segment_detail.js proves a detail refresh skips the
 // duplicate hits request once selection already started it, while still
 // starting hits for a cached detail without early hits.
 assert.ok(app.includes('if (!hitsLoading) renderHits();'), 'ambient work does not repaint the loading skeleton twice');
-assert.ok(hitsDetail.includes('signature === hitDetailSignature'), 'unchanged hit detail is not rewritten');
 console.log('HITS_SELECT_START_TEST: PASS');

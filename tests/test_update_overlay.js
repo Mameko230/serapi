@@ -95,6 +95,7 @@ async function assertUpdateOverlay(equal, visible) {
   const installerDetail = '点击“下载并安装”后自动下载、校验 SHA256，并调用 Windows 安装程序静默安装。';
   progress({ synthetic: true, phase: 'download', percent: 40 });
   expect(foundTitle, installerDetail, versionRow, actions, notes);
+  equal(select(notes).textContent, release.notes, 'release summary from the host is shown in the dialog');
   equal(select('#updateCurrent').textContent, '当前 ' + version, 'version comparison current');
   equal(select('#updateLatest').textContent, '最新 ' + latest, 'version comparison latest');
   equal(download.textContent, '下载并安装', 'installer action');

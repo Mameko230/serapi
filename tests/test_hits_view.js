@@ -262,9 +262,12 @@ const rSegs = [
 const rView = makeView(rState, { hitDomKey: (hit) => hit.key });
 const rSection = { classList: classListFor() };
 const rHost = {
-  innerHTML: '',
+  _html: '',
+  writes: 0,
+  get innerHTML() { return this._html; },
+  set innerHTML(value) { this._html = String(value == null ? '' : value); this.writes += 1; },
   classList: classListFor(),
-  get firstChild() { return this.innerHTML ? { tagName: 'DIV' } : null; },
+  get firstChild() { return this._html ? { tagName: 'DIV' } : null; },
   closest(selector) { return selector === '.hits-section' ? rSection : null; },
 };
 const detailButtons = {};
@@ -317,6 +320,14 @@ assert.ok(!rHost.classList.contains('expanded') && !rHost.classList.contains('re
 assert.ok(!rSection.classList.contains('detail-reading'), 'default hits section is not in reading mode');
 assert.strictEqual(detailContext.localStorage.reads, 0, 'reading mode is not read from localStorage');
 assert.strictEqual(detailContext.localStorage.writes, 0, 'rendering never writes reading mode');
+const detailWritesBefore = rHost.writes;
+detail.render();
+assert.strictEqual(rHost.writes, detailWritesBefore,
+  'an unchanged hit-detail signature skips the DOM rewrite');
+rHits[0].rate = '82%';
+detail.render();
+assert.ok(rHost.writes > detailWritesBefore,
+  'a changed hit-detail signature still repaints the detail');
 
 clickDetail('hitDetailToggle');
 assert.ok(rHost.innerHTML.includes('>收起详情</button>'), 'toggle label switches to 收起详情');
@@ -370,7 +381,6 @@ assert.ok(rHost.innerHTML.includes('detail-tb') && rHost.innerHTML.includes('Syn
   'TB hit detail shows the resolved termbase name');
 assert.ok(!rHost.innerHTML.includes('detail-tb"><span>术语库</span><b></b>'),
   'TB detail never renders an empty termbase name row');
-
 // The filter chips stay in the section head while reading; changing a filter
 // returns to the list so the (now filtered) list is visible instead of hidden.
 clickDetail('hitDetailToggle');

@@ -1,8 +1,14 @@
-// Static host-contract guard. Does not start Electron.
-// Run: node tests/host-contract.test.js
+// Host-contract guard: minimal static wiring + VM behavior tests that execute
+// exact main.js slices with fake Electron/fs/net/timer boundaries.
+// Does not start Electron.
+// Run: node electron/tests/host-contract.js
 const assert = require('node:assert');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const vm = require('node:vm');
+const crypto = require('node:crypto');
+const { EventEmitter } = require('node:events');
 
 const root = path.join(__dirname, '..');
 const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
@@ -37,23 +43,10 @@ assert.match(main, /getUserDataPath/, 'host chooses a platform-appropriate profi
 assert.match(main, /copyMissingTree/, 'legacy assets are merged, not skipped wholesale');
 assert.match(main, /personal-migration-v2/, 'an existing old migration marker still repairs the personal dictionary once');
 assert.match(main, /SERAPI_CAPTURE/, 'capture hook exists');
-// macOS reopens a running app through 'activate' (the OS forbids a real second
-// instance), so a hidden window must be shown there, not just re-created.
-// Bodies are sliced per handler: a loose regex would match the neighbouring
-// 'second-instance' showWindow() and pass even when 'activate' only recreates.
-const handlerBody = (name) => {
-  const after = main.split(`app.on('${name}'`)[1] || '';
-  return after.split("app.on('")[0];
-};
-const activateBody = handlerBody('activate');
-assert.ok(activateBody.length > 0, "main registers an 'activate' handler");
-assert.match(activateBody, /showWindow\(\)/,
-  "'activate' shows the hidden window again on macOS reopen");
-assert.match(handlerBody('second-instance'), /showWorkspace\(\)/,
-  "'second-instance' keeps the baseline behaviour: focus and return to the workspace");
-const showWindowBody = main.split('function showWindow()')[1].split('\nfunction ')[0];
-assert.match(showWindowBody, /app\.focus\(\{ steal: true \}\)/,
-  'showWindow brings the macOS app forward');
+// Behavior: tests below execute the real activate / second-instance /
+// showWindow / showWorkspace / restoreEngineDocument slices in a VM
+// (testLifecycleHandlers), so hidden-window reopen, second-instance focus and
+// the macOS-only app.focus are asserted by observable calls, not source text.
 assert.match(preload, /contextBridge\.exposeInMainWorld\('serapiHost'/, 'workspace host API is exposed');
 assert.match(main, /titleBarStyle: 'hidden'/, 'Windows uses a hidden native caption');
 assert.match(main, /titleBarOverlay/, 'Windows keeps native caption buttons');
@@ -131,20 +124,14 @@ assert.match(main, /!app\.isPackaged/, 'dev (unpacked) runs default to dual-inst
 assert.match(main, /SERAPI_DISABLE_SINGLE_INSTANCE !== '0'/, 'single-instance default can be forced back on in dev via env');
 assert.match(main, /new Tray/, 'host creates a system tray');
 assert.match(main, /globalShortcut/, 'host owns a global workspace shortcut');
-assert.ok(fs.existsSync(path.join(root, 'assets', 'icon-32.png')), 'tray icon exists');
 // macOS status item is a template image so the glyph follows the menu bar
 // colour and stays legible in dark mode; the coloured mark is the fallback.
-assert.ok(fs.existsSync(path.join(root, 'assets', 'trayTemplate.png')), 'macOS tray template (1x) exists');
-assert.ok(fs.existsSync(path.join(root, 'assets', 'trayTemplate@2x.png')), 'macOS tray template (2x) exists');
-assert.ok(fs.existsSync(path.join(root, 'assets', 'tray-mac-22.png')), 'macOS tray icon (1x) exists');
-assert.ok(fs.existsSync(path.join(root, 'assets', 'tray-mac-44.png')), 'macOS tray icon (2x) exists');
-const trayIconBody = (main.split('function trayIcon()')[1] || '').split('\nfunction ')[0];
-assert.ok(trayIconBody.length > 0, 'main has a trayIcon() helper');
-assert.match(trayIconBody, /platform !== 'darwin'/, 'windows keeps the original tray artwork');
-assert.match(trayIconBody, /trayTemplate\.png/,
-  'darwin prefers the template image so the glyph follows the menu bar colour');
-assert.match(trayIconBody, /tray-mac-22\.png/, 'darwin keeps the coloured mark as a fallback');
-assert.match(trayIconBody, /scaleFactor: 2/, 'darwin tray fallback ships a Retina representation');
+// The asset files must exist for every path trayIcon() can select; which one is
+// selected per platform is asserted by executing the real trayIcon() slice
+// below (testTrayIconSelection), not by matching its source.
+for (const asset of ['icon-32.png', 'trayTemplate.png', 'trayTemplate@2x.png', 'tray-mac-22.png', 'tray-mac-44.png']) {
+  assert.ok(fs.existsSync(path.join(root, 'assets', asset)), `tray asset exists: ${asset}`);
+}
 assert.match(preload, /onEngineEvent/, 'preload exposes Engine event forwarding');
 assert.match(main, /engine:event/, 'main forwards Engine events to the workspace');
 assert.match(workspaceJs, /tmHitsPoll/, 'TM/TB polling is wired through engine API');
@@ -153,12 +140,8 @@ assert.match(main, /engine:lint/, 'main exposes engine:lint IPC');
 // A navigation failure has to be visible: the Engine pane used to fail silently.
 // Subframe failures (SSO widgets) and ERR_ABORTED (redirect/refresh) must stay
 // out of this path or the view would be torn down mid-login.
-const didFailBody = (main.split("engine.webContents.on('did-fail-load'")[1] || '').split('\n  });')[0];
-assert.ok(didFailBody.length > 0, 'main handles Engine navigation failures');
-assert.match(didFailBody, /isMainFrame === false/, 'subframe failures do not tear down the Engine view');
-assert.match(didFailBody, /Number\(code\) === -3/, 'ERR_ABORTED (redirect/refresh) is not a failure');
-assert.match(didFailBody, /engine-nav-failed/, 'main forwards a nav-failure event to the workspace');
-assert.match(didFailBody, /setEngineVisible\(false\)/, 'a failed navigation returns to the welcome screen');
+// Behavior: testDidFailLoadGuards below runs the real did-fail-load handler
+// with subframe, ERR_ABORTED and real main-frame failures.
 assert.match(main, /require\('\.\/engine-errors'\)/, 'main maps Chromium error codes through one helper');
 assert.match(main, /path\.join\(USER_DATA_PATH, 'session'\)/, 'the Chromium profile is outside electronDist');
 assert.ok(!/path\.join\(path\.dirname\(process\.execPath\), 'SerapiSession'\),\n\s*\]\.filter/.test(main), 'exe-local profile is only a last-resort fallback');
@@ -191,28 +174,22 @@ assert.match(main, /onErrorOccurred/, 'the net log records failed requests, not 
 // Clean-room login test: a stale Chromium profile can make memoQ answer 400 on
 // the login POST, so the diagnostic run must be able to ignore the old snapshot.
 assert.match(main, /SERAPI_ISOLATED_PROFILE/, 'a clean-room login test remains available');
-assert.match(main, /function clearStaleLoginCookiesOnView/, 'a login page drops stale native memoQ cookies before POST');
-assert.match(main, /isMemoqLoginUrl/, 'stale-cookie cleanup is limited to the memoQ login page');
-assert.match(main, /stale memoQ login cookies cleared/, 'stale-cookie cleanup is observable in logs');
-assert.match(main, /function removeCookieSnapshots/, 'the host has one startup cleanup for legacy cookie snapshots');
 assert.match(main, /removeCookieSnapshots\(\);/, 'startup removes old cookie snapshots');
+// Behavior: testStaleLoginPageCookies / testProfileMarkerMigration /
+// testLegacyCookieCleanup below execute the real main.js slices for:
+//   - stale login-page cookie cleanup limited to the memoQ login page + log;
+//   - profile marker read/write + Chromium-major migration decision;
+//   - session-dir marker path, login-only clearStorageData storages, welcome
+//     query after migration, PREEXISTING_PROFILE detection and missing-marker
+//     preservation, marker refresh on startup, and legacy cookie snapshot
+//     deletion (deduped, no writes, Windows-only registry cleanup).
 assert.ok(!/restoreSessionCookies/.test(main), 'no JSON cookie snapshot is restored');
 assert.ok(!/scheduleCookieSave/.test(main), 'no JSON cookie snapshot is written');
 assert.ok(!/DURABLE_SESSION_STORE/.test(main), 'native Chromium cookies are the only source of truth');
 // A profile written by an older Chromium major poisons memoQ login (400), so the
 // host drops the login jar once per major change, and never the UI preferences.
-assert.match(main, /profile-version\.json/, 'the host records which Chromium wrote the profile');
-assert.match(main, /clearStorageData\(\{ storages: \['cookies', 'cachestorage', 'serviceworkers'\] \}\)/,
-  'a Chromium major change clears login state only');
-assert.ok(!/storages:\s*\[[^\]]*localstorage/.test(main),
-  'UI preferences in localStorage survive a profile migration');
-assert.match(main, /path\.join\(sessionDataDir \|\| USER_DATA_PATH, 'profile-version\.json'\)/, 'the profile marker lives in the writable session directory');
-assert.ok(!/first run with an existing profile/.test(main), 'an unmarked legacy profile is preserved instead of wiping its login on the first marker run');
-assert.match(main, /if \(!marker\) return '';/, 'missing marker does not trigger a login reset');
-assert.ok(main.indexOf('PROFILE_MIGRATION') < main.indexOf('removeCookieSnapshots();'),
-  'profile migration runs before legacy cookie snapshots are cleaned');
-assert.match(main, /if \(PROFILE_MIGRATION\) query\.welcome = '1'/,
-  'a migrated profile opens on the connect screen instead of a silent empty workspace');
+assert.match(main, /if \(PROFILE_MIGRATION\) await clearStaleLoginState\(profile, PROFILE_MIGRATION\);/,
+  'startup runs the profile migration before any window talks to memoQ');
 
 const { describeLoadError } = require(path.join(root, 'engine-errors.js'));
 assert.match(describeLoadError(-105, 'ERR_NAME_NOT_RESOLVED'), /域名解析失败/, 'DNS failures are explained');
@@ -221,12 +198,1587 @@ assert.match(describeLoadError(-202, 'ERR_CERT_AUTHORITY_INVALID'), /证书不�
 assert.match(describeLoadError(-379, 'ERR_HTTP_RESPONSE_CODE_FAILURE'), /错误状态码/, 'HTTP failures are explained');
 assert.ok(describeLoadError(-9999, 'WEIRD').includes('WEIRD'), 'unknown codes keep the raw description');
 
-console.log('HOST_CONTRACT: PASS');
+// ---------------------------------------------------------------------------
+// Behavior harnesses. Every function below executes an exact main.js slice;
+// nothing re-implements the production logic being guarded. Only boundaries
+// (Electron app/BrowserWindow/dialog, fs, net, timers, clock, random) are faked.
+// ---------------------------------------------------------------------------
 
-// Temporary diagnostic trace was removed for privacy: no env gate, no IPC,
-// no renderer writer, no bridge event route.
-assert.ok(!main.includes('SERAPI_TRACE'), 'host has no temporary trace env gate');
-assert.ok(!main.includes("ipcMain.handle('trace:"), 'host has no trace IPC handlers');
-assert.ok(!preload.includes('trace:'), 'preload exposes no trace IPC');
-assert.ok(!workspaceJs.includes('traceEvent'), 'workspace has no trace writer');
-assert.ok(!bridge.includes("'trace'"), 'bridge has no trace event route');
+function mainSlice(from, to) {
+  const start = main.indexOf(from);
+  assert.ok(start >= 0, `main.js slice start present: ${from}`);
+  const end = main.indexOf(to, start + from.length);
+  assert.ok(end > start, `main.js slice end present after ${from}: ${to}`);
+  return main.slice(start, end);
+}
+
+function silentConsole() {
+  return { log() {}, info() {}, warn() {}, error() {}, debug() {} };
+}
+
+function sha256Hex(bytes) {
+  return crypto.createHash('sha256').update(bytes).digest('hex');
+}
+
+// ----- update pipeline -----------------------------------------------------
+
+function createUpdateHarness(options = {}) {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'serapi-update-main-'));
+  const dirs = {
+    temp: path.join(base, 'temp'),
+    data: path.join(base, 'data'),
+    downloads: path.join(base, 'downloads'),
+    home: path.join(base, 'home'),
+  };
+  for (const dir of Object.values(dirs)) fs.mkdirSync(dir, { recursive: true });
+  const cachePath = path.join(dirs.data, 'update-cache.json');
+  const clock = { now: 1700000000000 };
+  const log = {
+    requests: [], progress: [], spawns: [], renames: [], unlinks: [],
+    writeStreams: [], writes: [], mkdirs: [], timers: [], dialogs: [], quits: [],
+  };
+  const failMkdir = new Set();
+  const fsx = {
+    readFileSync: (...args) => fs.readFileSync(...args),
+    existsSync: (target) => fs.existsSync(target),
+    mkdirSync: (dir, opts) => {
+      log.mkdirs.push(String(dir));
+      if (failMkdir.has(path.resolve(String(dir)))) {
+        const err = new Error('EACCES: permission denied, mkdir ' + dir);
+        err.code = 'EACCES';
+        throw err;
+      }
+      return fs.mkdirSync(dir, opts);
+    },
+    writeFileSync: (target, data, opts) => {
+      log.writes.push(String(target));
+      return fs.writeFileSync(target, data, opts);
+    },
+    unlinkSync: (target) => {
+      log.unlinks.push(String(target));
+      return fs.unlinkSync(target);
+    },
+    renameSync: (from, to) => {
+      log.renames.push([String(from), String(to)]);
+      return fs.renameSync(from, to);
+    },
+    createWriteStream: (target) => {
+      log.writeStreams.push(String(target));
+      const chunks = [];
+      const out = new EventEmitter();
+      out.write = (chunk) => { chunks.push(Buffer.from(chunk)); return true; };
+      out.end = (cb) => {
+        fs.writeFileSync(target, Buffer.concat(chunks));
+        if (cb) cb();
+      };
+      return out;
+    },
+  };
+  const harness = {
+    base, dirs, cachePath, clock, log, failMkdir,
+    onRequest(req) { throw new Error('unexpected update request: ' + req.url); },
+    dispose() { fs.rmSync(base, { recursive: true, force: true }); },
+  };
+  const net = {
+    request(spec) {
+      const req = {
+        url: String(spec && spec.url || ''),
+        method: String(spec && spec.method || 'GET'),
+        headers: {}, aborted: false, _listeners: {},
+        setHeader(name, value) { req.headers[name] = String(value); },
+        on(name, fn) { req._listeners[name] = fn; return req; },
+        end() {
+          log.requests.push(req);
+          queueMicrotask(() => {
+            let result;
+            try { result = harness.onRequest(req); } catch (err) { result = { error: err }; }
+            if (!result) result = { error: new Error('no update response scripted for ' + req.url) };
+            if (result.error) {
+              if (req._listeners.error) req._listeners.error(result.error);
+              return;
+            }
+            const res = new EventEmitter();
+            res.statusCode = result.statusCode;
+            res.headers = result.headers || {};
+            if (req._listeners.response) req._listeners.response(res);
+            const chunks = result.chunks
+              || (result.body !== undefined ? [Buffer.from(String(result.body))] : []);
+            for (const chunk of chunks) res.emit('data', chunk);
+            res.emit('end');
+          });
+        },
+        abort() { req.aborted = true; },
+      };
+      return req;
+    },
+  };
+  const sender = {
+    destroyed: false,
+    isDestroyed() { return this.destroyed; },
+    send(channel, payload) { log.progress.push({ channel, ...payload }); },
+  };
+  const app = {
+    getVersion: () => options.version || '1.0.0',
+    getPath(name) {
+      if (name === 'temp') return dirs.temp;
+      if (name === 'downloads') return dirs.downloads;
+      if (name === 'home') return dirs.home;
+      if (name === 'userData') return dirs.data;
+      throw new Error('unexpected app.getPath ' + name);
+    },
+    quit() { log.quits.push(true); },
+  };
+  const proc = {
+    pid: 4242,
+    platform: options.platform || 'win32',
+    env: Object.assign({ SERAPI_UPDATE_MIRRORS: 'https://mirror.invalid/' }, options.env || {}),
+  };
+  const dialog = {
+    answers: [],
+    async showMessageBox(_winArg, opts) {
+      log.dialogs.push(opts);
+      return dialog.answers.length ? dialog.answers.shift() : { response: 1 };
+    },
+  };
+  let timerSeq = 0;
+  class FakeDate extends Date {
+    static now() { return clock.now; }
+  }
+  const sandbox = {
+    console: silentConsole(),
+    process: proc,
+    app,
+    dialog,
+    fs: fsx,
+    path,
+    URL,
+    crypto,
+    Buffer,
+    spawn: (file, args, opts) => {
+      log.spawns.push({ file: String(file), args: Array.from(args || []), opts: opts || {} });
+      return { unref() {} };
+    },
+    setTimeout: (fn, ms) => {
+      timerSeq += 1;
+      log.timers.push({ id: timerSeq, fn, ms });
+      return timerSeq;
+    },
+    clearTimeout: () => {},
+    electronNet: net,
+    Date: FakeDate,
+    USER_DATA_DIR: dirs.data,
+    UPDATE_CACHE_PATH: cachePath,
+    UPDATE_CACHE_TTL_MS: 15 * 60 * 1000,
+    releaseApiMeta: null,
+    win: null,
+  };
+  const context = vm.createContext(sandbox);
+  vm.runInContext(mainSlice('function versionParts(value) {', "ipcMain.handle('host:check-update'"),
+    context, { filename: 'main.js#update-pipeline' });
+  harness.api = sandbox;
+  harness.sandbox = sandbox;
+  harness.dialog = dialog;
+  harness.sender = sender;
+  harness.app = app;
+  return harness;
+}
+
+function updateRespondOk(body, headers = {}) {
+  return { statusCode: 200, headers, body };
+}
+
+function updateRespondStatus(statusCode, headers = {}) {
+  return { statusCode, headers, body: '' };
+}
+
+function updatePayload(version, digest, extra = {}) {
+  return {
+    version,
+    url: `https://github.com/example/serapi/releases/download/v${version}/Serapi-Setup-${version}.exe`,
+    digest: 'sha256:' + digest,
+    ...extra,
+  };
+}
+
+function syntheticRelease(version, digestHex) {
+  return {
+    tag_name: 'v' + version,
+    html_url: `https://github.com/example/serapi/releases/tag/v${version}`,
+    body: '## 更新摘要\n- 修复合成问题\n- 优化合成流程\n\n## 其他\n- 不展示',
+    draft: false,
+    prerelease: false,
+    assets: [{
+      name: `Serapi-Setup-${version}.exe`,
+      size: 1234,
+      digest: digestHex ? 'sha256:' + digestHex : '',
+      browser_download_url: `https://github.com/example/serapi/releases/download/v${version}/Serapi-Setup-${version}.exe`,
+    }],
+  };
+}
+
+function syntheticAtomFeed(version, digestHex) {
+  const lines = ['release notes'];
+  if (digestHex) {
+    lines.push(`installer: Serapi-Setup-${version}.exe 1,234 bytes SHA256 ${digestHex}`);
+  }
+  lines.push('', '## 更新摘要', '- 修复合成问题', '- 优化合成流程');
+  const escaped = lines.join('\n')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<feed xmlns="http://www.w3.org/2005/Atom">',
+    '<entry>',
+    `<title>v${version}</title>`,
+    `<link rel="alternate" type="text/html" href="https://github.com/example/serapi/releases/tag/v${version}"/>`,
+    `<content type="html">${escaped}</content>`,
+    '</entry>',
+    '</feed>',
+  ].join('\n');
+}
+
+async function testUpdateDownloadIntegrity() {
+  // A download whose SHA-256 matches the expected digest proceeds to the silent
+  // installer; progress, rename and spawn order are observable.
+  for (const [tomoshi, expectedArgs] of [[false, ['/S']], [true, ['/S', '/tomoshi']]]) {
+    const h = createUpdateHarness();
+    try {
+      const bytes = Buffer.from('synthetic-installer-bytes-' + tomoshi);
+      const digest = sha256Hex(bytes);
+      h.onRequest = () => ({ statusCode: 200, headers: { 'content-length': String(bytes.length) }, chunks: [bytes] });
+      const result = await h.api.downloadAndInstallUpdate(
+        h.sender, updatePayload('1.2.0', digest, { tomoshi })
+      );
+      assert.deepEqual(result, { ok: true, installing: true }, 'a verified download installs');
+      assert.equal(h.log.requests.length, 1, 'a verified primary download must not try mirrors');
+      assert.equal(h.log.writeStreams.length, 1);
+      const part = h.log.writeStreams[0];
+      assert.match(part, /Serapi-Setup-1\.2\.0-4242-1700000000000\.part$/,
+        'the download target is a unique .part file (version + pid + timestamp)');
+      assert.equal(part, path.join(h.dirs.temp, 'Serapi-Setup-1.2.0-4242-1700000000000.part'),
+        'the temp directory is tried first');
+      assert.equal(h.log.renames.length, 1, 'a verified .part file is promoted to .exe');
+      assert.equal(h.log.renames[0][0], part);
+      assert.equal(h.log.renames[0][1], path.join(h.dirs.temp, 'Serapi-Setup-1.2.0-4242-1700000000000.exe'));
+      assert.ok(fs.existsSync(h.log.renames[0][1]), 'the verified installer exists after the rename');
+      assert.ok(!fs.existsSync(part), 'the .part file is gone after verification');
+      assert.equal(h.log.spawns.length, 1, 'the installer is spawned only after the digest matches');
+      assert.equal(h.log.spawns[0].file, h.log.renames[0][1], 'the installer runs from the verified .exe path');
+      assert.deepEqual(h.log.spawns[0].args, expectedArgs, 'Tomoshi is forwarded only when the user opted in');
+      assert.equal(h.log.spawns[0].opts.detached, true);
+      assert.equal(h.log.spawns[0].opts.stdio, 'ignore');
+      assert.equal(h.log.spawns[0].opts.windowsHide, true);
+      const phases = h.log.progress.map((p) => p.phase);
+      assert.ok(phases.includes('source') && phases.includes('download')
+        && phases.includes('verified') && phases.includes('installing'),
+        'progress covers source, download, verified and installing');
+      assert.ok(phases.indexOf('verified') < phases.indexOf('installing'),
+        'verification is reported before installation starts');
+      assert.equal(h.log.timers.filter((t) => t.ms === 500).length, 1,
+        'the host quits shortly after handing off to the installer');
+    } finally { h.dispose(); }
+  }
+
+  // Two installs of the same version get distinct .part names (no clobbering).
+  {
+    const h = createUpdateHarness();
+    try {
+      const bytes = Buffer.from('synthetic-installer');
+      const digest = sha256Hex(bytes);
+      h.onRequest = () => ({ statusCode: 200, headers: {}, chunks: [bytes] });
+      h.clock.now = 1700000000000;
+      assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender, updatePayload('1.2.0', digest)),
+        { ok: true, installing: true });
+      h.clock.now = 1700000000001;
+      assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender, updatePayload('1.2.0', digest)),
+        { ok: true, installing: true });
+      assert.equal(h.log.writeStreams.length, 2);
+      assert.notEqual(h.log.writeStreams[0], h.log.writeStreams[1],
+        'two downloads of the same version use distinct .part targets');
+      assert.match(h.log.writeStreams[1], /Serapi-Setup-1\.2\.0-4242-1700000000001\.part$/);
+    } finally { h.dispose(); }
+  }
+
+  // A checksum mismatch is fatal: no rename, no verified/installing progress,
+  // no installer spawn, and every rejected .part is cleaned up.
+  {
+    const h = createUpdateHarness();
+    try {
+      const tampered = Buffer.from('tampered-installer');
+      const expected = sha256Hex('expected-installer');
+      h.onRequest = () => ({ statusCode: 200, headers: {}, chunks: [tampered] });
+      const result = await h.api.downloadAndInstallUpdate(h.sender, updatePayload('1.2.0', expected));
+      assert.deepEqual(result, { ok: false, error: 'checksum-mismatch' },
+        'a SHA-256 mismatch fails the install and is not reported as a permission fallback');
+      assert.equal(h.log.spawns.length, 0, 'a checksum mismatch must never spawn the installer');
+      assert.equal(h.log.renames.length, 0, 'a mismatched file is never promoted to .exe');
+      assert.ok(!h.log.progress.some((p) => p.phase === 'verified' || p.phase === 'installing'),
+        'a mismatched download never reports verified or installing');
+      assert.equal(h.log.requests.length, 6,
+        'each of the three target dirs × two sources is tried before giving up');
+      assert.equal(h.log.unlinks.length, 6, 'every rejected .part file is deleted');
+      for (const written of h.log.writeStreams) {
+        assert.ok(!fs.existsSync(written), 'no rejected .part file survives');
+      }
+      assert.ok(!fs.existsSync(path.join(h.dirs.temp, 'Serapi-Setup-1.2.0-4242-1700000000000.exe')),
+        'a mismatched download leaves no .exe behind');
+    } finally { h.dispose(); }
+  }
+
+  // A mismatch on the primary URL falls through to the mirror, and the mirror
+  // bytes are still verified before install.
+  {
+    const h = createUpdateHarness();
+    try {
+      const bytes = Buffer.from('authentic-installer');
+      const digest = sha256Hex(bytes);
+      const payload = updatePayload('1.2.0', digest);
+      h.onRequest = (req) => (req.url === payload.url
+        ? { statusCode: 200, headers: {}, body: 'tampered' }
+        : { statusCode: 200, headers: {}, chunks: [bytes] });
+      const result = await h.api.downloadAndInstallUpdate(h.sender, payload);
+      assert.deepEqual(result, { ok: true, installing: true });
+      assert.equal(h.log.requests.length, 2, 'a primary checksum mismatch falls through to the mirror');
+      assert.equal(h.log.requests[0].url, payload.url);
+      assert.equal(h.log.requests[1].url, 'https://mirror.invalid/' + payload.url);
+      assert.equal(h.log.spawns.length, 1, 'the installer spawns only after the mirror digest matches');
+      assert.equal(h.log.spawns[0].file, path.join(h.dirs.temp, 'Serapi-Setup-1.2.0-4242-1700000000000.exe'));
+    } finally { h.dispose(); }
+  }
+
+  // Invalid payloads are rejected before any network request.
+  {
+    const h = createUpdateHarness();
+    try {
+      const valid = updatePayload('1.2.0', sha256Hex('x'));
+      assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender, { ...valid, digest: '' }),
+        { ok: false, error: 'missing-digest' });
+      assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender, { ...valid, digest: 'sha256:xyz' }),
+        { ok: false, error: 'missing-digest' });
+      assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender,
+        { ...valid, url: 'https://evil.invalid/Serapi-Setup-1.2.0.exe' }), { ok: false, error: 'invalid-update' });
+      assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender,
+        { ...valid, url: 'http://github.com/example/Serapi-Setup-1.2.0.exe' }), { ok: false, error: 'invalid-update' });
+      assert.equal(h.log.requests.length, 0, 'rejected update payloads never touch the network');
+      assert.equal(h.log.spawns.length, 0);
+    } finally { h.dispose(); }
+  }
+}
+
+async function testUpdateDownloadTargets() {
+  // Unwritable temp dir falls back to userData/updates, then to Downloads.
+  for (const [label, fail, expectedDir] of [
+    ['userData/updates', ['temp'], 'updates'],
+    ['downloads', ['temp', 'dataUpdates'], 'downloads'],
+  ]) {
+    const h = createUpdateHarness();
+    try {
+      const bytes = Buffer.from('synthetic-installer');
+      const digest = sha256Hex(bytes);
+      h.onRequest = () => ({ statusCode: 200, headers: {}, chunks: [bytes] });
+      for (const rel of fail) {
+        h.failMkdir.add(path.resolve(rel === 'dataUpdates' ? path.join(h.dirs.data, 'updates') : h.dirs[rel]));
+      }
+      const result = await h.api.downloadAndInstallUpdate(h.sender, updatePayload('1.2.0', digest));
+      assert.deepEqual(result, { ok: true, installing: true }, 'fallback directory ' + label + ' is usable');
+      const targetDir = expectedDir === 'updates' ? path.join(h.dirs.data, 'updates') : h.dirs.downloads;
+      assert.equal(h.log.writeStreams[0], path.join(targetDir, 'Serapi-Setup-1.2.0-4242-1700000000000.part'),
+        'the download falls back to ' + label + ' as a unique .part target');
+      assert.equal(h.log.spawns[0].file, path.join(targetDir, 'Serapi-Setup-1.2.0-4242-1700000000000.exe'),
+        'the verified installer is spawned from the fallback directory');
+    } finally { h.dispose(); }
+  }
+
+  // No writable directory at all -> permission failure, no network, no spawn.
+  {
+    const h = createUpdateHarness();
+    try {
+      for (const rel of ['temp', 'downloads']) h.failMkdir.add(path.resolve(h.dirs[rel]));
+      h.failMkdir.add(path.resolve(h.dirs.data, 'updates'));
+      const result = await h.api.downloadAndInstallUpdate(h.sender, updatePayload('1.2.0', sha256Hex('x')));
+      assert.deepEqual(result, { ok: false, error: 'download-path-unavailable', code: 'permission' });
+      assert.equal(h.log.requests.length, 0, 'no directory means no download is attempted');
+      assert.equal(h.log.spawns.length, 0);
+    } finally { h.dispose(); }
+  }
+
+  // Permission-only failures surface code=permission so the renderer opens the
+  // Release page; other failures leave the normal retry toast.
+  {
+    const h = createUpdateHarness();
+    try {
+      h.onRequest = () => ({
+        error: Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }),
+      });
+      const result = await h.api.downloadAndInstallUpdate(h.sender, updatePayload('1.2.0', sha256Hex('x')));
+      assert.deepEqual(result, { ok: false, error: 'EACCES: permission denied', code: 'permission' },
+        'permission-only failures are flagged so the renderer opens the Release page');
+      assert.equal(h.log.spawns.length, 0);
+    } finally { h.dispose(); }
+  }
+  {
+    const h = createUpdateHarness();
+    try {
+      h.onRequest = () => updateRespondStatus(500);
+      const result = await h.api.downloadAndInstallUpdate(h.sender, updatePayload('1.2.0', sha256Hex('x')));
+      assert.deepEqual(result, { ok: false, error: 'HTTP 500' },
+        'a plain HTTP download failure is retryable, not a permission fallback');
+      assert.equal(h.log.spawns.length, 0);
+    } finally { h.dispose(); }
+  }
+}
+
+function updateRouter(atom, api) {
+  return (req) => {
+    if (req.url.includes('releases.atom')) {
+      if (typeof atom === 'function') return atom(req);
+      if (atom) return atom;
+      throw new Error('unexpected Atom request');
+    }
+    if (req.url.includes('api.github.com')) {
+      if (typeof api === 'function') return api(req);
+      if (api) return api;
+      throw new Error('unexpected API request');
+    }
+    throw new Error('unexpected update URL: ' + req.url);
+  };
+}
+
+async function testUpdateFeedAndCache() {
+  // Feed-first: a feed entry with a checksum line is used without the API.
+  {
+    const h = createUpdateHarness();
+    try {
+      const hex = 'b'.repeat(64);
+      h.onRequest = updateRouter(updateRespondOk(syntheticAtomFeed('1.2.0', hex)), null);
+      const result = await h.api.checkForUpdates(false, {});
+      assert.equal(result.ok, true);
+      assert.equal(result.source, 'atom', 'the Atom feed satisfies the check first');
+      assert.equal(result.current, '1.0.0');
+      assert.equal(result.latest, '1.2.0');
+      assert.equal(result.newer, true);
+      assert.equal(result.installer.digest, 'sha256:' + hex, 'the feed SHA-256 becomes the installer digest');
+      assert.equal(result.installer.url,
+        'https://github.com/Mameko230/serapi/releases/download/v1.2.0/Serapi-Setup-1.2.0.exe',
+        'the feed checksum line maps to the release asset download URL');
+      assert.equal(result.notes, '· 修复合成问题\n· 优化合成流程', 'releaseSummary fills the popup notes');
+      assert.equal(result.tomoshiInstalled, false);
+      assert.equal(h.log.requests.length, 1, 'the GitHub API is not called when the feed has a digest');
+      assert.ok(h.log.requests[0].url.endsWith('/releases.atom'));
+      assert.equal(h.log.requests[0].headers['User-Agent'], 'Serapi-Electron/1.0.0');
+      assert.equal(h.log.requests[0].headers.Accept, 'application/atom+xml');
+      const cached = h.api.readUpdateCache();
+      assert.equal(cached.release.tag_name, 'v1.2.0', 'the feed release is cached');
+      assert.equal(cached.at, h.clock.now);
+    } finally { h.dispose(); }
+  }
+
+  // Atom entry without a checksum line -> API asset digest fallback, and the
+  // API ETag/Last-Modified validators are stored with the cache.
+  {
+    const h = createUpdateHarness();
+    try {
+      const hex = 'c'.repeat(64);
+      const etag = 'W/"release-list-1"';
+      const lastModified = 'Wed, 01 Jan 2026 00:00:00 GMT';
+      const release = syntheticRelease('1.2.0', hex);
+      h.onRequest = updateRouter(
+        updateRespondOk(syntheticAtomFeed('1.2.0', '')),
+        updateRespondOk(JSON.stringify([release]), { etag, 'last-modified': lastModified })
+      );
+      const result = await h.api.fetchLatestRelease(false);
+      assert.equal(result.source, 'api', 'a checksum-less Atom entry falls back to the API digest');
+      assert.equal(result.release.tag_name, 'v1.2.0');
+      assert.equal(result.release.assets[0].digest, 'sha256:' + hex);
+      assert.equal(h.log.requests.length, 2);
+      assert.ok(h.log.requests[0].url.includes('releases.atom'));
+      assert.ok(h.log.requests[1].url.includes('/releases?per_page=20'));
+      const cached = h.api.readUpdateCache();
+      assert.equal(cached.release.assets[0].digest, 'sha256:' + hex);
+      assert.equal(cached.apiEtag, etag, 'the API ETag is cached with the release');
+      assert.equal(cached.apiLastModified, lastModified, 'the API Last-Modified is cached with the release');
+    } finally { h.dispose(); }
+  }
+
+  // Feed entry without checksum + API failure -> the feed release is returned
+  // (no verifiable installer -> renderer opens the Release page).
+  {
+    const h = createUpdateHarness();
+    try {
+      h.onRequest = updateRouter(updateRespondOk(syntheticAtomFeed('1.2.0', '')), updateRespondStatus(500));
+      const result = await h.api.fetchLatestRelease(false);
+      assert.equal(result.source, 'atom');
+      assert.equal(result.release.tag_name, 'v1.2.0');
+      assert.equal(h.api.updateInstaller(result.release), null,
+        'a checksum-less feed release keeps no installer (browser fallback)');
+    } finally { h.dispose(); }
+  }
+
+  // ETag/Last-Modified validators are sent on the next API call and a 304 reuses
+  // the cached release without losing the validators.
+  {
+    const h = createUpdateHarness();
+    try {
+      const hex = 'd'.repeat(64);
+      const etag = 'W/"release-list-7"';
+      const lastModified = 'Wed, 01 Jan 2026 00:00:00 GMT';
+      const release = syntheticRelease('1.2.0', hex);
+      const atomFail = () => updateRespondStatus(503);
+      h.onRequest = updateRouter(atomFail, (req) => {
+        if (req.headers['If-None-Match'] === undefined && req.headers['If-Modified-Since'] === undefined) {
+          return updateRespondOk(JSON.stringify([release]), { etag, 'last-modified': lastModified });
+        }
+        return updateRespondStatus(304, { etag, 'last-modified': lastModified });
+      });
+      const first = await h.api.fetchLatestRelease(false);
+      assert.equal(first.source, 'api');
+      assert.equal(first.release.tag_name, 'v1.2.0');
+      assert.equal(h.log.requests[1].headers['If-None-Match'], undefined,
+        'the first API call has no cached validator to send');
+      h.api.releaseApiMeta = null;
+      const second = await h.api.fetchLatestRelease(false);
+      assert.equal(second.source, 'api');
+      assert.equal(second.release.tag_name, 'v1.2.0', 'a 304 reuses the cached release');
+      const apiRequests = h.log.requests.filter((r) => r.url.includes('api.github.com'));
+      assert.equal(apiRequests.length, 2);
+      assert.equal(apiRequests[1].headers['If-None-Match'], etag, 'the cached ETag is sent as If-None-Match');
+      assert.equal(apiRequests[1].headers['If-Modified-Since'], lastModified,
+        'the cached Last-Modified is sent as If-Modified-Since');
+      const after304 = h.api.readUpdateCache();
+      assert.equal(after304.apiEtag, etag, 'a 304 keeps the cached ETag');
+      assert.equal(after304.apiLastModified, lastModified, 'a 304 keeps the cached Last-Modified');
+      assert.equal(after304.release.tag_name, 'v1.2.0');
+    } finally { h.dispose(); }
+  }
+
+  // A 304 with no cached release is an error, not an empty update.
+  {
+    const h = createUpdateHarness();
+    try {
+      h.onRequest = updateRouter(updateRespondStatus(503), updateRespondStatus(304));
+      await assert.rejects(() => h.api.fetchLatestRelease(false), /HTTP 304/,
+        'a 304 without a cached release surfaces as an HTTP error');
+    } finally { h.dispose(); }
+  }
+
+  // Cache is a network-failure fallback only: a fresh cache does not suppress
+  // the network, force bypasses it, and a stale cache is not served.
+  {
+    const h = createUpdateHarness();
+    try {
+      const oldRelease = syntheticRelease('1.1.0', 'e'.repeat(64));
+      h.api.writeUpdateCache(oldRelease, { etag: '', lastModified: '' });
+      h.clock.now += 60 * 1000; // fresh: 1 minute into a 15-minute TTL
+      h.onRequest = updateRouter(updateRespondStatus(503), updateRespondStatus(500));
+      const fallback = await h.api.fetchLatestRelease(false);
+      assert.equal(fallback.source, 'cache', 'a fresh cache is used only after feed and API both fail');
+      assert.equal(fallback.release.tag_name, 'v1.1.0');
+      assert.equal(h.log.requests.length, 2, 'the cache is consulted only after the network attempts');
+      await assert.rejects(() => h.api.fetchLatestRelease(true), /HTTP 503; HTTP 500/,
+        'force bypasses a fresh cache and surfaces the network failure');
+      h.clock.now += 15 * 60 * 1000;
+      await assert.rejects(() => h.api.fetchLatestRelease(false), /HTTP 503; HTTP 500/,
+        'a cache older than the TTL is not served');
+    } finally { h.dispose(); }
+  }
+
+  // Network success always wins over a fresh cache and replaces it.
+  {
+    const h = createUpdateHarness();
+    try {
+      h.api.writeUpdateCache(syntheticRelease('1.1.0', 'f'.repeat(64)), { etag: '', lastModified: '' });
+      h.clock.now += 60 * 1000;
+      h.onRequest = updateRouter(updateRespondOk(syntheticAtomFeed('1.3.0', '1'.repeat(64))), null);
+      const result = await h.api.fetchLatestRelease(false);
+      assert.equal(result.source, 'atom', 'a fresh cache never suppresses a successful network check');
+      assert.equal(result.release.tag_name, 'v1.3.0');
+      assert.equal(h.api.readUpdateCache().release.tag_name, 'v1.3.0',
+        'a successful network result replaces the cached release');
+    } finally { h.dispose(); }
+  }
+
+  // GitHub rate limit: the reset time is exposed as retryAt (and a fresh cache
+  // still works as fallback when force is not set).
+  {
+    const h = createUpdateHarness();
+    try {
+      const retryAt = 1700000000000;
+      h.onRequest = updateRouter(updateRespondStatus(503), () => updateRespondStatus(403, {
+        'x-ratelimit-remaining': '0',
+        'x-ratelimit-reset': String(retryAt / 1000),
+      }));
+      const result = await h.api.checkForUpdates(false, {});
+      assert.equal(result.ok, false);
+      assert.equal(result.code, 'rate-limited', 'rate limiting is identified as its own error code');
+      assert.equal(result.retryAt, retryAt, 'the rate-limit reset is exposed as retryAt for the UI');
+      h.api.writeUpdateCache(syntheticRelease('1.1.0', '2'.repeat(64)), { etag: '', lastModified: '' });
+      h.clock.now += 1000;
+      const fallback = await h.api.checkForUpdates(false, {});
+      assert.equal(fallback.ok, true, 'a fresh cache covers a rate-limited check');
+      assert.equal(fallback.source, 'cache');
+    } finally { h.dispose(); }
+  }
+
+  // Drafts are ignored and versions compare numerically.
+  {
+    const h = createUpdateHarness();
+    try {
+      const releases = [
+        syntheticRelease('1.9.0', '4'.repeat(64)),
+        { ...syntheticRelease('9.0.0', '5'.repeat(64)), draft: true },
+        syntheticRelease('1.10.0', '6'.repeat(64)),
+      ];
+      h.onRequest = updateRouter(updateRespondStatus(503), updateRespondOk(JSON.stringify(releases)));
+      const result = await h.api.fetchLatestRelease(false);
+      assert.equal(result.release.tag_name, 'v1.10.0',
+        'draft releases are ignored and 1.10.0 sorts above 1.9.0');
+    } finally { h.dispose(); }
+  }
+}
+
+async function testUpdateDialog() {
+  // The manual dialog offers the silent installer + opt-in Tomoshi, and
+  // declining it never starts a download.
+  {
+    const h = createUpdateHarness();
+    try {
+      h.onRequest = updateRouter(updateRespondOk(syntheticAtomFeed('1.2.0', '3'.repeat(64))), null);
+      h.dialog.answers.push({ response: 1 });
+      const result = await h.api.checkForUpdates(true, {});
+      assert.equal(result.ok, true);
+      assert.equal(h.log.dialogs.length, 1);
+      const shown = h.log.dialogs[0];
+      assert.equal(shown.title, 'Serapi 更新');
+      assert.equal(shown.message, '发现新版本');
+      assert.deepEqual(shown.buttons, ['下载并安装', '稍后']);
+      assert.match(shown.detail, /当前版本 1\.0\.0，最新版本 1\.2\.0/);
+      assert.match(shown.detail, /可选：同时安装 Tomoshi 完整日中词典/);
+      assert.equal(shown.checkboxLabel, '同时安装 Tomoshi 完整日中词典（约 19 MB）');
+      assert.equal(shown.checkboxChecked, false, 'Tomoshi is opt-in and unchecked by default');
+      assert.equal(h.log.requests.length, 1, 'declining the dialog does not start a download');
+    } finally { h.dispose(); }
+  }
+
+  // An installed Tomoshi dictionary hides the optional checkbox and is reported.
+  {
+    const h = createUpdateHarness();
+    try {
+      const dictDir = path.join(h.dirs.home, '.serapi', 'dictionaries', 'tomoshi');
+      fs.mkdirSync(dictDir, { recursive: true });
+      fs.writeFileSync(path.join(dictDir, 'tomoshi.ifo'), '');
+      h.onRequest = updateRouter(updateRespondOk(syntheticAtomFeed('1.2.0', '3'.repeat(64))), null);
+      h.dialog.answers.push({ response: 1 });
+      const result = await h.api.checkForUpdates(true, {});
+      assert.equal(result.tomoshiInstalled, true);
+      assert.equal(h.log.dialogs[0].checkboxLabel, undefined, 'no Tomoshi offer when it is already installed');
+      assert.ok(!/可选：同时安装 Tomoshi/.test(h.log.dialogs[0].detail));
+    } finally { h.dispose(); }
+  }
+
+  // An up-to-date check tells the user instead of offering the installer.
+  {
+    const h = createUpdateHarness({ version: '2.0.0' });
+    try {
+      h.onRequest = updateRouter(updateRespondOk(syntheticAtomFeed('1.2.0', '3'.repeat(64))), null);
+      h.dialog.answers.push({ response: 0 });
+      const result = await h.api.checkForUpdates(true, {});
+      assert.equal(result.ok, true);
+      assert.equal(result.newer, false);
+      assert.equal(h.log.dialogs[0].message, '已是最新版本');
+      assert.deepEqual(h.log.dialogs[0].buttons, ['确定']);
+      assert.equal(h.log.requests.length, 1);
+    } finally { h.dispose(); }
+  }
+}
+
+// ----- hidden Engine route restore -----------------------------------------
+
+function createRouteHarness() {
+  const events = [];
+  const handlers = {};
+  let currentUrl = '';
+  let releaseLoad = null;
+  const engine = {
+    __serapiInjected: false,
+    __serapiBridgeReady: false,
+    webContents: {
+      isDestroyed: () => false,
+      getURL: () => currentUrl,
+      loadURL: (target) => {
+        events.push({ type: 'loadURL', target: String(target) });
+        currentUrl = String(target);
+        return new Promise((resolve) => {
+          releaseLoad = () => { events.push({ type: 'load-resolved' }); releaseLoad = null; resolve(); };
+        });
+      },
+      executeJavaScript: (expr) => {
+        events.push({ type: 'execute', url: currentUrl, expr: String(expr) });
+        return Promise.resolve({ ok: true, value: { ok: true, rows: [] } });
+      },
+    },
+  };
+  const sandbox = {
+    console: silentConsole(),
+    process: { env: {}, platform: 'win32', pid: 4242 },
+    URL, JSON, String, Number, Array, Object, Set, Error, Promise, Buffer,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    ipcMain: { handle(name, fn) { handlers[name] = fn; } },
+    externalEngine: {},
+    ENGINE_API_ALLOWED: new Set(['concordanceReq', 'listRows', 'tmHitsReq', 'tmHitsPoll', 'invalidateHits']),
+    EXTERNAL_ENGINE_DEBUG: '',
+    engine,
+    win: null,
+    app: { focus() {} },
+    describeLoadError,
+    lastEngineDocumentUrl: '',
+    engineDocumentRestore: null,
+    engineVisible: false,
+    autoReturnArmed: false,
+    setEngineVisible(visible) {
+      events.push({ type: 'setEngineVisible', visible });
+      sandbox.engineVisible = visible;
+    },
+  };
+  const context = vm.createContext(sandbox);
+  vm.runInContext(mainSlice('function showWindow() {', 'function trayIcon() {'),
+    context, { filename: 'main.js#window-functions' });
+  vm.runInContext(mainSlice('async function invokeEngineApi(name, args) {', "ipcMain.on('i18n:catalog'"),
+    context, { filename: 'main.js#engine-api' });
+  const hideStart = main.indexOf("ipcMain.handle('engine:hide'");
+  assert.ok(hideStart >= 0, 'main.js registers the engine:hide handler');
+  vm.runInContext(main.slice(hideStart, main.indexOf('\n', hideStart) + 1),
+    context, { filename: 'main.js#engine-hide' });
+  return {
+    events, handlers, engine, sandbox,
+    setUrl: (url) => { currentUrl = String(url); },
+    getUrl: () => currentUrl,
+    loads: () => events.filter((e) => e.type === 'loadURL').length,
+    release: () => { if (releaseLoad) releaseLoad(); },
+  };
+}
+
+async function testEngineRouteRestore() {
+  const docUrl = 'https://memoq.invalid/memoqweb/editor/projects/p1/docs/d1';
+  const qaUrl = docUrl + '/qa';
+
+  // Hidden Engine on a QA route: the saved document is loaded first, and the
+  // concordance call only runs after that navigation completes.
+  {
+    const h = createRouteHarness();
+    h.setUrl(qaUrl);
+    h.sandbox.lastEngineDocumentUrl = docUrl;
+    h.sandbox.engineVisible = false;
+    const pending = h.handlers['engine:api'](null, 'concordanceReq', []);
+    assert.equal(h.loads(), 1, 'a hidden-route concordance request restores the saved document page');
+    assert.equal(h.events.some((e) => e.type === 'execute'), false,
+      'the concordance request waits for the restored document page');
+    h.release();
+    const result = await pending;
+    assert.equal(result.ok, true);
+    const kinds = h.events.map((e) => e.type);
+    assert.ok(kinds.indexOf('loadURL') < kinds.indexOf('load-resolved')
+      && kinds.indexOf('load-resolved') < kinds.indexOf('execute'),
+      'restore navigation resolves before executeJavaScript issues the concordance request');
+    const execute = h.events.find((e) => e.type === 'execute');
+    assert.equal(execute.url, docUrl, 'concordance runs against the document URL, not the QA route');
+    assert.ok(execute.expr.includes('"concordanceReq"'), 'the request really is the concordance API call');
+    assert.equal(h.events.find((e) => e.type === 'loadURL').target, docUrl);
+  }
+
+  // A visible Engine page is left untouched (no restore navigation).
+  {
+    const h = createRouteHarness();
+    h.setUrl(qaUrl);
+    h.sandbox.lastEngineDocumentUrl = docUrl;
+    h.sandbox.engineVisible = true;
+    const result = await h.handlers['engine:api'](null, 'concordanceReq', []);
+    assert.equal(result.ok, true);
+    assert.equal(h.loads(), 0, 'a visible Engine route is left alone');
+    assert.equal(h.events.find((e) => e.type === 'execute').url, qaUrl);
+  }
+
+  // Already on the document page: no redundant restore navigation.
+  {
+    const h = createRouteHarness();
+    h.setUrl(docUrl);
+    h.sandbox.lastEngineDocumentUrl = docUrl;
+    h.sandbox.engineVisible = false;
+    await h.handlers['engine:api'](null, 'concordanceReq', []);
+    assert.equal(h.loads(), 0, 'already on the document page: no redundant restore navigation');
+    assert.equal(h.events.find((e) => e.type === 'execute').url, docUrl);
+  }
+
+  // Nothing to restore (no document visited yet): the request runs as before.
+  {
+    const h = createRouteHarness();
+    h.setUrl(qaUrl);
+    h.sandbox.lastEngineDocumentUrl = '';
+    h.sandbox.engineVisible = false;
+    await h.handlers['engine:api'](null, 'concordanceReq', []);
+    assert.equal(h.loads(), 0, 'no saved document means nothing to restore');
+    assert.equal(h.events.find((e) => e.type === 'execute').url, qaUrl);
+  }
+
+  // Two hidden-route requests share one in-flight restore instead of navigating
+  // twice; both wait until the restored page is ready.
+  {
+    const h = createRouteHarness();
+    h.setUrl(qaUrl);
+    h.sandbox.lastEngineDocumentUrl = docUrl;
+    h.sandbox.engineVisible = false;
+    const first = h.handlers['engine:api'](null, 'concordanceReq', []);
+    const second = h.handlers['engine:api'](null, 'concordanceReq', []);
+    assert.equal(h.loads(), 1, 'a second hidden-route request reuses the in-flight restore');
+    assert.equal(h.events.some((e) => e.type === 'execute'), false);
+    h.release();
+    const [r1, r2] = await Promise.all([first, second]);
+    assert.equal(r1.ok, true);
+    assert.equal(r2.ok, true);
+    const executed = h.events.filter((e) => e.type === 'execute');
+    assert.equal(executed.length, 2, 'both concordance requests still run after the restore');
+    assert.ok(executed.every((e) => e.url === docUrl));
+  }
+
+  // engine:hide restores the document page before switching the view away.
+  {
+    const h = createRouteHarness();
+    h.setUrl(qaUrl);
+    h.sandbox.lastEngineDocumentUrl = docUrl;
+    h.sandbox.engineVisible = true;
+    const hidden = h.handlers['engine:hide']();
+    assert.equal(hidden, true);
+    assert.deepEqual(h.events.slice(0, 2).map((e) => e.type), ['loadURL', 'setEngineVisible'],
+      'hiding the QA route restores the document page before hiding the view');
+    assert.equal(h.events[0].target, docUrl);
+    assert.equal(h.events[1].visible, false);
+    h.release();
+    await Promise.resolve();
+    await Promise.resolve();
+  }
+}
+
+// ----- activate / second-instance / showWindow ------------------------------
+
+function createLifecycleHarness(platform) {
+  const calls = [];
+  const handlers = {};
+  let windows = [];
+  let currentUrl = '';
+  let releaseLoad = null;
+  const win = {
+    destroyed: false,
+    minimized: false,
+    visible: false,
+    isDestroyed() { return this.destroyed; },
+    isMinimized() { return this.minimized; },
+    restore() { this.minimized = false; calls.push('restore'); },
+    show() { this.visible = true; calls.push('show'); },
+    focus() { calls.push('win.focus'); },
+  };
+  const engine = {
+    webContents: {
+      isDestroyed: () => false,
+      getURL: () => currentUrl,
+      loadURL: (target) => {
+        currentUrl = String(target);
+        calls.push('restore-document');
+        return new Promise((resolve) => { releaseLoad = resolve; });
+      },
+    },
+  };
+  const sandbox = {
+    console: silentConsole(),
+    process: { platform, env: { SERAPI_GRACEFUL_QUIT_MS: '0' }, pid: 4242 },
+    app: {
+      on(name, fn) { handlers[name] = fn; },
+      focus(opts) { calls.push('app.focus:' + JSON.stringify(opts)); },
+      quit() { calls.push('app.quit'); },
+    },
+    BrowserWindow: { getAllWindows: () => windows },
+    createWindow: () => { calls.push('createWindow'); windows = [win]; },
+    win, engine,
+    lastEngineDocumentUrl: '',
+    engineDocumentRestore: null,
+    engineVisible: false,
+    autoReturnArmed: false,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    URL, JSON, String, Number, Array, Object, Set, Error, Promise,
+    setEngineVisible(visible) {
+      sandbox.engineVisible = visible;
+      calls.push('setEngineVisible:' + visible);
+    },
+  };
+  const context = vm.createContext(sandbox);
+  vm.runInContext(mainSlice('function showWindow() {', 'function trayIcon() {'),
+    context, { filename: 'main.js#window-functions' });
+  const activateStart = main.indexOf("app.on('activate'");
+  const allClosedStart = main.indexOf("app.on('window-all-closed'", activateStart);
+  const willQuitStart = main.indexOf("app.on('will-quit'", activateStart);
+  assert.ok(activateStart >= 0 && allClosedStart > activateStart && willQuitStart > allClosedStart,
+    'main.js registers the activate/second-instance handlers');
+  // The activate handler sits inside the whenReady callback; drop only the
+  // callback's closing "});" so the exact handler bodies can run standalone.
+  const activateRegion = main.slice(activateStart, allClosedStart).replace(/\n\}\);\s*$/, '\n');
+  const lifecycleRegion = activateRegion + '\n' + main.slice(allClosedStart, willQuitStart);
+  vm.runInContext(lifecycleRegion, context, { filename: 'main.js#lifecycle' });
+  return {
+    sandbox, calls, handlers, win,
+    setWindows: (list) => { windows = list; },
+    setUrl: (url) => { currentUrl = String(url); },
+    release: () => { if (releaseLoad) releaseLoad(); },
+  };
+}
+
+async function testLifecycleHandlers() {
+  // macOS reopens a running app through 'activate'; with no window it recreates.
+  {
+    const h = createLifecycleHarness('darwin');
+    h.setWindows([]);
+    h.handlers.activate();
+    assert.deepEqual(h.calls, ['createWindow'], 'activate with no windows recreates the window');
+  }
+  // macOS activate with a hidden/minimized window restores, shows and focuses it,
+  // and brings the app itself forward.
+  {
+    const h = createLifecycleHarness('darwin');
+    h.setWindows([h.win]);
+    h.win.minimized = true;
+    h.win.visible = false;
+    h.handlers.activate();
+    assert.deepEqual(h.calls, ['restore', 'show', 'win.focus', 'app.focus:{"steal":true}'],
+      'activate restores the hidden window and focuses the macOS app');
+    assert.equal(h.win.visible, true);
+  }
+  // Non-macOS activate shows the window but never steals app focus.
+  {
+    const h = createLifecycleHarness('win32');
+    h.setWindows([h.win]);
+    h.win.minimized = true;
+    h.handlers.activate();
+    assert.deepEqual(h.calls, ['restore', 'show', 'win.focus'],
+      'Windows activate refocuses the window without app.focus');
+  }
+  // showWindow is a no-op when the window is gone.
+  {
+    const h = createLifecycleHarness('win32');
+    h.setWindows([h.win]);
+    h.win.destroyed = true;
+    h.sandbox.showWindow();
+    assert.deepEqual(h.calls, [], 'showWindow does nothing after the window is destroyed');
+  }
+  // second-instance focuses the workspace, restores a hidden Engine document,
+  // and returns to the workspace view.
+  {
+    const h = createLifecycleHarness('win32');
+    h.setWindows([h.win]);
+    const docUrl = 'https://memoq.invalid/memoqweb/editor/projects/p1/docs/d1';
+    h.setUrl(docUrl + '/qa');
+    h.sandbox.lastEngineDocumentUrl = docUrl;
+    h.sandbox.engineVisible = true;
+    h.handlers['second-instance']();
+    assert.ok(h.calls.includes('show') && h.calls.includes('win.focus'),
+      'second-instance shows and focuses the workspace window');
+    assert.ok(h.calls.includes('restore-document'),
+      'second-instance restores the saved Engine document when the Engine is on another route');
+    assert.ok(h.calls.includes('setEngineVisible:false'),
+      'second-instance returns to the workspace view');
+    assert.ok(h.calls.indexOf('restore-document') < h.calls.indexOf('setEngineVisible:false'),
+      'the document restore is requested before Engine is hidden');
+    h.release();
+    await Promise.resolve();
+    await Promise.resolve();
+  }
+  // second-instance also brings the macOS app forward when the window is hidden.
+  {
+    const h = createLifecycleHarness('darwin');
+    h.setWindows([h.win]);
+    h.handlers['second-instance']();
+    assert.ok(h.calls.includes('show') && h.calls.includes('win.focus'));
+    assert.ok(h.calls.includes('app.focus:{"steal":true}'));
+    assert.ok(h.calls.includes('setEngineVisible:false'));
+  }
+}
+
+// ----- did-fail-load guards --------------------------------------------------
+
+function createDidFailHarness() {
+  const events = [];
+  const visibility = [];
+  const errors = [];
+  const listeners = {};
+  const sandbox = {
+    console: { log() {}, warn() {}, info() {}, debug() {}, error: (...args) => errors.push(args) },
+    process: { env: {}, platform: 'win32' },
+    describeLoadError,
+    sendWorkspaceEvent: (payload) => events.push(payload),
+    setEngineVisible: (visible) => visibility.push(visible),
+    engineLastLoadOk: true,
+    engine: { webContents: { on(name, fn) { listeners[name] = fn; } } },
+  };
+  const context = vm.createContext(sandbox);
+  const start = main.indexOf("engine.webContents.on('did-fail-load'");
+  const end = main.indexOf("engine.webContents.on('dom-ready'", start);
+  assert.ok(start >= 0 && end > start, 'main.js registers the did-fail-load handler');
+  vm.runInContext(main.slice(start, end), context, { filename: 'main.js#did-fail-load' });
+  return { didFail: listeners['did-fail-load'], events, visibility, errors, sandbox };
+}
+
+function testDidFailLoadGuards() {
+  const h = createDidFailHarness();
+  assert.equal(typeof h.didFail, 'function', 'the Engine did-fail-load handler is registered');
+
+  // Subframe failures (SSO widgets) must not tear down the Engine view.
+  h.didFail(null, -105, 'ERR_NAME_NOT_RESOLVED', 'https://sso.invalid/frame', false);
+  assert.equal(h.events.length, 0, 'subframe failures do not surface as Engine navigation failures');
+  assert.equal(h.visibility.length, 0, 'subframe failures do not hide the Engine view');
+  assert.equal(h.sandbox.engineLastLoadOk, true, 'subframe failures do not mark the main document as failed');
+
+  // ERR_ABORTED is a superseded navigation (redirect/refresh), not a failure.
+  h.didFail(null, -3, 'ERR_ABORTED', 'https://memoq.invalid/', true);
+  assert.equal(h.events.length, 0, 'ERR_ABORTED is not surfaced as a failure');
+  assert.equal(h.visibility.length, 0, 'ERR_ABORTED does not hide the Engine view');
+  assert.equal(h.sandbox.engineLastLoadOk, true);
+
+  // A real main-frame failure is reported with a localized reason and returns
+  // the user to the welcome screen.
+  h.didFail(null, -105, 'ERR_NAME_NOT_RESOLVED', 'https://memoq.invalid/', true);
+  assert.equal(h.sandbox.engineLastLoadOk, false);
+  assert.equal(h.events.length, 1);
+  assert.equal(h.events[0].type, 'engine-nav-failed');
+  assert.equal(h.events[0].data.code, -105);
+  assert.equal(h.events[0].data.desc, 'ERR_NAME_NOT_RESOLVED');
+  assert.match(h.events[0].data.message, /域名解析失败/, 'the failure carries the localized reason');
+  assert.deepEqual(h.visibility, [false], 'a failed main-frame navigation returns to the welcome screen');
+  assert.equal(h.errors.length, 1, 'the failure is still logged for diagnosis');
+
+  // Unknown error codes keep the raw Chromium description.
+  h.didFail(null, -9999, 'WEIRD', 'https://memoq.invalid/', true);
+  assert.equal(h.events.length, 2);
+  assert.ok(h.events[1].data.message.includes('WEIRD'));
+}
+
+// ----- tray icon selection ----------------------------------------------------
+
+function trayImage(name, empty = false) {
+  return {
+    name,
+    representations: [],
+    isEmpty: () => empty,
+    toPNG: () => Buffer.from('synthetic-png:' + name),
+    addRepresentation(representation) { this.representations.push(representation); },
+  };
+}
+
+function runTrayIconSlice(platform, images) {
+  const created = [];
+  const sandbox = {
+    process: { platform },
+    path,
+    __dirname: root,
+    nativeImage: {
+      createFromPath(file) {
+        const name = path.basename(file);
+        assert.ok(fs.existsSync(file), 'tray asset must exist on disk: ' + name);
+        created.push(name);
+        return images[name] || trayImage(name);
+      },
+    },
+  };
+  const context = vm.createContext(sandbox);
+  vm.runInContext(mainSlice('function trayIcon() {', 'let trayTimer = null;'),
+    context, { filename: 'main.js#tray-icon' });
+  return { image: vm.runInContext('trayIcon()', context), created };
+}
+
+function testTrayIconSelection() {
+  // Windows and non-macOS platforms keep the coloured 32px tile.
+  for (const platform of ['win32', 'linux']) {
+    const result = runTrayIconSlice(platform, {});
+    assert.equal(result.image.name, 'icon-32.png', `${platform} uses the coloured 32px app tile`);
+    assert.deepEqual(result.created, ['icon-32.png']);
+    assert.equal(result.image.representations.length, 0);
+  }
+  // macOS prefers the template image so the glyph follows the menu bar colour.
+  {
+    const template = trayImage('trayTemplate.png');
+    const result = runTrayIconSlice('darwin', { 'trayTemplate.png': template });
+    assert.equal(result.image, template, 'macOS uses the template image when it is available');
+    assert.deepEqual(result.created, ['trayTemplate.png'], 'the coloured fallback is not even loaded');
+  }
+  // An empty template falls back to the coloured mark with the @2x representation.
+  {
+    const low = trayImage('tray-mac-22.png');
+    const hi = trayImage('tray-mac-44.png');
+    const result = runTrayIconSlice('darwin', {
+      'trayTemplate.png': trayImage('trayTemplate.png', true),
+      'tray-mac-22.png': low,
+      'tray-mac-44.png': hi,
+    });
+    assert.equal(result.image, low, 'macOS falls back to the coloured mark when the template is empty');
+    assert.deepEqual(result.created,
+      ['trayTemplate.png', 'tray-mac-22.png', 'tray-mac-44.png'],
+      'the fallback loads the 1x mark and its 2x companion');
+    assert.equal(low.representations.length, 1, 'the fallback adds one Retina representation');
+    assert.equal(low.representations[0].scaleFactor, 2);
+    assert.deepEqual(low.representations[0].buffer, Buffer.from('synthetic-png:tray-mac-44.png'));
+  }
+  // An empty @2x image adds no representation.
+  {
+    const low = trayImage('tray-mac-22.png');
+    const result = runTrayIconSlice('darwin', {
+      'trayTemplate.png': trayImage('trayTemplate.png', true),
+      'tray-mac-22.png': low,
+      'tray-mac-44.png': trayImage('tray-mac-44.png', true),
+    });
+    assert.equal(result.image, low);
+    assert.equal(low.representations.length, 0, 'no Retina rep is added when the @2x image is empty');
+  }
+}
+
+// ----- profile marker / migration + legacy cookie cleanup ---------------------
+
+function profileMigrationCase({ markerText = null, isolated = false, chromiumMajor = 150, files = [] } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'serapi-profile-main-'));
+  const markerPath = path.join(dir, 'profile-version.json');
+  if (markerText !== null) fs.writeFileSync(markerPath, markerText, 'utf8');
+  for (const name of files) fs.writeFileSync(path.join(dir, name), 'synthetic');
+  const sandbox = {
+    console: silentConsole(),
+    process: { platform: 'win32', env: {}, versions: { chrome: '150.0.0.0', electron: '45.0.0' }, pid: 4242 },
+    fs, path,
+    PROFILE_MARKER: markerPath,
+    CHROMIUM_MAJOR: chromiumMajor,
+    ISOLATED_PROFILE: isolated,
+    USER_DATA_PATH: dir,
+    sessionDataDir: dir,
+  };
+  const context = vm.createContext(sandbox);
+  vm.runInContext(
+    mainSlice('function readProfileMarker() {', 'function writeProfileMarker() {')
+      + '\n; globalThis.__profileOut = { marker: readProfileMarker(), migration: PROFILE_MIGRATION, preexisting: PREEXISTING_PROFILE };',
+    context, { filename: 'main.js#profile-marker' });
+  const out = vm.runInContext('__profileOut', context);
+  return {
+    marker: out.marker,
+    migration: out.migration,
+    preexisting: out.preexisting,
+    dispose() { fs.rmSync(dir, { recursive: true, force: true }); },
+  };
+}
+
+function testProfileMarkerMigration() {
+  // Marker read + Chromium-major migration decision.
+  {
+    const c = profileMigrationCase({ markerText: JSON.stringify({ chromiumMajor: 100 }) });
+    try {
+      assert.equal(c.migration, 'Chromium 100 -> 150',
+        'a marker from another Chromium major schedules one login-state migration');
+      assert.equal(c.marker.chromiumMajor, 100);
+    } finally { c.dispose(); }
+  }
+  {
+    const c = profileMigrationCase({ markerText: JSON.stringify({ chromiumMajor: 150 }) });
+    try { assert.equal(c.migration, '', 'the same Chromium major does not clear login state'); }
+    finally { c.dispose(); }
+  }
+  {
+    const c = profileMigrationCase({ markerText: null });
+    try {
+      assert.equal(c.migration, '', 'a missing marker never wipes an existing login');
+      assert.equal(c.marker, null);
+    } finally { c.dispose(); }
+  }
+  {
+    const c = profileMigrationCase({ markerText: '\uFEFF' + JSON.stringify({ chromiumMajor: 100 }) });
+    try {
+      assert.equal(c.marker.chromiumMajor, 100, 'a BOM-prefixed marker is still parsed');
+      assert.equal(c.migration, 'Chromium 100 -> 150');
+    } finally { c.dispose(); }
+  }
+  {
+    const c = profileMigrationCase({ markerText: JSON.stringify({ chromiumMajor: 100 }), isolated: true });
+    try { assert.equal(c.migration, '', 'the isolated clean-room login test never migrates'); }
+    finally { c.dispose(); }
+  }
+  {
+    const c = profileMigrationCase({ markerText: JSON.stringify({}) });
+    try { assert.equal(c.migration, '', 'a marker without a major is not treated as a mismatch'); }
+    finally { c.dispose(); }
+  }
+  {
+    const c = profileMigrationCase({ markerText: null, files: ['Local State'] });
+    try { assert.equal(c.preexisting, true, 'a legacy Chromium store is recognised as a preexisting profile'); }
+    finally { c.dispose(); }
+  }
+  {
+    const c = profileMigrationCase({ markerText: null });
+    try { assert.equal(c.preexisting, false, 'a fresh profile is not reported as preexisting'); }
+    finally { c.dispose(); }
+  }
+
+  // The marker path prefers the writable session dir and falls back to userData.
+  {
+    const userData = path.join(os.tmpdir(), 'serapi-profile-path-user');
+    const sessionDir = path.join(os.tmpdir(), 'serapi-profile-path-session');
+    const line = mainSlice('const PROFILE_MARKER = ', '\n');
+    for (const [configuredSessionDir, label] of [[sessionDir, 'session directory'], ['', 'userData fallback']]) {
+      const context = vm.createContext({ path, sessionDataDir: configuredSessionDir, USER_DATA_PATH: userData });
+      vm.runInContext(line + '\n; globalThis.__marker = PROFILE_MARKER;', context,
+        { filename: 'main.js#profile-marker-path' });
+      assert.equal(vm.runInContext('__marker', context),
+        path.join(configuredSessionDir || userData, 'profile-version.json'),
+        'the profile marker lives in the ' + label);
+    }
+  }
+
+  // writeProfileMarker records the current Chromium/Electron majors.
+  {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'serapi-profile-write-'));
+    try {
+      const markerPath = path.join(dir, 'nested', 'profile-version.json');
+      const sandbox = {
+        console: silentConsole(),
+        process: { versions: { chrome: '150.0.0.0', electron: '45.0.0' }, platform: 'win32', env: {} },
+        fs, path,
+        PROFILE_MARKER: markerPath,
+        CHROMIUM_MAJOR: 150,
+      };
+      const context = vm.createContext(sandbox);
+      vm.runInContext(mainSlice('function writeProfileMarker() {', 'const remoteDebugPort ='),
+        context, { filename: 'main.js#write-profile-marker' });
+      vm.runInContext('writeProfileMarker()', context);
+      const written = JSON.parse(fs.readFileSync(markerPath, 'utf8'));
+      assert.equal(written.chromiumMajor, 150, 'the marker records the Chromium major');
+      assert.equal(written.chromium, '150.0.0.0');
+      assert.equal(written.electron, '45.0.0');
+      assert.ok(!Number.isNaN(Date.parse(written.updated)), 'the marker records an ISO timestamp');
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }
+
+  // Startup refreshes the marker when missing, mismatched, or just migrated,
+  // and never during an isolated clean-room run.
+  {
+    const whenReadyAt = main.indexOf('app.whenReady()');
+    const blockStart = main.indexOf('if (!ISOLATED_PROFILE) {', whenReadyAt);
+    const blockEnd = main.indexOf('  startSidecar();', blockStart);
+    assert.ok(blockStart > whenReadyAt && blockEnd > blockStart,
+      'whenReady has the profile-marker refresh block');
+    const markerBlock = main.slice(blockStart, blockEnd);
+    for (const [label, marker, migration, isolated, expectedWrites] of [
+      ['matching marker', { chromiumMajor: 150 }, '', false, 0],
+      ['missing marker', null, '', false, 1],
+      ['mismatched marker', { chromiumMajor: 100 }, 'Chromium 100 -> 150', false, 1],
+      ['isolated run', { chromiumMajor: 100 }, 'Chromium 100 -> 150', true, 0],
+      ['post-migration marker', { chromiumMajor: 150 }, 'Chromium 100 -> 150', false, 1],
+    ]) {
+      let writes = 0;
+      const context = vm.createContext({
+        ISOLATED_PROFILE: isolated,
+        PROFILE_MIGRATION: migration,
+        CHROMIUM_MAJOR: 150,
+        readProfileMarker: () => marker,
+        writeProfileMarker: () => { writes += 1; },
+      });
+      vm.runInContext(markerBlock, context, { filename: 'main.js#when-ready-profile-marker' });
+      assert.equal(writes, expectedWrites, label + ': profile-marker write decision');
+    }
+  }
+
+  // A migrated profile opens the workspace on the connect screen (welcome=1);
+  // a normal profile loads the workspace without that query.
+  {
+    const entryStart = main.indexOf('const loadWorkspaceEntry = () => {');
+    const entryEnd = main.indexOf('  if (app.isPackaged) {', entryStart);
+    assert.ok(entryStart >= 0 && entryEnd > entryStart, 'main.js has the workspace entry loader');
+    for (const [label, migration, expected] of [
+      ['migrated profile', 'Chromium 100 -> 150', ['/synthetic/index.html', { query: { welcome: '1' } }]],
+      ['normal profile', '', ['/synthetic/index.html', null]],
+    ]) {
+      const calls = [];
+      const context = vm.createContext({
+        process: { env: {} },
+        PROFILE_MIGRATION: migration,
+        WORKSPACE_ENTRY: '/synthetic/index.html',
+        workspace: { webContents: { loadFile: (...args) => { calls.push(args); } } },
+      });
+      vm.runInContext(main.slice(entryStart, entryEnd) + '\nloadWorkspaceEntry();', context,
+        { filename: 'main.js#workspace-entry' });
+      assert.equal(calls.length, 1, label + ': the workspace entry is loaded once');
+      assert.equal(JSON.stringify(calls[0]), JSON.stringify(expected),
+        label + ': workspace entry arguments');
+    }
+  }
+}
+
+function createCookieHarness(platform = 'win32') {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'serapi-cookie-main-'));
+  const paths = {
+    userData: path.join(dir, 'userData'),
+    documents: path.join(dir, 'documents'),
+    home: path.join(dir, 'home'),
+    tmp: path.join(dir, 'tmp'),
+    exe: path.join(dir, 'exe', 'Serapi.exe'),
+    session: path.join(dir, 'session'),
+  };
+  for (const target of [paths.userData, paths.documents, path.join(paths.documents, 'Serapi'),
+    path.join(paths.home, '.serapi'), paths.tmp, path.dirname(paths.exe), paths.session]) {
+    fs.mkdirSync(target, { recursive: true });
+  }
+  const events = [];
+  const reg = [];
+  const fsx = {
+    unlinkSync: (target) => {
+      events.push({ type: 'unlink', target: String(target) });
+      try { fs.unlinkSync(target); } catch (_) {}
+    },
+    existsSync: (target) => fs.existsSync(target),
+    readFileSync: (...args) => fs.readFileSync(...args),
+    writeFileSync: (...args) => {
+      events.push({ type: 'write', target: String(args[0]) });
+      return fs.writeFileSync(...args);
+    },
+  };
+  const profile = {
+    async clearStorageData(opts) { events.push({ type: 'clearStorageData', opts }); },
+    async clearCache() { events.push({ type: 'clearCache' }); },
+    cookies: {
+      async flushStore() { events.push({ type: 'flushStore' }); },
+      async get() { throw new Error('native cookies must not be read during snapshot cleanup'); },
+      async set() { throw new Error('native cookies must not be written during snapshot cleanup'); },
+    },
+  };
+  const sandbox = {
+    console: silentConsole(),
+    process: { platform, env: {}, pid: 4242, execPath: paths.exe },
+    fs: fsx,
+    path,
+    os: { homedir: () => paths.home, tmpdir: () => paths.tmp },
+    app: { getPath: (name) => paths[name] },
+    sessionDataDir: paths.session,
+    require: (id) => {
+      if (id === 'node:child_process') {
+        return { execFile: (...args) => { reg.push(args); } };
+      }
+      return require(id);
+    },
+  };
+  const context = vm.createContext(sandbox);
+  vm.runInContext(
+    mainSlice('function legacyCookieSnapshotCandidates() {', '// memoQ hands out its login as session cookies')
+      + '\n; globalThis.__cookieOut = { candidates: () => [...cookieSnapshotCandidates(), ...legacyCookieSnapshotCandidates()] };',
+    context, { filename: 'main.js#cookie-cleanup' });
+  return {
+    dir, paths, events, reg, profile, sandbox,
+    clearStaleLoginState: sandbox.clearStaleLoginState,
+    removeCookieSnapshots: sandbox.removeCookieSnapshots,
+    candidates: sandbox.__cookieOut.candidates,
+    dispose() { fs.rmSync(dir, { recursive: true, force: true }); },
+  };
+}
+
+async function testLegacyCookieCleanup() {
+  // Every known legacy snapshot location (plus the session dir) is deleted, and
+  // nothing else; no cookie file is written.
+  {
+    const h = createCookieHarness('win32');
+    try {
+      const candidates = h.candidates();
+      assert.equal(candidates.length, 6, 'one session snapshot plus five legacy snapshot locations are checked');
+      for (const expected of [
+        path.join(h.paths.userData, 'cookies.json'),
+        path.join(h.paths.documents, 'Serapi', 'cookies.json'),
+        path.join(h.paths.home, '.serapi', 'cookies.json'),
+        path.join(path.dirname(h.paths.exe), 'serapi-cookies.json'),
+        path.join(h.paths.tmp, 'serapi-cookies.json'),
+        path.join(h.paths.session, 'cookies.json'),
+      ]) {
+        assert.ok(candidates.includes(expected), 'cookie snapshot candidate: ' + expected);
+      }
+      for (const candidate of candidates) fs.writeFileSync(candidate, 'synthetic');
+      const unrelated = path.join(h.paths.userData, 'cookies-backup.json');
+      fs.writeFileSync(unrelated, 'synthetic');
+      h.removeCookieSnapshots();
+      for (const candidate of candidates) {
+        assert.ok(!fs.existsSync(candidate), 'legacy cookie snapshot deleted: ' + path.basename(candidate));
+      }
+      assert.ok(fs.existsSync(unrelated), 'only known cookie snapshot files are deleted');
+      assert.equal(h.reg.length, 1, 'the Windows registry snapshot is removed once');
+      assert.equal(h.reg[0][0], 'reg');
+      // NOTE: main.js currently writes the key with single backslashes, so the
+      // runtime argument loses them ("HKCUSoftwareSerapi"). That pre-existing
+      // best-effort registry defect is reported separately; this guard asserts
+      // the call shape without blessing the malformed key as desired behaviour.
+      assert.deepEqual(h.reg[0][1].slice(0, 1), ['delete']);
+      assert.deepEqual(h.reg[0][1].slice(2), ['/v', 'CookieSnapshot', '/f']);
+      assert.match(h.reg[0][1][1], /^HKCU.*Serapi$/);
+      assert.equal(h.reg[0][2].windowsHide, true);
+      assert.equal(h.events.filter((e) => e.type === 'write').length, 0,
+        'snapshot cleanup never writes a cookie file');
+    } finally { h.dispose(); }
+  }
+  // POSIX does not probe the exe-local Windows snapshot or touch the registry.
+  {
+    const h = createCookieHarness('linux');
+    try {
+      const candidates = h.candidates();
+      assert.equal(candidates.length, 5, 'POSIX does not probe the exe-local Windows snapshot');
+      for (const candidate of candidates) fs.writeFileSync(candidate, 'synthetic');
+      h.removeCookieSnapshots();
+      for (const candidate of candidates) assert.ok(!fs.existsSync(candidate));
+      assert.equal(h.reg.length, 0, 'the registry snapshot is only removed on Windows');
+    } finally { h.dispose(); }
+  }
+  // A migrating profile clears only login storage, then cache, then snapshots,
+  // then flushes native cookies; localStorage (UI preferences) is never cleared.
+  {
+    const h = createCookieHarness('win32');
+    try {
+      for (const candidate of h.candidates()) fs.writeFileSync(candidate, 'synthetic');
+      await h.clearStaleLoginState(h.profile, 'Chromium 100 -> 150');
+      assert.deepEqual(h.events.map((e) => e.type),
+        ['clearStorageData', 'clearCache', ...Array(6).fill('unlink'), 'flushStore'],
+        'migration clears login storage, cache and snapshots, then flushes native cookies');
+      const storages = [...h.events[0].opts.storages].sort();
+      assert.deepEqual(storages, ['cachestorage', 'cookies', 'serviceworkers'],
+        'only login state is cleared on a Chromium major change');
+      assert.ok(!h.events[0].opts.storages.includes('localstorage'),
+        'UI preferences in localStorage survive a profile migration');
+      assert.equal(h.reg.length, 1);
+    } finally { h.dispose(); }
+  }
+  // A failing clearStorageData still clears cache/snapshots and flushes.
+  {
+    const h = createCookieHarness('win32');
+    try {
+      h.profile.clearStorageData = async () => {
+        h.events.push({ type: 'clearStorageData' });
+        throw new Error('denied');
+      };
+      for (const candidate of h.candidates()) fs.writeFileSync(candidate, 'synthetic');
+      await h.clearStaleLoginState(h.profile, 'Chromium 100 -> 150');
+      const kinds = h.events.map((e) => e.type);
+      assert.ok(kinds.includes('clearCache') && kinds.includes('flushStore'),
+        'a failed storage clear still clears the cache, removes snapshots and flushes');
+      assert.equal(h.events.filter((e) => e.type === 'unlink').length, 6);
+    } finally { h.dispose(); }
+  }
+}
+
+function createLoginPageCookieHarness() {
+  const logs = [];
+  const errors = [];
+  const sandbox = {
+    console: {
+      log: (...args) => logs.push(args.join(' ')),
+      error: (...args) => errors.push(args.join(' ')),
+      warn() {}, info() {}, debug() {},
+    },
+    URL, WeakSet, String, Promise, Object,
+  };
+  const context = vm.createContext(sandbox);
+  vm.runInContext(mainSlice('const loginCookieResetViews = new WeakSet();', '// Keep request paths usable'),
+    context, { filename: 'main.js#login-page-cookies' });
+  return {
+    logs, errors, sandbox,
+    isMemoqLoginUrl: sandbox.isMemoqLoginUrl,
+    clearStaleLoginCookiesOnView: sandbox.clearStaleLoginCookiesOnView,
+  };
+}
+
+function loginPageView(cookies) {
+  const calls = [];
+  const removed = [];
+  const view = {
+    webContents: {
+      isDestroyed: () => false,
+      session: {
+        cookies: {
+          get: async (opts) => { calls.push(['get', opts]); return cookies; },
+          remove: async (url, name) => { removed.push([url, name]); calls.push(['remove', url, name]); },
+          flushStore: async () => { calls.push(['flush']); },
+        },
+      },
+      loadURL: (url) => { calls.push(['loadURL', url]); return Promise.resolve(); },
+    },
+  };
+  return { view, calls, removed };
+}
+
+async function testStaleLoginPageCookies() {
+  const h = createLoginPageCookieHarness();
+
+  // The cleanup is limited to the memoQ login URL.
+  assert.equal(h.isMemoqLoginUrl('https://memoq.invalid/memoqweb/login?return=1'), true);
+  assert.equal(h.isMemoqLoginUrl('https://memoq.invalid/memoqweb/login'), true);
+  assert.equal(h.isMemoqLoginUrl('https://memoq.invalid/memoqweb/editor/projects/p/docs/d'), false);
+  assert.equal(h.isMemoqLoginUrl('not a url'), false);
+
+  // Non-login routes never touch cookies.
+  {
+    const { view, calls } = loginPageView([]);
+    await h.clearStaleLoginCookiesOnView(view, 'https://memoq.invalid/memoqweb/editor/projects/p/docs/d');
+    assert.deepEqual(calls, [], 'a non-login Engine route leaves cookies alone');
+  }
+
+  // A login page drops stale native memoQ cookies once, flushes and reloads.
+  {
+    const { view, calls, removed } = loginPageView([
+      { name: 'X-CSRF-TOKEN', domain: '.memoqworld.com', path: '/' },
+      { name: 'session', domain: 'memoqworld.com', path: '/memoqweb' },
+      { name: 'other', domain: 'other.invalid', path: '/' },
+    ]);
+    const loginUrl = 'https://memoq.invalid/memoqweb/login?return=1';
+    await h.clearStaleLoginCookiesOnView(view, loginUrl);
+    assert.deepEqual(calls[0], ['get', { url: 'https://memoq.invalid' }],
+      'only cookies for the login origin are inspected');
+    assert.deepEqual(removed, [
+      ['https://memoq.invalid/', 'X-CSRF-TOKEN'],
+      ['https://memoq.invalid/memoqweb', 'session'],
+    ], 'only stale memoQ-world cookies are removed, each at its origin+path');
+    assert.ok(calls.some((c) => c[0] === 'flush'), 'cookies are flushed after removal');
+    assert.ok(calls.some((c) => c[0] === 'loadURL' && c[1] === loginUrl),
+      'the login page is reloaded after clearing stale cookies');
+    assert.ok(h.logs.some((line) => line.includes('stale memoQ login cookies cleared: 2')),
+      'the cleanup is observable in the log');
+    const before = calls.length;
+    await h.clearStaleLoginCookiesOnView(view, loginUrl);
+    assert.equal(calls.length, before, 'a view is cleaned up only once');
+  }
+
+  // No memoQ cookies -> no removal and no reload.
+  {
+    const { view, calls } = loginPageView([{ name: 'other', domain: 'other.invalid', path: '/' }]);
+    await h.clearStaleLoginCookiesOnView(view, 'https://memoq.invalid/memoqweb/login');
+    assert.ok(!calls.some((c) => c[0] === 'remove'), 'unrelated cookies are never removed');
+    assert.ok(!calls.some((c) => c[0] === 'loadURL'), 'the page is not reloaded when nothing was removed');
+  }
+}
+
+async function runHostBehavior() {
+  await testUpdateDownloadIntegrity();
+  await testUpdateDownloadTargets();
+  await testUpdateFeedAndCache();
+  await testUpdateDialog();
+  await testEngineRouteRestore();
+  await testLifecycleHandlers();
+  testDidFailLoadGuards();
+  testTrayIconSelection();
+  testProfileMarkerMigration();
+  await testLegacyCookieCleanup();
+  await testStaleLoginPageCookies();
+}
+
+runHostBehavior().then(() => {
+  // Temporary diagnostic trace was removed for privacy: no env gate, no IPC,
+  // no renderer writer, no bridge event route.
+  assert.ok(!main.includes('SERAPI_TRACE'), 'host has no temporary trace env gate');
+  assert.ok(!main.includes("ipcMain.handle('trace:"), 'host has no trace IPC handlers');
+  assert.ok(!preload.includes('trace:'), 'preload exposes no trace IPC');
+  assert.ok(!workspaceJs.includes('traceEvent'), 'workspace has no trace writer');
+  assert.ok(!bridge.includes("'trace'"), 'bridge has no trace event route');
+  console.log('HOST_CONTRACT: PASS');
+}, (err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

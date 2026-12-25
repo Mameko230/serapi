@@ -353,4 +353,38 @@ assert.ok(failedConfirm.toasts.some((message) => message.includes('确认未生�
   && message.includes('synthetic confirm failure')), JSON.stringify(failedConfirm.toasts));
 assert.strictEqual(failedConfirm.refreshes.length, 1, 'a real confirm failure refreshes statuses immediately');
 
+// engine-document-opened: when the Engine navigates into a document the main
+// process emits this route-level event. The workspace must call the global
+// handleEngineDocumentOpened auto-load path and NOT run the rows-updated
+// status/detail/refresh side effects.
+{
+  const docOpened = [];
+  const sideEffects = {
+    status: 0, statusRows: 0, statusLoaded: 0, detail: 0, refresh: 0, meta: 0, tag: 0,
+  };
+  context.handleEngineDocumentOpened = () => docOpened.push(true);
+  const docApi = context.window.SerapiEngineEvents.create(Object.assign({}, deps, {
+    scheduleStatusSync: () => { sideEffects.status += 1; },
+    scheduleStatusForRowIds: () => { sideEffects.statusRows += 1; },
+    scheduleLoadedStatusRefresh: () => { sideEffects.statusLoaded += 1; },
+    scheduleDetailSync: () => { sideEffects.detail += 1; },
+    scheduleEngineRefresh: () => { sideEffects.refresh += 1; },
+    refreshPageMeta: () => { sideEffects.meta += 1; },
+    refreshTagProfile: () => { sideEffects.tag += 1; },
+  }));
+  docApi.init();
+  context.handler({ type: 'engine-document-opened' });
+  assert.strictEqual(docOpened.length, 1,
+    'engine-document-opened invokes the workspace auto-load handler');
+  assert.deepStrictEqual(sideEffects, {
+    status: 0, statusRows: 0, statusLoaded: 0, detail: 0, refresh: 0, meta: 0, tag: 0,
+  }, 'document-opened is a route event, not a rows-updated status/detail/refresh notification');
+  context.handler({ type: 'engine-document-opened', data: { extra: 'synthetic' } });
+  assert.strictEqual(docOpened.length, 2,
+    'every navigation into a document triggers the auto-load path again');
+  context.handler(null);
+  assert.strictEqual(docOpened.length, 2, 'a null event is ignored');
+  delete context.handleEngineDocumentOpened;
+}
+
 console.log('ENGINE_EVENTS_TEST: PASS');

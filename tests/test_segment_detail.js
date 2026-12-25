@@ -56,8 +56,11 @@ function harness(seg, detail, options) {
   // is observable (and cannot hide behind a same-length array).
   let hits = opts.hits || [];
   const hitsWrites = [];
-  const api = context.window.SerapiSegmentDetail.create({
-    document: { querySelector: () => null }, window: context.window,
+  const sharedDeps = {
+    document: {
+      querySelector: (selector) => (opts.alreadyPainted && selector === '#codePane .b-target-editor' ? {} : null),
+    },
+    window: context.window,
     ctx: {
       get workspaceSource() { return 'engine-listRows'; },
       get segments() { return segments; }, get state() { return state; },
@@ -74,10 +77,13 @@ function harness(seg, detail, options) {
     loadVirtualBlock: async () => {}, renderEditor: () => calls.push('render'),
     applyTermHighlights: noop, scheduleTermHighlights: noop, scheduleAmbientWork: noop, markDraftPending: () => false,
     renderSegmentList: noop, loadHitsForSegment: async () => { calls.push('hits'); },
-    loadContextForSegment: noop, scheduleLiveQaLint: noop, scheduleHitsPrefetch: noop,
+    loadContextForSegment: () => { calls.push('context'); },
+    scheduleLiveQaLint: noop, scheduleHitsPrefetch: noop,
     nextVisibleSegmentFrom: () => null, targetStateText: () => '', applyLimitSnapshot: noop,
     computeLimitSnapshot: () => ({}), toast: () => {}, $: () => ({ textContent: '' }),
-  });
+  };
+  const extraDeps = typeof opts.deps === 'function' ? opts.deps(calls, seg, state) : (opts.deps || {});
+  const api = context.window.SerapiSegmentDetail.create(Object.assign(sharedDeps, extraDeps));
   return { api, calls, hitsWrites, getHits: () => hits };
 }
 
@@ -458,6 +464,74 @@ async function detailLoadNeverClearsHits() {
   }
 }
 
+// First editable frame: when the detail arrives the editor must render before
+// optional QA lint, TM/TB, preview context, and the deferred list/ambient
+// repaint. Hanging hits/context requests and the 60ms list timer must not block
+// the editable body.
+async function firstEditableRenderNotBlockedByMetadataOrQa() {
+  const seg = segment('native-strong', '${x}', false);
+  seg._detailLoaded = false;
+  seg._detailLoading = false;
+  const serverDetail = detail(null);
+  serverDetail.tgt = 'server-tgt';
+  serverDetail.tgtLines = ['server-tgt'];
+  serverDetail.tgtRuns = [[{ t: 'text', v: 'server-tgt' }]];
+  const realSetTimeout = context.setTimeout;
+  const scheduled = [];
+  context.setTimeout = (fn, ms) => { scheduled.push({ fn, ms }); return scheduled.length; };
+  let renderedSeg = null;
+  let loadingAtRender = null;
+  try {
+    const h = harness(seg, serverDetail, {
+      alreadyPainted: true,
+      deps: (calls) => ({
+        renderEditor: (target) => {
+          calls.push('render');
+          renderedSeg = target;
+          loadingAtRender = target._detailLoading;
+        },
+        loadHitsForSegment: () => { calls.push('hits'); return new Promise(() => {}); },
+        loadContextForSegment: () => { calls.push('context'); return new Promise(() => {}); },
+        scheduleLiveQaLint: (target, delay) => {
+          calls.push('qa');
+          assert.strictEqual(target, seg);
+          assert.strictEqual(delay, 0);
+        },
+        scheduleAmbientWork: () => calls.push('ambient'),
+        renderSegmentList: () => calls.push('list'),
+      }),
+    });
+    await h.api.load(0);
+    assert.strictEqual(h.calls.filter((call) => call === 'render').length, 1,
+      'an already painted row gets exactly one editable render when detail arrives');
+    assert.strictEqual(renderedSeg, seg);
+    assert.strictEqual(loadingAtRender, false,
+      'the detail loading guard is cleared before the first editable render');
+    assert.strictEqual(seg._detailLoading, false);
+    assert.strictEqual(seg._detailLoaded, true);
+    const pos = (name) => h.calls.indexOf(name);
+    assert.ok(pos('render') >= 0, 'the editable body was rendered');
+    assert.ok(pos('render') < pos('hits'), 'render happens before the slow TM/TB request starts');
+    assert.ok(pos('render') < pos('context'), 'render happens before the preview-context request starts');
+    assert.ok(pos('render') < pos('qa'), 'render happens before QA lint is scheduled');
+    assert.strictEqual(pos('list'), -1, 'the segment list repaint is deferred out of the first frame');
+    const ambientBeforeTimer = h.calls.filter((call) => call === 'ambient').length;
+    assert.strictEqual(ambientBeforeTimer, 1,
+      'only the pre-read ambient schedule has run; the post-detail ambient pass is deferred');
+    assert.strictEqual(scheduled.length, 1, 'one deferred list/ambient timer is pending');
+    assert.strictEqual(scheduled[0].ms, 60, 'metadata/list repaint is deferred by 60ms');
+    scheduled[0].fn();
+    assert.ok(h.calls.includes('list'), 'the deferred timer repaints the segment list');
+    assert.strictEqual(h.calls.filter((call) => call === 'ambient').length, ambientBeforeTimer + 1,
+      'the post-detail ambient pass runs only after the deferred timer fires');
+    assert.ok(pos('render') < pos('list'), 'the editable render precedes the deferred list repaint');
+    assert.ok(pos('list') < h.calls.lastIndexOf('ambient'),
+      'the post-detail ambient pass runs after the list repaint');
+  } finally {
+    context.setTimeout = realSetTimeout;
+  }
+}
+
 async function main() {
   const unavailable = { no: 1, key: 'k1', _virtual: false, _detailLoaded: false, _detailLoading: false };
   const first = harness(unavailable, null);
@@ -465,6 +539,10 @@ async function main() {
   assert.strictEqual(unavailable._detailUnavailable, true);
   assert.strictEqual(unavailable._detailLoading, false);
   assert.ok(first.calls.includes('render'));
+  assert.ok(first.calls.includes('context'),
+    'an unavailable readSegment still loads the first segment preview context (separate document API)');
+  assert.ok(first.calls.includes('hits'),
+    'hits load independently even when readSegment is unavailable');
 
   for (const editing of [false, true]) {
     const current = segment('native-strong', '${x}', editing);
@@ -586,6 +664,7 @@ async function main() {
   await selectionDetailNeverActivatesEngineRow();
   await blockLoadsNeverStealFocusOrCaret();
   await virtualScrollNeverChangesFocusRow();
+  await firstEditableRenderNotBlockedByMetadataOrQa();
   console.log('SEGMENT_DETAIL_TEST: PASS');
 }
 
