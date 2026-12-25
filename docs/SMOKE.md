@@ -667,7 +667,7 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
    - 滚动段列表期间 `hits` 零赋值（纯渲染层问题由签名守卫挡住，非横跳来源）。
 2. 修复后（dev 真机）：段 6 输入 → Ctrl+Enter 自动前进段 7，9 秒观察窗内 MutationObserver 零「没有记忆或术语命中」记录，面板稳定显示段 7 真实命中（TB×2 + TM）。
 3. 同一 PR 附带：后台刷新失败不再写全局错误条/整面板重建（旧命中原位保留，auto-refresh 自然重试）；AR 行 hitDomKey 去 tgt（编辑时不再整行重建闪烁）；docChanged 与窗口滑动路径显式负责命中作废与重载。
-4. 守卫：`tests/test_segment_detail.js`、`tests/test_filter_runtime.js`、`tests/test_engine_generation_guards.js`、`tests/test_hits_core.js`（行为）；`tests/test_e282_hits_pane.py`（仅 engineSync hitsCache/hitsManager 注入接线）；全量 `python tests/run_all.py --full` 183/183。**2026-12-25 残余风险：真实 sidecar normalize 快照总带 `hits: []` 会绕过 applySnapshot 的保留门，见 BUGS E389（待修）。**
+4. 守卫：`tests/test_segment_detail.js`、`tests/test_filter_runtime.js`、`tests/test_engine_generation_guards.js`、`tests/test_hits_core.js`（行为）；`tests/test_e282_hits_pane.py`（真实 sidecar `_workspace_normalize` 断言无 `hits` 字段 + engineSync hitsCache/hitsManager 接线）；全量 `python tests/run_all.py --full` 183/183。**2026-12-25 E389 已修：normalize 快照省略 `hits`，真实同文档全量快照不再清空命中；真实 memoQ/安装版待真机复测。**
 5. 待真机补充：用户日常长文档（真实 TB/TM 混合负载）上复核滚动段列表时面板是否还有视觉闪烁；慢网络下骨架展示时长观感。
 
 

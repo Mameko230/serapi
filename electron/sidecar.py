@@ -382,7 +382,6 @@ def _workspace_normalize(params):
         "segments": rows,
         "contextLines": [],
         "qa": [],
-        "hits": [],
         "dictionary": None,
     }
     return snapshot

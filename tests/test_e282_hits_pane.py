@@ -44,18 +44,22 @@ a real document change. A module behavior harness supplies its own Map/token
 manager, so it cannot prove app.js passes the *same* hitsCache/hitsManager.
 Everything else is covered by the behavior tests listed above.
 
-Known follow-up (found during migration, product untouched): the real
-electron/sidecar.py `_workspace_normalize` snapshot still returns an explicit
-`hits: []`. In real same-document full-snapshot refreshes that makes
-`Array.isArray(snapshot.hits)` true and overrides the visible hits with `[]`;
-the app-level guard here uses snapshots without a hits field (the E282 design
-assumption). Tracked for a separate bug-fix change (drop `hits` from the
-normalize snapshot or only accept empties on documentChanged).
+E389 (fixed): the real electron/sidecar.py `_workspace_normalize` snapshot used
+to return an explicit `hits: []`, which made `Array.isArray(snapshot.hits)`
+true and cleared the visible hits on every same-document full-snapshot
+refresh. The normalize snapshot now omits `hits`; this file drives the real
+sidecar function with a synthetic row and asserts the field is absent, while
+tests/test_filter_runtime.js proves a snapshot without hits preserves the
+pane. This is the cross-boundary guard: sidecar shape + app behavior.
 """
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "electron"))
+import sidecar  # noqa: E402
+
 app = (ROOT / "electron" / "workspace" / "app.js").read_text(encoding="utf-8")
 
 # 跨模块共享接线：docChanged 的命中作废（hitsCache.clear / hitsManager.invalidate）
@@ -69,5 +73,15 @@ assert re.search(r"\bhitsCache\b", engineDeps), \
     "engine-sync 必须注入 app 的 hitsCache，docChanged 才能清掉工作区命中缓存"
 assert re.search(r"\bhitsManager\b", engineDeps), \
     "engine-sync 必须注入 app 的 hitsManager，docChanged 才能作废在途命中请求令牌"
+
+# E389: the real normalize snapshot must not fabricate an empty hits array;
+# applySnapshot only preserves the pane when the field is absent.
+snapshot = sidecar._workspace_normalize({"rows": [{
+    "rowNo": 1, "rowId": "synthetic-row",
+    "src": "synthetic source", "tgt": "synthetic target", "status": "edited",
+}]})
+assert snapshot.get("ok") is not False and len(snapshot.get("segments") or []) == 1, snapshot
+assert "hits" not in snapshot, \
+    "normalize snapshot must omit hits so applySnapshot preserves visible hits"
 
 print("E282_HITS_PANE_TEST: PASS")
