@@ -150,6 +150,7 @@ function makeInsertHarness(hitsToInsert, options) {
   const wholeTexts = [];
   const routingCalls = [];
   const toasts = [];
+  const noted = [];
   const api = mapContext.window.SerapiHitInsert.create({
     document: { querySelector: () => null },
     selectHits: () => hitsToInsert,
@@ -164,26 +165,27 @@ function makeInsertHarness(hitsToInsert, options) {
     insertWholeTokensAtTarget: (tokens) => {
       routingCalls.push('wholeTokens');
       wholeTokens.push(...tokens);
-      return true;
+      return !opts.failInsert;
     },
     insertTokensAtTarget: (tokens) => {
       routingCalls.push('caretTokens');
       insertedTokens.push(...tokens);
-      return true;
+      return !opts.failInsert;
     },
     insertWholeTextAtTarget: (text) => {
       routingCalls.push('wholeText');
       wholeTexts.push(text);
-      return true;
+      return !opts.failInsert;
     },
     insertTextAtTarget: (text) => {
       routingCalls.push('caretText');
       caretTexts.push(text);
-      return true;
+      return !opts.failInsert;
     },
     stripHitTagMarkers: (value) => value,
+    onHitInserted: (seg, hit) => noted.push({ seg, hit }),
   });
-  return { api, insertedTokens, wholeTokens, caretTexts, wholeTexts, routingCalls, toasts };
+  return { api, insertedTokens, wholeTokens, caretTexts, wholeTexts, routingCalls, toasts, noted };
 }
 const tmHit = {
   type: 'TM', tgt: 'A ${x} ${y} end', tgtTokens: tmStrippedTarget,
@@ -217,12 +219,16 @@ assert.ok(unmatchedInsert.toasts.some((message) => message.includes('不对应')
 function wholeInsertRoutingBehavior() {
   // Plain TM + replace: whole text replace only.
   {
-    const h = makeInsertHarness([{ type: 'TM', tgt: '整段 TM 译文' }], { mode: 'replace' });
+    const hit = { type: 'TM', tgt: '整段 TM 译文', rate: '88%' };
+    const h = makeInsertHarness([hit], { mode: 'replace' });
     h.api.insertHit(0);
     assert.deepStrictEqual(h.routingCalls, ['wholeText'],
       'a plain TM in replace mode replaces the whole target through insertWholeTextAtTarget');
     assert.deepStrictEqual(h.wholeTexts, ['整段 TM 译文']);
     assert.deepStrictEqual(h.caretTexts, [], 'the caret text path is not used for a TM whole replace');
+    assert.strictEqual(h.noted.length, 1, 'a successful TM insertion notifies the similarity owner');
+    assert.strictEqual(h.noted[0].seg, segXY);
+    assert.strictEqual(h.noted[0].hit, hit);
   }
   // Tag-bearing TM + replace: whole token replace only.
   {
@@ -242,6 +248,7 @@ function wholeInsertRoutingBehavior() {
       'a TB hit inserts at the caret/selection even when the TM preference is replace');
     assert.deepStrictEqual(h.wholeTexts, [], 'a TB hit never replaces the whole target');
     assert.deepStrictEqual(h.caretTexts, ['术语译文']);
+    assert.strictEqual(h.noted.length, 0, 'a TB insertion never notifies the TM similarity hook');
   }
   // A TB hit that carries target tokens still never takes the TM whole-token path.
   {
@@ -261,6 +268,13 @@ function wholeInsertRoutingBehavior() {
     assert.deepStrictEqual(h.routingCalls, ['caretText'],
       'a TM hit with the caret preference inserts at the caret instead of replacing');
     assert.deepStrictEqual(h.wholeTexts, []);
+    assert.strictEqual(h.noted.length, 1, 'the caret TM insertion still notifies the similarity owner');
+  }
+  // Failed insertion: no similarity notification.
+  {
+    const h = makeInsertHarness([{ type: 'TM', tgt: '整段 TM 译文', rate: '72%' }], { mode: 'caret', failInsert: true });
+    h.api.insertHit(0);
+    assert.strictEqual(h.noted.length, 0, 'a rejected TM insertion does not change similarity');
   }
 }
 wholeInsertRoutingBehavior();

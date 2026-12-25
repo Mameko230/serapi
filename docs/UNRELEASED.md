@@ -6,6 +6,8 @@
 
 ## 待发版摘要
 
+E394：修复长文档插入 TM 后段列表相似度不更新——虚拟列表周期补丁复制原始 `tmRate` 并 rate-only patch；单行刷新转发 `tmRate`/触发 rate-only 事件；`applyRemoteSegment` 支持 rate-only 且不重建编辑器；TM 命中成功插入后乐观采用该命中的 match rate（TB/失败/非法值不动），保存后的 Engine `meta.matchRate` 仍为权威。
+
 E393：段列表滚动条在玻璃透明度 0% / 任意壁纸上保持可见——新增主题派生的胶囊轨道与墨色 thumb（不依赖 `--line`/面板 alpha）、11px 命中区 + 5px 视觉 thumb、悬停/拖动分级状态、`scrollbar-gutter: stable`；移除会被 Chromium 标准滚动条覆盖的 `scrollbar-width/scrollbar-color` 混用。
 
 E392：实时 QA 的 0ms 触发真正在下一 macrotask 执行（不再被 `Number(delay) || 320` 降成 320ms）；0ms 请求与进行中的 hits 刷新/未完成 detail 加载合并，完成后再触发；QA 结果相同时不重写右栏 DOM、不触碰编辑器/术语高亮；输入与切段仍保留 320ms 去抖。
@@ -28,6 +30,7 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | 修复（段列表相似度同步；A/B，owner `engine-sync` + `hit-insert` + `bridge/rows_api`） | E394 插入 TM 后段列表相似度不更新（虚拟补丁/单行刷新/TM 乐观相似度） | 待建 PR | lead | 离线行为/全量 183/183；真实 memoQ 待真机（隔离 dev 会话副本未认证） |
 | 待发版 | 界面优化（段列表滚动条；A，owner `styles.css` 段列表样式） | E393 段列表滚动条在 0% 玻璃/任意壁纸下可见：主题胶囊轨道 + 分级 thumb | 待建 PR | lead | 隔离 dev + 合成列表/壁纸截图；真实壁纸/安装版目检待复测 |
 | 待发版 | 行为改进（实时 QA 调度；A，owner `qa-intelligence` + `qa-view` + `app` 接线） | E392 实时 QA 0ms 触发 + hits/detail 合并 + 结果签名短路（不产生高亮抖动） | 待建 PR | lead | 离线行为/全量 183/183 + 隔离 dev fixture 启动通过；真实 memoQ/安装版手感待复测 |
 | 待发版 | 修复（TM 详情历史；B，owner `bridge/hits.js` + `electron/sidecar.py` 字段映射） | E391 TM 命中详情缺少“更新”历史：转发并归一化 `modifier/lastModified` | 待建 PR | lead | 离线行为（修复前红/后绿）；真实 memoQ TM 响应待真机 |
@@ -127,3 +130,11 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 - **问题**：段列表 `#segList` 原滚动条 7px、thumb `--line` 75%、轨道全透明、hover 才到 `--line`，并同时写了标准 `scrollbar-width/scrollbar-color` 与 `::-webkit-scrollbar`；面板玻璃透明度 0% 时 `--line`/面板几乎消失，thumb 融进壁纸，hover/拖动也不明显。`.seg-list` 基础规则里的 `scrollbar-width: thin` 还会让 Chromium 走标准滚动条（原生箭头），自定义 thumb/track 不生效。
 - **实现（A，仅段列表样式）**：`.seg-list` 移除 `scrollbar-width`；`#segList` 使用 `::-webkit-scrollbar` 自定义：11px 命中区、`scrollbar-gutter: stable`；轨道 7px 胶囊（`color-mix(in srgb, var(--panel) 44%, transparent)`），thumb 5px（`var(--ink)` 40% → 列表 hover 58% → thumb hover/active 72%，`min-height: 36px`，透明 border + `background-clip: content-box`）。颜色在使用处直接 `color-mix` 主题 token，随 paper/mist/graphite/dark 主题解析，不依赖 `--panel-alpha`/`--line`（不新增会影响其它滚动条）。
 - **守卫/验证**：`tests/test_segment_list_perf.js` 新增结构/稳定视觉 token 断言（主题派生 track/thumb 不使用 `--line`、宽命中区 + content-box 细 thumb、最小长度、hover/active 分级、`scrollbar-gutter: stable`、不得恢复标准 `scrollbar-color/width`）；隔离 dev fixture 注入 27 行合成列表 + 合成渐变壁纸 + 面板 alpha 0，CDP 计算 track `rgba(34,41,39,.44)` / thumb `rgba(232,237,233,.40)`，裁剪截图可见胶囊轨道与浅色 thumb、无原生箭头。真实用户壁纸/安装版目检待按 SMOKE E393 复测。
+
+### E394 插入 TM 后段列表相似度不更新（2026-12-25）
+
+- **问题（用户反馈；截图文档 3618 段）**：memoQ 中插入 TM 后行相似度会变化，但 Serapi 长文档段列表不跟随。定位到四处：① 长文档走虚拟列表，周期 `listRows` 补丁只同步 status/文本/locked/maxLen，**未复制 rate/tmRate**；② `bridge/rows_api.js` 单行刷新 payload 读 `entry.rate`（rows_store 字段是 `tmRate`），且只按 src/tgt/status 判断内容事件，rate-only 变化被丢；③ `applyRemoteSegment` 在文本/状态未变时提前 return，rate-only 更新无法应用；④ 插入 TM 只改本地模型不写 Engine，未保存前 Engine `meta.matchRate` 仍是旧值（原生 memoQ 会本地即时更新）。
+- **修复（A/B，owner `engine-sync.js` + `hit-insert.js` + `bridge/rows_api.js`；`app.js` 仅一行 delegate + deps 接线）**：虚拟补丁读取原始 `row.tmRate`（兼容 `rate`）并纳入 `before` 比较，rate-only 变化只 `patchSegmentListRow` 不重建编辑器/不 reload detail；`rows_api.refresh` payload 发 `tmRate`（兼容 `rate`）且 rate-only 也发 `row-content-updated`/`rows-updated`；`applyRemoteSegment` 增加 `rateChanged` 支持；`hit-insert` 在 TM 成功插入（片段/整句/caret）后调用 `onHitInserted(seg,h)` → `engineSync.noteHitInserted` 解析 `h.rate` 乐观设置 `seg.rate` 并 patch；TB/失败/非法 rate/相同 rate 不动作。保存后 PUT 响应 `meta.matchRate` / 后续 `listRows` 的 Engine 值仍为权威（虚拟补丁与 `applyStatusOnlyRefresh` 会覆盖乐观值）。
+- **不改/边界**：不改写回语义/状态机/文本模型/搜索/筛选；只更新段 `rate` 与列表行；不覆盖 dirty/本地写回行的远端文本；不改 `hits` 缓存。
+- **守卫**：`tests/test_engine_generation_guards.js`（真实 engine-sync：虚拟 listRows rate-only 只 patch 该行、编辑器/detail 0 次；远程 rate-only；`noteHitInserted` TM 乐观更新/TB/非法/幂等）、`tests/test_row_refresh.js`（真实 rows_api.refresh：`tmRate` 转发、rate-only content event）、`tests/test_hit_insert.js`（TM 成功插入通知 similarity owner，TB/失败不通知）；app wiring/module wiring PASS。临时变异红验证另行记录。
+- **验证/待真机**：离线全量 183/183、Electron 12/12、check_arch PASS。隔离 dev 尝试用备份登录 cookie 启动真实模式时只到 memoQ 登录页（会话副本未认证），因此未做真实 memoQ 插入验证；真实 memoQ 合成测试文档 / 安装版手感待按 SMOKE E394 复测。v2.5.4 仍 latest，E394 进入待发版。

@@ -284,6 +284,8 @@ function applyRemoteSegment(remote) {
   const targetChanged = String(target.tgt || "") !== String(remote.tgt || "");
   const textChanged = sourceChanged || targetChanged;
   const statusChanged = oldStatus !== nextStatus;
+  const rateChanged = remote.rate !== undefined && remote.rate !== null
+    && Number(remote.rate) !== Number(target.rate);
   // Engine DOM row events can carry a stale, lower status (observed after
   // document switches: DOM says untranslated while rowStatuses/listRows say
   // edited). Never let that remote mirror downgrade the canonical server state.
@@ -295,7 +297,7 @@ function applyRemoteSegment(remote) {
       && String(remote.tgt) === String(target.tgt || "")) {
     delete target._localWrittenTgt;
   }
-  if (!textChanged && !applyStatus) return;
+  if (!textChanged && !applyStatus && !rateChanged) return;
   if (target._dirty || target._userEdited) {
     target._remoteUpdated = true;
     const conflictKey = String(target.key || target.no);
@@ -341,6 +343,22 @@ function applyRemoteSegment(remote) {
     if (sourceChanged) refreshHitsAfterAction(target, "remote-source", 150);
   }
   if (applyStatus) refreshNativeProgress();
+}
+// E394: memoQ updates a row's similarity when a TM match is inserted. The
+// workspace edits locally before saving, so the Engine meta may still carry the
+// old matchRate; mirror the inserted TM hit's rate optimistically. The next
+// listRows/write response stays authoritative and overrides it when the server
+// meta changes. TB hits do not change similarity; malformed rates are ignored.
+function noteHitInserted(seg, hit) {
+  if (!seg || !hit || hit.type !== "TM") return false;
+  const match = String(hit.rate == null ? "" : hit.rate).match(/\d+(?:\.\d+)?/);
+  if (!match) return false;
+  const rate = Math.round(Number(match[0]));
+  if (!Number.isFinite(rate) || rate < 0) return false;
+  if (Number(seg.rate) === rate) return false;
+  seg.rate = rate;
+  patchSegmentListRow(seg);
+  return true;
 }
 function queueRemoteContentRows(rows) {
   if (!Array.isArray(rows) || !rows.length || getWorkspaceSource() !== "engine-listRows") return;
@@ -753,7 +771,14 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
             }
             if (remoteTgt !== undefined) delete seg._localWrittenTgt;
           }
-          const before = [seg.status, seg.tgt, seg.src, seg.locked, seg.maxLen].join("\u0001");
+          // E394: listRows also carries the row similarity (meta.matchRate).
+          // Long docs use this virtual patch path; without copying rate a
+          // refreshed match rate never reaches the segment list.
+          const before = [seg.status, seg.tgt, seg.src, seg.locked, seg.maxLen, seg.rate].join("\u0001");
+          const incomingRate = row.tmRate !== undefined && row.tmRate !== null ? row.tmRate : row.rate;
+          if (incomingRate !== undefined && incomingRate !== null && Number(incomingRate) !== Number(seg.rate)) {
+            seg.rate = incomingRate;
+          }
           if (row.status && statusAuthority.canProject({
             key: seg.key, status: row.status, source: "listRows",
           })) {
@@ -789,7 +814,7 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
           }
           if (row.locked !== undefined) seg.locked = !!row.locked;
           if (row.maxLen !== undefined) seg.maxLen = Number(row.maxLen) || 0;
-          if (before !== [seg.status, seg.tgt, seg.src, seg.locked, seg.maxLen].join("\u0001")) changed.push(seg);
+          if (before !== [seg.status, seg.tgt, seg.src, seg.locked, seg.maxLen, seg.rate].join("\u0001")) changed.push(seg);
         }
         for (const seg of changed) patchSegmentListRow(seg);
         return true;
@@ -959,6 +984,7 @@ async function pollEngineForRealRows() {
 }
     return {
       applyRemoteSegment,
+      noteHitInserted,
       queueRemoteContentRows,
       loadVirtualBlock,
       loadVirtualBlockNow,

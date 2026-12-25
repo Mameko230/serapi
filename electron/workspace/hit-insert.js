@@ -18,6 +18,12 @@
     const insertWholeTextAtTarget = deps.insertWholeTextAtTarget;
     const insertTextAtTarget = deps.insertTextAtTarget;
     const stripHitTagMarkers = deps.stripHitTagMarkers;
+    const onHitInserted = typeof deps.onHitInserted === "function" ? deps.onHitInserted : () => {};
+
+function afterTargetInserted(seg, h) {
+  if (!seg || !h || h.type !== "TM") return;
+  try { onHitInserted(seg, h); } catch (_) {}
+}
 
 function insertHit(index) {
   // Hit rows store the global hits index. Keyboard shortcuts use the visible
@@ -36,6 +42,7 @@ function insertHit(index) {
         toast("请先点进译文行");
         return;
       }
+      afterTargetInserted(seg, h);
       toast(mappedFragment.dropped
         ? `已插入 TM 片段（跳过 ${mappedFragment.dropped} 个原文没有的 Tag）`
         : "已插入 TM 片段");
@@ -53,6 +60,7 @@ function insertHit(index) {
         ? insertWholeTokensAtTarget(mapped.tokens)
         : insertTokensAtTarget(mapped.tokens);
       if (!inserted) { toast("请先点进译文行"); return; }
+      afterTargetInserted(seg, h);
       toast(mapped.dropped
         ? `已插入 TM（跳过 ${mapped.dropped} 个原文没有的 Tag）`
         : `已插入 TM（${stats.tags} 个 Tag${stats.newlines ? `，含 ${stats.newlines} 个换行` : ""}）`);
@@ -72,6 +80,7 @@ function insertHit(index) {
     ? insertWholeTextAtTarget(text)
     : insertTextAtTarget(text);
   if (!inserted) { toast("请先点进译文行"); return; }
+  afterTargetInserted(seg, h);
   toast(`已插入 ${h.type === "TB" ? "术语" : "TM"} 命中`);
 }
 
