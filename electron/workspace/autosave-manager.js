@@ -15,6 +15,7 @@
     function capture(seg, lines, tokens) {
       return {
         seg,
+        documentUrl: typeof deps.getDocumentUrl === "function" ? String(deps.getDocumentUrl() || "") : "",
         lines: (Array.isArray(lines) ? lines : deps.readLines()).slice(),
         tokens: tokens === null ? null
           : (Array.isArray(tokens) ? tokens : deps.readTokens()),
@@ -28,12 +29,19 @@
 
     function cancel(seg) {
       if (!seg) return;
-      unschedule(timers.get(rowKey(seg)));
-      timers.delete(rowKey(seg));
+      const key = timerKey(seg);
+      unschedule(timers.get(key));
+      timers.delete(key);
     }
 
     function persist(snapshot) {
       return deps.saveDraft(snapshot.seg, snapshot.lines, snapshot.tokens);
+    }
+
+    function timerKey(seg, documentUrl) {
+      const url = typeof documentUrl === "string"
+        ? documentUrl : (typeof deps.getDocumentUrl === "function" ? String(deps.getDocumentUrl() || "") : "");
+      return url + "\u0000" + rowKey(seg);
     }
 
     function noteStored(stored) {
@@ -54,12 +62,18 @@
       // Callers that just changed the model programmatically must pass that
       // new snapshot explicitly; the DOM has not rendered it yet.
       const snapshot = capture(seg, lines, tokens);
-      const key = rowKey(seg);
+      const key = timerKey(seg, snapshot.documentUrl);
       note("草稿保存中…");
       cancel(seg);
       const timer = schedule(() => {
         if (timers.get(key) !== timer) return;
         timers.delete(key);
+        // A delayed save never crosses documents. The active row was already
+        // flushed synchronously by docChanged before the URL changed; any
+        // older pending timer is dropped instead of writing to the new key.
+        if (snapshot.documentUrl
+            && typeof deps.getDocumentUrl === "function"
+            && String(deps.getDocumentUrl() || "") !== snapshot.documentUrl) return;
         noteStored(persist(snapshot));
       }, delay);
       timers.set(key, timer);

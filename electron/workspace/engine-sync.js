@@ -670,6 +670,9 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
       documentGeneration += 1;
       documentTransitionLocks += 1;
       transitionLocked = true;
+      // A same-signature guard from the previous document must never short
+      // circuit installation of the new document after a slower transition.
+      if (typeof setLastRowsSignature === "function") setLastRowsSignature("");
       // Native/task-page navigation bypasses the switch dialog. Persist the
       // previous document's dirty row before its DOM is replaced, and cancel
       // the debounced timer so it cannot write new-document text into the old

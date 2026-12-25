@@ -25,6 +25,23 @@
     const clearConfirmWatchdog = deps.clearConfirmWatchdog;
     const perfAdd = deps.perfAdd;
     const perfOn = deps.perfOn;
+    const getDocumentGeneration = deps.getDocumentGeneration;
+
+    // E385 P0: editor DOM and model belong to one document generation. The
+    // remembered-row restore runs before the first new-document render; its
+    // reconcile must never adopt the previous document's still-mounted DOM.
+    // Legacy unit harnesses without a generation provider keep the old path.
+    function ownsDocumentDom(seg) {
+      if (!seg || seg._virtual || seg._loading || !seg.key) return false;
+      const keyEl = typeof $ === "function" ? $("#editorKey") : null;
+      if (!keyEl || String(keyEl.textContent || "").trim() !== String(seg.key).trim()) return false;
+      if (typeof getDocumentGeneration !== "function") return true;
+      const pane = document && typeof document.querySelector === "function"
+        ? document.querySelector("#codePane") : null;
+      const rendered = pane && pane.dataset ? pane.dataset.editorDocumentGeneration : undefined;
+      if (rendered === undefined || rendered === "") return false;
+      return String(rendered) === String(Number(getDocumentGeneration()) || 0);
+    }
 
     // E284：跟踪目标编辑器的 IME 组合状态。组合期间 input 事件 isComposing=true
     // 被 handle 早退，_dirty 保持 false，远端更新闸（_dirty/_userEdited）拦不住——
@@ -138,6 +155,7 @@
     // 所有编辑保护门正常接管。返回是否有收编。
     function reconcile(seg) {
       if (!seg || seg.locked) return false;
+      if (typeof getDocumentGeneration === "function" && !ownsDocumentDom(seg)) return false;
       // E293: compare on a pill-aware basis. Raw textContent includes badge
       // text, so every untouched row with tags falsely read as modified and
       // was adopted as a dirty draft on focusout/switch-away.
@@ -158,8 +176,12 @@
     // before rebuilding from model.
     function commit(seg) {
       if (!seg || seg.locked || composing) return false;
-      const keyEl = typeof $ === "function" ? $("#editorKey") : null;
-      if (keyEl && keyEl.textContent && String(seg.key || "") !== String(keyEl.textContent)) return false;
+      if (typeof getDocumentGeneration === "function") {
+        if (!ownsDocumentDom(seg)) return false;
+      } else {
+        const keyEl = typeof $ === "function" ? $("#editorKey") : null;
+        if (keyEl && keyEl.textContent && String(seg.key || "") !== String(keyEl.textContent)) return false;
+      }
       if (cleanTargetLines().join(" ") === String(seg.tgt || "")) return false;
       handle(null, null, seg);
       return true;
