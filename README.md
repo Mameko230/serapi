@@ -246,6 +246,10 @@ npm test
 - 读写通过 memoQ 页面自己的接口；确认、拒绝和写回仍走 memoQ 的流程。
 - 本地词典、草稿和个人词库存放在本机 `~/.serapi/`；旧版 `~/.memodesk/` 数据首次启动自动迁移，不会上传。
 
+## Code signing policy
+
+Windows 签名政策、角色与审批边界见 [Code signing policy](docs/release/CODE_SIGNING_POLICY.md)。目前没有已确认的 SignPath 签名资格；获批并产出真实签名回执前，发布包不会声称已签名。
+
 ## 已知限制
 
 - 只在 Windows 10/11 上验证；macOS 版还在测试，未提供正式下载。
