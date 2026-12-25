@@ -210,6 +210,41 @@ function setup(options = {}) {
   assert.strictEqual(env.seg.status, 'edited', 'fresh read after save wins over the pre-save response');
   assert.strictEqual(env.ctx.statusSyncInFlight, false);
 
+  // A blocked downgrade schedules one delayed two-source verification per row;
+  // firing the timer runs the real readback path and cleans up the timer map.
+  {
+    env = setup();
+    const realSetTimeout = context.setTimeout;
+    const pendingTimers = [];
+    context.setTimeout = (fn, ms) => {
+      pendingTimers.push({ fn, ms });
+      return { fakeTimer: pendingTimers.length };
+    };
+    try {
+      env.api.scheduleStatusVerification(env.seg);
+      assert.strictEqual(pendingTimers.length, 1,
+        'a confirmed row schedules one verification timer');
+      assert.strictEqual(pendingTimers[0].ms, 2400,
+        'verification waits for the delayed readback window before checking two sources');
+      const firstTimer = env.ctx.statusVerifyTimers.get('row-a');
+      assert.ok(firstTimer, 'the scheduled timer is tracked in statusVerifyTimers');
+      env.api.scheduleStatusVerification(env.seg);
+      assert.strictEqual(pendingTimers.length, 1,
+        'a duplicate schedule for the same row does not stack timers');
+      assert.strictEqual(env.ctx.statusVerifyTimers.get('row-a'), firstTimer);
+      pendingTimers[0].fn();
+      await new Promise((resolve) => realSetTimeout(resolve, 25));
+      assert.strictEqual(env.seg.status, 'edited',
+        'the timer callback runs verifyStatusWithTwoSources and applies two-source agreement');
+      assert.strictEqual(env.ctx.statusVerifyTimers.has('row-a'), false,
+        'the fired timer is removed from the timer map');
+      assert.ok(env.notes.some(([no, status]) => no === 1 && status === 'edited'),
+        'the verified downgrade notifies the filter status cache');
+    } finally {
+      context.setTimeout = realSetTimeout;
+    }
+  }
+
   console.log('STATUS_AUTHORITY_TEST: PASS (G4 pending projection gate)');
 })().catch((error) => {
   console.error(error);

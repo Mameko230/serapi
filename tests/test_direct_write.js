@@ -98,4 +98,29 @@ assert.ok(mainSrc.includes("parsed.type === 'row-view-stale'") && mainSrc.includ
 assert.ok(/if \(engineViewStale\) \{\s*engineViewStale = false;\s*reloadEngineNow\(\);/.test(mainSrc),
   'Engine view reloads read-only the next time it is shown');
 
+// P0-08: write failures must be stable/redacted before they reach the
+// workspace. Drive the real writeSegment catch path.
+const secretGuid = '11111111-2222-3333-4444-555555555555';
+const leakApi = context.window.__mdSegmentApi.create({
+  ...deps,
+  tokenSymbols: () => {
+    throw new Error('boom https://secret.example/projects/x?token=secret-value id ' + secretGuid);
+  },
+});
+const leak = leakApi.writeSegment([{ t: 'text', v: 'T' }], '10');
+assert.strictEqual(leak.ok, false);
+assert.ok(leak.err.startsWith('write ERR '), leak.err);
+assert.ok(leak.err.includes('[redacted-url]'), 'URLs are redacted before returning write errors: ' + leak.err);
+assert.ok(leak.err.includes('[redacted-id]'), 'GUIDs are redacted before returning write errors: ' + leak.err);
+assert.ok(!leak.err.includes('secret.example') && !leak.err.includes(secretGuid) && !leak.err.includes('secret-value'),
+  'the raw URL/GUID/query never surfaces in the write error: ' + leak.err);
+const networkApi = context.window.__mdSegmentApi.create({
+  ...deps,
+  tokenSymbols: () => { throw new Error('Failed to load resource: net::ERR_CONNECTION_RESET'); },
+});
+const network = networkApi.writeSegment([{ t: 'text', v: 'T' }], '10');
+assert.strictEqual(network.ok, false);
+assert.strictEqual(network.err, 'write ERR network-error',
+  'network failures map to the stable network-error code instead of raw XHR/URL details');
+
 console.log('DIRECT_WRITE_TEST: PASS');

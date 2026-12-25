@@ -666,6 +666,39 @@ async function applySnapshotPreservesInactiveLocalEdits() {
     'the clean row still takes the new server snapshot');
 }
 
+async function activeUserEditedSegmentSkipsPeriodicSnapshot() {
+  const local = makeSegment(1, {
+    key: 'k1', src: 'one', srcLines: ['one'], tgt: 'typing in progress',
+    tgtLines: ['typing in progress'], status: 'edited',
+    _userEdited: true, _dirty: true, _localEditSeq: 2, _serverTgt: 'server-one',
+  });
+  const h = makeHarness({
+    segments: [local],
+    listRows: [{
+      rowNo: 1, rowId: 'k1', src: 'one', tgt: 'server-one-new', status: 'reviewer2',
+    }],
+    normalizeSegments: (args) => (args.rows || []).map((row) => makeSegment(Number(row.rowNo) || 1, {
+      key: row.rowId || row.key || 'k1', src: row.src, tgt: row.tgt,
+      srcLines: [row.src], tgtLines: [row.tgt], status: row.status,
+    })),
+  });
+  h.activity.renderEditor = 0;
+  h.events.length = 0;
+  const ok = await h.api.refreshWorkspaceFromEngine();
+  assert.strictEqual(ok, false,
+    'a non-forced periodic refresh must not replace a segment with active local edits');
+  assert.strictEqual(h.getSegments()[0], local,
+    'the live segment object is retained while the user is typing');
+  assert.strictEqual(local.tgt, 'typing in progress',
+    'the server text cannot overwrite the active local editing buffer');
+  assert.strictEqual(local.status, 'edited',
+    'a server status is not projected over the actively edited segment before the refresh is skipped');
+  assert.ok(!h.events.some((event) => event[0] === 'apply'),
+    'no wholesale snapshot is installed over an actively edited segment');
+  assert.strictEqual(h.activity.renderEditor, 0,
+    'skipping the active-edit refresh does not rebuild the editor');
+}
+
 (async () => {
   const appSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
   const engineSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'engine-sync.js'), 'utf8');
@@ -686,6 +719,7 @@ async function applySnapshotPreservesInactiveLocalEdits() {
   writeAuthorityGuards();
   await virtualPeriodicPatchRespectsWriteAuthority();
   await applySnapshotPreservesInactiveLocalEdits();
+  await activeUserEditedSegmentSkipsPeriodicSnapshot();
   await virtualPeriodicPatchDoesNotDowngradeConfirmedRow();
   await virtualPeriodicPatchKeepsLegacyNoFreshStatusBehavior();
   await virtualPeriodicPatchAllowsLocalWriteDowngrade();
