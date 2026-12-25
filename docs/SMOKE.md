@@ -461,7 +461,7 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
 3. 若 Ctrl+Q 返回空 body：空 500 应显示 `HTTP 500 · 空响应体`、空 409 显示「术语已存在」；带 `ErrorMessage`/`ErrorDetails` 的响应应显示服务端消息；非空非 JSON 响应只报 `HTTP <status>`。console 仍只有脱敏的 endpoint/status（不得出现 raw body 或 query）。
 4. 对比 memoQ 网页版手动添加同一术语的 Network 请求：URL、Content-Type、表单字段、语言代码。
 5. 确认是否仅某个术语库/只读库复现；在可写库成功添加一个测试术语。
-6. 守卫：`node tests/test_term_add_diagnostics.js`（E388 空响应/409 行为由合成 fetch 覆盖；真实 envelope 仍需本冒烟）。
+6. 守卫：`node tests/test_term_add_diagnostics.js`（E388 空响应/409 行为由合成 fetch 覆盖）。2026-12-25 隔离 dev + 真实 memoQ 合成 `serapi_smoke_2500_zh-ja_tags.xlsx` 测试文档已验证真实 `/terms/quick-add` 成功路径与真实页面响应注错（空 500/空 409/显式 ErrorMessage/HTML 502/200 成功，5/5；见 `docs/SMOKE_RESULTS.md` E388 节）；memoQ 服务器自然返回的空 500/空 409 envelope 仍待真实故障窗口复现。
 
 ## E253 确认后自动进入下一段高亮/光标（2026-12-08，dev 已验证，待真机）
 
