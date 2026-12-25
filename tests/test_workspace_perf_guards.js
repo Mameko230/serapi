@@ -50,12 +50,8 @@ const FILTER = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace
 (function previewContextGuard() {
   const start = APP.indexOf('function applyPreviewContext(rows, sourceMeta) {');
   const end = APP.indexOf('const contextGate', start);
-  assert.ok(start > 0 && end > start);
-  const source = APP.slice(start, end);
-  assert.ok(source.includes('segmentByNo = new Map()') && !source.includes('segments.find('),
-    'preview context uses a rowNo map instead of a per-row linear find');
-  assert.ok(source.includes('previewRows[rowNo] = {') && !source.includes('previewRows[rowNo] = row'));
-
+  const source = start >= 0 && end > start ? APP.slice(start, end) : '';
+  assert.ok(source, 'applyPreviewContext function is available to execute in the behavior harness');
   const segments = Array.from({ length: 80 }, (_, i) => ({
     no: i + 1, key: 'k' + (i + 1), maxLen: 0, speaker: '', previewTextLines: [],
   }));

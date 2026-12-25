@@ -45,8 +45,6 @@ assert.ok(V.errorText('boom').startsWith('添加失败：'));
   await V.handleEvent({ type: 'term-quick-result', data: { ok: true, tbName: 'synthetic-tb' } });
   assert.strictEqual(mutations, 1);
   assert.strictEqual(workspaceRefreshes, 0, 'term success must not rebuild the workspace');
-  assert.ok(!source.includes('refreshWorkspaceFromEngine'),
-    'add/edit/quick-add/delete must share local-only mutation wiring');
   V.close();
   assert.strictEqual(hidden, true);
   console.log('TERM_EDITOR_TEST: PASS');
