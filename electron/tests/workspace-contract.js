@@ -41,10 +41,8 @@ const main = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
 const preload = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
 
 assert.ok(app.includes('function insertHit('), 'hit insertion wired');
-assert.ok(hitInsert.includes('const h = selectHits()[Number(index)]')
-  && editorActions.includes('const visible = deps.visibleHits()[Number(event.key) - 1]')
-  && editorActions.includes('deps.insertHit(visible ? deps.selectHits().indexOf(visible) : -1)'),
-  'double-click and filtered shortcut insertion resolve the same global hit index');
+// Behavior: tests/test_hit_insert.js resolves non-empty global hit indices and
+// tests/test_editor_actions.js maps filtered Ctrl+1 back to the global index.
 assert.ok(css.includes('.overlay:not([hidden]) > .overlay-card')
   && css.includes('animation: none !important;')
   && css.includes('#termOverlay:not([hidden])'),
@@ -552,8 +550,8 @@ assert.ok(main.includes('If-None-Match') && main.includes('apiEtag')
   'GitHub API release checks use ETag/Last-Modified validators');
 assert.ok(main.includes('cacheFresh && !force') && main.includes('Do not let it suppress'),
   'the update cache is a network-failure fallback, not a release-delay cache');
-assert.ok(similarView.includes('if (drawer && drawer.hidden) return;'),
-  'closed similar drawer does not build pattern candidates during a jump');
+// Behavior: tests/test_similar_view.js proves a closed drawer returns before
+// reading the corpus, building pattern candidates, or mutating drawer state.
 assert.ok(app.includes('rangeOverlapsTerm') && css.includes('text-decoration: underline solid')
   && css.includes('background-color: rgba(196, 124, 74, .10)')
   && css.includes('::highlight(serapi-term-tgt)'),
@@ -744,7 +742,8 @@ assert.ok(app.includes('options.background') || app.includes('{ background: true
 assert.ok(autosaveManager.includes('timers.delete(key)') && segSelectMod.includes('saveDraftNow(previous)'), 'draft timers are cleaned up by the autosave owner before row switching'); assert.ok(autosaveManager.includes('function saveSoon(seg, lines, tokens)') && autosaveManager.includes('capture(seg, lines, tokens)') && targetSel.includes('localEditState.tokensFromRuns(seg.tgtRuns)') && app.includes('saveDraftSoon(seg, seg.tgtLines.slice(), window.SerapiLocalEditState.tokensFromRuns(seg.tgtRuns))'), 'E337: model-changing draft paths pass the new model snapshot, not pre-render DOM');
 assert.ok(segmentDetail.includes('TM/TB and the preview') && segmentDetail.includes('loadContextForSegment(seg, index)'),
   'refocusing a cached segment still refreshes TM/TB and the preview table');
-assert.ok(hitsView.includes('function diffPlainText') && hitsView.includes('hitRateValue(hit) >= 100'), '>=100% TM hits suppress the source diff and ignore tag placeholders');
+// Behavior: tests/test_hits_view.js proves >=100% TM hits suppress the source
+// diff and tag placeholders are ignored when comparing source text.
 assert.ok(app.includes('function applyWindowBackgroundConfig'), 'background tuning is applied as CSS variables');
 assert.ok(uiConfigJs.includes('LEGACY_OUTER_THEMES') && uiConfigJs.includes('TAG_PALETTES'), 'old theme values migrate to paired themes');
 assert.ok(css.includes('body.theme-graphite') && css.includes('.editor-theme-graphite'), 'paired dark outer/editor tokens exist');
@@ -797,15 +796,15 @@ assert.ok(allow.methods.includes('rowStatuses'), 'fresh row-status API is allowl
 assert.ok(allow.methods.includes('rowMeta'), 'native progress API is allowlisted');
 assert.ok(app.includes('refreshVisibleStatuses') && app.includes('rowStatuses'),
   'left list status is refreshed from the server, not only listRows cache');
-assert.ok(app.includes('statusDowngradeAllowed') && writeBackMod.includes('const shouldWrite = userEdited || changed'),
-  'confirmed rows write real text changes even if an async snapshot lost _userEdited');
+// Behavior: tests/test_write_flow_guards.js proves a confirmed row still writes
+// a real text change when _userEdited was lost, and skips unchanged saves.
 assert.ok(segmentDetail.includes('const editSeqAtRead') && segmentDetail.includes('if (localEditing)')
   && engineSyncMod.includes('liveActive._userEdited'),
   'async detail/snapshot cannot overwrite a segment being typed in');
 assert.ok(writeBackMod.includes('current._userEdited && (Number(current._localEditSeq) || 0) !== Number(confirmTx.savedSeq)'),
   'auto-advance is cancelled only by edits newer than the pending-confirm snapshot');
-assert.ok(writeBackMod.includes('seg._serverTgt === ""'),
-  'an empty private baseline cannot turn Ctrl+Enter into a spurious write');
+// Behavior: tests/test_write_flow_guards.js proves an empty _serverTgt falls
+// back to seg.tgt and causes no spurious Ctrl+S/Ctrl+Enter text write.
 assert.ok(writeBackMod.includes('confirmSegment", [seg.no, seg.key, confirmRequestId]')
   && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'row_ops.js'), 'utf8')
     .includes('rowIdOverride') && writeBackMod.includes('seg._confirmRequestId = confirmRequestId'),

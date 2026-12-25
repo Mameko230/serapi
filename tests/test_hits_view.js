@@ -165,6 +165,15 @@ const hundredHtml = DV.tmDetailHtml(
 assert.ok(!hundredHtml.includes('tm-inline-add') && !hundredHtml.includes('tm-inline-del'));
 assert.ok(textOf(hundredHtml).includes('完全一致'));
 assert.ok(sideHtml(hundredHtml, 'current').includes('Old') && sideHtml(hundredHtml, 'candidate').includes('New'));
+// Tag placeholders and bracketed markers are not source text: a 91% hit whose
+// only extra text is markup must render as identical instead of a fake diff.
+const tagOnlyHtml = DV.tmDetailHtml(
+  { type: 'TM', rate: 91, src: 'mq:rxt Hello [tag] mq:ch World', key: 'tag-placeholders' },
+  { src: 'Hello World' }, '', '<span>译文</span>');
+assert.ok(!tagOnlyHtml.includes('tm-inline-add') && !tagOnlyHtml.includes('tm-inline-del'),
+  'tag placeholders are ignored when computing the source diff');
+assert.ok(textOf(tagOnlyHtml).includes('完全一致'),
+  'removing tag placeholders leaves the source identical to the current text');
 
 // Untrusted text stays escaped.
 const escapeHtml = DV.tmDetailHtml(

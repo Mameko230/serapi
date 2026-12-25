@@ -153,6 +153,26 @@ api.handleKeydown(e);
 assert.ok(e.prevented);
 assert.deepStrictEqual(calls, ['hit:0']);
 
+// Filtered hit rows: the shortcut picks from visibleHits() but must pass the
+// GLOBAL index to insertHit so the row actually inserted matches the visible
+// row the user chose (the hits list behind the overlay is unfiltered).
+const filteredHit = { id: 3 };
+visible = [filteredHit];
+selected = [{ id: 1 }, { id: 2 }, filteredHit];
+reset();
+e = event({ key: '1', ctrlKey: true });
+api.handleKeydown(e);
+assert.ok(e.prevented);
+assert.deepStrictEqual(calls, ['hit:2'],
+  'a filtered Ctrl+1 maps the first visible hit back to its global selectHits index');
+reset();
+e = event({ key: '2', ctrlKey: true });
+api.handleKeydown(e);
+assert.deepStrictEqual(calls, ['hit:-1'],
+  'a shortcut with no visible row inserts nothing rather than another hit');
+visible = [{ id: 1 }, { id: 2 }];
+selected = visible;
+
 reset();
 e = event({ key: 's', ctrlKey: true, target: inputTarget });
 api.handleKeydown(e);
