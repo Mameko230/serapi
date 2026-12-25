@@ -169,6 +169,54 @@ async function main() {
   assert.strictEqual(projectedSeg._legacySrcLen, String('legacy-src').length,
     'legacy source summary length must be retained for draft compatibility');
 
+  // An edit that arrives after the detail read started bumps _localEditSeq;
+  // even without _userEdited being set, the late detail must not replace the
+  // target model or trigger a second render.
+  {
+    const lateSeg = {
+      no: 4, key: 'k4', src: 'server source', srcLines: ['server source'],
+      srcRuns: [[{ t: 'text', v: 'server source' }]],
+      tgt: 'typed after request', tgtLines: ['typed after request'],
+      tgtRuns: [[{ t: 'text', v: 'typed after request' }]],
+      _virtual: false, _detailLoaded: false, _detailLoading: false,
+      _userEdited: false, _localEditSeq: 0,
+    };
+    let releaseDetail;
+    const pendingDetail = new Promise((resolve) => { releaseDetail = resolve; });
+    const savedHost = context.window.serapiHost;
+    context.window.serapiHost = {
+      invokeEngineApi: async (method) => {
+        assert.strictEqual(method, 'readSegment');
+        return pendingDetail;
+      },
+      sidecar: { call: async (_method, payload) => ({
+        ok: true, result: { ok: true, segment: payload.segment },
+      }) },
+    };
+    const lateHarness = harness(lateSeg, null);
+    try {
+      const loading = lateHarness.api.load(0);
+      lateSeg._localEditSeq = 1;
+      releaseDetail({
+        ok: true, value: {
+          no: lateSeg.no, key: lateSeg.key,
+          src: lateSeg.src, srcLines: lateSeg.srcLines, srcRuns: lateSeg.srcRuns,
+          tgt: 'server-late', tgtLines: ['server-late'], tgtRuns: [[{ t: 'text', v: 'server-late' }]],
+        },
+      });
+      await loading;
+    } finally {
+      context.window.serapiHost = savedHost;
+    }
+    assert.strictEqual(lateSeg.tgt, 'typed after request',
+      'a detail read that started before a local edit cannot replace the typed target text');
+    assert.strictEqual(lateSeg._serverTgt, 'server-late',
+      'the local-editing branch still records the late detail as the draft baseline');
+    assert.strictEqual(lateSeg._detailLoaded, true);
+    assert.strictEqual(lateHarness.calls.filter((call) => call === 'render').length, 1,
+      'the provisional render happened once at load start; the late detail must not render again');
+  }
+
   console.log('SEGMENT_DETAIL_TEST: PASS');
 }
 

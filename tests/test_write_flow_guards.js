@@ -40,9 +40,10 @@ function makeHarness(options) {
   const renders = [];
   const selected = [];
   const settlementCalls = [];
+  const hitRefreshes = [];
   const host = {
     invokeEngineApi: async (name, args) => {
-      if (name === 'editorState') return { ok: true, value: { tracking: false, readOnly: false } };
+      if (name === 'editorState') return opts.editorStateReply || { ok: true, value: { tracking: false, readOnly: false } };
       if (name === 'writeSegment') {
         writes.push(args);
         return opts.writeReply || { ok: true, value: { ok: true, targetSymbols: [] } };
@@ -84,7 +85,8 @@ function makeHarness(options) {
     },
     statusLabel: (value) => ({ reviewer2: 'R2', confirmed: '已确认', edited: '编辑', rejected: '拒绝' }[value] || String(value || '')),
     targetStateText: (target) => String(target && target.status || ''),
-    refreshHitsAfterAction: () => {}, refreshNativeProgress: async () => {},
+    refreshHitsAfterAction: (target, reason, delay) => { hitRefreshes.push([target && target.no, reason, delay]); },
+    refreshNativeProgress: async () => {},
     noteFilterStatusChange: () => {}, patchFilterCorpusRow: () => {},
     nextVisibleSegmentFrom: () => opts.nextVisible || null,
     refreshVisibleStatuses: async (force) => { refreshCalls.push(!!force); },
@@ -102,7 +104,7 @@ function makeHarness(options) {
     getStatusDowngradeAllowed: () => downgrade,
     getSegments: () => segments, cleanTargetLines: () => (opts.cleanLines || ['new']).slice(),
   });
-  return { api, seg, status, toasts, clearedDrafts, savedDrafts, writes, confirms, decisions, downgrade, refreshCalls, patchedStatuses, renders, selected, settlementCalls };
+  return { api, seg, status, toasts, clearedDrafts, savedDrafts, writes, confirms, decisions, downgrade, refreshCalls, patchedStatuses, renders, selected, settlementCalls, hitRefreshes };
 }
 
 async function serverWriteFailureKeepsLocalEdit() {
@@ -161,6 +163,8 @@ async function successfulSaveClearsDirtyOnlyAfterServerOk() {
   assert.strictEqual(h.seg._localWrittenTgt, 'new',
     'a successful write establishes the local write-authority marker until a matching remote readback converges');
   assert.deepStrictEqual(h.clearedDrafts, ['6']);
+  assert.deepStrictEqual(h.hitRefreshes, [[7, 'write', 120]],
+    'a successful write invalidates/refreshes the affected row hits for the right pane');
   assert.ok(h.toasts.includes('已保存当前段'), h.toasts);
   assert.strictEqual(h.status.textContent.includes('已保存'), true);
 }
@@ -424,6 +428,50 @@ async function emptyPrivateBaselineDoesNotCauseSpuriousConfirmWrite() {
   assert.ok(confirmed && confirmed.ok !== false, JSON.stringify(confirmed));
 }
 
+async function successfulConfirmAlsoRefreshesHits() {
+  const h = makeHarness({
+    freshStatuses: true, nextVisible: { no: 8 },
+    segment: { status: 'edited' },
+  });
+  await h.api.saveCurrentSegment(true);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepStrictEqual(h.hitRefreshes, [[7, 'write', 120]],
+    'confirm writes use the same local hits invalidation path as plain saves');
+}
+
+async function newerEditCancelsConfirmAutoAdvance() {
+  const h = makeHarness({ freshStatuses: true, nextVisible: { no: 8 } });
+  await h.api.saveCurrentSegment(true);
+  // Simulate a keystroke landing between the accepted confirmation snapshot
+  // and the deferred auto-advance timer.
+  h.seg.tgt = 'newer after confirm';
+  h.seg.tgtLines = ['newer after confirm'];
+  h.seg._localEditSeq = (h.seg._localEditSeq || 0) + 1;
+  h.seg._userEdited = true;
+  await new Promise((resolve) => setTimeout(resolve, 15));
+  assert.deepStrictEqual(h.selected, [],
+    'an edit newer than the pending-confirm snapshot must cancel auto-advance');
+  assert.ok(!h.toasts.some((message) => message.includes('已提交第')),
+    'no pending auto-advance toast is emitted after the newer edit: ' + JSON.stringify(h.toasts));
+}
+
+async function nestedEditorStateFlagsFeedWritePolicy() {
+  const h = makeHarness({
+    editorStateReply: {
+      ok: true,
+      value: { flags: { tracking: true, readOnly: true, author: 'synthetic-author' } },
+    },
+  });
+  await h.api.saveCurrentSegment(false);
+  assert.strictEqual(h.decisions.length, 1);
+  assert.strictEqual(h.decisions[0].state.tracking, true,
+    'nested page_api.editorState value.flags.tracking reaches the write policy');
+  assert.strictEqual(h.decisions[0].state.read_only, true,
+    'nested page_api.editorState value.flags.readOnly reaches the write policy');
+  assert.strictEqual(h.decisions[0].state.author, 'synthetic-author');
+  assert.strictEqual(h.writes.length, 1, 'the policy decision still owns the write gate');
+}
+
 (async () => {
   await earlyConfirmFailureToastIsNotOverwritten();
   await confirmAckKeepsDraftUntilQuietWindowSettlement();
@@ -439,6 +487,9 @@ async function emptyPrivateBaselineDoesNotCauseSpuriousConfirmWrite() {
   await cleanRowWithoutChangesDoesNotWrite();
   await confirmedRowTextChangeWritesWithoutUserEditedFlag();
   await emptyPrivateBaselineDoesNotCauseSpuriousConfirmWrite();
+  await successfulConfirmAlsoRefreshesHits();
+  await newerEditCancelsConfirmAutoAdvance();
+  await nestedEditorStateFlagsFeedWritePolicy();
   await staleWriteDoesNotOverwriteNewerLocalEdit();
   await saveIsSingleFlightForSameDocumentRow();
   console.log('WRITE_FLOW_GUARDS_TEST: PASS');

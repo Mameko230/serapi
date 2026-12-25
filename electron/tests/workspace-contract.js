@@ -734,10 +734,10 @@ assert.ok(app.includes('function rowsSignature'), 'unchanged poll snapshots skip
 assert.ok(app.includes('HITS_CACHE_LIMIT'), 'TM/TB cache memory is bounded');
 assert.ok(app.includes('HITS_REVALIDATE_AFTER_MS'), 'cached TM/TB results are revalidated in the background');
 assert.ok(app.includes('HITS_AUTO_REFRESH_MS'), 'TM/TB refreshes in the background while a segment stays focused');
-assert.ok(app.includes('function refreshHitsAfterAction') && app.includes('function afterTermMutation')
-  && writeBackMod.includes('refreshHitsAfterAction(seg, "write"') && termEditor.includes('afterTermMutation();')
-  && app.includes('hitsEpoch') && app.includes('force: true'),
-  'writing, term mutations and switching invalidate/reload TM/TB with stale-while-revalidate');
+// Behavior: tests/test_write_flow_guards.js proves write/confirm call
+// refreshHitsAfterAction(seg, "write", 120); tests/test_filter_runtime.js and
+// tests/test_term_editor.js prove local term mutations invalidate/reload via
+// afterTermMutation; tests/test_hits_select_start.js proves selection reload.
 assert.ok(app.includes('options.background') || app.includes('{ background: true }'), 'background revalidation does not blank the visible TM/TB pane');
 assert.ok(autosaveManager.includes('timers.delete(key)') && segSelectMod.includes('saveDraftNow(previous)'), 'draft timers are cleaned up by the autosave owner before row switching'); assert.ok(autosaveManager.includes('function saveSoon(seg, lines, tokens)') && autosaveManager.includes('capture(seg, lines, tokens)') && targetSel.includes('localEditState.tokensFromRuns(seg.tgtRuns)') && app.includes('saveDraftSoon(seg, seg.tgtLines.slice(), window.SerapiLocalEditState.tokensFromRuns(seg.tgtRuns))'), 'E337: model-changing draft paths pass the new model snapshot, not pre-render DOM');
 assert.ok(segmentDetail.includes('TM/TB and the preview') && segmentDetail.includes('loadContextForSegment(seg, index)'),
@@ -798,11 +798,11 @@ assert.ok(app.includes('refreshVisibleStatuses') && app.includes('rowStatuses'),
   'left list status is refreshed from the server, not only listRows cache');
 // Behavior: tests/test_write_flow_guards.js proves a confirmed row still writes
 // a real text change when _userEdited was lost, and skips unchanged saves.
-assert.ok(segmentDetail.includes('const editSeqAtRead') && segmentDetail.includes('if (localEditing)')
-  && engineSyncMod.includes('liveActive._userEdited'),
-  'async detail/snapshot cannot overwrite a segment being typed in');
-assert.ok(writeBackMod.includes('current._userEdited && (Number(current._localEditSeq) || 0) !== Number(confirmTx.savedSeq)'),
-  'auto-advance is cancelled only by edits newer than the pending-confirm snapshot');
+// Behavior: tests/test_segment_detail.js proves a detail read cannot overwrite
+// target text or re-render after a mid-flight _localEditSeq change;
+// tests/test_engine_generation_guards.js proves a non-forced refresh skips an
+// actively user-edited segment; tests/test_write_flow_guards.js proves an edit
+// newer than the confirm snapshot cancels auto-advance.
 // Behavior: tests/test_write_flow_guards.js proves an empty _serverTgt falls
 // back to seg.tgt and causes no spurious Ctrl+S/Ctrl+Enter text write.
 assert.ok(writeBackMod.includes('confirmSegment", [seg.no, seg.key, confirmRequestId]')
@@ -905,13 +905,9 @@ assert.ok(punctuationView.includes('anchorRect.left + anchorRect.width / 2'),
 assert.ok(app.includes('function applySegmentInfo')
   && engineEvents.includes('event.type === "segment-info"'),
   'async segment-info events update context/comments after the immediate stub response');
-assert.ok(statusSync.includes('verifyStatusWithTwoSources') && statusSync.includes('statusVerifyTimers'),
-  'a lower status must be confirmed by two native reads before downgrading locally');
-const verifyAt = statusSync.indexOf('async function verifyStatusWithTwoSources');
-const currentBeforeReader = statusSync.indexOf('let current = ctx.segments.find', verifyAt);
-const readerAt = statusSync.indexOf('const readSources', verifyAt);
-assert.ok(verifyAt >= 0 && currentBeforeReader > verifyAt && readerAt > currentBeforeReader,
-  'status verification initializes current before readSources closes over it');
+// Behavior: tests/test_status_authority.js drives verifyStatusWithTwoSources
+// and the statusVerifyTimers schedule (dedupe, 2400ms delay, real readback);
+// tests/test_engine_generation_guards.js covers blocked-downgrade scheduling.
 assert.ok(app.includes('scheduleStatusForRowIds') && statusSync.includes('refreshStatusesForRowIds'),
   'Engine status events refresh only the changed rows');
 assert.ok(bridge.includes("source: 'dom-status', rowIds: changed"),
