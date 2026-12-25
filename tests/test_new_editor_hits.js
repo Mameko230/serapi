@@ -133,7 +133,7 @@ function load(setup) {
 
 const TM_ENTRY = {
   type: 'transMemory', matchRate: 101, creator: 'user-a',
-  created: '2026-01-01T10:00:00Z', modifier: 'user-a', lastModified: '2026-01-01T10:00:00Z',
+  created: '2026-01-01T10:00:00Z', modifier: 'user-a-updated', lastModified: '2026-01-04T10:00:00Z',
   documentName: 'RES-A', meta: { project: 'PRJ', client: '', subject: '', domain: '' },
   segments: {
     source: { text: 'src-text', segment: { symbols: [{ type: 1, value: 'src-text' }] } },
@@ -217,6 +217,12 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
   assert.strictEqual(pushed.data.tb.length, 1);
   assert.strictEqual(pushed.data.tm[0].rate, 101);
   assert.strictEqual(pushed.data.tm[0].res, 'RES-A');
+  assert.strictEqual(pushed.data.tm[0].user, 'user-a');
+  assert.strictEqual(pushed.data.tm[0].time, '2026-01-01T10:00');
+  assert.strictEqual(pushed.data.tm[0].modifiedBy, 'user-a-updated',
+    'TM hits forward the Engine modifier as the update actor');
+  assert.strictEqual(pushed.data.tm[0].modifiedTime, '2026-01-04T10:00:00',
+    'TM hits forward lastModified as the update time');
   assert.strictEqual(pushed.data.tm[0].srcDisp, 'src-text');
   assert.strictEqual(pushed.data.tm[0].tgtDecorated, 'tgt-text');
   assert.strictEqual(pushed.data.tm[0].tgtDecorated, 'tgt-text');

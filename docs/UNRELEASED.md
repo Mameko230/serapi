@@ -6,6 +6,8 @@
 
 ## 待发版摘要
 
+E391：修复 TM 命中详情缺少“更新”历史——`bridge/hits.js` 的 TM 映射现在转发 Engine 的 `modifier/lastModified` 为 `modifiedBy/modifiedTime`，`electron/sidecar.py` 的 TM 分支补旧键回退（显式 `modified*` 仍优先）；TM 详情与 TB 一样可显示更新者/更新时间。
+
 E390：修复旧版 HKCU `CookieSnapshot` 注册表清理使用错误键名——`electron/main.js` 的单反斜杠 JS 字面量导致运行时实参丢失反斜杠（`HKCUSoftwareSerapi`），清理命令静默无效；改为真实 `HKCU\Software\Serapi`。文件快照清理/profile 迁移/退出清理逻辑不变。
 
 E389：修复真实工作区快照命中面板误清空——`electron/sidecar.py` 的 `workspace.normalize` 快照不再输出显式 `hits: []`，使 `applySnapshot` 的“同文档快照缺 hits 才保留可见命中”契约对真实 envelope 生效；`docChanged` 仍由 engine-sync 先清空/失效命中再换快照。
@@ -22,6 +24,7 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | 修复（TM 详情历史；B，owner `bridge/hits.js` + `electron/sidecar.py` 字段映射） | E391 TM 命中详情缺少“更新”历史：转发并归一化 `modifier/lastModified` | 待建 PR | lead | 离线行为（修复前红/后绿）；真实 memoQ TM 响应待真机 |
 | 待发版 | 修复（旧 profile cookie 快照清理；A，owner `electron/main.js`） | E390 旧版 HKCU `CookieSnapshot` 清理命令使用错误键名（单反斜杠被转义丢失） | 待建 PR | lead | 离线行为（修复前红/后绿）；真实 Windows 旧键清理待真机 |
 | 待发版 | 修复（命中面板生命周期；A，owner electron/sidecar.py 快照形状） | E389 sidecar normalize 快照省略 `hits`，同文档全量快照不再清空命中面板 | 待建 PR | lead | 离线行为 + 全量 183/183；真实 memoQ/安装版待验证 |
 | 待发版 | 修复（术语添加错误诊断；A，owner bridge/terms_api） | E388 Ctrl+Q quick-add 空响应体诊断（空 500 → `HTTP 500 · 空响应体`，空 409 → 术语已存在） | #338 / `527dd36` | lead | 离线行为通过；真实 memoQ 合成文档成功路径 + 页面响应注错 5/5；真实服务器自然空响应/409 待复现 |
@@ -97,3 +100,10 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 - **不改/边界**：不改 cookie 存储/恢复/登录逻辑，不改文件快照候选与 profile 自愈，不改网络/隐私/存储；只修正传给 `reg` 的键名参数。
 - **守卫**：`electron/tests/host-contract.js` 在假 `reg`/fs/child_process 下执行真实 `removeCookieSnapshots`，断言实参精确为 `HKCU\Software\Serapi` 且仍带 `/v CookieSnapshot /f`、`windowsHide`、仅 Windows 调用。修复前红（`actual: 'HKCUSoftwareSerapi'`）/修复后绿；全量 183/183、Electron 12/12、check_arch PASS。`docs/SMOKE.md` E390 记录真机步骤。
 - **真机/状态**：仅离线假 `reg` 行为验证，未写真实注册表；真实 Windows 安装版旧键清理待真机按 SMOKE E390 复测。v2.5.4 仍 latest；E390 进入待发版。
+
+### E391 TM 命中详情“更新”历史（2026-12-25）
+
+- **问题（守卫迁移复核发现）**：Engine TM 命中样例带 `creator/created/modifier/lastModified`；`bridge/hits.js` 的 TM 映射只写 `user/time`，丢弃 `modifier/lastModified`；`electron/sidecar.py` 的 TM 分支只读显式 `modifiedBy/modifiedTime`，没有 `modifier/lastModified` 回退。结果 TM 详情只显示“创建”行，更新者/更新时间永远为空，和 TB 的“更新 + 创建”不一致。影响仅限 TM 详情历史元数据；不影响 TM 正文、匹配率、Tag 映射、插入/写回或缓存。
+- **修复（B，owner `bridge/hits.js` + `electron/sidecar.py` 字段映射；两模块但只增加响应字段，不新增依赖/不改变消费者 API 形态）**：bridge TM push 增加 `modifiedBy: String(h.modifier || '')`、`modifiedTime: String(h.lastModified || '').slice(0, 19)`（与 TB 的 19 位截断一致）；sidecar TM 分支改为 `modifiedBy || modifier`、`modifiedTime || lastModified`（显式 `modified*` 优先，与 TB 对齐）。不改 hit 正文/Tag/插入/缓存/网络/存储。
+- **守卫**：`tests/test_new_editor_hits.js` 的 TM push 断言 `modifiedBy='user-a-updated'`、`modifiedTime='2026-01-04T10:00:00'`（并保留 user/time 断言）；`tests/test_sidecar_hit_tokens.py` 增加 TM 旧键归一化与显式优先两组断言；`tests/test_hits_detail.js` 已覆盖真实 `renderHitDetail` 的 TM/TB 更新+创建历史渲染。修复前红（bridge `actual: undefined`，sidecar `modifiedBy: ''`）/修复后绿；全量 183/183、Electron 12/12、check_arch PASS。
+- **待真机**：真实 memoQ TM 响应是否稳定提供 `modifier/lastModified` 仍待隔离 dev 合成测试文档确认（见 SMOKE E391）；本轮只做离线合成响应验证，未登录/未触碰安装版。v2.5.4 仍 latest；E391 进入待发版。
