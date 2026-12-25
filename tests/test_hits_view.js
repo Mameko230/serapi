@@ -398,17 +398,20 @@ assert.strictEqual(rHost.innerHTML, '');
 assert.ok(!rHost.classList.contains('expanded') && !rSection.classList.contains('detail-reading'));
 assert.strictEqual(detailContext.localStorage.writes, 0, 'no reading-mode persistence was ever written');
 
-// CSS guard for Q10: reading mode hides the list and lets the detail own the
-// section body with its own scroll; the old fixed 44% share is gone.
+// Visual layout contract for E368/Q10 (GUARD_STANDARD §4.1.6): the DOM harness
+// above proves the detail-reading/expanded state classes; these CSS pins keep
+// the stable layout facts (list hidden, reading/expanded detail fills the
+// section body, internal scroll, bounded default). The clamp's exact px/vh
+// numbers are visual evidence in SMOKE E368 and are deliberately not pinned.
 const detailCss = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'styles.css'), 'utf8');
 assert.ok(/\.hits-section\.detail-reading\s+\.hits-scroll\s*\{[^}]*display:\s*none\s*;/.test(detailCss),
   'reading mode CSS hides the hit list');
 assert.ok(/\.hits-section\.detail-reading\s+\.hit-detail\s*\{[^}]*flex:\s*1 1 auto\s*;[^}]*min-height:\s*0\s*;[^}]*max-height:\s*none\s*;/.test(detailCss),
-  'reading mode detail fills the section body');
+  'reading mode detail fills the section body and releases the collapsed height cap');
 assert.ok(/\.hit-detail\.expanded\s*\{[^}]*flex:\s*1 1 auto\s*;[^}]*min-height:\s*0\s*;[^}]*max-height:\s*none\s*;/.test(detailCss),
   'expanded detail grows instead of keeping the old fixed 44% share');
 assert.ok(/\.hit-detail\s*\{[^}]*overflow-y:\s*auto\s*;/.test(detailCss),
-  'reading mode detail scrolls internally');
-assert.ok(/\.hit-detail\s*\{[^}]*max-height:\s*clamp\(260px,\s*38vh,\s*420px\)\s*;/.test(detailCss),
-  'collapsed TM detail leaves generous default height instead of clipping short entries');
+  'detail scrolls internally rather than growing the whole section');
+assert.ok(/\.hit-detail\s*\{[^}]*max-height:\s*clamp\(/.test(detailCss),
+  'collapsed TM detail keeps a bounded, viewport-relative max height');
 console.log('HITS_VIEW_TEST: PASS');

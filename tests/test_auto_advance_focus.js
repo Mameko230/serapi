@@ -5,15 +5,73 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
-// Regression: the segment-select/status-sync split left these state bindings
-// missing. The getters then threw before any status/detail sync could run.
-for (const [name, initial] of [
-  ['statusSyncInFlight', 'false'], ['statusRefreshSeq', '0'],
-  ['detailSyncTimer', 'null'], ['detailSyncInFlight', 'false'],
-]) {
-  assert.ok(new RegExp(`\\blet\\s+${name}\\s*=\\s*${initial}\\s*;`).test(app),
-    `${name} must be declared in app.js before the accessor closures run`);
-}
+// Behavior: the segment-select/status-sync split left these state bindings
+// missing, so the accessor closures threw before any status/detail sync could
+// run. Execute the real accessor closures against the real declaration block
+// from app.js and prove the getters return their initial state and the setters
+// round-trip without cross-talk.
+(function stateBindingAccessorsBehavior() {
+  const bindings = [
+    ['DetailSyncInFlight', 'detailSyncInFlight'],
+    ['DetailSyncTimer', 'detailSyncTimer'],
+    ['StatusRefreshSeq', 'statusRefreshSeq'],
+    ['StatusSyncInFlight', 'statusSyncInFlight'],
+    ['StatusSyncTimer', 'statusSyncTimer'],
+  ];
+  const accessorLines = [];
+  for (const [prop, name] of bindings) {
+    const getter = new RegExp(`^\\s*get${prop}: \\(\\) => ${name},\\s*$`, 'm').exec(app);
+    assert.ok(getter, `app.js wires get${prop} to the ${name} binding`);
+    const setter = new RegExp(`^\\s*set${prop}: \\(v\\) => \\{ ${name} = v; \\},\\s*$`, 'm').exec(app);
+    assert.ok(setter, `app.js wires set${prop} to the ${name} binding`);
+    accessorLines.push(getter[0].trim(), setter[0].trim());
+  }
+  const declStart = app.indexOf('let statusSyncTimer = null;');
+  const declEnd = app.indexOf('\nfunction initSplitter()', declStart);
+  assert.ok(declStart >= 0 && declEnd > declStart,
+    'app.js exposes the real status/detail state binding block');
+  const stateContext = { console };
+  vm.createContext(stateContext);
+  vm.runInContext(
+    app.slice(declStart, declEnd)
+      + '\nthis.__stateAccessors = {\n' + accessorLines.join('\n') + '\n};',
+    stateContext);
+  const a = stateContext.__stateAccessors;
+
+  // Initial values: getters must not throw and must return the documented state.
+  assert.strictEqual(a.getStatusSyncInFlight(), false, 'status sync in-flight starts false');
+  assert.strictEqual(a.getStatusRefreshSeq(), 0, 'status refresh sequence starts at 0');
+  assert.strictEqual(a.getDetailSyncTimer(), null, 'detail sync timer starts null');
+  assert.strictEqual(a.getDetailSyncInFlight(), false, 'detail sync in-flight starts false');
+  assert.strictEqual(a.getStatusSyncTimer(), null, 'status sync timer starts null');
+
+  // Setters write the backing bindings and never leak into the others.
+  a.setStatusSyncInFlight(true);
+  a.setStatusRefreshSeq(7);
+  assert.strictEqual(a.getStatusSyncInFlight(), true, 'setStatusSyncInFlight round-trips');
+  assert.strictEqual(a.getStatusRefreshSeq(), 7, 'setStatusRefreshSeq round-trips');
+  assert.strictEqual(a.getDetailSyncInFlight(), false, 'status state does not touch detail in-flight');
+  assert.strictEqual(a.getDetailSyncTimer(), null, 'status state does not touch the detail timer');
+  assert.strictEqual(a.getStatusSyncTimer(), null, 'status state does not touch the status timer');
+  a.setDetailSyncInFlight(true);
+  a.setDetailSyncTimer(41);
+  a.setStatusSyncTimer(73);
+  assert.strictEqual(a.getDetailSyncInFlight(), true, 'setDetailSyncInFlight round-trips');
+  assert.strictEqual(a.getDetailSyncTimer(), 41, 'setDetailSyncTimer round-trips');
+  assert.strictEqual(a.getStatusSyncTimer(), 73, 'setStatusSyncTimer round-trips');
+  assert.strictEqual(a.getStatusSyncInFlight(), true, 'detail state does not clear status in-flight');
+  assert.strictEqual(a.getStatusRefreshSeq(), 7, 'detail state does not reset the status sequence');
+  a.setStatusSyncInFlight(false);
+  a.setDetailSyncInFlight(false);
+  a.setStatusRefreshSeq(0);
+  a.setDetailSyncTimer(null);
+  a.setStatusSyncTimer(null);
+  assert.strictEqual(a.getStatusSyncInFlight(), false, 'status in-flight can be cleared again');
+  assert.strictEqual(a.getDetailSyncInFlight(), false, 'detail in-flight can be cleared again');
+  assert.strictEqual(a.getStatusRefreshSeq(), 0, 'the status sequence can be reset');
+  assert.strictEqual(a.getDetailSyncTimer(), null, 'the detail timer can be cleared');
+  assert.strictEqual(a.getStatusSyncTimer(), null, 'the status timer can be cleared');
+})();
 
 // Behavior: a document switch must not carry the previous document's
 // confirmed/reviewer statuses onto same-key rows, while a same-document

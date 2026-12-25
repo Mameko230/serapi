@@ -239,6 +239,10 @@ test('update overlay shows only the controls for its current state', async () =>
   if (process.env.SERAPI_TEST_CHROMIUM) {
     checkInChromium(process.env.SERAPI_TEST_CHROMIUM);
   } else {
+    // Stable hidden-override token (GUARD_STANDARD §4.1.6): the dialog's author
+    // flex/grid display must not defeat the hidden attribute. The Chromium
+    // branch above exercises the real visible() result; without a browser this
+    // minimal override is the only cheap guard that hidden controls stay hidden.
     assert.match(css, /#updateOverlay\s+\[hidden\]\s*\{\s*display:\s*none;\s*\}/,
       'the dialog must override the author flex/grid styles on hidden elements');
     const elements = new Map();

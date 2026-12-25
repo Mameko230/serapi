@@ -56,6 +56,7 @@ function harness(seg, detail, options) {
   // is observable (and cannot hide behind a same-length array).
   let hits = opts.hits || [];
   const hitsWrites = [];
+  const contextCalls = [];
   const sharedDeps = {
     document: {
       querySelector: (selector) => (opts.alreadyPainted && selector === '#codePane .b-target-editor' ? {} : null),
@@ -77,14 +78,14 @@ function harness(seg, detail, options) {
     loadVirtualBlock: async () => {}, renderEditor: () => calls.push('render'),
     applyTermHighlights: noop, scheduleTermHighlights: noop, scheduleAmbientWork: noop, markDraftPending: () => false,
     renderSegmentList: noop, loadHitsForSegment: async () => { calls.push('hits'); },
-    loadContextForSegment: () => { calls.push('context'); },
+    loadContextForSegment: (target, index) => { calls.push('context'); contextCalls.push([target, index]); },
     scheduleLiveQaLint: noop, scheduleHitsPrefetch: noop,
     nextVisibleSegmentFrom: () => null, targetStateText: () => '', applyLimitSnapshot: noop,
     computeLimitSnapshot: () => ({}), toast: () => {}, $: () => ({ textContent: '' }),
   };
   const extraDeps = typeof opts.deps === 'function' ? opts.deps(calls, seg, state) : (opts.deps || {});
   const api = context.window.SerapiSegmentDetail.create(Object.assign(sharedDeps, extraDeps));
-  return { api, calls, hitsWrites, getHits: () => hits };
+  return { api, calls, hitsWrites, contextCalls, getHits: () => hits };
 }
 
 function token(output, display = '${x}') {
@@ -450,6 +451,14 @@ async function detailLoadNeverClearsHits() {
     const h = harness(seg, null, { hits: sentinel });
     await h.api.load(0);
     checkPreserved(h, 'cached-detail refresh', 'hits');
+    assert.ok(h.calls.includes('context'),
+      'refocusing a cached-detail segment still refreshes the preview context table');
+    assert.strictEqual(h.contextCalls.length, 1,
+      'the cached-detail refocus requests the preview context exactly once');
+    assert.strictEqual(h.contextCalls[0][0], seg,
+      'the preview-context request targets the refocused segment');
+    assert.strictEqual(h.contextCalls[0][1], 0,
+      'the preview-context request carries the refocused segment index');
   }
   {
     // The early-hits branch on a cached row must also keep the pane intact.
@@ -461,6 +470,8 @@ async function detailLoadNeverClearsHits() {
     checkPreserved(h, 'cached-detail refresh with early hits');
     assert.ok(!h.calls.includes('hits'),
       'a cached detail refresh must not duplicate the hits request already started on select');
+    assert.ok(h.calls.includes('context'),
+      'a cached-detail refresh with early hits still refreshes the preview context table');
   }
 }
 

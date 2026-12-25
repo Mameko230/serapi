@@ -1266,12 +1266,16 @@ assert.deepStrictEqual(insertHarness.calls.focusTargetLine, [[2, true]],
 // ---------------------------------------------------------------------------
 // 6. Static wiring / negative policy pins that behavior cannot express.
 //    Copy/cut/paste handler behavior is in §4 above; insert behavior in §5.
+//    §1 already proves a payload is self-contained across a fresh Core
+//    instance (nothing relies on process memory). The negatives keep the
+//    removed 30s cache / clear-on-blur and the forbidden selection.toString()/
+//    innerHTML extraction fallbacks from coming back; the app deps are B wiring.
 // ---------------------------------------------------------------------------
 const targetSel = fs.readFileSync(path.join(WORKSPACE, 'target-selection.js'), 'utf8');
 const app = fs.readFileSync(path.join(WORKSPACE, 'app.js'), 'utf8');
 const clipboardSrc = fs.readFileSync(path.join(WORKSPACE, 'clipboard-core.js'), 'utf8');
-assert.ok(!targetSel.includes('internalTagClipboard') && !targetSel.includes('window.addEventListener("blur"')
-  && !targetSel.includes('Date.now() - cached'), 'no 30s memory cache and no clear-on-blur');
+assert.ok(!targetSel.includes('internalTagClipboard'), 'the removed 30s clipboard cache must not return');
+assert.ok(!targetSel.includes('window.addEventListener("blur"'), 'clipboard selection is never cleared on blur');
 assert.ok(!clipboardSrc.includes('selection.toString()') && !clipboardSrc.includes('innerHTML'),
   'copy extraction never uses selection.toString()/innerHTML');
 assert.ok(app.includes('applyLimitSnapshot: (seg, snapshot) => editorRender.applyLimitSnapshot(seg, snapshot),')

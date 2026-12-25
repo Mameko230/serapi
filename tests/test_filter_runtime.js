@@ -1199,11 +1199,13 @@ const TEST_CODE = `
   if (localStorage.getItem("serapi:infoCollapsed") !== "0")
     fail("expanding the info section persists the preference: " + localStorage.getItem("serapi:infoCollapsed"));
 
-  // Punctuation popover: the same glyph target must not reposition the
-  // popover, a pane mouseleave schedules a delayed hide that moving onto the
-  // popover cancels, and the convert button rewrites the glyph + emits input.
+  // Punctuation popover: only a pointer inside the (2px padded) glyph box may
+  // open it; it is anchored to the glyph rect, not the mouse; the same glyph
+  // target stays still; moving off hides; near the viewport edge it clamps;
+  // a pane mouseleave schedules a delayed hide that moving onto the popover
+  // cancels, and the convert button rewrites the glyph + emits input.
   const originalCreateRange = document.createRange;
-  let glyphRect = { left: 100, top: 100, right: 110, bottom: 110, width: 10, height: 10 };
+  let glyphRect = { left: 400, top: 300, right: 420, bottom: 320, width: 20, height: 20 };
   document.createRange = () => ({ setStart() {}, setEnd() {}, getBoundingClientRect: () => glyphRect });
   const editableAncestor = document.querySelector("#targetEditor");
   const lineParent = {
@@ -1222,8 +1224,26 @@ const TEST_CODE = `
   punctTip.hidden = true;
   punctTip.style.left = "";
   punctTip.style.top = "";
-  punctPane.fire("mousemove", { clientX: 105, clientY: 105 });
-  if (punctTip.hidden !== false) fail("hovering a punctuation glyph must show the punctuation popover");
+  punctTip.offsetWidth = 200;
+  punctTip.offsetHeight = 80;
+  // The nearest caret is still this punctuation node even far away, so the
+  // pointer must be gated by the glyph rect before the popover can open.
+  punctPane.fire("mousemove", { clientX: 380, clientY: 315 });
+  if (punctTip.hidden !== true) fail("mousemove left of the punctuation glyph must not open the popover");
+  punctPane.fire("mousemove", { clientX: 410, clientY: 285 });
+  if (punctTip.hidden !== true) fail("mousemove above the punctuation glyph must not open the popover");
+  if (punctTip.style.left !== "" || punctTip.style.top !== "")
+    fail("an out-of-glyph mousemove must not position the popover: " + punctTip.style.left + "/" + punctTip.style.top);
+  // Inside the 2px padded left edge the popover opens and is centered on the
+  // glyph rect (400 + 20/2 - 200/2 = 310, 300 - 80 - 8 = 212), not the pointer
+  // at 398,315 (which would place it at 298,227).
+  punctPane.fire("mousemove", { clientX: 398, clientY: 315 });
+  if (punctTip.hidden !== false) fail("a pointer inside the padded glyph edge must show the punctuation popover");
+  if (punctTip.style.left !== "310px" || punctTip.style.top !== "212px")
+    fail("the punctuation popover must be centered on the glyph rect (310px/212px), not the pointer: "
+      + punctTip.style.left + "/" + punctTip.style.top);
+  if (punctTip.style.left === "298px" || punctTip.style.left === "398px")
+    fail("the punctuation popover left must come from the glyph anchor rect, not event.clientX: " + punctTip.style.left);
   const firstLeft = punctTip.style.left;
   const firstTop = punctTip.style.top;
   if (!firstLeft || !firstTop) fail("the punctuation popover is positioned next to the glyph");
@@ -1231,6 +1251,21 @@ const TEST_CODE = `
   punctPane.fire("mousemove", { clientX: 305, clientY: 305 });
   if (punctTip.style.left !== firstLeft || punctTip.style.top !== firstTop)
     fail("the punctuation popover must stay still while the pointer remains on the same glyph target");
+  // Moving off the glyph while the nearest caret is still this punctuation
+  // node schedules the delayed hide and closes the popover.
+  glyphRect = { left: 800, top: 300, right: 820, bottom: 320, width: 20, height: 20 };
+  punctPane.fire("mousemove", { clientX: 405, clientY: 315 });
+  await sleep(220);
+  if (punctTip.hidden !== true) fail("moving the pointer off the punctuation glyph must hide the popover");
+  // Near the viewport edge the anchor-centered popover clamps inside the window
+  // (1400 + 10 - 100 = 1310 -> innerWidth 1440 - width 200 - 8 = 1232).
+  glyphRect = { left: 1400, top: 800, right: 1420, bottom: 820, width: 20, height: 20 };
+  punctPane.fire("mousemove", { clientX: 1405, clientY: 805 });
+  if (punctTip.hidden !== false) fail("a pointer inside a near-edge punctuation glyph opens the popover");
+  if (punctTip.style.left !== "1232px")
+    fail("the popover must clamp inside the right viewport edge at 1232px, got: " + punctTip.style.left);
+  if (punctTip.style.top !== "712px")
+    fail("the popover must be positioned above the near-bottom glyph at 712px, got: " + punctTip.style.top);
   punctPane.fire("mouseleave");
   punctTip.fire("mouseenter");
   await sleep(280);

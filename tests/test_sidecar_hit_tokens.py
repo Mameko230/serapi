@@ -44,4 +44,79 @@ assert tb["tbName"] == "Synthetic TB", tb
 assert tb["tbGuid"] == "synthetic-guid", tb
 assert tb["modifiedBy"] == "synthetic-editor", tb
 assert tb["modifiedTime"] == "2026-12-03T09:00:00Z", tb
+
+# A1-4: legacy history keys normalize into the structured metadata the detail
+# pane renders. The bridge sends TM as user/time (+ explicit modified*), and TB
+# with user/time/modifiedBy/modifiedTime; older TB payloads used modifier /
+# lastModified as the update fields.
+legacy = {
+    "status": "done",
+    "tm": [
+        {
+            "res": "Synthetic TM",
+            "srcDisp": "synthetic source",
+            "tgtDecorated": "synthetic target",
+            "user": "tm-creator",
+            "time": "2026-01-01T01:02:03Z",
+            "modifiedBy": "tm-editor",
+            "modifiedTime": "2026-01-02T04:05:06Z",
+        },
+        {"res": "TM without history", "srcDisp": "synthetic a", "tgtDecorated": "synthetic b"},
+    ],
+    "tb": [
+        {
+            "s": "synthetic source term", "t": "synthetic target term",
+            "res": "Synthetic TB", "tbName": "Synthetic TB",
+            "tbGuid": "synthetic-guid", "entryId": "7",
+            "user": "tb-creator",
+            "time": "2026-02-01T01:02:03Z",
+            "modifier": "tb-legacy-modifier",
+            "lastModified": "2026-02-02T04:05:06Z",
+        },
+    ],
+}
+normalized = sidecar._workspace_normalize_hits({"raw": legacy})
+assert normalized.get("ok"), normalized
+tm_legacy = normalized["hits"][0]
+assert tm_legacy["creator"] == "tm-creator", tm_legacy
+assert tm_legacy["created"] == "2026-01-01T01:02:03Z", tm_legacy
+assert tm_legacy["modifiedBy"] == "tm-editor", tm_legacy
+assert tm_legacy["modifiedTime"] == "2026-01-02T04:05:06Z", tm_legacy
+assert tm_legacy["meta"] == "Synthetic TM · tm-creator · 2026-01-01T01:02:03Z", tm_legacy
+tb_legacy = normalized["hits"][2]
+assert tb_legacy["creator"] == "tb-creator", tb_legacy
+assert tb_legacy["created"] == "2026-02-01T01:02:03Z", tb_legacy
+assert tb_legacy["modifiedBy"] == "tb-legacy-modifier", tb_legacy
+assert tb_legacy["modifiedTime"] == "2026-02-02T04:05:06Z", tb_legacy
+assert tb_legacy["meta"] == "Synthetic TB · tb-creator · 2026-02-01T01:02:03Z", tb_legacy
+
+# Missing history fields stay empty instead of being invented; an explicit
+# modifiedBy/modifiedTime wins over the legacy modifier/lastModified aliases.
+override = {
+    "status": "done",
+    "tm": [{"res": "TM without history", "srcDisp": "synthetic a", "tgtDecorated": "synthetic b"}],
+    "tb": [{
+        "s": "synthetic source term", "t": "synthetic target term",
+        "res": "Synthetic TB", "tbName": "Synthetic TB",
+        "tbGuid": "synthetic-guid", "entryId": "8",
+        "modifier": "legacy-modifier",
+        "lastModified": "2020-01-01T00:00:00Z",
+        "modifiedBy": "explicit-editor",
+        "modifiedTime": "2026-03-03T03:03:03Z",
+    }],
+}
+overridden = sidecar._workspace_normalize_hits({"raw": override})
+assert overridden.get("ok"), overridden
+tm_no_history = overridden["hits"][0]
+assert tm_no_history["creator"] == "", tm_no_history
+assert tm_no_history["created"] == "", tm_no_history
+assert tm_no_history["modifiedBy"] == "", tm_no_history
+assert tm_no_history["modifiedTime"] == "", tm_no_history
+assert tm_no_history["meta"] == "TM without history", tm_no_history
+tb_explicit = overridden["hits"][1]
+assert tb_explicit["creator"] == "", tb_explicit
+assert tb_explicit["created"] == "", tb_explicit
+assert tb_explicit["modifiedBy"] == "explicit-editor", tb_explicit
+assert tb_explicit["modifiedTime"] == "2026-03-03T03:03:03Z", tb_explicit
+
 print("SIDECAR_HIT_TOKENS_TEST: PASS")

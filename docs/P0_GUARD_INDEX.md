@@ -4,6 +4,7 @@
 > 非 P0 的功能维持清单见 `docs/FEATURE_GUARD_INDEX.md`。
 > 修改任何涉及 P0 的代码前，先找到对应编号；改完后必须让对应守卫变绿，或明确标记“待真机验证”。
 > 守卫分层与写法统一按 [GUARD_STANDARD.md](GUARD_STANDARD.md)。
+> 2026-12-25 存量迁移收口：`workspace-contract` 仅作接线/登记/策略/稳定 token 补充，不再替代行为测试；P0 行为守卫见各行行为测试文件与 `host-contract`。计数、A→行为映射与保留理由见 [GUARD_MIGRATION_2026-12-25.md](design/GUARD_MIGRATION_2026-12-25.md)。
 
 状态：
 - ✅ 有离线守卫且通过

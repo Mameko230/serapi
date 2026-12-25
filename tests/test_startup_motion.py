@@ -20,12 +20,15 @@ Behavior (deferred to NODE_SCRIPT below, executing the real modules in a node VM
   initial rAF sync (click/keyboard transform is also covered by
   tests/test_chrome_layout.js).
 
-Static pins kept here are markup/CSS/docs contracts (C/B, GUARD_STANDARD
-§4.1.6) only: the startup veil markup, startup/motion CSS section and docs
-registration. All A behavior pins were migrated to the behavior harness or the
-existing behavior tests named above.
+Static pins kept here are structural markup/CSS/docs contracts (B/C,
+GUARD_STANDARD §4.1.6) only: veil-before-app + status/brand-mark/tone tokens,
+startup/motion selectors, keyframes and hard gates, and E376 docs anchors.
+Exact copy, ms/px values and blur negations are visual evidence in SMOKE E376,
+not static pins. All A behavior pins were migrated to the behavior harness or
+the existing behavior tests named above.
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -728,6 +731,10 @@ def read(rel):
 
 
 def test_startup_veil_is_real_markup_not_a_late_shell():
+    # E376 structural/visual contract (§4.1(6)): the brand veil is real markup
+    # that precedes the app shell, is visible before JS runs and exposes status
+    # semantics plus the brand mark and default tone. Tone lifecycle is executed
+    # in themeToneBehavior above; copy/colors are visual evidence in SMOKE E376.
     html = read("electron/workspace/index.html")
     assert html.count('id="startupSplash"') == 1, "exactly one startup veil"
     assert html.index('id="startupSplash"') < html.index('<div class="app">'), (
@@ -737,21 +744,24 @@ def test_startup_veil_is_real_markup_not_a_late_shell():
     assert 'data-tone="light"' in veil, "default first-paint tone is the paper veil"
     assert " hidden" not in veil.split(">")[0], "veil is visible before JS runs"
     assert 'role="status"' in veil and "aria-live" in veil
-    assert 'class="startup-mark"' in veil and 'src="icon-a.svg"' in veil
-    assert "正在准备你的工作区" in veil
-    assert "SERAPI · 本机工作区" in veil
-    assert "welcome" not in veil.split(">")[0].lower(), "the landing behind the veil is homeScreen, not the connection card"
+    assert 'src="icon-a.svg"' in veil, "the veil carries the brand mark image"
     assert 'id="railTabIndicator"' in html, "rail tabs own one sliding indicator"
 
 
 def test_startup_and_short_motion_css_contract():
+    # E376 structural/visual motion contract (§4.1(6)): veil/settle selectors
+    # and keyframes exist, the startup section carries its reduced-motion gate,
+    # motion uses only opacity/transform (no layout width or blur animation;
+    # MOTION.md), and the rail indicator slides via a transform transition.
+    # Lifecycle/timings, tones and indicator behavior run in NODE_SCRIPT above;
+    # exact durations/px offsets/blur values are visual evidence in SMOKE E376.
     css = read("electron/workspace/styles.css")
     chrome_css = read("electron/workspace/chrome-layout.css")
     for needle in (
         "/* module: startup-veil",
         '.startup-veil[data-tone="dark"]',
         ".startup-veil.is-leaving",
-        "mask-image: radial-gradient(circle at 50% 44%",
+        "mask-image: radial-gradient(",
         ".startup-booting .home-screen",
         ".home-screen.is-leaving",
         "body.view-entering-workspace .workspace",
@@ -759,25 +769,46 @@ def test_startup_and_short_motion_css_contract():
         ".startup-veil.is-fading",
     ):
         assert needle in css, f"styles.css missing startup/motion contract: {needle}"
-    assert ".home-screen.is-leaving" in css and "translateY(-8px)" in css, "home exit must actually move/fade"
-    assert "filter: blur(7px)" not in css, "the old blur animation is gone; only opacity/transform settle"
+    home_leave = re.search(r"\.home-screen\.is-leaving\s*\{([^}]*)\}", css)
+    assert home_leave and "opacity: 0" in home_leave.group(1) and "transform: translateY(" in home_leave.group(1), (
+        "home exit must actually fade and translate, not merely hide"
+    )
+    settle = re.search(
+        r"@keyframes workspace-settle\s*\{\s*from\s*\{([^}]*)\}\s*to\s*\{([^}]*)\}\s*\}", css, re.S)
+    assert settle and "opacity: 0" in settle.group(1) and "transform: translateY(" in settle.group(1), (
+        "workspace settle starts from a faded, translated state"
+    )
+    assert "filter" not in home_leave.group(1) and "filter" not in settle.group(0), (
+        "home/workspace settle animates only opacity/transform, never a blur filter (MOTION.md)"
+    )
     assert "prefers-reduced-motion: reduce" in css.split("/* module: startup-veil")[1], (
         "startup/motion section carries its reduced-motion fallback"
     )
-    assert "transition: width" not in css and "transition: width" not in chrome_css, (
+    assert not re.search(r"transition:\s*width", css) and not re.search(r"transition:\s*width", chrome_css), (
         "E376 motion must not animate layout width"
     )
-    assert ".rail-tab-indicator" in chrome_css
-    assert "transform 160ms var(--ease-out)" in chrome_css, "indicator slides via transform"
-    assert "rail-pane-in 160ms var(--ease-out)" in chrome_css, "incoming pane fades 6px in 160ms"
-    assert "translateY(6px)" in chrome_css
-    assert ".rail-tab-indicator" not in css or "scaleX" in chrome_css
+    indicator = re.search(r"\.rail-tab-indicator\s*\{([^}]*)\}", chrome_css)
+    assert indicator and "transform" in indicator.group(1) and "var(--ease-out)" in indicator.group(1), (
+        "rail indicator slides via a transform transition, not layout"
+    )
+    pane = re.search(r"\.rail-section:not\(\[hidden\]\)\s*\{([^}]*)\}", chrome_css)
+    assert pane and "rail-pane-in" in pane.group(1) and "var(--ease-out)" in pane.group(1), (
+        "incoming rail pane uses the rail-pane-in entrance"
+    )
+    pane_in = re.search(
+        r"@keyframes rail-pane-in\s*\{\s*from\s*\{([^}]*)\}\s*to\s*\{([^}]*)\}\s*\}", chrome_css, re.S)
+    assert pane_in and "opacity" in pane_in.group(1) and "translateY(" in pane_in.group(1), (
+        "rail pane entrance fades and translates in (exact px/duration are visual, SMOKE E376)"
+    )
 
 
 def test_docs_cover_e376_and_motion_exception():
+    # Docs closure with stable anchors only (E376 item, mask-image exception,
+    # indicator id, guard/ledger entries). Exact timings and Chinese copy are
+    # design/visual content and are not pinned as static strings.
     motion = read("docs/design/MOTION.md")
-    for phrase in ("启动幕布", "650ms", "2800ms", "820ms", "mask-image", "E376", "280ms", "360ms", "160ms", "scaleX"):
-        assert phrase in motion, f"MOTION.md missing E376 contract: {phrase}"
+    for anchor in ("mask-image", "E376", "scaleX"):
+        assert anchor in motion, f"MOTION.md missing E376 contract: {anchor}"
     chrome_doc = read("docs/design/WORKSPACE_CHROME.md")
     assert "rail-tab-indicator" in chrome_doc and "E376" in chrome_doc
     smoke = read("docs/SMOKE.md")

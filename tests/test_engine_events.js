@@ -89,20 +89,28 @@ assert.strictEqual(h.seg.status, 'rejected', 'ack matching the pending pin statu
 let detailSyncCalls = 0;
 let engineRefreshCalls = 0;
 let statusSyncCalls = 0;
+const dispatchedRowIds = [];
 const quietSyncDeps = Object.assign({}, deps, {
   scheduleDetailSync: () => { detailSyncCalls += 1; },
   scheduleEngineRefresh: () => { engineRefreshCalls += 1; },
   scheduleStatusSync: () => { statusSyncCalls += 1; },
+  scheduleStatusForRowIds: (ids) => { dispatchedRowIds.push(Array.from(ids || [])); },
 });
 context.window.SerapiEngineEvents.create(quietSyncDeps).init();
 context.handler({ type: 'rows-updated', data: { source: 'dom-status', rowIds: ['7'] } });
+assert.deepStrictEqual(dispatchedRowIds, [['7']],
+  'dom-status rows-updated forwards the changed rowIds to the targeted status refresh');
 assert.strictEqual(detailSyncCalls, 0, 'dom-status rows-updated must not schedule a detail reload');
 assert.strictEqual(engineRefreshCalls, 0, 'dom-status rows-updated must not schedule a full workspace refresh');
 assert.ok(statusSyncCalls > 0, 'status-only notification still refreshes status');
-context.handler({ type: 'rows-updated', data: { source: 'row-refresh', rowIds: ['7'] } });
+context.handler({ type: 'rows-updated', data: { source: 'row-refresh', rowIds: ['7', '9'] } });
+assert.deepStrictEqual(dispatchedRowIds, [['7'], ['7', '9']],
+  'row-refresh rows-updated forwards every changed rowId in order');
 assert.strictEqual(detailSyncCalls, 0, 'row-refresh status-only notification must not schedule detail');
 assert.strictEqual(engineRefreshCalls, 0, 'row-refresh status-only notification must not schedule a full refresh');
 context.handler({ type: 'rows-updated', data: { source: 'rows-api' } });
+assert.deepStrictEqual(dispatchedRowIds, [['7'], ['7', '9']],
+  'a rows-updated event without rowIds does not schedule a targeted row refresh');
 assert.strictEqual(detailSyncCalls, 1, 'non-status rows-updated keeps the existing detail sync path');
 assert.strictEqual(engineRefreshCalls, 1, 'non-status rows-updated keeps the existing workspace refresh path');
 // E386: Engine active-row changes during verification are not content changes

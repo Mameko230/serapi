@@ -92,11 +92,117 @@ assert.ok(stalePush && String(stalePush.data.rowId) === '10',
 
 // The host must consume that request: mark stale and reload only on next show
 // (never write into the live editor and never reload while settlement runs).
-const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'electron', 'main.js'), 'utf8');
-assert.ok(mainSrc.includes("parsed.type === 'row-view-stale'") && mainSrc.includes('engineViewStale'),
-  'main tracks the stale Engine view request');
-assert.ok(/if \(engineViewStale\) \{\s*engineViewStale = false;\s*reloadEngineNow\(\);/.test(mainSrc),
-  'Engine view reloads read-only the next time it is shown');
+// Behavior: execute the real main.js engine-view slices (state declarations,
+// setEngineVisible, reloadEngineNow, the bridge-event handler and engine:reload)
+// with fake Electron boundaries, then assert the observable reloads.
+function makeEngineViewHarness() {
+  const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'electron', 'main.js'), 'utf8');
+  function slice(from, to) {
+    const start = mainSrc.indexOf(from);
+    assert.ok(start >= 0, 'main.js has the engine-view slice start: ' + from);
+    const end = mainSrc.indexOf(to, start + from.length);
+    assert.ok(end > start, 'main.js has the engine-view slice end after ' + from + ': ' + to);
+    return mainSrc.slice(start, end);
+  }
+  const declStart = mainSrc.indexOf('let engineVisible = false;');
+  const declEnd = mainSrc.indexOf('let engineViewStale = false;', declStart);
+  assert.ok(declStart >= 0 && declEnd > declStart,
+    'main.js declares engineVisible before engineViewStale');
+  const decls = mainSrc.slice(declStart, mainSrc.indexOf('\n', declEnd) + 1);
+  const setVisibleSrc = slice('function setEngineVisible(visible) {', 'async function captureAndQuit(target) {');
+  const reloadSrc = slice('function reloadEngineNow() {', "ipcMain.handle('engine:reload'");
+  const reloadHandlerSrc = slice("ipcMain.handle('engine:reload', () => {", "ipcMain.handle('tabs:list'");
+  const bridgeHandlerSrc = slice("ipcMain.on('engine:bridge', (_event, payload) => {",
+    "ipcMain.handle('engine:hide'");
+
+  const listeners = {};
+  const handlers = {};
+  const reloads = [];
+  const sent = [];
+  const context = {
+    window: {}, console: { log() {}, info() {}, warn() {}, error() {}, debug() {} },
+    JSON, Date, String, Boolean, Number, Array, Object, Promise,
+    process: { env: {} },
+    ipcMain: {
+      on(channel, fn) { listeners[channel] = fn; },
+      handle(channel, fn) { handlers[channel] = fn; },
+    },
+    engine: {
+      __serapiInjected: true, __serapiBridgeReady: true, __serapiInjectRetries: 1,
+      isDestroyed: () => false,
+      setBounds() {},
+      webContents: {
+        isDestroyed: () => false,
+        reload() { reloads.push(reloads.length + 1); },
+        focus() {},
+      },
+    },
+    tabStrip: { setBounds() {} },
+    workspace: {
+      webContents: {
+        isDestroyed: () => false,
+        focus() {},
+        send(...args) { sent.push(args); },
+      },
+    },
+    win: { isDestroyed: () => false, addBrowserView() {}, removeBrowserView() {} },
+    engineAreaBounds: () => ({ x: 0, y: 0, width: 100, height: 100 }),
+    tabStripBounds: () => ({ x: 0, y: 0, width: 100, height: 36 }),
+    broadcastTabs() {},
+    maybeFinishSmoke() {},
+    currentInjectExpectation: null,
+  };
+  context.window = context;
+  vm.createContext(context);
+  vm.runInContext([
+    decls, setVisibleSrc, reloadSrc, reloadHandlerSrc, bridgeHandlerSrc,
+  ].join('\n'), context, { filename: 'main.js#engine-view-stale' });
+  return {
+    reloads, sent,
+    read: (expr) => vm.runInContext(expr, context),
+    show() { vm.runInContext('setEngineVisible(true)', context); },
+    hide() { vm.runInContext('setEngineVisible(false)', context); },
+    fire(type, data) { listeners['engine:bridge'](null, JSON.stringify({ type, data })); },
+    explicitReload() { return handlers['engine:reload'](); },
+  };
+}
+
+const view = makeEngineViewHarness();
+view.show();
+assert.deepStrictEqual(view.reloads, [], 'first show has no pending stale reload');
+view.hide();
+view.fire('row-view-stale', { rowNo: 11, rowId: '10' });
+assert.strictEqual(view.read('engineViewStale'), true,
+  'a row-view-stale event while hidden records the pending reload');
+assert.deepStrictEqual(view.reloads, [],
+  'the hidden Engine view is not reloaded while the user stays in the workspace');
+assert.ok(view.sent.some(([channel, payload]) => channel === 'engine:event'
+  && payload && payload.type === 'row-view-stale'),
+  'the stale request is still forwarded to the workspace');
+view.show();
+assert.deepStrictEqual(view.reloads, [1], 'the next show reloads the Engine view read-only');
+assert.strictEqual(view.read('engineViewStale'), false,
+  'the pending stale flag is consumed by the next-show reload');
+view.hide();
+view.show();
+assert.deepStrictEqual(view.reloads, [1],
+  'a later show does not reload again without a new stale request');
+view.fire('row-view-stale', { rowNo: 11, rowId: '10' });
+assert.deepStrictEqual(view.reloads, [1, 2],
+  'a stale request while the Engine view is visible reloads immediately');
+assert.strictEqual(view.read('engineViewStale'), false,
+  'an immediate visible reload leaves no pending flag');
+view.hide();
+view.fire('row-view-stale', { rowNo: 12, rowId: '11' });
+assert.strictEqual(view.read('engineViewStale'), true);
+assert.deepStrictEqual(view.reloads, [1, 2]);
+assert.strictEqual(view.explicitReload(), true, 'engine:reload reports that the reload was issued');
+assert.deepStrictEqual(view.reloads, [1, 2, 3]);
+assert.strictEqual(view.read('engineViewStale'), false,
+  'an explicit reload consumes the pending stale flag');
+view.show();
+assert.deepStrictEqual(view.reloads, [1, 2, 3],
+  'showing after an explicit reload does not reload a second time');
 
 // P0-08: write failures must be stable/redacted before they reach the
 // workspace. Drive the real writeSegment catch path.

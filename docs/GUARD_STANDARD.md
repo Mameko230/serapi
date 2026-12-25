@@ -148,3 +148,4 @@
 1. 本文件是守卫设计与迁移的唯一权威；`docs/README.md`、`AGENTS.md`、`docs/PR_COLLABORATION.md`、`docs/AGENT_CHECKLIST.md`、`docs/MODULE_GOVERNANCE.md`、`.github/pull_request_template.md`、`docs/P0_GUARD_INDEX.md`、`docs/FEATURE_GUARD_INDEX.md` 只链接引用，不复制正文。
 2. 按第 6 节盘点剩余静态守卫，优先迁移 P0/顺序/状态/数据保留/错误分支；保留的接线项逐条标注理由与行为测试对应。
 3. 任何新增/修改守卫按第 7 节清单评审；迁移完成以第 6.5 节与第 8 节为准。
+4. 2026-12-25 存量迁移的批次、计数、A→行为映射、保留 B/C 理由与迁移中发现的缺陷（E388–E390）记录在 [design/GUARD_MIGRATION_2026-12-25.md](design/GUARD_MIGRATION_2026-12-25.md)；本文件仍是唯一权威规则，后续新增守卫继续按本准则执行。

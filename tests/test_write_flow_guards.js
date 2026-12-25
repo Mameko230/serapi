@@ -14,6 +14,13 @@ context.window = context;
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(
   path.join(__dirname, '..', 'electron', 'workspace', 'write-back.js'), 'utf8'), context);
+// Real Tag owner modules for the A2-1 write/readback integration below. They
+// are loaded once into the same VM so write-back's hydrateTargetTagTokens call
+// executes the production binding/verification code, not a test copy.
+for (const file of ['tag-core.js', 'tag-write-plan.js', 'row-core.js']) {
+  vm.runInContext(fs.readFileSync(
+    path.join(__dirname, '..', 'electron', 'workspace', file), 'utf8'), context, { filename: file });
+}
 
 const ALLOWED = { ok: true, result: { ok: true, allowed: true } };
 
@@ -73,7 +80,7 @@ function makeHarness(options) {
     },
   };
   context.serapiHost = host;
-  const api = context.window.SerapiWriteBack.create({
+  const deps = {
     document: {}, $: (selector) => (selector === '#statusNote' ? status : {}),
     state, i18nText: (key, params, fallback) => fallback || key,
     toast: (message) => toasts.push(String(message)),
@@ -112,7 +119,11 @@ function makeHarness(options) {
     getStatusDowngradeAllowed: () => downgrade,
     getSegments: () => segments, cleanTargetLines: () => (opts.cleanLines || ['new']).slice(),
     getBridgeStatus: () => bridge,
-  });
+  };
+  // Tests that need real Tag owners (or any other boundary override) can pass
+  // `deps`; everything else keeps the small default doubles above.
+  Object.assign(deps, opts.deps || {});
+  const api = context.window.SerapiWriteBack.create(deps);
   return { api, seg, status, toasts, clearedDrafts, savedDrafts, writes, confirms, rejects, decisions, downgrade, refreshCalls, patchedStatuses, renders, selected, settlementCalls, hitRefreshes, bridge };
 }
 
@@ -629,6 +640,240 @@ async function recoveredBridgeAllowsRetainedEditToWrite() {
   assert.deepStrictEqual(h.clearedDrafts, ['6'], 'the successful recovered write clears the draft');
 }
 
+// A2-1 (P0-03/P0-09): real write-back + real Tag core / write plan. A target
+// DOM pill carries semantic identity (name/display/attrs) but no nativeRef and
+// no output/NumID. hydrateTargetTagTokens must bind each pill once to the
+// current source occurrence, the rowId PUT must carry the source projection,
+// and the returned targetSymbols must pass strict verification. A wrong,
+// missing or swapped readback must fail while keeping content, dirty state and
+// the draft; only the direct row API may omit native output/NumID.
+function tagSymbol(name, output, display) {
+  return {
+    type: 2, name, output, inlineTagType: 2, tagType: 2,
+    display: { isSpecial: true, text: display },
+    attributes: [{ type: 1, name: 'val', value: display }],
+  };
+}
+
+function canonicalTagFor(symbol) {
+  return context.SerapiTagCore.canonicalToken({ t: 'tag', raw: symbol });
+}
+
+// The DOM's registerDomTagToken canonicalizes the pill run; a pill rebuilt from
+// a row snapshot keeps the semantic attrs but has no nativeRef/output/NumID.
+function domPillToken(symbol) {
+  const source = canonicalTagFor(symbol);
+  return context.SerapiTagCore.canonicalToken({
+    t: 'tag', name: source.name, display: source.display,
+    attrs: {
+      name: source.name, type: source.tagType, tagType: source.tagType,
+      inlineTagType: source.attrs.inlineTagType, displayText: source.display,
+      attributes: source.attrs.attributes,
+    },
+  });
+}
+
+function makeTagHarness(options) {
+  const opts = options || {};
+  const sourceSymbols = opts.sourceSymbols || [tagSymbol('mq:rxt', '7', '${x}')];
+  const sourceTokens = sourceSymbols.map(canonicalTagFor);
+  const srcRuns = [[{ t: 'text', v: '源' },
+    ...sourceTokens.map((token) => ({ t: 'tag', label: token.display, name: token.name, token })),
+    { t: 'text', v: '文' }]];
+  const seg = Object.assign({
+    no: 7, key: '6', tgt: '译文', tgtLines: ['译文'], status: 'edited',
+    _serverTgt: '旧', _dirty: true, _userEdited: true, _draftRestored: false,
+    _detailLoaded: true, _localEditSeq: 0, locked: false, srcRuns,
+  }, opts.segment || {});
+  const tagPlan = context.SerapiTagWritePlan.create({
+    TagCore: context.SerapiTagCore,
+    isProjectNewline: () => false,
+    isProjectCustomNewline: () => false,
+  });
+  const h = makeHarness({
+    cleanLines: ['译文'],
+    segment: seg,
+    writeReply: opts.writeReply,
+    deps: {
+      sourceTokensFromRuns: (target) => context.SerapiRowCore.rawTokens(target.srcRuns),
+      buildTargetTokensFromDom: () => {
+        const dom = typeof opts.domTokens === 'function' ? opts.domTokens() : (opts.domTokens || []);
+        return dom.length ? dom : [{ t: 'text', v: '译文' }];
+      },
+      tagWritePlan: tagPlan,
+      isProjectNewlineToken: () => false,
+    },
+  });
+  return Object.assign(h, { sourceSymbols, sourceTokens });
+}
+
+async function tagWriteHydratesDomPillToSourceOccurrenceAndVerifiesReadback() {
+  const sym = tagSymbol('mq:rxt', '7', '${x}');
+  const h = makeTagHarness({
+    sourceSymbols: [sym],
+    domTokens: [{ t: 'text', v: '译' }, domPillToken(sym), { t: 'text', v: '文' }],
+    writeReply: { ok: true, value: { ok: true, direct: true, status: 'Edited', targetSymbols: [sym] } },
+  });
+  assert.strictEqual(domPillToken(sym).nativeRef, undefined,
+    'fixture sanity: the DOM pill has no nativeRef before hydration');
+  const saved = await h.api.saveCurrentSegment(false);
+  assert.strictEqual(saved.ok, true, 'a correctly read-back Tag write succeeds');
+  assert.strictEqual(saved.wrote, true);
+  assert.strictEqual(h.writes.length, 1, 'exactly one rowId PUT');
+  const [tokens, rowId] = h.writes[0];
+  assert.strictEqual(rowId, '6', 'the write is addressed by the selected rowId');
+  const tags = tokens.filter((token) => token && token.t === 'tag');
+  assert.strictEqual(tags.length, 1, 'the hydrated stream keeps the target Tag');
+  const tag = tags[0];
+  const sourceToken = canonicalTagFor(sym);
+  assert.ok(tag.nativeRef && tag.nativeRef.symbol,
+    'hydration bound the DOM pill to a native source occurrence');
+  assert.strictEqual(String(tag.nativeRef.symbol.output), '7',
+    'the bound native identity comes from the source, not the DOM pill');
+  assert.strictEqual(tag.nativeRef.sourceIndex, 0, 'the occurrence is the first source Tag coordinate');
+  assert.strictEqual(tag.nativeRef.occurrence, 0);
+  assert.strictEqual(tag.nativeRef.copyOfSource, undefined,
+    'a real occurrence binding is not a copy');
+  assert.strictEqual(tag.canonicalKey, sourceToken.canonicalKey,
+    'the write projects the source Tag identity/attributes');
+  assert.deepStrictEqual(tag.attrs.attributes, sourceToken.attrs.attributes,
+    'attributes are projected from the source occurrence');
+  assert.strictEqual(h.seg._dirty, false, 'a verified readback clears dirty');
+  assert.strictEqual(h.seg._userEdited, false);
+  assert.strictEqual(h.seg.tgt, '译文');
+  assert.strictEqual(h.seg._serverTgt, '译文');
+  assert.strictEqual(h.seg._hasTags, true);
+  assert.deepStrictEqual(h.clearedDrafts, ['6'], 'a verified tag write clears the draft');
+  assert.ok(h.toasts.includes('已保存当前段'), h.toasts);
+}
+
+async function tagWriteBindsRepeatedOccurrencesInOrderAndRejectsSwappedReadback() {
+  const symA = tagSymbol('mq:rxt', '7', '${x}');
+  const symB = tagSymbol('mq:rxt', '8', '${x}');
+  const domTokens = [{ t: 'text', v: '译' }, domPillToken(symA), domPillToken(symB)];
+
+  const ok = makeTagHarness({
+    sourceSymbols: [symA, symB], domTokens,
+    writeReply: { ok: true, value: { ok: true, direct: true, status: 'Edited', targetSymbols: [symA, symB] } },
+  });
+  const savedOk = await ok.api.saveCurrentSegment(false);
+  assert.strictEqual(savedOk.ok, true, 'in-order readback of two occurrences verifies');
+  const okTags = ok.writes[0][0].filter((token) => token && token.t === 'tag');
+  assert.deepStrictEqual(okTags.map((tag) => String(tag.nativeRef.symbol.output)), ['7', '8'],
+    'repeated DOM pills bind to the source occurrences in order');
+  assert.deepStrictEqual(okTags.map((tag) => tag.nativeRef.occurrence), [0, 1]);
+  assert.deepStrictEqual(okTags.map((tag) => tag.nativeRef.sourceIndex), [0, 1]);
+  assert.ok(okTags.every((tag) => tag.nativeRef.copyOfSource === undefined),
+    'the exact-count group binds real occurrences, not kind-level copies');
+
+  // Readback that swaps the two occurrences must fail even on the direct path.
+  const swapped = makeTagHarness({
+    sourceSymbols: [symA, symB], domTokens,
+    writeReply: { ok: true, value: { ok: true, direct: true, status: 'Edited', targetSymbols: [symB, symA] } },
+  });
+  const swappedResult = await swapped.api.saveCurrentSegment(false);
+  assert.strictEqual(swappedResult.ok, false, 'swapped targetSymbols must fail verification');
+  assert.strictEqual(swappedResult.stage, 'verify');
+  assert.strictEqual(swappedResult.wrote, true, 'the PUT happened; only readback failed');
+  assert.strictEqual(swapped.seg._dirty, true, 'swapped readback keeps dirty state');
+  assert.strictEqual(swapped.seg._userEdited, true);
+  assert.strictEqual(swapped.seg.tgt, '译文', 'swapped readback preserves local target content');
+  assert.strictEqual(swapped.seg._serverTgt, '旧', 'swapped readback does not advance the server baseline');
+  assert.strictEqual(swapped.seg._localWrittenTgt, undefined);
+  assert.deepStrictEqual(swapped.clearedDrafts, [], 'swapped readback keeps the draft');
+  assert.deepStrictEqual(swapped.renders, [], 'swapped readback does not rebuild/clear the editor');
+  assert.deepStrictEqual(swapped.hitRefreshes, [], 'failed readback does not announce hits refresh');
+  assert.deepStrictEqual(swapped.patchedStatuses, [], 'failed readback does not project list status');
+  assert.ok(swapped.status.textContent.includes('Tag 校验失败')
+    && swapped.status.textContent.includes('草稿已保留'), swapped.status.textContent);
+  assert.ok(swapped.toasts.some((message) => message.includes('写回后的 Tag 校验失败')), swapped.toasts);
+
+  // A repeated occurrence (first source Tag returned twice) must fail too.
+  const repeated = makeTagHarness({
+    sourceSymbols: [symA, symB], domTokens,
+    writeReply: { ok: true, value: { ok: true, direct: true, status: 'Edited', targetSymbols: [symA, symA] } },
+  });
+  const repeatedResult = await repeated.api.saveCurrentSegment(false);
+  assert.strictEqual(repeatedResult.ok, false, 'a repeated occurrence in targetSymbols must fail verification');
+  assert.strictEqual(repeatedResult.stage, 'verify');
+  assert.strictEqual(repeated.seg._dirty, true);
+  assert.strictEqual(repeated.seg._userEdited, true);
+  assert.strictEqual(repeated.seg.tgt, '译文');
+  assert.strictEqual(repeated.seg._serverTgt, '旧');
+  assert.deepStrictEqual(repeated.clearedDrafts, []);
+}
+
+async function tagWriteAllowsMissingNativeIdsOnlyForDirectReadback() {
+  const sym = tagSymbol('mq:rxt', '7', '${x}');
+  const domTokens = [{ t: 'text', v: '译' }, domPillToken(sym), { t: 'text', v: '文' }];
+  const noIds = { ...sym, output: undefined, NumID: undefined };
+
+  const direct = makeTagHarness({
+    sourceSymbols: [sym], domTokens,
+    writeReply: { ok: true, value: { ok: true, direct: true, status: 'Edited', targetSymbols: [noIds] } },
+  });
+  const directResult = await direct.api.saveCurrentSegment(false);
+  assert.strictEqual(directResult.ok, true,
+    'the direct row API may omit output/NumID while order, identity and attrs still match');
+  assert.strictEqual(direct.seg._dirty, false);
+  assert.strictEqual(direct.seg._userEdited, false);
+  assert.deepStrictEqual(direct.clearedDrafts, ['6']);
+
+  // The same symbol shape without direct:true must fail: a non-direct view
+  // readback is expected to prove the native IDs it was given.
+  const view = makeTagHarness({
+    sourceSymbols: [sym], domTokens,
+    writeReply: { ok: true, value: { ok: true, status: 'Edited', targetSymbols: [noIds] } },
+  });
+  const viewResult = await view.api.saveCurrentSegment(false);
+  assert.strictEqual(viewResult.ok, false, 'non-direct readback that omits expected native IDs must fail');
+  assert.strictEqual(viewResult.stage, 'verify');
+  assert.strictEqual(viewResult.wrote, true);
+  assert.strictEqual(view.seg._dirty, true, 'failed readback keeps the editable state dirty');
+  assert.strictEqual(view.seg._userEdited, true);
+  assert.strictEqual(view.seg.tgt, '译文', 'failed readback preserves the local target content');
+  assert.strictEqual(view.seg._serverTgt, '旧', 'failed readback does not advance the server baseline');
+  assert.strictEqual(view.seg._localWrittenTgt, undefined);
+  assert.deepStrictEqual(view.clearedDrafts, [], 'failed readback keeps the draft');
+  assert.deepStrictEqual(view.savedDrafts, []);
+  assert.deepStrictEqual(view.renders, []);
+  assert.ok(view.status.textContent.includes('Tag 校验失败')
+    && view.status.textContent.includes('草稿已保留'), view.status.textContent);
+  assert.ok(view.toasts.some((message) => message.includes('写回后的 Tag 校验失败')), view.toasts);
+  assert.ok(view.toasts.every((message) => !message.includes('已保存当前段')), view.toasts);
+
+  // Even the direct path must reject a wrong native identity.
+  const wrong = makeTagHarness({
+    sourceSymbols: [sym], domTokens,
+    writeReply: { ok: true, value: { ok: true, direct: true, status: 'Edited', targetSymbols: [{ ...sym, output: '8' }] } },
+  });
+  const wrongResult = await wrong.api.saveCurrentSegment(false);
+  assert.strictEqual(wrongResult.ok, false, 'direct readback still rejects a different native output');
+  assert.strictEqual(wrongResult.stage, 'verify');
+  assert.strictEqual(wrong.seg._dirty, true);
+  assert.deepStrictEqual(wrong.clearedDrafts, []);
+}
+
+async function malformedTargetTagStopsBeforePutAndKeepsDraft() {
+  const h = makeTagHarness({
+    domTokens: [{ t: 'text', v: '译' }, { t: 'tag', name: '', display: '' }, { t: 'text', v: '文' }],
+  });
+  const result = await h.api.saveCurrentSegment(false);
+  assert.strictEqual(result.ok, false, 'a target Tag with no resolvable identity cannot be written');
+  assert.strictEqual(result.stage, 'tag-precheck');
+  assert.strictEqual(result.wrote, false);
+  assert.strictEqual(h.writes.length, 0, 'the malformed Tag stops before any rowId PUT');
+  assert.strictEqual(h.seg._dirty, true, 'precheck failure keeps dirty state');
+  assert.strictEqual(h.seg._userEdited, true);
+  assert.strictEqual(h.seg.tgt, '译文', 'precheck failure preserves local content');
+  assert.strictEqual(h.seg._serverTgt, '旧');
+  assert.deepStrictEqual(h.clearedDrafts, [], 'precheck failure keeps the draft');
+  assert.ok(h.status.textContent.includes('写回未发送') && h.status.textContent.includes('草稿已保留'),
+    h.status.textContent);
+  assert.ok(h.toasts.some((message) => message.includes('草稿已保留')), h.toasts);
+  assert.ok(h.toasts.every((message) => !message.includes('已保存当前段')), h.toasts);
+}
+
 (async () => {
   await earlyConfirmFailureToastIsNotOverwritten();
   await confirmAckKeepsDraftUntilQuietWindowSettlement();
@@ -653,6 +898,10 @@ async function recoveredBridgeAllowsRetainedEditToWrite() {
   await recoveredBridgeAllowsRetainedEditToWrite();
   await staleWriteDoesNotOverwriteNewerLocalEdit();
   await saveIsSingleFlightForSameDocumentRow();
+  await tagWriteHydratesDomPillToSourceOccurrenceAndVerifiesReadback();
+  await tagWriteBindsRepeatedOccurrencesInOrderAndRejectsSwappedReadback();
+  await tagWriteAllowsMissingNativeIdsOnlyForDirectReadback();
+  await malformedTargetTagStopsBeforePutAndKeepsDraft();
   console.log('WRITE_FLOW_GUARDS_TEST: PASS');
 })().catch((error) => {
   console.error(error.stack || error);

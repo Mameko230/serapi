@@ -4,6 +4,7 @@
 > 完整历史行已归档到 [`archive/feature-guard/FEATURE_GUARD_INDEX_2026-12-08.md`](archive/feature-guard/FEATURE_GUARD_INDEX_2026-12-08.md)。
 > 当前只保留 P0、核心交互和最近版本；新增功能仍在本文件补一行。
 > 守卫分层与写法统一按 [GUARD_STANDARD.md](GUARD_STANDARD.md)。
+> 2026-12-25 存量迁移收口：`workspace-contract` 现只保留接线/登记/策略/稳定视觉 token（205 条断言 = 32 VM 行为 + 173 静态，均带保留理由/行为链接）；行为守卫以本文件各行列出的行为测试为准。计数与映射见 [GUARD_MIGRATION_2026-12-25.md](design/GUARD_MIGRATION_2026-12-25.md)。
 
 ## P0
 

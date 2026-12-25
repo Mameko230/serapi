@@ -633,6 +633,41 @@ async function main() {
       'a repaint-only focus loss still recovers the auto-advanced target line');
   }
 
+  // The focus-recovery window belongs to auto-advance and to an unlocked
+  // remembered-row restore. An ordinary selection or a locked restore must not
+  // install it, so a later repaint can never steal focus there.
+  {
+    const h = makeHarness();
+    h.document.activeElement = h.document.body;
+    h.api.selectSegment(2);
+    h.calls.length = 0;
+    h.document.fire('focusout', {});
+    flushRaf();
+    assert.ok(!h.calls.some((call) => Array.isArray(call) && call[0] === 'focus'),
+      'an ordinary selection does not recover target focus after a repaint');
+  }
+  {
+    const h = makeHarness({ memory: { 'https://example.test/doc/1': { no: 2, key: 'k2' } } });
+    h.document.activeElement = h.document.body;
+    assert.strictEqual(await h.api.restoreRememberedRow(), true);
+    h.calls.length = 0;
+    h.document.fire('focusout', {});
+    flushRaf();
+    assert.ok(h.calls.some((call) => Array.isArray(call) && call[0] === 'focus' && call[1] === 0 && call[2] === true),
+      'restoring an unlocked remembered row recovers target focus after a repaint-only focus loss');
+  }
+  {
+    const h = makeHarness({ memory: { 'https://example.test/doc/1': { no: 2, key: 'k2' } } });
+    h.segments[1].locked = true;
+    h.document.activeElement = h.document.body;
+    assert.strictEqual(await h.api.restoreRememberedRow(), true);
+    h.calls.length = 0;
+    h.document.fire('focusout', {});
+    flushRaf();
+    assert.ok(!h.calls.some((call) => Array.isArray(call) && call[0] === 'focus'),
+      'restoring a locked remembered row never recovers target focus');
+  }
+
   // E298/ADR-0015: leaving a dirty row reconciles any DOM text, persists only
   // the local draft, and never writes/confirms through the Engine.
   {
@@ -687,21 +722,16 @@ async function main() {
   await rememberLastDocumentToggleBehavior();
   await bootWorkspaceOrderBehavior();
 
-  const homeView = fs.readFileSync(
-    path.join(__dirname, '..', 'electron', 'workspace', 'home-view.js'), 'utf8');
-  // Behavior: tests above drive the real home-view checkbox handler
-  // (rememberLastDocumentToggleBehavior) for the clear-on-disable contract.
-  assert.ok(homeView.includes('REMEMBER_DOC_KEY') && homeView.includes('clearSegmentMemory'),
-    'home-view owns the remember-last-document preference and row-memory clear hook');
+  // Behavior: rememberLastDocumentToggleBehavior above drives the real
+  // home-view checkbox handler (persist opt-out, clear last document + row
+  // memory); workspace-contract pins the #rememberDocument markup. No static
+  // home-view wiring pin is needed here.
   const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
   const bootGlue = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'boot-glue.js'), 'utf8');
   const engineSync = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'engine-sync.js'), 'utf8');
   const virtualBlock = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'virtual-block.js'), 'utf8');
   const styles = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'styles.css'), 'utf8');
   const targetCaret = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'target-caret.js'), 'utf8');
-  const html = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'index.html'), 'utf8');
-  assert.ok(html.includes('记住上次打开的文档及所在段'),
-    'the remember-last-document control describes that it also remembers the row');
   const segSelectAt = app.indexOf('const segSelect = window.SerapiSegmentSelect.create({');
   const segSelectBlock = segSelectAt >= 0
     ? app.slice(segSelectAt, app.indexOf('const tagProfileUi = window.SerapiTagProfileUi.create({', segSelectAt))
@@ -710,36 +740,53 @@ async function main() {
   const engineSyncBlock = engineSyncAt >= 0
     ? app.slice(engineSyncAt, app.indexOf('const segSelect = window.SerapiSegmentSelect.create({', engineSyncAt))
     : '';
+  // B wiring (§4.1(2)): behavior below plus tests/test_document_switch.js and
+  // tests/test_virtual_block_generation.js drive the switch/generation
+  // transaction. The static pins only prove app.js injects that context and
+  // exposes the remembered-row restore/pending/clear hooks to engine-sync.
   assert.ok(segSelectBlock.includes('isDocumentSwitching: () => engineSync.isDocumentSwitching()')
-    && segSelectBlock.includes('getDocumentGeneration: () => engineSync.getDocumentGeneration()')
-    && app.includes('function restoreRememberedRowForDocument(options) { return segSelect.restoreRememberedRow(options); }')
-    && app.includes('function hasPendingRememberedRowRestoreForDocument() { return segSelect.hasPendingRestore(); }')
-    && engineSyncBlock.includes('hasPendingRememberedRowRestore: hasPendingRememberedRowRestoreForDocument')
-    && engineSync.includes('restoreRememberedRow({')
+    && segSelectBlock.includes('getDocumentGeneration: () => engineSync.getDocumentGeneration()'),
+    'segment-select receives the document-switch transaction and generation from engine-sync');
+  assert.ok(app.includes('function restoreRememberedRowForDocument(')
+    && app.includes('function hasPendingRememberedRowRestoreForDocument(')
+    && app.includes('return segSelect.restoreRememberedRow(options)')
+    && app.includes('return segSelect.hasPendingRestore()')
+    && app.includes('restoreRememberedRow: restoreRememberedRowForDocument')
+    && app.includes('clearSegmentMemory: clearSegmentMemoryForDocument')
+    && engineSyncBlock.includes('hasPendingRememberedRowRestore: hasPendingRememberedRowRestoreForDocument'),
+    'app/engine-sync wiring forwards to segment-select and exposes the remembered-row restore, pending-check and clear hooks');
+  assert.ok(engineSync.includes('restoreRememberedRow({')
     && engineSync.includes('totalAuthoritative: expectedTotal > 0')
     && engineSync.includes('refreshWorkspaceForDocumentSwitch')
     && engineSync.includes('beginDocumentSwitch')
-    && app.includes('refreshWorkspaceForDocumentSwitch')
-    && app.includes('restoreRememberedRow: restoreRememberedRowForDocument')
-    && app.includes('clearSegmentMemory: clearSegmentMemoryForDocument')
-    && app.includes('storage: localStorage') && app.includes('getFilterHits: () => filterHits'),
-    'workspace boot/document changes restore rows and honor the switch transaction');
+    && app.includes('refreshWorkspaceForDocumentSwitch'),
+    'remembered-row restore runs inside the authoritative document-switch transaction');
+  assert.ok(segSelectBlock.includes('storage: localStorage') && segSelectBlock.includes('getFilterHits: () => filterHits'),
+    'segment-select receives local storage and the current filter hits');
   // Behavior: bootWorkspaceOrderBehavior executes the real bootWorkspace body
   // from boot-glue.js and asserts preload-before-paint, booting-veil ordering,
-  // restore-after-preload and the detail fallback. Only the wiring below stays
-  // static: the modules must expose the injected preload/clear hooks, and the
-  // CSS rule hides the first virtual window.
+  // restore-after-preload and the detail fallback. Only the B wiring below
+  // stays static: app -> segment-select -> engine-sync -> virtual-block expose
+  // the injected preload hooks, and the CSS token hides the first window.
   assert.ok(segmentSelectSource.includes('async function preloadRememberedRowForBoot()')
-    && app.includes('preloadRememberedBlock: (rowNo, savedKey) => engineSync.preloadRememberedBlock(rowNo, savedKey)')
+    && app.includes('preloadRememberedRowForBoot: () => segSelect.preloadRememberedRowForBoot()'),
+    'app injects the remembered-row boot preload hook from segment-select');
+  assert.ok(app.includes('preloadRememberedBlock: (rowNo, savedKey) => engineSync.preloadRememberedBlock(rowNo, savedKey)')
     && engineSync.includes('async function preloadRememberedBlock(rowNo, expectedKey)')
-    && virtualBlock.includes('async function preload(rowNo, expectedKey)')
-    && app.includes('preloadRememberedRowForBoot: () => segSelect.preloadRememberedRowForBoot()')
-    && styles.includes('body.workspace-booting .workspace { opacity: 0; pointer-events: none; }'),
-    'boot modules expose the remembered-block preload wiring and the first-window veil');
+    && virtualBlock.includes('async function preload(rowNo, expectedKey)'),
+    'the remembered-block preload chain delegates app -> engine-sync -> virtual-block');
+  // Structural visual token (§4.1(6)): workspace-booting must actually hide the
+  // workspace until the remembered block is painted (E307); class lifecycle and
+  // ordering are asserted by bootWorkspaceOrderBehavior above.
+  assert.ok(/body\.workspace-booting\s+\.workspace\s*\{[^}]*opacity:\s*0\s*;[^}]*pointer-events:\s*none/.test(styles),
+    'workspace-booting hides the workspace during the remembered-block boot preload');
+  // Behavior: the focus-recovery cases above drive real selectSegment /
+  // restoreRememberedRow and assert unlocked restore and auto-advance recover
+  // focus while ordinary selection and locked restore never do. Only the
+  // contenteditable-root targeting of the real focus helper stays static.
   assert.ok(app.includes('function focusTargetLine') && app.includes('target.closest(".b-target-editor")')
-    && targetCaret.includes('el.closest && el.closest(".b-target-editor")')
-    && segmentSelectSource.includes('const focusAfterRender = source === "auto-advance" || (source === "restore" && !chosen.locked)'),
-    'programmatic restore focus targets the contenteditable root and recovers after same-row repaints');
+    && targetCaret.includes('el.closest && el.closest(".b-target-editor")'),
+    'programmatic restore focus targets the contenteditable root');
   // Behavior: the dirty-row case above drives real selectSegment and asserts
   // draft-only saving with zero Engine IPC/sidecar calls.
   console.log('SEGMENT_MEMORY_TEST: PASS');

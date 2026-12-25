@@ -4,8 +4,10 @@
 View internals (multi-entry rendering, sense counts, loading/empty/error states,
 retry/candidate clicks) are behavior-tested in NODE_SCRIPT below: the real
 dictionary-view.js runs in a node VM against a fake DOM and a fake sidecar.
-The static section keeps only markup/wiring (B), neutral-source/glass/font
-visual contracts (C), and the real-sidecar no-truncation behavior at the end.
+The static section keeps only B markup/wiring, structural neutral-source/glass/
+font tokens (GUARD_STANDARD §4.1.6), and the real-sidecar no-truncation
+behavior at the end. Exact source-hue hex colors and blur radii are visual
+evidence in SMOKE E372 and are not pinned.
 """
 import importlib.util
 import os
@@ -286,7 +288,8 @@ def run_dictionary_view_behavior():
 
 
 def main():
-    # Overlay chrome and dynamic targets exist.
+    # B markup contract: overlay chrome and dynamic targets consumed by the
+    # NODE_SCRIPT behavior harness / dictionary-view.js.
     for token in ("dictOverlay", "dictModal", "dictTitle", "dictReadingRow", "dictSourceNav",
                   "dictEntries", "dictClose", "dictSummary", "dictSearchForm", "dictSearchInput"):
         assert token in HTML, f"missing full-dictionary target: {token}"
@@ -308,27 +311,33 @@ def main():
     # The reduced-motion CSS gate is a structural visual fact (§4.1.6).
     assert "prefers-reduced-motion" in CSS, "dictionary long-entry motion must respect reduced motion"
 
-    # No source numbering / no source hue: source identity is text (name + license).
+    # No source numbering / no per-source hue: source identity is text (name +
+    # license), asserted by the NODE_SCRIPT render above. The absent numbering
+    # classes and hue tokens are stable removed-feature negatives; the old
+    # per-source hex colors are visual and checked by SMOKE E372, not pinned.
     for token in ("nav-order", "source-order", "dictv-source-order"):
         assert token not in VIEW and token not in CSS, f"source numbering must stay removed: {token}"
     dict_section = CSS[CSS.index("/* module: dictionary-view"):]
-    for token in ("--amber", ".jade", ".amber", "#175847", "#85450d"):
+    for token in ("--amber", ".jade", ".amber"):
         assert token not in dict_section, f"dictionary sources must not bind a hue: {token}"
 
-    # Glass material follows the main workspace settings.
-    for token in (
+    # Structural visual contract (§4.1.6): dictionary glass follows the main
+    # workspace modes (custom background, dark, edge-only, perf-lite) and reuses
+    # the panel opacity tokens with a backdrop filter. Exact blur radii are
+    # visual evidence in SMOKE E372 and are not pinned.
+    for selector in (
         "body.has-window-bg #dictOverlay .dictv-modal",
         "body.dark.has-window-bg #dictOverlay .dictv-modal",
         "body.bg-edge-only #dictOverlay .dictv-modal",
         "body.perf-lite.has-window-bg #dictOverlay .dictv-modal",
-        "backdrop-filter: blur(18px)",
-        "backdrop-filter: blur(22px) saturate(1.04)",
-        "--panel-alpha",
         "body.dark #dictOverlay .dictv-modal",
-        "var(--panel-soft)",
-        "var(--panel-dim)",
     ):
-        assert token in dict_section, f"dictionary glass is not synced with workspace settings: {token}"
+        assert selector in dict_section, f"dictionary glass is not synced with workspace modes: {selector}"
+    assert "backdrop-filter:" in dict_section, "dictionary modal keeps its glass backdrop"
+    for token in ("--panel-alpha", "var(--panel-soft)", "var(--panel-dim)"):
+        assert token in dict_section, f"dictionary glass is not synced with workspace panel tokens: {token}"
+    # Font token presence (not a hardcoded family): the dict headword typography
+    # goes through --font-dict-head; visual rendering is covered by SMOKE E372.
     assert "--font-dict-head" in CSS
     assert CSS.count("var(--font-dict-head)") >= 2
 

@@ -84,4 +84,40 @@ assert snapshot.get("ok") is not False and len(snapshot.get("segments") or []) =
 assert "hits" not in snapshot, \
     "normalize snapshot must omit hits so applySnapshot preserves visible hits"
 
+# A1-5: the snapshot must not invent project.progress from the loaded row window.
+# The workspace trusts explicit project metadata / the native /rows/meta response;
+# a row-derived percentage here would display a fabricated progress while loading.
+rows_with_progress = [{
+    "rowNo": 1, "rowId": "synthetic-row-1",
+    "src": "synthetic source 1", "tgt": "synthetic target 1", "status": "confirmed",
+    "progress": 0.9, "tmRate": 90,
+}, {
+    "rowNo": 2, "rowId": "synthetic-row-2",
+    "src": "synthetic source 2", "tgt": "synthetic target 2", "status": "edited",
+    "progress": 0.1, "tmRate": 10,
+}]
+without_progress = sidecar._workspace_normalize({"rows": rows_with_progress})
+assert without_progress.get("ok") is not False, without_progress
+assert len(without_progress.get("segments") or []) == 2, without_progress
+assert without_progress["project"]["progress"] is None, \
+    "rows carrying progress must not synthesize project.progress: %r" % (
+        without_progress["project"]["progress"],)
+
+explicit_progress = sidecar._workspace_normalize({
+    "rows": rows_with_progress,
+    "project": {"name": "Synthetic", "progress": 62},
+})
+assert explicit_progress["project"]["progress"] == 62, \
+    "an explicit project.progress passes through untouched: %r" % (
+        explicit_progress["project"]["progress"],)
+assert explicit_progress["project"]["name"] == "Synthetic"
+
+zero_progress = sidecar._workspace_normalize({
+    "rows": rows_with_progress,
+    "project": {"name": "Synthetic", "progress": 0},
+})
+assert zero_progress["project"]["progress"] == 0, \
+    "an explicit zero progress is preserved and never replaced by row-derived data: %r" % (
+        zero_progress["project"]["progress"],)
+
 print("E282_HITS_PANE_TEST: PASS")
