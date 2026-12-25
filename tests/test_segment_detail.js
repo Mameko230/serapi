@@ -110,6 +110,287 @@ function sourceOutput(seg) {
   return canonical.nativeRef && canonical.nativeRef.symbol.output;
 }
 
+// Selection/auto-advance/detail load must never activate the Engine row. The
+// fake host records every Engine API call (and gates readSegment) so the test
+// proves zero activateRow/jumpToRow activation for the whole read.
+async function selectionDetailNeverActivatesEngineRow() {
+  const seg = {
+    no: 6, key: 'k6', src: 'server source', srcLines: ['server source'],
+    srcRuns: [[{ t: 'text', v: 'server source' }]],
+    tgt: 'old', tgtLines: ['old'], tgtRuns: [[{ t: 'text', v: 'old' }]],
+    _virtual: false, _detailLoaded: false, _detailLoading: false,
+    _userEdited: false, _localEditSeq: 0,
+  };
+  const engineCalls = [];
+  let readStarted = false;
+  let releaseRead;
+  const readGate = new Promise((resolve) => { releaseRead = resolve; });
+  const savedHost = context.window.serapiHost;
+  context.window.serapiHost = {
+    invokeEngineApi: async (method, args) => {
+      engineCalls.push([method, args]);
+      if (method === 'readSegment') {
+        readStarted = true;
+        await readGate;
+        return {
+          ok: true,
+          value: {
+            no: 6, key: 'k6', src: 'server source', srcLines: ['server source'],
+            srcRuns: seg.srcRuns, tgt: 'server tgt', tgtLines: ['server tgt'],
+            tgtRuns: [[{ t: 'text', v: 'server tgt' }]],
+          },
+        };
+      }
+      return { ok: true, value: { ok: true } };
+    },
+    sidecar: { call: async (_method, payload) => ({
+      ok: true, result: { ok: true, segment: payload.segment },
+    }) },
+  };
+  const h = harness(seg, null);
+  try {
+    const loading = h.api.load(0);
+    assert.strictEqual(readStarted, true, 'detail load started the readSegment request');
+    assert.ok(engineCalls.some(([method]) => method === 'readSegment'));
+    const activatedWhileReading = engineCalls.filter(([method]) => (
+      method === 'activateRow' || method === 'jumpToRow' || method === 'jumpToRows'
+    ));
+    assert.deepStrictEqual(activatedWhileReading, [],
+      'selection/auto-advance detail load must issue zero Engine row activation while readSegment runs');
+    releaseRead();
+    await loading;
+    const activated = engineCalls.filter(([method]) => method === 'activateRow');
+    assert.deepStrictEqual(activated, [],
+      'completing a selection/detail load still issues zero activateRow calls');
+    assert.strictEqual(seg.tgt, 'server tgt', 'the selected row detail was actually applied');
+    assert.strictEqual(seg._detailLoading, false);
+  } finally {
+    context.window.serapiHost = savedHost;
+  }
+}
+
+// Virtual block loading / viewport scrolling are read-only paths for focus:
+// they load data around the viewport but must never change state.current or
+// rebuild the live editor for a row that is already rendered.
+function makeBlockHarness(options) {
+  const opts = options || {};
+  const ctx = {
+    window: {}, console, Date, JSON, Object, Array, String, Number, Math, Promise, Set, Map,
+    setTimeout, clearTimeout,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'virtual-block.js'), 'utf8'), ctx);
+  const makePlaceholder = (no) => ({ no, key: 'virt-' + no, _virtual: true, _detailLoaded: false });
+  const makeReal = (no, extra) => Object.assign({
+    no, key: 'row-' + no, _virtual: false, _detailLoaded: true, status: 'edited',
+  }, extra || {});
+  const total = Number(opts.total) || 300;
+  const segments = [];
+  for (let no = 1; no <= total; no += 1) segments.push(makePlaceholder(no));
+  const focusIndex = opts.focusIndex === undefined ? 0 : opts.focusIndex;
+  const focusNo = focusIndex + 1;
+  if (opts.focusVirtual) segments[focusIndex] = makePlaceholder(focusNo);
+  else segments[focusIndex] = makeReal(focusNo, { _detailLoaded: opts.focusDetailLoaded !== false });
+  const state = { current: focusIndex, currentLine: 0 };
+  const calls = { renderEditor: [], loadSegmentDetail: [], patch: [], merge: [], scrollWrites: [] };
+  const listNodes = [];
+  for (let no = 1; no <= total; no += 1) {
+    if (segments[no - 1]._virtual) listNodes.push({ dataset: { no: String(no) } });
+  }
+  const list = {
+    _scrollTop: 512,
+    get scrollTop() { return this._scrollTop; },
+    set scrollTop(value) { calls.scrollWrites.push(value); this._scrollTop = value; },
+    querySelectorAll(selector) { return selector === '.seg' ? listNodes : []; },
+  };
+  const document = {
+    querySelector(selector) {
+      if (selector === '#segList') return list;
+      if (selector === '#codePane .editor-loading') return opts.editorLoading ? {} : null;
+      return null;
+    },
+  };
+  const rowsForBlock = (blockStart) => Array.from({ length: 100 }, (_, i) => ({
+    rowNo: blockStart + i + 1,
+    key: 'row-' + (blockStart + i + 1),
+    src: 's', tgt: 't',
+  }));
+  const ctxState = {
+    virtualRowsEnabled: true,
+    virtualLoadedBlocks: new Set(),
+    virtualLoadingBlocks: new Set(),
+    virtualBlockLoadedAt: new Map(),
+    virtualBlockStale: new Set(),
+    segments,
+    state,
+  };
+  const api = ctx.SerapiVirtualBlock.create({
+    document,
+    window: { serapiHost: {
+      invokeEngineApi: async (name, args) => {
+        assert.strictEqual(name, 'windowRows');
+        const blockStart = Number(args[0]) || 0;
+        return { ok: true, value: { ok: true, total, rows: rowsForBlock(blockStart) } };
+      },
+      sidecar: { call: async (_name, payload) => ({
+        ok: true,
+        result: {
+          ok: true,
+          segments: (payload.rows || []).map((row) => makeReal(row.rowNo, { key: row.key })),
+        },
+      }) },
+    } },
+    ctx: ctxState,
+    VIRTUAL_BLOCK_SIZE: 100,
+    getDocumentGeneration: () => 0,
+    getDocumentRowTotal: () => total,
+    enableVirtualRows: () => true,
+    mergeVirtualRows: (rows) => {
+      calls.merge.push(rows.length);
+      for (const row of rows || []) if (row && row.no) segments[row.no - 1] = row;
+    },
+    makeVirtualPlaceholder: makePlaceholder,
+    renderSegmentList: () => {},
+    patchSegmentListRow: (seg) => calls.patch.push(seg && seg.no),
+    renderEditor: (seg) => calls.renderEditor.push(seg && seg.no),
+    loadSegmentDetail: (index) => calls.loadSegmentDetail.push(index),
+  });
+  return { api, ctx, ctxState, state, segments, list, calls, focusIndex, focusNo };
+}
+
+async function blockLoadsNeverStealFocusOrCaret() {
+  // A background prefetch of a block far from the focused row, while the editor
+  // is still showing the loading skeleton, must not render/detail-load the focus row.
+  const bg = makeBlockHarness({ editorLoading: true, focusIndex: 4, focusDetailLoaded: false });
+  assert.strictEqual(await bg.api.loadNow(101, true), true);
+  assert.strictEqual(bg.state.current, 4, 'background block load keeps the focus row index');
+  assert.strictEqual(bg.segments[4].no, 5, 'background block load keeps the focus row in the list model');
+  assert.strictEqual(bg.calls.renderEditor.length, 0,
+    'a background block load never re-renders a normal editor (would steal the caret)');
+  assert.strictEqual(bg.calls.loadSegmentDetail.length, 0,
+    'a background block load never reloads the focus row detail');
+  assert.strictEqual(bg.calls.patch.length, 0, 'background block loads do not patch row DOM');
+  assert.strictEqual(bg.list.scrollTop, 512, 'background block load restores the list scroll position');
+  assert.ok(bg.ctxState.virtualLoadedBlocks.has(101), 'the background block is cached');
+  assert.strictEqual(bg.ctxState.virtualLoadingBlocks.size, 0, 'the loading marker is released');
+
+  // The scroll path calls loadVirtualBlock without a background flag. It still
+  // must not rebuild a live focused editor; only placeholder rows are patched.
+  const fg = makeBlockHarness({ editorLoading: false, focusIndex: 4, focusDetailLoaded: true });
+  assert.strictEqual(await fg.api.loadNow(101, false), true);
+  assert.strictEqual(fg.state.current, 4, 'viewport block load keeps the focus row');
+  assert.strictEqual(fg.calls.renderEditor.length, 0,
+    'viewport block load keeps the live editor when the focus row is already rendered');
+  assert.strictEqual(fg.calls.loadSegmentDetail.length, 0,
+    'viewport block load does not re-read detail for a loaded focus row');
+  assert.ok(fg.calls.patch.includes(101), 'virtual rows in the loaded block are patched in place');
+  assert.strictEqual(fg.list.scrollTop, 512, 'the viewport scroll position is preserved');
+
+  // Contrast: when the focused row itself was a skeleton, resolving its block
+  // must render that row once (the guard must not suppress legitimate renders).
+  const skeleton = makeBlockHarness({ focusVirtual: true, focusIndex: 4 });
+  assert.strictEqual(await skeleton.api.loadNow(1, false), true);
+  assert.strictEqual(skeleton.state.current, 4, 'the focus index is unchanged while its skeleton resolves');
+  assert.deepStrictEqual(skeleton.calls.renderEditor, [5], 'a resolved skeleton focus row is rendered once');
+  assert.deepStrictEqual(skeleton.calls.loadSegmentDetail, [4], 'a resolved skeleton focus row loads its detail once');
+}
+
+// Scrolling only loads blocks around the viewport. It must never move the
+// focus row, touch the active line, or rebuild the editor.
+async function virtualScrollNeverChangesFocusRow() {
+  const timers = [];
+  const loadedRowNos = [];
+  const renderListCalls = [];
+  const selectCalls = [];
+  const renderEditorCalls = [];
+  const state = { current: 2, currentLine: 1 };
+  const segs = Array.from({ length: 300 }, (_, i) => ({ no: i + 1, _virtual: false }));
+  const winState = {
+    rows: segs,
+    offsets: segs.map((_, i) => i * 64),
+    start: 0, end: 10,
+  };
+  const list = {
+    scrollTop: 5 * 64 + 10,
+    getBoundingClientRect: () => ({ top: 0, bottom: 600 }),
+    querySelectorAll: () => [],
+  };
+  let scrollTimer = 0;
+  let priorityUntil = Date.now() + 10000;
+  const ctx = {
+    window: {}, console, Date, JSON, Object, Array, String, Number, Math, Promise, Set, Map,
+    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].cleared = true; },
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'engine-sync.js'), 'utf8'), ctx);
+  const base = {
+    document: { querySelector: (sel) => sel === '#segList' ? list : null },
+    window: ctx,
+    state,
+    getSegments: () => segs,
+    getVirtualRowsEnabled: () => true,
+    getVirtualDocumentUrl: () => 'https://example.test/doc/1',
+    getCurrentDocumentUrl: () => 'https://example.test/doc/1',
+    getVirtualScrollTimer: () => scrollTimer,
+    setVirtualScrollTimer: (value) => { scrollTimer = value; },
+    getSegWindowState: () => winState,
+    segRowHeight: () => 64,
+    renderSegmentList: (options) => renderListCalls.push(options || null),
+    loadVirtualBlock: (rowNo) => { loadedRowNos.push(rowNo); return Promise.resolve(true); },
+    getVirtualPriorityUntil: () => priorityUntil,
+    renderEditor: (seg) => renderEditorCalls.push(seg && seg.no),
+    selectSegment: (no) => selectCalls.push(no),
+    VIRTUAL_BLOCK_SIZE: 100,
+    VIRTUAL_BLOCK_TTL_MS: 60000,
+    virtualLoadedBlocks: new Set(),
+    virtualLoadingBlocks: new Set(),
+    virtualBlockPromises: new Map(),
+    virtualBlockLoadedAt: new Map(),
+    virtualBlockStale: new Set(),
+  };
+  const deps = new Proxy(base, {
+    get(target, prop) {
+      if (Object.prototype.hasOwnProperty.call(target, prop)) return target[prop];
+      return () => undefined;
+    },
+  });
+  // engine-sync owns loadVirtualBlock() itself and delegates the actual block
+  // await to the virtual-block controller; record the requested rows there.
+  ctx.window.SerapiVirtualBlock = {
+    create: () => ({
+      loadNow: (rowNo, background) => {
+        loadedRowNos.push(rowNo);
+        return Promise.resolve(true);
+      },
+    }),
+  };
+  const api = ctx.window.SerapiEngineSync.create(deps);
+  api.scheduleVirtualScroll();
+  assert.strictEqual(timers.length, 1, 'scroll schedules one debounced virtual-scroll pass');
+  assert.strictEqual(timers[0].ms, 90, 'the scroll pass is debounced');
+  timers[0].fn();
+  assert.deepStrictEqual(loadedRowNos, [6], 'scroll loads the block around the viewport anchor row');
+  assert.strictEqual(renderListCalls.length, 1, 'scroll repaints the virtual window once');
+  assert.strictEqual(renderListCalls[0].followScroll, true,
+    'scroll moves the rendered window with the viewport');
+  assert.strictEqual(state.current, 2, 'scroll loading never changes the focus row index');
+  assert.strictEqual(state.currentLine, 1, 'scroll loading never changes the active line');
+  assert.strictEqual(segs[state.current].no, 3, 'the focused segment is still row 3');
+  assert.strictEqual(renderEditorCalls.length, 0, 'scroll loading never rebuilds the editor');
+  assert.strictEqual(selectCalls.length, 0, 'scroll loading never selects another segment');
+  assert.strictEqual(timers.length, 2, 'the priority window defers neighbor prefetch');
+  await new Promise((resolve) => setImmediate(resolve));
+  priorityUntil = 0;
+  timers[1].fn();
+  assert.deepStrictEqual(loadedRowNos, [6, 106, 1],
+    'neighbor blocks are still prefetched around the viewport');
+  assert.strictEqual(state.current, 2, 'neighbor prefetch also keeps the focus row');
+  assert.strictEqual(renderEditorCalls.length, 0, 'neighbor prefetch does not rebuild the editor');
+}
+
 async function main() {
   const unavailable = { no: 1, key: 'k1', _virtual: false, _detailLoaded: false, _detailLoading: false };
   const first = harness(unavailable, null);
@@ -234,6 +515,9 @@ async function main() {
       'the provisional render happened once at load start; the late detail must not render again');
   }
 
+  await selectionDetailNeverActivatesEngineRow();
+  await blockLoadsNeverStealFocusOrCaret();
+  await virtualScrollNeverChangesFocusRow();
   console.log('SEGMENT_DETAIL_TEST: PASS');
 }
 

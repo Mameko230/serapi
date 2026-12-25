@@ -60,17 +60,11 @@ assert.ok(css.includes('#targetEditor .tag-pill,')
   'target and source Tag pills are selectable for copy');
 assert.ok(targetSel.includes('document.querySelectorAll("#codePane .tag-pill")'),
   'source pill selection gets the same covered style');
-assert.ok(f9Insert.includes('sourceOccurrences(sourceTokensFromRuns(seg)')
-  && f9Insert.includes('selectNext(sourceTags, targetTags') && f9Insert.includes('deps.isNewline(name, display, token)')
-  && f9Insert.includes('range.insertNode(wrapper)'),
-  'F9 restores one missing tag, skips real newlines, and inserts inside the target line');
-assert.ok(targetSel.includes('lines[Math.min(Math.max(0, state.currentLine), lines.length - 1)]')
-  && targetSel.includes('A prior native delete can remove the line blocks themselves'),
-  'F9 recovers the nearest target line (or recreates one) when focus is on a source-only row');
-assert.ok(editorRenderMod.includes('window.SerapiEditorDom.normalizeRoot')
-  && editorDom.includes('child.tagName === "BR"')
-  && editorRenderMod.includes('numberStack.innerHTML = lines.map'),
-  'clearing a target line removes the root <br> and refreshes target numbers');
+// Behavior: tests/test_f9_insert.js drives real f9-insert/target-selection/editor-dom/
+// editor-render/editor-input: restores exactly one missing source Tag, skips mq:ch
+// newlines, inserts the pill inside the target line with the caret after it, clamps or
+// recreates the nearest target line for a source-only focused row, and removes the
+// root <br>/refreshes target line numbers after clearing a target line.
 assert.ok(css.includes('.b-target-editor .b-target-line .tag-pill { vertical-align: middle; }'),
   'target tag pills center vertically inside the target line');
 assert.ok(app.includes('function renderTagPill('), 'tag capsule rendering wired');
@@ -221,8 +215,10 @@ assert.ok(similarView.includes('window.SerapiPatterns'), 'high precision sentenc
 assert.ok(allow.methods.includes('scanRows'), 'full-document scan API is allowlisted');
 assert.ok(allow.methods.includes('prefetchHits'), 'adjacent TM/TB prefetch API is allowlisted');
 assert.ok(css.includes('#segList::-webkit-scrollbar'), 'segment list scrollbar matches project styling');
-assert.ok(engineSyncMod.includes('Scrolling only loads data around the viewport'), 'scroll loading never changes the focus row');
-assert.ok(app.includes('function scheduleVirtualScroll') && !app.slice(app.indexOf('function scheduleVirtualScroll'), app.indexOf('function makeVirtualPlaceholder') > 0 ? app.indexOf('function makeVirtualPlaceholder') : undefined).includes('state.current ='), 'virtual scroll path has no focus assignment');
+// Behavior: tests/test_segment_detail.js drives real engine-sync scheduleVirtualScroll
+// and virtual-block loads: scrolling/background block loads never change the focus row
+// and never re-render the live editor (caret stays). Only the wiring stays here.
+assert.ok(app.includes('function scheduleVirtualScroll'), 'virtual scroll scheduling stays wired');
 assert.ok(app.includes('function scheduleHitsPrefetch'), 'TM/TB prefetch is scheduled after detail loads');
 assert.ok(app.includes('scanFullDocumentForSimilar'), 'similar page can run a full-document scan');
 assert.ok(html.includes('similarScan'), 'similar page has an explicit full-scan control');
@@ -231,7 +227,8 @@ assert.ok(html.includes('infoPreviewLines')
   && !html.includes('infoSpeaker') && !html.includes('infoContext'),
   'preview metadata remains compact and non-role fields stay removed');
 assert.ok(editorRenderMod.includes('_detailLoading'), 'segment info shows loading instead of stale data');
-assert.ok(!app.includes('activate-row-fallback'), 'auto selection does not activate Engine row for detail');
+// Behavior: tests/test_segment_detail.js counts Engine API calls during selection/detail
+// load and asserts zero activateRow; tests/test_jump_dialog.js proves the explicit-jump contrast.
 assert.ok(html.includes('id="similarToggle"') && html.includes('id="similarOverlay"'), 'similar drawer markup present');
 assert.ok(html.includes('id="similarDrag"') && html.includes('id="similarResize"')
   && similarOverlay.includes('clampSimilarFloat') && similarOverlay.includes('saveSimilarFloatState')
@@ -545,14 +542,17 @@ assert.ok(editorRenderMod.includes('source-only')
 assert.ok(editorRenderMod.includes('requestAnimationFrame(updateSplitHandle)'),
   'editor splitter follows content/layout changes');
 // Behavior: tests/test_workspace_splitter.js:51 asserts pointerup re-measures the target overlay.
-assert.ok(pageMeta.includes('languageName(srcLang)') && pageMeta.includes('col-label.source'), 'source/target language labels follow page metadata');
-assert.ok(segmentDetail.includes('Plain selection/auto-advance must never focus') && segmentDetail.includes('detail = await readDetail();'), 'selecting/auto-advancing reads rows before any Engine activation');
+// Behavior: tests/test_page_meta_progress.js asserts source/target language
+// labels follow project metadata and update on document change.
+// Behavior: tests/test_segment_detail.js drives selection/detail load against a
+// counting fake host that gates readSegment and asserts zero activateRow/jumpToRow.
 // Behavior: tests/test_target_caret.js and tests/test_editor_actions.js cover paired code-row arrow navigation.
-assert.ok(html.includes('id="tmReturn"') && app.includes('function tmHitSameDocument')
-  && hitsView.includes('data-hit-jump') && app.includes('function restoreTmReturn')
-  && app.includes('← 回到先前段') && !html.includes('id="tmCompare"')
-  && app.includes('if (options && options.documentChanged) {') && app.includes('hitsView.cancelPendingJump();'),
-  'same-document TM hits expose a jump action and a single return-to-origin button');
+// Behavior: tests/test_filter_runtime.js (E316) covers the actual same-document
+// TM jump/return-to-origin flow; tests/test_auto_advance_focus.js covers
+// documentChanged clearing pending jumps; tests/test_stable_redraw.js covers
+// unchanged hit rows. Keep only the minimal markup wiring.
+assert.ok(html.includes('id="tmReturn"') && hitsView.includes('data-hit-jump'),
+  'same-document TM jump and return-to-origin markup is wired');
 assert.ok(css.includes('.segments > .tm-return,'), 'return button must sit above the segments reading scrim');
 assert.ok(targetCaret.includes('candidate.classList.contains("source-only")')
   && targetCaret.includes('for (let i = index + delta; i >= 0 && i < rows.length; i += delta)')
@@ -563,9 +563,8 @@ assert.ok(targetCaret.includes('candidate.classList.contains("source-only")')
 assert.ok(punctuationView.includes('function sameHighlightRanges') && punctuationView.includes('function updateCssHighlight')
   && punctuationView.includes('function reconcilePunctuationOverlay') && punctuationView.includes('scheduleHighlightView'),
   'highlight passes reuse unchanged ranges and reconcile overlay nodes');
-assert.ok(f9Insert.includes('data-f9-insert') && f9Insert.includes('range.insertNode(wrapper)')
-  && f9Insert.includes('caret.setStartAfter(inserted)'),
-  'F9 inserts inside the target line and places the caret after the pill');
+// Behavior: tests/test_f9_insert.js asserts the pill lands inside the target line
+// and the collapsed caret sits immediately after it.
 assert.ok(hitsDetail.includes('function hitDetailTokensMatch')
   && hitsDetail.includes('hitDetailFallback(hit, "src")')
   && hitsDetail.includes('filter((token) => token && token.t === "text")'),
@@ -577,12 +576,14 @@ assert.ok(punctuationCore.includes('function isSpaceChar') && punctuationCore.in
 assert.ok(punctuationView.includes('requestAnimationFrame(deps.syncTargetEditorLayout)')
   && punctuationView.includes('window.addEventListener("resize"'),
   'target overlay re-measures after resize/fullscreen');
-assert.ok(hitsCore.includes('function hitIdentity') && app.includes('restoreSelectedHit(preserveSelectedKey)')
-  && hitsView.includes('function updateRows') && hitsView.includes('lastSignature'),
-  'TM hits preserve selection and reconcile rows without full repaint');
-assert.ok(hitsDetail.includes('TM target symbols may omit')
-  && hitsDetail.includes('!usedSource.has(candidate)'),
-  'TM insert maps tag-stripped target symbols back to source tags');
+// Behavior: tests/test_stable_redraw.js proves unchanged count/signature hit
+// rows are not repainted and only changed chips are rewritten; hitIdentity is
+// covered by tests/test_hits_core.js. Keep the restore-selection wiring only.
+assert.ok(hitsCore.includes('function hitIdentity') && app.includes('restoreSelectedHit(preserveSelectedKey)'),
+  'TM hits preserve selection while reusing the row identity helper');
+// Behavior: tests/test_hit_insert.js runs real hits-detail/hit-insert: tag-stripped
+// TM target symbols map back to the current source Tag identities (distinct repeated
+// occurrences; unmatched dropped) and hit insertion receives only bound source Tags.
 assert.ok(editorInsert.includes('Programmatic/clipboard insertion must not depend')
   && editorInsert.includes('without any visual layer until the next render')
   && targetSel.includes('schedulePunctuationView();'),
@@ -620,8 +621,10 @@ assert.ok(engineSyncMod.includes('A later listRows may report the document total
 assert.ok(app.includes('function ensureVirtualScaffold') && app.includes('ensureVirtualScaffold();'),
   'a smaller snapshot cannot replace an existing full virtual scaffold');
 assert.ok(app.includes('function renderVirtualEditor') && editorRenderMod.includes('段加载中'), 'unloaded rows render a skeleton editor');
-assert.ok(engineSyncMod.includes('Scrolling only loads data around the viewport') && !engineSyncMod.includes('virtualSelectionLockNo'), 'scrolling never changes the focus row');
-assert.ok(virtualBlock.includes('focusWasVirtual') && virtualBlock.includes('Do not re-render a normal editor'), 'background block loads do not steal the editor caret');
+// Behavior: tests/test_segment_detail.js drives real virtual-block loads and
+// engine-sync scheduleVirtualScroll: background/viewport loads keep the focus row,
+// preserve scroll, skip background row patches, and never re-render a live editor
+// (a resolved skeleton focus row is the only rendered contrast).
 assert.ok(app.includes('virtualBlockPromises') && tagRender.includes('pointerover'), 'in-flight block sharing and pointer prefetch are wired');
 assert.ok(app.includes('makeVirtualPlaceholder') && segListMod.includes('seg-skeleton'), 'unloaded rows keep row numbers and show skeleton content');
 assert.ok(virtualBlock.includes('virtualLoadedBlocks') && virtualBlock.includes('VIRTUAL_BLOCK_SIZE'), 'row block cache is bounded/evictable');
@@ -640,11 +643,9 @@ assert.ok(jumpDialog.includes('withTimeout') && app.includes('jumpBusy')
   && !app.includes('段号超出范围（共 ${max} 段）'),
   'jump times out, cannot re-enter, and does not reject a real target against a stale total');
 assert.ok(allowJson.includes('jumpToRow'), 'jumpToRow is allowed by the Engine API allowlist');
-const detailStart = segmentDetail.indexOf('async function loadSegmentDetail');
-const detailEnd = segmentDetail.indexOf('async function', detailStart + 1);
-const detailBody = detailStart >= 0 && detailEnd > detailStart ? segmentDetail.slice(detailStart, detailEnd) : '';
-assert.ok(detailBody && !detailBody.includes('invokeEngineApi("activateRow"'), 'loadSegmentDetail never activates the Engine row for auto selection');
-assert.ok(jumpDialog.includes('jumpToRow'), 'explicit jump keeps Engine activation available');
+// Behavior: tests/test_segment_detail.js asserts selection/detail load issues zero
+// activateRow calls; tests/test_jump_dialog.js asserts explicit jump activates the
+// row only on the legacy jumpToRow fallback (the atomic jumpToRows path stays activation-free).
 // Behavior: tests/test_filter_view.js and tests/test_filter_runtime.js cover filter conditions/chips.
 assert.ok(tagRender.includes('SerapiRuns.toLines'), 'the editor converts list-row flat runs to lines');
 // Behavior: tests/test_tag_profile.js covers layered resolveProfile and projectKeyFromUrl.
@@ -744,13 +745,11 @@ assert.ok(allow.methods.includes('rowMeta'), 'native progress API is allowlisted
 // back to seg.tgt and causes no spurious Ctrl+S/Ctrl+Enter text write.
 // Behavior: tests/test_write_flow_guards.js asserts confirm reuses the write rowId/requestId;
 // tests/test_confirm_settlement.js covers settlement.
-assert.ok(engineEvents.includes('d.action === "confirm" && d.pending')
-  && engineEvents.includes('确认处理中')
-  && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'row_ops.js'), 'utf8')
-    .includes('tries < 30')
-  && fs.readFileSync(path.join(__dirname, '..', '..', 'bridge', 'row_ops.js'), 'utf8')
-    .includes('pending: true'),
-  'slow partiallyEdited confirm jobs stay pending instead of flapping to failure');
+// Behavior: tests/test_engine_events.js asserts a slow pending confirm keeps the
+// optimistic row/pin, suppresses the failure toast/repaint/downgrade and schedules one
+// 3s status retry; tests/test_new_editor_actions.js drives the real row_ops poll loop
+// with fake timers to the 30-readback bound (pending, not failed) plus a late-settling
+// success contrast.
 // Behavior: tests/test_editor_render_guard.js asserts computeLimitSnapshot;
 // tests/test_clean_text_projection.js covers the shared projection.
 // Behavior: tests/test_editor_actions.js covers Ctrl+A select-all; tests/test_target_edit.js covers clearing the selected segment.
@@ -909,12 +908,11 @@ assert.ok(documentSwitch.includes('function discardDraftForSwitch')
 assert.ok(taskPicker.includes('hideEngine')
   && taskPicker.includes('must always put the workspace picker in front'),
   'opening the task picker hides a previously visible native Engine page');
-assert.ok(engineSyncMod.includes('!docChanged && activeEditing')
-  && engineSyncMod.includes('!docChanged && liveActive'),
-  'a document change is allowed to refresh even when the previous row was dirty');
-assert.ok(engineSyncMod.includes('Persist the') && engineSyncMod.includes('saveDraftNow(activeEditing)')
-  && documentSwitch.includes('deps.saveDraftNow(seg)'),
-  'document switch flushes snapshots through the autosave owner before replacing the workspace');
+// Behavior: tests/test_engine_generation_guards.js proves a document change may
+// refresh even when the previous row was dirty, flushes the old draft, and does
+// not restore old local edits. Keep the document-switch dependency wiring only.
+assert.ok(documentSwitch.includes('deps.saveDraftNow(seg)'),
+  'document switch flushes snapshots through the autosave owner');
 
 assert.ok(panelsMod.includes('bare root <div>') && panelsMod.includes('Number(row.dataset.line) <= 0')
   && css.includes('font-size: var(--editor-fs, 16px)'),

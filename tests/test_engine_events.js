@@ -257,4 +257,100 @@ assert.strictEqual(bridgeH.buttons.has('bridgeReloadBtn'), true, 'schema mismatc
 assert.ok(bridgeH.toasts[bridgeH.toasts.length - 1].includes('adapter-schema-unsupported'));
 assert.strictEqual(schemaMismatch.state, 'ready', 'normalization must not mutate the incoming event payload');
 
+// Slow partiallyEdited confirm jobs: the bridge accepts the action but the
+// native batch row is still reporting 'partiallyEdited'. The workspace must
+// keep the optimistic row pending (no failure toast/downgrade/repaint), keep
+// the confirm request token for later settlement, and schedule a status retry.
+function pendingConfirmHarness() {
+  const seg = { no: 7, key: 'row-7', status: 'edited', _confirmRequestId: 'confirm:0:row-7:1' };
+  const begun = [];
+  const cleared = [];
+  const events = [];
+  const toasts = [];
+  const refreshes = [];
+  const statusNote = { textContent: '' };
+  const targetState = { textContent: '' };
+  const api = context.window.SerapiEngineEvents.create(Object.assign({}, deps, {
+    getSegments: () => [seg],
+    getState: () => ({ current: 0 }),
+    statusAuthority: {
+      begin: (key, status, delay, source) => { begun.push([key, status, delay, source]); return {}; },
+      clear: (key) => { cleared.push(key); },
+      get: () => ({ key: 'row-7', status: 'confirmed', until: Date.now() + 30000 }),
+    },
+    statusRank: (value) => RANK[value] || 0,
+    statusLabel: (value) => value,
+    clearDraft: () => {},
+    renderSegmentList: () => events.push('renderList'),
+    targetStateText: (row) => (row.status === 'confirmed' ? '已确认' : String(row.status)),
+    $: (selector) => {
+      if (selector === '#statusNote') return statusNote;
+      if (selector === '#targetState') return targetState;
+      return { textContent: '' };
+    },
+    toast: (message) => toasts.push(String(message)),
+    refreshVisibleStatuses: () => { refreshes.push(true); return Promise.resolve(); },
+  }));
+  api.init();
+  return { seg, begun, cleared, events, toasts, refreshes, statusNote, targetState };
+}
+
+const realSetTimeout = context.setTimeout;
+const pendingTimers = [];
+context.setTimeout = (fn, ms) => { pendingTimers.push({ fn, ms }); return pendingTimers.length; };
+let pending;
+try {
+  pending = pendingConfirmHarness();
+  context.handler({
+    type: 'row-action-result',
+    data: {
+      ok: false, pending: true, action: 'confirm', rowNo: 7, rowId: 'row-7',
+      requestId: 'confirm:0:row-7:1', status: 'partiallyEdited',
+      err: '确认处理中（服务器状态: partiallyEdited）',
+    },
+  });
+  assert.strictEqual(pending.seg.status, 'edited',
+    'a still-processing confirm keeps the optimistic row instead of downgrading to failure');
+  assert.strictEqual(pending.seg._confirmRequestId, 'confirm:0:row-7:1',
+    'the confirm request token is kept for the later settlement');
+  assert.deepStrictEqual(pending.begun, [['row-7', 'confirmed', 30000, 'confirm']],
+    'a slow confirm re-arms the 30s confirmed protection window');
+  assert.deepStrictEqual(pending.cleared, [], 'pending confirm never clears the row draft/protection');
+  assert.strictEqual(pending.events.includes('renderList'), false,
+    'pending confirm does not repaint/flap the segment list');
+  assert.strictEqual(pending.toasts.length, 1, 'pending confirm emits exactly one toast');
+  assert.ok(pending.toasts[0].includes('已受理') && pending.toasts[0].includes('仍在处理'),
+    'the toast says the request was accepted and is still processing: ' + pending.toasts[0]);
+  assert.ok(!pending.toasts.some((message) => message.includes('未生效') || message.includes('失败')),
+    'a slow confirm never shows a failure toast: ' + JSON.stringify(pending.toasts));
+  assert.ok(pending.statusNote.textContent.includes('确认处理中'),
+    'the status note shows the pending-confirm state: ' + pending.statusNote.textContent);
+  assert.strictEqual(pending.targetState.textContent, '',
+    'pending confirm does not replace the status header with a failure');
+  assert.strictEqual(pending.refreshes.length, 0, 'the status refresh is deferred, not fired immediately');
+  assert.strictEqual(pendingTimers.length, 1, 'one status retry is scheduled');
+  assert.strictEqual(pendingTimers[0].ms, 3000, 'the retry waits for the native job to progress');
+  pendingTimers[0].fn();
+  assert.strictEqual(pending.refreshes.length, 1, 'the scheduled retry refreshes visible statuses once');
+} finally {
+  context.setTimeout = realSetTimeout;
+}
+
+// Contrast: a real (non-pending) failure still clears the pin and reports.
+const failedConfirm = pendingConfirmHarness();
+context.handler({
+  type: 'row-action-result',
+  data: {
+    ok: false, action: 'confirm', rowNo: 7, rowId: 'row-7',
+    requestId: 'confirm:0:row-7:1', err: 'synthetic confirm failure',
+  },
+});
+assert.strictEqual(failedConfirm.seg._confirmRequestId, undefined,
+  'a real confirm failure clears the request token');
+assert.deepStrictEqual(failedConfirm.cleared, ['row-7'], 'a real confirm failure clears the protection pin');
+assert.ok(failedConfirm.events.includes('renderList'), 'a real confirm failure repaints the list');
+assert.ok(failedConfirm.toasts.some((message) => message.includes('确认未生效')
+  && message.includes('synthetic confirm failure')), JSON.stringify(failedConfirm.toasts));
+assert.strictEqual(failedConfirm.refreshes.length, 1, 'a real confirm failure refreshes statuses immediately');
+
 console.log('ENGINE_EVENTS_TEST: PASS');
