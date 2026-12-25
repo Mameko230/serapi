@@ -44,12 +44,16 @@ def check(text):
         problems.append("Windows 只发布 Setup，不应再上传 portable")
     if "electron/dist/Serapi-Setup-${{ env.APP_VERSION }}.exe" not in text:
         problems.append("Windows Setup 附件名必须从 APP_VERSION 取")
-    if "RELEASE_$ver.md" not in text:
-        problems.append("发布说明路径必须从 APP_VERSION 取")
-    if "..\\docs\\release\\RELEASE_$ver.md" not in text:
-        problems.append("发布说明必须从当前 docs/release/ 目录读取（v2.5.0 起说明位于该目录）")
-    if not (ROOT / "docs" / "release" / "RELEASE_2.5.5.md").is_file():
-        problems.append("当前版本发布说明 docs/release/RELEASE_2.5.5.md 缺失")
+    if "release_notes.py" not in text:
+        problems.append("release workflow 必须调用 scripts/release_notes.py")
+    if "..\\scripts\\release_notes.py" not in text:
+        problems.append("release workflow 必须从 electron/ 目录调用 release_notes.py")
+    if "RELEASE_$ver.md" in text:
+        problems.append("release workflow 不能再读取手写 RELEASE_$ver.md 作为发布正文")
+    if "dist\\release-body.md" not in text:
+        problems.append("release body 必须来自 release_notes.py 生成的 dist/release-body.md")
+    if "from release_channel" not in (ROOT / "scripts" / "release_notes.py").read_text(encoding="utf-8"):
+        problems.append("release_notes.py 必须复用 release_channel 校验")
     if not re.search(r"\$wanted\s*-ne\s*\$env:APP_VERSION", text):
         problems.append("必须校验 tag 与 APP_VERSION 一致")
     if "npm test" not in text:
