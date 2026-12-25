@@ -3663,7 +3663,7 @@ const segList = window.SerapiSegmentList.create({
   getSegListUserScrollAt: () => segListUserScrollAt, setSegListUserScrollAt: (v) => { segListUserScrollAt = v; },
   getSegProgrammaticScrollUntil: () => segProgrammaticScrollUntil, setSegProgrammaticScrollUntil: (v) => { segProgrammaticScrollUntil = v; },
   getVirtualPriorityUntil: () => virtualPriorityUntil, setVirtualPriorityUntil: (v) => { virtualPriorityUntil = v; },
-  getDocumentRowTotal: () => documentRowTotal, setDocumentRowTotal: (v) => { documentRowTotal = v; }, getDocumentGeneration: () => engineSync.getDocumentGeneration(), getCurrentDocumentUrl: () => currentDocumentUrl,
+  getDocumentRowTotal: () => documentRowTotal, setDocumentRowTotal: (v) => { documentRowTotal = v; }, getDocumentGeneration: () => engineSync.getDocumentGeneration(), getCurrentDocumentUrl: () => currentDocumentUrl, getDocumentSwitching: () => engineSync.isDocumentSwitching(),
 });
 const engineSync = window.SerapiEngineSync.create({
   document: window.document,
@@ -4146,7 +4146,7 @@ const bootGlue = window.SerapiBootGlue.create({
   renderHitDetail,
   renderHits,
   renderQA,
-  renderSegmentList,
+  renderSegmentList, revealSegmentInList,
   renderSimilar,
   resetHeaderPlaceholder,
   restoreTmReturn,

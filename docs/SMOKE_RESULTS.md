@@ -313,4 +313,17 @@
 - 用户确认：其他写回/确认等功能之前版本也做了真机测试，证据可沿用。用户授权将 v2.5.0 release evidence 记为 P0 全 pass、`channel=latest`、`p0_latest_ready=true`。
 - 据此 v2.5.0 由 prerelease 提升为 latest；业务代码未变，只更新发布状态、证据与 release note 表述。E307 首屏短暂前窗闪现仍是已知问题。
 
+## 2026-12-26 E399 全功能回归/dev 冒烟（PR #385）
+
+- **自动化**：`run_all --full` 193/193、Electron contracts 12/12、`check_arch` PASS、脱敏扫描 PASS；修正后的 `smoke:source` 11/11 PASS（segments/header/tagBuilder/rules/settings/termBases/filterBar/AR/assetHistory/engineReady/engineMeta/tabStrip）。
+- **dev 真机（合成 `serapi_smoke_2500_zh-ja_tags.xlsx`，允许破坏性验证）**：
+  - fresh boot：当前记忆段1500，视口1495–1503；连接已连接，virtualDocumentUrl匹配，相似句徽标自动6（未点击）。
+  - 受控文档切换（同一合成文档临时合成URL映射并恢复，不触业务文档）：修复前 active1500→1467、可见232–240、scrollTop14796；修复后 active1500保持、可见1496–1504、scrollTop95749；随后真实段跳1500→2000，active2000、可见1995–2003、无busy。
+  - 编辑/保存/确认：第1491段用真实输入追加 `[DEVSMOKE-20261226]`；保存返回 ok/wrote true，服务端返回含标记；确认请求先 pending，随后自动前进1492并 toast「第1491段 · R2 · 已核验」。
+  - 相似句：隐藏抽屉 count=6；点击打开6卡片、scope「已看300段」；关闭正常。
+  - 术语：prestart 自动 rebuild 后日志 `engine bridge ready (handshake)`，bridge ready/schema1/writeBlocked=false；在 `Serapi测试用术语库` 实际添加 `回帰確認用語_20261226 / 回归验证术语_20261226`，toast「术语已写入 memoQ 术语库」。
+  - 词典：`食べる` 查询命中，`dictReading`/`dictv*` IDs 各1，浮层显示结果并正常关闭。
+  - 其他：source smoke 覆盖设置、Tag 规则构建器（2规则）、术语库下拉、过滤栏、AR构建、个人词条历史、Engine/Tabstrip；`npm start` 日志实际执行 prestart build bridge。
+- **说明**：全量自动化测试覆盖所有模块；本轮 dev 实机矩阵覆盖核心用户流程与所有本次回归，不把业务文档作为试验对象。PASS 判定基于真实 DOM/引擎响应/状态字段，未读取或记录业务正文/URL/GUID。
+
 历史窗口（v2.4.1 及更早、2026-12-18 前证据）见 [archive/smoke/SMOKE_RESULTS_2026-12-18.md](archive/smoke/SMOKE_RESULTS_2026-12-18.md)。

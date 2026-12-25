@@ -48,8 +48,8 @@ const detailTracks = /grid-template-columns:\s*([^;]+);/.exec(cssBlock('.similar
 assert.ok(detailTracks && /^\S+\s+minmax\(0,\s*1fr\)$/.test(detailTracks[1].trim()),
   'similar detail stacks one content column (plus gutter) instead of a separate target column');
 
-// A closed drawer must return before reading the corpus or building pattern
-// candidates (render is scheduled after jumps/refreshes even when hidden).
+// A closed drawer still updates the compact count/tooltip from the available
+// corpus, but keeps the drawer DOM and detail state untouched.
 {
   const listEl = { innerHTML: 'untouched-list' };
   const detailEl = { innerHTML: 'untouched-detail', hidden: true };
@@ -59,6 +59,8 @@ assert.ok(detailTracks && /^\S+\s+minmax\(0,\s*1fr\)$/.test(detailTracks[1].trim
   let corpusReads = 0;
   let candidatesSet = 0;
   let detailOpens = 0;
+  let selectedSet = 0;
+  const seen = new Map();
   const hiddenView = context.window.SerapiSimilarView.create({
     document: {
       querySelector(sel) {
@@ -72,22 +74,27 @@ assert.ok(detailTracks && /^\S+\s+minmax\(0,\s*1fr\)$/.test(detailTracks[1].trim
     },
     esc: (v) => String(v),
     runsFor: () => [[]],
-    getSegments: () => [{ no: 1 }],
+    getSegments: () => [{ no: 1, src: 'synthetic current' }],
     getCurrent: () => ({ no: 1, src: 'synthetic current' }),
-    getSeen: () => new Map(), getFullCorpus: () => { corpusReads += 1; return []; },
+    getSeen: () => seen, getFullCorpus: () => { corpusReads += 1; return []; },
     getCandidates: () => [], setCandidates() { candidatesSet += 1; },
-    getSelected: () => 0, setSelected() {},
+    getSelected: () => 0, setSelected() { selectedSet += 1; },
     getDetailOpen: () => false, setDetailOpen() { detailOpens += 1; },
   });
-  context.window.SerapiPatterns.buildCandidates = () => { candidateBuilds += 1; return []; };
+  context.window.SerapiPatterns.buildCandidates = () => {
+    candidateBuilds += 1;
+    return [{ id: 'synthetic-one' }, { id: 'synthetic-two' }];
+  };
   hiddenView.render();
-  assert.strictEqual(corpusReads, 0, 'a hidden drawer returns before reading the corpus');
-  assert.strictEqual(candidateBuilds, 0, 'a hidden drawer does not build similar-pattern candidates');
-  assert.strictEqual(candidatesSet, 0, 'a hidden drawer does not replace candidate state');
+  assert.strictEqual(seen.size, 1, 'hidden refreshes remember loaded rows for the next count');
+  assert.strictEqual(corpusReads, 1, 'a hidden drawer reads the available corpus to count matches');
+  assert.strictEqual(candidateBuilds, 1, 'a hidden drawer computes candidates for the compact badge');
+  assert.strictEqual(candidatesSet, 1, 'hidden count uses the same candidate state as the open drawer');
+  assert.strictEqual(selectedSet, 1, 'candidate selection stays in range without opening details');
   assert.strictEqual(detailOpens, 0, 'a hidden drawer does not mutate detail-open state');
   assert.strictEqual(listEl.innerHTML, 'untouched-list');
   assert.strictEqual(detailEl.innerHTML, 'untouched-detail');
-  assert.strictEqual(countEl.textContent, '7');
-  assert.strictEqual(scopeEl.textContent, 'old-scope');
+  assert.strictEqual(countEl.textContent, '2', 'the compact count updates without a click');
+  assert.strictEqual(scopeEl.textContent, '已看 1 段');
 }
 console.log('SIMILAR_VIEW_TEST: PASS');

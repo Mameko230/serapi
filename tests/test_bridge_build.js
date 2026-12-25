@@ -17,8 +17,12 @@ vm.createContext(context);
 vm.runInContext(source, context, { filename: 'generated-bridge-bundle.js' });
 assert.strictEqual(context.window.__serapiBridgeInjected, true);
 assert.strictEqual(typeof context.window.__serapiBridge.require('editor_detect.js').detectEditor, 'function');
+assert.ok(source.includes('__serapiBridgeReady'), 'fresh dev bundle exposes the handshake readiness object expected by main');
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('BRIDGE_BUILD_TEST: PASS');
+const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'electron', 'package.json'), 'utf8'));
+assert.strictEqual(packageJson.scripts.prestart, 'npm run build:bridge',
+  'npm start must rebuild the bridge bundle so a stale ignored artifact cannot leave terms read-only');
 const mainSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'main.js'), 'utf8');
 assert.ok(!mainSource.includes('buildBundle('), 'main must not splice the bridge at runtime');
 assert.ok(mainSource.includes('run npm run build:bridge'), 'main points dev startup at the build step');
@@ -29,4 +33,3 @@ for (const name of ['hits.js', 'hits_api.js', 'page_helpers.js', 'rows_runtime.j
   const source = fs.readFileSync(path.join(__dirname, '..', 'bridge', name), 'utf8');
   assert.ok(!source.includes('|| window.__md'), name + ' must not fall back to window.__md* module globals');
 }
-
