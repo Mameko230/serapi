@@ -69,10 +69,11 @@
 | E388 | Ctrl+Q quick-add 空响应体诊断不可达（batch 6/7 间发现） | 空 500/409 错误文本重建；显式服务端消息保留 | `tests/test_term_add_diagnostics.js` | PR #338；离线通过 + 合成文档响应注错 5/5；自然空响应/409 待复现 |
 | E389 | sidecar normalize 快照总带 `hits: []` 绕过 applySnapshot 保留门（batch 8 发现） | normalize 快照省略 `hits`；docChanged 路径仍显式清理 | `tests/test_e282_hits_pane.py`（真实 sidecar normalize）+ filter/engine 行为 | PR #345；离线通过；真实 memoQ/安装版待真机 |
 | E390 | `removeCookieSnapshots` 的 HKCU 键单反斜杠转义丢失，`reg delete` 实际键 `HKCUSoftwareSerapi`（batch 9 发现） | 改 `'HKCU\\Software\\Serapi'`；其余清理形状不变 | `electron/tests/host-contract.js` 假 reg 精确键名 + 调用形状；修复前红/后绿 | PR #348；离线通过；真实 Windows 旧键清理待 SMOKE E390 真机 |
+| E391 | TM 命中详情缺少“更新”历史：bridge TM 映射丢弃 `modifier/lastModified`，sidecar TM 分支无旧键回退（收口复核发现；与 TB 不一致） | bridge TM 转发 `modifiedBy=modifier`/`modifiedTime=lastModified`（19 位）；sidecar TM 补 `|| modifier`/`|| lastModified`，显式 `modified*` 优先 | `tests/test_new_editor_hits.js`（TM push）、`tests/test_sidecar_hit_tokens.py`（旧键/显式优先；修复前红/后绿）、`tests/test_hits_detail.js`（历史渲染） | 独立 PR；离线通过；真实 memoQ TM 响应待 SMOKE E391 真机确认 |
 
 **迁移中记录但未夹带产品改动的边界观察**（留待产品判断/真机证据，不当作已修复 bug）：
 
-- **TM 历史旧键**：sidecar 对 TB 将 `modifier`/`lastModified` 归一为 `modifiedBy`/`modifiedTime`，对 TM 只认 `user`/`time` + 显式 `modified*`；`bridge/hits.js` 的 TM 载荷也只带 `user`/`time`。当前行为测试按已实现契约断言；若真实 Engine TM 仅返回 `modifier`/`lastModified`，TM 的更新者/更新时间会显示为空。需真实 memoQ 响应确认后决定是否单开修复。
+- **TM 历史旧键（已由 E391 修复）**：原 bridge TM 映射丢弃 `modifier/lastModified`、sidecar TM 无旧键回退，导致 TM 详情缺“更新”行；已在独立 E391 PR 修复并加行为守卫，真实 memoQ TM 响应待 SMOKE E391 真机确认。
 - **`scheduleLiveQaLint(seg, 0)` 的有效延迟**：实现为 `Math.max(0, Number(delay) || 320)`，因此传 0 实际仍为 320ms；测试断言有效行为，不改产品。若希望输入后立即 lint，需要单独行为变更与性能评估。
 - **`HITS_REVALIDATE_AFTER_MS`**：常量已定义但未被读取；实际缓存重验证路径为选中缓存项后的 `scheduleHitsRefresh(seg, "switch", 150)`（已行为覆盖）。旧静态 pin 已删，常量是否删除留产品清理。
 

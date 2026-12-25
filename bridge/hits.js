@@ -32,6 +32,8 @@ export function map(entries, sourceTokens) {
         tm.push({
           rate: Number(h.matchRate || 0), res: String(res || ''),
           user: String(h.creator || ''), time: String(h.created || '').slice(0, 16),
+          modifiedBy: String(h.modifier || ''),
+          modifiedTime: String(h.lastModified || '').slice(0, 19),
           doc: String(h.documentName || ''),
           rowNo: Number(h.rowNo || h.rowNumber || h.segmentNumber || 0) || null,
           srcDisp: srcText, srcDecorated: srcText, tgtDecorated: tgtText,

@@ -1598,3 +1598,13 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 3. 无该值/无该键时启动无报错、不阻塞；文件快照清理、profile 迁移、登录 POST 200 不回归。
 4. 守卫：`electron/tests/host-contract.js` 在假 `reg` 下断言实参精确为 `HKCU\Software\Serapi`、`/v CookieSnapshot /f`、`windowsHide`，且仅 win32 调用；修复前红（`actual: 'HKCUSoftwareSerapi'`）/修复后绿；全量 183/183、Electron 12/12、check_arch PASS。
 5. 结果：☐ 待真实 Windows 注册表复测（本轮只做离线假 `reg` 验证，未写真实注册表）。
+
+## E391 TM 命中详情“更新”历史（2026-12-25）
+
+> 状态：☐ 待真实 memoQ TM 响应/安装版复测（离线行为通过；修复前红/后绿）。仅用隔离 dev + 合成测试文档/临时 profile；不得操作安装版或真实用户项目。
+
+1. 在隔离 dev 打开真实 memoQ 上的合成测试文档（或合成测试项目），选中存在 TM 命中的段；优先找一条创建者/更新者或更新时间不同的 TM 命中（可在合成测试项目准备更新过的 TM）。
+2. 打开 TM 命中详情，预期 `detail-history` 同时出现「更新」行（更新时间 + 更新者）与「创建」行（当与更新不同）；更新信息来自真实 Engine 的 `modifier/lastModified`。
+3. 创建与更新完全相同：按现有抑制规则只显示一条；无历史字段：不显示空历史块；TB 现有「更新/创建」展示不回归。
+4. 守卫：`tests/test_new_editor_hits.js`（TM push 转发 modifiedBy/modifiedTime）、`tests/test_sidecar_hit_tokens.py`（TM 旧键回退与显式优先）、`tests/test_hits_detail.js`（真实 renderHitDetail 历史渲染）；修复前红/修复后绿；全量 183/183、Electron 12/12、check_arch PASS。
+5. 结果：☐ 待真实 memoQ/安装版复测；本轮无真实登录/真机，仅离线合成响应验证。

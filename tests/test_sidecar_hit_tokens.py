@@ -119,4 +119,38 @@ assert tb_explicit["created"] == "", tb_explicit
 assert tb_explicit["modifiedBy"] == "explicit-editor", tb_explicit
 assert tb_explicit["modifiedTime"] == "2026-03-03T03:03:03Z", tb_explicit
 
+# E391: TM payloads use the same legacy modifier/lastModified aliases as TB.
+# The bridge now forwards them as modifiedBy/modifiedTime; sidecar also accepts
+# raw legacy TM keys directly, with explicit modified* still taking precedence.
+legacy_tm_result = sidecar._workspace_normalize_hits({"raw": {
+    "status": "done",
+    "tm": [{
+        "res": "Legacy TM", "srcDisp": "synthetic a", "tgtDecorated": "synthetic b",
+        "user": "tm-legacy-creator", "time": "2026-01-03T01:02:03Z",
+        "modifier": "tm-legacy-editor", "lastModified": "2026-01-04T04:05:06Z",
+    }],
+    "tb": [],
+}})
+assert legacy_tm_result.get("ok"), legacy_tm_result
+legacy_tm = legacy_tm_result["hits"][0]
+assert legacy_tm["creator"] == "tm-legacy-creator", legacy_tm
+assert legacy_tm["created"] == "2026-01-03T01:02:03Z", legacy_tm
+assert legacy_tm["modifiedBy"] == "tm-legacy-editor", legacy_tm
+assert legacy_tm["modifiedTime"] == "2026-01-04T04:05:06Z", legacy_tm
+assert legacy_tm["meta"] == "Legacy TM · tm-legacy-creator · 2026-01-03T01:02:03Z", legacy_tm
+
+tm_override_result = sidecar._workspace_normalize_hits({"raw": {
+    "status": "done",
+    "tm": [{
+        "res": "TM override", "srcDisp": "synthetic a", "tgtDecorated": "synthetic b",
+        "modifier": "legacy-tm-modifier", "lastModified": "2020-01-01T00:00:00Z",
+        "modifiedBy": "explicit-tm-editor", "modifiedTime": "2026-04-04T04:04:04Z",
+    }],
+    "tb": [],
+}})
+assert tm_override_result.get("ok"), tm_override_result
+tm_override = tm_override_result["hits"][0]
+assert tm_override["modifiedBy"] == "explicit-tm-editor", tm_override
+assert tm_override["modifiedTime"] == "2026-04-04T04:04:04Z", tm_override
+
 print("SIDECAR_HIT_TOKENS_TEST: PASS")
