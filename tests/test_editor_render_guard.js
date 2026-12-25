@@ -34,6 +34,7 @@ const selection = {
   isCollapsed: true,
 };
 const calls = [];
+const focusCalls = [];
 let composing = false;
 
 const segA = { key: 'K1', no: 1, tgt: 'A', tgtLines: ['A'], tgtRuns: [[]], srcRuns: [[]], src: 'S1' };
@@ -73,8 +74,8 @@ const deps = {
   getUiConfig: () => ({ line_count_mode: 'all' }),
   applyQaFocus: () => {},
   caretTextOffset: () => caretOffsetImpl(),
-  focusTargetLine: () => {},
-  focusTargetLineAtX: () => {},
+  focusTargetLine: (...args) => focusCalls.push(['line', ...args]),
+  focusTargetLineAtX: (...args) => focusCalls.push(['atX', ...args]),
   isProjectNewlineToken: () => false,
   markTargetLine: () => {},
   placeCaretInTarget: (element, offset) => placements.push([element, offset]),
@@ -99,6 +100,7 @@ const context = {
 };
 context.window = context;
 context.getSelection = () => selection;
+context.SerapiEditorDom = { lines: () => [] };
 context.document = {
   activeElement: outside,
   getSelection: () => selection,
@@ -215,5 +217,61 @@ api.renderEditor(segA);
 flushRaf();
 assert.strictEqual(placements.length, 0,
   'a stale selection without editor focus must not move the caret');
+
+// A caret-restore rAF from an older render generation must not fire after a
+// newer render took ownership of the editor.
+rafQueue.length = 0;
+placements.length = 0;
+focusCalls.length = 0;
+state.current = 0;
+context.document.activeElement = root;
+selection.anchorNode = caretTarget;
+selection.isCollapsed = true;
+setEditorKey('K1');
+api.renderEditor(segA);
+const staleCallbacks = rafQueue.splice(0);
+assert.ok(staleCallbacks.length > 0, 'render queued its rAF callbacks');
+state.editorRenderSeq = (Number(state.editorRenderSeq) || 0) + 1;
+for (const callback of staleCallbacks) {
+  try { callback(); } catch (_) {}
+}
+assert.strictEqual(placements.length, 0,
+  'a stale render rAF must not restore the caret after a newer render generation');
+
+// The focus-on-render callback must yield to the user when focus is already
+// inside the editor and detail is settled; while detail is still loading it
+// keeps the pending focus for the next repaint.
+rafQueue.length = 0;
+focusCalls.length = 0;
+placements.length = 0;
+setEditorKey('K1');
+context.document.activeElement = inside;
+selection.anchorNode = outside;
+selection.isCollapsed = true;
+segA._focusOnRender = true;
+segA._focusAtLastLine = false;
+segA._focusX = null;
+delete segA._detailLoading;
+api.renderEditor(segA);
+flushRaf();
+assert.strictEqual(focusCalls.length, 0,
+  'an already-focused editor with settled detail is not re-focused to line start');
+assert.strictEqual(segA._focusOnRender, false,
+  'the pending focus flag is consumed when focus is already inside the editor');
+
+rafQueue.length = 0;
+focusCalls.length = 0;
+placements.length = 0;
+segA._focusOnRender = true;
+segA._detailLoading = true;
+api.renderEditor(segA);
+flushRaf();
+assert.ok(focusCalls.length > 0,
+  'pending focus is applied to the provisional editor while detail is still loading');
+assert.strictEqual(segA._focusOnRender, true,
+  'pending focus stays armed across a detail-loading repaint');
+delete segA._detailLoading;
+segA._focusOnRender = false;
+context.document.activeElement = outside;
 
 console.log('EDITOR_RENDER_GUARD_TEST: PASS');

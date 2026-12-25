@@ -29,12 +29,27 @@ assert.ok(bridge.includes('window.__serapiBridgeReady ='));
 assert.ok(bridge.includes("type: 'bridge-status'") || bridge.includes("'bridge-status'"));
 assert.ok(bridge.includes('url: null'));
 assert.ok(!bridge.includes("'bridge-ready', { url: location.href"));
-const writeBack = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'write-back.js'), 'utf8');
-const events = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'engine-events.js'), 'utf8');
-assert.ok(writeBack.includes('bridge-not-ready:') && writeBack.includes('["failed", "timeout", "degraded"]'),
-  'save/confirm/reject must fail closed when bridge status is not ready');
-assert.ok(events.includes('event.type === "bridge-status"') && events.includes('setBridgeStatus'),
-  'workspace must consume sanitized bridge-status');
+// Fail-closed write gating and bridge-status consumption are behavior-tested:
+// tests/test_write_flow_guards.js drives the real write-back gate with
+// failed/timeout/degraded/unsupported-schema health (zero PUT/confirm/policy,
+// draft+dirty retained; ready health writes), and tests/test_engine_events.js
+// drives the real engine-events handler into the real engine-sync health owner
+// (warn + reload action on failure, ready clears it, schema mismatch becomes
+// degraded). Only the composition-root wiring those injected harnesses cannot
+// prove stays pinned here: write-back and engine-events must share engineSync's
+// health.
+const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
+const writeBackStart = app.indexOf('window.SerapiWriteBack.create({');
+const writeBackEnd = app.indexOf('});', writeBackStart);
+assert.ok(writeBackStart > 0 && writeBackEnd > writeBackStart
+  && app.slice(writeBackStart, writeBackEnd).includes('getBridgeStatus: () => engineSync.getBridgeStatus()'),
+  'app.js must feed engine-sync bridge health into the write-back save/confirm/reject gate');
+const eventsStart = app.indexOf('function getEngineEventsController()');
+const eventsDepsStart = app.indexOf('factory.create({', eventsStart);
+const eventsDepsEnd = app.indexOf('});', eventsDepsStart);
+assert.ok(eventsStart > 0 && eventsDepsStart > eventsStart && eventsDepsEnd > eventsDepsStart
+  && app.slice(eventsDepsStart, eventsDepsEnd).includes('setBridgeStatus: (value) => engineSync.setBridgeStatus(value)'),
+  'app.js must feed bridge-status events into the engine-sync health owner');
 console.log('BRIDGE_READY_HANDSHAKE_TEST: PASS (offline only)');
 
 // P0-08 redaction and nested editorState flags are behavior-tested:

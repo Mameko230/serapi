@@ -9,7 +9,6 @@ const vm = require('vm');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'segment-select.js'), 'utf8');
 const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
-const detail = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'segment-detail.js'), 'utf8');
 const hitsDetail = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'hits-detail.js'), 'utf8');
 
 function makeHarness(options = {}) {
@@ -127,7 +126,9 @@ function makeHarness(options = {}) {
 // hit-detail signature short-circuit.
 assert.ok(app.includes('promiseWithTimeout'), 'hit bridge calls are bounded');
 assert.ok(app.includes('pending.catch'), 'foreground invalidate does not block the hit request');
-assert.ok(detail.includes('!seg._hitsStartedOnSelect'), 'detail refresh skips the duplicate hits request');
+// Behavior: tests/test_segment_detail.js proves a detail refresh skips the
+// duplicate hits request once selection already started it, while still
+// starting hits for a cached detail without early hits.
 assert.ok(app.includes('if (!hitsLoading) renderHits();'), 'ambient work does not repaint the loading skeleton twice');
 assert.ok(hitsDetail.includes('signature === hitDetailSignature'), 'unchanged hit detail is not rewritten');
 console.log('HITS_SELECT_START_TEST: PASS');

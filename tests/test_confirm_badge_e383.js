@@ -66,8 +66,26 @@ const css = fs.readFileSync(path.join(WORKSPACE, 'styles.css'), 'utf8');
 assert.ok(css.includes('.seg-verify {') && css.includes('var(--jade)') && css.includes('var(--jade-soft)'),
   'pending badge uses the shared jade tokens');
 const app = fs.readFileSync(path.join(WORKSPACE, 'app.js'), 'utf8');
-assert.ok(app.includes('return (seg.locked ? `${statusLabel(seg.status)} · 锁定` : statusLabel(seg.status)) + (seg._confirmSettling ? " · 待核验" : "");'),
-  'the editor status label also mirrors pending verification');
+// The editor status label mirrors pending verification. Execute the real app
+// function with only statusLabel stubbed (no source-shape pin).
+const targetStateSource = (() => {
+  const start = app.indexOf('function targetStateText(seg) {');
+  assert.ok(start >= 0, 'app.js defines targetStateText');
+  const end = app.indexOf('\n}', start);
+  assert.ok(end > start, 'targetStateText body is terminated');
+  return app.slice(start, end + 2);
+})();
+const targetStateContext = { statusLabel: (status) => ({ edited: '编辑', reviewer2: 'R2' }[status] || String(status || '')) };
+vm.createContext(targetStateContext);
+vm.runInContext(targetStateSource + '\nthis.__targetStateText = targetStateText;', targetStateContext);
+const targetStateText = targetStateContext.__targetStateText;
+assert.strictEqual(targetStateText({ status: 'reviewer2', _confirmSettling: true }), 'R2 · 待核验',
+  'the editor status label shows pending verification while confirm is settling');
+assert.strictEqual(targetStateText({ status: 'reviewer2' }), 'R2',
+  'a settled row drops the pending-verification suffix');
+assert.strictEqual(targetStateText({ status: 'reviewer2', locked: true, _confirmSettling: true }), 'R2 · 锁定 · 待核验',
+  'locked and pending-verification suffixes combine');
+assert.strictEqual(targetStateText(null), '—');
 const targetSel = fs.readFileSync(path.join(WORKSPACE, 'target-selection.js'), 'utf8');
 assert.ok(targetSel.includes('document.addEventListener("cut"')
   && targetSel.includes('document.execCommand("delete")')

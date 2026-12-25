@@ -1,28 +1,40 @@
 # -*- coding: utf-8 -*-
-"""TM/TB 读取提速：普通切段不得清空 Engine raw-hit 缓存（离线源码契约）。
+"""TM/TB raw-hit invalidation policy (offline).
 
-真机反馈：快速切段时 TM/TB 面板经常要数秒才出结果。根因是前台加载
-路径在每次选择前都 invalidateHits([no, key])，把 prefetcher 刚暖好的
-bridge 60s raw 缓存删掉，于是每次选择都退化成对 memoQ 服务器的冷查询。
+E295: a plain foreground selection must not clear the Engine 60s raw-hit cache
+that the prefetcher has warmed; otherwise every switch degrades into a cold
+server query. `force` / `invalidate` are the only per-row clearing paths (term
+mutation, write-back refresh, remote content changes).
+
+Behavior guards (real modules, offline):
+- tests/test_filter_runtime.js (full workspace runtime):
+  * plain foreground selection issues `tmHitsReq` with zero `invalidateHits`;
+  * background-only reloads also stay warm (no invalidate);
+  * `{force: true}` and `{invalidate: true}` loads clear the row raw cache
+    before requesting hits;
+  * remote invalidation opens a new hits epoch, drops cached workspace hits,
+    clears the global + current-row Engine raw cache, and reopens the current
+    row request before the self-heal fetch;
+  * the remote gate (`hitsBridgeDirty`) clears the global raw cache once
+    before the next row request, then is consumed.
+- tests/test_hits_manager.js: `afterTermMutation` invalidates only the current
+  row cache/timer/loading and reloads only that row; other rows survive.
+- tests/test_write_flow_guards.js: a successful write refreshes the affected
+  row hits through the same force/invalidate path.
+
+The only static fact left here is the cross-module wiring that lets remote
+confirmed rows trigger the global invalidation: engine-sync must receive the
+app's `scheduleRemoteHitsInvalidation`; its behavior is covered above.
 """
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 app = (ROOT / "electron" / "workspace" / "app.js").read_text(encoding="utf-8")
 
-# 1. 失效只随显式请求（force/invalidate），普通前台选择不再清空
-assert "if (invalidate || force) {" in app, \
-    "loadHitsForSegment 必须只在 force/invalidate 时失效 raw 缓存"
-assert "if (invalidate || force || !background) {" not in app, \
-    "普通前台选择仍在清空 Engine raw-hit 缓存（冷查询来源）"
-
-# 2. 显式失效路径必须保留：远端内容变化的全量失效 + 术语变更后的强制重取
-assert "function scheduleRemoteHitsInvalidation()" in app \
-    and 'host.invokeEngineApi("invalidateHits", [])' in app, \
-    "远端内容变化的全量命中失效必须保留"
-assert "hitsBridgeDirty" in app, \
-    "术语变更后的 Engine raw 缓存失效门必须保留"
-assert 'scheduleHitsRefresh(current, "remote-invalidate", 180);' in app, \
-    "远端全局失效必须为当前行重开新 epoch 的命中读取，不能把 hitsLoading 留在旧请求上"
+assert re.search(
+    r"const engineSync = window\.SerapiEngineSync\.create\(\{[\s\S]*?\bscheduleRemoteHitsInvalidation\b",
+    app,
+), "engine-sync 必须注入 scheduleRemoteHitsInvalidation，远端确认行才能触发全局命中失效"
 
 print("HITS_INVALIDATE_POLICY_TEST: PASS")

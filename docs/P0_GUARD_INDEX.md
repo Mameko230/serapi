@@ -196,7 +196,7 @@
 
 - 现象：快速切段时偶发读不到 TM/TB，再点同一段列表恢复。复现：同 rowId 的旧请求迟到失败/成功会写共享槽或提前完成新请求；远端全局 hits 失效后当前在途加载被弃且无人重启。
 - 修复：`bridge/tm_hits.js` 每 rowId 请求代数隔离，只有最新代可写槽/发事件；`bridge/hits_api.js` 旧代成功不缓存/不 finish，bridge wrapper 转发守卫；`app.js` 远端 hits 全局失效后为当前行 schedule 新 epoch 读取。正常 prefetch/查询未改。
-- 守卫：`tests/test_hits_manager.js`（`bridgeSameRowStaleFailure`）、`tests/test_hits_invalidate_policy.py`；离线全量 155/155、Electron 12/12、check_arch PASS。按 `docs/SMOKE.md` E315 做 dev 复测。
+- 守卫：`tests/test_hits_manager.js`（`bridgeSameRowStaleFailure`、invalidate 后新请求成为当前）、`tests/test_filter_runtime.js`（真实 app 的 E315 hitsEpoch/重开请求、正常选择不失效、force/invalidate/remote 门）、`tests/test_hits_invalidate_policy.py`（仅 engineSync `scheduleRemoteHitsInvalidation` 接线）；离线全量 183/183、Electron 12/12、check_arch PASS。按 `docs/SMOKE.md` E315 做 dev 复测。
 
 ## E316 未缓存段 loading 收尾、同文档 TM 跳转与“回到先前段”（2026-12-17，离线守卫通过，待 dev 复测）
 

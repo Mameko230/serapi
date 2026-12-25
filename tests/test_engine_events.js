@@ -9,6 +9,10 @@ context.window = context;
 context.window.serapiHost = { onEngineEvent: (cb) => { context.handler = cb; } };
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'engine-events.js'), 'utf8'), context);
+// The real bridge-health state owner (setBridgeStatus/getBridgeStatus/
+// bridgeWriteBlocked) is driven below so the bridge-status route is asserted
+// against production state instead of a recording hand-stub.
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'engine-sync.js'), 'utf8'), context);
 
 const calls = [];
 const noop = () => {};
@@ -149,5 +153,108 @@ c.fire('confirmed', { rowId: 'row-7', action: 'confirm', requestId: 'confirm:0:r
 assert.strictEqual(c.seg.status, 'confirmed', 'matching token ack still applies');
 assert.deepStrictEqual(c.cleared, ['row-7'], 'clean matching ack clears the draft as before');
 assert.strictEqual(c.seg._confirmRequestId, undefined);
+
+// Bridge status: the real engine-events handler must feed the workspace
+// bridge-health owner, warn and offer a reload button for failed/timeout/
+// degraded, normalize an unsupported adapter schema to degraded, and clear
+// that UI once a ready handshake arrives. write-back consumes the same health
+// state in tests/test_write_flow_guards.js.
+function bridgeStatusHarness() {
+  const statuses = [];
+  const toasts = [];
+  const appended = [];
+  const buttons = new Map();
+  const reloadCalls = [];
+  const callsBefore = calls.length;
+  context.window.serapiHost.reloadEngine = () => reloadCalls.push(true);
+  const document = {
+    body: {
+      classList: { contains: () => false },
+      appendChild: (el) => { appended.push(el); buttons.set(el.id, el); return el; },
+    },
+    querySelector: () => null,
+    getElementById: (id) => buttons.get(id) || null,
+    createElement: (tag) => {
+      const el = {
+        tagName: String(tag).toUpperCase(), id: '', type: '', textContent: '', style: {},
+        _listeners: {},
+        addEventListener(type, handler) { (this._listeners[type] = this._listeners[type] || []).push(handler); },
+        click() { for (const handler of this._listeners.click || []) handler(); },
+        remove() { buttons.delete(this.id); this.removed = true; },
+      };
+      return el;
+    },
+  };
+  const health = context.window.SerapiEngineSync.create({});
+  const api = context.window.SerapiEngineEvents.create(Object.assign({}, deps, {
+    document,
+    setBridgeStatus: (value) => { statuses.push(health.setBridgeStatus(value)); },
+    toast: (message) => toasts.push(String(message)),
+  }));
+  api.init();
+  const lastStatus = () => statuses[statuses.length - 1];
+  return {
+    health, document, statuses, toasts, appended, buttons, reloadCalls, lastStatus,
+    fire: (data) => context.handler({ type: 'bridge-status', data }),
+    otherCalls: () => calls.length - callsBefore,
+  };
+}
+
+const bridgeH = bridgeStatusHarness();
+const failedBridge = {
+  state: 'failed', errorCode: 'module-init-failed', injectId: 'inject-1', buildId: 'build-1', url: null,
+};
+bridgeH.fire(failedBridge);
+assert.strictEqual(bridgeH.statuses.length, 1, 'failed bridge-status reaches setBridgeStatus once');
+assert.strictEqual(bridgeH.lastStatus().state, 'failed', 'the workspace health owner records failed');
+assert.strictEqual(bridgeH.health.getBridgeStatus().state, 'failed');
+assert.strictEqual(bridgeH.health.bridgeWriteBlocked(), true, 'a failed bridge blocks writes in the health owner');
+assert.strictEqual(bridgeH.toasts.length, 1, 'a failed bridge warns once');
+assert.ok(bridgeH.toasts[0].includes('module-init-failed') && bridgeH.toasts[0].includes('已禁用写操作'),
+  'the warning names the bridge error and the disabled writes: ' + bridgeH.toasts[0]);
+assert.strictEqual(bridgeH.buttons.get('bridgeReloadBtn').textContent,
+  'Reload Engine (bridge not ready: module-init-failed)', 'the reload button names the bounded error code');
+assert.strictEqual(bridgeH.appended.length, 1, 'the reload button is created once');
+assert.strictEqual(bridgeH.otherCalls(), 0, 'bridge-status must not fall through to route/refresh handlers');
+assert.notStrictEqual(bridgeH.statuses[0], failedBridge, 'the handler passes a copy of the event data');
+assert.strictEqual(failedBridge.state, 'failed', 'handling bridge-status must not mutate the incoming payload');
+
+bridgeH.buttons.get('bridgeReloadBtn').click();
+assert.deepStrictEqual(bridgeH.reloadCalls, [true], 'the reload button asks the host to reload the Engine tab');
+
+const longBridgeCode = 'synthetic-' + 'x'.repeat(80);
+bridgeH.fire({ state: 'timeout', errorCode: longBridgeCode });
+assert.strictEqual(bridgeH.lastStatus().state, 'timeout', 'timeout is recorded as not ready');
+assert.strictEqual(bridgeH.health.bridgeWriteBlocked(), true, 'timeout still blocks writes');
+assert.strictEqual(bridgeH.toasts.length, 2, 'timeout warns');
+assert.ok(bridgeH.toasts[1].includes(longBridgeCode.slice(0, 48)), 'the warning keeps the bounded error code');
+assert.ok(!bridgeH.toasts[1].includes(longBridgeCode), 'the warning does not echo the unbounded error text');
+assert.strictEqual(bridgeH.appended.length, 1, 'a second failure reuses the existing reload button');
+assert.ok(bridgeH.buttons.get('bridgeReloadBtn').textContent.includes(longBridgeCode.slice(0, 48)),
+  'the reload button shows the bounded code');
+
+bridgeH.fire({ state: 'degraded', errorCode: 'engine-reload-required' });
+assert.strictEqual(bridgeH.lastStatus().state, 'degraded', 'degraded is recorded as not ready');
+assert.strictEqual(bridgeH.health.bridgeWriteBlocked(), true, 'degraded blocks writes');
+assert.strictEqual(bridgeH.buttons.has('bridgeReloadBtn'), true, 'degraded keeps the reload action');
+
+const toastsBeforeReady = bridgeH.toasts.length;
+bridgeH.fire({ state: 'ready', adapterSchema: 1, injectId: 'inject-2', buildId: 'build-2' });
+assert.strictEqual(bridgeH.lastStatus().state, 'ready', 'a ready handshake is recorded');
+assert.strictEqual(bridgeH.health.getBridgeStatus().state, 'ready');
+assert.strictEqual(bridgeH.health.bridgeWriteBlocked(), false, 'a ready bridge re-enables writes');
+assert.strictEqual(bridgeH.toasts.length, toastsBeforeReady, 'a ready bridge must not toast a failure');
+assert.strictEqual(bridgeH.buttons.has('bridgeReloadBtn'), false, 'ready removes the reload button');
+assert.ok(bridgeH.appended[0].removed, 'the existing button is removed rather than replaced');
+
+const schemaMismatch = { state: 'ready', adapterSchema: 2, errorCode: '' };
+bridgeH.fire(schemaMismatch);
+assert.strictEqual(bridgeH.lastStatus().state, 'degraded',
+  'ready with an unsupported adapter schema is normalized to degraded');
+assert.strictEqual(bridgeH.lastStatus().errorCode, 'adapter-schema-unsupported');
+assert.strictEqual(bridgeH.health.bridgeWriteBlocked(), true, 'an unsupported schema blocks writes');
+assert.strictEqual(bridgeH.buttons.has('bridgeReloadBtn'), true, 'schema mismatch brings the reload action back');
+assert.ok(bridgeH.toasts[bridgeH.toasts.length - 1].includes('adapter-schema-unsupported'));
+assert.strictEqual(schemaMismatch.state, 'ready', 'normalization must not mutate the incoming event payload');
 
 console.log('ENGINE_EVENTS_TEST: PASS');

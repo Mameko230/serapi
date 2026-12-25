@@ -745,15 +745,157 @@ const TEST_CODE = `
   renderHits();
   const abandonedHits = loadHitsForSegment(segments[0], 0, { force: true });
   await waitFor("abandoned foreground hits request", () => stats().hitsRequests.length === 1);
+  const epochBeforeRemote = hitsEpoch;
+  const cacheKeyBeforeRemote = hitsCacheKeyFor(segments[0]);
+  const eventsBeforeRemote = stats().hitEvents.length;
   scheduleRemoteHitsInvalidation();
+  if (hitsEpoch !== epochBeforeRemote + 1) {
+    fail("remote invalidation must open a new hits epoch for the current row");
+  }
+  if (hitsCacheKeyFor(segments[0]) === cacheKeyBeforeRemote) {
+    fail("remote invalidation must move the current row to a new cache key/epoch");
+  }
+  if (hitsCache.size !== 0) fail("remote invalidation must drop the cached workspace hits");
   stats().hitsManual = false;
   await waitFor("self-heal hits request", () => stats().hitsRequests.length >= 2, 5000);
+  const remoteEvents = stats().hitEvents.slice(eventsBeforeRemote);
+  const selfHealRequestAt = remoteEvents.findIndex((event) => event.type === "request"
+    && event.rowId === segments[0].key);
+  if (selfHealRequestAt < 0) {
+    fail("remote invalidation must reopen a hits request for the current row: " + JSON.stringify(remoteEvents));
+  }
+  if (!remoteEvents.some((event) => event.type === "invalidate" && event.rowId === segments[0].key)) {
+    fail("remote invalidation must clear the current row Engine raw cache: " + JSON.stringify(remoteEvents));
+  }
+  if (!remoteEvents.some((event) => event.type === "invalidate"
+    && event.rowNo === undefined && event.rowId === undefined)) {
+    fail("remote invalidation must clear the global Engine raw-hit cache: " + JSON.stringify(remoteEvents));
+  }
+  if (!remoteEvents.slice(0, selfHealRequestAt).some((event) => event.type === "invalidate")) {
+    fail("remote raw-cache invalidation must happen before the self-heal hits request: "
+      + JSON.stringify(remoteEvents));
+  }
   await waitFor("self-heal hits completion", () => hitsLoading === false && hitsLoadingKey === "", 5000);
   if (hitsError) fail("self-heal hits failed: " + hitsError);
   if (document.querySelector("#hitsLoadingHint").hidden !== true)
     fail("self-heal hits must clear the loading hint");
   await abandonedHits;
   stats().hitsManual = false;
+
+  // E295: a plain foreground selection must NOT clear the Engine raw-hit
+  // cache. The prefetcher warms the 60s raw cache for nearby rows; deleting
+  // the current row's entry on every switch turns each selection into a cold
+  // multi-second server query. Only force/invalidate may clear it.
+  state.current = 0;
+  hits = [];
+  hitsError = "";
+  hitsLoading = false;
+  hitsLoadingKey = "";
+  hitsCache.clear();
+  stats().hitsManual = false;
+  stats().hitsRequests = [];
+  stats().hitsSlots = {};
+  stats().hitEvents = [];
+  // At this point the runtime fixture is the two-row projection snapshot
+  // installed above; select its other row with a fresh hits cache.
+  const normalSeg = segments[1];
+  normalSeg._detailLoaded = true;
+  normalSeg._hitsStartedOnSelect = false;
+  selectSegment(normalSeg.no);
+  await waitFor("plain selection hits request", () => stats().hitsRequests.length === 1
+    && stats().hitsRequests[0].rowId === normalSeg.key);
+  await waitFor("plain selection hits completion", () => hitsLoading === false && hitsLoadingKey === "", 5000);
+  if (hitsError) fail("plain selection hits failed: " + hitsError);
+  const normalEvents = stats().hitEvents.filter((event) => event.rowId === normalSeg.key);
+  if (normalEvents.some((event) => event.type === "invalidate")) {
+    fail("plain foreground selection must not invalidate the Engine raw-hit cache: " + JSON.stringify(normalEvents));
+  }
+  if (!normalEvents.some((event) => event.type === "request")) {
+    fail("plain foreground selection must still request hits by rowId");
+  }
+
+  // E295: background-only loads stay warm too; explicit force/invalidate are
+  // the per-row escape hatches and must clear the raw cache before the fetch.
+  state.current = 0;
+  hits = [];
+  hitsError = "";
+  hitsLoading = false;
+  hitsLoadingKey = "";
+  stats().hitsManual = false;
+  stats().hitsRequests = [];
+  stats().hitsSlots = {};
+  const expectRowInvalidateBeforeRequest = (events, label) => {
+    const invalidateAt = events.findIndex((event) => event.type === "invalidate" && event.rowId === segments[0].key);
+    const requestAt = events.findIndex((event) => event.type === "request" && event.rowId === segments[0].key);
+    if (invalidateAt < 0) fail(label + " must clear the Engine raw-hit cache for the row: " + JSON.stringify(events));
+    if (requestAt < 0) fail(label + " must still request the row hits: " + JSON.stringify(events));
+    if (invalidateAt > requestAt) fail(label + " must invalidate before requesting hits: " + JSON.stringify(events));
+  };
+  stats().hitEvents = [];
+  await loadHitsForSegment(segments[0], 0, { background: true });
+  const backgroundEvents = stats().hitEvents.filter((event) => event.rowId === segments[0].key);
+  if (backgroundEvents.some((event) => event.type === "invalidate")) {
+    fail("background-only hits reload must not invalidate the Engine raw-hit cache: " + JSON.stringify(backgroundEvents));
+  }
+  if (!backgroundEvents.some((event) => event.type === "request")) fail("background-only reload must still request hits");
+  stats().hitEvents = [];
+  await loadHitsForSegment(segments[0], 0, { force: true });
+  expectRowInvalidateBeforeRequest(stats().hitEvents.filter((event) => event.rowId === segments[0].key),
+    "force:true hits load");
+  hitsCache.clear();
+  stats().hitEvents = [];
+  await loadHitsForSegment(segments[0], 0, { invalidate: true });
+  expectRowInvalidateBeforeRequest(stats().hitEvents.filter((event) => event.rowId === segments[0].key),
+    "invalidate:true hits load");
+
+  // E295/E315: the remote-invalidation gate must clear the global Engine raw
+  // cache before the next row's hits request, exactly once. A following load
+  // after the gate is consumed must not repeat the global invalidation.
+  state.current = 0;
+  hits = [];
+  hitsError = "";
+  hitsLoading = false;
+  hitsLoadingKey = "";
+  hitsCache.clear();
+  stats().hitsManual = false;
+  stats().hitsRequests = [];
+  stats().hitsSlots = {};
+  stats().hitEvents = [];
+  scheduleRemoteHitsInvalidation();
+  // Drive the gate through an explicit next-row load instead of the current
+  // row's timers: cancel those two timers so they cannot fire mid-assertion.
+  clearTimeout(remoteHitsInvalidateTimer);
+  const pendingRemoteRefresh = hitsRefreshTimers.get(String(segments[0].key));
+  if (pendingRemoteRefresh) {
+    clearTimeout(pendingRemoteRefresh);
+    hitsRefreshTimers.delete(String(segments[0].key));
+  }
+  stats().hitEvents = [];
+  const gateSeg = segments[1];
+  gateSeg._detailLoaded = true;
+  gateSeg._hitsStartedOnSelect = false;
+  await loadHitsForSegment(gateSeg, 1, {});
+  const gateEvents = stats().hitEvents.filter((event) => event.rowId === gateSeg.key
+    || (event.type === "invalidate" && event.rowNo === undefined && event.rowId === undefined));
+  const gateRequestAt = gateEvents.findIndex((event) => event.type === "request" && event.rowId === gateSeg.key);
+  if (gateRequestAt < 0) fail("the gated next-row load must request hits: " + JSON.stringify(gateEvents));
+  if (!gateEvents.slice(0, gateRequestAt).some((event) => event.type === "invalidate"
+    && event.rowNo === undefined && event.rowId === undefined)) {
+    fail("the remote gate must clear the global Engine raw cache before the next row request: "
+      + JSON.stringify(gateEvents));
+  }
+  if (hitsBridgeDirty !== false) fail("the remote raw-cache gate must be consumed by the next load");
+  hitsCache.clear();
+  stats().hitEvents = [];
+  await loadHitsForSegment(gateSeg, 1, {});
+  const afterGateEvents = stats().hitEvents.filter((event) => event.rowId === gateSeg.key
+    || (event.type === "invalidate" && event.rowNo === undefined && event.rowId === undefined));
+  if (afterGateEvents.some((event) => event.type === "invalidate")) {
+    fail("the consumed remote gate must not clear the raw cache again: " + JSON.stringify(afterGateEvents));
+  }
+  if (!afterGateEvents.some((event) => event.type === "request" && event.rowId === gateSeg.key)) {
+    fail("the load after the consumed gate must still request hits");
+  }
 
   // E321: a same-document refresh may replace the row object while its hits
   // request is pending. The row key/no is still current, so the result must

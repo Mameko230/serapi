@@ -4,8 +4,10 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const root = path.join(__dirname, '..');
-const rowOps = fs.readFileSync(path.join(root, 'bridge', 'row_ops.js'), 'utf8');
-assert.ok(rowOps.includes('r1Confirmed|r2Confirmed'), 'confirm success allowlist includes canonical reviewer aliases');
+// Behavior: tests/test_new_editor_actions.js drives the real confirm polling
+// with r1Confirmed/r2Confirmed readbacks and proves they count as confirmed
+// (ack ok, mapped to reviewer1/reviewer2). This file keeps the row_status
+// mapping behavior for the raw aliases.
 const context = { window: {} };
 context.window = context;
 vm.createContext(context);
