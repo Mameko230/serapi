@@ -76,10 +76,12 @@ const deps = {
   esc: (value) => String(value),
   tagWritePlan: { locateSourceRuns: (runs) => runs || [] },
   f3PairInfoFromRuns: () => ({}),
-  runsFor: (seg, side) => (side === 'src'
-    ? [[{ t: 'text', v: String(seg.src || '') }]]
-    : [[{ t: 'text', v: String(seg.tgt || '') }]]),
-  sourceTokensFromRuns: () => [],
+  runsFor: (seg, side) => (seg._renderRuns && seg._renderRuns[side]
+    ? seg._renderRuns[side]
+    : (side === 'src'
+      ? [[{ t: 'text', v: String(seg.src || '') }]]
+      : [[{ t: 'text', v: String(seg.tgt || '') }]])),
+  sourceTokensFromRuns: (seg) => (seg && Array.isArray(seg._sourceTokens) ? seg._sourceTokens : []),
   renderRuns: () => 'TEXT',
   projectLines: (seg, side) => (side === 'src'
     ? (seg.srcLines || [String(seg.src || '')]) : (seg.tgtLines || [String(seg.tgt || '')])),
@@ -124,6 +126,11 @@ context.document = {
 deps.document = context.document;
 
 vm.createContext(context);
+vm.runInContext(
+  fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'tag-core.js'), 'utf8'),
+  context,
+  { filename: 'tag-core.js' },
+);
 vm.runInContext(
   fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'editor-render.js'), 'utf8'),
   context,
@@ -389,6 +396,188 @@ function appFunctionSource(source, name) {
   stabilize({ isConnected: false, getBoundingClientRect: () => { throw new Error('must not measure a detached row'); } });
   assert.strictEqual(pendingRaf.length, 0, 'a detached caret row queues no scroll work');
   assert.strictEqual(scroller.scrollTop, 77, 'a detached caret row does not move the scrollport');
+}
+
+// --- preserveCaret: a collapsed target caret is restored across detail re-renders ---
+// The old contract pinned `const preserveCaret =`, `if (preserveCaret)` and
+// `focused && !seg._detailLoading` as source strings. Here the real renderEditor
+// runs twice over the same segment (provisional + authoritative detail render)
+// while the contenteditable root owns focus and the selection anchor is still
+// the target line; both renders must place the caret at the exact line/offset.
+{
+  rafQueue.length = 0;
+  placements.length = 0;
+  state.current = 0;
+  state.currentLine = 0;
+  context.document.activeElement = root;
+  selection.anchorNode = caretTarget;
+  selection.isCollapsed = true;
+  targetElementOfImpl = (node) => (node === caretTarget ? caretTarget : null);
+  caretOffsetImpl = () => 3;
+  setEditorKey('K1');
+
+  segA._detailLoading = true;
+  api.renderEditor(segA);
+  flushRaf();
+  assert.deepStrictEqual(placements, [[caretTarget, 3]],
+    'the pending caret at line 0 / offset 3 is restored after the provisional detail-loading render');
+  assert.strictEqual(segA._detailLoading, true);
+
+  delete segA._detailLoading;
+  placements.length = 0;
+  api.renderEditor(segA);
+  flushRaf();
+  assert.deepStrictEqual(placements, [[caretTarget, 3]],
+    'the pending caret survives the authoritative detail re-render at the same line and offset');
+
+  // A real range selection must not be collapsed to the remembered caret.
+  selection.isCollapsed = false;
+  placements.length = 0;
+  api.renderEditor(segA);
+  flushRaf();
+  assert.deepStrictEqual(placements, [],
+    'a non-collapsed range selection is left alone; only a collapsed caret is restored');
+  selection.isCollapsed = true;
+
+  // A stale selection without editor focus still must not move the caret.
+  context.document.activeElement = outside;
+  placements.length = 0;
+  api.renderEditor(segA);
+  flushRaf();
+  assert.deepStrictEqual(placements, [], 'without editor focus the stale selection does not restore a caret');
+  context.document.activeElement = root;
+}
+
+// --- repairTargetTagIdentities binds Tag pills to source occurrences ---
+// The old contract pinned the function name and `SerapiTagCore.bindSourceTags(`
+// inside editor-render. Here real tag-core + real editor-render run: stale
+// target nativeRefs/names are replaced by the source occurrence identities in
+// order, repair is idempotent, and renderEditor applies it before rebuilding the
+// editor DOM.
+{
+  const TagCore = context.window.SerapiTagCore;
+  assert.ok(TagCore && typeof TagCore.bindSourceTags === 'function',
+    'the real tag-core module is loaded for editor-render identity repair');
+  const rawTag = (output, display) => ({
+    t: 'tag', name: 'mq:rxt', display,
+    raw: {
+      type: 2, name: 'mq:rxt', output, inlineTagType: 2,
+      display: { text: display },
+      attributes: [{ name: 'val', type: 1, value: display }],
+    },
+  });
+  const staleTag = (display, staleOutput) => ({
+    t: 'tag', name: 'mq:rxt', display,
+    nativeRef: {
+      sourceIndex: 0,
+      symbol: { name: 'mq:rxt', output: staleOutput, display: { text: display } },
+    },
+  });
+  function makeTagSeg(key) {
+    const tgtRuns = [[
+      { t: 'text', v: 'X ' },
+      { t: 'tag', token: staleTag('${x}', '99'), label: 'stale-label', name: 'old-name' },
+      { t: 'text', v: ' Y ' },
+      { t: 'tag', token: staleTag('${y}', '98'), label: 'stale-label-2', name: 'old-name-2' },
+    ]];
+    const srcRuns = [[
+      { t: 'text', v: 'A ' },
+      { t: 'tag', name: 'mq:rxt', token: rawTag('7', '${x}') },
+      { t: 'text', v: ' B ' },
+      { t: 'tag', name: 'mq:rxt', token: rawTag('9', '${y}') },
+    ]];
+    return {
+      key, no: 21,
+      src: 'A ${x} B ${y}', srcLines: ['A ${x} B ${y}'],
+      tgt: 'X ${x} Y ${y}', tgtLines: ['X ${x} Y ${y}'],
+      srcRuns, tgtRuns,
+      _renderRuns: { src: srcRuns, tgt: tgtRuns },
+      _sourceTokens: [rawTag('7', '${x}'), rawTag('9', '${y}')],
+    };
+  }
+  const checkRepaired = (label, seg) => {
+    const first = seg.tgtRuns[0][1];
+    const second = seg.tgtRuns[0][3];
+    assert.strictEqual(first.token.nativeRef.symbol.output, '7',
+      `${label}: the first target Tag binds to the first source occurrence`);
+    assert.strictEqual(second.token.nativeRef.symbol.output, '9',
+      `${label}: the second target Tag binds to the second source occurrence`);
+    assert.strictEqual(first.token.nativeRef.sourceIndex, 0, `${label}: first source index is 0`);
+    assert.strictEqual(second.token.nativeRef.sourceIndex, 1, `${label}: second source index is 1`);
+    assert.strictEqual(first.label, '${x}', `${label}: the rendered label follows the bound source token`);
+    assert.strictEqual(second.label, '${y}', `${label}: the second rendered label follows the bound source token`);
+    assert.strictEqual(first.name, 'mq:rxt', `${label}: the run name follows the bound source token`);
+    assert.strictEqual(first.token.display, '${x}', `${label}: the token display follows the bound source token`);
+  };
+
+  const direct = makeTagSeg('tag-repair-direct');
+  api.repairTargetTagIdentities(direct);
+  checkRepaired('direct repair', direct);
+  const boundToken = direct.tgtRuns[0][1].token;
+  const boundRef = boundToken.nativeRef;
+  api.repairTargetTagIdentities(direct);
+  assert.strictEqual(direct.tgtRuns[0][1].token, boundToken,
+    'repair is idempotent: an already-bound token is not replaced');
+  assert.strictEqual(direct.tgtRuns[0][1].token.nativeRef, boundRef,
+    'repair is idempotent: the bound nativeRef is not rewritten');
+
+  const rendered = makeTagSeg('tag-repair-render');
+  segments.push(rendered);
+  state.current = 2;
+  state.currentLine = 0;
+  context.document.activeElement = outside;
+  selection.anchorNode = outside;
+  setEditorKey('');
+  api.renderEditor(rendered);
+  checkRepaired('renderEditor wiring', rendered);
+  segments.pop();
+  state.current = 0;
+  state.currentLine = 0;
+  delete segA._detailLoading;
+  setEditorKey('K1');
+}
+
+// --- source-only alignment rows never create trailing target lines ---
+// The old contract pinned `source-only` + `b-target-line` in editor-render.
+// Real codeRows output now proves the row counts: source rows come only from
+// source runs, target rows only from target runs (no padding/alignment rows,
+// no trailing target newline tags manufactured from a longer source).
+{
+  state.current = 0;
+  state.currentLine = 0;
+  const rowCount = (html) => (html.match(/class="[^"]*\bcode-row\b(?=[\s"])/g) || []).length;
+  const targetLineCount = (html) => (html.match(/class="[^"]*\bb-target-line(?=[\s"])/g) || []).length;
+  const gapCount = (html) => (html.match(/class="[^"]*\btarget-gap\b/g) || []).length;
+
+  const sourceHeavy = {
+    key: 'align-src-heavy', no: 31,
+    src: 's0 s1 s2', srcLines: ['s0', 's1', 's2'],
+    tgt: 't0', tgtLines: ['t0'],
+    srcRuns: [[{ t: 'text', v: 's0' }], [{ t: 'text', v: 's1' }], [{ t: 'text', v: 's2' }]],
+    tgtRuns: [[{ t: 'text', v: 't0' }]],
+  };
+  sourceHeavy._renderRuns = { src: sourceHeavy.srcRuns, tgt: sourceHeavy.tgtRuns };
+  const sourceHeavyHtml = api.codeRows(sourceHeavy, -1);
+  assert.strictEqual(rowCount(sourceHeavyHtml), 3, 'three source lines render three source rows');
+  assert.strictEqual(targetLineCount(sourceHeavyHtml), 1,
+    'a longer source never pads target rows or creates a trailing target newline tag');
+  assert.strictEqual(gapCount(sourceHeavyHtml), 3, 'every source row keeps its own target gap for layout');
+  assert.ok(!/source-only/.test(sourceHeavyHtml), 'no source-only alignment scaffold rows are emitted');
+
+  const targetHeavy = {
+    key: 'align-tgt-heavy', no: 32,
+    src: 's0', srcLines: ['s0'],
+    tgt: 't0 t1 t2', tgtLines: ['t0', 't1', 't2'],
+    srcRuns: [[{ t: 'text', v: 's0' }]],
+    tgtRuns: [[{ t: 'text', v: 't0' }], [{ t: 'text', v: 't1' }], [{ t: 'text', v: 't2' }]],
+  };
+  targetHeavy._renderRuns = { src: targetHeavy.srcRuns, tgt: targetHeavy.tgtRuns };
+  const targetHeavyHtml = api.codeRows(targetHeavy, -1);
+  assert.strictEqual(rowCount(targetHeavyHtml), 1,
+    'target newline tags may add target rows but never manufacture blank source rows');
+  assert.strictEqual(targetLineCount(targetHeavyHtml), 3, 'each target run line renders one target line');
+  assert.strictEqual(gapCount(targetHeavyHtml), 1, 'the single source row keeps its target gap');
+  assert.ok(!/source-only/.test(targetHeavyHtml));
 }
 
 console.log('EDITOR_RENDER_GUARD_TEST: PASS');

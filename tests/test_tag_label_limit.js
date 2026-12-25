@@ -111,13 +111,31 @@ assert.strictEqual(attributes['data-label'], full, 'projection tooltip keeps the
 assert.ok(pill.innerHTML.endsWith(visible), 'projection body uses the visible cap');
 assert.strictEqual(attributes['data-tag-id'], 'tg-limit', 'projection never changes registry identity');
 
-// Wiring guard: the app shell must forward the full/visible option through to
-// tag-render, otherwise rule projection would silently fall back to the capped
-// label for tooltips.
-const appSource = fs.readFileSync(
-  path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
-assert.ok(appSource.includes(
-  'function tagDisplayLabel(run, rule, options) { return tagRender.tagDisplayLabel(run, rule, options); }'),
-'app tagDisplayLabel shell forwards the full/visible option');
+// Behavior: execute the real app.js tagDisplayLabel shell with a spy
+// tag-render. The full/visible option must reach the owner; dropping it would
+// silently fall back to the capped label for tooltips.
+(function appTagDisplayLabelForwarding() {
+  const appSource = fs.readFileSync(
+    path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
+  const start = appSource.indexOf('function tagDisplayLabel(run, rule, options) {');
+  const end = appSource.indexOf('\n', start);
+  assert.ok(start >= 0 && end > start, 'app.js exposes the real tagDisplayLabel shell');
+  const shell = appSource.slice(start, end);
+  const seen = [];
+  const shellContext = { tagRender: { tagDisplayLabel: (...args) => { seen.push(args); return 'projected-label'; } } };
+  vm.createContext(shellContext);
+  vm.runInContext(shell + '\ncontextDisplayLabel = tagDisplayLabel;', shellContext);
+  const run = { t: 'tag', label: LONG };
+  const rule = { kind: 'normal' };
+  const fullOptions = { full: true };
+  const result = shellContext.contextDisplayLabel(run, rule, fullOptions);
+  assert.strictEqual(result, 'projected-label', 'the shell returns the owner result');
+  assert.strictEqual(seen.length, 1, 'the shell calls the tag-render owner once');
+  assert.strictEqual(seen[0][0], run, 'the shell forwards the run identity');
+  assert.strictEqual(seen[0][1], rule, 'the shell forwards the rule');
+  assert.strictEqual(seen[0][2], fullOptions, 'the shell forwards the full/visible options object by reference');
+  const visibleCall = shellContext.contextDisplayLabel(run, rule);
+  assert.strictEqual(seen[1][2], undefined, 'an omitted option stays omitted for the default capped label');
+})();
 
 console.log('TAG_LABEL_LIMIT_TEST: PASS');

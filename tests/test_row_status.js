@@ -55,16 +55,88 @@ rowStatusesApi();
 assert.deepStrictEqual(JSON.parse(JSON.stringify(seenStatusIds)), [['2099'], ['1', '2'], []],
   'rowStatuses passes arrays through, wraps scalars, and maps null/undefined to an empty id list');
 
-const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
-assert.ok(app.includes('window.__statusProbe = statusProbe'), 'read-only status probe is exposed');
-assert.ok(app.includes('readStatusSources') && app.includes('meta') && app.includes('window') && app.includes('list'),
-  'status probe compares meta/window/list sources');
+// Behavior: execute the real readStatusSources/statusProbe slice from app.js.
+// The probe is exposed on window, reads the same row from the three read-only
+// sources (meta/window/list), forces one row-cache refresh between the before
+// and after snapshots, and never calls a write API.
+async function statusProbeBehavior() {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
+  const start = app.indexOf('async function readStatusSources(rowNo) {');
+  const endMarker = 'window.__statusTrace = [];';
+  const end = app.indexOf(endMarker, start);
+  assert.ok(start >= 0 && end > start, 'app.js exposes the real status probe source');
+  const probeSource = app.slice(start, end + endMarker.length);
+
+  const probeCtx = {
+    window: {}, console, Date, JSON, Array, Object, String, Number, Math, Promise,
+    segments: [{ no: 5, key: 'k5', status: 'edited' }],
+    segmentRowId: (seg) => (seg && seg.key === 'k5' ? '2099' : null),
+    delays: [],
+  };
+  probeCtx.window = probeCtx;
+  probeCtx.setTimeout = (fn, ms) => { probeCtx.delays.push(ms); fn(); return 1; };
+  probeCtx.clearTimeout = () => {};
+  const calls = [];
+  let phase = 'before';
+  probeCtx.serapiHost = {
+    invokeEngineApi: async (name, args) => {
+      calls.push([name, Array.from(args || [])]);
+      if (name === 'refreshRowCacheByRow') { phase = 'after'; return { ok: true, value: { ok: true } }; }
+      if (name === 'rowStatuses') {
+        return { ok: true, value: { rows: [{ rowId: '2099', status: 'confirmed' }] } };
+      }
+      if (name === 'windowRows') {
+        return { ok: true, value: { rows: [{ rowNo: 5, status: phase === 'before' ? 'edited' : 'translated' }] } };
+      }
+      if (name === 'listRows') {
+        return { ok: true, value: { rows: [{ rowNo: 5, status: phase === 'before' ? 'rejected' : 'edited' }] } };
+      }
+      throw new Error('unexpected engine API ' + name);
+    },
+  };
+  vm.createContext(probeCtx);
+  vm.runInContext(probeSource, probeCtx);
+  assert.strictEqual(typeof probeCtx.window.__statusProbe, 'function',
+    'the read-only status probe is exposed on window for the console');
+  assert.strictEqual(probeCtx.window.__statusProbe, probeCtx.statusProbe,
+    'window.__statusProbe is the real statusProbe function');
+
+  const out = await probeCtx.window.__statusProbe(5);
+  assert.strictEqual(out.rowNo, 5);
+  const snapshot = (value) => {
+    const copy = JSON.parse(JSON.stringify(value));
+    assert.strictEqual(typeof copy.at, 'number', 'each snapshot records its timestamp');
+    delete copy.at;
+    return copy;
+  };
+  assert.deepStrictEqual(snapshot(out.before), {
+    rowNo: 5, rowId: '2099', meta: 'confirmed', window: 'edited', list: 'rejected',
+  }, 'the before snapshot compares meta, window and list sources for the same row');
+  assert.deepStrictEqual(snapshot(out.after), {
+    rowNo: 5, rowId: '2099', meta: 'confirmed', window: 'translated', list: 'edited',
+  }, 'the after snapshot re-reads all three sources after the forced row-cache refresh');
+  assert.deepStrictEqual(calls.map((call) => call[0]), [
+    'rowStatuses', 'windowRows', 'listRows', 'refreshRowCacheByRow',
+    'rowStatuses', 'windowRows', 'listRows',
+  ], 'the probe reads three sources, refreshes the row cache once, then re-reads in that order');
+  const argsOf = (name) => calls.filter((call) => call[0] === name).map((call) => JSON.parse(JSON.stringify(call[1])));
+  assert.deepStrictEqual(argsOf('rowStatuses'), [[['2099']], [['2099']]],
+    'rowStatuses receives the scalar rowId wrapped in an array on both reads');
+  assert.deepStrictEqual(argsOf('windowRows'), [[4, 1], [4, 1]],
+    'windowRows asks for the zero-based row window of this row');
+  assert.deepStrictEqual(argsOf('listRows'), [[], []], 'listRows is read without arguments');
+  assert.deepStrictEqual(argsOf('refreshRowCacheByRow'), [[5]], 'the forced refresh uses the 1-based row number');
+  assert.deepStrictEqual(probeCtx.delays, [120], 'the probe waits 120ms after the forced cache refresh');
+  assert.ok(calls.every((call) => ['rowStatuses', 'windowRows', 'listRows', 'refreshRowCacheByRow'].includes(call[0])),
+    'the status probe only issues read-only engine calls (no write API)');
+}
 
 
 // Observer contract: element/attribute and text-node mutations under a memoQ
 // role=row are reported; non-row text nodes are ignored.
 function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 (async () => {
+  await statusProbeBehavior();
   const observerBox = {};
   class FakeMutationObserver {
     constructor(cb) { this.cb = cb; observerBox.instance = this; }

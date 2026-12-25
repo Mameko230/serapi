@@ -121,13 +121,174 @@ function makeHarness(options = {}) {
 
 // Behavior: tests/test_hits_view.js proves an unchanged hit-detail signature
 // skips the DOM rewrite while a changed signature repaints.
-// Static checks still cover wiring-only facts that do not have a cheap
-// behavioral seam yet: bounded bridge calls, non-blocking foreground
-// invalidation and the ambient repaint gate.
-assert.ok(app.includes('promiseWithTimeout'), 'hit bridge calls are bounded');
-assert.ok(app.includes('pending.catch'), 'foreground invalidate does not block the hit request');
 // Behavior: tests/test_segment_detail.js proves a detail refresh skips the
 // duplicate hits request once selection already started it, while still
 // starting hits for a cached detail without early hits.
-assert.ok(app.includes('if (!hitsLoading) renderHits();'), 'ambient work does not repaint the loading skeleton twice');
-console.log('HITS_SELECT_START_TEST: PASS');
+// Behavior: tests/test_qa_view.js (ambientIdleBehavior case 5) proves the
+// ambient pass does not call renderHits while hits are loading, so the loading
+// skeleton is painted once. No source pin is kept here.
+
+// Behavior: execute the real promiseWithTimeout + loadHitsForSegment source
+// from app.js. A never-resolving tmHitsReq must be bounded (the row leaves
+// loading with an error), and a rejected fire-and-forget invalidateHits must
+// not block the hit request nor surface as an unhandled rejection.
+const HITS_TIMEOUT_SRC = app.slice(
+  app.indexOf('function promiseWithTimeout('),
+  app.indexOf('async function loadHitsForSegment('),
+);
+const HITS_LOAD_SRC = app.slice(
+  app.indexOf('async function loadHitsForSegment('),
+  app.indexOf('\nfunction applyPreviewContext(', app.indexOf('async function loadHitsForSegment(')),
+);
+
+function makeHitsLoadHarness() {
+  const events = [];
+  const timers = new Map();
+  let timerSeq = 1;
+  const seg = { no: 7, key: 'k7' };
+  const prelude = [
+    'let workspaceSource = "engine-listRows";',
+    'let hitsBridgeDirty = false;',
+    'const hitsCache = new Map();',
+    'const HITS_CACHE_TTL_MS = 60000;',
+    'let state = { current: 0, selectedHitKey: "" };',
+    'let hits = []; let hitsLoading = false; let hitsError = ""; let hitsLoadingKey = "";',
+    'const segments = [__seg];',
+    'const PERF_ON = false; const perfAdd = () => {};',
+    'const performance = { now: () => 0 };',
+    'const hitsManager = { current: null, begin(seg) { this.current = { seg }; return this.current; },',
+    '  isCurrent(req) { return req === this.current; }, invalidate() { this.current = null; }, matches() { return true; } };',
+    'function hitsCacheKeyFor(seg) { return String(seg.no) + ":0"; }',
+    'function hitsRowStillCurrent(seg, index) { return state.current === index; }',
+    'function restoreSelectedHit() {}',
+    'function renderHits() { __events.push("renderHits"); }',
+    'function scheduleTermHighlights() {}',
+    'function scheduleLiveQaLint() {}',
+    'function scheduleHitsAutoRefresh() {}',
+    'function scheduleHitsRefresh() {}',
+    'function buildAutoreplaceHit() { return null; }',
+    'function setTimeout(fn, ms) { const id = __nextTimer(); __timers.set(id, { fn, ms }); return id; }',
+    'function clearTimeout(id) { __timers.delete(id); }',
+  ].join('\n');
+  const context = {
+    window: {}, console, Date, JSON, Array, Object, String, Number, Math, Promise, Map, Set, Error,
+    __seg: seg, __events: events, __timers: timers, __nextTimer: () => timerSeq++,
+  };
+  context.window = context;
+  vm.createContext(context);
+  vm.runInContext([
+    prelude,
+    HITS_TIMEOUT_SRC,
+    HITS_LOAD_SRC,
+    'window.contextPromiseWithTimeout = promiseWithTimeout;',
+    'window.contextLoadHits = loadHitsForSegment;',
+    'window.contextSnapshot = () => ({ hits: hits.slice(), hitsLoading, hitsError, hitsLoadingKey, hitsBridgeDirty,',
+    '  renderCalls: __events.filter((event) => event === "renderHits").length });',
+  ].join('\n'), context);
+  return { context, events, timers, seg };
+}
+
+async function driveHits(promise, timers) {
+  let settled = false;
+  let failure = null;
+  promise.then(() => { settled = true; }, (err) => { settled = true; failure = err; });
+  for (let i = 0; i < 30 && !settled && timers.size; i += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+    if (settled || !timers.size) break;
+    const [id, timer] = timers.entries().next().value;
+    timers.delete(id);
+    timer.fn();
+  }
+  await new Promise((resolve) => setImmediate(resolve));
+  return { settled, failure };
+}
+
+(async () => {
+  // 1) promiseWithTimeout: resolves the real value, and resolves an explicit
+  // timeout error after the bounded delay instead of hanging forever.
+  {
+    const h = makeHitsLoadHarness();
+    const never = new Promise(() => {});
+    const pending = h.context.contextPromiseWithTimeout(never, 4000, 'synthetic-timeout');
+    assert.deepStrictEqual([...h.timers.values()].map((timer) => timer.ms), [4000],
+      'a never-resolving bridge promise gets a 4000ms timeout timer');
+    const [id, timer] = h.timers.entries().next().value;
+    h.timers.delete(id);
+    timer.fn();
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(await pending)), { ok: false, error: 'synthetic-timeout' },
+      'the timeout resolves an explicit {ok:false,error} result the caller can handle');
+    assert.strictEqual(h.timers.size, 0, 'the timeout timer is cleared when the race settles');
+
+    const quick = h.context.contextPromiseWithTimeout(Promise.resolve('value'), 4000, 'quick');
+    assert.strictEqual(await quick, 'value', 'a prompt bridge answer passes through unchanged');
+    assert.strictEqual(h.timers.size, 0, 'a prompt answer clears its timeout timer');
+
+    const clamped = h.context.contextPromiseWithTimeout(new Promise(() => {}), 10, 'min');
+    assert.deepStrictEqual([...h.timers.values()].map((timer) => timer.ms), [500],
+      'the timeout floor is 500ms so a tiny/zero budget cannot abort a bridge call immediately');
+    for (const [, timer] of [...h.timers.entries()]) timer.fn();
+    await clamped;
+  }
+
+  // 2) A never-resolving tmHitsReq must settle through the real timeout path:
+  // the loading skeleton is released and an error is shown, not a hung row.
+  {
+    const calls = [];
+    const h = makeHitsLoadHarness();
+    h.context.serapiHost = {
+      invokeEngineApi: (name, args) => {
+        calls.push([name, JSON.parse(JSON.stringify(args || []))]);
+        if (name === 'tmHitsReq') return new Promise(() => {});
+        return Promise.resolve({ ok: true });
+      },
+      sidecar: { call: async () => ({ ok: false }) },
+    };
+    const load = h.context.contextLoadHits(h.seg, 0, {});
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepStrictEqual([...h.timers.values()].map((timer) => timer.ms), [4000],
+      'the real tmHitsReq call is wrapped in the bounded timeout');
+    const driven = await driveHits(load, h.timers);
+    assert.strictEqual(driven.settled, true,
+      'a never-resolving tmHitsReq settles after its timeout instead of leaving the hits pane loading forever');
+    assert.strictEqual(driven.failure, null, 'the timeout is handled as an error state, not an unhandled rejection');
+    const snapshot = h.context.contextSnapshot();
+    assert.strictEqual(snapshot.hitsLoading, false, 'the loading skeleton is released after the timeout');
+    assert.strictEqual(snapshot.hitsLoadingKey, '', 'the in-flight loading key is cleared after the timeout');
+    assert.ok(snapshot.hitsError.length > 0, 'the timeout surfaces an honest error state');
+    assert.deepStrictEqual(calls, [['tmHitsReq', [7, 'k7']]], 'the rowId-scoped hit request was issued exactly once');
+  }
+
+  // 3) Foreground invalidateHits is fire-and-forget: a rejected/busy invalidation
+  // must not block tmHitsReq and its rejection must be consumed.
+  {
+    const unhandled = [];
+    const onUnhandled = (reason) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      const calls = [];
+      const h = makeHitsLoadHarness();
+      h.context.serapiHost = {
+        invokeEngineApi: (name, args) => {
+          calls.push([name, JSON.parse(JSON.stringify(args || []))]);
+          if (name === 'invalidateHits') return Promise.reject(new Error('synthetic busy engine'));
+          if (name === 'tmHitsReq') return Promise.resolve({ ok: false, error: 'stop-after-invalidate' });
+          return Promise.resolve({ ok: true });
+        },
+        sidecar: { call: async () => ({ ok: true }) },
+      };
+      const load = h.context.contextLoadHits(h.seg, 0, { invalidate: true });
+      const driven = await driveHits(load, h.timers);
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.strictEqual(driven.settled, true, 'the hit load still settles when the invalidate call rejects');
+      assert.deepStrictEqual(calls.map((call) => call[0]), ['invalidateHits', 'tmHitsReq'],
+        'a rejected foreground invalidate never blocks the rowId-scoped hit request');
+      assert.deepStrictEqual(calls[0][1], [7, 'k7'], 'the foreground invalidate targets the current rowId');
+      assert.deepStrictEqual(unhandled, [],
+        'the fire-and-forget invalidate rejection is handled (pending.catch), not an unhandled rejection');
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  }
+
+  console.log('HITS_SELECT_START_TEST: PASS');
+})().catch((err) => { console.error(err); process.exitCode = 1; });

@@ -322,6 +322,7 @@ const TEST_CODE = `
 
   // 1) 点击「确认」：只发一条原生状态过滤请求 + filterState 轮询，不做全文 rowStatuses 扫描。
   const filterReqBefore = stats().filterReq;
+  stats().filterEvents.length = 0;
   document.querySelectorAll("#filters .filter")[1].fire("click");
   await sleep(5);
   if (filterInfo.hidden) fail("filter loading state must be visible");
@@ -335,6 +336,10 @@ const TEST_CODE = `
   if (stats().filterReq - filterReqBefore !== 1) {
     fail("category click must send exactly one native filter request, got "
       + (stats().filterReq - filterReqBefore));
+  }
+  if (stats().filterEvents[0] !== "filterReq") {
+    fail("the category path must attempt the native status filter first: "
+      + JSON.stringify(stats().filterEvents.slice(0, 6)));
   }
   if (rowStatusDelta(rowStatusesAfterBoot) !== 0) {
     fail("status category must not scan the whole document with rowStatuses, got "
@@ -437,10 +442,25 @@ const TEST_CODE = `
 
   // 3b) 原生失败 → 明确回退全文状态扫描，命中仍来自整份文档，但 UI 必须标注回退。
   const rowStatusesBeforeFallback = stats().rowStatuses;
+  const filterEventsBeforeFallback = stats().filterEvents.length;
   stats().nativeFail = true;
   buttons()[2].fire("click"); // R1
   await waitFor("fallback scan applied", () => filterIsActive && filterHits.join(',') === '7', 8000);
   stats().nativeFail = false;
+  const fallbackEvents = stats().filterEvents.slice(filterEventsBeforeFallback);
+  const fallbackNativeAt = fallbackEvents.indexOf("filterReq");
+  const fallbackClearAt = fallbackEvents.indexOf("clearFilterReq");
+  const fallbackScanAt = fallbackEvents.lastIndexOf("rowStatuses");
+  if (fallbackNativeAt < 0) {
+    fail("native failure fallback must first attempt the native status filter: " + JSON.stringify(fallbackEvents));
+  }
+  if (fallbackClearAt < fallbackNativeAt) {
+    fail("native failure fallback must clear the native filter after the failed request: " + JSON.stringify(fallbackEvents));
+  }
+  if (fallbackScanAt < 0 || fallbackScanAt < fallbackClearAt) {
+    fail("full rowStatuses scan must run only after the native attempt fails and is cleared: "
+      + JSON.stringify(fallbackEvents));
+  }
   if (rowStatusDelta(rowStatusesBeforeFallback) < 1) {
     fail("native failure must fall back to a full-document status scan exactly here");
   }
@@ -459,8 +479,23 @@ const TEST_CODE = `
   //     不能把扫描结果伪装成原生结果。
   filterNativeFilterAvailable = null;
   stats().filterCapability = false;
+  const filterEventsBeforeCap = stats().filterEvents.length;
+  const filterReqBeforeCap = stats().filterReq;
   buttons()[3].fire("click"); // R2
   await waitFor("capability fallback applied", () => filterIsActive && filterHits.join(',') === '190', 8000);
+  const capEvents = stats().filterEvents.slice(filterEventsBeforeCap);
+  if (stats().filterReq !== filterReqBeforeCap || capEvents.includes("filterReq")) {
+    fail("an unsupported native filter capability must skip the native request and scan directly: "
+      + JSON.stringify(capEvents));
+  }
+  const capClearAt = capEvents.indexOf("clearFilterReq");
+  const capScanAt = capEvents.lastIndexOf("rowStatuses");
+  if (capClearAt < 0) {
+    fail("capability fallback must clear the stale native filter: " + JSON.stringify(capEvents));
+  }
+  if (capEvents.includes("rowStatuses") && capScanAt < capClearAt) {
+    fail("capability fallback must clear the stale native filter before scanning: " + JSON.stringify(capEvents));
+  }
   if (String(filterInfo.textContent).indexOf("扫描兜底") < 0) {
     fail("capability fallback must be labelled, got: " + filterInfo.textContent);
   }
@@ -1402,6 +1437,71 @@ const TEST_CODE = `
   if (document.querySelector("#hitsLoadingHint").hidden !== true)
     fail("new-document hits completion must hide the loading hint");
 
+  // Topbar More menu: the real filter-glue listeners toggle the menu, expose
+  // aria-expanded, stay open for clicks inside and close on outside clicks.
+  const moreBtn = document.querySelector("#moreBtn");
+  const moreMenu = document.querySelector("#moreMenu");
+  moreMenu.classList.remove("open");
+  moreBtn.setAttribute("aria-expanded", "false");
+  moreBtn.fire("click", { stopPropagation() {}, target: moreBtn });
+  if (!moreMenu.classList.contains("open")) fail("More button must open the More menu");
+  if (moreBtn.getAttribute("aria-expanded") !== "true") {
+    fail("More button must report aria-expanded=true while the menu is open");
+  }
+  const docClickHandlers = document._listeners.click || [];
+  const fireDocClick = (target) => {
+    for (const handler of docClickHandlers.slice()) {
+      handler({ target, preventDefault() {}, stopPropagation() {} });
+    }
+  };
+  fireDocClick({ closest: (selector) => (selector === "#moreMenu" ? moreMenu : null) });
+  if (!moreMenu.classList.contains("open")) fail("a click inside the More menu must keep it open");
+  fireDocClick({ closest: () => null });
+  if (moreMenu.classList.contains("open")) fail("a click outside the More menu must close it");
+  moreBtn.fire("click", { stopPropagation() {}, target: moreBtn });
+  moreBtn.fire("click", { stopPropagation() {}, target: moreBtn });
+  if (moreMenu.classList.contains("open") || moreBtn.getAttribute("aria-expanded") !== "false") {
+    fail("a second More-button click must close the menu and reset aria-expanded");
+  }
+
+  // Asset query history via the real app wrapper + assets-panel owner:
+  // trim, most-recent-first dedupe, skip blanks and keep at most 20 entries.
+  localStorage.removeItem("serapi:assetHistory");
+  rememberAssetQuery("  alpha  ");
+  rememberAssetQuery("beta");
+  rememberAssetQuery("alpha");
+  rememberAssetQuery("   ");
+  const assetHistory = JSON.parse(localStorage.getItem("serapi:assetHistory") || "[]");
+  if (assetHistory.length !== 2 || assetHistory[0] !== "alpha" || assetHistory[1] !== "beta") {
+    fail("asset query history must trim, dedupe to most recent and skip blanks: "
+      + JSON.stringify(assetHistory));
+  }
+  for (let i = 0; i < 22; i += 1) rememberAssetQuery("q" + i);
+  const cappedHistory = JSON.parse(localStorage.getItem("serapi:assetHistory") || "[]");
+  if (cappedHistory.length !== 20 || cappedHistory[0] !== "q21" || cappedHistory[19] !== "q2") {
+    fail("asset query history must keep the newest 20 unique queries: "
+      + cappedHistory.length + " / " + cappedHistory[0] + " / " + cappedHistory[19]);
+  }
+  localStorage.removeItem("serapi:assetHistory");
+
+  // Context/dictionary card visibility: the real app owner applies both flags.
+  const dictSectionEl = document.querySelector("#dictSection");
+  const contextPanelEl = document.querySelector("#contextPanel");
+  const prevDictCard = uiConfig.show_dict_card;
+  const prevContextCard = uiConfig.show_context_card;
+  uiConfig.show_dict_card = true;
+  uiConfig.show_context_card = false;
+  applyWorkspaceCardVisibility();
+  if (dictSectionEl.hidden) fail("show_dict_card=true must reveal #dictSection");
+  if (!contextPanelEl.hidden) fail("show_context_card=false must hide #contextPanel");
+  uiConfig.show_dict_card = false;
+  uiConfig.show_context_card = true;
+  applyWorkspaceCardVisibility();
+  if (!dictSectionEl.hidden) fail("show_dict_card=false must hide #dictSection");
+  uiConfig.show_dict_card = prevDictCard;
+  uiConfig.show_context_card = prevContextCard;
+  applyWorkspaceCardVisibility();
+
   console.log("FILTER_RUNTIME_TEST: PASS (offline only)");
   process.exit(0);
 })().catch((err) => {
@@ -1493,6 +1593,7 @@ function buildHost(hostStats) {
       }
       if (name === 'filterReq') {
         hostStats.filterReq += 1;
+        hostStats.filterEvents.push('filterReq');
         if (hostStats.nativeFail) {
           return { ok: true, value: { ok: false, err: 'synthetic native filter failure' } };
         }
@@ -1526,6 +1627,7 @@ function buildHost(hostStats) {
       }
       if (name === 'clearFilterReq') {
         hostStats.clearFilterReq += 1;
+        hostStats.filterEvents.push('clearFilterReq');
         nativeFilter.req += 1;
         const req = nativeFilter.req;
         nativeFilter.status = 'pending';
@@ -1549,6 +1651,7 @@ function buildHost(hostStats) {
       }
       if (name === 'rowStatuses') {
         hostStats.rowStatuses += 1;
+        hostStats.filterEvents.push('rowStatuses');
         if (hostStats.statusDelay) await delay(hostStats.statusDelay);
         const ids = argv[0] || [];
         return { ok: true, value: { ok: true, rows: ids.map((id) => {
@@ -1767,11 +1870,282 @@ async function windowSlideResetsHitsAndReloads() {
   }
 }
 
+// Similar floating panel: real similar-overlay.js owner driven through
+// synthetic pointer/keyboard events. Covers drag/resize, clamping, geometry
+// persistence, collapse/reset, wide-layout toggling and the invariant that
+// opening the panel never moves editor focus.
+function similarOverlayFloatBehavior() {
+  const moduleRoot = { window: {}, console, JSON, Object, Array, String, Number, Math, Promise };
+  moduleRoot.window = moduleRoot;
+  vm.createContext(moduleRoot);
+  vm.runInContext(fs.readFileSync(path.join(WORKSPACE, 'similar-overlay.js'), 'utf8'), moduleRoot);
+
+  function makeStorage() {
+    const data = new Map();
+    return {
+      data,
+      getItem(key) { return data.has(key) ? data.get(key) : null; },
+      setItem(key, value) { data.set(key, String(value)); },
+      removeItem(key) { data.delete(key); },
+    };
+  }
+  function makeEnv(options) {
+    const opts = options || {};
+    const storage = opts.storage || makeStorage();
+    const width = opts.width || 1200;
+    const height = opts.height || 800;
+    const windowListeners = {};
+    const docListeners = {};
+    const focusCalls = [];
+    const renderCalls = [];
+    const els = {};
+    function makeEl(name) {
+      const classes = new Set();
+      const listeners = {};
+      const style = {};
+      Object.defineProperty(style, 'cssText', {
+        get() { return style._cssText || ''; },
+        set(value) {
+          style._cssText = String(value || '');
+          if (!value) ['left', 'top', 'right', 'bottom', 'width', 'height'].forEach((key) => { delete style[key]; });
+        },
+      });
+      const el = {
+        name, hidden: false, textContent: '', style, dataset: {}, attributes: {},
+        classList: {
+          add(name2) { classes.add(name2); },
+          remove(name2) { classes.delete(name2); },
+          toggle(name2, on) {
+            const value = on === undefined ? !classes.has(name2) : !!on;
+            if (value) classes.add(name2); else classes.delete(name2);
+            return value;
+          },
+          contains(name2) { return classes.has(name2); },
+        },
+        addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+        fire(type, event) {
+          for (const fn of (listeners[type] || []).slice()) {
+            fn(Object.assign({ type, target: el, preventDefault() {}, stopPropagation() {} }, event || {}));
+          }
+        },
+        setAttribute(name2, value) { el.attributes[name2] = String(value); },
+        getAttribute(name2) {
+          return Object.prototype.hasOwnProperty.call(el.attributes, name2) ? el.attributes[name2] : null;
+        },
+        focus() { focusCalls.push(name); },
+        contains(node) { return node === el; },
+        getBoundingClientRect() {
+          const num = (value, fallback) => {
+            if (value === undefined || value === '') return fallback;
+            const parsed = parseFloat(value);
+            return Number.isFinite(parsed) ? parsed : fallback;
+          };
+          const left = num(style.left, 0);
+          const top = num(style.top, 0);
+          const w = num(style.width, 600);
+          const h = num(style.height, 400);
+          return { left, top, width: w, height: h, right: left + w, bottom: top + h };
+        },
+      };
+      return el;
+    }
+    ['#similarToggle', '#similarOverlay', '#similarClose', '#similarCollapse', '#similarReset', '#similarDrag', '#similarResize']
+      .forEach((selector) => { els[selector] = makeEl(selector); });
+    els['#similarOverlay'].hidden = true;
+    els['#similarCollapse'].textContent = '—';
+    const editor = makeEl('editor');
+    const documentStub = {
+      activeElement: editor,
+      querySelector(selector) { return els[selector] || null; },
+      addEventListener(type, fn) { (docListeners[type] = docListeners[type] || []).push(fn); },
+      fireKey(key) {
+        for (const fn of (docListeners.keydown || []).slice()) fn({ key, preventDefault() {} });
+      },
+    };
+    const win = {
+      innerWidth: width,
+      innerHeight: height,
+      addEventListener(type, fn) { (windowListeners[type] = windowListeners[type] || []).push(fn); },
+      fireResize(nextWidth, nextHeight) {
+        win.innerWidth = nextWidth;
+        win.innerHeight = nextHeight;
+        for (const fn of (windowListeners.resize || []).slice()) fn({ type: 'resize' });
+      },
+    };
+    const api = moduleRoot.window.SerapiSimilarOverlay.create({
+      document: documentStub,
+      window: win,
+      storage,
+      renderSimilar: () => renderCalls.push(1),
+    });
+    api.init();
+    return { api, storage, win, document: documentStub, editor, els, focusCalls, renderCalls };
+  }
+
+  // --- Drag, clamping, persistence and never stealing focus -----------------
+  {
+    const env = makeEnv();
+    const drawer = env.els['#similarOverlay'];
+    const toggle = env.els['#similarToggle'];
+    const drag = env.els['#similarDrag'];
+    assert.strictEqual(toggle.getAttribute('aria-expanded'), 'false', 'similar toggle starts collapsed');
+    assert.strictEqual(drawer.hidden, true, 'similar drawer starts hidden');
+
+    toggle.fire('click');
+    assert.strictEqual(drawer.hidden, false, 'clicking the toggle opens the similar drawer');
+    assert.strictEqual(env.renderCalls.length, 1, 'opening renders similar results through the owner');
+    assert.strictEqual(toggle.getAttribute('aria-expanded'), 'true');
+    assert.ok(toggle.classList.contains('active'), 'open toggle is marked active');
+    assert.deepStrictEqual(env.focusCalls, [], 'opening the similar drawer never calls focus()');
+    assert.strictEqual(env.document.activeElement, env.editor, 'editor focus stays where it was');
+
+    drag.fire('pointerdown', { button: 0, clientX: 120, clientY: 120, pointerId: 1 });
+    drag.fire('pointermove', { clientX: 220, clientY: 200 });
+    assert.strictEqual(drawer.style.left, '100px', 'dragging moves the panel by the pointer delta');
+    assert.strictEqual(drawer.style.top, '80px');
+    assert.strictEqual(drawer.style.right, 'auto', 'a dragged panel detaches from the right edge');
+    assert.strictEqual(drawer.style.bottom, 'auto');
+    drag.fire('pointerup', {});
+    let saved = JSON.parse(env.storage.getItem('serapi:similarFloat'));
+    assert.deepStrictEqual(saved, { left: 100, top: 80, width: 600, height: 400 },
+      'pointerup persists the rounded panel geometry');
+
+    // Clamp to both viewport edges while dragging.
+    drag.fire('pointerdown', { button: 0, clientX: 150, clientY: 130, pointerId: 1 });
+    drag.fire('pointermove', { clientX: -500, clientY: -500 });
+    assert.strictEqual(drawer.style.left, '8px', 'dragging past the left/top edges clamps to the 8px margin');
+    assert.strictEqual(drawer.style.top, '8px');
+    drag.fire('pointermove', { clientX: 5000, clientY: 5000 });
+    assert.strictEqual(drawer.style.left, '592px', 'dragging past the right edge clamps to viewport - width - margin');
+    assert.strictEqual(drawer.style.top, '392px', 'dragging past the bottom edge clamps to viewport - height - margin');
+    drag.fire('pointerup', {});
+    saved = JSON.parse(env.storage.getItem('serapi:similarFloat'));
+    assert.deepStrictEqual(saved, { left: 592, top: 392, width: 600, height: 400 },
+      'clamped geometry is what gets persisted');
+
+    // A drag started on a button inside the header must be ignored.
+    drag.fire('pointerdown', {
+      button: 0, clientX: 50, clientY: 50, pointerId: 1,
+      target: { closest: (selector) => (selector === 'button' ? {} : null) },
+    });
+    drag.fire('pointermove', { clientX: 300, clientY: 300 });
+    assert.strictEqual(drawer.style.left, '592px', 'a drag on a header button does not move the panel');
+
+    // Collapse state persists and the toggle label follows it.
+    const collapse = env.els['#similarCollapse'];
+    collapse.fire('click');
+    assert.ok(drawer.classList.contains('collapsed'), 'collapse marks the drawer collapsed');
+    assert.strictEqual(collapse.textContent, '□');
+    assert.strictEqual(JSON.parse(env.storage.getItem('serapi:similarFloat')).collapsed, true,
+      'the collapsed flag is persisted');
+    collapse.fire('click');
+    assert.ok(!drawer.classList.contains('collapsed'), 'clicking again expands the drawer');
+    assert.strictEqual(collapse.textContent, '—');
+    assert.strictEqual(drawer.style.left, '592px', 'expanding re-applies the saved geometry');
+
+    // Reset forgets the saved geometry and restores the default placement.
+    env.els['#similarReset'].fire('click');
+    assert.strictEqual(env.storage.getItem('serapi:similarFloat'), null, 'reset removes the persisted float state');
+    assert.strictEqual(drawer.style.left, '', 'reset clears the inline geometry');
+    assert.ok(!drawer.classList.contains('collapsed'), 'reset clears the collapsed state');
+    assert.ok(drawer.classList.contains('wide'), 'a wide viewport re-applies the wide layout after reset');
+    assert.strictEqual(env.renderCalls.length, 2, 'reset re-renders similar results');
+
+    // Resize from the handle: clamps to the viewport, toggles wide at 540px and
+    // persists the resulting geometry on pointerup.
+    const resize = env.els['#similarResize'];
+    resize.fire('pointerdown', { button: 0, clientX: 600, clientY: 400, pointerId: 1 });
+    resize.fire('pointermove', { clientX: 400, clientY: 400 });
+    assert.strictEqual(drawer.style.width, '400px', 'resize follows the pointer delta');
+    assert.ok(!drawer.classList.contains('wide'), 'a narrow panel drops the wide list/detail layout');
+    resize.fire('pointermove', { clientX: 900, clientY: 400 });
+    assert.strictEqual(drawer.style.width, '900px');
+    assert.ok(drawer.classList.contains('wide'), 'a resize past 540px switches to the wide layout');
+    resize.fire('pointermove', { clientX: 3000, clientY: 3000 });
+    assert.strictEqual(drawer.style.width, '1184px', 'resize width clamps to the viewport');
+    assert.strictEqual(drawer.style.height, '784px', 'resize height clamps to the viewport');
+    resize.fire('pointerup', {});
+    saved = JSON.parse(env.storage.getItem('serapi:similarFloat'));
+    assert.strictEqual(saved.width, 1184);
+    assert.strictEqual(saved.height, 784);
+    resize.fire('pointerdown', { button: 0, clientX: 600, clientY: 400, pointerId: 1 });
+    resize.fire('pointermove', { clientX: -5000, clientY: -5000 });
+    assert.strictEqual(drawer.style.width, '380px', 'resize width never goes below 380px');
+    assert.strictEqual(drawer.style.height, '240px', 'resize height never goes below 240px');
+    resize.fire('pointerup', {});
+
+    // Escape only closes when focus is inside the floating panel; editing focus
+    // in the workspace must not dismiss it.
+    env.document.activeElement = env.editor;
+    env.document.fireKey('Escape');
+    assert.strictEqual(drawer.hidden, false, 'Escape with editor focus leaves the similar panel open');
+    env.document.activeElement = drawer;
+    env.document.fireKey('Escape');
+    assert.strictEqual(drawer.hidden, true, 'Escape inside the similar panel closes it');
+    assert.strictEqual(toggle.getAttribute('aria-expanded'), 'false');
+    assert.deepStrictEqual(env.focusCalls, [], 'drag/resize/collapse/reset never call focus() on any panel element');
+  }
+
+  // --- Saved geometry restores, and out-of-bounds saved values clamp --------
+  {
+    const storage = makeStorage();
+    const first = makeEnv({ storage, width: 1000, height: 700 });
+    const drag = first.els['#similarDrag'];
+    first.els['#similarToggle'].fire('click');
+    drag.fire('pointerdown', { button: 0, clientX: 120, clientY: 120, pointerId: 1 });
+    drag.fire('pointermove', { clientX: 220, clientY: 180 });
+    drag.fire('pointerup', {});
+    const restored = makeEnv({ storage, width: 1000, height: 700 });
+    restored.els['#similarToggle'].fire('click');
+    const drawer = restored.els['#similarOverlay'];
+    assert.strictEqual(drawer.style.left, '100px', 'a new session restores the saved left position');
+    assert.strictEqual(drawer.style.top, '60px', 'a new session restores the saved top position');
+    assert.strictEqual(drawer.style.width, '600px');
+    assert.strictEqual(drawer.style.height, '400px');
+    assert.strictEqual(drawer.style.right, 'auto', 'restored geometry is absolutely positioned');
+    assert.strictEqual(restored.renderCalls.length, 1, 'restoring geometry still renders the results');
+
+    const clampedStorage = makeStorage();
+    clampedStorage.setItem('serapi:similarFloat', JSON.stringify({
+      left: 5000, top: -100, width: 300, height: 100, collapsed: true,
+    }));
+    const clamped = makeEnv({ storage: clampedStorage, width: 1000, height: 700 });
+    clamped.els['#similarToggle'].fire('click');
+    const clampedDrawer = clamped.els['#similarOverlay'];
+    assert.strictEqual(clampedDrawer.style.left, '392px', 'saved left clamps back inside the viewport');
+    assert.strictEqual(clampedDrawer.style.top, '8px', 'saved negative top clamps to the margin');
+    assert.strictEqual(clampedDrawer.style.width, '600px', 'tiny saved widths restore as the default width');
+    assert.strictEqual(clampedDrawer.style.height, '', 'a collapsed panel restores without an inline height');
+    assert.ok(clampedDrawer.classList.contains('collapsed'), 'the saved collapsed state restores');
+    assert.strictEqual(clamped.els['#similarCollapse'].textContent, '□');
+    clamped.els['#similarCollapse'].fire('click');
+    assert.ok(!clampedDrawer.classList.contains('collapsed'));
+    assert.strictEqual(clampedDrawer.style.height, '400px', 'expanding a restored collapsed panel applies the clamped height');
+  }
+
+  // --- Window resize re-clamps the floating panel ----------------------------
+  {
+    const storage = makeStorage();
+    storage.setItem('serapi:similarFloat', JSON.stringify({ left: 5000, top: 5000, width: 700, height: 500 }));
+    const env = makeEnv({ storage, width: 1200, height: 800 });
+    env.els['#similarToggle'].fire('click');
+    const drawer = env.els['#similarOverlay'];
+    assert.strictEqual(drawer.style.left, '492px', 'opening clamps saved-offscreen geometry to the current viewport');
+    assert.strictEqual(drawer.style.top, '292px');
+    env.win.fireResize(800, 600);
+    assert.strictEqual(drawer.style.left, '92px', 'shrinking the window re-clamps the panel left position');
+    assert.strictEqual(drawer.style.top, '92px', 'shrinking the window re-clamps the panel top position');
+    assert.strictEqual(drawer.style.width, '700px', 'the panel width is preserved when it still fits');
+    assert.deepStrictEqual(env.focusCalls, [], 'window resize re-clamping never steals focus');
+  }
+}
+
 function main() {
   const layout = buildContext();
   const hostStats = {
     rowStatuses: 0, scanRows: 0, statusDelay: 0, corpusDelay: 0,
     filterReq: 0, filterState: 0, clearFilterReq: 0, listRows: 0,
+    filterEvents: [],
     filterDelay: 0, nativeFail: false, filterCapability: true,
     hitsRequests: [], hitsSlots: {}, hitsManual: false, hitEvents: [],
     deferNormalizeHits: false, normalizeHits: [],
@@ -1850,7 +2224,7 @@ window.serapiI18n = undefined;
   }
 }
 
-windowSlideResetsHitsAndReloads().then(() => main()).catch((err) => {
+windowSlideResetsHitsAndReloads().then(() => similarOverlayFloatBehavior()).then(() => main()).catch((err) => {
   console.error('FILTER_RUNTIME_TEST: FAIL');
   console.error(err && err.stack || err);
   process.exit(1);

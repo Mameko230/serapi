@@ -23,7 +23,9 @@ vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspac
 const storage = { data: {}, getItem(k) { return this.data[k] === undefined ? null : this.data[k]; }, setItem(k, v) { this.data[k] = String(v); } };
 const initCalls = [];
 const calls = [];
+const saveCalls = [];
 const autoEls = new Map();
+const groups = new Map();
 function makeSettingsElement(key) {
   const listeners = {};
   const classes = new Set();
@@ -78,6 +80,7 @@ const document = {
   querySelectorAll(sel) {
     if (sel === '[data-settings-panel]') return panels;
     if (sel === '#settingsNav [data-settings-section]') return nav;
+    if (groups.has(sel)) return groups.get(sel);
     return [];
   },
   getElementById: (id) => autoEl('#' + id),
@@ -92,7 +95,7 @@ const api = context.window.SerapiSettingsActions.create({
   infoSectionCollapsed: () => infoCollapsed,
   toggleInfoSection: () => initCalls.push(['toggleInfo']),
   rememberQuickTerm: noop, bindSettingsWordLimits: noop, bindLimitPopover: noop,
-  initPunctuationUI: noop, saveUiConfig: noop, getUiConfig: () => ({ editor_font_size: 16 }),
+  initPunctuationUI: noop, saveUiConfig: (patch) => saveCalls.push(patch), getUiConfig: () => ({ editor_font_size: 16 }),
   engineAutoCloseEnabled: () => true, applyEngineAutoClose: noop,
   getTbDetailPrefs: () => ({}), setTbDetailPrefs: noop, renderHitDetail: noop,
   openQaSettings: () => calls.push('qa'), closeQaSettings: noop,
@@ -103,6 +106,15 @@ const api = context.window.SerapiSettingsActions.create({
   restoreWindowBackground: noop, skipCurrentUpdate: noop,
   renderSettingsState: () => calls.push('render'), initQaSettings: () => calls.push('qaInit'),
 });
+const lineCountButtons = ['all', 'over'].map((mode) => {
+  const el = makeSettingsElement('lineCount-' + mode);
+  el.dataset.linecount = mode;
+  return el;
+});
+groups.set('#lineCountMode button', lineCountButtons);
+const showContextToggle = autoEl('#showContextCard');
+const showDictToggle = autoEl('#showDictCard');
+const qaOpenMemoq = autoEl('#qaOpenMemoq');
 api.showSection('quality');
 assert.strictEqual(panels.find((p) => p.dataset.settingsPanel === 'quality').hidden, false);
 assert.strictEqual(storage.getItem('serapi:lastSettingsSection'), 'quality');
@@ -183,6 +195,51 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
   readerQueue[0].reader.onload();
   assert.ok(calls.some(([kind, message]) => kind === 'toast' && String(message).includes('读取背景图片失败')),
     'an empty FileReader result reports a background read failure');
+
+  // --- Line-count mode buttons persist the exact mode ------------------------
+  saveCalls.length = 0;
+  lineCountButtons[1].fire('click');
+  assert.deepStrictEqual(plain(saveCalls.pop()), { line_count_mode: 'over' },
+    'the over-only line-count button saves line_count_mode=over');
+  lineCountButtons[0].fire('click');
+  assert.deepStrictEqual(plain(saveCalls.pop()), { line_count_mode: 'all' },
+    'the all-rows line-count button saves line_count_mode=all');
+
+  // --- Context / dictionary card visibility toggles --------------------------
+  showContextToggle.checked = false;
+  showContextToggle.fire('change');
+  assert.deepStrictEqual(plain(saveCalls.pop()), { show_context_card: false },
+    'unchecking the context card saves an explicit false flag');
+  showContextToggle.checked = true;
+  showContextToggle.fire('change');
+  assert.deepStrictEqual(plain(saveCalls.pop()), { show_context_card: true },
+    'checking the context card saves an explicit true flag');
+  showDictToggle.checked = true;
+  showDictToggle.fire('change');
+  assert.deepStrictEqual(plain(saveCalls.pop()), { show_dict_card: true },
+    'checking the dictionary card saves an explicit true flag');
+  showDictToggle.checked = false;
+  showDictToggle.fire('change');
+  assert.deepStrictEqual(plain(saveCalls.pop()), { show_dict_card: false },
+    'unchecking the dictionary card saves an explicit false flag');
+
+  // --- Native batch QA entry -------------------------------------------------
+  // No engine host: explains that batch QA needs memoQ and does not pretend to open it.
+  calls.length = 0;
+  qaOpenMemoq.fire('click');
+  assert.ok(calls.some((entry) => entry[0] === 'toast' && String(entry[1]).includes('当前没有连接到 memoQ')),
+    'batch QA without an Engine host reports that memoQ is not connected');
+  // Connected: surfaces the native Engine page and explains batch QA runs there.
+  const shown = [];
+  context.serapiHost = { ...context.serapiHost, showEngine: () => shown.push(true) };
+  calls.length = 0;
+  qaOpenMemoq.fire('click');
+  assert.strictEqual(shown.length, 1, 'the batch QA entry opens the native memoQ Engine page');
+  assert.ok(calls.some((entry) => entry[0] === 'toast'
+    && String(entry[1]).includes('批量 QA 与一致性检查请在 memoQ 中运行')),
+    'the batch QA entry tells the user batch QA and consistency checks run in memoQ');
+  assert.ok(calls.some((entry) => entry[0] === 'toast' && String(entry[1]).includes('已打开 memoQ')),
+    'the batch QA entry confirms memoQ was opened');
 
   await accountAndRememberTests();
   console.log('SETTINGS_ACTIONS_TEST: PASS');

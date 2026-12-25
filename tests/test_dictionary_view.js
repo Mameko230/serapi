@@ -178,17 +178,20 @@ function makeDictionaryHarness(options = {}) {
     Array, Object, String, Number, Map, Set, Date, JSON };
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
+  let uiConfig = options.uiConfig || { show_dict_card: true };
+  const remembered = [];
   const api = sandbox.window.SerapiDictionaryView.create({
     document, window,
     toast: (message) => toasts.push(String(message)),
-    getUiConfig: () => ({ show_dict_card: true }),
+    getUiConfig: () => uiConfig,
     getHost: () => host,
     currentLookupWord: () => lookupWord,
     localPersonalLookup: () => null,
-    rememberAssetQuery: () => {},
+    rememberAssetQuery: (word) => remembered.push(String(word)),
   });
   return {
-    api, elements, selection, document, calls, toasts, sourceNode,
+    api, elements, selection, document, calls, toasts, sourceNode, remembered,
+    setUiConfig(next) { uiConfig = next; },
     setLookupWord(value) { lookupWord = value; },
     setRespond(value) { respond = value; },
     selectInEditor(text) {
@@ -336,6 +339,31 @@ async function dictionaryLookupTests() {
     'a late older lookup must not overwrite the inline dictionary card');
   assert.ok(String(cardRace.elements.dictMeaning.textContent).includes('新词'),
     'the newest inline card meaning stays rendered after the stale reply');
+
+  // Inline card lookups remember the trimmed query for the assets history
+  // (assetQuery history owner is fed by the dictionary lookup path).
+  const memory = makeDictionaryHarness({ dictTerm: 'OLD' });
+  await memory.api.lookupSelectedWord('  語彙  ');
+  assert.deepStrictEqual(memory.remembered, ['語彙'],
+    'a dictionary card lookup remembers the trimmed query exactly once');
+  const recalledCalls = memory.calls.length;
+  await memory.api.lookupSelectedWord('   ');
+  assert.deepStrictEqual(memory.remembered, ['語彙'],
+    'a blank lookup must not be remembered in the asset query history');
+  assert.strictEqual(memory.calls.length, recalledCalls,
+    'a blank lookup must not query the dictionary service');
+
+  // The dictionary card is opt-in: when hidden, lookups must not run, must not
+  // touch the asset history, and must not reveal the section.
+  memory.setUiConfig({ show_dict_card: false });
+  memory.elements.dictSection.hidden = true;
+  await memory.api.lookupSelectedWord('隠し語');
+  assert.deepStrictEqual(memory.remembered, ['語彙'],
+    'a hidden dictionary card does not record asset queries');
+  assert.strictEqual(memory.calls.length, recalledCalls,
+    'a hidden dictionary card does not call dictionary.query');
+  assert.strictEqual(memory.elements.dictSection.hidden, true,
+    'a hidden dictionary card stays hidden after an ignored lookup');
 }
 
 // Real boot-glue.bootWorkspace() drives the real initDictionarySelection()

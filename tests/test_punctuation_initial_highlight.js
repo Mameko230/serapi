@@ -59,10 +59,23 @@ FakeRange.START_TO_END = 1;
 FakeRange.END_TO_START = 2;
 
 function makeEnv() {
-  const stats = { paints: 0, renderEditor: 0, termSchedules: [] };
+  const stats = { paints: 0, renderEditor: 0, termSchedules: [], layoutSync: 0, queries: [] };
   const highlights = new Map();
-  const docState = { hasEditor: false, textNodes: [] };
+  const docState = { hasEditor: false, textNodes: [], targetRoot: null };
   let overlay = null;
+  // Segment-list rows carry their own copy of the text. A term highlight must
+  // never be ranged into these nodes: the list is a read-only projection.
+  const segListNodes = [{
+    nodeType: 3,
+    nodeValue: '译文 术语',
+    isConnected: true,
+    parentElement: { className: 'seg-tgt', closest: () => null },
+  }];
+  const segListRoot = {
+    isConnected: true,
+    className: 'segments',
+    closest: () => null,
+  };
 
   const pane = {
     id: 'codePane',
@@ -97,28 +110,48 @@ function makeEnv() {
       },
     };
     docState.textNodes = [node];
+    docState.targetRoot = {
+      isConnected: true,
+      className: 'line-text target-text',
+      closest(sel) {
+        if (sel === '.target-text') return docState.targetRoot;
+        return null;
+      },
+    };
     docState.hasEditor = true;
     return node;
   }
 
   const documentListeners = {};
   const body = { classList: { add: noop, remove: noop, toggle: noop } };
+  const showSpacesToggle = {
+    checked: false,
+    handlers: {},
+    addEventListener(type, handler) { this.handlers[type] = handler; },
+  };
   const document = {
     body,
     querySelector(sel) {
       if (sel === '#codePane') return pane;
       if (sel === '#codePane .b-target-editor') return docState.hasEditor ? {} : null;
+      if (sel === '#showSpacesToggle') return showSpacesToggle;
       return null;
     },
     querySelectorAll(sel) {
-      if (sel.includes('.source-text') || sel.includes('.target-text')) return [];
+      const selector = String(sel);
+      stats.queries.push(selector);
+      if (selector.includes('#segList')) return [segListRoot];
+      if (selector.includes('.target-text')) return docState.hasEditor && docState.targetRoot ? [docState.targetRoot] : [];
+      if (selector.includes('.source-text')) return [];
       return [];
     },
     createTreeWalker(root, _show, filter) {
       // punctuation-view's only TreeWalker is the #codePane source scan; each
-      // one is one real paint pass. term-highlight roots are intentionally [].
+      // one is one real paint pass. term-highlight creates its own TreeWalker
+      // over the target root; if it ever walks the segment list, hand back the
+      // list's text node so a leaked range would be observable.
       if (root === pane) stats.paints += 1;
-      const nodes = docState.textNodes;
+      const nodes = root === segListRoot ? segListNodes : docState.textNodes;
       let index = -1;
       return {
         get currentNode() { return nodes[index]; },
@@ -148,18 +181,28 @@ function makeEnv() {
       };
     },
     createElement() {
-      return {
+      const el = {
         className: '',
         style: {},
         children: [],
         setAttribute() {},
-        appendChild(child) { this.children.push(child); return child; },
+        appendChild(child) { child.parent = el; el.children.push(child); return child; },
         querySelectorAll(sel) {
-          const key = sel.includes('space-dot') ? 'space-dot' : 'quote-dot';
-          return this.children.filter((child) => String(child.className).includes(key));
+          const text = String(sel);
+          const wantSpace = text.includes('space-dot');
+          const wantQuote = text.includes('quote-dot');
+          return el.children.filter((child) => {
+            const name = String(child.className);
+            return (wantSpace && name.includes('space-dot')) || (wantQuote && name.includes('quote-dot'));
+          });
         },
-        remove() {},
+        remove() {
+          if (!el.parent) return;
+          const at = el.parent.children.indexOf(el);
+          if (at >= 0) el.parent.children.splice(at, 1);
+        },
       };
+      return el;
     },
     addEventListener(type, handler) {
       (documentListeners[type] = documentListeners[type] || []).push(handler);
@@ -170,14 +213,26 @@ function makeEnv() {
     },
   };
 
+  const prefs = { showSpaces: '0', punctMode: 'weak', punctTip: '0' };
   const storage = {
     getItem(key) {
-      if (key === 'serapi:showSpaces') return '0';
+      if (key === 'serapi:showSpaces') return prefs.showSpaces;
+      if (key === 'serapi:punctMode') return prefs.punctMode;
+      if (key === 'serapi:punctTip') return prefs.punctTip;
       return null;
     },
-    setItem: noop,
+    setItem(key, value) {
+      if (key === 'serapi:showSpaces') prefs.showSpaces = String(value);
+      else if (key === 'serapi:punctMode') prefs.punctMode = String(value);
+      else if (key === 'serapi:punctTip') prefs.punctTip = String(value);
+    },
   };
 
+  const windowListeners = new Map();
+  const resizeObservers = [];
+  const fireWindow = (type, event) => {
+    for (const handler of windowListeners.get(type) || []) handler(event || { type });
+  };
   const context = {
     window: {},
     console, Date, JSON, Array, String, Object, Number, Math, Map, Set, WeakMap, Promise,
@@ -186,10 +241,22 @@ function makeEnv() {
     NodeFilter: { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 },
     CSS: { highlights }, Highlight, Range: FakeRange,
     document,
-    addEventListener: noop,
+    addEventListener(type, handler) {
+      const list = windowListeners.get(type) || [];
+      list.push(handler);
+      windowListeners.set(type, list);
+    },
     removeEventListener: noop,
   };
   context.window = context;
+  context.ResizeObserver = function ResizeObserverStub(callback) {
+    this.callback = callback;
+    this.observed = [];
+    resizeObservers.push(this);
+  };
+  context.ResizeObserver.prototype.observe = function observe(el) {
+    this.observed.push(el);
+  };
   context.innerWidth = 1200;
   context.innerHeight = 800;
   vm.createContext(context);
@@ -199,6 +266,8 @@ function makeEnv() {
 
   const env = { segments: [], state: { current: 0 } };
   let term = null;
+  let quoteEvents = [];
+  let selectedHits = [];
   const punctKind = (ch) => {
     if ('。！？，、；：'.includes(ch)) return 'full';
     if (',.;:!?'.includes(ch)) return 'half';
@@ -216,15 +285,15 @@ function makeEnv() {
     punctKind,
     punctReplacement: () => '',
     punctName: () => '',
-    quoteTextEvents: () => [],
+    quoteTextEvents: (side) => (side === 'target' ? quoteEvents : []),
     rangeOverlapsTerm: (range) => term.overlapsTerm(range),
     scheduleTermHighlights: (opts) => { stats.termSchedules.push(opts || {}); term.schedule(opts); },
-    syncTargetEditorLayout: noop,
+    syncTargetEditorLayout: () => { stats.layoutSync += 1; },
   });
   punct.loadPrefs(); // showSpaces=0; punctMode stays weak
   term = context.window.SerapiTermHighlight.create({
     document,
-    selectHits: () => [],
+    selectHits: () => selectedHits,
     scheduleHighlightView: () => punct.scheduleHighlight(),
     Range: FakeRange,
     Highlight,
@@ -356,7 +425,16 @@ function makeEnv() {
     label + ': painted ranges point at the live editor DOM');
   }
 
-  return { context, env, stats, highlights, punct, term, makeSeg, select, detail, resolveRead, detailValue, paintedRanges, assertPainted, fireDocument: (type, event) => document.fire(type, event) };
+  return {
+    context, env, stats, highlights, punct, term, makeSeg, select, detail, resolveRead, detailValue,
+    paintedRanges, assertPainted, setEditorText, prefs, storage, resizeObservers,
+    segListNodes, segListRoot, showSpacesToggle, editorTextNodes: () => docState.textNodes,
+    setQuoteEvents: (events) => { quoteEvents = events || []; },
+    setHits: (hits) => { selectedHits = hits || []; },
+    getOverlay: () => overlay,
+    fireDocument: (type, event) => document.fire(type, event),
+    fireWindow,
+  };
 }
 
 const E = makeEnv();
@@ -520,6 +598,221 @@ const E = makeEnv();
       'compositionend re-arms target-only term highlights');
     advance(35); flushFrames();
     assert.strictEqual(E.stats.paints, 1, 'compositionend does not leave a second paint pass queued');
+  }
+
+  // 7. Highlight range reuse: an unchanged punctuation pass must keep the same
+  //    Highlight object instead of replacing it every frame; changed/removed
+  //    ranges must replace the old object and clear the registry entry.
+  //    The old contract pinned `function sameHighlightRanges` and
+  //    `function updateCssHighlight` as source strings.
+  {
+    const seg = E.makeSeg('k-reuse', 6);
+    seg._detailLoaded = true;
+    E.env.segments = [seg];
+    E.env.state.current = 0;
+    E.highlights.clear();
+    E.select(seg);
+    advance(35); flushFrames();
+    E.setEditorText('甲。乙！');
+    E.punct.render();
+    const first = E.highlights.get('punct-full');
+    assert.ok(first && first.items.length === 2,
+      'two full-width punctuation glyphs paint two ranges');
+    const firstRanges = first.items.slice();
+    E.punct.render();
+    assert.strictEqual(E.highlights.get('punct-full'), first,
+      're-rendering identical ranges reuses the same Highlight object');
+    assert.strictEqual(first.items.length, firstRanges.length,
+      'the reused Highlight keeps exactly the same ranges');
+
+    E.setEditorText('丙。');
+    E.punct.render();
+    const second = E.highlights.get('punct-full');
+    assert.ok(second && second !== first,
+      'changed editor nodes/offsets replace the old Highlight object');
+    assert.strictEqual(second.items.length, 1, 'the replacement holds only the current punctuation range');
+    assert.ok(!second.items.includes(firstRanges[0]), 'old ranges are not carried into the replacement');
+
+    E.setEditorText('no punctuation here');
+    E.punct.render();
+    assert.strictEqual(E.highlights.has('punct-full'), false,
+      'an empty range set deletes the registry entry instead of leaving stale paint');
+  }
+
+  // 8. Overlay reconcile: space dots are updated in place, extra dots are
+  //    appended, and leftover dots are removed when the text shrinks; the
+  //    overlay itself is sized to the scrollable pane.
+  //    The old contract pinned `function reconcilePunctuationOverlay`.
+  {
+    const seg = E.makeSeg('k-overlay', 7);
+    seg._detailLoaded = true;
+    E.env.segments = [seg];
+    E.env.state.current = 0;
+    E.highlights.clear();
+    E.select(seg);
+    advance(35); flushFrames();
+    E.setQuoteEvents([]);
+    const spacesToggle = E.showSpacesToggle;
+    spacesToggle.checked = true;
+    spacesToggle.handlers.change();
+    E.setEditorText('a b c');
+    E.punct.render();
+    const overlay = E.getOverlay();
+    assert.ok(overlay, 'rendering creates the punctuation overlay on the pane');
+    const spaceNodes = () => overlay.children
+      .filter((child) => String(child.className).includes('space-dot'));
+    assert.strictEqual(spaceNodes().length, 2, 'two spaces create two overlay dots');
+    assert.ok(spaceNodes().every((dot) => dot.className === 'space-dot half'),
+      'space dots carry the half-width dot class');
+    assert.strictEqual(overlay.style.width, '800px', 'overlay width covers the pane scroll/client width');
+    assert.strictEqual(overlay.style.height, '400px', 'overlay height covers the pane scroll/client height');
+    const firstDots = spaceNodes().slice();
+
+    E.punct.render();
+    assert.strictEqual(spaceNodes().length, 2);
+    assert.strictEqual(spaceNodes()[0], firstDots[0], 'an unchanged pass reuses the first overlay dot node');
+    assert.strictEqual(spaceNodes()[1], firstDots[1], 'an unchanged pass reuses the second overlay dot node');
+
+    E.setEditorText('a b c d');
+    E.punct.render();
+    assert.strictEqual(spaceNodes().length, 3, 'a new space appends one more overlay dot');
+    assert.strictEqual(spaceNodes()[0], firstDots[0], 'existing overlay dots are reconciled in place (first)');
+    assert.strictEqual(spaceNodes()[1], firstDots[1], 'existing overlay dots are reconciled in place (second)');
+    const extraDot = spaceNodes()[2];
+    assert.ok(extraDot !== firstDots[0] && extraDot !== firstDots[1], 'the extra dot is a new DOM node');
+
+    E.setEditorText('a b');
+    E.punct.render();
+    assert.strictEqual(spaceNodes().length, 1, 'removing spaces removes the extra overlay nodes');
+    assert.strictEqual(spaceNodes()[0], firstDots[0], 'the first reconciled node survives and is reused');
+    assert.ok(!overlay.children.includes(firstDots[1]), 'the removed dot is detached from the overlay');
+    assert.ok(!overlay.children.includes(extraDot), 'the appended extra dot is detached from the overlay');
+    spacesToggle.checked = false;
+    spacesToggle.handlers.change();
+  }
+
+  // 9. Quote pairs are quiet by default: any stale quote-pair highlight is
+  //    cleared, paired quotes paint nothing, and only boundary/error quotes are
+  //    marked (both CSS highlight ranges and overlay dots).
+  //    The old contract pinned `updateCssHighlight("quote-pair", [])`.
+  {
+    const seg = E.makeSeg('k-quote', 8);
+    seg._detailLoaded = true;
+    E.env.segments = [seg];
+    E.env.state.current = 0;
+    E.highlights.clear();
+    E.select(seg);
+    advance(35); flushFrames();
+    E.prefs.showSpaces = '0';
+    E.punct.loadPrefs();
+    const node = E.setEditorText('“甲”');
+    E.highlights.set('quote-pair', { items: [] });
+    const paired = [
+      { status: 'paired', node, offset: 0 },
+      { status: 'paired', node, offset: 2 },
+    ];
+    E.setQuoteEvents(paired);
+    E.punct.render();
+    assert.strictEqual(E.highlights.has('quote-pair'), false,
+      'paired quotes leave no quote-pair highlight (quiet default)');
+    assert.strictEqual(E.highlights.has('quote-boundary'), false,
+      'paired quotes are not painted as boundary warnings');
+    assert.strictEqual(E.highlights.has('quote-error'), false,
+      'paired quotes are not painted as errors');
+    const overlay = E.getOverlay();
+    assert.ok(!overlay.children.some((child) => String(child.className).includes('quote-dot')),
+      'paired quotes create no overlay dots');
+
+    E.setQuoteEvents([
+      paired[0],
+      { status: 'boundary', node, offset: 1 },
+      { status: 'error', node, offset: 2 },
+    ]);
+    E.punct.render();
+    assert.strictEqual(E.highlights.has('quote-pair'), false,
+      'quote-pair stays unset even when unpaired quotes are present');
+    const boundary = E.highlights.get('quote-boundary');
+    const error = E.highlights.get('quote-error');
+    assert.ok(boundary && boundary.items.length === 1, 'one boundary quote paints one boundary range');
+    assert.strictEqual(boundary.items[0].startContainer, node, 'the boundary range points at the editor text node');
+    assert.strictEqual(boundary.items[0].startOffset, 1, 'the boundary range covers the reported quote offset');
+    assert.ok(error && error.items.length === 1, 'one error quote paints one error range');
+    assert.strictEqual(error.items[0].startOffset, 2, 'the error range covers the reported quote offset');
+    const quoteDots = overlay.children
+      .filter((child) => String(child.className).includes('quote-dot'));
+    assert.strictEqual(quoteDots.length, 2, 'only the boundary/error quotes get overlay dots');
+    assert.ok(quoteDots.every((dot) => !String(dot.className).includes('paired')),
+      'no paired quote dot is rendered');
+    assert.ok(quoteDots.some((dot) => String(dot.className).includes('boundary')),
+      'the boundary quote renders a boundary dot');
+    assert.ok(quoteDots.some((dot) => String(dot.className).includes('error')),
+      'the error quote renders an error dot');
+
+    E.setQuoteEvents([]);
+    E.punct.render();
+    assert.ok(!E.highlights.has('quote-boundary') && !E.highlights.has('quote-error'),
+      'clearing quote events removes boundary/error paint');
+  }
+
+  // 10. Resize/fullscreen: the window resize listener schedules both a
+  //     punctuation repaint and a next-frame target overlay re-measure; the
+  //     ResizeObserver path re-measures too.
+  //     The old contract pinned `requestAnimationFrame(deps.syncTargetEditorLayout)`
+  //     and `window.addEventListener("resize"` as source strings.
+  {
+    E.stats.layoutSync = 0;
+    E.stats.paints = 0;
+    flushFrames();
+    E.fireWindow('resize', { type: 'resize' });
+    assert.strictEqual(E.stats.layoutSync, 0,
+      'resize defers the overlay re-measure to the next animation frame');
+    flushFrames();
+    assert.strictEqual(E.stats.layoutSync, 1,
+      'resize re-measures the target editor overlay on the next frame');
+    assert.strictEqual(E.stats.paints, 1,
+      'resize also releases one coalesced punctuation paint pass');
+
+    E.stats.layoutSync = 0;
+    assert.ok(E.resizeObservers.length >= 1, 'punctuation init observes layout changes');
+    const observer = E.resizeObservers[0];
+    assert.ok(observer.observed.includes(E.context.document.body),
+      'the layout observer watches the document body');
+    assert.ok(observer.observed.length >= 2, 'the layout observer also watches the code pane');
+    observer.callback([]);
+    flushFrames();
+    assert.strictEqual(E.stats.layoutSync, 1,
+      'a ResizeObserver tick re-measures the target overlay on the next frame');
+  }
+
+  // 11. Term highlight ranges live only in the editor: the segment list is a
+  //     read-only projection and must never receive term ranges.
+  //     The old contract pinned `!app.includes('#segList .seg-src')` etc.
+  {
+    const seg = E.makeSeg('k-segl', 9);
+    seg._detailLoaded = true;
+    seg.tgt = '译文。';
+    E.env.segments = [seg];
+    E.env.state.current = 0;
+    E.highlights.clear();
+    E.setQuoteEvents([]);
+    E.select(seg);
+    advance(35); flushFrames();
+    E.stats.queries.length = 0;
+    E.stats.paints = 0;
+    E.setHits([{ type: 'TB', src: '原文', tgt: '译文' }]);
+    E.term.apply({ force: true });
+    const painted = E.highlights.get('serapi-term-tgt');
+    assert.ok(painted && painted.items.length >= 1,
+      'a TB term paints a target highlight range in the editor');
+    assert.ok(painted.items.every((range) => E.editorTextNodes().includes(range.startContainer)),
+      'every term range points at a live editor text node');
+    assert.ok(painted.items.every((range) => range.startContainer !== E.segListNodes[0]),
+      'no term range points at the segment-list text node');
+    assert.ok(!E.stats.queries.some((selector) => selector.includes('#segList')),
+      'term highlighting never queries the segment list as a highlight root');
+    E.setHits([]);
+    E.term.apply({ force: true });
+    flushFrames();
   }
 
   // ---- wiring / ownership guards ----
