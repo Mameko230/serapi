@@ -158,6 +158,8 @@ async function successfulSaveClearsDirtyOnlyAfterServerOk() {
   assert.strictEqual(h.seg._userEdited, false);
   assert.strictEqual(h.seg.tgt, 'new');
   assert.strictEqual(h.seg._serverTgt, 'new');
+  assert.strictEqual(h.seg._localWrittenTgt, 'new',
+    'a successful write establishes the local write-authority marker until a matching remote readback converges');
   assert.deepStrictEqual(h.clearedDrafts, ['6']);
   assert.ok(h.toasts.includes('已保存当前段'), h.toasts);
   assert.strictEqual(h.status.textContent.includes('已保存'), true);
