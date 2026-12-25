@@ -1543,7 +1543,7 @@ function removeCookieSnapshots() {
   // Best-effort: old builds also stored a secured snapshot in HKCU when the
   // profile was unwritable. Native cookies are the only supported source now.
   try {
-    const key = 'HKCU\Software\Serapi';
+    const key = 'HKCU\\Software\\Serapi';
     if (process.platform === 'win32') {
       const { execFile } = require('node:child_process');
       execFile('reg', ['delete', key, '/v', 'CookieSnapshot', '/f'], { windowsHide: true }, () => {});

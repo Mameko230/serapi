@@ -1588,3 +1588,13 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 6. **键盘/可访问性**：打开时输入框聚焦、caret 在末尾；Tab 在浮窗内循环且包含搜索框/搜索按钮；Esc 关闭并回到原打开控件；搜索栏不遮挡结果/关闭按钮。
 7. **守卫**：`tests/test_dictionary_view.js`（行为 harness：选区默认、无命中、Enter、IME、空、表单、焦点保持、候选同步）、`tests/test_dictionary_view.py`（`dictSearchForm`/`dictSearchInput` 目标）、`electron/tests/*`、SMOKE E387；证据见 `docs/SMOKE_RESULTS.md` E387。
 8. 结果：☐ 真实 memoQ/安装版待验证；隔离 fixture：输入框默认 `攻撃力`、caret 末尾、active=输入框、无命中空态；改 `食べる` Enter 后标题/结果更新且焦点保持。
+
+## E390 Windows 旧版 CookieSnapshot 注册表清理键名（2026-12-25）
+
+> 状态：☐ 待真实 Windows 安装版/旧 profile 复测（离线行为通过；修复前红/后绿）。仅测试机可丢弃 profile；不得在真实用户 profile 上写测试键。
+
+1. 前置（仅可丢弃的 Windows 测试机/profile）：在 `HKCU\Software\Serapi` 下创建字符串值 `CookieSnapshot`（合成内容）；确认其他值/其他键不被改动。
+2. 启动修复后的应用，使启动自愈/退出清理路径执行 `removeCookieSnapshots`。预期：`HKCU\Software\Serapi` 下 `CookieSnapshot` 已被删除；该键其他值保留。
+3. 无该值/无该键时启动无报错、不阻塞；文件快照清理、profile 迁移、登录 POST 200 不回归。
+4. 守卫：`electron/tests/host-contract.js` 在假 `reg` 下断言实参精确为 `HKCU\Software\Serapi`、`/v CookieSnapshot /f`、`windowsHide`，且仅 win32 调用；修复前红（`actual: 'HKCUSoftwareSerapi'`）/修复后绿；全量 183/183、Electron 12/12、check_arch PASS。
+5. 结果：☐ 待真实 Windows 注册表复测（本轮只做离线假 `reg` 验证，未写真实注册表）。

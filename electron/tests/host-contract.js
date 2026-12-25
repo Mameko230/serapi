@@ -1605,11 +1605,9 @@ async function testLegacyCookieCleanup() {
       assert.ok(fs.existsSync(unrelated), 'only known cookie snapshot files are deleted');
       assert.equal(h.reg.length, 1, 'the Windows registry snapshot is removed once');
       assert.equal(h.reg[0][0], 'reg');
-      // NOTE: main.js currently writes the key with single backslashes, so the
-      // runtime argument loses them ("HKCUSoftwareSerapi"). That pre-existing
-      // best-effort registry defect is reported separately; this guard asserts
-      // the call shape without blessing the malformed key as desired behaviour.
       assert.deepEqual(h.reg[0][1].slice(0, 1), ['delete']);
+      assert.equal(h.reg[0][1][1], 'HKCU\\Software\\Serapi',
+        'the legacy cookie snapshot is removed from the real HKCU\\Software\\Serapi key');
       assert.deepEqual(h.reg[0][1].slice(2), ['/v', 'CookieSnapshot', '/f']);
       assert.match(h.reg[0][1][1], /^HKCU.*Serapi$/);
       assert.equal(h.reg[0][2].windowsHide, true);
