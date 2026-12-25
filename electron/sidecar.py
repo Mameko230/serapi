@@ -66,6 +66,7 @@ def _default_config():
         "hit_order": "tm",
         "hit_insert_mode": "caret",
         "line_count_mode": "all",
+        "dict_personal_first": True,
     }
 
 
@@ -95,6 +96,7 @@ def _normalize_ui_themes(cfg):
     cfg["hit_insert_mode"] = insert_mode if insert_mode in ("caret", "replace") else "caret"
     line_count = str(cfg.get("line_count_mode") or "all")
     cfg["line_count_mode"] = line_count if line_count in ("all", "over") else "all"
+    cfg["dict_personal_first"] = cfg.get("dict_personal_first") is not False
     return cfg
 
 def _load_config():
@@ -159,6 +161,7 @@ def _public_config(cfg):
         "ui_font_size": cfg.get("ui_font_size") if cfg.get("ui_font_size") in ("standard", "comfortable") else "comfortable",
         "show_context_card": cfg.get("show_context_card") is not False,
         "show_dict_card": cfg.get("show_dict_card") is True,
+        "dict_personal_first": cfg.get("dict_personal_first") is not False,
     }
 
 
@@ -703,12 +706,43 @@ def _dictionary_add(params):
             term, translation,
             reading=str((params or {}).get("reading") or "").strip()[:200],
             note=str((params or {}).get("note") or "").strip()[:500],
+            tags=(params or {}).get("tags") or [],
             example=str((params or {}).get("example") or "").strip()[:500],
-            status="验证中",
+            status=str((params or {}).get("status") or "").strip() or "验证中",
+            source=str((params or {}).get("source") or "").strip()[:200],
         )
     except Exception as exc:
         return {"ok": False, "error": "save-failed", "detail": str(exc)[:200]}
-    return {"ok": True, "term": str(entry.get("term") or term)}
+    first = (entry.get("translations") or [{}])[-1]
+    return {"ok": True, "term": str(entry.get("term") or term),
+            "status": str(first.get("status") or "验证中")}
+
+
+def _dictionary_personal_export(_params):
+    service = _dictionary_service()
+    if service is None:
+        return {"ok": False, "error": "dictionary-unavailable", "detail": _DICT_ERROR}
+    try:
+        entries = service.personal.export_entries()
+    except Exception as exc:
+        return {"ok": False, "error": "export-failed", "detail": str(exc)[:200]}
+    return {"ok": True, "entries": entries}
+
+
+def _dictionary_personal_replace(params):
+    entries = (params or {}).get("entries")
+    if not isinstance(entries, list):
+        return {"ok": False, "error": "bad-entries"}
+    if len(entries) > 5000:
+        return {"ok": False, "error": "too-many-entries"}
+    service = _dictionary_service()
+    if service is None:
+        return {"ok": False, "error": "dictionary-unavailable", "detail": _DICT_ERROR}
+    try:
+        service.personal.replace_entries(entries)
+    except Exception as exc:
+        return {"ok": False, "error": "replace-failed", "detail": str(exc)[:200]}
+    return {"ok": True, "count": len(service.personal.entries)}
 
 
 def _write_decide(params):
@@ -810,6 +844,8 @@ def _config_update(params):
         cfg["show_context_card"] = bool(data.get("show_context_card"))
     if "show_dict_card" in data:
         cfg["show_dict_card"] = bool(data.get("show_dict_card"))
+    if "dict_personal_first" in data:
+        cfg["dict_personal_first"] = bool(data.get("dict_personal_first"))
     err = _save_config(cfg)
     if err:
         return {"ok": False, "error": "save-failed", "detail": err[:200]}
@@ -940,6 +976,8 @@ METHODS = {
     "dictionary.query": _dictionary_query,
     "dictionary.info": _dictionary_info,
     "dictionary.add": _dictionary_add,
+    "dictionary.personal.export": _dictionary_personal_export,
+    "dictionary.personal.replace": _dictionary_personal_replace,
     "cookie.save": _cookie_save,
     "cookie.save_secure": _cookie_save_secure,
     "cookie.load_secure": _cookie_load_secure,

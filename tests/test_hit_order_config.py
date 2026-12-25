@@ -39,6 +39,14 @@ with tempfile.TemporaryDirectory() as tmp:
         assert cards["config"].get("show_context_card") is False
         assert cards["config"].get("show_dict_card") is True
         assert sidecar._config_get({}).get("show_dict_card") is True
+        assert sidecar._config_get({}).get("dict_personal_first") is True
+        personal_off = sidecar._config_update({"dict_personal_first": False})
+        assert personal_off.get("ok"), personal_off
+        assert personal_off["config"].get("dict_personal_first") is False
+        assert sidecar._config_get({}).get("dict_personal_first") is False
+        personal_on = sidecar._config_update({"dict_personal_first": True})
+        assert personal_on.get("ok"), personal_on
+        assert personal_on["config"].get("dict_personal_first") is True
         font = sidecar._config_update({"ui_font_size": "comfortable"})
         assert font.get("ok"), font
         assert font["config"].get("ui_font_size") == "comfortable"

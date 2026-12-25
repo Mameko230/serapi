@@ -246,7 +246,7 @@
       </section>
 
       <section class="rail-section dict-section" id="dictSection" hidden>
-        <div class="section-head"><span>词典</span><span class="section-note">个人库优先 · 不含 TB</span></div>
+        <div class="section-head"><span>词典</span><span class="section-note" id="dictSectionNote">个人库优先 · 不含 TB</span></div>
         <div class="dict-card" id="dictCard">
           <div class="dict-top"><span class="dict-term" id="dictTerm">—</span><span class="dict-reading" id="dictReading"></span><span class="dict-source">本地词典</span></div>
           <div class="dict-meaning" id="dictMeaning">在原文或译文中选中一个词，这里会显示本地词典释义。</div>
@@ -722,6 +722,10 @@
             <div class="segmented" id="hitOrder">
               <button data-hit-order="tm">TM 优先</button><button data-hit-order="tb">TB 优先</button>
             </div>
+          </div>
+          <div class="setting-row" id="settingDictPersonalFirst">
+            <div><div class="setting-title">词典个人库优先</div><div class="setting-note">开启后个人库词条排在普通词典前；关闭后普通词典优先，个人库仍可查（下次查词或打开完整词典生效）</div></div>
+            <label class="settings-check"><input id="dictPersonalFirst" type="checkbox">优先显示个人库</label>
           </div>
           <div class="setting-row" id="settingHitInsertMode">
             <div><div class="setting-title">TM 插入方式</div><div class="setting-note">只影响 TM 整句插入；TB 始终在光标处插入，有选区时覆盖选区；片段插入仍按选区</div></div>

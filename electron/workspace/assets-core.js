@@ -138,6 +138,51 @@ function sanitizeAssetEntries() {
       return replaceAll(entries) ? entries : null;
     }
 
+    let legacyMergePromise = null;
+    const legacyMergeKey = () => String(key || "serapi:personal") + ":legacyMerged";
+
+    // Best-effort mirror of the workspace personal library into personal.json
+    // / StarDict. The workspace copy stays authoritative when sidecar writes
+    // are blocked, so callers never wait for this to finish before rendering.
+    async function syncHost(host) {
+      if (!host || !host.sidecar || typeof host.sidecar.call !== "function") return false;
+      try {
+        const reply = await host.sidecar.call("dictionary.personal.replace", {
+          entries: assetExportPayload().entries,
+        });
+        return !!(reply && reply.ok && reply.result && reply.result.ok);
+      } catch (_) { return false; }
+    }
+
+    // One-time merge of legacy personal.json entries into the workspace
+    // library. Existing workspace fields (notably the user's chosen status)
+    // win; legacy-only entries/translations are kept. The marker prevents a
+    // failed sidecar mirror write from resurrecting renamed/deleted entries.
+    async function ensureLegacyMerged(host) {
+      try { if (storage.getItem(legacyMergeKey()) === "1") return false; } catch (_) {}
+      if (!host || !host.sidecar || typeof host.sidecar.call !== "function") return false;
+      if (legacyMergePromise) return legacyMergePromise;
+      legacyMergePromise = (async () => {
+        let reply;
+        try {
+          reply = await host.sidecar.call("dictionary.personal.export", {});
+        } catch (_) { return false; }
+        const result = reply && reply.ok ? reply.result : null;
+        if (!result || !result.ok) return false;
+        const legacy = normalizeImportedAssets({ entries: result.entries || [] });
+        if (legacy.length) {
+          const merged = mergeImported(legacy);
+          if (!merged) return false;
+        }
+        try { storage.setItem(legacyMergeKey(), "1"); } catch (_) {}
+        // Do not make the first dictionary lookup wait for a best-effort
+        // sidecar/StarDict mirror write; the workspace library is ready now.
+        syncHost(host).catch(() => {});
+        return true;
+      })().finally(() => { legacyMergePromise = null; });
+      return legacyMergePromise;
+    }
+
     return {
       entries: localPersonalEntries,
       save: saveLocalPersonal,
@@ -149,6 +194,8 @@ function sanitizeAssetEntries() {
       remove,
       update,
       mergeImported,
+      ensureLegacyMerged,
+      syncHost,
     };
   }
 

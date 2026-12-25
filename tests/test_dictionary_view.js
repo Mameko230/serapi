@@ -118,9 +118,10 @@ function makeDictionaryHarness(options = {}) {
   for (const id of ['dictOverlay', 'dictModal', 'dictEntries', 'dictReadingRow', 'dictReading',
     'dictForms', 'dictTitle', 'dictSourceLabel', 'dictSourceNav', 'dictCount', 'dictSummary', 'dictMeaning',
     'dictClose', 'dictSearchForm', 'dictSearchInput', 'dictSearchSubmit', 'dictTerm',
-    'dictSection', 'openDict']) {
+    'dictSection', 'dictSectionNote', 'openDict']) {
     elements[id] = makeElement(id);
   }
+  elements.dictSource = makeElement('dictSource');
   elements.dictOverlay.hidden = true;
   elements.dictReadingRow.hidden = true;
   elements.dictTerm.textContent = options.dictTerm || '—';
@@ -152,7 +153,7 @@ function makeDictionaryHarness(options = {}) {
   document.getElementById = (id) => elements[id] || null;
   function querySelector(selector) {
     if (selector === '.app') return app;
-    if (selector === '#dictSection .dict-source') return makeElement('dictSource');
+    if (selector === '#dictSection .dict-source') return elements.dictSource;
     if (selector && selector.startsWith('#') && elements[selector.slice(1)]) return elements[selector.slice(1)];
     return null;
   }
@@ -179,19 +180,26 @@ function makeDictionaryHarness(options = {}) {
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
   let uiConfig = options.uiConfig || { show_dict_card: true };
+  let personalEntries = Array.isArray(options.personalEntries) ? options.personalEntries : [];
   const remembered = [];
+  const editCalls = [];
+  const readyCalls = [];
   const api = sandbox.window.SerapiDictionaryView.create({
     document, window,
     toast: (message) => toasts.push(String(message)),
     getUiConfig: () => uiConfig,
     getHost: () => host,
     currentLookupWord: () => lookupWord,
-    localPersonalLookup: () => null,
+    localPersonalLookup: options.localPersonalLookup || (() => null),
     rememberAssetQuery: (word) => remembered.push(String(word)),
+    getPersonalEntries: () => personalEntries,
+    openAssetCapture: (entry) => editCalls.push(entry),
+    ensurePersonalReady: options.ensurePersonalReady || (() => { readyCalls.push('ready'); return Promise.resolve(); }),
   });
   return {
-    api, elements, selection, document, calls, toasts, sourceNode, remembered,
+    api, elements, selection, document, calls, toasts, sourceNode, remembered, editCalls, readyCalls,
     setUiConfig(next) { uiConfig = next; },
+    setPersonalEntries(next) { personalEntries = Array.isArray(next) ? next : []; },
     setLookupWord(value) { lookupWord = value; },
     setRespond(value) { respond = value; },
     selectInEditor(text) {
@@ -364,6 +372,128 @@ async function dictionaryLookupTests() {
     'a hidden dictionary card does not call dictionary.query');
   assert.strictEqual(memory.elements.dictSection.hidden, true,
     'a hidden dictionary card stays hidden after an ignored lookup');
+}
+
+// E396: personal-library hits come from the editable workspace copy, render
+// their saved status as a pill (never inside the definition text), expose the
+// reused capture dialog, and follow the personal-first setting.
+async function personalDictionaryTests() {
+  const personalEntry = {
+    term: '年中行事', reading: 'ねんちゅうぎょうじ', status: '已验证',
+    tags: '文化, 节日', example: '年中行事を楽しむ',
+    translations: [{ text: '岁时节俗', note: '节日' }, { text: '年度例行活动', note: '' }],
+  };
+  const sidecarResult = async (word) => ({ ok: true, result: {
+    ok: true, word, candidates: [word],
+    hits: [
+      { name: 'Tomoshi 日中词典 · CC BY-SA 4.0', entries: ['年中行事\n1. 普通词典释义'] },
+      { name: '个人库', entries: ['年中行事　【ねんちゅうぎょうじ】\n・岁时节俗　[验证中]'] },
+    ],
+  } });
+
+  // Default: personal first, saved status wins over the stale sidecar entry.
+  const h = makeDictionaryHarness({
+    personalEntries: [personalEntry], respond: sidecarResult,
+    uiConfig: { show_dict_card: true, dict_personal_first: true },
+  });
+  await h.api.openForWord('年中行事');
+  await settle();
+  assert.strictEqual(h.readyCalls.length, 1, 'personal legacy merge runs before the dictionary query');
+  const html = h.elements.dictEntries.innerHTML;
+  assert.ok(html.includes('dictv-status-pill is-verified') && html.includes('已验证'),
+    'the saved verified status renders as a verified pill');
+  assert.ok(!html.includes('[验证中]') && !html.includes('is-pending'),
+    'the stale sidecar status text/default is not rendered when the workspace entry has a saved status');
+  assert.strictEqual((html.match(/dictv-status-pill/g) || []).length, 1,
+    'the personal group is rebuilt once from the workspace library (no duplicate stale sidecar entry)');
+  assert.ok(html.includes('data-dict-edit="年中行事"'), 'personal hits expose the edit action');
+  assert.ok(html.includes('备注：节日') && html.includes('年中行事を楽しむ'),
+    'personal notes and example fields render outside the status pill');
+  assert.ok(html.indexOf('个人库') >= 0 && html.indexOf('Tomoshi') >= 0
+    && html.indexOf('个人库') < html.indexOf('Tomoshi'),
+  'personal-first places the personal group before normal dictionaries');
+  assert.ok(html.indexOf('岁时节俗') > html.indexOf('dictv-sense-list'),
+    'the definition text stays in the sense list, separate from the pill');
+
+  // Clicking 编辑 opens the shared personal-entry capture dialog with the
+  // workspace entry (the same dialog/save path used by 新增/个人资产).
+  const editTarget = {
+    closest(selector) { return /\[data-dict-edit\]/.test(selector) ? editTarget : null; },
+    hasAttribute(name) { return name === 'data-dict-edit'; },
+    getAttribute(name) { return name === 'data-dict-edit' ? '年中行事' : null; },
+  };
+  h.elements.dictEntries.fire('click', { target: editTarget });
+  assert.strictEqual(h.editCalls.length, 1, 'clicking 编辑 opens the capture dialog');
+  assert.strictEqual(h.editCalls[0], personalEntry, 'the capture dialog receives the editable personal entry');
+
+  // After saving a new status, the open overlay refreshes and re-renders the pill.
+  h.setPersonalEntries([Object.assign({}, personalEntry, { status: '废弃' })]);
+  const callsBeforeRefresh = h.calls.length;
+  await h.api.refreshAfterPersonalChange();
+  await settle();
+  assert.ok(h.calls.length > callsBeforeRefresh, 'refreshing after an edit re-queries the dictionary');
+  const after = h.elements.dictEntries.innerHTML;
+  assert.ok(after.includes('dictv-status-pill is-deprecated') && after.includes('废弃'),
+    'the pill follows the edited status');
+  assert.ok(!after.includes('is-verified'), 'the previous status pill is replaced');
+
+  // Personal-first off: dictionaries come first; the inline card picks the
+  // dictionary hit instead of short-circuiting to the local personal entry.
+  const off = makeDictionaryHarness({
+    personalEntries: [personalEntry], respond: sidecarResult,
+    uiConfig: { show_dict_card: true, dict_personal_first: false },
+    localPersonalLookup: () => ({ word: '年中行事', name: '个人词库（本机）', entry: '岁时节俗（本机快捷）' }),
+  });
+  await off.api.openForWord('年中行事');
+  await settle();
+  const offHtml = off.elements.dictEntries.innerHTML;
+  assert.ok(offHtml.indexOf('Tomoshi') >= 0 && offHtml.indexOf('个人库') > offHtml.indexOf('Tomoshi'),
+    'turning personal-first off orders normal dictionaries before the personal group');
+  assert.strictEqual((offHtml.match(/dictv-status-pill/g) || []).length, 1,
+    'the personal group is still rendered once at the end');
+  await off.api.lookupSelectedWord('年中行事');
+  await settle();
+  assert.ok(off.elements.dictMeaning.textContent.includes('普通词典释义'),
+    'the inline card shows the dictionary hit when personal-first is off');
+  assert.ok(!off.elements.dictMeaning.textContent.includes('本机快捷'),
+    'the local personal short-circuit is skipped when personal-first is off');
+  assert.ok(off.elements.dictSectionNote.textContent.includes('词典优先'),
+    'the dictionary card source note reflects the off setting');
+
+  // Personal-first on: the exact local personal fast path stays available.
+  const on = makeDictionaryHarness({
+    personalEntries: [personalEntry],
+    uiConfig: { show_dict_card: true, dict_personal_first: true },
+    localPersonalLookup: () => ({ word: '年中行事', name: '个人词库（本机）', entry: '岁时节俗（本机快捷）' }),
+  });
+  await on.api.lookupSelectedWord('年中行事');
+  assert.strictEqual(on.calls.length, 0, 'personal-first on keeps the local exact-match fast path');
+  assert.ok(on.elements.dictMeaning.textContent.includes('岁时节俗（本机快捷）'));
+  assert.ok(on.elements.dictSectionNote.textContent.includes('个人库优先'));
+
+  // No dictionary hit: the personal group still appears, even with priority off.
+  const noDict = makeDictionaryHarness({
+    personalEntries: [personalEntry],
+    respond: async (word) => ({ ok: true, result: { ok: true, word, candidates: [], hits: [] } }),
+    uiConfig: { show_dict_card: true, dict_personal_first: false },
+  });
+  await noDict.api.openForWord('年中行事');
+  await settle();
+  assert.ok(noDict.elements.dictEntries.innerHTML.includes('岁时节俗'),
+    'personal entries remain available when no normal dictionary matches');
+  assert.ok(noDict.elements.dictEntries.innerHTML.includes('个人库'));
+
+  // Sidecar failure: local personal results still render instead of an error.
+  const failed = makeDictionaryHarness({
+    personalEntries: [personalEntry],
+    respond: async (word) => ({ ok: true, result: { ok: false, error: 'synthetic down', word } }),
+  });
+  await failed.api.openForWord('年中行事');
+  await settle();
+  assert.ok(failed.elements.dictEntries.innerHTML.includes('岁时节俗'),
+    'personal results survive a dictionary service error');
+  assert.ok(!failed.elements.dictEntries.innerHTML.includes('dictv-state-error'),
+    'the error state is skipped when personal results are available');
 }
 
 // Real boot-glue.bootWorkspace() drives the real initDictionarySelection()
@@ -547,6 +677,7 @@ async function dictionaryBootBindingOrder() {
 
 (async () => {
   await dictionaryLookupTests();
+  await personalDictionaryTests();
   await dictionaryBootBindingOrder();
   console.log('DICTIONARY_VIEW_TEST: PASS');
 })().catch((error) => {

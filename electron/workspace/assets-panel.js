@@ -9,8 +9,17 @@
     const toast = deps.toast;
     const appConfirm = deps.appConfirm;
     const esc = deps.esc;
+    const syncPersonalLibrary = typeof deps.syncPersonalLibrary === "function" ? deps.syncPersonalLibrary : null;
     let selectedAssetIndex = -1;
 const ASSET_HISTORY_KEY = "serapi:assetHistory";
+
+function notifyPersonalChanged() {
+  if (!syncPersonalLibrary) return;
+  try {
+    const pending = syncPersonalLibrary();
+    if (pending && typeof pending.catch === "function") pending.catch(() => {});
+  } catch (_) {}
+}
 
 function readAssetHistory() {
   try {
@@ -109,6 +118,7 @@ async function importAssetsFromFile(file) {
   const entries = merged;
   selectedAssetIndex = 0;
   renderAssetsPanel();
+  notifyPersonalChanged();
   toast(`已导入 ${imported.length} 条词条`);
 }
 
@@ -201,21 +211,25 @@ function renderAssetsPanel() {
       const index = Number(btn.dataset.delete);
       const target = entries[index];
       if (!target) return;
-      const all = getAssetsCore().sanitize().filter((e) => String(e.term || "") !== String(target.term || ""));
-      try { localStorage.setItem(PERSONAL_KEY, JSON.stringify(all)); } catch (_) {}
+      const all = getAssetsCore().remove(target.term);
+      if (!all) { toast("个人词库删除失败"); return; }
       selectedAssetIndex = Math.max(0, Math.min(index, all.length - 1));
       renderAssetsPanel();
+      notifyPersonalChanged();
     });
   });
   const entry = entries[selectedAssetIndex];
   const tr = (entry.translations && entry.translations[0]) || {};
+  const rawStatus = String(entry.status || "验证中").trim();
+  const status = ["验证中", "已验证", "废弃"].includes(rawStatus) ? rawStatus : "验证中";
+  const statusClass = status === "已验证" ? "is-verified" : (status === "废弃" ? "is-deprecated" : "is-pending");
   detail.innerHTML = `<h3>${esc(entry.term)}</h3>
     <div class="asset-reading">${esc(entry.reading || "未填写读音")}</div>
     <div class="asset-translation">${esc(tr.text || "")}</div>
     ${tr.note ? `<div class="asset-note">备注：${esc(tr.note)}</div>` : ""}
     ${entry.example ? `<div class="asset-note">例句：${esc(entry.example)}</div>` : ""}
     ${entry.tags ? `<div class="asset-note">标签：${esc(entry.tags)}</div>` : ""}
-    <div class="asset-note">状态：${esc(entry.status || "验证中")} · 本机个人库 · 共 ${entry.translations ? entry.translations.length : 0} 条释义</div>
+    <div class="asset-detail-meta"><span class="asset-status-pill ${statusClass}">${esc(status)}</span><span>本机个人库 · 共 ${entry.translations ? entry.translations.length : 0} 条释义</span></div>
     <div class="asset-detail-actions"><button class="ghost-btn" id="assetEditButton">编辑词条</button></div>`;
   document.querySelector("#assetEditButton")?.addEventListener("click", () => deps.openCapture(entry));
 }

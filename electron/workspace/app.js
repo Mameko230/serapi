@@ -106,7 +106,7 @@ function scheduleAmbientWork(seg, index, delay) {
 const SEGMENT_DETAIL_CACHE_TTL_MS = 15000;
 const segmentDetailCache = new Map();
 const segmentDetailInFlight = new Map();
-let uiConfig = { outer_theme: "paper", editor_theme: "follow", tag_palette: "follow", editor_font_size: 16, editor_line_style: "zebra", tag_display: "long", hit_order: "tm", hit_insert_mode: "caret", line_count_mode: "all", text_tone: "standard", ui_font_size: "comfortable", show_context_card: true, show_dict_card: false };
+let uiConfig = { outer_theme: "paper", editor_theme: "follow", tag_palette: "follow", editor_font_size: 16, editor_line_style: "zebra", tag_display: "long", hit_order: "tm", hit_insert_mode: "caret", line_count_mode: "all", text_tone: "standard", ui_font_size: "comfortable", show_context_card: true, show_dict_card: false, dict_personal_first: true };
 
 let fontSettingsController = null;
 
@@ -2147,6 +2147,11 @@ function lookupCurrentWord() {
 
 function openDictionaryAll() { return dictionaryViewController.openFromCard(); }
 
+const ASSET_CAPTURE_EXTRA_DEPS = {
+  syncPersonalLibrary: () => getAssetsCore().syncHost(window.serapiHost),
+  refreshDictionary: () => dictionaryViewController && dictionaryViewController.refreshAfterPersonalChange(),
+};
+
 let assetCaptureController = null;
 
 function getAssetCaptureController() {
@@ -2161,7 +2166,7 @@ function getAssetCaptureController() {
     currentLookupWord,
     getAssetsCore,
     toast,
-    refreshAssetsPanel: () => renderAssetsPanel(),
+    refreshAssetsPanel: () => renderAssetsPanel(), ...ASSET_CAPTURE_EXTRA_DEPS,
   });
   return assetCaptureController;
 }
@@ -2948,6 +2953,10 @@ function concordanceTokenHtml(tokens, query) {
   return controller ? controller.tokenHtml(tokens, query) : "";
 }
 
+const ASSETS_PANEL_EXTRA_DEPS = {
+  syncPersonalLibrary: () => getAssetsCore().syncHost(window.serapiHost),
+};
+
 let assetsPanelController = null;
 
 function getAssetsPanelController() {
@@ -2961,7 +2970,7 @@ function getAssetsPanelController() {
     toast,
     appConfirm,
     esc,
-    openCapture: (entry) => openAssetCapture(entry),
+    openCapture: (entry) => openAssetCapture(entry), ...ASSETS_PANEL_EXTRA_DEPS,
   });
   return assetsPanelController;
 }
@@ -4282,6 +4291,9 @@ if (window.SerapiDictionaryView && typeof window.SerapiDictionaryView.create ===
     rememberAssetQuery,
     getUiConfig: () => uiConfig,
     getHost: () => window.serapiHost,
+    getPersonalEntries: localPersonalEntries,
+    openAssetCapture,
+    ensurePersonalReady: () => getAssetsCore().ensureLegacyMerged(window.serapiHost),
   });
 }
 initHitMenu();

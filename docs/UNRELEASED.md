@@ -6,6 +6,8 @@
 
 ## 待发版摘要
 
+E396：个人词典状态与词条管理——完整词典的个人库命中改用工作区个人库权威数据：保存的「已验证 / 验证中 / 废弃」状态不再写进释义，而是独立 pill 显示；词条新增「编辑」入口，复用「捕获到本地词库」浮窗与保存链路（改状态后刷新完整词典；旧 sidecar-only 词条自动落成本地可编辑副本）；旧 `personal.json` 词条首次查词一次性合并进工作区库并镜像回 sidecar；个人资产面板同步状态 pill、修复删除；设置 → 术语与记忆新增「词典个人库优先」（默认开；关闭后普通词典优先），同时作用于完整词典与右栏词典卡片顺序。
+
 E395：壁纸清晰度与快速预设——设置「窗口背景」新增「清晰壁纸 / 柔和毛玻璃」预设和可独立勾选的「清晰模式」；清晰预设将壁纸去模糊（0px）、提高强度（72%）/降低暗化（6%）、面板 70% / 编辑器 90%，清晰模式减弱非零阅读遮罩、取消 1.02 放大并满饱和渲染；柔和预设恢复原默认值；`fit` /「仅显示在面板外」保持用户选择。不改图片字节/不重编码/不新增存储或网络。
 
 E394：修复长文档插入 TM 后段列表相似度不更新——虚拟列表周期补丁复制原始 `tmRate` 并 rate-only patch；单行刷新转发 `tmRate`/触发 rate-only 事件；`applyRemoteSegment` 支持 rate-only 且不重建编辑器；TM 命中成功插入后乐观采用该命中的 match rate（TB/失败/非法值不动），保存后的 Engine `meta.matchRate` 仍为权威。
@@ -32,6 +34,7 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | 功能/修复（个人词典；B，owner `dictionary-view` + `assets-core` + `asset-capture` + `assets-panel` + `serapi_shared.assets`/sidecar + 设置） | E396 个人词条状态 pill、完整词典编辑/改状态、旧个人库迁移与镜像、词典个人库优先设置 | 待建 PR | lead | 离线行为/全量 183/183、Electron 12/12；隔离 dev fixture 合成个人词条渲染/编辑浮窗/设置开关通过；真实安装版个人库写入/迁移待真机 |
 | 待发版 | 界面优化（壁纸清晰度 / 清晰模式 / 预设；B，owner `window-background` + `settings-actions` + `index.html/styles.css`） | E395 清晰壁纸/柔和毛玻璃预设 + 清晰模式（去模糊/满饱和/取消放大/减弱面板雾化） | 待建 PR | lead | 离线行为/全量 183/183；隔离 dev 合成明暗壁纸 × 浅深主题截图；真实壁纸/安装版持久化待复测 |
 | 待发版 | 修复（段列表相似度同步；A/B，owner `engine-sync` + `hit-insert` + `bridge/rows_api`） | E394 插入 TM 后段列表相似度不更新（虚拟补丁/单行刷新/TM 乐观相似度） | 待建 PR | lead | 离线行为/全量 183/183；真实 memoQ 待真机（隔离 dev 会话副本未认证） |
 | 待发版 | 界面优化（段列表滚动条；A，owner `styles.css` 段列表样式） | E393 段列表滚动条在 0% 玻璃/任意壁纸下可见：主题胶囊轨道 + 分级 thumb | 待建 PR | lead | 隔离 dev + 合成列表/壁纸截图；真实壁纸/安装版目检待复测 |
@@ -149,3 +152,16 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 - **数据流向/边界**：不改图片读取、8MB 上限、Blob 显示或保存路径（仍 localStorage + `serapiHost.saveBackground` 写入 `background-image`/`background-meta.json`）；不重编码/裁剪/上传，无新网络目的地、遥测或日志；不读写项目正文/注释/URL/GUID；不触碰安装版或真实用户数据。
 - **守卫**：`tests/test_window_background.js`（默认 `clearMode:false`、从 `#bgClearMode` 读入、持久化、仅在有图时加 `bg-clear`、清晰模式降低但保持正阅读遮罩、关闭恢复、保留面板/编辑器 alpha；CSS 饱和 token / 取消放大 / HTML 控件结构）；`tests/test_settings_actions.js`（清晰与柔和预设的完整参数、持久化、保留 fit/edgeOnly、toast、clear 勾选变更转发）。临时变异 4 个均红并 byte-exact 还原（bg-clear class 开关、遮罩折扣、预设面板值、CSS 取消放大）。离线全量 183/183、Electron 12/12、check_arch PASS。
 - **验证/待真机**：隔离 dev（`D:\SerapiDev\launch-isolated-dev.ps1 -Fixture`，无真实登录）用 Pillow 生成的 2400×1500 合成暮色/明亮壁纸（非真实用户壁纸），在 graphite/dark 与 paper/light 两主题下做 1600×1000 截图核对：清晰预设下壁纸 0px 模糊、满饱和、无 1.02 放大，正文/列表/编辑器仍可读；柔和预设恢复默认参数与柔和遮罩；单独勾选/取消清晰模式时 `bg-clear`、遮罩值与状态文案正确。临时替换的隔离 dev 背景数据已 byte 还原备份；安装版未运行/未触碰。本隔离 dev 的 Electron 写 `D:\SerapiDev\data` 受限，host `saveBackground` 未落盘，因此跨重启持久化、真实用户壁纸与安装版目检待按 SMOKE E395 复测；v2.5.4 仍 latest，E395 进入待发版。
+
+### E396 个人词典状态 pill / 编辑与优先设置（2026-12-25）
+
+- **问题（用户反馈 + 附件）**：① 保存时选「已验证」，完整词典的个人库词条仍显示「验证中」；② 状态被拼进释义文本（`[验证中]`）而非独立标识；③ 个人库命中词条没有编辑/改状态入口；④ 无法配置个人库是否优先显示。根因：Electron 工作区的个人词库实际是 `localStorage["serapi:personal"]`（sidecar 写入在实机上也受 ACL 限制），完整词典却只读 sidecar 的 `personal.json`；`dictionary.add` 硬编码 `验证中`；捕获编辑/导入/删除只写 localStorage，sidecar 不更新；`format_personal`/StarDict 把状态拼进释义；个人资产面板删除分支还引用了未定义的 `PERSONAL_KEY`；查询顺序固定为个人库优先。
+- **实现（B，owner `dictionary-view.js` + `assets-core.js` + `asset-capture.js` + `assets-panel.js` + `serapi_shared/assets.py` + `electron/sidecar.py` + `ui-config/settings-*`；`app.js` 只做闭包 deps 接线，未增业务函数）**：
+  - `dictionary-view` 以工作区个人库为权威：按 `word + sidecar candidates` 匹配本地词条，过滤并重建 sidecar 的个人库命中组（结构化 `items`）；按 `dict_personal_first`（默认开）个人库前置/后置；右栏卡片同样遵守（关闭时不再短路到本地个人词条）；sidecar 缺失/失败时本地个人词条仍可显示。本地词条以 `verified/pending/deprecated` 独立 `dictv-status-pill` 渲染，释义只保留义项/备注；新增「编辑」按钮（`data-dict-edit`）通过注入的 `openAssetCapture` 复用词条浮窗。
+  - `asset-capture` 保存后刷新打开中的完整词典（`refreshAfterPersonalChange`）并调用 `syncHost` 镜像；编辑旧 sidecar-only 词条时，若本地 `update` 未命中则走同一 `save` 链路落成本地可编辑词条。`#assetCaptureOverlay` 层叠高于完整词典，编辑浮窗打开时完整词典忽略 Esc/Tab。`assets-panel` 状态显示同样改为 pill，删除改走 `assets-core.remove`，导入/删除后镜像。
+  - `assets-core` 新增一次性 `ensureLegacyMerged(host)`（标记 `serapi:personal:legacyMerged`）：导出旧 `personal.json` 合并进工作区库（本地字段/状态优先，旧独有词条与译法保留，翻译并集），再 `syncHost` 全量 `dictionary.personal.replace`；失败不置标记可重试；sidecar 写入失败不阻塞本地编辑。
+  - `PersonalLibrary` 新增结构化 `export_entries()/replace_entries()`（保存失败回滚内存），`dictionary.add` 转发并校验 `status`/`tags`/`example`/`source`；定义文本（`format_personal`）与 StarDict 编译不再写入状态；sidecar 新增 `dictionary.personal.export` / `dictionary.personal.replace`。
+  - 设置 `dict_personal_first`（默认 true）：`app.js` 初始配置、`ui-config` 归一化、sidecar 默认/归一化/`config.update`/`_public_config`、`#dictPersonalFirst` 复选框与 `settings-actions` 保存；右栏词典卡片副标题按当前顺序显示「个人库优先 / 词典优先」。
+- **数据流向/边界**：个人词库仍只在本机（`localStorage["serapi:personal"]` + 一次性合并标记；`~/.serapi/assets/personal.json` 与 StarDict 为兼容镜像）；无新增网络/遥测/日志，不读取项目正文/账号/URL/GUID；镜像失败只影响 sidecar/StarDict 兼容副本，不影响完整词典、右栏或面板；回滚 = revert 单 commit；不改写回/确认/状态机/词典算法（deinflect 等）。
+- **守卫**：`tests/test_dictionary_view.js`（保存状态 pill、状态不再混入释义、编辑按钮/回调、保存后刷新、个人库优先/后置、卡片顺序、无普通词典命中仍显示个人词条、sidecar 失败本地兜底）；`tests/test_assets_core.js`（迁移本地状态优先、旧独有词条保留、镜像 payload、标记短路、失败可重试）；`tests/test_asset_capture.js`（新建/编辑同步与词典刷新、旧词条回退新建）；`tests/test_assets_panel.js`（状态 pill、修复删除走 core、删除/导入镜像）；`tests/test_assets.py`（export/replace 往返、`dictionary.add` 状态、sidecar handler、定义/StarDict 不含状态）；`tests/test_hit_order_config.py`（`dict_personal_first` 持久化）；`tests/test_ui_config.js` / `test_settings_view.js` / `test_settings_actions.js`（设置默认/读写）；`test_dictionary_view.py`（pill/浮窗层叠/设置控件稳定 token）。临时 5 个变异均红并 byte-exact 还原（个人库顺序、状态 pill、编辑入口、迁移镜像、sidecar add 状态）。
+- **验证/待真机**：全量 183/183、Electron 12/12、check_arch PASS。隔离 dev fixture 用合成本地词条 + 公有 Tomoshi 词典实测：完整词典分组为 `个人库` → `Tomoshi`，pill 为 `is-verified / 已验证`，无 `[验证中]` 文本，备注/例句独立显示；点编辑弹出复用浮窗（`z-index 82 > 80`、字段预填、标题「编辑个人词条」）；Esc 先关编辑浮窗且完整词典保持打开；设置页开关显示为勾选。**未在 dev 保存/迁移个人库**：本隔离 dev 的 sidecar 仍将 `dictionary.info.personal` 解析到真实 `~/.serapi/assets/personal.json`（启动器 `SERAPI_DATA_DIR` 只被 Electron main 使用），因此本轮不在 dev 做个人库写操作；真实个人库文件 hash 前后一致（`96dc9ae7…`）。真实安装版的个人库写入/ACL/迁移与完整词典编辑保存待按 SMOKE E396 复测；v2.5.4 仍 latest，E396 进入待发版。
