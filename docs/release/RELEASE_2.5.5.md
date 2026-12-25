@@ -79,4 +79,4 @@ Windows x64 稳定版（2026-12-25）。本版让确认后的编辑体验、实�
 
 - Windows Setup 由 `v2.5.5` tag 触发的 Windows release workflow 构建并附加资产；Release body 由本说明与 CI 生成的 installer checksum 组成。channel=`latest`。
 - 本地构建的 `Serapi-Setup-2.5.5.exe`：142,565,574 bytes，SHA256 `58103AEA9628C9AFC721FF2B2D96E4AD79353700DE235396F589AE087DCEDCEB`（本地用于冒烟；CI 将重新构建并给出最终 checksum）。
-- 最终发布资产：待 CI 完成后回填（见 `docs/SMOKE_RESULTS.md` 与 Release 页面）。
+- **最终发布资产（2026-12-25 CI 构建，Run 51770497574）**：`Serapi-Setup-2.5.5.exe`，**142,951,107 bytes**，SHA256 `F834DF2D2CCDEDDEE1E25EDA74462F292651FF4FB4DA14FAF97B62185ECE2F8A`；Release：<https://github.com/Mameko230/serapi/releases/tag/v2.5.5>（latest，非 prerelease；`release-channel: latest`）。
