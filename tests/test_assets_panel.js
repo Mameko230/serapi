@@ -10,8 +10,12 @@ vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspac
 
 const storage = { data: {}, getItem(k) { return this.data[k] === undefined ? null : this.data[k]; }, setItem(k, v) { this.data[k] = String(v); } };
 const calls = [];
+const syncCalls = [];
 const normalizeCalls = [];
 const mergeCalls = [];
+const removedTerms = [];
+let panelEntries = [];
+let dom = {};
 let confirmResult = true;
 let normalizeResult = [{ term: 'beta', translations: [{ text: 'B' }] }];
 let mergeSucceeds = true;
@@ -21,16 +25,22 @@ const core = {
     mergeCalls.push(entries);
     return mergeSucceeds ? entries.concat([{ term: 'gamma', translations: [{ text: 'G' }] }]) : null;
   },
-  sanitize: () => [],
+  sanitize: () => panelEntries,
+  remove: (term) => {
+    removedTerms.push(term);
+    panelEntries = panelEntries.filter((entry) => String(entry.term) !== String(term));
+    return panelEntries;
+  },
 };
 const api = context.window.SerapiAssetsPanel.create({
-  document: { querySelector: () => null, createElement: () => ({ click() {}, remove() {} }), body: { appendChild() {} } },
+  document: { querySelector: (sel) => dom[sel] || null, createElement: () => ({ click() {}, remove() {} }), body: { appendChild() {} } },
   storage,
   getAssetsCore: () => core,
   toast: (msg) => calls.push(['toast', msg]),
   appConfirm: async () => confirmResult,
   esc: (s) => String(s),
   openCapture: () => calls.push(['capture']),
+  syncPersonalLibrary: () => { syncCalls.push('sync'); return Promise.resolve(true); },
 });
 api.rememberQuery('alpha');
 assert.ok(String(storage.getItem('serapi:assetHistory')).includes('alpha'));
@@ -40,11 +50,12 @@ return (async () => {
   assert.ok(calls.some((c) => c[0] === 'toast' && String(c[1]).includes('导入')));
   assert.strictEqual(mergeCalls.length, 1, 'a valid JSON import merges the normalized entries');
   assert.strictEqual(mergeCalls[0][0].term, 'beta', 'the import merges the normalized entries');
+  assert.strictEqual(syncCalls.length, 1, 'a successful import mirrors the updated personal library');
 
   // Invalid / non-JSON inputs must be rejected before merging or confirming:
   // a malformed personal-assets file must never write or overwrite the library.
   let textReads = 0;
-  const resetCalls = () => { calls.length = 0; normalizeCalls.length = 0; mergeCalls.length = 0; textReads = 0; };
+  const resetCalls = () => { calls.length = 0; normalizeCalls.length = 0; mergeCalls.length = 0; syncCalls.length = 0; textReads = 0; };
   const readText = async (value) => { textReads += 1; return value; };
 
   resetCalls();
@@ -103,6 +114,46 @@ return (async () => {
     'a failed local save reports the storage failure instead of a success toast');
   assert.ok(!calls.some((c) => c[0] === 'toast' && String(c[1]).includes('已导入')),
     'a failed local save must not claim the import succeeded');
+  assert.strictEqual(syncCalls.length, 0, 'a failed import does not mirror the library');
   mergeSucceeds = true;
+
+  // E396: deleting from the panel must use the core owner (not an undefined
+  // localStorage key) and mirror the remaining library.
+  resetCalls();
+  panelEntries = [
+    { term: 'alpha', status: '已验证', translations: [{ text: 'A' }] },
+    { term: 'beta', translations: [{ text: 'B' }] },
+  ];
+  const delButtons = [];
+  const listEl = {
+    _html: '',
+    set innerHTML(value) { this._html = String(value); },
+    get innerHTML() { return this._html; },
+    querySelectorAll(selector) {
+      if (selector !== '.asset-del') return [];
+      return panelEntries.map((entry, index) => {
+        const button = {
+          dataset: { delete: String(index) },
+          handlers: {},
+          addEventListener(type, handler) { this.handlers[type] = handler; },
+          fire(type, event) { (this.handlers[type] || [])(event || { stopPropagation() {} }); },
+        };
+        delButtons.push(button);
+        return button;
+      });
+    },
+  };
+  const detailEl = { innerHTML: '' };
+  dom = { '#assetsList': listEl, '#assetsDetail': detailEl };
+  api.render();
+  assert.ok(listEl.innerHTML.includes('alpha') && listEl.innerHTML.includes('beta'),
+    'the panel renders the personal entries before delete');
+  assert.ok(detailEl.innerHTML.includes('asset-status-pill is-verified') && detailEl.innerHTML.includes('已验证'),
+    'the selected entry status renders as a pill separate from the definition');
+  delButtons[1].fire('click', { stopPropagation() {} });
+  assert.deepStrictEqual(removedTerms, ['beta'], 'panel delete removes the selected entry through the core owner');
+  assert.strictEqual(syncCalls.length, 1, 'panel delete mirrors the updated library to the sidecar');
+  assert.ok(listEl.innerHTML.includes('alpha') && !listEl.innerHTML.includes('beta'),
+    'the panel re-renders without the deleted entry');
   console.log('ASSETS_PANEL_TEST: PASS');
 })().catch((err) => { console.error(err); process.exitCode = 1; });

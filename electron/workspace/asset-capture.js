@@ -10,6 +10,8 @@
     const currentLookupWord = deps.currentLookupWord;
     const getAssetsCore = deps.getAssetsCore;
     const toast = deps.toast;
+    const syncPersonalLibrary = typeof deps.syncPersonalLibrary === "function" ? deps.syncPersonalLibrary : null;
+    const refreshDictionary = typeof deps.refreshDictionary === "function" ? deps.refreshDictionary : null;
     let assetEditTerm = null;
 function openAssetCapture(editEntry) {
   const overlay = document.querySelector("#assetCaptureOverlay");
@@ -39,8 +41,19 @@ function updateLocalPersonal(term, patch) {
   return core ? core.update(term, patch) : false;
 }
 
+function notifyPersonalChanged() {
+  if (refreshDictionary) {
+    try { refreshDictionary(); } catch (_) {}
+  }
+  if (syncPersonalLibrary) {
+    try {
+      const pending = syncPersonalLibrary();
+      if (pending && typeof pending.catch === "function") pending.catch(() => {});
+    } catch (_) {}
+  }
+}
+
 async function saveAssetCapture() {
-  const host = window.serapiHost;
   const term = String((document.querySelector("#assetTerm") || {}).value || "").trim();
   const translation = String((document.querySelector("#assetTranslation") || {}).value || "").trim();
   if (!term || !translation) { toast("词条和释义都不能为空"); return; }
@@ -50,12 +63,20 @@ async function saveAssetCapture() {
   const status = String((document.querySelector("#assetStatus") || {}).value || "验证中").trim();
   const example = String((document.querySelector("#assetExample") || {}).value || "").trim();
   if (assetEditTerm) {
-    if (!updateLocalPersonal(assetEditTerm, {
+    let saved = updateLocalPersonal(assetEditTerm, {
       newTerm: term, reading, tags, status, example, translation, note,
-    })) { toast("个人词库更新失败"); return; }
+    });
+    // A hit can come from a legacy sidecar-only personal entry that was not
+    // in the workspace library yet. Saving it creates the local editable copy
+    // (same dialog + save path) instead of failing the edit.
+    if (!saved) {
+      saved = getAssetsCore().save({ term, translation, reading, note, tags, status, example });
+    }
+    if (!saved) { toast("个人词库更新失败"); return; }
     assetEditTerm = null;
     document.querySelector("#assetCaptureOverlay").hidden = true;
     deps.refreshAssetsPanel();
+    notifyPersonalChanged();
     toast("个人词条已更新");
     return;
   }
@@ -63,11 +84,9 @@ async function saveAssetCapture() {
     toast("个人词库保存失败");
     return;
   }
-  if (host && host.sidecar) {
-    host.sidecar.call("dictionary.add", { term, translation, reading, note }).catch(() => {});
-  }
   document.querySelector("#assetCaptureOverlay").hidden = true;
   deps.refreshAssetsPanel();
+  notifyPersonalChanged();
   toast("已加入个人词库（本机）");
 }
 

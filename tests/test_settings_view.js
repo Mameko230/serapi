@@ -76,6 +76,7 @@ assert.ok(liveOuter[1].classes.has('active'), 'theme follows replaced config');
 const countButtons = [button({ linecount: 'all' }, false), button({ linecount: 'over' }, false)];
 const showContextToggle = { checked: true };
 const showDictToggle = { checked: false };
+const dictPersonalToggle = { checked: false };
 let cardConfig = {
   editor_font_size: 16, outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow',
   text_tone: 'standard', ui_font_size: 'standard', tag_display: 'label',
@@ -86,6 +87,7 @@ const cardDoc = {
   querySelector(sel) {
     if (sel === '#showContextCard') return showContextToggle;
     if (sel === '#showDictCard') return showDictToggle;
+    if (sel === '#dictPersonalFirst') return dictPersonalToggle;
     if (sel === '#fontValue') return { textContent: '' };
     if (sel === '#quickTermMemory') return { textContent: '' };
     if (sel === '#engineAutoClose') return { checked: false };
@@ -109,13 +111,17 @@ assert.ok(countButtons[1].classes.has('active') && !countButtons[0].classes.has(
   'the over-only line-count button is active for line_count_mode=over');
 assert.strictEqual(showContextToggle.checked, false, 'the hidden context card renders unchecked');
 assert.strictEqual(showDictToggle.checked, true, 'the visible dictionary card renders checked');
+assert.strictEqual(dictPersonalToggle.checked, true,
+  'a missing dict_personal_first defaults to personal-first ordering');
 
-cardConfig = { ...cardConfig, line_count_mode: 'all', show_context_card: true, show_dict_card: false };
+cardConfig = { ...cardConfig, line_count_mode: 'all', show_context_card: true, show_dict_card: false, dict_personal_first: false };
 cardView.render();
 assert.ok(countButtons[0].classes.has('active') && !countButtons[1].classes.has('active'),
   'the all-rows line-count button is active for line_count_mode=all');
 assert.strictEqual(showContextToggle.checked, true, 'the context card toggle reflects the saved on state');
 assert.strictEqual(showDictToggle.checked, false, 'the dictionary card toggle reflects the saved off state');
+assert.strictEqual(dictPersonalToggle.checked, false,
+  'the dictionary personal-first toggle reflects the saved off state');
 
 // Missing config keys keep the documented defaults: all rows, context on,
 // dictionary off (the dictionary card is opt-in).
@@ -129,6 +135,8 @@ assert.ok(countButtons[0].classes.has('active') && !countButtons[1].classes.has(
   'a missing line_count_mode defaults to showing all rows');
 assert.strictEqual(showContextToggle.checked, true, 'a missing show_context_card defaults on');
 assert.strictEqual(showDictToggle.checked, false, 'a missing show_dict_card defaults the dictionary card off');
+assert.strictEqual(dictPersonalToggle.checked, true,
+  'a missing dict_personal_first defaults the dictionary to personal-first');
 
 // --- Settings version content comes from the real host build info ----------
 const metaSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'page-meta.js'), 'utf8');

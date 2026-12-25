@@ -1652,3 +1652,16 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 5. 安装版重启后确认背景图片与 `clearMode`/预设数值保留（隔离 dev 的 host 写入受本机权限限制，跨重启持久化以安装版复测为准）；确认用户原壁纸与原配置未被修改。
 6. 守卫：`tests/test_window_background.js`（配置/遮罩/控件/稳定 CSS token）、`tests/test_settings_actions.js`（预设参数/持久化/保留 fit+edgeOnly/复选框）；离线全量 183/183、Electron 12/12、check_arch PASS。
 7. 结果：☐ 待真实壁纸/安装版复测；本轮仅隔离 dev + 合成壁纸（见 `SMOKE_RESULTS.md` E395）。
+
+## E396 个人词典状态 pill / 编辑与优先设置（2026-12-25）
+
+> 状态：☐ 待真实安装版个人库写入/迁移复测（离线行为 + 门禁通过；隔离 dev 合成个人词条渲染/编辑浮窗/设置开关通过）。只用隔离 dev 或安装版的合成测试词条；不得用真实用户词条/壁纸做截图入库。注意：当前隔离 dev 的 sidecar `dictionary.info.personal` 仍解析到真实 `~/.serapi/assets/personal.json`，因此 dev 轮次不执行个人库保存/迁移写操作；真实个人库文件 hash 需前后一致。
+
+1. 前置：在安装版或隔离环境先备份个人库（工作区 `serapi:personal`、`~/.serapi/assets/personal.json` 与 `personal` StarDict 三件套）。用合成测试词条「合成测试词」在个人资产中新增，状态选「已验证」。
+2. 状态保存与 pill：打开完整词典查询该词；预期「个人库」组词条显示独立 `已验证` pill（绿色圆点+胶囊），释义区/备注/例句不含 `[已验证]`、`[验证中]` 文本；若旧 `personal.json` 同一词状态仍是 `验证中`，仍以工作区保存的 `已验证` 为准。
+3. 编辑/改状态：点词条旁的「编辑」按钮；复用「捕获到本地词库」浮窗应显示在最上层（完整词典不被遮住），字段预填词条/读音/释义/备注/标签/状态/例句；改成「废弃」或「验证中」并修改字段后保存；完整词典应保持打开并自动刷新，pill 与释义立即更新，不出现重复旧组或旧状态文本。Esc 先关闭编辑浮窗，完整词典保持打开。
+4. 旧数据迁移：准备旧 `personal.json` 中仅 sidecar 才有的合成词条，并让另一词条在工作区已有 `已验证`、sidecar 为 `验证中`。首次查词后确认：工作区库合并了旧独有词条与缺失译法、本地已保存状态优先；随后 `dictionary.personal.replace` 镜像（若安装版 ACL 拒绝写盘，本地仍可查、可编辑，不出现错误态）。改词条名/状态/删除后，再次查词不应被旧 sidecar 内容复活（一次性迁移标记）。
+5. 优先设置：设置 → 术语与记忆 →「词典个人库优先」默认勾选：完整词典分组与右栏卡片来源为个人库优先。取消勾选后重新查词/打开完整词典：普通词典（如 Tomoshi）组在前、个人库组在后，卡片显示普通词典命中，副标题显示「词典优先」；若普通词典无命中仍显示个人库。重新勾选恢复个人库优先。
+6. 个人资产面板与失败兜底：面板详情状态为独立 pill；删除合成词条后完整词典不再命中；导入/合并后完整词典可见；sidecar 不可用或 `dictionary.personal.replace` 失败时，完整词典/卡片仍显示工作区个人条目，不显示错误态；原词典多来源/多词条/长释义展开/候选词/搜索/焦点行为不回归。
+7. 守卫：`tests/test_dictionary_view.js`、`test_assets_core.js`、`test_asset_capture.js`、`test_assets_panel.js`、`test_assets.py`、`test_hit_order_config.py`、`test_ui_config.js`、`test_settings_view.js`、`test_settings_actions.js`、`test_dictionary_view.py`；离线全量 183/183、Electron 12/12、check_arch PASS。
+8. 结果：☐ 待真实安装版个人库写入/ACL/迁移与状态保存复测；本轮隔离 dev 仅做只读/前端合成词条验证（见 `SMOKE_RESULTS.md` E396）。

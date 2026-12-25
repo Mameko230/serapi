@@ -36,6 +36,8 @@ function applyUiConfig(config) {
       ? (current.show_context_card !== false) : config.show_context_card !== false,
     show_dict_card: config.show_dict_card === undefined
       ? (current.show_dict_card === true) : config.show_dict_card === true,
+    dict_personal_first: config.dict_personal_first === undefined
+      ? (current.dict_personal_first !== false) : config.dict_personal_first !== false,
   };
   deps.setUiConfig(next);
   document.body.classList.remove(

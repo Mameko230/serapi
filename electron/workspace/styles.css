@@ -1275,6 +1275,7 @@ body.dark .toast { background: #f1ece3; color: #171a1b; }
     rgba(30, 34, 30, 0.40));
 }
 .overlay[hidden] { display: none; }
+#assetCaptureOverlay { z-index: 82; }
 .overlay-card {
   width: min(860px, 94vw); max-height: min(760px, 88vh);
   overflow: hidden; display: flex; flex-direction: column;
@@ -1485,6 +1486,11 @@ body.dark { --jade: #8fd4c0; --jade-soft: rgba(143, 212, 192, .12); }
 .assets-detail .asset-reading { color: var(--muted); margin-bottom: 12px; }
 .assets-detail .asset-translation { border-top: 1px solid var(--line); padding: 10px 0; line-height: 1.7; }
 .assets-detail .asset-note { color: var(--muted); font-size: 12px; }
+.asset-detail-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-top: 8px; color: var(--muted); font-size: 11px; }
+.asset-status-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--line-soft); border-radius: 999px; background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--muted); font: 600 9.5px/1.5 var(--font-ui); letter-spacing: .02em; white-space: nowrap; }
+.asset-status-pill::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .78; }
+.asset-status-pill.is-verified { color: var(--jade); background: var(--jade-soft); border-color: color-mix(in srgb, var(--jade) 28%, var(--line-soft)); }
+.asset-status-pill.is-deprecated { color: var(--faint); background: transparent; border-style: dashed; }
 
 
 /* module: update (owner: workspace-update) — overlay/menu polish */
@@ -3236,6 +3242,13 @@ body.dark #dictOverlay .dictv-entry { box-shadow: 0 1px 2px rgba(0, 0, 0, .18), 
 #dictOverlay .dictv-entry-term { color: var(--ink); font-family: var(--font-dict-head); font-size: 27px; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; }
 #dictOverlay .dictv-entry-forms { margin-top: 6px; color: var(--muted); font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }
 #dictOverlay .dictv-entry-reading { margin-top: 5px; color: var(--muted); font-size: 11px; letter-spacing: .05em; }
+#dictOverlay .dictv-entry-badges { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#dictOverlay .dictv-status-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--line-soft); border-radius: 999px; background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--muted); font: 600 9.5px/1.5 var(--font-ui); letter-spacing: .02em; white-space: nowrap; }
+#dictOverlay .dictv-status-pill::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .78; }
+#dictOverlay .dictv-status-pill.is-verified { color: var(--jade); background: var(--jade-soft); border-color: color-mix(in srgb, var(--jade) 28%, var(--line-soft)); }
+#dictOverlay .dictv-status-pill.is-deprecated { color: var(--faint); background: transparent; border-style: dashed; }
+#dictOverlay .dictv-edit-btn { display: inline-flex; align-items: center; min-height: 22px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--panel) 58%, transparent); color: var(--muted); font: 600 9.5px/1.5 var(--font-ui); cursor: pointer; }
+#dictOverlay .dictv-edit-btn:hover { color: var(--jade); border-color: color-mix(in srgb, var(--jade) 38%, var(--line)); background: var(--jade-soft); }
 #dictOverlay .dictv-pos-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 9px; }
 #dictOverlay .dictv-pos-tag { display: inline-flex; padding: 2px 6px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--muted); font-size: 9px; font-weight: 600; letter-spacing: .02em; }
 #dictOverlay .dictv-entry-def { min-width: 0; padding-left: 20px; border-left: 1px solid var(--line-soft); }
@@ -3245,6 +3258,8 @@ body.dark #dictOverlay .dictv-entry { box-shadow: 0 1px 2px rgba(0, 0, 0, .18), 
 #dictOverlay .dictv-sense-list li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 4px; color: var(--body); font-size: 14px; line-height: 1.75; overflow-wrap: anywhere; }
 #dictOverlay .dictv-sense-num { color: var(--jade); font: 600 10px/1.9 var(--font-mono); letter-spacing: -.02em; user-select: none; }
 #dictOverlay .dictv-sense-note { color: var(--muted); font-size: 11px; }
+#dictOverlay .dictv-entry-example { display: flex; align-items: baseline; gap: 6px; margin-top: 9px; padding: 6px 9px; border-left: 2px solid var(--line); color: var(--muted); font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+#dictOverlay .dictv-entry-example b { flex: 0 0 auto; color: var(--faint); font-size: 9px; font-weight: 700; letter-spacing: .08em; }
 #dictOverlay .dictv-long { position: relative; overflow: hidden; }
 #dictOverlay .dictv-long.is-collapsed { max-height: 96px; }
 #dictOverlay .dictv-long.is-expanded { max-height: none; }

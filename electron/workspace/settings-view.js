@@ -56,6 +56,8 @@
       if (showContextCard) showContextCard.checked = uiConfig.show_context_card !== false;
       const showDictCard = document.querySelector("#showDictCard");
       if (showDictCard) showDictCard.checked = uiConfig.show_dict_card === true;
+      const dictPersonalFirst = document.querySelector("#dictPersonalFirst");
+      if (dictPersonalFirst) dictPersonalFirst.checked = uiConfig.dict_personal_first !== false;
       const tbLangs = document.querySelector("#tbShowLanguages");
       if (tbLangs) tbLangs.checked = !!tbDetailPrefs.languages;
       const tbDefs = document.querySelector("#tbShowDefinitions");

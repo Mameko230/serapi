@@ -1,5 +1,18 @@
 # SMOKE 结果（当前窗口）
 
+## 2026-12-25 E396 个人词典状态 pill / 编辑浮窗 / 优先设置（隔离 dev + 合成个人词条）
+
+> 环境：隔离 dev fixture（`D:\SerapiDev\launch-isolated-dev.ps1 -Fixture`，无真实登录）。sidecar 的 `dictionary.info.personal` 在本轮仍指向真实 `~/.serapi/assets/personal.json`（启动器 `SERAPI_DATA_DIR` 生效于 Electron main，但未覆盖 sidecar 的 assets 路径）；为保护真实数据，本轮 dev **不执行个人库保存/迁移写操作**：仅通过 CDP 注入合成本地词条 `食べる`（已验证、备注/例句/标签）与 `古語`（验证中）并预先设置迁移标记，另用公有 Tomoshi 词典作普通词典对照。真实 `personal.json` 前后 hash 均为 `96dc9ae7…`（1136B，mtime 未变）；合成词条未入库，测试后 dev localStorage 已清除。个人库迁移/保存/镜像链路由离线行为测试覆盖。
+
+| 项 | 结果与证据 |
+|---|---|
+| E396 · 完整词典渲染 | 查询合成词 `食べる`，CDP：分组顺序 `["个人库","Tomoshi 日中词典"]`；pill 仅 1 个且为 `dictv-status-pill is-verified / 已验证`；编辑按钮 `["食べる"]`；HTML 无 `[已验证]`/`[验证中]` 状态文本；备注「常用义」作为独立注意项、例句「ご飯を食べる」独立显示；摘要「2 个词库命中 / 共 2 条词条」。 |
+| E396 · 编辑浮窗 | 点击词条「编辑」后：`#assetCaptureOverlay.hidden=false`，标题「编辑个人词条」，预填词条/读音/释义/备注/标签/状态/例句均正确；计算 `z-index`：捕获浮窗 82 > 完整词典 80；完整词典保持打开。按 Esc：捕获浮窗 hidden=true、完整词典仍 hidden=false（词典忽略后台 Esc）。未点击保存（避免在本 dev 触发 sidecar 真实个人库写入）。 |
+| E396 · 优先设置 | 设置 → 术语与记忆出现「词典个人库优先」行与 `#dictPersonalFirst`，默认 checked=true；行文案说明关闭后普通词典优先（下次查词/打开完整词典生效）。界面截图与 `getBoundingClientRect` 布局正常。 |
+| E396 · 资产面板/后端 | 离线行为测试覆盖：旧 `personal.json` 合并（本地状态优先、旧独有词条/译法保留）、一次性标记、镜像 payload、迁移失败可重试；`dictionary.add` 转发并校验状态/标签/例句/来源；`dictionary.personal.export/replace` 往返与保存失败回滚；定义文本/StarDict 不含状态；资产面板状态 pill、删除改走 `assets-core.remove` 并镜像。 |
+| E396 · 门禁/变异 | 离线全量 183/183；Electron 12/12（含 I18N/MODULE_WIRING/SYNTAX）；check_arch PASS；`git diff --check` clean。5 个临时变异均红并 byte-exact 还原：个人库顺序固定前置、状态 pill 固定「验证中」、禁用编辑入口、迁移不镜像、sidecar add 状态改回硬编码。 |
+| E396 · 收尾/待真机 | dev 已停止（dev/installed 进程 0，无遗留 repo sidecar）；dev 背景/资产原始备份已还原、合成 localStorage 已清除；真实个人库文件 hash 未变。真实安装版的个人库保存/状态回显、旧 `personal.json` 合并、sidecar 写入 ACL/持久化与重启保留待按 SMOKE E396 复测。 |
+
 ## 2026-12-25 E395 壁纸清晰度 / 清晰模式（隔离 dev + 合成明暗壁纸）
 
 > 环境：隔离 dev fixture（`D:\SerapiDev\launch-isolated-dev.ps1 -Fixture`，无真实登录），程序启动前临时将 `D:\SerapiDev\data` 背景替换为 Pillow 生成的 2400×1500 合成壁纸：暮色湖面（暗调、星空/山脊/细线）与明亮山丘（亮调、云/山丘/草叶）；未使用真实用户壁纸、真实项目或安装版。测试后已 stop dev 并把原背景图片与 meta byte 还原（Hash 相等）。

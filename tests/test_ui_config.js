@@ -138,12 +138,22 @@ assert.strictEqual(cardVisibilityCalls, 1, 'each applied config re-applies card 
 api.apply({ outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow', editor_font_size: 16, show_context_card: false, show_dict_card: true });
 assert.strictEqual(current.show_context_card, false, 'hiding the context card is stored');
 assert.strictEqual(current.show_dict_card, true, 'showing the dictionary card is stored');
+assert.strictEqual(current.dict_personal_first, true,
+  'dictionary personal-first defaults on when the config omits it');
 assert.strictEqual(cardVisibilityCalls, 2, 'toggled card visibility is applied immediately');
 
 api.apply({ outer_theme: 'graphite', editor_theme: 'follow', tag_palette: 'follow', editor_font_size: 16 });
 assert.strictEqual(current.show_context_card, false, 'unrelated config updates preserve the hidden context card');
 assert.strictEqual(current.show_dict_card, true, 'unrelated config updates preserve the visible dictionary card');
+assert.strictEqual(current.dict_personal_first, true,
+  'unrelated config updates preserve the default dictionary personal-first order');
 assert.strictEqual(cardVisibilityCalls, 3, 'card visibility is re-applied for every config change');
+
+api.apply({ outer_theme: 'graphite', editor_theme: 'follow', tag_palette: 'follow', editor_font_size: 16, dict_personal_first: false });
+assert.strictEqual(current.dict_personal_first, false, 'turning dictionary personal-first off is stored');
+api.apply({ outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow', editor_font_size: 16 });
+assert.strictEqual(current.dict_personal_first, false,
+  'unrelated config updates preserve the explicit dictionary order');
 
 // --- saveUiConfig: persist through sidecar + repaint the native caption -----
 // Extracted verbatim from boot-glue.js so the real save/repaint order is what

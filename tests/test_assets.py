@@ -98,6 +98,65 @@ with tempfile.TemporaryDirectory() as tmp:
     finally:
         assets.PERSONAL_JSON, assets.PERSONAL_STARDICT = old_personal_json, old_personal_base
 
+    # E396: rich personal entries round-trip through structured export/replace
+    # without mixing status into the definition text. The sidecar add/replace
+    # handlers preserve the user's saved status and field values.
+    rich = assets.PersonalLibrary(root / "rich-personal.json", root / "rich-personal")
+    rich.add("年中行事", "岁时节俗", reading="ねんちゅうぎょうじ", note="节日",
+             tags="文化，节日", example="年中行事を楽しむ", status="已验证")
+    exported = rich.export_entries()
+    assert exported[0]["status"] == "已验证", exported
+    assert exported[0]["tags"] == "文化, 节日", exported
+    assert exported[0]["translations"] == [{"text": "岁时节俗", "note": "节日"}], exported
+    assert "[已验证]" not in assets.format_personal(rich.search("年中行事")[0])
+    rich_star = assets.StarDict(root / "rich-personal")
+    assert rich_star.ok and rich_star.lookup("年中行事"), "个人库 StarDict 应可读"
+    assert all("[已验证]" not in line for line in rich_star.lookup("年中行事")), \
+        "状态不应写入 StarDict 定义正文"
+    replaced = assets.PersonalLibrary(root / "replaced-personal.json", root / "replaced-personal")
+    replaced.replace_entries([
+        {"term": "改订", "reading": "かいてい", "status": "废弃", "tags": "旧",
+         "example": "例句", "translations": [{"text": "修订", "note": "备注"}]},
+        {"term": "无译法", "translations": []},
+    ])
+    assert [e["term"] for e in replaced.export_entries()] == ["改订"]
+    assert replaced.export_entries()[0]["status"] == "废弃"
+    assert (root / "replaced-personal.ifo").exists(), "replace_entries 应重编译 StarDict"
+    assert "[废弃]" not in assets.format_personal(replaced.search("改订")[0])
+
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "serapi_sidecar_e396", Path(__file__).resolve().parent.parent / "electron" / "sidecar.py")
+    sidecar_module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sidecar_module)
+    handler_lib = assets.PersonalLibrary(root / "handler-personal.json", root / "handler-personal")
+    handler_svc = assets.DictionaryService(handler_lib, root / "handler-config.json")
+    original_service = sidecar_module._DICT_SERVICE
+    sidecar_module._DICT_SERVICE = handler_svc
+    try:
+        added = sidecar_module._dictionary_add({
+            "term": "年中行事", "translation": "岁时节俗", "reading": "ねんちゅうぎょうじ",
+            "note": "节日", "tags": "文化，节日", "example": "年中行事を楽しむ", "status": "已验证",
+        })
+        assert added["ok"] and added["status"] == "已验证", added
+        hit = sidecar_module._dictionary_query({"word": "年中行事"})["hits"][0]
+        assert hit["name"] == "个人库" and hit["entries"], hit
+        assert "[已验证]" not in hit["entries"][0], "状态不应混入释义文本"
+        exp = sidecar_module._dictionary_personal_export({})
+        assert exp["ok"] and exp["entries"][0]["status"] == "已验证", exp
+        assert exp["entries"][0]["tags"] == "文化, 节日", exp
+        rep = sidecar_module._dictionary_personal_replace({"entries": [
+            {"term": "年中行事", "reading": "ねんちゅうぎょうじ", "status": "废弃",
+             "tags": [], "example": "", "translations": [{"text": "岁时节俗", "note": ""}]},
+        ]})
+        assert rep["ok"] and rep["count"] == 1, rep
+        after = sidecar_module._dictionary_personal_export({})["entries"][0]
+        assert after["status"] == "废弃", after
+        assert sidecar_module._dictionary_personal_replace({"entries": "bad"})["ok"] is False
+        assert sidecar_module._dictionary_add({"term": "", "translation": "x"})["ok"] is False
+    finally:
+        sidecar_module._DICT_SERVICE = original_service
+
 # 仓库不再随包内置常用词库；Tomoshi 仍为安装器可选的用户词典。
 repo_dicts = Path(__file__).resolve().parent.parent / "dictionaries"
 assert not (repo_dicts / "ja-zh-thesaurus").exists(), "bundled common dictionary must stay removed"

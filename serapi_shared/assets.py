@@ -60,6 +60,23 @@ def bundled_dict_path(name):
 
 
 STATUSES = ("验证中", "已验证", "废弃")
+
+
+def normalize_status(value):
+    status = str(value or "").strip()
+    return status if status in STATUSES else "验证中"
+
+
+def normalize_tags(value):
+    if isinstance(value, str):
+        parts = value.replace("，", ",").replace("、", ",").split(",")
+    elif isinstance(value, (list, tuple)):
+        parts = [str(item or "") for item in value]
+    else:
+        parts = []
+    return [part.strip() for part in parts if part.strip()]
+
+
 DEFAULT_DICTS = [
     {"name": "personal", "path": str(PERSONAL_STARDICT)},
     {"name": "tomoshi", "path": ""},
@@ -418,12 +435,95 @@ class PersonalLibrary:
         if reading:
             entry["reading"] = str(reading).strip()
         trans = {"text": translation, "note": str(note or "").strip(),
-                 "tags": [str(t).strip() for t in (tags or []) if str(t).strip()],
-                 "example": str(example or "").strip(), "status": status or "验证中",
+                 "tags": normalize_tags(tags),
+                 "example": str(example or "").strip(), "status": normalize_status(status),
                  "source": str(source or "").strip()}
         entry.setdefault("translations", []).append(trans)
         self.save()
         return entry
+
+    def export_entries(self):
+        """Return asset-shaped entries for the workspace personal library.
+
+        The Electron workspace keeps the editable copy in localStorage. This
+        stable shape lets it migrate legacy personal.json entries and push
+        updates back without parsing the formatted definition text.
+        """
+        out = []
+        for entry in self.entries:
+            if not isinstance(entry, dict):
+                continue
+            term = str(entry.get("term") or "").strip()
+            if not term:
+                continue
+            translations = []
+            first = {}
+            for tr in entry.get("translations") or []:
+                if not isinstance(tr, dict):
+                    continue
+                text = str(tr.get("text") or "").strip()
+                if not text:
+                    continue
+                if not first:
+                    first = tr
+                translations.append({"text": text, "note": str(tr.get("note") or "").strip()})
+            if not translations:
+                continue
+            out.append({
+                "term": term,
+                "reading": str(entry.get("reading") or "").strip(),
+                "tags": ", ".join(normalize_tags(first.get("tags"))),
+                "status": normalize_status(first.get("status")),
+                "example": str(first.get("example") or "").strip(),
+                "created": entry.get("created") or "",
+                "translations": translations,
+            })
+        return out
+
+    def replace_entries(self, entries):
+        """Replace the personal library from asset-shaped workspace entries."""
+        normalized = []
+        for entry in entries or []:
+            if not isinstance(entry, dict):
+                continue
+            term = str(entry.get("term") or "").strip()
+            if not term:
+                continue
+            status = normalize_status(entry.get("status"))
+            tags = normalize_tags(entry.get("tags"))
+            example = str(entry.get("example") or "").strip()
+            translations = []
+            for tr in entry.get("translations") or []:
+                if not isinstance(tr, dict):
+                    continue
+                text = str(tr.get("text") or "").strip()
+                if not text:
+                    continue
+                translations.append({
+                    "text": text,
+                    "note": str(tr.get("note") or "").strip(),
+                    "tags": tags,
+                    "example": example,
+                    "status": normalize_status(tr.get("status") or status),
+                    "source": str(tr.get("source") or "").strip(),
+                })
+            if not translations:
+                continue
+            normalized.append({
+                "id": str(entry.get("id") or uuid.uuid4().hex[:12]),
+                "term": term,
+                "reading": str(entry.get("reading") or "").strip(),
+                "translations": translations,
+                "created": entry.get("created") or time.strftime("%Y-%m-%d %H:%M:%S"),
+            })
+        previous = self.entries
+        self.entries = normalized
+        try:
+            self.save()
+        except Exception:
+            self.entries = previous
+            raise
+        return self.entries
 
     def all_entries(self):
         return list(self.entries)
@@ -463,8 +563,6 @@ class PersonalLibrary:
                 line = "<div><b>" + _esc(str(tr.get("text") or "")) + "</b>"
                 if tr.get("note"):
                     line += "　<span>" + _esc(str(tr.get("note"))) + "</span>"
-                if tr.get("status"):
-                    line += "　<span>[" + _esc(str(tr.get("status"))) + "]</span>"
                 if tr.get("example"):
                     line += "<br><span>例：" + _esc(str(tr.get("example"))) + "</span>"
                 html_parts.append(line + "</div>")
@@ -506,7 +604,5 @@ def format_personal(entry: dict) -> str:
             bits.append("标签：" + "·".join(str(x) for x in tr["tags"]))
         if tr.get("example"):
             bits.append("例：" + str(tr["example"]))
-        if tr.get("status"):
-            bits.append("[" + str(tr["status"]) + "]")
         lines.append("・" + "　".join(x for x in bits if x))
     return to_simplified("\n".join(lines))

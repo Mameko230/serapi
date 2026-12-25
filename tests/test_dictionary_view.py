@@ -11,6 +11,7 @@ evidence in SMOKE E372 and are not pinned.
 """
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -320,6 +321,13 @@ def main():
     dict_section = CSS[CSS.index("/* module: dictionary-view"):]
     for token in ("--amber", ".jade", ".amber"):
         assert token not in dict_section, f"dictionary sources must not bind a hue: {token}"
+    for token in (".dictv-entry-badges", ".dictv-status-pill", ".dictv-status-pill.is-verified",
+                  ".dictv-edit-btn", ".dictv-entry-example"):
+        assert token in dict_section, f"personal dictionary entry visual token missing: {token}"
+    assert "id=\"dictPersonalFirst\"" in HTML, "dictionary personal-first setting control must exist"
+    assert "id=\"dictSectionNote\"" in HTML, "dictionary card personal-priority note target must exist"
+    assert re.search(r"#assetCaptureOverlay\s*\{\s*z-index:\s*8[2-9]", CSS), \
+        "the reused personal-entry capture dialog must stack above the full dictionary overlay"
 
     # Structural visual contract (§4.1.6): dictionary glass follows the main
     # workspace modes (custom background, dark, edge-only, perf-lite) and reuses

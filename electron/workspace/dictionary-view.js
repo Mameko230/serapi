@@ -87,6 +87,9 @@
     const currentLookupWord = deps.currentLookupWord;
     const localPersonalLookup = deps.localPersonalLookup;
     const rememberAssetQuery = deps.rememberAssetQuery;
+    const getPersonalEntries = typeof deps.getPersonalEntries === "function" ? deps.getPersonalEntries : () => [];
+    const openAssetCapture = typeof deps.openAssetCapture === "function" ? deps.openAssetCapture : null;
+    const ensurePersonalReady = typeof deps.ensurePersonalReady === "function" ? deps.ensurePersonalReady : null;
 
     let dictTimer = null;
     let dictLookupSeq = 0;
@@ -104,6 +107,116 @@
       return typeof getUiConfig === "function" ? getUiConfig() : null;
     }
 
+    function personalFirstEnabled() {
+      const cfg = uiConfig();
+      return !cfg || cfg.dict_personal_first !== false;
+    }
+
+    function normalizePersonalStatus(value) {
+      const status = String(value || "").trim();
+      return ["验证中", "已验证", "废弃"].includes(status) ? status : "验证中";
+    }
+
+    function personalStatusClass(status) {
+      if (status === "已验证") return "is-verified";
+      if (status === "废弃") return "is-deprecated";
+      return "is-pending";
+    }
+
+    function personalTags(value) {
+      if (Array.isArray(value)) return value.map((item) => String(item || "").trim()).filter(Boolean);
+      return String(value || "").split(/[,，、]/).map((item) => item.trim()).filter(Boolean);
+    }
+
+    function personalViewEntry(raw) {
+      if (!raw || typeof raw !== "object") return null;
+      const term = String(raw.term || "").trim();
+      if (!term) return null;
+      const sourceTranslations = Array.isArray(raw.translations) ? raw.translations : [];
+      const translations = [];
+      let firstRaw = null;
+      for (const tr of sourceTranslations) {
+        if (!tr || typeof tr !== "object") continue;
+        const text = String(tr.text || "").trim();
+        if (!text) continue;
+        if (!firstRaw) firstRaw = tr;
+        translations.push({ text, note: String(tr.note || "").trim() });
+      }
+      if (!translations.length) return null;
+      const statusSource = raw.status !== undefined && raw.status !== null ? raw.status : (firstRaw && firstRaw.status);
+      const tagsSource = raw.tags !== undefined ? raw.tags : (firstRaw && firstRaw.tags);
+      const exampleSource = raw.example !== undefined ? raw.example : (firstRaw && firstRaw.example);
+      const items = [];
+      translations.forEach((tr, index) => {
+        items.push({ num: String(index + 1), text: tr.text, note: false });
+        if (tr.note) items.push({ num: "", text: `备注：${tr.note}`, note: true });
+      });
+      return {
+        primary: term, variants: [], reading: String(raw.reading || "").trim(), pos: [],
+        items, status: normalizePersonalStatus(statusSource), tags: personalTags(tagsSource),
+        example: String(exampleSource || "").trim(), personal: true, term, translations,
+      };
+    }
+
+    function personalPlainText(entry) {
+      const lines = [entry.primary + (entry.reading ? "　【" + entry.reading + "】" : "")];
+      for (const tr of entry.translations) {
+        lines.push("・" + tr.text + (tr.note ? `　备注：${tr.note}` : ""));
+      }
+      return lines.join("\n");
+    }
+
+    function isPersonalSource(hit) {
+      if (!hit || typeof hit !== "object") return false;
+      if (hit.kind === "personal") return true;
+      return splitSourceLabel(hit.name).name === "个人库";
+    }
+
+    function localPersonalMatches(word, candidates) {
+      const terms = new Set([String(word || "").trim()]);
+      for (const candidate of Array.isArray(candidates) ? candidates : []) {
+        const text = String(candidate || "").trim();
+        if (text) terms.add(text);
+      }
+      terms.delete("");
+      const out = [];
+      const seen = new Set();
+      for (const raw of getPersonalEntries() || []) {
+        const entry = personalViewEntry(raw);
+        if (!entry || !terms.has(entry.primary) || seen.has(entry.primary)) continue;
+        seen.add(entry.primary);
+        out.push(entry);
+      }
+      return out;
+    }
+
+    // The workspace personal library is editable and authoritative for
+    // dictionary hits. Sidecar personal.json may be legacy/stale (Electron
+    // could not always write it), so rebuild the personal group from the
+    // workspace copy and place it first or last per the user's setting.
+    function mergePersonalHits(result, word) {
+      const base = result && typeof result === "object" ? result : {};
+      const rawHits = Array.isArray(base.hits) ? base.hits : [];
+      const candidates = Array.isArray(base.candidates) ? base.candidates : [];
+      const hits = rawHits.filter((hit) => (
+        hit && typeof hit === "object" && Array.isArray(hit.entries) && !isPersonalSource(hit)
+      ));
+      const entries = localPersonalMatches(String(word || base.word || ""), candidates);
+      if (entries.length) {
+        const personalHit = {
+          name: "个人库", license: "", kind: "personal", priority: 0,
+          entries: entries.map(personalPlainText), items: entries,
+        };
+        if (personalFirstEnabled()) hits.unshift(personalHit);
+        else hits.push(personalHit);
+      }
+      return Object.assign({}, base, { hits });
+    }
+
+    function localPersonalResult(word) {
+      return mergePersonalHits({ ok: true, word, hits: [], candidates: [] }, word);
+    }
+
     function dictSetView(term, reading, meaning, source) {
       const section = document.querySelector("#dictSection");
       if (!section) return;
@@ -111,10 +224,12 @@
       const readingEl = document.querySelector("#dictReading");
       const meaningEl = document.querySelector("#dictMeaning");
       const sourceEl = document.querySelector("#dictSection .dict-source");
+      const noteEl = document.querySelector("#dictSectionNote");
       if (termEl) termEl.textContent = String(term || "");
       if (readingEl) readingEl.textContent = String(reading || "");
       if (meaningEl) meaningEl.textContent = String(meaning || "");
       if (sourceEl) sourceEl.textContent = String(source || "本地词典");
+      if (noteEl) noteEl.textContent = (personalFirstEnabled() ? "个人库优先" : "词典优先") + " · 不含 TB";
       const cfg = uiConfig();
       section.hidden = !(cfg && cfg.show_dict_card);
     }
@@ -125,15 +240,30 @@
       const lookupText = String(word || "").trim();
       if (!lookupText) return;
       if (typeof rememberAssetQuery === "function") rememberAssetQuery(lookupText);
-      const h = host();
       const section = document.querySelector("#dictSection");
-      if (!h || !h.sidecar || !section) return;
+      if (!section) return;
       const seq = ++dictLookupSeq;
       dictSetView(lookupText, "", "查询中…", "本地词典");
-      const local = typeof localPersonalLookup === "function" ? localPersonalLookup(lookupText) : null;
-      if (local) {
+      if (ensurePersonalReady) {
+        try { await ensurePersonalReady(); } catch (_) {}
         if (seq !== dictLookupSeq) return;
+      }
+      const local = typeof localPersonalLookup === "function" ? localPersonalLookup(lookupText) : null;
+      const showLocalFallback = () => {
+        if (!local) return false;
+        if (seq !== dictLookupSeq) return false;
         dictSetView(local.word, "", local.entry, local.name);
+        return true;
+      };
+      // When the user prefers normal dictionaries, do not short-circuit to the
+      // workspace personal entry; merge the ordered result first.
+      if (local && personalFirstEnabled()) {
+        if (showLocalFallback()) return;
+      }
+      const h = host();
+      if (!h || !h.sidecar) {
+        if (showLocalFallback()) return;
+        dictSetView(lookupText, "", "词典查询失败：词典服务不可用", "本地词典");
         return;
       }
       try {
@@ -141,16 +271,28 @@
         if (seq !== dictLookupSeq) return;
         const result = reply && reply.ok ? reply.result : null;
         if (!result || !result.ok) {
+          if (showLocalFallback()) return;
           const reason = (result && (result.error || result.detail)) || (reply && reply.error) || "未知错误";
           dictSetView(lookupText, "", "词典查询失败：" + String(reason).slice(0, 120), "本地词典");
           return;
         }
-        const hits = Array.isArray(result.hits) ? result.hits : [];
+        const merged = mergePersonalHits(result, lookupText);
+        const hits = Array.isArray(merged.hits) ? merged.hits : [];
         const hit = hits.find((item) => item && Array.isArray(item.entries) && String(item.entries[0] || "").trim());
         if (!hit) {
-          const candidates = Array.isArray(result.candidates) && result.candidates.length
-            ? "（候选：" + result.candidates.slice(0, 3).join("、") + "）" : "";
-          dictSetView(result.word || lookupText, "", "未找到「" + lookupText + "」" + candidates, "本地词典");
+          const candidates = Array.isArray(merged.candidates) && merged.candidates.length
+            ? "（候选：" + merged.candidates.slice(0, 3).join("、") + "）" : "";
+          dictSetView(merged.word || lookupText, "", "未找到「" + lookupText + "」" + candidates, "本地词典");
+          return;
+        }
+        const more = hits.length > 1 ? " · 还有 " + (hits.length - 1) + " 个词库命中" : "";
+        if (isPersonalSource(hit) && Array.isArray(hit.items) && hit.items.length) {
+          const first = hit.items[0];
+          const meaning = first.translations.map((tr) => (
+            tr.text + (tr.note ? "（" + tr.note + "）" : "")
+          )).join(" · ");
+          dictSetView(first.primary, first.reading, (meaning || String(hit.entries[0] || "").trim()) + more,
+            hit.name || "个人库");
           return;
         }
         const entry = String(hit.entries[0] || "").trim();
@@ -158,11 +300,11 @@
         const first = lines.shift() || "";
         let reading = "";
         if (first.includes(lookupText)) reading = first.replace(lookupText, "").trim();
-        const more = hits.length > 1 ? " · 还有 " + (hits.length - 1) + " 个词库命中" : "";
-        dictSetView(result.word || lookupText, reading,
+        dictSetView(merged.word || lookupText, reading,
           (lines.join(" · ").trim() || entry) + more, hit.name || "本地词典");
       } catch (err) {
         if (seq !== dictLookupSeq) return;
+        if (showLocalFallback()) return;
         dictSetView(lookupText, "", "词典查询失败：" + String(err && err.message || err).slice(0, 120), "本地词典");
       }
     }
@@ -298,16 +440,28 @@
 
     function entryHtml(entry, word, gi, ei) {
       const senseId = "dictv-senses-" + gi + "-" + ei;
-      const items = entry.items.map((item) => {
+      const items = (entry.items || []).map((item) => {
         if (item.note) return '<li class="dictv-sense-note"><span></span><span>' + esc(item.text) + '</span></li>';
         return '<li><span class="dictv-sense-num" aria-hidden="true">' + esc(item.num) + '</span><span>' + esc(item.text) + '</span></li>';
       }).join("");
-      const senseCount = entry.items.filter((item) => !item.note).length;
+      const senseCount = (entry.items || []).filter((item) => !item.note).length;
       const term = entry.primary || word;
-      const variants = entry.variants.length ? '<div class="dictv-entry-forms" dir="auto">' + esc(entry.variants.join(" · ")) + '</div>' : "";
+      const variants = (entry.variants || []).length ? '<div class="dictv-entry-forms" dir="auto">' + esc(entry.variants.join(" · ")) + '</div>' : "";
       const reading = entry.reading ? '<div class="dictv-entry-reading" dir="auto">' + esc(entry.reading) + '</div>' : "";
-      const pos = entry.pos.length ? '<div class="dictv-pos-tags">' + entry.pos.map((part) => '<span class="dictv-pos-tag">' + esc(part) + '</span>').join("") + '</div>' : "";
-      return '<article class="dictv-entry" data-dict-entry><div class="dictv-entry-grid"><div class="dictv-entry-word"><div class="dictv-entry-term" dir="auto">' + esc(term) + '</div>' + variants + reading + pos + '</div><div class="dictv-entry-def" dir="auto"><div class="dictv-def-kicker">释义 <span>' + senseCount + ' 个义项</span></div><div class="dictv-long" data-dict-long><ol class="dictv-sense-list" id="' + senseId + '">' + items + '</ol><div class="dictv-fade" aria-hidden="true"></div></div><button class="dictv-expand" type="button" data-dict-toggle aria-expanded="false" aria-controls="' + senseId + '" hidden><span data-dict-toggle-label>展开全部</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div></div></article>';
+      const posParts = entry.personal
+        ? (Array.isArray(entry.tags) ? entry.tags : [])
+        : (Array.isArray(entry.pos) ? entry.pos : []);
+      const pos = posParts.length ? '<div class="dictv-pos-tags">' + posParts.map((part) => '<span class="dictv-pos-tag">' + esc(part) + '</span>').join("") + '</div>' : "";
+      const status = entry.personal ? normalizePersonalStatus(entry.status) : "";
+      const personalBadges = entry.personal
+        ? '<div class="dictv-entry-badges"><span class="dictv-status-pill ' + personalStatusClass(status) + '">' + esc(status) + '</span>'
+          + (openAssetCapture ? '<button class="dictv-edit-btn" type="button" data-dict-edit="' + esc(term) + '" aria-label="编辑个人词条 ' + esc(term) + '">编辑</button>' : "")
+          + '</div>'
+        : "";
+      const example = entry.personal && entry.example
+        ? '<div class="dictv-entry-example"><b>例</b><span dir="auto">' + esc(entry.example) + '</span></div>'
+        : "";
+      return '<article class="dictv-entry" data-dict-entry><div class="dictv-entry-grid"><div class="dictv-entry-word"><div class="dictv-entry-term" dir="auto">' + esc(term) + '</div>' + variants + reading + personalBadges + pos + '</div><div class="dictv-entry-def" dir="auto"><div class="dictv-def-kicker">释义 <span>' + senseCount + ' 个义项</span></div><div class="dictv-long" data-dict-long><ol class="dictv-sense-list" id="' + senseId + '">' + items + '</ol><div class="dictv-fade" aria-hidden="true"></div></div><button class="dictv-expand" type="button" data-dict-toggle aria-expanded="false" aria-controls="' + senseId + '" hidden><span data-dict-toggle-label>展开全部</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>' + example + '</div></div></article>';
     }
 
     function groupHtml(group, gi, word) {
@@ -358,9 +512,15 @@
         if (!hit || !Array.isArray(hit.entries)) continue;
         const label = splitSourceLabel(hit.name);
         const entries = [];
-        for (const raw of hit.entries) {
-          const parsed = parseEntry(raw);
-          if (parsed) entries.push(parsed);
+        if (isPersonalSource(hit) && Array.isArray(hit.items)) {
+          for (const item of hit.items) {
+            if (item) entries.push(item);
+          }
+        } else {
+          for (const raw of hit.entries) {
+            const parsed = parseEntry(raw);
+            if (parsed) entries.push(parsed);
+          }
         }
         if (entries.length) groups.push({ name: label.name, license: label.license, entries });
       }
@@ -455,10 +615,18 @@
       const entries = entriesEl();
       if (entries) {
         entries.addEventListener("click", (event) => {
-          const target = event.target && event.target.closest ? event.target.closest("[data-dict-retry],[data-dict-candidate],[data-dict-toggle]") : null;
+          const target = event.target && event.target.closest ? event.target.closest("[data-dict-retry],[data-dict-candidate],[data-dict-toggle],[data-dict-edit]") : null;
           if (!target) return;
           if (target.hasAttribute("data-dict-retry")) { openForWord(currentWord); return; }
           if (target.hasAttribute("data-dict-candidate")) { openForWord(target.getAttribute("data-dict-candidate")); return; }
+          if (target.hasAttribute("data-dict-edit")) {
+            const term = String(target.getAttribute("data-dict-edit") || "");
+            const entry = (getPersonalEntries() || []).find((item) => String(item && item.term || "") === term);
+            if (!entry) { toast("未找到本机个人词条"); return; }
+            if (!openAssetCapture) { toast("个人词库编辑不可用"); return; }
+            openAssetCapture(entry);
+            return;
+          }
           toggleEntry(target);
         });
       }
@@ -475,6 +643,9 @@
       document.addEventListener("keydown", (event) => {
         const rootEl = overlay();
         if (!rootEl || rootEl.hidden) return;
+        // The capture dialog is stacked above the dictionary overlay; its
+        // Escape/Tab handling must not close or trap the background overlay.
+        if (document.querySelector && document.querySelector("#assetCaptureOverlay:not([hidden])")) return;
         if (event.key === "Escape") { event.preventDefault(); closeOverlay(); return; }
         if (event.key !== "Tab") return;
         const box = modal();
@@ -529,9 +700,15 @@
         || activeNow.id === "dictSearchInput"
       ));
       if (box && !activeInOverlay) box.focus({ preventScroll: true });
+      if (ensurePersonalReady) {
+        try { await ensurePersonalReady(); } catch (_) {}
+        if (seq !== overlaySeq || !overlay() || overlay().hidden) return;
+      }
+      const localResult = localPersonalResult(text);
       const h = host();
       if (!h || !h.sidecar || typeof h.sidecar.call !== "function") {
-        renderError(text, "词典服务不可用");
+        if (localResult.hits.length) renderResult(localResult, text);
+        else renderError(text, "词典服务不可用");
         return;
       }
       try {
@@ -540,13 +717,17 @@
         const result = reply && reply.ok ? reply.result : null;
         if (!result || !result.ok) {
           const reason = (result && (result.error || result.detail)) || (reply && reply.error) || "未知错误";
-          renderError(text, String(reason).slice(0, 120));
+          const fallback = localPersonalResult(text);
+          if (fallback.hits.length) renderResult(fallback, text);
+          else renderError(text, String(reason).slice(0, 120));
           return;
         }
-        renderResult(result, text);
+        renderResult(mergePersonalHits(result, text), text);
       } catch (err) {
         if (seq !== overlaySeq || !overlay() || overlay().hidden) return;
-        renderError(text, String(err && err.message || err || "未知错误").slice(0, 120));
+        const fallback = localPersonalResult(text);
+        if (fallback.hits.length) renderResult(fallback, text);
+        else renderError(text, String(err && err.message || err || "未知错误").slice(0, 120));
       } finally {
         if (seq === overlaySeq) {
           const entries = entriesEl();
@@ -574,9 +755,19 @@
       return true;
     }
 
+    async function refreshAfterPersonalChange() {
+      if (overlay() && !overlay().hidden && currentWord) {
+        await openForWord(currentWord);
+        return;
+      }
+      const termEl = document.querySelector("#dictTerm");
+      const word = termEl ? String(termEl.textContent || "").trim() : "";
+      if (word && word !== "—") await lookupSelectedWord(word);
+    }
+
     bindOverlay();
 
-    return { lookupSelectedWord, openFromCard, openForWord, closeOverlay };
+    return { lookupSelectedWord, openFromCard, openForWord, closeOverlay, refreshAfterPersonalChange };
   }
 
   window.SerapiDictionaryView = { create, parseEntry, splitSourceLabel };
