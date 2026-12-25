@@ -1,5 +1,15 @@
 # SMOKE 结果（当前窗口）
 
+## 2026-12-25 E385 记忆段首窗根治（离线 + fixture 2500 段 E2E；待真实 memoQ/安装版）
+
+> 环境：隔离 dev Electron（worktree `Serapi-wt-reopen`，基于 main `e6e12f3` + 本 PR），`SERAPI_ENGINE_FIXTURE_API=1 SERAPI_WORKSPACE_ONLY=1`，临时 profile/data。fixture Engine 通过 CDP 注入 2500 段合成行（`SYNTHETIC-SRC/TGT-N`，`rowId=synthetic-row-N`），`listRows` 先返回 1..100、`jumpToRows` 返回目标中心窗口模拟真实 bridge；记录仅段号/时间/布尔。未触碰用户安装版或真实会话。**真实 memoQ/安装版待验证。**
+
+| 项 | 结果与证据 |
+|---|---|
+| E385 · fixture 2500 段重开 E2E | 种子：`serapi:lastSegmentByDocument[doc]={no:1040,key:'synthetic-row-1040'}`；在 `Page.addScriptToEvaluateOnNewDocument` 里逐 rAF 记录 body/veil/workspace opacity/active/first。时间线：`t≈90ms` workspace-booting、opacity 0、幕布未退（此时 hidden DOM `first=1`，不可见）→ `t≈143ms` `active=1040`、`first=1029`、幕布未退 → 幕布 `t≈1560ms` 才撤下，撤下时 active=1040、首行 1029。结论：**工作区第一次可见就是记忆段**；不再先可见第 1 段/前 100 段再跳。最终 `active=1040`，列表 1031..1128 附近。 |
+| E385 · 离线守卫 | `tests/test_engine_generation_guards.js`：docChanged 时先 `jumpToRows`（`listRows` 0 次），首 snapshot 为目标窗口且 current=记忆段索引，`restoreRememberedRow` 早于首次 renderList/renderEditor，首次 renderEditor 即 42；jump 失败回退 listRows；boot `readInitialRowsForDocument()` 也先走 jump。`tests/test_segment_memory.js`：暂态 total 下先预取目标块并立即恢复、无 150ms 等待。相关 `test_workspace_perf_guards.js`、`test_virtual_block_generation.js`、`test_auto_advance_focus.js`、`test_document_switch.js`、`test_tm_jump_virtual.js`、`module-wiring-contract`、`test_app_wiring_only` 通过。 |
+| 登录态核查（2026-12-25，用户报“更新后登录态丢失”） | 证据：`profile-version.json` 仍是 2026-11-30 写入的 Chromium 156 标记；2.5.4 未触发 `profile migration`/`clearStaleLoginState`；`main.js` 在 v2.5.3..v2.5.4 无 diff。真实 session 的 Cookies 文件在更新前最后一次写入为 2026-12-24 18:26:21；而我在 18:31、18:42 用**复制会话**（`real-session-full5`）启动隔离 dev/打包版并登录了 memoQ，与用户随后安装 2.5.4 的时间线重合。结论：高度怀疑是**并发复制会话登录使 memoQ 服务端失效了真实会话**（测试副作用），不是 2.5.4 清理 profile/登录态；本次未再使用真实会话，也未改登录相关代码。 |
+
 ## 2026-12-24 E383/E384 离线 + dev + 2.5.4 打包版验证（ADR-0030）
 
 > 环境：dev Electron 来自 worktree `Serapi-wt-383`（基于 main `a4e1a2b` + PR #328 改动），独立临时 profile/data。真实 memoQ 会话：隔离会话副本（cookie 导出中途失效过一次，后从完整 session 目录重制 `real-session-full5` 成功；只用测试文档）；只记行号/状态/请求计数/时长/布尔，不记正文/URL/GUID。fixture：`SERAPI_ENGINE_FIXTURE_API=1 SERAPI_WORKSPACE_ONLY=1` 合成 3 行。**NSIS 交互安装未在本次复测；2.5.4 `win-unpacked` 打包版已测。**

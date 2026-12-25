@@ -29,6 +29,8 @@ function makeHarness(options) {
     document: { querySelector: () => null },
   };
   context.window = context;
+  context.segmentDetailCache = new Map();
+  context.segmentDetailInFlight = new Map();
   vm.createContext(context);
   for (const file of ['local-edit-state.js', 'status-authority.js', 'status-sync.js', 'engine-sync.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', file), 'utf8'), context);
@@ -51,6 +53,9 @@ function makeHarness(options) {
   const activity = { detailSync: 0, renderEditor: 0 };
   const toasts = [];
   const verifyScheduled = [];
+  const events = [];
+  const bodyClasses = new Set(opts.initialBodyClasses || []);
+  let jumpRowsCalls = 0;
   const setSegments = (next) => { segments = next; };
   const noop = () => {};
   const normalizeSegments = opts.normalizeSegments || ((args) => {
@@ -62,7 +67,16 @@ function makeHarness(options) {
     })];
   });
   const base = {
-    document: { body: { classList: { contains: () => false } }, querySelector: () => null },
+    document: {
+      body: {
+        classList: {
+          contains: (name) => bodyClasses.has(name),
+          add: (name) => { bodyClasses.add(name); },
+          remove: (name) => { bodyClasses.delete(name); },
+        },
+      },
+      querySelector: () => null,
+    },
     window: context, state, PERF_ON: false, perfAdd: noop,
     $: () => ({ textContent: '' }), textProjection: opts.textProjection || null,
     editorInput: { isComposing: () => false },
@@ -75,17 +89,34 @@ function makeHarness(options) {
     REMOTE_CONTENT_FIELDS: ['tgt', 'tgtLines', 'tgtRuns', 'src', 'srcLines', 'srcRuns', 'status'],
     virtualLoadedBlocks: new Set(), virtualLoadingBlocks: new Set(), virtualBlockPromises: new Map(),
     virtualBlockLoadedAt: new Map(), virtualBlockStale: new Set(),
+    segmentDetailCache: new Map(), segmentDetailInFlight: new Map(),
     VIRTUAL_BLOCK_SIZE: 100, VIRTUAL_BLOCK_TTL_MS: 60000,
     isConfirmedStatusValue: (value) => /confirmed/i.test(String(value || '')),
     scheduleRemoteHitsInvalidation: noop,
     markVirtualBlockStaleForRowNo: noop,
     segRowHeight: () => 64,
-    renderSegmentList: noop, mergeVirtualRows: noop, makeVirtualPlaceholder: noop,
-    patchSegmentListRow: noop, renderEditor: () => { activity.renderEditor += 1; },
+    renderSegmentList: () => events.push(['renderList']), mergeVirtualRows: noop, makeVirtualPlaceholder: noop,
+    patchSegmentListRow: noop, renderEditor: (seg) => { activity.renderEditor += 1; events.push(['renderEditor', seg && seg.no]); },
+    loadVirtualBlock: async () => false,
     scheduleStatusVerification: (seg) => { verifyScheduled.push(seg); },
-    restoreRememberedRow: async () => false,
+    restoreRememberedRow: async (options) => {
+      if (typeof opts.restoreRememberedRow === 'function') {
+        events.push(['restore-start', !!(options && options.totalAuthoritative)]);
+        const result = await opts.restoreRememberedRow({ events, options });
+        events.push(['restore-end', !!result]);
+        return result;
+      }
+      return false;
+    },
+    rememberedRowForDocument: typeof opts.rememberedRowForDocument === 'function'
+      ? opts.rememberedRowForDocument : () => null,
     loadSegmentDetail: noop, saveDraftNow: noop, saveDraft: noop,
-    applySnapshot: (snapshot) => { segments = snapshot.segments; return true; },
+    applySnapshot: (snapshot, options) => {
+      events.push(['apply', !!(options && options.documentChanged), Number(snapshot.current) || 0]);
+      segments = snapshot.segments;
+      state.current = Math.max(0, Math.min(segments.length - 1, Number(snapshot.current) || 0));
+      return true;
+    },
     updateDataSource: noop, scheduleAmbientWork: noop, refreshVisibleStatuses: async () => {},
     rememberWorkspaceRows: noop, ensureVirtualScaffold: noop, enableVirtualRows: noop,
     rowsSignature: () => 'sig', resetDocumentFilterForDocumentChange: noop,
@@ -144,6 +175,11 @@ function makeHarness(options) {
       return { ok: true, value: { ok: true, rows } };
     }
     if (name === 'refreshRowCacheByRow') return { ok: true, value: { ok: true } };
+    if (name === 'jumpToRows') {
+      jumpRowsCalls += 1;
+      if (typeof opts.jumpToRows === 'function') return opts.jumpToRows(args);
+      throw new Error('unexpected engine API ' + name);
+    }
     throw new Error('unexpected engine API ' + name);
   };
   context.serapiHost = {
@@ -160,7 +196,8 @@ function makeHarness(options) {
   };
   const api = context.window.SerapiEngineSync.create(deps);
   return {
-    api, context, counters, activity, toasts,
+    api, context, counters, activity, toasts, events, bodyClasses,
+    jumpRowsCalls: () => jumpRowsCalls,
     statusDowngradeAllowed: base.statusDowngradeAllowed,
     statusRank: base.statusRank,
     verifyScheduled,
@@ -376,11 +413,98 @@ async function virtualPeriodicPatchStillAllowsVerifiedDowngrade() {
     'E377: verified downgrade still notifies the filter status cache');
 }
 
+async function documentOpenStartsAtRememberedRowWindow() {
+  const NEW_DOC = 'https://example.test/projects/p/docs/new';
+  const h = makeHarness({
+    initialTarget: 'old-tgt',
+    segments: [makeSegment(1), makeSegment(2), makeSegment(3)],
+    listRowsTotal: 100,
+    rememberedRowForDocument: (url) => url === NEW_DOC ? { no: 42, key: 'k42' } : null,
+    jumpToRows: (args) => {
+      assert.deepStrictEqual(Array.from(args), [42]);
+      return { ok: true, value: { ok: true, total: 3, rows: [
+        { rowNo: 9, key: 'k9' }, { rowNo: 42, key: 'k42' }, { rowNo: 43, key: 'k43' },
+      ] } };
+    },
+    normalizeSegments: (args) => (args.rows || []).map((row) => makeSegment(Number(row.rowNo), { key: row.key })),
+    restoreRememberedRow: async ({ events }) => { events.push(['restore']); return true; },
+  });
+  // The Engine already navigated to a new document while the workspace still
+  // points at the old URL. This is the home auto-restore / document-switch path.
+  h.context.serapiHost.info = async () => ({ engineUrl: NEW_DOC });
+  await h.api.refreshWorkspaceFromEngine(true);
+  assert.strictEqual(h.jumpRowsCalls(), 1,
+    'E385: reopening asks the bridge for a window centered on the remembered row');
+  assert.strictEqual(h.counters.listRows(), 0,
+    'E385: the default first-100 listRows snapshot is not installed when a remembered row exists');
+  assert.strictEqual(h.getSegments()[0].no, 9,
+    'E385: the first installed snapshot is the target-centered window, not rows 1..100');
+  assert.ok(h.getSegments().some((seg) => Number(seg.no) === 42 && seg.key === 'k42'),
+    'E385: the remembered row is present in the first snapshot window');
+  const restoreAt = h.events.findIndex((event) => event[0] === 'restore');
+  const firstListAt = h.events.findIndex((event) => event[0] === 'renderList');
+  const firstEditorAt = h.events.findIndex((event) => event[0] === 'renderEditor');
+  assert.ok(restoreAt >= 0 && firstListAt > restoreAt && firstEditorAt > restoreAt,
+    'E385: the remembered selection resolves before any list/editor render');
+  const applyEvent = h.events.find((event) => event[0] === 'apply');
+  assert.ok(applyEvent && applyEvent[1] === true && applyEvent[2] === 1,
+    'E385: the remembered row is the snapshot current before the virtual scaffold expands');
+  assert.strictEqual(h.events[firstEditorAt][1], 42,
+    'E385: the very first editor render after the document change is the remembered row');
+  assert.ok(h.events.some((event) => event[0] === 'apply' && event[1] === true),
+    'E385: the snapshot is still installed as a document change');
+  assert.strictEqual(h.getDocumentUrl(), NEW_DOC);
+}
+
+async function rememberedWindowFailureFallsBackToFirstSnapshot() {
+  const NEW_DOC = 'https://example.test/projects/p/docs/new';
+  const h = makeHarness({
+    initialTarget: 'old-tgt',
+    rememberedRowForDocument: (url) => url === NEW_DOC ? { no: 42, key: 'k42' } : null,
+    jumpToRows: () => ({ ok: false, err: 'synthetic jump failure' }),
+    restoreRememberedRow: async () => true,
+  });
+  h.context.serapiHost.info = async () => ({ engineUrl: NEW_DOC });
+  await h.api.refreshWorkspaceFromEngine(true);
+  assert.strictEqual(h.jumpRowsCalls(), 1, 'the remembered window is attempted first');
+  assert.strictEqual(h.counters.listRows(), 1,
+    'a failed remembered-window jump falls back to the normal listRows window');
+  assert.ok(h.getSegments().length > 0, 'the workspace still receives a snapshot after fallback');
+}
+
+async function bootInitialRowsUsesRememberedWindow() {
+  const NEW_DOC = 'https://example.test/projects/p/docs/new';
+  const h = makeHarness({
+    rememberedRowForDocument: (url) => url === NEW_DOC ? { no: 42, key: 'k42' } : null,
+    jumpToRows: (args) => {
+      assert.deepStrictEqual(Array.from(args), [42]);
+      return { ok: true, value: { ok: true, total: 100, rows: [{ rowNo: 42, key: 'k42' }, { rowNo: 43, key: 'k43' }] } };
+    },
+  });
+  h.context.serapiHost.info = async () => ({ engineUrl: NEW_DOC });
+  const listed = await h.api.readInitialRowsForDocument();
+  assert.strictEqual(h.jumpRowsCalls(), 1, 'E385: boot reads the remembered-row window before the first snapshot');
+  assert.strictEqual(h.counters.listRows(), 0, 'E385: boot does not fetch the default first-100 window when memory exists');
+  assert.strictEqual(Number(listed.value.rows[0].rowNo), 42);
+  assert.strictEqual(Number(listed.value.total), 100);
+}
+
 (async () => {
+  const appSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
+  const engineSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'engine-sync.js'), 'utf8');
+  assert.ok(appSource.includes('const listed = await engineSync.readInitialRowsForDocument();')
+    && engineSource.includes('async function jumpToRememberedRows(docUrl, rememberedHint)')
+    && engineSource.includes('if (docChanged) listed = await jumpToRememberedRows(docUrl, rememberedEntry);')
+    && appSource.includes('rememberedRowForDocument: rememberedRowForDocument,')
+    && appSource.includes('function rememberedRowForDocument(docUrl) { return segSelect.rememberedRowForDocument(docUrl); }'),
+    'E385: both cold boot and document open ask for the remembered-row window before applying a snapshot');
   await staleRemoteContentRowsAreDiscarded();
   await freshRemoteContentRowsAreApplied();
   await sameDocumentReselectForcesOneRefresh();
   statusOnlyRemoteUpdateDoesNotRebuildEditor();
+  await documentOpenStartsAtRememberedRowWindow();
+  await rememberedWindowFailureFallsBackToFirstSnapshot();
+  await bootInitialRowsUsesRememberedWindow();
   await virtualPeriodicPatchDoesNotDowngradeConfirmedRow();
   await virtualPeriodicPatchKeepsLegacyNoFreshStatusBehavior();
   await virtualPeriodicPatchAllowsLocalWriteDowngrade();

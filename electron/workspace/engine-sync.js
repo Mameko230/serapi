@@ -140,6 +140,34 @@ function create(deps) {
     const hasPendingRememberedRowRestore = typeof deps.hasPendingRememberedRowRestore === "function"
       ? deps.hasPendingRememberedRowRestore
       : () => false;
+    const rememberedRowForDocument = typeof deps.rememberedRowForDocument === "function"
+      ? deps.rememberedRowForDocument
+      : () => null;
+    // E385: open the first data window at the remembered row instead of the
+    // bridge's default first 100 rows. jumpToRows returns the target-centered
+    // window atomically; restoreRememberedRow still verifies the saved key.
+    async function jumpToRememberedRows(docUrl, rememberedHint) {
+      const host = window.serapiHost;
+      const remembered = rememberedHint || rememberedRowForDocument(String(docUrl || "").trim());
+      if (!host || !host.invokeEngineApi || !remembered || !remembered.no) return null;
+      try {
+        const jumped = await host.invokeEngineApi("jumpToRows", [Number(remembered.no)]);
+        const payload = jumped && jumped.ok !== false ? (jumped.value || jumped) : null;
+        const rows = payload && payload.ok && Array.isArray(payload.rows) ? payload.rows : [];
+        const hasTarget = rows.some((row) => Number(row && (row.rowNo !== undefined ? row.rowNo : row.no)) === Number(remembered.no));
+        if (hasTarget) return { ok: true, value: { ok: true, rows, total: payload.total } };
+      } catch (_) {}
+      return null;
+    }
+    async function readInitialRowsForDocument(docUrl) {
+      let targetUrl = String(docUrl || "").trim();
+      if (!targetUrl) {
+        try { const info = await window.serapiHost.info(); targetUrl = String((info && info.engineUrl) || ""); } catch (_) {}
+      }
+      const jumped = await jumpToRememberedRows(targetUrl);
+      if (jumped) return jumped;
+      return await window.serapiHost.invokeEngineApi("listRows", []);
+    }
 function applyRemoteSegment(remote) {
   if (!remote || getWorkspaceSource() !== "engine-listRows") return;
   if (textProjection && typeof textProjection.projectSegmentText === "function") {
@@ -567,7 +595,10 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
     // 文档总段数。工作区列表由 filterHits 驱动，暂停整文档刷新，绝不拿命中数
     // 覆盖文档总段数/骨架。
     if (getFilterNativeStatusActive() || getFilterNativeStatusBusy()) return false;
-    const listed = (preloaded && Array.isArray(preloaded.rows))
+    const rememberedEntry = docChanged ? rememberedRowForDocument(String(docUrl || "").trim()) : null;
+    let listed = null;
+    if (docChanged) listed = await jumpToRememberedRows(docUrl, rememberedEntry);
+    if (!listed) listed = (preloaded && Array.isArray(preloaded.rows))
       ? { ok: true, value: { ok: true, rows: preloaded.rows, total: preloaded.total } }
       : await host.invokeEngineApi("listRows", []);
     if (listed && listed.ok && listed.value && listed.value.ok && listed.value.filtered) {
@@ -695,6 +726,16 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
         // pulled a successfully jumped row back to the previous active row.
         if (!force && activeKey && !docChanged &&
             !normalized.result.segments.some((row) => row.key === activeKey)) return false;
+        // E385: the first snapshot's window is centered on the remembered row;
+        // make that row the snapshot's current before applySnapshot/scaffold so
+        // even the scaffold's own first render targets it (no row-1 flash).
+        if (docChanged && rememberedEntry && Array.isArray(normalized.result.segments)) {
+          const targetIndex = normalized.result.segments.findIndex((seg) => (
+            Number(seg && seg.no) === Number(rememberedEntry.no)
+            && String(seg && seg.key || "").trim() === String(rememberedEntry.key || "").trim()
+          ));
+          if (targetIndex >= 0) normalized.result.current = targetIndex;
+        }
         if (docChanged) {
           // E282: 真实换文档：命中面板与缓存全部作废。applySnapshot 本身不再
           // 无条件清空 getHits()（同文档刷新无权清空），docChanged 由这里负责。
@@ -733,6 +774,17 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
           }
         }
         ensureVirtualScaffold();
+        // E385 root fix: the initial row window is already centered on the
+        // remembered row (jumpToRememberedRows above). Resolve it before any
+        // scaffold/list/editor render or block load can paint another row.
+        let restoredRememberedRow = false;
+        if (docChanged) {
+          try {
+            restoredRememberedRow = await restoreRememberedRow({
+              totalAuthoritative: expectedTotal > 0,
+            });
+          } catch (_) {}
+        }
         if (!getVirtualRowsEnabled() && getDocumentRowTotal() > getSegments().length) {
           enableVirtualRows(getDocumentRowTotal(), getSegments());
           renderSegmentList();
@@ -758,14 +810,6 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
         setLastRowsSignature(signature);
         scheduleAmbientWork(getSegments()[state.current], state.current, 0);
         setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 320);
-        let restoredRememberedRow = false;
-        if (docChanged) {
-          try {
-            restoredRememberedRow = await restoreRememberedRow({
-              totalAuthoritative: expectedTotal > 0,
-            });
-          } catch (_) {}
-        }
         if (!restoredRememberedRow) loadSegmentDetail(state.current);
         setEngineRefreshTries(0);
         toast(`memoQ 文档已就绪：${getSegments().length} 段`);
@@ -813,6 +857,8 @@ async function pollEngineForRealRows() {
       loadVirtualBlock,
       loadVirtualBlockNow,
       preloadRememberedBlock,
+      jumpToRememberedRows,
+      readInitialRowsForDocument,
       scheduleVirtualScroll,
       scheduleEngineRefresh,
       refreshWorkspaceFromEngine,

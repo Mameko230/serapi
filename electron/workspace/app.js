@@ -440,7 +440,7 @@ async function loadEngineSnapshot() {
   // briefly; with no data the welcome screen takes over instead of demo rows.
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      const listed = await host.invokeEngineApi("listRows", []);
+      const listed = await engineSync.readInitialRowsForDocument();
       if (listed && listed.ok && listed.value && listed.value.ok) {
         if (listed.value.filtered) {
           // 工作区重载后引擎仍停在上一次原生状态过滤上：清掉再重试，绝不把
@@ -510,13 +510,13 @@ function ensureVirtualScaffold() {
 
 function enableVirtualRows(total, loadedRows) {
   if (total <= segments.length) return false;
-  const byNo = new Map();
+  const byNo = new Map(); const activeNo = segments[state.current] && Number(segments[state.current].no); // E385: keep current row no
   for (const row of loadedRows || []) {
     if (row && Number(row.no) >= 1) byNo.set(Number(row.no), row);
   }
   const next = new Array(total);
   for (let i = 1; i <= total; i += 1) next[i - 1] = byNo.get(i) || makeVirtualPlaceholder(i);
-  setSegments(next);
+  setSegments(next); if (activeNo) state.current = Math.max(0, next.findIndex((seg) => Number(seg && seg.no) === activeNo));
   virtualRowsEnabled = true;
   virtualTotal = total;
   virtualDocumentUrl = currentDocumentUrl;
@@ -3693,6 +3693,7 @@ const engineSync = window.SerapiEngineSync.create({
   renderEditor,
   restoreRememberedRow: restoreRememberedRowForDocument,
   hasPendingRememberedRowRestore: hasPendingRememberedRowRestoreForDocument,
+  rememberedRowForDocument: rememberedRowForDocument,
   loadSegmentDetail,
   saveDraftNow,
   saveDraft,
@@ -4263,6 +4264,7 @@ function scanFullDocumentForSimilar() { return bootGlue.scanFullDocumentForSimil
 function initSimilarScan() { return bootGlue.initSimilarScan(); }
 function restoreRememberedRowForDocument(options) { return segSelect.restoreRememberedRow(options); }
 function hasPendingRememberedRowRestoreForDocument() { return segSelect.hasPendingRestore(); }
+function rememberedRowForDocument(docUrl) { return segSelect.rememberedRowForDocument(docUrl); }
 function clearSegmentMemoryForDocument() { return segSelect.clearRememberedRows(); }
 function bootWorkspace() { return bootGlue.bootWorkspace(); }
 document.querySelector("#tmReturn")?.addEventListener("click", restoreTmReturn);

@@ -1544,3 +1544,17 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 6. **外部纯文本回退**：将剪切所得纯文本粘贴（无 payload）仍只插入可读文本、不猜 Tag；不出现额外换行。
 7. **守卫**：`tests/test_clipboard_e378.js`、`tests/test_confirm_badge_e383.js`（cut 静态接线）、`electron/tests/workspace-contract.js`、`docs/design/UI_TAG_SPEC.md` §4.6；fixture 实测记录在 `docs/SMOKE_RESULTS.md` E384 节。
 8. 结果：☑ 真实 memoQ dev 通过（row9 单 target pill Ctrl+X→Ctrl+V：pill 1→0→1、行数 1、字数 34→24→34、提示「已插入 TM 片段」无跳过/无额外换行；source-only 与 mixed 剪切均未删除；row9 重载后恢复 34 字/1 原生 pill/R2）。锁定段、pill-only 行、多行剪切与安装版 2.5.4 待后续/发布后补测。
+
+## E385 重开/恢复/切换文档首个窗口直接定位记忆段（根治，非遮罩延迟显示）（2026-12-25）
+
+> 状态：☐ 待真实 memoQ/安装版验证（离线守卫 + fixture 2500 段 E2E 通过；记录见 `docs/SMOKE_RESULTS.md`）。P0 相邻：文档切换/恢复、当前段状态；不改写回/确认语义。
+> 用户要求：不是“先隐藏等恢复”的创可贴；工作区一显示就必须是上次选中段，且不能靠延迟可见掩盖问题。
+
+1. **深段重开（核心）**：在含 ≥1000 段的文档选一个深段（例如 1040），确认“记住上次打开的文档及所在段”开启；关闭文档/退出后重新打开（或从主页自动恢复上次文档）。预期：工作区**第一次可见**时，左栏列表就在 1040 附近、活动行=1040、编辑器显示该段；不得先出现第 1–100 段/第 1 段活动后跳。用帧级探针记录首次可见帧（启动幕布退下/workspace opacity 非 0/home 退出）的 active 段号，必须为记忆段。
+2. **首屏 DOM 口径**：允许启动幕布/`workspace-booting` 隐藏期间存在瞬时脚手架 DOM，但任何可见帧不得出现首窗口活动行；不能只靠“更晚才显示”掩盖（本实现首 snapshot 本身即目标窗口，`current`=记忆段，虚拟脚手架按段号保留当前行）。
+3. **操作竞争**：在打开瞬间（幕布未退/请求未回）点击/输入不会打乱恢复顺序；工作区可交互时必须已经定位在记忆段；不得被旧首窗覆盖。
+4. **从主页/任务选择器/引擎切文档**：对已有记忆的目标文档同样首个窗口=记忆段；当前 URL 已切到新文档而工作区仍旧文档时，不出现新文档前 100 段闪屏；任务选择器保持到恢复完成。
+5. **无记忆/记忆失效**：无记忆文档仍从第 1 段起；记忆行身份不符/越界时清理并回退首可见；`jumpToRows` 失败/旧适配器/残留过滤时回退 `listRows` 首窗 + 既有 pending restore，记忆不被误删；弱网重试仍能恢复。
+6. **回归**：虚拟列表窗口/滚动加载/高度测量、切段聚焦、TM/TB/QA、自动前进、E307 boot 首屏不闪、写回/确认/草稿语义、Engine 行不被自动激活（无写回）；不得新增 localStorage key/内容缓存/网络目的地。
+7. **守卫**：`tests/test_engine_generation_guards.js`（docChanged 先 `jumpToRows` 后首 snapshot、current=记忆段、restore 先于首渲染、失败回退 listRows、boot 读取路径）、`tests/test_segment_memory.js`（暂态 total 先预取目标块）、`tests/test_workspace_perf_guards.js`、`tests/test_virtual_block_generation.js`、`tests/test_auto_advance_focus.js`、`electron/tests/*`；fixture 2500 段 E2E 记录见 `docs/SMOKE_RESULTS.md`。
+8. 结果：☐ 未在真实 memoQ/安装版复测；fixture E2E 首次可见 active=1040、首窗 1029..1128。
