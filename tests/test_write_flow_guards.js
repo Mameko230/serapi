@@ -100,7 +100,7 @@ function makeHarness(options) {
     getWorkspaceSource: () => 'engine-listRows',
     getSegmentDetailCache: () => detailCache,
     getStatusDowngradeAllowed: () => downgrade,
-    getSegments: () => segments, cleanTargetLines: () => ['new'],
+    getSegments: () => segments, cleanTargetLines: () => (opts.cleanLines || ['new']).slice(),
   });
   return { api, seg, status, toasts, clearedDrafts, savedDrafts, writes, confirms, decisions, downgrade, refreshCalls, patchedStatuses, renders, selected, settlementCalls };
 }
@@ -370,6 +370,60 @@ async function settlementCallbacksProjectOnlyVerifiedTerminalState() {
   assert.ok(!f.toasts.some((m) => m.includes('已核验')), 'verification failure must not be reported as final success');
 }
 
+async function cleanRowWithoutChangesDoesNotWrite() {
+  const h = makeHarness({
+    cleanLines: ['old'],
+    segment: {
+      status: 'confirmed', _dirty: false, _userEdited: false,
+      tgt: 'old', _serverTgt: 'old', _localEditSeq: 0,
+    },
+  });
+  const saved = await h.api.saveCurrentSegment(false);
+  assert.strictEqual(saved.ok, true);
+  assert.strictEqual(saved.wrote, false, 'an unchanged clean row reports that nothing was written');
+  assert.strictEqual(saved.unchanged, true);
+  assert.strictEqual(h.writes.length, 0, 'no modified text must not issue a PUT');
+  assert.strictEqual(h.decisions.length, 0, 'unchanged save exits before write policy or status side effects');
+  assert.ok(h.toasts.includes('无修改，未写回'), h.toasts);
+  assert.ok(h.status.textContent.includes('无修改，未写回'), h.status.textContent);
+}
+
+async function confirmedRowTextChangeWritesWithoutUserEditedFlag() {
+  const h = makeHarness({
+    cleanLines: ['new'],
+    segment: {
+      status: 'confirmed', _dirty: false, _userEdited: false, _draftRestored: false,
+      tgt: 'old', _serverTgt: 'old', _localEditSeq: 0,
+    },
+  });
+  await h.api.saveCurrentSegment(false);
+  assert.strictEqual(h.writes.length, 1,
+    'a confirmed row whose editor text differs from the server baseline still writes even if snapshots lost _userEdited');
+  assert.deepStrictEqual(Array.from(h.writes[0][0]), [{ t: 'text', v: 'new' }]);
+  assert.strictEqual(h.seg._serverTgt, 'new');
+}
+
+async function emptyPrivateBaselineDoesNotCauseSpuriousConfirmWrite() {
+  const h = makeHarness({
+    cleanLines: ['server-text'],
+    segment: {
+      status: 'confirmed', _dirty: false, _userEdited: false,
+      tgt: 'server-text', _serverTgt: '', _localEditSeq: 0,
+    },
+  });
+  const saved = await h.api.saveCurrentSegment(false);
+  assert.strictEqual(saved.unchanged, true,
+    'an empty private baseline falls back to seg.tgt, so a clean Ctrl+S is still unchanged');
+  assert.strictEqual(h.writes.length, 0, 'an empty private baseline cannot turn Ctrl+S into a PUT');
+
+  const confirmed = await h.api.saveCurrentSegment(true);
+  assert.strictEqual(h.writes.length, 0,
+    'an empty private baseline cannot turn Ctrl+Enter into a spurious text write');
+  assert.strictEqual(h.confirms.length, 1, 'Ctrl+Enter still submits the confirmation when no text needs writing');
+  assert.deepStrictEqual(Array.from(h.confirms[0]), [7, '6', h.seg._confirmRequestId]);
+  assert.ok(confirmed && confirmed.ok !== false, JSON.stringify(confirmed));
+}
+
 (async () => {
   await earlyConfirmFailureToastIsNotOverwritten();
   await confirmAckKeepsDraftUntilQuietWindowSettlement();
@@ -382,6 +436,9 @@ async function settlementCallbacksProjectOnlyVerifiedTerminalState() {
   await savingConfirmedRowProjectsServerStatusAndForcesRefresh();
   await confirmedAutoAdvanceDoesNotRebuildTheOldEditor();
   await confirmedLastRowDoesNotRebuildTheEditor();
+  await cleanRowWithoutChangesDoesNotWrite();
+  await confirmedRowTextChangeWritesWithoutUserEditedFlag();
+  await emptyPrivateBaselineDoesNotCauseSpuriousConfirmWrite();
   await staleWriteDoesNotOverwriteNewerLocalEdit();
   await saveIsSingleFlightForSameDocumentRow();
   console.log('WRITE_FLOW_GUARDS_TEST: PASS');
