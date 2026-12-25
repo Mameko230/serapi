@@ -111,6 +111,8 @@
 | E397 Ctrl+R 重载连接标签：`updateDataSource` 先按 `workspaceSource` 更新 `memoQ 已连接/未连接` 与 offline 样式，再处理已从当前 index.html 删除的兼容 `#dataSource` 节点；恢复文档时不再错误停在未连接，且不重新引入加载成功 toast | `tests/test_workspace_connection_state.js` | PR #383；dev 真机 Ctrl+R（合成 2500 段测试文档） |
 | E398 底部浮窗收敛：后台 bridge health 失败/超时/降级不 toast、不插调试按钮但仍阻断写入；自动更新失败/已是最新静默；文档就绪、确认成功/待处理、草稿选择等重复成功 toast 静默；核验失败/写回失败/冲突/动作阻断提示保留 | `tests/test_engine_events.js`、`tests/test_update_center.js`、`tests/test_engine_generation_guards.js`、`tests/test_quiet_notifications.js` | PR #384；dev 真机（合成测试文档） |
 
+| E399 深段记忆视图/跳转回归 + 相似句自动计数 + dev bridge 新鲜度：切文档旧300行窗口不覆盖虚拟脚手架；boot/切换后目标段可见；相似句隐藏时仍更新徽标/候选；npm start prestart 重建握手 bundle，术语健康 ready | `tests/test_segment_window_race.js`、`tests/test_segment_memory.js`、`tests/test_similar_view.js`、`tests/test_bridge_build.js`、`tests/test_startup_motion.py`、`electron/tests/source-smoke.js` | PR #385；dev 合成文档深段切换/跳转、实际保存确认、实际添加测试术语；fresh boot 可见性 |
+
 ## 历史
 
 - [完整功能守卫索引归档](archive/feature-guard/FEATURE_GUARD_INDEX_2026-12-08.md)

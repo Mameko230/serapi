@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | E399 恢复记忆段视口/跳转、相似句自动计数、dev 桥接握手与全功能冒烟 | #385 | Mameko230 | 193/193 + Electron 12/12 + source smoke + dev 实测 |
 | 待发版 | fix | E397 Ctrl+R 重载后连接标签误显示未连接 | #383 | Mameko230 | 行为测试 + dev 真机 Ctrl+R |
 | 待发版 | ui | E398 底部浮窗收敛：静默后台状态与重复成功提示 | #384 | Mameko230 | 行为测试 + dev 真机（见详细记录） |
 | 待发版 | perf | CPU 性能预算进入全量 CI（过滤/TM 跳转/命中身份） | #361 | Mameko230 | `tests/test_perf_budget.js` |
@@ -30,6 +31,19 @@
 - **实现**：由 `workspaceSource === "engine-listRows"` 计算连接状态，先调用 `setConnectionState(connected)`，再尝试更新仅为兼容旧 DOM 外壳保留的可选 `#dataSource`；删除不再可达的旧“已加载 memoQ 实时数据”成功 toast（不复活浮窗）。未改数据来源、桥接状态机、写回、存储或网络。
 - **数据流向/边界**：无新增网络/存储/IPC；只根据现有内存状态更新可见连接标签，不记录或输出正文、URL、GUID、账号。
 - **守卫与验证**：新增 `tests/test_workspace_connection_state.js`（真实 app 函数；缺失/存在旧节点，engine-listRows 显示已连接、非 engine 显示未连接，且无成功 toast）；`run_all --full` 191/191、Electron 12/12、`check_arch` PASS。dev 真机合成测试文档严格重载：timeOrigin 变化且旧 marker 消失后，`memoQ 未连接 → memoQ 已连接`、offline class 移除、segments=2500、记忆段保留、`virtualDocumentUrl` 匹配、无 loading/booting 标志、无运行时异常。
+### E399 记忆段视口/跳转、相似句计数、dev bridge 与全功能冒烟（2026-12-26）
+
+- **用户报告**：切文档记住当前段但视图漂到约200段；跳转失效；相似句数字不点击不更新；术语 `Bridge 未就绪`。授权在合成测试文档上破坏性验证并可实际添加测试术语。
+- **根因/修复**：
+  - `segment-list.js`：`docChanged` 暂时关闭虚拟列表时，滚动重置可启动旧的非虚拟 `loadMoreSegments(windowRows,300)`；其回复在虚拟脚手架已恢复后覆盖状态，当前段从1500被改成1467，scrollTop映射到232–240。新增文档切换/虚拟模式闸门，请求回复后重新校验并丢弃；真机受控深段切换修复后保持当前段1500可见1496–1504。
+  - `boot-glue.js` / `segment-select.js`：fresh boot 没有浏览器上次 scroll 恢复，初次中滚可能在布局未稳时丢失。boot 移除 `workspace-booting` 后显式 `revealSegmentInList(current,"center")`；remembered restore 在主导航后120ms 再中滚一次。fresh dev 实测1500可见1495–1503。
+  - `similar-view.js`：抽屉隐藏时提前 return，导致不调用 `rememberSegments()`/不构建候选项，徽标一直为旧值。现在始终基于已加载队列更新 count/tooltip/候选状态，但隐藏时仍不改抽屉 DOM/详情状态。dev 中隐藏时徽标自动为6，打开显示6张卡片。
+  - `electron/package.json`：dev `npm start` 复用旧 `bridge/bundle.js`（缺 `__serapiBridgeReady`），主进程握手 mismatch，旧 md 仍可读数据，故 UI 已连接但术语被禁。加入 `prestart: npm run build:bridge` 并测试生成物含握手字段；真机重启日志 handshake ready，健康 ready/schema1/writeBlocked=false；在测试术语库实际添加 `回帰確認用語_20261226 / 回归验证术语_20261226` 成功。
+  - `electron/tests/source-smoke.js`：修正陈旧 Tag 规则选择器/关闭函数、await `pageMeta()` 与当前 `engineMeta` 检查，使全功能源码冒烟继续执行。
+- **数据流向/边界**：无新增网络目的地/遥测/持久缓存；自动重建的是现有被忽略 bridge 生成物。dev 破坏性验证只在合成测试文档：第1491段追加 `[DEVSMOKE-20261226]` 并真实保存/确认；测试术语只写入 `Serapi测试用术语库`。业务文档未读写或上传。
+- **守卫**：新增 `tests/test_segment_window_race.js`；更新 `test_segment_memory.js`、`test_similar_view.js`、`test_bridge_build.js`、`test_startup_motion.py`。`run_all --full` **193/193 PASS**、Electron contracts **12/12**、`check_arch` PASS、脱敏扫描 PASS；修正后 source smoke 11/11 PASS。
+- **证据记录**：[SMOKE_RESULTS.md](SMOKE_RESULTS.md) 2026-12-26 E399 全功能回归/dev 冒烟节（含改动与验证汇总）。
+
 ### E398 底部浮窗收敛（2026-12-26）
 
 - **问题/决定（B，用户反馈）**：底部全局 toast 过于频繁，包括后台 bridge handshake 未就绪、自动更新检查提示“已是最新版本”、文档就绪/成功确认等不需要用户处理的代码层状态。用户要求只在有必要提醒时弹，例如核验失败。
