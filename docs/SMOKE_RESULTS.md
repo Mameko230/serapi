@@ -1,5 +1,19 @@
 # SMOKE 结果（当前窗口）
 
+## 2026-12-25 E386 确认后核验/状态刷新不重建编辑器 + 原文可拖选（离线 + 隔离 fixture；待真实 memoQ/安装版）
+
+> 环境：隔离 dev Electron（main `427c813` + 本 PR），`SERAPI_ENGINE_FIXTURE_API=1 SERAPI_WORKSPACE_ONLY=1`，临时 profile/data（`%TEMP%\serapi-e386-fixture`）；CDP 注入合成 Engine API（行内容为 `Source one./Target one.` 等，`rowId=r1..r3`）；确认/写入/状态均为合成。**未登录/未连接真实 memoQ，未触碰安装版进程（7 个 Serapi 进程保持运行）和用户真实会话。** 记录仅段号/时间/布尔/合成文本，不含真实项目数据。
+
+| 项 | 结果与证据 |
+|---|---|
+| E386 · 离线门禁 | `python tests/run_all.py --full` → **183/183 passed**（60.3s）；`npm --prefix electron test` → 12/12；`python scripts/check_arch.py` → PASS。新增/扩展：`test_engine_generation_guards.js`（status-only 轮询原位投影不 apply/render/detail、live 对象保留、status 更新、hits 刷新、签名短路、真实文本变化仍全量）、`test_write_flow_guards.js`（末行确认不重绘）、`test_engine_events.js`（row-changed 不排 detail/全量）、`test_segment_memory.js`（pointerdown 不抢焦点/重绘丢焦恢复）、`test_editor_render_guard.js`（root 持焦恢复 caret）。 |
+| E386 · 修复前对照（隔离 fixture，`#codePane .b-target-editor` 节点身份变化计重建） | 单段（确认后无下一行）：确认后约 **43 ms** 一次、约 **3.8 s** 一次（3.8 s 那次实际是 2 次 `renderEditor`：全快照 + loadSegmentDetail），光标/焦点丢失。多段（自动前进到第 2 行）：仅自动前进换新行时约 7–35 ms 的初始渲染；约 **3.8 s** 的 3 s 轮询再替换 DOM 2 次，**光标 offset 2→0**。模拟 `row-changed`：除自动前进外，约 **2.5 s、2.8 s** 又重建（含 detail sync），之后轮询再重建。 |
+| E386 · 修复后（同一 fixture/流程） | 单段：确认后到观察结束 **0 次**重建，`#targetState` R2、待核验/已核验文字更新；无外部交互时放置的光标（offset 3）未被刷新链重置。多段：仅自动前进到新行的首轮 2 次渲染（约 8–25 ms，属于切到新行）；之后 **3.8 s 轮询、`row-changed`、`rows-updated`/`row-content-updated` 均 0 次重建**；无外部交互时光标 offset 2 保持，在行中插入 `Z` 后 offset 3、状态「草稿」正常。（fixture 窗口可见，人工点击/移焦会改变 activeElement，不纳入“重置”判定；以 DOM 节点身份重建计数为准。） |
+| E386 · 原文拖选（可信 CDP 鼠标，行首→行尾） | 修复前：确认后 1–3 秒内前三次拖选，`getSelection()` 为空、`activeElement` 仍是 `targetEditor`（5 s `focusout` 恢复器抢回焦点）；5 s 后 control 拖选才得到 `Source two.`。修复后：确认后第一次拖选即得到 `Source two.`（activeElement 回到 body），后续两次同样成功；pointerdown 后 recovery 让位，未见选区被抢。 |
+| E386 · 颜色核查（用户截图） | fixture 假 API 直接返回 raw `partiallyEdited`，旧 `status-sync.patchStatusRow` 未归一化，原位 patch 后 `class="badge "`、`data-status="partiallyEdited"`、颜色默认墨色、indicator 无状态色。真实 bridge `bridge/row_status.js fromMeta` + `rows_runtime`/`rows_api` 会把 raw 状态映射为 canonical（`partiallyEdited→edited`、`reviewer2Confirmed→reviewer2` 等），安装版 real path 不应出现；本次同时在 `status-sync` 状态原位投影统一 `normalizeStatus`，fixture 复测 `badge edited`、颜色 `rgb(180,83,9)`、indicator amber；R2 violet 保持。 |
+| E386 · 范围/不变量 | 不改写回/确认/核验协议、P0 状态权威规则、存储/网络目的地/遥测；真实文本变化、切文档、force 刷新、虚拟列表仍走既有全量/虚拟路径；高亮（term-highlight/punctuation-view）代码不改，只消除触发强制重绘的根因；右栏 TM/TB 在 status-only 原位更新时对新确认当前段调用 `refreshHitsAfterAction`（守卫断言），真实文本变化仍照旧。 |
+| E386 · 边界 | 真实 memoQ 的 `row-changed` 频率/时序与 fixture 不完全相同；fixture 只注入了一个合成 `row-changed`。未复测安装版/真实 memoQ；发布前需在真实测试文档复核（不占用真实登录会话）。v2.5.4 仍为 latest，E386 进入待发版。 |
+
 ## 2026-12-25 E385 记忆段首窗根治（离线 + fixture 2500 段 E2E；待真实 memoQ/安装版）
 
 > 环境：隔离 dev Electron（worktree `Serapi-wt-reopen`，基于 main `e6e12f3` + 本 PR），`SERAPI_ENGINE_FIXTURE_API=1 SERAPI_WORKSPACE_ONLY=1`，临时 profile/data。fixture Engine 通过 CDP 注入 2500 段合成行（`SYNTHETIC-SRC/TGT-N`，`rowId=synthetic-row-N`），`listRows` 先返回 1..100、`jumpToRows` 返回目标中心窗口模拟真实 bridge；记录仅段号/时间/布尔。未触碰用户安装版或真实会话。**真实 memoQ/安装版待验证。**

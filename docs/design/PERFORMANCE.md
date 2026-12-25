@@ -150,3 +150,10 @@
 - **根因修复**：读取记忆 `{no,key}` → 首个 snapshot 前调用 `jumpToRows(no)` 原子返回目标中心窗口（不走首 100 段 `listRows`；`loadEngineSnapshot` 冷启动同路径）；规范化后 `snapshot.current`=记忆段（no+key 校验）；`enableVirtualRows` 扩脚手架按段号保留当前行；`restoreRememberedRow` 先于首次列表/编辑器渲染；暂态 total/缺块时先 key 校验预取。`jumpToRows` 失败/旧适配器回退 listRows 首窗 + 现有 pending restore。
 - **fixture 2500 段 E2E（仅记元数据）**：记忆第 1040 段重开；t≈90ms 首屏隐藏（boot/opacity 0/幕布未退；hidden DOM first=1），t≈143ms active=1040/first=1029，幕布 t≈1560ms 退下时 active 仍 1040；首次可见即记忆段，目标窗口 1029 起。未新增持久缓存/网络目的地；不激活 Engine 行、不写回。
 - **边界**：真实 memoQ/安装版待复测；`jumpToRows` 失败时回退旧首窗路径（若随后 pending restore 成功仍可能跳一次，仅双失败边缘）。守卫：`tests/test_engine_generation_guards.js`、`tests/test_segment_memory.js`、`tests/test_workspace_perf_guards.js`、SMOKE E385。
+
+
+## E386：确认后核验/状态刷新不重建编辑器、不重置光标（2026-12-25）
+
+- **旧路径（fixture 计数）**：同文档 3 s `listRows` 轮询因 `rowsSignature` 含 status，在确认/核验改状态后触发 `applySnapshot` + `renderEditor`，随后的 `loadSegmentDetail` 再渲染一次（单段观察到 2 次 `renderEditor`，DOM 置换约 3.8 s）；末行确认定时器还主动渲染一次（约 43 ms）；`row-changed` 也能排 detail/全量刷新。结果光标/焦点被重置、高光随 DOM 强制重排。
+- **修复**：非虚拟同文档轮询先用 `liveRowsMatchListed` 比对 raw listRows 与 live rows（允许 240 字摘要 vs 更长 detail 文本）；仅 status/rate 变化时 `applyStatusOnlyRefresh` 原位投影并 `refreshHitsAfterAction`（新确认当前段）——不 `applySnapshot`、不 `renderEditor`、不重读 detail；`row-changed` 不排 detail/全量；末行确认不重绘；自动前进 focus recovery 遇 pointerdown 让位；`renderEditor` root 持焦时按 selection anchor 恢复 caret。真实文本变化/切文档/force 刷新仍全量，虚拟路径不变。
+- **验证**：fixture 修复后单段 0 次后置重建、多段仅自动前进新行首轮渲染，轮询/`row-changed` 后 0 次重建，光标 offset 稳定；离线 183/183、Electron 12/12、check_arch PASS。详见 `docs/SMOKE_RESULTS.md` E386 节；真实 memoQ/安装版待验证。

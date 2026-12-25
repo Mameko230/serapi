@@ -91,7 +91,12 @@ if (event.type === "row-action-result") {
       // These two sources are status-only notifications. Re-reading detail or
       // applying a full workspace snapshot for them rebuilds the editor and
       // TM/TB pane while the user is already typing in the auto-advanced row.
-      const statusOnly = eventSource === "dom-status" || eventSource === "row-refresh";
+      // E386: a row-changed event only says the Engine's active view moved
+      // (memoQ may advance after confirm). It is not a content change for the
+      // workspace's current row, so it must not trigger a detail/snapshot
+      // rebuild either.
+      const statusOnly = event.type === "row-changed"
+        || eventSource === "dom-status" || eventSource === "row-refresh";
       if (!statusOnly) deps.scheduleDetailSync(750);
       deps.setEngineRefreshTries(0);
       if (!statusOnly) deps.scheduleEngineRefresh(event.type === "bridge-ready" ? 1200 : 500);

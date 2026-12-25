@@ -9,6 +9,14 @@ const context = {
   setTimeout: () => 0, clearTimeout: () => {},
 };
 context.window = context;
+const rafQueue = [];
+context.requestAnimationFrame = (callback) => { rafQueue.push(callback); return rafQueue.length; };
+function flushRaf() {
+  while (rafQueue.length) {
+    const callback = rafQueue.shift();
+    callback();
+  }
+}
 vm.createContext(context);
 const segmentSelectSource = fs.readFileSync(
   path.join(__dirname, '..', 'electron', 'workspace', 'segment-select.js'), 'utf8');
@@ -56,15 +64,35 @@ function makeHarness(options) {
     if (typeof opts.preloadRememberedBlock === 'function') return opts.preloadRememberedBlock(segments, no, key);
     return false;
   };
+  const listenerMap = new Map();
+  const body = { id: 'body' };
+  const document = {
+    activeElement: body,
+    body,
+    addEventListener(type, handler) {
+      const list = listenerMap.get(type) || [];
+      list.push(handler);
+      listenerMap.set(type, list);
+    },
+    removeEventListener(type, handler) {
+      const list = listenerMap.get(type) || [];
+      const index = list.indexOf(handler);
+      if (index >= 0) list.splice(index, 1);
+    },
+    fire(type, event) {
+      for (const handler of (listenerMap.get(type) || []).slice()) handler(event || { type });
+    },
+  };
   const api = context.window.SerapiSegmentSelect.create({
-    window: context.window, document: { addEventListener: noop, activeElement: null },
+    window: context.window, document,
     storage, $: () => ({ textContent: '' }), state, PERF_ON: false, perfAdd: noop,
     statusAuthority: {}, statusVerifyTimers: new Map(), statusVerifyInFlight: new Set(),
     statusDowngradeAllowed: new Set(), statusRank: () => 0, noteFilterStatusChange: noop,
     renderSegmentList: () => calls.push('renderList'), targetStateText: () => '',
     statusLabel: () => '', canUseFreshStatuses: () => false, legacySyncRowStatuses: noop,
     editorInput: { reconcile: noop }, saveDraftNow: noop, rowSwitch: { begin: noop },
-    clearQaFocusHighlight: noop, resetHitsRenderSignature: noop, focusTargetLine: noop,
+    clearQaFocusHighlight: noop, resetHitsRenderSignature: noop,
+    focusTargetLine: (line, atStart) => calls.push(['focus', line, atStart]),
     loadHitsForSegment: () => Promise.resolve(), renderEditor: (seg) => calls.push(['render', seg.no]),
     renderQA: noop, scheduleLiveQaLint: noop, scheduleAmbientWork: noop,
     scheduleSegmentListRender: noop, scrollSegmentListTo: noop, updateSegReturn: noop,
@@ -90,7 +118,7 @@ function makeHarness(options) {
     getStatusSyncTimer: () => 0, setStatusSyncTimer: noop, getWorkspaceSource: () => 'engine-listRows',
   });
   return {
-    api, segments, state, storage, calls,
+    api, segments, state, storage, calls, document,
     setFilter(value, hits) { filterActive = !!value; filterHits = hits || []; },
     setDocUrl(value) { docUrl = String(value || ''); },
     setTotal(value) { total = Number(value); },
@@ -325,6 +353,26 @@ async function main() {
       ['loadVirtualBlock', 1, true]);
     assert.strictEqual(h.state.current, 0);
     assert.strictEqual(h.segments[0]._focusOnRender, true);
+  }
+
+  // E386: auto-advance focus recovery must not fight a deliberate source
+  // selection, but must still recover focus lost to a late app repaint.
+  {
+    rafQueue.length = 0;
+    const h = makeHarness();
+    h.document.activeElement = h.document.body;
+    h.api.selectSegment(2, 'auto-advance');
+    h.calls.length = 0;
+    h.document.fire('pointerdown', { target: {} });
+    h.document.fire('focusout', {});
+    flushRaf();
+    assert.ok(!h.calls.some((call) => Array.isArray(call) && call[0] === 'focus'),
+      'a pointerdown-driven focus loss (selecting source) must not be overridden by target refocus');
+    h.calls.length = 0;
+    h.document.fire('focusout', {});
+    flushRaf();
+    assert.ok(h.calls.some((call) => Array.isArray(call) && call[0] === 'focus' && call[1] === 0 && call[2] === true),
+      'a repaint-only focus loss still recovers the auto-advanced target line');
   }
 
   const homeView = fs.readFileSync(

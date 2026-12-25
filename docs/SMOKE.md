@@ -1558,3 +1558,18 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 6. **回归**：虚拟列表窗口/滚动加载/高度测量、切段聚焦、TM/TB/QA、自动前进、E307 boot 首屏不闪、写回/确认/草稿语义、Engine 行不被自动激活（无写回）；不得新增 localStorage key/内容缓存/网络目的地。
 7. **守卫**：`tests/test_engine_generation_guards.js`（docChanged 先 `jumpToRows` 后首 snapshot、current=记忆段、restore 先于首渲染、失败回退 listRows、boot 读取路径）、`tests/test_segment_memory.js`（暂态 total 先预取目标块）、`tests/test_workspace_perf_guards.js`、`tests/test_virtual_block_generation.js`、`tests/test_auto_advance_focus.js`、`electron/tests/*`；fixture 2500 段 E2E 记录见 `docs/SMOKE_RESULTS.md`。
 8. 结果：☐ 未在真实 memoQ/安装版复测；fixture E2E 首次可见 active=1040、首窗 1029..1128。
+
+
+## E386 确认后核验/状态刷新不重建编辑器 + 原文可正常拖选（2026-12-25）
+
+> 状态：☐ 待真实 memoQ/安装版验证（离线 183/183、Electron 12/12、check_arch PASS；隔离 dev fixture E2E 通过；见 `docs/SMOKE_RESULTS.md` E386 节）。P0-03 相邻：确认后状态刷新/光标/焦点；不改写回、确认、核验协议。
+> 约束：本轮未使用真实 memoQ 登录会话，安装版进程只读未动。
+
+1. **核验不重建、光标不动（核心）**：在译文编辑器中间放置光标并输入少量文字后按 `Ctrl+Enter` 确认（或在最后一行确认，或自动前进到下一行后立刻在下一行放置光标）。在核验/状态刷新完成前持续观察：编辑器正文 DOM 不得被重建（不“刷新”）、光标行与 offset 不得被重置；左栏仅状态徽标（待核验→R2/已审校）与右侧状态文字更新，右栏 TM/TB 可独立刷新。fixture 以 `#codePane .b-target-editor` 节点身份变化计数：修复前单段确认后 43 ms 与约 3.8 s 发生置换（约 3.8 s 那次为 2 次 `renderEditor`）；修复后单段 0 次、多段仅自动前进换新行的首轮 1–2 次，~3.8 s 轮询与模拟 `row-changed` 之后 0 次。
+2. **原文可拖选（核心）**：确认并自动前进到下一行后，立即（5 s 内）用鼠标在原文列从行首拖到行尾；预期第一次就能选中原文，不出现“点了没反应/选区被译文抢走”，随后可复制。修复前前三次拖选选区为空、activeElement 留在 targetEditor，5 s 恢复器移除后才成功；修复后第一次即选中 `Source two.`。
+3. **末行/无下一行**：在最后可见段（含过滤后末尾）确认并停留：不得仅为更新待核验/已核验状态重绘编辑器或重置光标。
+4. **状态刷新/事件**：同文档 3 s 轮询、`rows-updated`（`dom-status`/`row-refresh`）、`row-content-updated`、模拟 `row-changed` 只更新段状态/右栏；真实文本变化、文档切换、`Ctrl+R`/force 刷新仍走原全量路径并重绘。
+5. **高光**：核验后的状态刷新不得触发整幅编辑器重建或高光重排；TM/TB 命中更新的 term/punctuation 高亮仅做各自范围更新，不移动光标（本轮未改高亮代码；DOM 重建消失后其强制重绘随之消失）。如真实环境仍见高光变化导致光标移动，需另开条目并附时间线。
+6. **颜色回归（fixture 发现）**：确认后左栏「编辑」徽标必须仍为 amber（class `badge edited`，`data-status="edited"`），R2 仍为 violet；不得出现无背景/默认墨色的「编辑」。fixture 假 API 返回 raw `partiallyEdited` 曾暴露 `status-sync.patchStatusRow` 未归一化的缺口；真实 bridge `row_status.fromMeta` 本会映射为 `edited`，安装版应不出现。现状态原位投影统一 `normalizeStatus` 后，fixture 复测 badge class `badge edited`、颜色 `rgb(180,83,9)` / indicator amber。
+7. **守卫**：`tests/test_engine_generation_guards.js`（`periodicStatusOnlyRefreshKeepsLiveEditor`）、`tests/test_write_flow_guards.js`（`confirmedLastRowDoesNotRebuildTheEditor`）、`tests/test_engine_events.js`（row-changed）、`tests/test_segment_memory.js`（pointerdown 移焦不抢回/repaint-only 丢焦仍恢复）、`tests/test_editor_render_guard.js`（contenteditable root 持焦时按 selection anchor 恢复 caret）、`tests/test_status_authority.js`、`tests/test_stable_redraw.js`、`electron/tests/*`；记录见 `docs/SMOKE_RESULTS.md` E386。
+8. 结果：☐ 未在真实 memoQ/安装版复测；fixture E2E：单段 0 次后置重建、多段轮询/`row-changed` 后 0 次重建、光标保持；原文首次拖选成功。不得使用真实会话做本轮验证以免影响登录态。

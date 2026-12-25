@@ -6,6 +6,9 @@
     const window = deps.window;
     const ctx = deps.ctx;
     const statusAuthority = deps.statusAuthority;
+    const normalizeStatus = typeof deps.normalizeStatus === "function"
+      ? deps.normalizeStatus
+      : (value) => String(value == null ? "" : value);
 function statusRowId(seg, identityMode) {
   var id = deps.segmentRowId(seg);
   if (id !== null && id !== undefined) return String(id);
@@ -24,15 +27,20 @@ function patchStatusRow(seg) {
   if (ctx.filterIsActive) { deps.renderSegmentList(); return; }
   const row = window.document.querySelector(`#segList .seg[data-no="${Number(seg.no)}"]`);
   if (!row) return;
-  row.dataset.status = String(seg.status || "");
+  // E386: one canonical status governs both the dataset color hook and the
+  // badge class. Raw adapter values (e.g. partiallyEdited) used to leave the
+  // badge class empty and the row indicator uncolored after an in-place patch.
+  const status = normalizeStatus(seg.status);
+  row.dataset.status = String(status || "");
   const badge = row.querySelector(".seg-meta .badge");
-  if (badge) { badge.textContent = deps.statusLabel(seg.status); badge.className = "badge " + (STATUS_CLASS[seg.status] || ""); }
+  if (badge) { badge.textContent = deps.statusLabel(seg.status); badge.className = "badge " + (STATUS_CLASS[status] || ""); }
 }
 function applyVerifiedStatus(seg, status, source = "readback") {
-  if (!seg || !status || seg.status === status) return false;
-  if (!statusAuthority.canProject({ key: seg.key, status, source })) return false;
-  seg.status = status;
-  deps.noteFilterStatusChange(seg.no, status);
+  const nextStatus = status ? normalizeStatus(status) : "";
+  if (!seg || !nextStatus || seg.status === nextStatus) return false;
+  if (!statusAuthority.canProject({ key: seg.key, status: nextStatus, source })) return false;
+  seg.status = nextStatus;
+  deps.noteFilterStatusChange(seg.no, nextStatus);
   patchStatusRow(seg);
   const current = ctx.segments[ctx.state.current];
   if (current && String(current.key) === String(seg.key)) {
@@ -140,9 +148,10 @@ let statusEventFlightGeneration = null;
 let pendingStatusEventGeneration = null;
 
 function applyEventStatus(seg, status, source = "status-event") {
-  if (!seg || !status || seg.status === status) return false;
-  if (!statusAuthority.canProject({ key: seg.key, status, source })) return false;
-  if (deps.statusRank(status) < deps.statusRank(seg.status)
+  const nextStatus = status ? normalizeStatus(status) : "";
+  if (!seg || !nextStatus || seg.status === nextStatus) return false;
+  if (!statusAuthority.canProject({ key: seg.key, status: nextStatus, source })) return false;
+  if (deps.statusRank(nextStatus) < deps.statusRank(seg.status)
       && !ctx.statusDowngradeAllowed.has(String(seg.key))) {
     // Engine DOM status cells can be stale after a document switch. Route a
     // downgrade through the existing read-only verification instead of letting
@@ -150,8 +159,8 @@ function applyEventStatus(seg, status, source = "status-event") {
     scheduleStatusVerification(seg);
     return false;
   }
-  seg.status = status;
-  deps.noteFilterStatusChange(seg.no, status);
+  seg.status = nextStatus;
+  deps.noteFilterStatusChange(seg.no, nextStatus);
   patchStatusRow(seg);
   return true;
 }
@@ -207,11 +216,14 @@ async function refreshStatusesForRowIds(rowIds, expectedGeneration) {
     const value = metaReply && metaReply.ok ? metaReply.value : null;
     const fresh = new Map();
     if (value && value.ok && Array.isArray(value.rows)) {
-      for (const row of value.rows) fresh.set(String(row.rowId), row.status);
+      for (const row of value.rows) {
+        const status = row.status ? normalizeStatus(row.status) : "";
+        if (status) fresh.set(String(row.rowId), status);
+      }
     }
     const listed = listReply && listReply.ok && listReply.value && listReply.value.rows;
     const byNo = new Map(Array.isArray(listed)
-      ? listed.map((row) => [Number(row.rowNo), row.status]) : []);
+      ? listed.map((row) => [Number(row.rowNo), row.status ? normalizeStatus(row.status) : ""]) : []);
     let changed = false;
     const unresolved = [];
     for (const seg of targets) {
@@ -301,7 +313,10 @@ async function refreshVisibleStatuses(force) {
     const value = reply && reply.ok ? reply.value : null;
     if (!value || !value.ok || !Array.isArray(value.rows)) return false;
     const fresh = new Map();
-    for (const row of value.rows) fresh.set(String(row.rowId), row.status);
+    for (const row of value.rows) {
+      const status = row.status ? normalizeStatus(row.status) : "";
+      if (status) fresh.set(String(row.rowId), status);
+    }
     let changed = false;
     let missingSettled = 0;
     for (const seg of ctx.segments) {

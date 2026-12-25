@@ -311,6 +311,12 @@ async function saveCurrentSegmentInner(confirm, options) {
     if (!confirm) clearDraft(seg);
     if (autosaveNote()) autosaveNote().textContent = confirm ? "确认处理中，草稿保留" : "草稿已保存";
     patchSegmentListRow(seg);
+    // E386: project the pending/settled status text in place. Rebuilding the
+    // editor here (or when there is no next row) destroyed the caret and made
+    // right-pane TM/TB refreshes look like editor reloads.
+    if (getSegments()[state.current] === seg && typeof targetStateText === "function") {
+      $("#targetState").textContent = targetStateText(seg);
+    }
     // The user may have changed the active row while write/confirm was in
     // flight. Never push the completed row's content back into a different
     // editor; only update the editor if it still belongs to this row.
@@ -354,8 +360,6 @@ async function saveCurrentSegmentInner(confirm, options) {
           if (confirmTransactions.has(confirmTx.requestId) && !seg._confirmFailed) {
             toast(`已提交第 ${confirmedNo} 段确认，等待服务端结果；已前进到第 ${next.no} 段`);
           }
-        } else if (current && String(current.key) === String(seg.key)) {
-          renderEditor(seg);
         }
       }, 0);
     }
