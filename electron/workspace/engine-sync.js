@@ -948,7 +948,6 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
         setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 320);
         if (!restoredRememberedRow) loadSegmentDetail(state.current);
         setEngineRefreshTries(0);
-        toast(`memoQ 文档已就绪：${getSegments().length} 段`);
         return true;
       }
     }
