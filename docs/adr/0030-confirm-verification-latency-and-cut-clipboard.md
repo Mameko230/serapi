@@ -73,7 +73,7 @@
 - `tests/test_confirm_settlement.js`：ack 后 0 ms 立即单次只读读回 → 结算；单次瞬时低读 → 250 ms 重读恢复成功；连续两次低读→`onRegressed`；读空/读异常→`verification-failed` 且清 pin；新编辑/代次变化取消；全程零 `confirmSegment`/写回；`clear()` 清待核验标记。
 - `tests/test_new_editor_actions.js`：确认 ack 仍需要两次连续整行确认读回（另有一次 ack 后 refreshRow），延迟缩短不减少读回次数；脚本化 `confirmed→edited→confirmed→confirmed` 序列必须 4 次读回才 ack（证明非确认态复位 streak）。
 - `tests/test_write_flow_guards.js`：受理即待核验、结算前保留草稿、结算/回退/失败分别清理徽标与保留草稿；不报假成功。
-- `tests/test_confirm_badge_e383.js`：待核验替代草稿、结算后只剩状态徽标、真实脏行仍显示草稿、核验前后源/目标文本 HTML 相同、样式 token 与 cut 接线静态契约；E384 另有 fixture 行为实测与真实 memoQ 单 Tag 剪切→粘贴证据（`docs/SMOKE_RESULTS.md`）。
+- `tests/test_confirm_badge_e383.js`：待核验替代草稿、结算后只剩状态徽标、真实脏行仍显示草稿、核验前后源/目标文本 HTML 相同、`targetStateText` 待核验/锁定标签；E384 `cut` 行为由 `tests/test_clipboard_e378.js` 的真实 DOM 事件覆盖（三格式 MIME、mixed 提示、`execCommand("delete")` 与失败回退），另有 fixture 行为实测与真实 memoQ 单 Tag 剪切→粘贴证据（`docs/SMOKE_RESULTS.md`）。
 - `tests/test_clipboard_e378.js`：E378 copy/paste 语义保持通过。
 - `electron/tests/workspace-contract.js` 与全量离线/Electron 契约；`docs/SMOKE.md` E383/E384 真机步骤与 `docs/SMOKE_RESULTS.md` 实测记录。
 

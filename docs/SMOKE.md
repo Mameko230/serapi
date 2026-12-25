@@ -653,7 +653,7 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
    - Enter 跟滚：光标在第 20 行（视口外下缘，scrollTop=0）按 Enter×2 → scrollTop=123，与 reveal 公式 `rowBottom − clientHeight + 8` 精确吻合，新行进入视口。
    - 纯删字稳定：末行退格删字（行数不变）逐按记录，scrollTop 完全不动。
    - 行合并：空行连续退格合并（行数 69→62），scrollTop 随内容缩短底部跟随，光标行视口下缘恒等于 reveal margin（−8px），不再钉在头顶。
-3. 守卫：`python tests/test_e281_caret_scroll.py`（源码守卫）、`node tests/test_editor_input.js`、`node tests/test_target_caret.js`；全量 `python tests/run_all.py --full` 137/137。
+3. 守卫：`node tests/test_editor_render_guard.js`、`node tests/test_editor_insert.js`、`node tests/test_target_caret.js`、`node tests/test_editor_input.js`（行为）；`python tests/test_e281_caret_scroll.py`（仅 F9 reveal/接线结构静态）；全量 `python tests/run_all.py --full` 183/183。
 4. 待真机补充：用户日常文档（行内 tag 药丸、真实换行段）上复核手感；`overflow-anchor: none` 对轮询整段替换时阅读位置的影响。
 
 
@@ -667,7 +667,7 @@ memoQ 的登录是三个没有过期时间的 session cookie；Chromium 正常�
    - 滚动段列表期间 `hits` 零赋值（纯渲染层问题由签名守卫挡住，非横跳来源）。
 2. 修复后（dev 真机）：段 6 输入 → Ctrl+Enter 自动前进段 7，9 秒观察窗内 MutationObserver 零「没有记忆或术语命中」记录，面板稳定显示段 7 真实命中（TB×2 + TM）。
 3. 同一 PR 附带：后台刷新失败不再写全局错误条/整面板重建（旧命中原位保留，auto-refresh 自然重试）；AR 行 hitDomKey 去 tgt（编辑时不再整行重建闪烁）；docChanged 与窗口滑动路径显式负责命中作废与重载。
-4. 守卫：`python tests/test_e282_hits_pane.py`（源码契约）、既有 `tests/test_hits_manager.js` 等；全量 `python tests/run_all.py --full` 139/139。
+4. 守卫：`tests/test_segment_detail.js`、`tests/test_filter_runtime.js`、`tests/test_engine_generation_guards.js`、`tests/test_hits_core.js`（行为）；`tests/test_e282_hits_pane.py`（仅 engineSync hitsCache/hitsManager 注入接线）；全量 `python tests/run_all.py --full` 183/183。**2026-12-25 残余风险：真实 sidecar normalize 快照总带 `hits: []` 会绕过 applySnapshot 的保留门，见 BUGS E389（待修）。**
 5. 待真机补充：用户日常长文档（真实 TB/TM 混合负载）上复核滚动段列表时面板是否还有视觉闪烁；慢网络下骨架展示时长观感。
 
 
@@ -818,7 +818,7 @@ CDP 端到端（合成 mock）：段1 打字 → 切走存草稿 → 重载工�
 
 修复：折行内视觉行 ArrowUp/ArrowDown 由 `moveVisualLine`（相邻视觉行 y 用 `caretRangeFromPoint` + pill 边界归一化）显式落点，不再交还 Chromium；首/末视觉行再跨目标行用 `focusTargetLineAtX`，段边界再切换相邻可见段。移除 `caretOffsetAtViewportPoint`/offsetAtPoint 路径；纯 Tag 行 `placeCaretInTarget` 按 offset 0 落行首、其他落行尾；`focusTargetLine` 的纯 Tag 行 atStart 改按行首。`caretTextOffset` 保持旧语义供 Backspace 等路径。
 
-守卫：`tests/test_target_caret.js`（pill x 归一化、纯 Tag 行 start/end、折行视觉行 hit-test、软换行视觉行/x 亲和）、`tests/test_e301_arrow_caret.py`（目标编辑器折行不交还原生、跨行 hit-test 落点、旧路径移除、atStart、原生-only 捷径退役、亲和提示源码守卫）；`electron/tests/workspace-contract.js` 改为校验 `caretRangeFromPoint`/`placeCaretAtPoint`。
+守卫：`tests/test_target_caret.js`（pill x 归一化、纯 Tag 行 start/end、折行视觉行 hit-test、软换行视觉行/x 亲和）、`tests/test_e301_arrow_caret.py`（仅 panels deps 接线；行为由 `tests/test_target_caret.js` 覆盖：折行视觉行 hit-test/x 亲和/pointer+Home 提示/跨行 focusLineAtX/keydown handler）；`electron/tests/workspace-contract.js` 改为校验 `caretRangeFromPoint`/`placeCaretAtPoint`。
 
 dev 只读复测（2026-12-16，重载加载 #192 + follow-up）：选中含空行→纯 Tag 行的干净段后，ArrowDown 从空行进入纯 Tag 行，选区落在该行元素 offset 0（pill 前），`currentLine` 跟随；`focusTargetLine(..., true)` 落 pill 前、`(..., false)` 落 pill 后；切走/切回其他干净段后 dirty/userEdited=false、无草稿弹窗、drafts 数不变；已恢复原段。复测曾发现 `focusTargetLine` 无文本节点分支 `collapse(!atStart)` 方向反转（atStart 仍落行尾），follow-up 已改为 `collapse(atStart)` 并更新守卫。
 空行向上复测（2026-12-16，dev 只读）：空行 ArrowUp 到上一短文本行落选区 offset 0（非行末），到上一单 Tag 行落在 pill 前；到上一折行文本行时保留视觉 x，在最后一个视觉行上按 x 落点，不落行尾。根因是空行选区 rect 为 0x0 时 `caretViewportX` 返回 null，`atLastLine` 回退落行末；修复后 `caretViewportX` 用目标行内容左界补 x，由 hit-test 决定落点。
@@ -1038,7 +1038,7 @@ dev/安装版冒烟（只用脱敏/合成测试文档；不记录 URL、GUID、�
 
 背景：用户报告两条——(1) 点没缓存的段有时一直“正在读取第 N 段…”，但该段有 TM/TB，其他段已近秒出；(2) 同文档 TM 的“跳转”提示“同一文档中未找到对应的 TM 段”，并按 grilling Q1–Q4 将跳转后对比面板/“恢复原左栏”替换为单个 `← 回到先前段 #N` 按钮（无临时筛选）。已复现 loading 根因：E315 远端失效自愈会用 background 请求接管仍在 loading 的当前行；该后台请求失败/提前 return 时只清 `hitsLoading` 不重绘，DOM 永远停在 loading 提示。同文档跳转根因：旧逻辑在 source/target 都有时要求两者都等于当前段，TM 的旧 target 与当前 target 不同就永远找不到。
 
-守卫：`tests/test_filter_runtime.js`（后台接管 loading 失败必须清 loading/hint 并显示错误；远端失效自愈后 hint 隐藏；同源 target 已改仍能跳；返回按钮/原行原列偏移/滚动恢复/行文本变化回行首）、`tests/test_hits_core.js`（source 优先、target tie-break、rowNo tie-break、不得 target-only 误跳）、`tests/test_e282_hits_pane.py`（普通后台失败静默、接管 loading 失败必须收敛）、`electron/tests/workspace-contract.js`。离线全量 155/155、Electron 12/12、check_arch PASS。
+守卫：`tests/test_filter_runtime.js`（后台接管 loading 失败必须清 loading/hint 并显示错误；远端失效自愈后 hint 隐藏；同源 target 已改仍能跳；返回按钮/原行原列偏移/滚动恢复/行文本变化回行首）、`tests/test_hits_core.js`（source 优先、target tie-break、rowNo tie-break、不得 target-only 误跳）、`tests/test_e282_hits_pane.py`（仅 engineSync hitsCache/hitsManager 接线；普通后台失败静默、接管 loading 失败收敛已并入 `tests/test_filter_runtime.js`）、`electron/tests/workspace-contract.js`。离线全量 155/155、Electron 12/12、check_arch PASS。
 
 dev/安装版冒烟（只用脱敏/合成测试文档；不记录 URL、GUID、项目名、正文或注释）：
 
@@ -1543,7 +1543,7 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 4. **pill-only 行与多行**：在只有 Tag 的行或跨多行选区执行剪切→粘贴：验证原 Tag 身份、行数/换行 Tag 计数与服务端原文约束；如选区只剩空行/合并行，应与浏览器原生剪切后的行结构一致，可用 `Ctrl+Z` 撤销。
 5. **复制回归**：普通 `Ctrl+C` 单 Tag/跨行/跨列、聚焦 pill Ctrl+C、粘贴绑定/跳过与插入统计刷新保持 E378 行为，不出现新回归。
 6. **外部纯文本回退**：将剪切所得纯文本粘贴（无 payload）仍只插入可读文本、不猜 Tag；不出现额外换行。
-7. **守卫**：`tests/test_clipboard_e378.js`、`tests/test_confirm_badge_e383.js`（cut 静态接线）、`electron/tests/workspace-contract.js`、`docs/design/UI_TAG_SPEC.md` §4.6；fixture 实测记录在 `docs/SMOKE_RESULTS.md` E384 节。
+7. **守卫**：`tests/test_clipboard_e378.js`（真实 target-selection DOM 事件行为：copy/cut 三格式 MIME、mixed 提示、跳过计数、execCommand("delete")/失败回退）、`tests/test_confirm_badge_e383.js`（待核验/状态行为）、`electron/tests/workspace-contract.js`、`docs/design/UI_TAG_SPEC.md` §4.6；fixture 实测记录在 `docs/SMOKE_RESULTS.md` E384 节。
 8. 结果：☑ 真实 memoQ dev 通过（row9 单 target pill Ctrl+X→Ctrl+V：pill 1→0→1、行数 1、字数 34→24→34、提示「已插入 TM 片段」无跳过/无额外换行；source-only 与 mixed 剪切均未删除；row9 重载后恢复 34 字/1 原生 pill/R2）。锁定段、pill-only 行、多行剪切与安装版 2.5.4 待后续/发布后补测。
 
 ## E385 重开/恢复/切换文档首个窗口直接定位记忆段（根治，非遮罩延迟显示）（2026-12-25）

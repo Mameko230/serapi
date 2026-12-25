@@ -76,6 +76,18 @@ function makeHarness(options) {
   const setSegments = (next) => { segments = next; };
   const noop = () => {};
   let virtualDocumentUrl = '';
+  // E282: hits pane state shared with engine-sync through deps (the app passes
+  // its live hits, cache and request-token manager). Track every write so the
+  // docChanged path's explicit invalidation is observable.
+  let hits = opts.initialHits || [];
+  let hitsError = opts.initialHitsError || '';
+  let hitsLoading = !!opts.initialHitsLoading;
+  let hitsLoadingKey = opts.initialHitsLoadingKey || '';
+  const hitsCache = opts.hitsCache || new Map();
+  let hitsInvalidations = 0;
+  const hitsManager = {
+    invalidate: () => { hitsInvalidations += 1; events.push(['hitsInvalidate']); },
+  };
   const normalizeSegments = opts.normalizeSegments || ((args) => {
     const first = args && args.rows && args.rows[0] || {};
     return [makeSegment(Number(first.rowNo) || 1, {
@@ -101,7 +113,7 @@ function makeHarness(options) {
     statusAuthority: opts.statusAuthority || { clearAll: noop, canProject: () => true },
     rowSwitch: { invalidate: noop },
     similarSeen: new Set(), statusDowngradeAllowed: new Set(), statusVerifyTimers: new Map(),
-    hitsCache: new Map(), hitsManager: { invalidate: noop },
+    hitsCache, hitsManager,
     writeDivergedNotified: new Set(), remoteConflictNotified: new Set(),
     remoteContentRows: new Map(),
     REMOTE_CONTENT_FIELDS: ['tgt', 'tgtLines', 'tgtRuns', 'src', 'srcLines', 'srcRuns', 'status'],
@@ -190,9 +202,11 @@ function makeHarness(options) {
     setSimilarFullCorpus: noop, getSimilarCandidates: () => [], getSimilarDetailOpen: () => false,
     getSimilarFullCorpus: () => null, getJumpBusy: () => false, getJumpLockTarget: () => 0,
     setJumpLockTarget: noop, getJumpLockUntil: () => 0, setJumpLockUntil: noop,
-    getHits: () => [], setHits: noop, getHitsError: () => '', setHitsError: noop,
-    getHitsLoading: () => false, setHitsLoading: noop, getHitsLoadingKey: () => '',
-    setHitsLoadingKey: noop, hasPendingRememberedRowRestore: () => false,
+    getHits: () => hits, setHits: (value) => { events.push(['hitsSet', Array.isArray(value) ? value.length : null]); hits = value; },
+    getHitsError: () => hitsError, setHitsError: (value) => { events.push(['hitsErrorSet', String(value || '')]); hitsError = value; },
+    getHitsLoading: () => hitsLoading, setHitsLoading: (value) => { events.push(['hitsLoadingSet', !!value]); hitsLoading = !!value; },
+    getHitsLoadingKey: () => hitsLoadingKey, setHitsLoadingKey: (value) => { events.push(['hitsLoadingKeySet', String(value || '')]); hitsLoadingKey = value; },
+    hasPendingRememberedRowRestore: () => false,
     getFreshStatusAvailable: () => (opts.freshStatusAvailable === undefined ? true : opts.freshStatusAvailable),
   };
   const deps = new Proxy(base, {
@@ -249,6 +263,11 @@ function makeHarness(options) {
     getDocumentUrl: () => docUrl,
     getVirtualDocumentUrl: () => virtualDocumentUrl,
     setVirtualDocumentUrl: (value) => { virtualDocumentUrl = String(value || ''); },
+    getHits: () => hits,
+    getHitsError: () => hitsError,
+    getHitsLoading: () => hitsLoading,
+    getHitsLoadingKey: () => hitsLoadingKey,
+    hitsInvalidations: () => hitsInvalidations,
     setSegments,
   };
 }
@@ -802,6 +821,85 @@ async function documentSwitchOrdersVirtualResetAndSkipsOldEditRestore() {
   assert.notStrictEqual(fresh.tgt, 'old-local-draft');
 }
 
+// E282: the visible TM/TB hits belong to the current row and document. A
+// same-document snapshot refresh may replace rows but must leave the hits
+// pane, cache and request tokens alone; only a real document change (docChanged)
+// explicitly empties the pane into an honest loading state, clears the
+// workspace hits cache and invalidates in-flight hits request tokens.
+async function documentChangeClearsHitsAndCache() {
+  const staleHits = [{ type: 'TM', res: 'tm', doc: 'd', rowNo: 1, src: 'old-doc-src', tgt: 'old-doc-tgt' }];
+  const hitCacheEntry = { hits: [{ type: 'TM' }], at: Date.now(), refreshing: false };
+  const setHitsEvents = (h) => h.events.filter((event) => event[0] === 'hitsSet');
+
+  // 1) Same-document content refresh: no hits reset, cache kept, tokens intact.
+  {
+    const cache = new Map([['k1:0', hitCacheEntry]]);
+    const h = makeHarness({
+      initialHits: staleHits,
+      hitsCache: cache,
+      listRows: [{ rowNo: 1, key: 'k1', tgt: 'refreshed-tgt' }],
+    });
+    const ok = await h.api.refreshWorkspaceFromEngine();
+    assert.strictEqual(ok, true, 'same-document refresh installs the changed snapshot');
+    assert.ok(h.events.some((event) => event[0] === 'apply' && event[1] === false),
+      'the changed snapshot is applied as a same-document refresh');
+    assert.strictEqual(h.getHits(), staleHits,
+      'a same-document snapshot refresh must not clear or replace the visible hits');
+    assert.strictEqual(setHitsEvents(h).length, 0,
+      'a same-document snapshot refresh must not assign hits at all');
+    assert.strictEqual(cache.size, 1,
+      'a same-document snapshot refresh must keep the workspace hits cache');
+    assert.strictEqual(h.hitsInvalidations(), 0,
+      'a same-document snapshot refresh must not invalidate hits request tokens');
+    assert.strictEqual(h.getHitsLoading(), false,
+      'a same-document snapshot refresh must not flip the pane into loading');
+    assert.strictEqual(h.getHitsError(), '', 'a same-document refresh must not invent a hits error');
+  }
+
+  // 2) Real document change: explicit invalidation before the swap.
+  {
+    const NEW_DOC = 'https://example.test/projects/p/docs/next';
+    const cache = new Map([['k1:0', hitCacheEntry]]);
+    const h = makeHarness({
+      initialHits: staleHits,
+      initialHitsError: 'stale-error',
+      initialHitsLoading: false,
+      initialHitsLoadingKey: 'k1:0',
+      hitsCache: cache,
+      listRows: [{ rowNo: 1, key: 'k1', tgt: 'new-doc-tgt' }],
+      normalizeSegments: (args) => (args.rows || []).map((row) => makeSegment(Number(row.rowNo) || 1, {
+        key: row.key || 'k1', src: 'new-src', srcLines: ['new-src'],
+        tgt: row.tgt, tgtLines: [row.tgt], status: 'edited',
+      })),
+    });
+    h.context.serapiHost.info = async () => ({ engineUrl: NEW_DOC });
+    const ok = await h.api.refreshWorkspaceFromEngine();
+    assert.strictEqual(ok, true, 'the document change installs the new snapshot');
+    assert.ok(Array.isArray(h.getHits()) && h.getHits().length === 0,
+      'a real document change clears the previous document hits (no stale hits on the new rows): '
+      + JSON.stringify(h.getHits()));
+    assert.notStrictEqual(h.getHits(), staleHits,
+      'the cleared hits pane is a fresh empty list, not the previous document array');
+    assert.strictEqual(h.getHitsLoading(), true,
+      'a real document change shows loading instead of a fake empty hits pane');
+    assert.strictEqual(h.getHitsError(), '',
+      'a real document change clears the previous document hits error');
+    assert.strictEqual(h.getHitsLoadingKey(), '',
+      'a real document change drops the previous document loading owner key');
+    assert.strictEqual(cache.size, 0, 'a real document change clears the workspace hits cache');
+    assert.strictEqual(h.hitsInvalidations(), 1,
+      'a real document change invalidates in-flight hits request tokens');
+    const applyIdx = h.events.findIndex((event) => event[0] === 'apply' && event[1] === true);
+    assert.ok(applyIdx >= 0, 'the new snapshot is applied as a document change');
+    const hitsClearIdx = h.events.findIndex((event) => event[0] === 'hitsSet' && event[1] === 0);
+    assert.ok(hitsClearIdx >= 0 && hitsClearIdx < applyIdx,
+      'the hits pane is reset before the new-document snapshot is installed');
+    const invalidateIdx = h.events.findIndex((event) => event[0] === 'hitsInvalidate');
+    assert.ok(invalidateIdx >= 0 && invalidateIdx < applyIdx,
+      'in-flight hits tokens are invalidated before the new-document snapshot is installed');
+  }
+}
+
 // A timer that fires during the swap must not fetch the next document's block
 // and merge it into the old list: loads require a non-empty virtual URL that
 // matches the current document URL.
@@ -892,6 +990,7 @@ async function virtualPeriodicRefreshPatchesOnlyChangedRows() {
   await applySnapshotPreservesInactiveLocalEdits();
   await activeUserEditedSegmentSkipsPeriodicSnapshot();
   await documentSwitchOrdersVirtualResetAndSkipsOldEditRestore();
+  await documentChangeClearsHitsAndCache();
   await virtualBlockLoadsRequireMatchingDocumentUrl();
   await virtualPeriodicRefreshPatchesOnlyChangedRows();
   await virtualPeriodicPatchDoesNotDowngradeConfirmedRow();

@@ -44,6 +44,98 @@ target = { locked: false };
 assert.strictEqual(V.insertText('x'), false);
 assert.strictEqual(V.insertHtml('<b>x</b>'), false);
 
+// E281: programmatic insertText/insertHtml focus the editable host with
+// preventScroll. A bare focus() lets Chromium reveal-scroll the element on its
+// own, which is the "scrollbar jumps around" source; reveal is owned by the
+// caret viewport paths instead.
+{
+  const focusCalls = [];
+  const execCalls = [];
+  const insertionSeg = {
+    key: 'focus-1', no: 1, locked: false, tgt: 'abc', tgtLines: ['abc'], tgtRuns: [[]],
+  };
+  const anchor = { anchor: true };
+  const host = { focus(options) { focusCalls.push({ who: 'host', options }); } };
+  const line = { dataset: { line: '0' } };
+  const el = {
+    isConnected: true,
+    closest(selector) {
+      if (selector === '.b-target-editor') return host;
+      if (selector === '.b-target-line') return line;
+      return null;
+    },
+    contains(node) { return node === el || node === anchor; },
+    focus(options) { focusCalls.push({ who: 'el', options }); },
+  };
+  const range = {
+    commonAncestorContainer: el,
+    deleteContents() {},
+    insertNode() {},
+    cloneRange() { return this; },
+  };
+  const selection = {
+    rangeCount: 1,
+    anchorNode: anchor,
+    getRangeAt: () => range,
+    removeAllRanges() {},
+    addRange() {},
+  };
+  const insertDocument = {
+    querySelector() { return null; },
+    createElement() { return { innerHTML: '', content: { lastChild: null } }; },
+    createRange() { return range; },
+    execCommand(command, ui, value) { execCalls.push([command, ui, value]); },
+  };
+  const insertApi = context.window.SerapiEditorInsert.create({
+    document: insertDocument,
+    state: { current: 0 },
+    getSegments: () => [insertionSeg],
+    activeTargetText: () => el,
+    targetElementForRange: () => null,
+    getSavedRange: () => null,
+    rememberTargetSelection() {},
+    draftLinesFromDom: () => ['abcx'],
+    saveDraftSoon() {},
+    $: () => ({ textContent: '' }),
+    autosaveNote: () => null,
+    schedulePunctuationView() {},
+    tokensToRuns: () => [[]],
+    buildTargetTokensFromDom: () => [],
+    targetTextElements: () => [el],
+    selectionCoversAllTargets: () => false,
+    clearAllTargetText() {},
+    insertTargetLineBreak() {},
+    renderTagPill: () => '',
+    esc: (value) => String(value),
+    runsFor: () => [[]],
+    targetLineTokens: () => [],
+    projectLines: () => [{ text: '' }],
+    renderEditor() {},
+    renderSegmentList() {},
+    focusTargetLine() {},
+    revealCodeRow() {},
+    applyLimitSnapshot() {},
+    computeLimitSnapshot: () => ({}),
+  });
+  context.window.getSelection = () => selection;
+  // editor-insert reads the app-level savedTargetRange global in insertHtml;
+  // no saved range means it falls back to the current selection.
+  context.savedTargetRange = null;
+
+  assert.strictEqual(insertApi.insertText('x'), true, 'insertText runs on an unlocked target');
+  assert.strictEqual(execCalls.length, 1, 'insertText reaches execCommand');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(focusCalls)),
+    [{ who: 'host', options: { preventScroll: true } }],
+    'insertText focuses the editor host without native scroll');
+
+  focusCalls.length = 0;
+  assert.strictEqual(insertApi.insertHtml('<b>y</b>'), true, 'insertHtml runs on an unlocked target');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(focusCalls)),
+    [{ who: 'host', options: { preventScroll: true } }],
+    'insertHtml focuses the editor host without native scroll');
+  delete context.savedTargetRange;
+}
+
 // E306: Enter line break must flush DOM-only input first, then derive the split
 // line text from the clean token projection (never raw textContent/Tag badge).
 const splitOrder = [];
@@ -63,9 +155,10 @@ const beforeTokens = [
 ];
 const afterTokens = [{ t: 'text', v: 'C' }];
 let splitHolder = null;
+const splitFocus = [];
 const splitTarget = {
   textContent: 'AbadgeB', childNodes: [], lastChild: null,
-  focus() {}, contains() { return true; },
+  focus(options) { splitFocus.push(options || null); }, contains() { return true; },
   closest(sel) { return (sel === '.b-target-line' || sel === '#codePane .code-row') ? { dataset: { line: '0' } } : null; },
 };
 const splitSelection = {
@@ -127,6 +220,9 @@ const splitApi = context.window.SerapiEditorInsert.create({
 });
 context.window.getSelection = () => splitSelection;
 splitApi.insertLineBreak(splitTarget);
+assert.strictEqual(splitFocus.length, 1, 'line break focuses the target once');
+assert.deepStrictEqual(JSON.parse(JSON.stringify(splitFocus)), [{ preventScroll: true }],
+  'insertLineBreak focuses without native scroll; focusTargetLine owns the reveal');
 assert.strictEqual(splitOrder[0], 'commit', 'line break flushes DOM-only input before rebuilding from model');
 assert.deepStrictEqual(splitSeg.tgtLines, ['AB', 'C']);
 assert.strictEqual(splitSeg.tgt, 'AB C');
@@ -138,4 +234,5 @@ assert.ok(splitSeg.tgtRuns[0].some((run) => run.t === 'tag'), 'Tag runs stay can
 const busyInsert = context.window.SerapiEditorInsert.create({ isComposing: () => true });
 assert.strictEqual(busyInsert.insertLineBreak(splitTarget), false);
 assert.strictEqual(busyInsert.insertText('x'), false);
+assert.strictEqual(splitFocus.length, 1, 'IME-blocked insertion does not focus or scroll');
 console.log('EDITOR_INSERT_TEST: PASS');

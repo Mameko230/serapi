@@ -38,7 +38,7 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 
 - **问题**：`target-selection.js` 只有 `copy` 监听；Ctrl+X 走浏览器原生 cut，只写纯文本（选择 pill 时含前导换行），丢弃 E378 的 HTML metadata / 自定义 MIME。粘贴读不到 Tag payload，于是只粘贴出换行与 Tag 键值，原 Tag 不再出现。
 - **改动**：新增 `cut` 监听，与 copy 共用 `copySelection` + `buildPayload`，写 `text/plain` / `text/html` / `application/x-serapi-fragment`。仅译文可编辑选区 `preventDefault` 后用 `execCommand("delete")` 走原生 input 事务；只读原文、跨列 mixed、锁定段按复制处理不删除（混合只写纯文本并提示未删除）；`execCommand` 失败时保留 payload 并提示已按复制处理。复制、粘贴绑定与跳过规则不变。`docs/design/UI_TAG_SPEC.md` §4.6 已同步。
-- **守卫**：`tests/test_clipboard_e378.js` 保持通过；`tests/test_confirm_badge_e383.js` 校验 `cut` 接线/三格式/`execCommand("delete")`；SMOKE E384 覆盖单 pill、pill-only 行与多行剪切粘贴。
+- **守卫**：`tests/test_clipboard_e378.js`（真实 `target-selection` DOM 事件行为：`cut` 三格式 MIME、mixed 提示、`execCommand("delete")` 与失败回退）、`tests/test_confirm_badge_e383.js`（状态/待核验行为）、SMOKE E384 覆盖单 pill、pill-only 行与多行剪切粘贴。
 - **真机**：真实 memoQ dev row9 实测单 target pill `Ctrl+X→Ctrl+V` 1→0→1 pill、1 行、34→24→34 字，无额外换行/仅键值；source-only/mixed 不删除。记录见 `docs/SMOKE_RESULTS.md`。
 
 ### E385 重开/切换文档首个窗口直接定位记忆段（2026-12-25）

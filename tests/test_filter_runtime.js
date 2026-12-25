@@ -92,6 +92,35 @@ function makeEl(tag, id) {
     getAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attributes, name) ? this.attributes[name] : null; },
     removeAttribute(name) { delete this.attributes[name]; },
     hasAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attributes, name); },
+    // E282: hits-view renders non-empty rows through holder.firstElementChild,
+    // prepend() and nextElementSibling. Provide the minimal element semantics
+    // so the full-app harness can prove the hits pane really paints rows.
+    get firstElementChild() {
+      if (!this.children.length && this.innerHTML) {
+        const child = makeEl('div');
+        child.parentElement = this;
+        child.parentNode = this;
+        this.children.push(child);
+      }
+      return this.children[0] || null;
+    },
+    nextElementSibling: null,
+    prepend(child) {
+      if (!child) return child;
+      child.parentElement = this;
+      child.parentNode = this;
+      this.children.unshift(child);
+      return child;
+    },
+    after(child) {
+      if (!child) return child;
+      child.parentElement = this.parentElement || null;
+      child.parentNode = child.parentElement;
+      if (this.parentElement && Array.isArray(this.parentElement.children)) {
+        this.parentElement.children.push(child);
+      }
+      return child;
+    },
     querySelector() { return null; },
     querySelectorAll() { return []; },
     closest() { return null; },
@@ -592,7 +621,89 @@ const TEST_CODE = `
   if (document.querySelector("#hitsLoadingHint").hidden !== true)
     fail("a failed background reload must clear the visible loading hint");
   if (!hitsError) fail("a background reload that owned the loading pane must surface the failure");
+  const backgroundErrorHtml = String(document.querySelector("#hitList").innerHTML);
+  if (!backgroundErrorHtml.includes("synthetic background reload failure"))
+    fail("a background reload that owned the loading pane must paint the failure reason, not stay empty");
   stats().deferNormalizeHits = false;
+  hitsError = "";
+  renderHits();
+
+  // E282: an ordinary background refresh (auto-refresh / post-write recheck)
+  // that fails while the pane is NOT loading must leave the previous hits on
+  // screen: no global error bar, no full pane rebuild, loading key released.
+  hits = [{ type: "TM", res: "tm", doc: "synthetic.docx", rowNo: 1, src: "KEEP-VISIBLE-HIT", tgt: "keep" }];
+  const quietBackgroundHits = hits;
+  hitsError = "";
+  hitsLoading = false;
+  hitsLoadingKey = "";
+  state.selectedHit = 0;
+  state.hitFilter = "all";
+  stats().hitsManual = false;
+  stats().deferNormalizeHits = true;
+  stats().normalizeHits = [];
+  stats().hitsRequests = [];
+  stats().hitsSlots = {};
+  hitsCache.clear();
+  const quietHitList = document.querySelector("#hitList");
+  quietHitList.children.length = 0;
+  quietHitList.innerHTML = "";
+  renderHits();
+  if (quietHitList.children.length !== 1)
+    fail("synthetic precondition: the existing hit row must be visible before the quiet background refresh");
+  if (String(quietHitList.innerHTML).includes("没有记忆或术语命中"))
+    fail("synthetic precondition: the existing hit pane must not show the empty-hits state");
+  const quietChildrenBefore = quietHitList.children.slice();
+  const quietBackgroundReload = loadHitsForSegment(hitSeg, 0, { background: true });
+  await waitFor("ordinary background reload normalize", () => stats().normalizeHits.length === 1);
+  stats().normalizeHits.shift().reject(new Error("synthetic quiet background failure"));
+  await quietBackgroundReload;
+  if (hits !== quietBackgroundHits)
+    fail("an ordinary background failure must keep the existing visible hits in place (same list, not rebuilt)");
+  if (hitsError) fail("an ordinary background failure must not publish a global hits error: " + hitsError);
+  if (hitsLoading) fail("an ordinary background failure must not leave hitsLoading true");
+  if (hitsLoadingKey) fail("an ordinary background failure must release the loading key: " + hitsLoadingKey);
+  if (document.querySelector("#hitsLoadingHint").hidden !== true)
+    fail("an ordinary background failure must keep the loading hint hidden");
+  if (quietHitList.children.length !== quietChildrenBefore.length
+      || quietHitList.children[0] !== quietChildrenBefore[0]) {
+    fail("an ordinary background failure must keep the existing hit rows in place (no pane rebuild)");
+  }
+  if (String(quietHitList.innerHTML).includes("刷新失败") || String(quietHitList.innerHTML).includes("没有记忆或术语命中")) {
+    fail("an ordinary background failure must not rebuild the pane into an error or empty state");
+  }
+  stats().deferNormalizeHits = false;
+  renderHits();
+
+  // E282: a background reload that took over the loading pane and then gave
+  // up on its retry request (tmHitsReq returns not-ok after the poll budget)
+  // must still settle the loading state and repaint so the loading hint goes
+  // away. Without the repaint the pane stays stuck on "正在读取…".
+  hits = [];
+  hitsError = "";
+  hitsLoading = true;
+  hitsLoadingKey = "";
+  state.selectedHit = 0;
+  state.hitFilter = "all";
+  stats().hitsManual = true;
+  stats().hitsRequests = [];
+  stats().hitsSlots = {};
+  hitsCache.clear();
+  stats().failTmHitsRetryRow = hitSeg.key;
+  stats().failTmHitsRetryCalls = 0;
+  const retryHint = document.querySelector("#hitsLoadingHint");
+  renderHits();
+  if (retryHint.hidden !== false)
+    fail("synthetic precondition: the loading hint must be visible before the retry-exhausted background load");
+  const retryExhausted = loadHitsForSegment(hitSeg, 0, { background: true });
+  await retryExhausted;
+  if (stats().hitsRequests.length < 2)
+    fail("synthetic precondition: the background load must reach its retry request");
+  if (hitsLoading) fail("a background reload that gave up after its retry must settle hitsLoading");
+  if (retryHint.hidden !== true)
+    fail("a background reload that owned loading and gave up must repaint to hide the loading hint");
+  stats().failTmHitsRetryRow = null;
+  stats().hitsManual = false;
+  hitsLoadingKey = "";
   hitsError = "";
   renderHits();
 
@@ -964,6 +1075,85 @@ const TEST_CODE = `
     state.current = 0;
   }
 
+  // E282: applySnapshot is shared by same-document refreshes and window slides.
+  // It may only replace the hits pane when the snapshot explicitly carries a
+  // hits array; a snapshot without hits must leave the visible hits in place.
+  // The old unconditional clear painted real hits as a fake empty pane.
+  state.current = 0;
+  state.currentLine = 0;
+  state.hitFilter = "all";
+  hitsError = "";
+  hitsLoading = false;
+  hitsLoadingKey = "";
+  const keepHits = [{ type: "TM", res: "tm", doc: "synthetic.docx", rowNo: 1, src: "KEEP-ON-SNAPSHOT", tgt: "keep" }];
+  hits = keepHits;
+  const snapshotSegments = () => segments.map((seg) => ({ ...seg }));
+  const implicitRefresh = applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0,
+    contextLines: [], qa: [], project: {}, segments: snapshotSegments() });
+  if (!implicitRefresh) fail("snapshot without hits was not applied");
+  if (hits !== keepHits)
+    fail("applySnapshot without a hits field must preserve the visible hits: " + JSON.stringify(hits));
+  const snapshotHitList = document.querySelector("#hitList");
+  snapshotHitList.children.length = 0;
+  snapshotHitList.innerHTML = "";
+  renderHits();
+  if (snapshotHitList.children.length !== 1)
+    fail("applySnapshot without hits must keep the existing hit row painted, not a fake empty pane (rows="
+      + snapshotHitList.children.length + ")");
+  if (String(snapshotHitList.innerHTML).includes("没有记忆或术语命中"))
+    fail("applySnapshot without hits must not render the empty-hits message");
+  const explicitHits = [{ type: "TB", res: "tb", doc: "synthetic.docx", rowNo: 1, src: "SNAPSHOT-EXPLICIT", tgt: "explicit" }];
+  applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0, contextLines: [], qa: [],
+    project: {}, segments: snapshotSegments(), hits: explicitHits });
+  if (hits !== explicitHits)
+    fail("applySnapshot with an explicit hits array must install those hits: " + JSON.stringify(hits));
+  snapshotHitList.children.length = 0;
+  snapshotHitList.innerHTML = "";
+  renderHits();
+  if (snapshotHitList.children.length !== 1)
+    fail("explicit snapshot hits must reach the rendered pane (rows=" + snapshotHitList.children.length + ")");
+
+  // E282: a real document change (engine URL differs) is the explicit owner
+  // that empties the hits pane, the workspace cache and in-flight request
+  // tokens, and shows the honest loading state until the new row's hits arrive.
+  state.current = 0;
+  hits = [{ type: "TM", res: "tm", doc: "synthetic.docx", rowNo: 1, src: "OLD-DOCUMENT-HIT", tgt: "old" }];
+  hitsError = "stale-document-error";
+  hitsLoading = false;
+  hitsLoadingKey = "stale-loading-key";
+  hitsCache.clear();
+  hitsCache.set(hitsCacheKeyFor(segments[0]), { hits: [{ type: "TM" }], at: Date.now(), refreshing: false });
+  stats().hitsRequests = [];
+  stats().hitEvents = [];
+  stats().hitsSlots = {};
+  stats().hitsManual = false;
+  stats().deferNormalizeHits = false;
+  const oldInfo = window.serapiHost.info;
+  window.serapiHost.info = async () => ({ engineUrl: "https://example.test/doc-B" });
+  let documentRefreshOk = false;
+  try {
+    documentRefreshOk = await refreshWorkspaceFromEngine(true);
+  } finally {
+    window.serapiHost.info = oldInfo;
+  }
+  if (!documentRefreshOk) fail("document change refresh did not install the new document snapshot");
+  if (hits.length !== 0)
+    fail("document change must clear the previous document's visible hits: " + JSON.stringify(hits));
+  if (hitsCache.size !== 0)
+    fail("document change must clear the workspace hits cache, got " + hitsCache.size);
+  if (hitsLoading !== true)
+    fail("document change must show the honest loading state, not a fake empty hits pane");
+  if (hitsError !== "")
+    fail("document change must clear the previous document's hits error: " + hitsError);
+  if (hitsLoadingKey !== "")
+    fail("document change must drop the previous document's loading owner key: " + hitsLoadingKey);
+  await waitFor("new-document hits request", () => stats().hitsRequests.some(
+    (request) => request.rowId === segments[state.current].key), 5000);
+  await waitFor("new-document hits completion", () => hitsLoading === false && hitsLoadingKey === "", 5000);
+  if (hitsError) fail("new-document hits load failed: " + hitsError);
+  if (document.querySelector("#hitsLoadingHint").hidden !== true)
+    fail("new-document hits completion must hide the loading hint");
+
   console.log("FILTER_RUNTIME_TEST: PASS (offline only)");
   process.exit(0);
 })().catch((err) => {
@@ -1150,6 +1340,10 @@ function buildHost(hostStats) {
         const rowId = String(argv[1]);
         hostStats.hitEvents.push({ type: 'request', rowNo: argv[0], rowId });
         hostStats.hitsRequests.push({ rowNo: argv[0], rowId });
+        if (hostStats.failTmHitsRetryRow === rowId) {
+          hostStats.failTmHitsRetryCalls = (hostStats.failTmHitsRetryCalls || 0) + 1;
+          if (hostStats.failTmHitsRetryCalls >= 2) return { ok: false, value: { ok: false } };
+        }
         hostStats.hitsSlots[rowId] = { status: hostStats.hitsManual ? 'pending' : 'done',
           ok: true, rowId, tm: [], tb: [], at: [] };
         return { ok: true, value: { ok: true, rowId } };
@@ -1165,6 +1359,163 @@ function buildHost(hostStats) {
   return host;
 }
 
+// E282: non-virtual window slides (applySegmentWindow / loadMoreSegments)
+// replace the visible data window, so the current row identity may change.
+// Old hits must never stay painted on the new current row: the slide clears
+// the pane, sets an honest loading state and reloads hits for the new current
+// row exactly once. This executes the real segment-list.js module with
+// boundary stubs; the full-app TEST_CODE above cannot isolate this owner
+// because its normalize stub (like the real sidecar) still returns an explicit
+// hits: [] snapshot field, which would mask a missing explicit reset.
+function makeWindowHitsHarness() {
+  const win = { window: {}, console, JSON, Object, Array, String, Number, Date, Map, Set, Math, Promise };
+  win.window = win;
+  vm.createContext(win);
+  for (const file of ['local-edit-state.js', 'segment-list.js']) {
+    vm.runInContext(fs.readFileSync(path.join(WORKSPACE, file), 'utf8'), win);
+  }
+  const allRows = Array.from({ length: 8 }, (_, i) => ({ rowNo: i + 1, key: 'k' + (i + 1) }));
+  const normalizeRow = (row) => ({
+    key: row.key, no: row.rowNo,
+    tgt: 'new-' + row.rowNo, tgtLines: ['new-' + row.rowNo], status: 'edited',
+  });
+  let segments = [
+    { key: 'k1', no: 1, tgt: 'old-1', tgtLines: ['old-1'], status: 'edited' },
+    { key: 'k2', no: 2, tgt: 'old-2', tgtLines: ['old-2'], status: 'edited' },
+  ];
+  let total = allRows.length;
+  const state = { current: 0, currentLine: 0 };
+  const events = [];
+  let hits = [{ type: 'TM', res: 'tm', doc: 'd', rowNo: 1, src: 'OLD-ROW-HIT', tgt: 'old' }];
+  let hitsLoading = false;
+  let hitsLoadingKey = 'old-key';
+  const loads = [];
+  const listEl = {
+    dataset: {}, scrollTop: 0, innerHTML: '', addEventListener() {},
+    getBoundingClientRect: () => ({ top: 0, bottom: 600 }),
+    querySelector: () => null, querySelectorAll: () => [],
+  };
+  const countEl = { textContent: '' };
+  const returnBtn = { hidden: true, textContent: '' };
+  const documentStub = {
+    querySelector: (selector) => (selector === '#segList' ? listEl : selector === '#segReturn' ? returnBtn : null),
+  };
+  const dollar = (selector) => (selector === '#segList' ? listEl : selector === '#segReturn' ? returnBtn : countEl);
+  win.serapiHost = {
+    invokeEngineApi: async (name, args) => {
+      assert.strictEqual(name, 'windowRows');
+      const start = Math.max(0, Number(args[0]) || 0);
+      return { ok: true, value: { ok: true, total, rows: allRows.slice(start, start + 300) } };
+    },
+    sidecar: {
+      call: async (name, payload) => {
+        assert.strictEqual(name, 'workspace.normalize');
+        return { ok: true, result: { ok: true, segments: (payload.rows || allRows).map(normalizeRow) } };
+      },
+    },
+  };
+  const api = win.SerapiSegmentList.create({
+    document: documentStub, $: dollar,
+    esc: (value) => String(value), state, getSegments: () => segments,
+    perfOn: false, perfAdd: () => {}, uiConfig: {}, segRowEstimate: () => 20,
+    segWindowThreshold: 500, segWindowOverscan: 100, segRowHeights: {},
+    statusClassOf: () => '', statusLabel: (value) => String(value || ''), normalizeStatus: (value) => value,
+    renderContext: () => {},
+    applySnapshot: (snapshot) => {
+      events.push(['applySnapshot', Number(snapshot.current) || 0]);
+      segments = snapshot.segments;
+      return true;
+    },
+    localEditState: win.SerapiLocalEditState,
+    saveDraft: () => {}, textProjection: { cleanText: () => ({ lines: [], joined: '' }) },
+    loadVirtualBlock: () => {}, scheduleVirtualScroll: () => {}, visibleSegments: () => segments,
+    renderEditor: (seg) => events.push(['renderEditor', seg && seg.key]),
+    selectSegment: () => {}, loadSegmentDetail: (index) => events.push(['loadSegmentDetail', index]),
+    loadHitsForSegment: (seg, index) => {
+      loads.push({ key: seg && seg.key, index });
+      events.push(['loadHits', seg && seg.key, index]);
+      return Promise.resolve();
+    },
+    getFilterMeta: () => null, getFilterBusy: () => false, getFilterIsActive: () => false,
+    getWorkspaceSource: () => 'engine-listRows',
+    getHits: () => hits,
+    setHits: (value) => { events.push(['setHits', Array.isArray(value) ? value.length : null]); hits = value; },
+    getHitsLoading: () => hitsLoading,
+    setHitsLoading: (value) => { hitsLoading = !!value; events.push(['setHitsLoading', hitsLoading]); },
+    getHitsLoadingKey: () => hitsLoadingKey,
+    setHitsLoadingKey: (value) => { hitsLoadingKey = String(value || ''); events.push(['setHitsLoadingKey', hitsLoadingKey]); },
+    getVirtualRowsEnabled: () => false,
+    getSegWindowState: () => ({}), setSegWindowState: () => {}, getVirtualTotal: () => 0,
+    getSegListUserScrollAt: () => 0, setSegListUserScrollAt: () => {},
+    getSegProgrammaticScrollUntil: () => 0, setSegProgrammaticScrollUntil: () => {},
+    getVirtualPriorityUntil: () => 0, setVirtualPriorityUntil: () => {},
+    getDocumentRowTotal: () => total, setDocumentRowTotal: (value) => { total = value; },
+  });
+  win.requestAnimationFrame = () => 1;
+  return {
+    api, events, loads, state,
+    getSegments: () => segments, getHits: () => hits,
+    getHitsLoading: () => hitsLoading, getHitsLoadingKey: () => hitsLoadingKey,
+  };
+}
+
+async function windowSlideResetsHitsAndReloads() {
+  // applySegmentWindow: old current row k1 (row 1) -> window rows 2..8; the
+  // anchor row 2 (k2) becomes the new current row at index 0.
+  {
+    const h = makeWindowHitsHarness();
+    const ok = await h.api.applySegmentWindow(1, 2);
+    assert.strictEqual(ok, true, 'applySegmentWindow installed the new window');
+    const current = h.getSegments()[h.state.current];
+    assert.strictEqual(current.key, 'k2', 'the window slide moved the current row to the anchor in the new window');
+    assert.ok(Array.isArray(h.getHits()) && h.getHits().length === 0,
+      'applySegmentWindow must clear hits that belonged to the old current row (got '
+        + JSON.stringify(h.getHits()) + ')');
+    assert.strictEqual(h.getHitsLoading(), true,
+      'applySegmentWindow must show an honest loading state after clearing hits');
+    assert.strictEqual(h.getHitsLoadingKey(), '',
+      'applySegmentWindow must release the stale loading owner key');
+    assert.deepStrictEqual(h.loads, [{ key: 'k2', index: 0 }],
+      'applySegmentWindow must reload hits for the new current row/index exactly once');
+    const applyAt = h.events.findIndex((event) => event[0] === 'applySnapshot');
+    const clearAt = h.events.findIndex((event) => event[0] === 'setHits' && event[1] === 0);
+    const loadingAt = h.events.findIndex((event) => event[0] === 'setHitsLoading' && event[1] === true);
+    const loadAt = h.events.findIndex((event) => event[0] === 'loadHits');
+    const renderAt = h.events.findIndex((event) => event[0] === 'renderEditor');
+    const detailAt = h.events.findIndex((event) => event[0] === 'loadSegmentDetail');
+    assert.ok(applyAt >= 0 && clearAt > applyAt,
+      'applySegmentWindow clears hits only after the new window snapshot is installed');
+    assert.ok(loadingAt > applyAt && loadAt > clearAt,
+      'the loading state and hits reload follow the window swap');
+    assert.ok(loadAt < renderAt && loadAt < detailAt,
+      'applySegmentWindow starts the hits reload before rendering the new row editor/detail');
+  }
+  // loadMoreSegments: old current row k1 (row 1, window rows 1..2) -> slid
+  // window rows 1..8 anchored on the old last row 2 (k2, new index 1).
+  {
+    const h = makeWindowHitsHarness();
+    const ok = await h.api.loadMoreSegments('down');
+    assert.strictEqual(ok, true, 'loadMoreSegments installed the slid window');
+    const current = h.getSegments()[h.state.current];
+    assert.strictEqual(current.key, 'k2', 'loadMoreSegments keeps the anchor row as current (row 2)');
+    assert.ok(Array.isArray(h.getHits()) && h.getHits().length === 0,
+      'loadMoreSegments must clear hits that belonged to the old current row (got '
+        + JSON.stringify(h.getHits()) + ')');
+    assert.strictEqual(h.getHitsLoading(), true,
+      'loadMoreSegments must show an honest loading state after clearing hits');
+    assert.strictEqual(h.getHitsLoadingKey(), '',
+      'loadMoreSegments must release the stale loading owner key');
+    assert.deepStrictEqual(h.loads, [{ key: 'k2', index: 1 }],
+      'loadMoreSegments must reload hits for the new current row/index exactly once');
+    const applyAt = h.events.findIndex((event) => event[0] === 'applySnapshot');
+    const clearAt = h.events.findIndex((event) => event[0] === 'setHits' && event[1] === 0);
+    const loadAt = h.events.findIndex((event) => event[0] === 'loadHits');
+    assert.ok(applyAt >= 0 && clearAt > applyAt,
+      'loadMoreSegments clears hits only after the snapshot swap');
+    assert.ok(loadAt > clearAt, 'loadMoreSegments reloads hits after clearing the stale pane');
+  }
+}
+
 function main() {
   const layout = buildContext();
   const hostStats = {
@@ -1173,6 +1524,7 @@ function main() {
     filterDelay: 0, nativeFail: false, filterCapability: true,
     hitsRequests: [], hitsSlots: {}, hitsManual: false, hitEvents: [],
     deferNormalizeHits: false, normalizeHits: [],
+    failTmHitsRetryRow: null, failTmHitsRetryCalls: 0,
   };
   const context = {
     console,
@@ -1237,4 +1589,8 @@ window.serapiI18n = undefined;
   }
 }
 
-main();
+windowSlideResetsHitsAndReloads().then(() => main()).catch((err) => {
+  console.error('FILTER_RUNTIME_TEST: FAIL');
+  console.error(err && err.stack || err);
+  process.exit(1);
+});

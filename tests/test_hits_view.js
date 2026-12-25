@@ -30,6 +30,8 @@ assert.ok(html.includes('Tag ×1'));
 assert.ok(html.includes('data-hit-jump="2"'));
 assert.ok(html.includes('hit-jump-spinner') && html.includes('hit-jump-label') && html.includes('定位中…'));
 assert.ok(html.includes('Ctrl+1 插入'));
+assert.ok(html.includes('hit-tb-inline') && html.includes('· TB'),
+  'TB hit rows show their termbase name in the list');
 assert.ok(!html.includes('undefined'));
 assert.strictEqual(typeof H.cancelPendingJump, 'function');
 
@@ -248,6 +250,7 @@ vm.createContext(detailContext);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'hits-detail.js'), 'utf8'), detailContext);
 
 const rState = { current: 0, selectedHit: 0, hitFilter: 'all' };
+let tbName = '';
 const rHits = [
   { type: 'TM', rate: '81%', src: 'Hello new', tgt: '你好', key: 'r1' },
   { type: 'TM', rate: '92%', src: 'World', tgt: '世界', key: 'r2' },
@@ -289,7 +292,7 @@ const detail = detailContext.window.SerapiHitsDetail.create({
   hitIdentity: (h) => h.key,
   hitTagStats: () => ({ tags: 0, newlines: 0 }),
   hitTokenLabel: (token) => token.label || token.name || 'tag',
-  termBaseDisplayName: () => '',
+  termBaseDisplayName: () => tbName,
   getTbDetailPrefs: () => ({ languages: true, definitions: true, examples: true }),
   getTbDetailPending: () => new Map(),
   nextTbDetailReq: () => 1,
@@ -356,6 +359,17 @@ assert.ok(!rHost.classList.contains('expanded') && !rHost.classList.contains('re
 assert.ok(!rSection.classList.contains('detail-reading'));
 assert.ok(rHost.innerHTML.includes('>展开详情</button>'));
 assert.ok(!rHost.innerHTML.includes('aria-expanded="true"'));
+
+// TB hit detail shows the termbase name from the injected lookup.
+tbName = 'Synthetic TB';
+rState.current = 0;
+rState.selectedHit = 0;
+rHits[0] = { type: 'TB', rate: '术语', src: 'Hello old', tgt: '你好', key: 'tb1', tbGuid: 'synthetic-tb', entryId: '1' };
+detail.render();
+assert.ok(rHost.innerHTML.includes('detail-tb') && rHost.innerHTML.includes('Synthetic TB'),
+  'TB hit detail shows the resolved termbase name');
+assert.ok(!rHost.innerHTML.includes('detail-tb"><span>术语库</span><b></b>'),
+  'TB detail never renders an empty termbase name row');
 
 // The filter chips stay in the section head while reading; changing a filter
 // returns to the list so the (now filtered) list is visible instead of hidden.

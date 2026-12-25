@@ -38,7 +38,8 @@ const textProjection = context.window.SerapiTagRender.create({
   state: {}, uiConfig: {}, tagRuleFor,
   tagDisplayValue: () => '', isNewlineTag,
 });
-function harness(seg, detail) {
+function harness(seg, detail, options) {
+  const opts = options || {};
   const segments = [seg];
   const state = { current: 0 };
   const calls = [];
@@ -50,6 +51,11 @@ function harness(seg, detail) {
       at: Date.now(), raw: { value: { tokens: [] } }, detail,
     });
   }
+  // E282: the detail loader receives the app's live hits pane through ctx.
+  // Track every assignment so a detail load that clears or replaces the pane
+  // is observable (and cannot hide behind a same-length array).
+  let hits = opts.hits || [];
+  const hitsWrites = [];
   const api = context.window.SerapiSegmentDetail.create({
     document: { querySelector: () => null }, window: context.window,
     ctx: {
@@ -57,7 +63,7 @@ function harness(seg, detail) {
       get segments() { return segments; }, get state() { return state; },
       get virtualPriorityUntil() { return 0; }, set virtualPriorityUntil(v) {},
       get qaIssues() { return []; }, set qaIssues(v) {},
-      get hits() { return []; }, set hits(v) {},
+      get hits() { return hits; }, set hits(v) { hitsWrites.push(v); hits = v; },
     },
     rowSwitch,
     RowCore: context.window.SerapiRowCore,
@@ -72,7 +78,7 @@ function harness(seg, detail) {
     nextVisibleSegmentFrom: () => null, targetStateText: () => '', applyLimitSnapshot: noop,
     computeLimitSnapshot: () => ({}), toast: () => {}, $: () => ({ textContent: '' }),
   });
-  return { api, calls };
+  return { api, calls, hitsWrites, getHits: () => hits };
 }
 
 function token(output, display = '${x}') {
@@ -391,6 +397,67 @@ async function virtualScrollNeverChangesFocusRow() {
   assert.strictEqual(renderEditorCalls.length, 0, 'neighbor prefetch does not rebuild the editor');
 }
 
+// E282: detail arrival is independent of the TM/TB hits pane. The hits
+// lifecycle belongs solely to loadHitsForSegment (rowId identity), so neither
+// a fresh detail response, a locally edited row, an unavailable detail, nor a
+// cached-detail refresh may clear or replace ctx.hits. Clearing here made the
+// ambient renderHits paint real hits as "no memory or term hits" until the
+// next refresh.
+async function detailLoadNeverClearsHits() {
+  const sentinel = [{ type: 'TM', res: 'tm', doc: 'd', rowNo: 2, src: 'keep-src', tgt: 'keep-tgt' }];
+  const checkPreserved = (h, label, expectedCall) => {
+    assert.strictEqual(h.getHits(), sentinel, `E282: ${label} must leave the hits pane array untouched`);
+    assert.deepStrictEqual(h.hitsWrites, [], `E282: ${label} must not assign ctx.hits at all`);
+    if (expectedCall) {
+      assert.ok(h.calls.includes(expectedCall), `E282: ${label} still drives the ${expectedCall} dependency`);
+    }
+  };
+  {
+    const seg = segment('native-strong', '${x}', false);
+    const h = harness(seg, detail(null), { hits: sentinel });
+    await h.api.load(0);
+    assert.strictEqual(seg._detailLoaded, true, 'detail arrival applied the cached detail');
+    checkPreserved(h, 'detail arrival');
+  }
+  {
+    const seg = segment('native-strong', '${x}', true);
+    const h = harness(seg, detail(null), { hits: sentinel });
+    await h.api.load(0);
+    assert.strictEqual(seg._detailLoaded, true, 'late detail for a locally edited row still arrives (metadata only)');
+    checkPreserved(h, 'detail arrival while locally editing');
+  }
+  {
+    const seg = {
+      no: 2, key: 'k2', src: '', srcLines: [''], srcRuns: [[]],
+      tgt: '', tgtLines: [''], tgtRuns: [[]],
+      _virtual: false, _detailLoaded: false, _detailLoading: false,
+    };
+    const h = harness(seg, null, { hits: sentinel });
+    await h.api.load(0);
+    assert.strictEqual(seg._detailUnavailable, true, 'a detail read failure was surfaced as unavailable');
+    checkPreserved(h, 'detail unavailable');
+  }
+  {
+    const seg = segment('native-strong', '${x}', false);
+    seg._detailLoaded = true;
+    seg._hitsStartedOnSelect = false;
+    const h = harness(seg, null, { hits: sentinel });
+    await h.api.load(0);
+    checkPreserved(h, 'cached-detail refresh', 'hits');
+  }
+  {
+    // The early-hits branch on a cached row must also keep the pane intact.
+    const seg = segment('native-strong', '${x}', false);
+    seg._detailLoaded = true;
+    seg._hitsStartedOnSelect = true;
+    const h = harness(seg, null, { hits: sentinel });
+    await h.api.load(0);
+    checkPreserved(h, 'cached-detail refresh with early hits');
+    assert.ok(!h.calls.includes('hits'),
+      'a cached detail refresh must not duplicate the hits request already started on select');
+  }
+}
+
 async function main() {
   const unavailable = { no: 1, key: 'k1', _virtual: false, _detailLoaded: false, _detailLoading: false };
   const first = harness(unavailable, null);
@@ -515,6 +582,7 @@ async function main() {
       'the provisional render happened once at load start; the late detail must not render again');
   }
 
+  await detailLoadNeverClearsHits();
   await selectionDetailNeverActivatesEngineRow();
   await blockLoadsNeverStealFocusOrCaret();
   await virtualScrollNeverChangesFocusRow();
