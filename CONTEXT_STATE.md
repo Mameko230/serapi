@@ -4,15 +4,15 @@
 > 这是当前事实快照，不是路线图；逐次变更只查 `docs/UNRELEASED.md`、`docs/SMOKE.md` 和 `docs/adr/`，不在本文件堆历史流水账。
 
 - 更新时间：2026-12-25
-- 分支：`main`（以 `git log -1` 为准）；v2.5.4 已发版
-- 发布：`v2.5.4`（latest；2026-12-24，PR #328，Release https://github.com/Mameko230/serapi/releases/tag/v2.5.4；资产 `Serapi-Setup-2.5.4.exe` 142,940,504 bytes，SHA256 `0168B897086E0AEECC8E79622787A0DCFFBE7A9B8E7274CCD98A56D94CEA28AB`）。E383 确认核验提速 + 待核验徽标、E384 Ctrl+X 剪切接入 E378 剪贴板协议（ADR-0030）；离线 183/183、Electron 12/12、check_arch PASS（30 ADR）；真实 memoQ 合成测试文档（隔离 dev + 2.5.4 打包版 win-unpacked）：E383 已核验 1.31s/1.343s（旧 9.115s，约 7.0×/6.8×），E384 单 target Tag `Ctrl+X→Ctrl+V` 恢复 1 pill/1 行/34 字、无额外换行；row3 68 字/edited、row9 34 字/R2/1 原生 pill；未重跑 N1–N24 全量；NSIS 静默安装本次未完成，未覆盖 `D:\软件\Serapi`。
+- 分支：`main`（以 `git log -1` 为准）；v2.5.5 已发版
+- 发布：`v2.5.5`（latest；2026-12-25，PR #357；Release https://github.com/Mameko230/serapi/releases/tag/v2.5.5；资产 `Serapi-Setup-2.5.5.exe` 最终 checksum 见 Release 页与 `docs/release/RELEASE_2.5.5.md`）。范围 E385–E396：记忆段首窗、确认/状态刷新不重建编辑器+原文拖选、完整词典搜索、TM 更新历史、命中面板保留、实时 QA 0ms、TM 相似度、个人词典状态 pill/编辑/迁移/优先设置、清晰壁纸预设、段列表滚动条，以及 Ctrl+Q 诊断/旧注册表清理。离线 183/183、Electron 12/12、check_arch PASS（30 ADR）；2.5.5 打包版 win-unpacked 真实 memoQ 合成测试文档真机（2026-12-25）：E385 row1040 首窗 1029–1043/active1040；E386 row3 编辑/确认 R2/自动前进、settle 后 2.6s 0 次编辑 DOM 变更、原文拖选 21 字、恢复 68 字/编辑；E387 搜索；E391 更新+创建历史；E392 QA 一次更新后静置 3s 零抖动；E394 相似度 0%→99%；E396 已验证 pill→编辑废弃刷新、真实个人库 hash 未变。未重跑 N1–N24 全量；已知边界见 `docs/release/RELEASE_2.5.5.md`。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`。
-- 待发版：#330 E385 重开/切换文档首个窗口直接定位记忆段（根因修复，`jumpToRows` 首窗 + snapshot current=记忆段 + 首渲染前 restore）；E386 确认后核验/状态刷新只原位更新状态与右栏，不重建编辑器/不重置光标，并修复自动前进后原文不可拖选（focusout 恢复让位 pointerdown）；E387 完整词典浮窗新增搜索栏（默认带入选区、Enter 复用 dictionary.query/renderResult 搜索，IME/空提交/焦点保持）。三者 fixture E2E 与离线 183/183 通过，真实 memoQ/安装版待复测。
+- 待发版：暂无（2.5.5 的 E385–E396 已折入 `CHANGELOG.md` 与 `docs/release/RELEASE_2.5.5.md`；详细记录保留在 `docs/UNRELEASED.md`）。
 
-## 验证状态（2026-12-24，v2.5.4 已发布）
+## 验证状态（2026-12-25，v2.5.5 已发布）
 
 ```text
-python tests/run_all.py --full    183/183 passed（含 E383/E384）
+python tests/run_all.py --full    183/183 passed（E385–E396）
 Electron contracts                12/12 passed（electron/package.json 的 npm test）
 python scripts/check_arch.py      PASS（30 ADR；governance/arch limits/workspace graph/bridge/platform/packaging）
 ```
@@ -20,18 +20,16 @@ python scripts/check_arch.py      PASS（30 ADR；governance/arch limits/workspa
 > 本轮 E376–E380 的 dev 合成 fixture 冒烟与离线门禁通过；真实 memoQ 长文档/安装版未逐项复跑（SMOKE_RESULTS 2026-12-24；P0 既有真机证据沿用）。
 > E381（A+C，ADR-0028）与 E382（B，ADR-0029）的证据保留在 `docs/SMOKE_RESULTS.md` E381/E382 真机节（2.5.3 安装版）。
 > E383（ADR-0030，修订 ADR-0028 §B）：离线通过；真实 memoQ 合成测试文档（隔离 dev + 2.5.4 打包版 win-unpacked）确认回执后立即单次只读核验，旧 9.115s → 1.31s/1.343s（约 7.0×/6.8×），徽标显示 `待核验` 后清；仍 1 次 PUT + 1 次确认、无第二次 PUT。E384：row9 单 target Tag `Ctrl+X→Ctrl+V` 恢复 1 pill/1 行/34 字、无额外换行；source-only/mixed 不删除。NSIS 静默安装本次未完成，未覆盖 `D:\软件\Serapi`；详见 `docs/SMOKE_RESULTS.md` 2026-12-24 E383/E384 节。
-> E385（B，2026-12-25，#330）：离线 183/183 + Electron 12/12 + check_arch PASS；fixture Engine 2500 段、记忆第 1040 段重开：首次可见 active=1040、首窗 1029 起，无第 1–100 段可见闪屏；真实 memoQ/安装版待验证。
-> E386（B，2026-12-25，待发版）：离线 183/183 + Electron 12/12 + check_arch PASS；隔离 fixture 确认后单段 0 次后置重建、多段仅自动前进新行首轮渲染，3 s 轮询/模拟 row-changed 后 0 次后置重建（首轮后编辑器 DOM 不再替换）；原文首次拖选成功；真实 memoQ/安装版待验证（未触碰真实登录会话/安装版进程）。
-> E387（A，2026-12-25，待发版）：离线 183/183 + Electron 12/12 + check_arch PASS；`tests/test_dictionary_view.js` 行为 harness + 隔离 Electron fixture：选中 `攻撃力` 时卡片尚未返回/点击已收选区，打开后搜索栏仍输入 `攻撃力`、caret 末尾、输入框聚焦、无命中空态；改 `食べる` Enter 走同一 query，标题/结果更新且焦点留在搜索框；真实 memoQ/安装版与真实词典命中待验证。
+> E385–E396 真机：见 `docs/SMOKE_RESULTS.md`「2026-12-25 v2.5.5 打包版真机冒烟」；E392/E394/E386/E387/E391/E396 均通过；已知基线问题（工作区重载后手动深跳初始窗口外行停在加载）与未覆盖项见 `docs/release/RELEASE_2.5.5.md`。
 
 ## 当前架构事实
 
-- workspace：`electron/workspace/module-graph.json` 登记 92 scripts；`app.js` 4,286 行组合根（预算 4,318）；bridge 38/38 ESM 源 + 预构建 bundle。模块职责与依赖顺序以 module graph 与 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md` 为准。
+- workspace：`electron/workspace/module-graph.json` 登记 92 scripts；`app.js` 4,300 行组合根（预算 4,318）；bridge 38/38 ESM 源 + 预构建 bundle。模块职责与依赖顺序以 module graph 与 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md` 为准。
 - 确认写回（E381/E383，ADR-0028/0030）：`writeSegment` 只走一次 rowId `PUT /rows/{rowId}`（不 dispatch Engine 活 ProseMirror）；挂载 view 只读，写后发 `row-view-stale`，main 下次显示 Engine 时只读 reload。bridge ack 仍要求连续两次 confirmed 整行读回（非确认态复位 streak）；coordinator 在 ack 后立即单次只读 `rowStatuses` 结算（低于先 250ms 重读一次，两次都低才 `onRegressed`；读空/异常 `verification-failed` 并清 pin），不自动重确认。确认受理即 `_confirmSettling` 显示「待核验」替代「草稿」，结算通过才清草稿；回退/失败/新编辑/新保存退回草稿；正文核验前后不变。
 - GPU 合成（E382，ADR-0029）：Windows 不再无条件 `app.disableHardwareAcceleration()`，默认跟随 Electron/Chromium（GPU 可用即硬件加速；黑名单/远程会话/GPU 崩溃回退由 Chromium 负责）；仅显式 `SERAPI_DISABLE_HW_ACCEL=1` 或 `--disable-gpu` 走软件 WARP（纯函数 `electron/gpu-policy.js`）。不弹窗、不加设置项/状态提示、不采样 FPS、不改 OS/驱动/注册表设置；不改 E376 动效与视觉。2026-12-24 安装版 2.5.3 真机验证通过；真实重文档启动仍有少量长帧，待后续启动任务分片优化。
 - 剪贴板（E378/E384）：编辑器复制/剪切按列裁剪（原文 `.source-text` / 译文 `.b-target-line`），排除行号、网格、目标计数、另一列与右侧字数；跨行保留普通 Tag 与换行 Tag 身份；混合跨列只复制纯文本并 toast。payload 为 v2 自包含（`application/x-serapi-fragment` + 带 metadata 的 `text/html` + `text/plain`），不依赖 30s 内存缓存/blur，不写盘/localStorage/网络。`cut` 仅可编辑译文选区 `preventDefault` + 写三格式 + `execCommand("delete")` 走原生 input；只读原文/mixed/锁定只复制不删除。粘贴（仅译文编辑器）按当前目的地原文用 `TagCore.sourceOccurrences`/`bindSourceTags` 校验：未匹配普通 Tag 跳过、无目的地模板的换行 Tag 退化为普通换行，N>0 toast `跳过 N 个当前原文没有的 Tag`；外部纯文本/HTML 不猜 Tag。粘贴后刷新右侧行列统计；守卫 `tests/test_clipboard_e378.js`、`tests/test_confirm_badge_e383.js`。
 - 记忆段首窗（E385）：`rememberedRowForDocument(doc)` 读记忆 `{no,key}`；`engine-sync.jumpToRememberedRows` 在首个 snapshot 前用既有 `jumpToRows(no)` 取目标中心窗口（boot 走 `readInitialRowsForDocument`），规范化后 `snapshot.current`=记忆段（no+key 校验）；`enableVirtualRows` 扩脚手架按段号保留当前行；`restoreRememberedRow` 先于首次列表/编辑器渲染，暂态 total/缺块先 key 校验预取；jump 失败回退 listRows 首窗 + pending restore。不改写回/确认/存储 schema；fixture 2500 段 E2E 见 `docs/SMOKE_RESULTS.md`。
-- 确认后刷新/光标（E386）：同文档非虚拟 3 s `listRows` 轮询先 `liveRowsMatchListed` 比对 raw/live 内容（允许 240 字摘要对更长 detail 文本）；仅 status/rate 变化由 `applyStatusOnlyRefresh` 原位投影 live segment 对象，不 `applySnapshot`/不 `renderEditor`/不重读 detail；新确认当前段仍 `refreshHitsAfterAction`（右栏 TM/TB 独立刷新）。`row-changed` 不排 detail/全量刷新；末行确认不重绘；自动前进 focus recovery 遇 pointerdown 让位；`renderEditor` 在 contenteditable 根持焦时按 selection anchor 恢复 caret；状态原位投影统一 `normalizeStatus`（raw `partiallyEdited` 不再丢 badge class/颜色）。真实文本变化/切文档/force/虚拟路径仍原全量逻辑；真实 memoQ/安装版待验证。
+- 确认后刷新/光标（E386）：同文档非虚拟 3 s `listRows` 轮询先 `liveRowsMatchListed` 比对 raw/live 内容（允许 240 字摘要对更长 detail 文本）；仅 status/rate 变化由 `applyStatusOnlyRefresh` 原位投影 live segment 对象，不 `applySnapshot`/不 `renderEditor`/不重读 detail；新确认当前段仍 `refreshHitsAfterAction`（右栏 TM/TB 独立刷新）。`row-changed` 不排 detail/全量刷新；末行确认不重绘；自动前进 focus recovery 遇 pointerdown 让位；`renderEditor` 在 contenteditable 根持焦时按 selection anchor 恢复 caret；状态原位投影统一 `normalizeStatus`（raw `partiallyEdited` 不再丢 badge class/颜色）。真实文本变化/切文档/force/虚拟路径仍原全量逻辑；2026-12-25 2.5.5 真机通过（确认后自动前进新行、settle 后 2.6s 0 次编辑 DOM 变更、原文拖选 21 字）。
 - Workspace chrome：右栏参考/QA tabs、三栏拖拽、无底栏；QA 统一问题清单并按规则卡片；TM 当前原文干净、TM 行统一差异、只看差异为明细列表；折叠详情默认最大高度 `clamp(260px, 38vh, 420px)`；账户/服务器连接页保留返回工作区，Esc 返回并收起引擎页，Ctrl+Shift+W 在连接页同样返回（E368）；Ctrl+K 搜索栏三列等宽严格窗口居中（E374）。
 - 高亮渲染：`editor-render` 拥有编辑 DOM，`term-highlight` 拥有术语 CSS ranges，`punctuation-view` 拥有标点/引号/空格绘制与唯一合并 rAF 入口 `scheduleHighlightView`（`schedulePunctuationView` 为别名）；E380 修复 `_detailLoading` 清除后不 `renderEditor` 的失败/本地编辑路径不补发标点高亮（详见 `docs/design/PERFORMANCE.md` E380）。
 - 文字对比度：标准 / 柔和 / 高对比（E374）；浅色柔和只把 `--source-ink` 提到标准译文 `--ink`，不改译文/标题，高对比与深色保持；旧 `strong` 配置兼容。

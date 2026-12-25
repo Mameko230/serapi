@@ -3,19 +3,31 @@
 > 这个文件只保留正式 Release 摘要；历史版本见 [`docs/archive/changelog/CHANGELOG_2026-12-08.md`](docs/archive/changelog/CHANGELOG_2026-12-08.md)。
 > 未发版变更写 [`docs/UNRELEASED.md`](docs/UNRELEASED.md)。
 
+## 2.5.5（2026-12-25，latest）
+
+- 个人词典：完整词典的个人库命中改以工作区个人库为权威；状态「验证中/已验证/废弃」改为独立 pill（不进释义），个人库命中新增「编辑」复用捕获浮窗并刷新完整词典；旧 `personal.json` 首次查词一次性合并（本地状态优先、旧独有保留）并镜像；个人资产面板状态 pill/删除修复；设置新增「词典个人库优先」（默认开，关闭后普通词典优先）。E396。
+- 确认/状态刷新：同文档 listRows 状态/核验变化原位更新，不再重建编辑器/重置光标；自动前进后的 focusout 恢复不再抢原文拖选焦点。E386。
+- 记忆段重开：首个数据窗口直接以记忆段为中心（`jumpToRows`），首个 snapshot 的 current 即记忆段，恢复先于首次列表/编辑器渲染。E385。
+- 实时 QA 0ms 触发真正下一 macrotask；与进行中的 hits/detail 合并，相同 QA 结果不重写右栏、不触碰编辑器与高亮；输入/切段保持 320ms。E392。
+- TM 插入后段列表相似度即时更新：虚拟补丁复制 `tmRate`、单行刷新 rate-only、`applyRemoteSegment` rate-only、TM 成功插入乐观采用命中率（TB/失败/非法不动），Engine 值仍权威。E394。
+- 完整词典搜索栏（默认带入选区、Enter 复用查询、IME Enter 不查询、焦点留在输入框）；TM 命中详情转发并显示「更新 + 创建」历史；sidecar normalize 快照省略空 `hits`，同文档刷新不再清空命中面板。E387 / E391 / E389。
+- 界面：段列表滚动条在 0% 玻璃/任意壁纸下保持可见（主题胶囊轨道+分级 thumb）；窗口背景新增「清晰壁纸 / 柔和毛玻璃」预设与清晰模式（去模糊/满饱和/取消放大），保留默认柔和风格。E393 / E395。
+- 修复 Ctrl+Q quick-add 空响应体诊断（空 500 → `HTTP 500 · 空响应体`，空 409 → 术语已存在）；修正旧版 HKCU `CookieSnapshot` 清理键名。E388 / E390。守卫迁移批次 6–11 收口，离线 183/183、Electron contracts 12/12、check_arch PASS（30 ADR）。
+- 本版为 latest；2.5.5 打包版真实 memoQ 合成测试文档 `serapi_smoke_2500_zh-ja_tags.xlsx` 真机冒烟：E385 记忆 row1040 首窗 1029–1043/active1040；E386 确认后自动前进新行渲染、settle 后 2.6s 0 次编辑 DOM 重建，原文拖选 21 字成功，row3 恢复 68 字/编辑；E387 搜索、E391 更新历史、E392 QA 一次更新（+347ms）后静置 3s 零抖动、E394 相似度 0%→99%、E396 状态 pill/编辑/废弃刷新与真实个人库 hash 未变。已知边界：工作区重载后手动深跳初始窗口外行停在加载（2.5.4 基线已存在）、未重跑 N1–N24、E396 sidecar 镜像受 ACL 阻塞以本地库为准；详见 `docs/release/RELEASE_2.5.5.md`。
+
 ## 2.5.4（2026-12-24，latest）
 
 - 确认后核验提速：bridge 仍要求连续两次 confirmed 整行读回（首次轮询 250→0ms、第二次读回间隔 350→200ms，读到非确认态复位连续计数）；coordinator 在 ack 后立即做一次只读 `rowStatuses` 结算，不再固定等 6.5 秒 + 两次 1 秒读回；低于 ack 先 250ms 重读一次、两次都低才报回退；读异常仍失败并清保护 pin，绝不自动重确认或补写（E383，ADR-0030，修订 ADR-0028 §B）。
 - 确认后左栏用「待核验」替代长时间「草稿」徽标：确认受理即显示，结算通过后徽标整体消失；回退/失败/新编辑/新保存退回草稿并保留恢复能力；核验前后不重建、不改变正文（E383）。
 - 修复 Ctrl+X 剪切 Tag 再粘贴丢失原 Tag、多出换行/只剩键值：`cut` 接入 E378 自包含剪贴板协议（plain/html/自定义 MIME），仅可编辑译文选区用 `execCommand("delete")` 走原生 input；只读原文、跨列 mixed、锁定段只复制不删除（E384，ADR-0030）。
-- 本版为 latest；离线 183/183、Electron contracts 12/12、check_arch PASS（30 ADR）。真实 memoQ 合成测试文档（隔离 dev + 2.5.4 打包版 win-unpacked）：确认「已核验」从旧 9.115s 降到 dev 1.31s / 打包版 1.343s（约 7.0×/6.8×），171/353ms 起待核验、1079/1225ms ack、1310/1343ms 清徽标；row9 单 target Tag `Ctrl+X→Ctrl+V` 恢复 1 pill/1 行/34 字、无额外换行，只读原文/跨列不删除；row3 恢复 68 字/edited、row9 恢复 34 字/1 原生 pill/R2。NSIS Setup 已构建；本次静默安装未完成，未在安装目录覆盖（详见 `docs/release/RELEASE_2.5.4.md`）。未重跑 N1–N24 全量矩阵。
+- 本版为 latest；离线 183/183、Electron contracts 12/12、check_arch PASS（30 ADR）。真实 memoQ 合成测试文档（隔离 dev + 2.5.4 打包版 win-unpacked）：确认「已核验」从旧 9.115s 降到 dev 1.31s / 打包版 1.343s（约 7.0×/6.8×），171/353ms 起待核验、1079/1225ms ack、1310/1343ms 清徽标；row9 单 target Tag `Ctrl+X→Ctrl+V` 恢复 1 pill/1 行/34 字、无额外换行，只读原文/跨列不删除；row3 恢复 68 字/edited、row9 恢复 34 字/1 原生 pill/R2。NSIS Setup 已构建；本次静默安装未完成，未在安装目录覆盖（详见 `docs/archive/releases/RELEASE_2.5.4.md`）。未重跑 N1–N24 全量矩阵。
 
 ## 2.5.3（2026-12-24，latest）
 
 - 修复确认写回被二次写入打回「编辑」：所有保存/确认写回统一走一次 rowId `PUT /rows/{rowId}`，不再 dispatch memoQ 活 ProseMirror；已挂载的 Engine 视图仅在下次显示时只读 reload（E381，ADR-0028）。
 - 确认回执不再立即算成功：6.5 秒静默 + 连续两次只读 `rowStatuses` ≥ ack 等级才清草稿/报「已核验」；回落则保留草稿、提示「确认未落地」、不自动重确认（E381）。
 - 启动幕布与主页→工作区动画恢复显卡合成：Windows 不再无条件 `app.disableHardwareAcceleration()`，默认跟随 Electron/Chromium；仅显式 `SERAPI_DISABLE_HW_ACCEL=1` 或 `--disable-gpu` 强制软件渲染；不弹窗、不加设置项/状态提示、不采样 FPS、不改 OS 设置、不改 E376 动效与视觉（E382，ADR-0029）。
-- 本版为 latest；离线 182/182、Electron contracts 12/12、check_arch PASS（29 ADR）。安装版 2.5.3 真机（真实 memoQ + 合成测试文档、独立临时 profile）：写回只 1 次 PUT + 1 次确认，约 9.13 秒「R2 · 已核验」，33 秒后不回退；启动幕布整段 56–72fps、揭开段 84.5–96.4fps（仍有少量启动长帧）。未重跑 N1–N24 全量矩阵，GPU 路径未覆盖 RDP/VM/多屏/高 DPI/录屏与其他显卡；详情见 `docs/release/RELEASE_2.5.3.md`。
+- 本版为 latest；离线 182/182、Electron contracts 12/12、check_arch PASS（29 ADR）。安装版 2.5.3 真机（真实 memoQ + 合成测试文档、独立临时 profile）：写回只 1 次 PUT + 1 次确认，约 9.13 秒「R2 · 已核验」，33 秒后不回退；启动幕布整段 56–72fps、揭开段 84.5–96.4fps（仍有少量启动长帧）。未重跑 N1–N24 全量矩阵，GPU 路径未覆盖 RDP/VM/多屏/高 DPI/录屏与其他显卡；详情见 `docs/archive/releases/RELEASE_2.5.3.md`。
 
 ## 2.5.2（2026-12-24，latest）
 
