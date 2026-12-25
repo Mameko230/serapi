@@ -1,5 +1,22 @@
 # SMOKE 结果（当前窗口）
 
+## 2026-12-25 v2.5.5 2.5.5 打包版真机冒烟（真实 memoQ 合成测试文档，用户登录）
+
+> 环境：2.5.5 打包版 `electron/dist/win-unpacked`（本地构建：`Serapi-Setup-2.5.5.exe` 142,565,574 bytes，SHA256 `58103AEA…`）；由用户在独立 smoke profile 窗口登录真实 memoQ 并打开合成测试文档 `serapi_smoke_2500_zh-ja_tags.xlsx`（2500 段）。`LOCALAPPDATA/APPDATA/SERAPI_SESSION_DIR/SERAPI_DATA_DIR` 指向 `electron/node_modules/.smoke-e397` 独立目录；**安装版 `D:\软件\Serapi` 未运行、未触碰；真实 `~/.serapi` 个人库/app.json/背景文件 hash 冒烟前后未变**（personal `96dc9ae7…` 1136B、app.json `eb305b09…`、bgmeta `af6e1de0…`）。测试只操作合成文档 row3（可编辑）及合成个人词条，未记录正文/真实 URL/GUID/账号；结束后关闭进程、删除临时 profile/session 与合成文件。真机真实会话登录成功后先尝试直接复制 2.5.4 会话到隔离 dev 失败（落在登录页），随后用户手动在 2.5.5 打包窗口登录。
+
+| 项 | 真机结果与证据 |
+|---|---|
+| E385 · 记忆段首窗 | 将 smoke profile 记忆设为 row1040 后重载工作区：首屏可见行 `1029–1043`（15 行窗口）、active=`1040`、编辑器加载 36 字/编辑、hits=7，未先显示 1–100 段；随后记忆 row3 重载回读 68 字/编辑。 |
+| E386 · 确认/状态刷新 + 拖选 | row3 以原生输入（CDP `Input.insertText`）追加合成标记：68→80 字/草稿；点确认：约 152ms 时编辑器随合法自动前进切到 row4（状态 R2、len 27、toast「第 3 段 · R2 · 已核验」）；settle 后连续 2.6s `#codePane` **0 次 DOM 变更**、目标编辑器节点未再替换。鼠标拖选原文得到 21 字非折叠选区（锚点/焦点均在 `.line-text.source-text`）。移除标记保存并重载，服务端回读 row3 68 字/编辑、无标记残留。 |
+| E387 · 完整词典搜索 | 打开完整词典（食べる）→搜索框输入「年中行事」提交：标题/输入值/结果更新为个人库+Tomoshi，摘要「2 个词库命中/共 2 条词条」，提交后输入框保持聚焦、overlay 保持打开；Esc/关闭恢复。 |
+| E391 · TM 更新历史 | 选中 row3 TM 命中，详情实际显示「更新 2026-12-25 10:06:40 · tester10」与「创建 2026-12-25 10:06 · tester10」两行历史（与 TB 一致）。 |
+| E392 · 实时 QA/高亮稳定性 | row9→row3 缓存回选：QA 面板仅 2 次 DOM 事件：初态 0（+13ms）、最终 4 个问题（+347ms，fresh hits 完成后一次），无中间闪变；随后静置 3s：QA 面板变更 0、编辑器 DOM 变更 0、`#targetEditor` 未替换、`CSS.highlights` 稳定（term-src 0、term-tgt 0、punct-full 2、punct-half 4）。 |
+| E394 · TM 插入后相似度 | row3 列表率 0%（5 条 TM 命中：101%/99%/99%/99%/99%）→双击 99% TM 命中插入：列表 rate 立即 **0%→99%**、状态草稿、译文 68→31 字、toast「已插入 TM（2 个 Tag）」；工作区重载后恢复 68 字/编辑/0%（本地草稿未写回）。 |
+| E396 · 个人词典保存/状态/编辑（真实 app，隔离 profile） | 通过「个人资产 → 新增」真实捕获浮窗保存合成词条（状态「已验证」）→ localStorage 3 条，toast「已加入个人词库（本机）」；完整词典查询该词：分组仅个人库、pill `dictv-status-pill is-verified / 已验证`、释义无 `[已验证]`、编辑按钮 1 个；点编辑：浮窗置顶/标题「编辑个人词条」/字段与状态预填；改「废弃」保存：完整词典保持打开并刷新为 `is-deprecated / 废弃`、toast「个人词条已更新」、本地状态 `废弃`。真实旧个人库词条亦以 `is-pending / 验证中` 独立 pill 显示、不混入释义、编辑浮窗可打开。**真实个人库文件 hash 未变**；`dictionary.personal.replace` 在当前真实会话受 ACL 拒绝，仅本地库更新（与既有 ELECTRON_PARITY 记录一致），sidecar 镜像/StarDict 仍待后续。 |
+| E393 / E395 · 打包 fixture 计算样式 | 27 行合成列表+透明面板：滚动条 track `color(srgb .133 .161 .153 / .44)`、thumb `color(srgb .910 .929 .914 / .4)`；`bg-clear` 下 `.workspace-backdrop` `saturate 0.9→1`、`transform matrix(1.02)→none`、`blur(0px)`。 |
+| 已知基线问题（非本轮引入） | 工作区重载后 `virtualDocumentUrl` 为空（boot 的 `enableVirtualRows` 先于 `currentDocumentUrl` 种子），手动跳转到初始加载窗口之外的行（试 row120/500/1040）会停在「加载中」且无编辑器（active 行为目标行、hitsHint 仍指第 3 段）；v2.5.4 tag 同顺序代码也存在。E385 记忆段重开路径（`jumpToRows` 首窗先于 scaffold）已真机通过。修复建议：boot 先 seed 文档 URL 或 `enableVirtualRows` 后回填 `virtualDocumentUrl`；列入下一版。 |
+| 未覆盖/收尾 | 未重跑 N1–N24 全量；未执行真实失败注入（沿用离线守卫 + 2.5.4 真机失败证据）；E388 自然空响应/409、E390 真实注册表、E389 同文档全量快照单点注入未在本轮复测；未在安装版目录覆盖安装（真机用同一构建 win-unpacked；本地 Setup 构建成功，最终 CI Setup 见 Release）。真实登录会话/数据未提交；临时 smoke profile/session 已删除、进程已停、安装版未触碰。 |
+
 ## 2026-12-25 E396 个人词典状态 pill / 编辑浮窗 / 优先设置（隔离 dev + 合成个人词条）
 
 > 环境：隔离 dev fixture（`D:\SerapiDev\launch-isolated-dev.ps1 -Fixture`，无真实登录）。sidecar 的 `dictionary.info.personal` 在本轮仍指向真实 `~/.serapi/assets/personal.json`（启动器 `SERAPI_DATA_DIR` 生效于 Electron main，但未覆盖 sidecar 的 assets 路径）；为保护真实数据，本轮 dev **不执行个人库保存/迁移写操作**：仅通过 CDP 注入合成本地词条 `食べる`（已验证、备注/例句/标签）与 `古語`（验证中）并预先设置迁移标记，另用公有 Tomoshi 词典作普通词典对照。真实 `personal.json` 前后 hash 均为 `96dc9ae7…`（1136B，mtime 未变）；合成词条未入库，测试后 dev localStorage 已清除。个人库迁移/保存/镜像链路由离线行为测试覆盖。
@@ -181,7 +198,7 @@
 
 > 这个文件回答：**最近版本的真机/冒烟结果是什么？还有哪些待真机？**
 > 历史窗口：[archive/smoke/README.md](archive/smoke/README.md)（含 2026-12-08 与 2026-12-18 归档）。归档只移动，不删除。
-> 当前窗口：`v2.5.3` latest（2026-12-24）。发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.5.3.md](release/RELEASE_2.5.3.md)；v2.5.2 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件只保留当前版本与当前待办窗口；12-22 前证据已归档，见 `archive/smoke/`。
+> 当前窗口：`v2.5.5` latest（2026-12-25）。发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.5.5.md](release/RELEASE_2.5.5.md)；2.5.4 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件只保留当前版本与当前待办窗口；12-22 前证据已归档，见 `archive/smoke/`。
 
 ## E376 启动幕布与短动效 dev 运行时记录（2026-12-24，仅 dev，安装版待）
 

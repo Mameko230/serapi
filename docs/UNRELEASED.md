@@ -1,51 +1,18 @@
 # 未发版变更
 
-> 基线：`v2.5.4`
+> 基线：`v2.5.5`
 > 最后更新：2026-12-25
 > 维护规则：**每个合入 `main` 的功能或修复，作者在同一个 PR 里加一条**。`CHANGELOG.md` 和 `docs/RELEASE_$ver.md` 只在发版时由 release manager 从本文件整理，不在这里写发布历史。
 
 ## 待发版摘要
 
-E396：个人词典状态与词条管理——完整词典的个人库命中改用工作区个人库权威数据：保存的「已验证 / 验证中 / 废弃」状态不再写进释义，而是独立 pill 显示；词条新增「编辑」入口，复用「捕获到本地词库」浮窗与保存链路（改状态后刷新完整词典；旧 sidecar-only 词条自动落成本地可编辑副本）；旧 `personal.json` 词条首次查词一次性合并进工作区库并镜像回 sidecar；个人资产面板同步状态 pill、修复删除；设置 → 术语与记忆新增「词典个人库优先」（默认开；关闭后普通词典优先），同时作用于完整词典与右栏词典卡片顺序。
-
-E395：壁纸清晰度与快速预设——设置「窗口背景」新增「清晰壁纸 / 柔和毛玻璃」预设和可独立勾选的「清晰模式」；清晰预设将壁纸去模糊（0px）、提高强度（72%）/降低暗化（6%）、面板 70% / 编辑器 90%，清晰模式减弱非零阅读遮罩、取消 1.02 放大并满饱和渲染；柔和预设恢复原默认值；`fit` /「仅显示在面板外」保持用户选择。不改图片字节/不重编码/不新增存储或网络。
-
-E394：修复长文档插入 TM 后段列表相似度不更新——虚拟列表周期补丁复制原始 `tmRate` 并 rate-only patch；单行刷新转发 `tmRate`/触发 rate-only 事件；`applyRemoteSegment` 支持 rate-only 且不重建编辑器；TM 命中成功插入后乐观采用该命中的 match rate（TB/失败/非法值不动），保存后的 Engine `meta.matchRate` 仍为权威。
-
-E393：段列表滚动条在玻璃透明度 0% / 任意壁纸上保持可见——新增主题派生的胶囊轨道与墨色 thumb（不依赖 `--line`/面板 alpha）、11px 命中区 + 5px 视觉 thumb、悬停/拖动分级状态、`scrollbar-gutter: stable`；移除会被 Chromium 标准滚动条覆盖的 `scrollbar-width/scrollbar-color` 混用。
-
-E392：实时 QA 的 0ms 触发真正在下一 macrotask 执行（不再被 `Number(delay) || 320` 降成 320ms）；0ms 请求与进行中的 hits 刷新/未完成 detail 加载合并，完成后再触发；QA 结果相同时不重写右栏 DOM、不触碰编辑器/术语高亮；输入与切段仍保留 320ms 去抖。
-
-E391：修复 TM 命中详情缺少“更新”历史——`bridge/hits.js` 的 TM 映射现在转发 Engine 的 `modifier/lastModified` 为 `modifiedBy/modifiedTime`，`electron/sidecar.py` 的 TM 分支补旧键回退（显式 `modified*` 仍优先）；TM 详情与 TB 一样可显示更新者/更新时间。
-
-E390：修复旧版 HKCU `CookieSnapshot` 注册表清理使用错误键名——`electron/main.js` 的单反斜杠 JS 字面量导致运行时实参丢失反斜杠（`HKCUSoftwareSerapi`），清理命令静默无效；改为真实 `HKCU\Software\Serapi`。文件快照清理/profile 迁移/退出清理逻辑不变。
-
-E389：修复真实工作区快照命中面板误清空——`electron/sidecar.py` 的 `workspace.normalize` 快照不再输出显式 `hits: []`，使 `applySnapshot` 的“同文档快照缺 hits 才保留可见命中”契约对真实 envelope 生效；`docChanged` 仍由 engine-sync 先清空/失效命中再换快照。
-
-E388：修复 Ctrl+Q quick-add 空响应体诊断不可达——HTTP 失败且无显式服务端消息时，空 500 显示 `HTTP 500 · 空响应体`、空 409 归一为「术语已存在」，非空非 JSON 响应只报 `HTTP <status>`；服务端显式错误消息与 HTTP 200 业务错误保持原样。真机（真实 memoQ 合成测试文档）：真实 `/terms/quick-add` 成功路径通过，真实页面响应注错 5/5；真实服务器自然空响应/409 仍待复现。
-
-E387：完整词典浮窗新增搜索栏；打开时默认带入选区文本（含无命中、点击已收起选区/尚未查询的竞态），按 Enter 复用既有 `dictionary.query`/`renderResult` 搜索已导入词典；IME Enter 不查询，空提交提示，搜索后焦点留在输入框便于改词形。
-
-E386：确认/核验后仅原位更新段状态（及右栏 TM/TB），不再整快照重建编辑器/重置光标；自动前进后的 focusout 恢复不再抢走用户点选原文的焦点；状态原位投影统一归一化。
-
-E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆段为中心（`jumpToRows`），首个 snapshot 的 current 就是记忆段，恢复在任何列表/编辑器渲染之前完成，不再先显示前 100 段再跳。2.5.4 的 E383/E384 条目已折入 `CHANGELOG.md` 与 `docs/release/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 条目见 `CHANGELOG.md` 与 `docs/release/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。
+（暂无。2.5.5 的 E385–E396 条目已折入 `CHANGELOG.md` 与 `docs/release/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
-| 待发版 | 功能/修复（个人词典；B，owner `dictionary-view` + `assets-core` + `asset-capture` + `assets-panel` + `serapi_shared.assets`/sidecar + 设置） | E396 个人词条状态 pill、完整词典编辑/改状态、旧个人库迁移与镜像、词典个人库优先设置 | 待建 PR | lead | 离线行为/全量 183/183、Electron 12/12；隔离 dev fixture 合成个人词条渲染/编辑浮窗/设置开关通过；真实安装版个人库写入/迁移待真机 |
-| 待发版 | 界面优化（壁纸清晰度 / 清晰模式 / 预设；B，owner `window-background` + `settings-actions` + `index.html/styles.css`） | E395 清晰壁纸/柔和毛玻璃预设 + 清晰模式（去模糊/满饱和/取消放大/减弱面板雾化） | 待建 PR | lead | 离线行为/全量 183/183；隔离 dev 合成明暗壁纸 × 浅深主题截图；真实壁纸/安装版持久化待复测 |
-| 待发版 | 修复（段列表相似度同步；A/B，owner `engine-sync` + `hit-insert` + `bridge/rows_api`） | E394 插入 TM 后段列表相似度不更新（虚拟补丁/单行刷新/TM 乐观相似度） | 待建 PR | lead | 离线行为/全量 183/183；真实 memoQ 待真机（隔离 dev 会话副本未认证） |
-| 待发版 | 界面优化（段列表滚动条；A，owner `styles.css` 段列表样式） | E393 段列表滚动条在 0% 玻璃/任意壁纸下可见：主题胶囊轨道 + 分级 thumb | 待建 PR | lead | 隔离 dev + 合成列表/壁纸截图；真实壁纸/安装版目检待复测 |
-| 待发版 | 行为改进（实时 QA 调度；A，owner `qa-intelligence` + `qa-view` + `app` 接线） | E392 实时 QA 0ms 触发 + hits/detail 合并 + 结果签名短路（不产生高亮抖动） | 待建 PR | lead | 离线行为/全量 183/183 + 隔离 dev fixture 启动通过；真实 memoQ/安装版手感待复测 |
-| 待发版 | 修复（TM 详情历史；B，owner `bridge/hits.js` + `electron/sidecar.py` 字段映射） | E391 TM 命中详情缺少“更新”历史：转发并归一化 `modifier/lastModified` | 待建 PR | lead | 离线行为（修复前红/后绿）；真实 memoQ TM 响应待真机 |
-| 待发版 | 修复（旧 profile cookie 快照清理；A，owner `electron/main.js`） | E390 旧版 HKCU `CookieSnapshot` 清理命令使用错误键名（单反斜杠被转义丢失） | 待建 PR | lead | 离线行为（修复前红/后绿）；真实 Windows 旧键清理待真机 |
-| 待发版 | 修复（命中面板生命周期；A，owner electron/sidecar.py 快照形状） | E389 sidecar normalize 快照省略 `hits`，同文档全量快照不再清空命中面板 | 待建 PR | lead | 离线行为 + 全量 183/183；真实 memoQ/安装版待验证 |
-| 待发版 | 修复（术语添加错误诊断；A，owner bridge/terms_api） | E388 Ctrl+Q quick-add 空响应体诊断（空 500 → `HTTP 500 · 空响应体`，空 409 → 术语已存在） | #338 / `527dd36` | lead | 离线行为通过；真实 memoQ 合成文档成功路径 + 页面响应注错 5/5；真实服务器自然空响应/409 待复现 |
-| 待发版 | 修复（文档打开/恢复，P0-03 相邻） | E385 重开/切换文档首个窗口直接定位记忆段（根因修复，不靠遮罩延迟显示） | 待建 PR | lead | 离线 + fixture 2500 段 E2E；真实 memoQ/安装版待验证 |
-| 待发版 | 修复（确认后刷新/编辑器光标/焦点，P0-03 相邻） | E386 确认后核验/状态刷新不重建编辑器 + 原文可拖选（根因修复） | 待建 PR | lead | 离线 183/183 + Electron 12/12 + check_arch PASS + 隔离 fixture E2E；真实 memoQ/安装版待验证 |
-| 待发版 | 功能（完整词典搜索；A，owner workspace-dictionary） | E387 完整词典浮窗搜索栏（默认带入选区，Enter 搜索已导入词典） | 待建 PR | lead | 离线行为/契约 + 隔离 Electron fixture（布局/Enter 实测）；真实 memoQ/安装版待验证 |
+| — | — | （2.5.5 已发布，待发版条目已清空） | — | — | — |
 
 ## 详细记录
 
