@@ -260,8 +260,10 @@ function create(deps) {
         try { const info = await window.serapiHost.info(); targetUrl = String((info && info.engineUrl) || ""); } catch (_) {}
       }
       const jumped = await jumpToRememberedRows(targetUrl);
-      if (jumped) return jumped;
-      return await window.serapiHost.invokeEngineApi("listRows", []);
+      if (jumped) { jumped.docUrl = targetUrl; return jumped; }
+      const listed = await window.serapiHost.invokeEngineApi("listRows", []);
+      if (listed) listed.docUrl = targetUrl;
+      return listed;
     }
 function applyRemoteSegment(remote) {
   if (!remote || getWorkspaceSource() !== "engine-listRows") return;

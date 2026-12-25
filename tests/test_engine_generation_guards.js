@@ -613,6 +613,8 @@ async function bootInitialRowsUsesRememberedWindow() {
   assert.strictEqual(h.counters.listRows(), 0, 'E385: boot does not fetch the default first-100 window when memory exists');
   assert.strictEqual(Number(listed.value.rows[0].rowNo), 42);
   assert.strictEqual(Number(listed.value.total), 100);
+  assert.strictEqual(listed.docUrl, NEW_DOC,
+    'E385 boot: initial remembered-row read returns the document URL atomically for virtual block seeding');
 }
 
 async function periodicStatusOnlyRefreshKeepsLiveEditor() {

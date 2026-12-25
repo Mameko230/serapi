@@ -439,7 +439,7 @@ async function loadEngineSnapshot() {
   // briefly; with no data the welcome screen takes over instead of demo rows.
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      const listed = await engineSync.readInitialRowsForDocument();
+      const listed = await engineSync.readInitialRowsForDocument(); if (listed && listed.docUrl) currentDocumentUrl = String(listed.docUrl);
       if (listed && listed.ok && listed.value && listed.value.ok) {
         if (listed.value.filtered) {
           // 工作区重载后引擎仍停在上一次原生状态过滤上：清掉再重试，绝不把
@@ -461,16 +461,16 @@ async function loadEngineSnapshot() {
             if (!virtualRowsEnabled && documentRowTotal > segments.length) {
               enableVirtualRows(documentRowTotal, segments);
               renderSegmentList();
-              loadVirtualBlock(segments[state.current] ? segments[state.current].no : 1).catch(() => {});
+              const bootSeg = segments[state.current]; if (!bootSeg || bootSeg._virtual || bootSeg._loading) loadVirtualBlock(bootSeg ? bootSeg.no : 1).catch(() => {});
             }
-            // Seed the document identity on first load. Without this, the first
-            // periodic refresh sees docChanged=true and resets the virtual row
-            // scaffold, leaving segments full but virtualRowsEnabled=false.
-            try {
-              const info = await host.info();
-              const engineUrl = String((info && info.engineUrl) || "");
-              if (engineUrl) currentDocumentUrl = engineUrl;
-            } catch (_) {}
+            // The document URL now arrives with the initial rows and is
+            // installed before the virtual scaffold is enabled. This keeps
+            // both currentDocumentUrl and virtualDocumentUrl on the same
+            // identity from the first snapshot onward, without a second
+            // host.info round trip after rows have already been painted.
+            // The E385 remembered-row path already includes docUrl; ordinary
+            // listRows and native fallback get the same atomic seed here.
+            // No content cache, profile write, or new network destination.
             return applied;
           }
         }
