@@ -108,6 +108,8 @@
 | Workspace chrome：右栏参考/QA tabs、列表/阅读模式、只读差异、三栏拖拽与持久化 | `tests/test_chrome_layout.js`、`tests/test_hits_detail.js`、`tests/test_hits_view.js`、`electron/tests/workspace-contract.js` | dev 1100/1440/1920 截图；无真实数据读取 |
 | Workspace 统一 QA + 当前原文干净/TM 统一差异 + 差异明细（E392：实时 QA 0ms 触发；与在飞 hits/detail 合并；相同结果不重写右栏；不触碰编辑器/术语高亮） | `tests/test_qa_view.js`、`tests/test_filter_runtime.js`、`tests/test_hits_view.js`、`tests/test_hits_detail.js`、`electron/tests/workspace-contract.js` | 离线行为 + 隔离 dev fixture 启动；真实 memoQ 手感待复测 |
 
+| E398 底部浮窗收敛：后台 bridge health 失败/超时/降级不 toast、不插调试按钮但仍阻断写入；自动更新失败/已是最新静默；文档就绪、确认成功/待处理、草稿选择等重复成功 toast 静默；核验失败/写回失败/冲突/动作阻断提示保留 | `tests/test_engine_events.js`、`tests/test_update_center.js`、`tests/test_engine_generation_guards.js`、`tests/test_quiet_notifications.js` | PR #384；dev 真机（合成测试文档） |
+
 ## 历史
 
 - [完整功能守卫索引归档](archive/feature-guard/FEATURE_GUARD_INDEX_2026-12-08.md)
