@@ -164,6 +164,12 @@ function buildContext() {
     makeFilterButton('rejected', '拒绝'),
   ];
   filterButtons[0].classList.add('active');
+  const hitFilterButtons = ['all', 'TM', 'TB', 'AR'].map((type) => {
+    const button = makeEl('button', `hit-filter-${type}`);
+    button.dataset.type = type;
+    if (type === 'all') button.classList.add('active');
+    return button;
+  });
   const body = makeEl('body', 'body');
   const documentElement = makeEl('html', 'html');
   const document = {
@@ -182,6 +188,7 @@ function buildContext() {
     },
     querySelectorAll(selector) {
       if (String(selector) === '#filters .filter') return filterButtons.slice();
+      if (String(selector) === '#hitFilters .mini-filter') return hitFilterButtons.slice();
       return [];
     },
     getElementById(id) {
@@ -198,7 +205,7 @@ function buildContext() {
     execCommand() { return true; },
     getSelection() { return null; },
   };
-  return { document, els, filterButtons, body, documentElement };
+  return { document, els, filterButtons, hitFilterButtons, body, documentElement };
 }
 
 function statusFor(no) {
@@ -1113,6 +1120,247 @@ const TEST_CODE = `
   if (snapshotHitList.children.length !== 1)
     fail("explicit snapshot hits must reach the rendered pane (rows=" + snapshotHitList.children.length + ")");
 
+  // --- Batch 9C: dictionary snapshot, info collapse, punctuation popover,
+  // hits cache lifecycle / selection / filter counts on the live app. ---
+
+  // Dictionary panel: applySnapshot with dictionary:null (the real Engine
+  // snapshot shape) must not hide a user-visible dictionary lookup result.
+  const dictSection = document.querySelector("#dictSection");
+  const dictTermEl = document.querySelector("#dictTerm");
+  const dictMeaningEl = document.querySelector("#dictMeaning");
+  dictSection.hidden = false;
+  dictTermEl.textContent = "USER-LOOKUP";
+  dictMeaningEl.textContent = "user meaning";
+  applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0, contextLines: [], qa: [], project: {},
+    segments: snapshotSegments(), dictionary: null });
+  if (dictSection.hidden !== false) fail("applySnapshot with dictionary:null must not hide a user dictionary result");
+  if (dictTermEl.textContent !== "USER-LOOKUP")
+    fail("a snapshot without a dictionary must not clear the user's dictionary card");
+  applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0, contextLines: [], qa: [], project: {},
+    segments: snapshotSegments(), dictionary: { term: "SNAPSHOT-WORD", reading: "reading", meaning: "meaning", source: "Synthetic" } });
+  if (dictSection.hidden !== false) fail("a snapshot dictionary keeps the dictionary card visible");
+  if (dictTermEl.textContent !== "SNAPSHOT-WORD" || dictMeaningEl.textContent !== "meaning")
+    fail("a snapshot dictionary renders into the dictionary card: " + dictTermEl.textContent + "/" + dictMeaningEl.textContent);
+
+  // Info rail + editor-header icon share one collapse state; both toggles work
+  // and persist the choice.
+  const infoSection = document.querySelector("#infoSection");
+  const infoRail = document.querySelector("#infoToggleRail");
+  const infoIcon = document.querySelector("#infoToggleIcon");
+  applyInfoCollapsed(false);
+  if (infoSection.classList.contains("collapsed")) fail("applyInfoCollapsed(false) must expand the info section");
+  if (infoRail.getAttribute("aria-expanded") !== "true" || infoIcon.getAttribute("aria-expanded") !== "true")
+    fail("both info toggles advertise the expanded state");
+  infoRail.fire("click");
+  if (!infoSection.classList.contains("collapsed")) fail("the rail toggle must collapse the info section");
+  if (infoRail.getAttribute("aria-expanded") !== "false" || infoIcon.getAttribute("aria-expanded") !== "false")
+    fail("collapsing via the rail toggle updates both toggle aria states");
+  if (localStorage.getItem("serapi:infoCollapsed") !== "1")
+    fail("collapsing the info section persists the preference: " + localStorage.getItem("serapi:infoCollapsed"));
+  infoIcon.fire("click");
+  if (infoSection.classList.contains("collapsed")) fail("the header icon toggle must expand a collapsed info section");
+  if (infoRail.getAttribute("aria-expanded") !== "true" || infoIcon.getAttribute("aria-expanded") !== "true")
+    fail("expanding via the header icon updates both toggle aria states");
+  if (localStorage.getItem("serapi:infoCollapsed") !== "0")
+    fail("expanding the info section persists the preference: " + localStorage.getItem("serapi:infoCollapsed"));
+
+  // Punctuation popover: the same glyph target must not reposition the
+  // popover, a pane mouseleave schedules a delayed hide that moving onto the
+  // popover cancels, and the convert button rewrites the glyph + emits input.
+  const originalCreateRange = document.createRange;
+  let glyphRect = { left: 100, top: 100, right: 110, bottom: 110, width: 10, height: 10 };
+  document.createRange = () => ({ setStart() {}, setEnd() {}, getBoundingClientRect: () => glyphRect });
+  const editableAncestor = document.querySelector("#targetEditor");
+  const lineParent = {
+    closest(selector) {
+      if (selector === ".line-text") return lineParent;
+      if (selector === ".tag-pill, .punct-overlay") return null;
+      if (selector === '[contenteditable="true"]') return editableAncestor;
+      return null;
+    },
+  };
+  const fullComma = String.fromCharCode(0xff0c);
+  const punctNode = { nodeType: 3, nodeValue: fullComma + "abc", isConnected: true, parentElement: lineParent };
+  document.caretPositionFromPoint = () => ({ offsetNode: punctNode, offset: 0 });
+  const punctPane = document.querySelector("#codePane");
+  const punctTip = document.querySelector("#punctTip");
+  punctTip.hidden = true;
+  punctTip.style.left = "";
+  punctTip.style.top = "";
+  punctPane.fire("mousemove", { clientX: 105, clientY: 105 });
+  if (punctTip.hidden !== false) fail("hovering a punctuation glyph must show the punctuation popover");
+  const firstLeft = punctTip.style.left;
+  const firstTop = punctTip.style.top;
+  if (!firstLeft || !firstTop) fail("the punctuation popover is positioned next to the glyph");
+  glyphRect = { left: 300, top: 300, right: 310, bottom: 310, width: 10, height: 10 };
+  punctPane.fire("mousemove", { clientX: 305, clientY: 305 });
+  if (punctTip.style.left !== firstLeft || punctTip.style.top !== firstTop)
+    fail("the punctuation popover must stay still while the pointer remains on the same glyph target");
+  punctPane.fire("mouseleave");
+  punctTip.fire("mouseenter");
+  await sleep(280);
+  if (punctTip.hidden !== false)
+    fail("moving the pointer onto the punctuation popover must cancel the delayed hide");
+  const expectedConverted = punctReplacement(fullComma, "full");
+  if (!expectedConverted || expectedConverted === fullComma)
+    fail("test setup: fullwidth comma needs a halfwidth replacement");
+  document.querySelector("#punctConvert").fire("click", { stopPropagation() {} });
+  if (punctNode.nodeValue !== expectedConverted + "abc")
+    fail("clicking convert must replace the punctuation glyph, got: " + punctNode.nodeValue);
+  if (punctTip.hidden !== true) fail("converting punctuation hides the popover");
+  delete document.caretPositionFromPoint;
+  document.createRange = originalCreateRange;
+
+  // HITS cache lifecycle + selection + filter counts (synthetic rows).
+  const selectedHit = { type: "TM", res: "tm", doc: "synthetic.docx", rowNo: 2, src: "SELECTED-TM", tgt: "selected target", rate: 95 };
+  const otherHit = { type: "TB", res: "tb", doc: "tb.docx", rowNo: 4, src: "OTHER-TB", tgt: "other target", rate: 100 };
+  const cacheSeg = segments[0];
+  const secondSeg = segments[1];
+  const resetHitLifecycle = () => {
+    state.current = 0;
+    state.currentLine = 0;
+    state.hitFilter = "all";
+    state.selectedHit = 0;
+    state.selectedHitKey = "";
+    hits = [];
+    hitsError = "";
+    hitsLoading = false;
+    hitsLoadingKey = "";
+    hitsBridgeDirty = false;
+    clearTimeout(hitsAutoRefreshTimer);
+    hitsAutoRefreshTimer = 0;
+    for (const timer of hitsRefreshTimers.values()) clearTimeout(timer);
+    hitsRefreshTimers.clear();
+    hitsCache.clear();
+    clearTimeout(remoteHitsInvalidateTimer);
+    remoteHitsInvalidateTimer = 0;
+    stats().hitsManual = false;
+    stats().deferNormalizeHits = false;
+    stats().normalizeHits = [];
+    stats().hitsRequests = [];
+    stats().hitsSlots = {};
+    stats().hitEvents = [];
+    stats().nextHits = null;
+  };
+
+  // TM/TB/AR filter counts render into each mini-filter button and the total.
+  resetHitLifecycle();
+  hits = [
+    { type: "TM", res: "tm", doc: "synthetic.docx", rowNo: 2, src: "TM-ONE", tgt: "tm one", rate: 90 },
+    { type: "TM", res: "tm", doc: "synthetic.docx", rowNo: 3, src: "TM-TWO", tgt: "tm two", rate: 80 },
+    { type: "TB", res: "tb", doc: "tb.docx", rowNo: 4, src: "TB-ONE", tgt: "tb one", rate: 100 },
+    { type: "AR", res: "ar", doc: "synthetic.docx", rowNo: 5, src: "AR-ONE", tgt: "ar one", rate: 100 },
+  ];
+  resetHitsRenderSignature();
+  renderHits();
+  const hitFilterButtons = document.querySelectorAll("#hitFilters .mini-filter");
+  if (hitFilterButtons.length !== 4) fail("hit filter buttons missing: " + hitFilterButtons.length);
+  const countHtml = (type) => String((hitFilterButtons.find((btn) => btn.dataset.type === type) || {}).innerHTML || "");
+  for (const pair of [["all", "4"], ["TM", "2"], ["TB", "1"], ["AR", "1"]]) {
+    const html = countHtml(pair[0]);
+    if (html.indexOf("hit-filter-count") < 0 || html.indexOf(">" + pair[1] + "<") < 0)
+      fail("TM/TB/AR filter count for " + pair[0] + " should be " + pair[1] + ", got: " + html);
+  }
+  if (String(document.querySelector("#hitCount").textContent) !== "4")
+    fail("hit count should show all 4 visible hits, got: " + document.querySelector("#hitCount").textContent);
+
+  // Cache bound: 24 entries max, oldest evicted first.
+  resetHitLifecycle();
+  for (let i = 0; i < HITS_CACHE_LIMIT; i += 1) {
+    hitsCache.set("synthetic-old-" + i, { hits: [], at: Date.now(), refreshing: false });
+  }
+  if (hitsCache.size !== HITS_CACHE_LIMIT) fail("test setup: cache should start full at " + HITS_CACHE_LIMIT);
+  const cacheKey = hitsCacheKeyFor(cacheSeg);
+  stats().nextHits = [selectedHit];
+  await loadHitsForSegment(cacheSeg, 0, { force: true });
+  if (hitsCache.size !== HITS_CACHE_LIMIT)
+    fail("TM/TB cache must stay bounded at " + HITS_CACHE_LIMIT + " entries, got " + hitsCache.size);
+  if (hitsCache.has("synthetic-old-0")) fail("the oldest TM/TB cache entry must be evicted when the limit is reached");
+  if (!hitsCache.has(cacheKey)) fail("the freshly loaded TM/TB row must be cached");
+  clearTimeout(hitsAutoRefreshTimer); hitsAutoRefreshTimer = 0;
+  const secondKey = hitsCacheKeyFor(secondSeg);
+  state.current = 1;
+  stats().nextHits = [otherHit];
+  await loadHitsForSegment(secondSeg, 1, { force: true });
+  if (hitsCache.size !== HITS_CACHE_LIMIT)
+    fail("loading another row must keep the cache bounded at " + HITS_CACHE_LIMIT + ", got " + hitsCache.size);
+  if (hitsCache.has("synthetic-old-1")) fail("the second-oldest cache entry is evicted next");
+  if (!hitsCache.has(secondKey)) fail("the second loaded row is cached");
+  clearTimeout(hitsAutoRefreshTimer); hitsAutoRefreshTimer = 0;
+
+  // Auto-refresh: a focused row schedules a 20s background refresh; firing it
+  // reloads background hits and preserves the selected hit identity even when
+  // the refreshed list reorders it.
+  resetHitLifecycle();
+  stats().nextHits = [selectedHit];
+  const realSetTimeout = setTimeout;
+  const capturedTimers = [];
+  setTimeout = (fn, ms) => { capturedTimers.push({ fn, ms }); return realSetTimeout(fn, ms); };
+  try {
+    await loadHitsForSegment(cacheSeg, 0, { force: true });
+  } finally {
+    setTimeout = realSetTimeout;
+  }
+  if (hits.length !== 1 || hits[0].src !== "SELECTED-TM")
+    fail("test setup: initial foreground hits should load [selectedHit]");
+  if (state.selectedHitKey !== hitIdentity(selectedHit))
+    fail("test setup: selected hit key not recorded after load");
+  const autoTimer = capturedTimers.find((timer) => timer.ms === HITS_AUTO_REFRESH_MS);
+  if (!autoTimer) fail("a loaded/focused row must schedule the " + HITS_AUTO_REFRESH_MS + "ms auto-refresh timer");
+  clearTimeout(hitsAutoRefreshTimer); hitsAutoRefreshTimer = 0;
+  stats().hitsRequests = [];
+  stats().nextHits = [otherHit, selectedHit];
+  autoTimer.fn();
+  await waitFor("auto-refresh hits request", () => stats().hitsRequests.some((request) => request.rowId === cacheSeg.key), 2000);
+  await waitFor("auto-refresh completion", () => hitsLoadingKey === "" && hits.length === 2
+    && hitsCache.get(cacheKey) && hitsCache.get(cacheKey).refreshing === false, 4000);
+  if (state.selectedHit !== 1 || state.selectedHitKey !== hitIdentity(selectedHit))
+    fail("auto-refresh must preserve the selected hit identity when it moves to another index: "
+      + state.selectedHit + "/" + state.selectedHitKey);
+  clearTimeout(hitsAutoRefreshTimer); hitsAutoRefreshTimer = 0;
+
+  // Cached selection: display the cached list immediately, restore the selected
+  // hit by identity across a reorder, and revalidate in the background.
+  state.current = 0;
+  state.selectedHit = 0;
+  state.selectedHitKey = hitIdentity(selectedHit);
+  hits = [];
+  const reorderedHits = [otherHit, selectedHit];
+  hitsCache.set(cacheKey, { hits: reorderedHits, at: Date.now(), refreshing: false });
+  stats().hitsRequests = [];
+  stats().hitEvents = [];
+  stats().hitsSlots = {};
+  stats().nextHits = null;
+  await loadHitsForSegment(cacheSeg, 0, {});
+  if (hits !== reorderedHits) fail("a fresh cached row must display the cached hits immediately");
+  if (state.selectedHit !== 1 || state.selectedHitKey !== hitIdentity(selectedHit))
+    fail("cached rendering must restore the selected hit by identity across reordering");
+  const revalidateTimer = hitsRefreshTimers.get(String(cacheSeg.key || cacheSeg.no));
+  if (!revalidateTimer) fail("a cached selection must schedule a background revalidation timer");
+  await waitFor("cached-row revalidation request", () => stats().hitsRequests.some((request) => request.rowId === cacheSeg.key), 2000);
+  const revalidationEvents = stats().hitEvents.filter((event) => event.rowId === cacheSeg.key);
+  const revalidateAt = revalidationEvents.findIndex((event) => event.type === "invalidate" && event.rowId === cacheSeg.key);
+  const requestAt = revalidationEvents.findIndex((event) => event.type === "request" && event.rowId === cacheSeg.key);
+  if (revalidateAt < 0) fail("background revalidation must clear the Engine raw-hit cache for the row: " + JSON.stringify(revalidationEvents));
+  if (requestAt < 0) fail("background revalidation must request hits again: " + JSON.stringify(revalidationEvents));
+  if (revalidateAt > requestAt) fail("background revalidation must invalidate before requesting hits");
+  await waitFor("cached-row revalidation completion", () => hitsLoadingKey === ""
+    && hitsCache.get(cacheKey) && hitsCache.get(cacheKey).refreshing === false, 4000);
+  clearTimeout(hitsAutoRefreshTimer); hitsAutoRefreshTimer = 0;
+
+  // Expired cache entries are refetched rather than served stale.
+  resetHitLifecycle();
+  const staleHit = { type: "TM", res: "tm", doc: "synthetic.docx", rowNo: 2, src: "STALE-CACHE", tgt: "stale", rate: 50 };
+  const freshHit = { type: "TM", res: "tm", doc: "synthetic.docx", rowNo: 2, src: "FRESH-CACHE", tgt: "fresh", rate: 60 };
+  hitsCache.set(cacheKey, { hits: [staleHit], at: Date.now() - HITS_CACHE_TTL_MS - 1, refreshing: false });
+  stats().nextHits = [freshHit];
+  await loadHitsForSegment(cacheSeg, 0, {});
+  if (hits.length !== 1 || hits[0].src !== "FRESH-CACHE")
+    fail("an expired TM/TB cache entry must be refetched, not served: " + JSON.stringify(hits.map((hit) => hit.src)));
+  clearTimeout(hitsAutoRefreshTimer); hitsAutoRefreshTimer = 0;
+
+  resetHitLifecycle();
+
   // E282: a real document change (engine URL differs) is the explicit owner
   // that empties the hits pane, the workspace cache and in-flight request
   // tokens, and shows the honest loading state until the new row's hits arrive.
@@ -1345,7 +1593,10 @@ function buildHost(hostStats) {
           if (hostStats.failTmHitsRetryCalls >= 2) return { ok: false, value: { ok: false } };
         }
         hostStats.hitsSlots[rowId] = { status: hostStats.hitsManual ? 'pending' : 'done',
-          ok: true, rowId, tm: [], tb: [], at: [] };
+          ok: true, rowId, tm: [], tb: [], at: [],
+          // Optional synthetic result set for cache/selection tests. Normal
+          // flows leave this unset and keep the empty snapshot shape.
+          hits: Array.isArray(hostStats.nextHits) ? hostStats.nextHits.slice() : [] };
         return { ok: true, value: { ok: true, rowId } };
       }
       if (name === 'tmHitsPoll') {
@@ -1526,6 +1777,12 @@ function main() {
     deferNormalizeHits: false, normalizeHits: [],
     failTmHitsRetryRow: null, failTmHitsRetryCalls: 0,
   };
+  const localValues = new Map();
+  const localStorageStub = {
+    getItem: (key) => (localValues.has(key) ? localValues.get(key) : null),
+    setItem: (key, value) => { localValues.set(key, String(value)); },
+    removeItem: (key) => { localValues.delete(key); },
+  };
   const context = {
     console,
     process,
@@ -1534,7 +1791,7 @@ function main() {
     location: { pathname: '/memoqweb/editor/projects/p/docs/d', search: '', hash: '',
       href: 'https://example.test/memoqweb/editor/projects/p/docs/d',
       origin: 'https://example.test', host: 'example.test' },
-    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    localStorage: localStorageStub,
     sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     navigator: { clipboard: { writeText: async () => {} } },
     performance: { now: () => Number(Date.now()) },
@@ -1547,6 +1804,10 @@ function main() {
     URL,
     URLSearchParams,
     Blob: function Blob() {},
+    Event: function SyntheticEvent(type, options) {
+      this.type = type;
+      this.bubbles = !!(options && options.bubbles);
+    },
     FileReader: function FileReader() { this.readAsDataURL = () => {}; },
     ResizeObserver: function ResizeObserver() { this.observe = () => {}; this.unobserve = () => {}; this.disconnect = () => {}; },
     MutationObserver: function MutationObserver() { this.observe = () => {}; this.disconnect = () => {}; },

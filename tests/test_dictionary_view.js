@@ -116,7 +116,7 @@ function makeDictionaryHarness(options = {}) {
   };
   const elements = {};
   for (const id of ['dictOverlay', 'dictModal', 'dictEntries', 'dictReadingRow', 'dictReading',
-    'dictForms', 'dictTitle', 'dictSourceLabel', 'dictSourceNav', 'dictCount', 'dictSummary',
+    'dictForms', 'dictTitle', 'dictSourceLabel', 'dictSourceNav', 'dictCount', 'dictSummary', 'dictMeaning',
     'dictClose', 'dictSearchForm', 'dictSearchInput', 'dictSearchSubmit', 'dictTerm',
     'dictSection', 'openDict']) {
     elements[id] = makeElement(id);
@@ -205,7 +205,7 @@ function makeDictionaryHarness(options = {}) {
   };
 }
 
-(async () => {
+async function dictionaryLookupTests() {
   // Selection default: even if the click collapsed the selection and the card
   // still shows an older word, the search input and query use the selected text
   // (including when the dictionary returns no entry).
@@ -277,6 +277,251 @@ function makeDictionaryHarness(options = {}) {
   await reopened.api.openForWord('候補');
   assert.strictEqual(reopened.elements.dictSearchInput.value, '候補',
     'retry/candidate openings update the search input through openForWord');
-})();
 
-console.log('DICTIONARY_VIEW_TEST: PASS');
+  // dictLookupSeq: a slow first lookup must not overwrite the newer one after
+  // the user searched again. The second response wins; the stale first reply is
+  // dropped even though it resolves later.
+  const pendingLookups = [];
+  const raced = makeDictionaryHarness({
+    dictTerm: 'OLD',
+    respond: (word) => new Promise((resolve) => { pendingLookups.push({ word, resolve }); }),
+  });
+  const firstLookup = raced.api.openForWord('OLDWORD');
+  await settle(2);
+  const secondLookup = raced.api.openForWord('NEWWORD');
+  await settle(2);
+  assert.deepStrictEqual(pendingLookups.map(({ word }) => word), ['OLDWORD', 'NEWWORD'],
+    'each openForWord sends its own dictionary query');
+  pendingLookups[1].resolve({ ok: true, result: {
+    ok: true, word: 'NEWWORD', candidates: [],
+    hits: [{ name: 'Synthetic · CC0', entries: ['NEWWORD head\nNEWWORD meaning'] }],
+  } });
+  await secondLookup;
+  assert.ok(raced.elements.dictEntries.innerHTML.includes('NEWWORD'),
+    'the newer lookup renders its result');
+  pendingLookups[0].resolve({ ok: true, result: {
+    ok: true, word: 'OLDWORD', candidates: [],
+    hits: [{ name: 'Synthetic · CC0', entries: ['OLDWORD head\nOLDWORD meaning'] }],
+  } });
+  await firstLookup;
+  assert.ok(raced.elements.dictEntries.innerHTML.includes('NEWWORD'),
+    'a late response from an older lookup must not replace the newer dictionary result');
+  assert.ok(!raced.elements.dictEntries.innerHTML.includes('OLDWORD'),
+    'the stale dictionary result must be discarded entirely');
+
+  // dictLookupSeq: the inline dictionary card has the same sequence guard; a
+  // late older word must not replace the card result for the current word.
+  const cardLookups = [];
+  const cardRace = makeDictionaryHarness({
+    dictTerm: 'OLD',
+    respond: (word) => new Promise((resolve) => { cardLookups.push({ word, resolve }); }),
+  });
+  const cardFirst = cardRace.api.lookupSelectedWord('旧词');
+  await settle(2);
+  const cardSecond = cardRace.api.lookupSelectedWord('新词');
+  await settle(2);
+  cardLookups[1].resolve({ ok: true, result: {
+    ok: true, word: '新词', candidates: [],
+    hits: [{ name: 'Synthetic · CC0', entries: ['新词\n新词释义'] }],
+  } });
+  await cardSecond;
+  assert.strictEqual(cardRace.elements.dictTerm.textContent, '新词',
+    'the inline card shows the newest looked-up word');
+  cardLookups[0].resolve({ ok: true, result: {
+    ok: true, word: '旧词', candidates: [],
+    hits: [{ name: 'Synthetic · CC0', entries: ['旧词\n旧词释义'] }],
+  } });
+  await cardFirst;
+  assert.strictEqual(cardRace.elements.dictTerm.textContent, '新词',
+    'a late older lookup must not overwrite the inline dictionary card');
+  assert.ok(String(cardRace.elements.dictMeaning.textContent).includes('新词'),
+    'the newest inline card meaning stays rendered after the stale reply');
+}
+
+// Real boot-glue.bootWorkspace() drives the real initDictionarySelection()
+// block extracted from app.js. With no rows the empty-workspace early return
+// is taken; dictionary selection must already be bound before that return
+// (a return-first regression leaves the listener unbound and no lookup fires).
+function makeBootBindingHarness() {
+  const root = path.join(__dirname, '..');
+  const appSource = fs.readFileSync(path.join(root, 'electron', 'workspace', 'app.js'), 'utf8');
+  const bootSource = fs.readFileSync(path.join(root, 'electron', 'workspace', 'boot-glue.js'), 'utf8');
+  const start = appSource.indexOf('let dictSelectionBound = false;');
+  const end = appSource.indexOf('let workspaceEpoch = 0;', start);
+  assert.ok(start >= 0 && end > start, 'app.js exposes the real dictionary selection binding block');
+  const bindingBlock = appSource.slice(start, end);
+  const timers = new Map();
+  let nextTimer = 1;
+  const docListeners = {};
+  const calls = [];
+  const lookups = [];
+  const noop = () => {};
+  const makeEl = () => {
+    const listeners = {};
+    return {
+      listeners,
+      addEventListener(type, handler) { (listeners[type] = listeners[type] || []).push(handler); },
+      fire(type, event) { for (const fn of listeners[type] || []) fn(event || { type, target: this }); },
+    };
+  };
+  const codePane = makeEl();
+  const bodyClasses = new Set();
+  const document = {
+    body: {
+      classList: {
+        add: (...names) => names.forEach((name) => bodyClasses.add(name)),
+        remove: (...names) => names.forEach((name) => bodyClasses.delete(name)),
+        contains: (name) => bodyClasses.has(name),
+      },
+    },
+    querySelector(selector) { return selector === '#codePane' ? codePane : null; },
+    querySelectorAll: () => [],
+    addEventListener(type, handler) { (docListeners[type] = docListeners[type] || []).push(handler); },
+    removeEventListener() {},
+  };
+  let selection = null;
+  const sandbox = {
+    console, Promise, Array, Object, String, Number, Math, JSON, Date, Map, Set, URL, URLSearchParams,
+    document, __lookups: lookups,
+    localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+    performance: { now: () => Date.now() },
+    setTimeout(fn, ms) { const id = nextTimer++; timers.set(id, { fn, ms }); return id; },
+    clearTimeout(id) { timers.delete(id); },
+    requestAnimationFrame() { return 1; },
+    cancelAnimationFrame: noop,
+  };
+  sandbox.window = sandbox;
+  sandbox.serapiHost = { platform: 'win32', sidecar: {} };
+  sandbox.getSelection = () => selection;
+  sandbox.location = { search: '', hash: '' };
+  sandbox.segments = [];
+  vm.createContext(sandbox);
+  vm.runInContext([
+    'var dictTimer = null;',
+    'var lookupSelectedWord = function (word) { __lookups.push(String(word)); };',
+    'var PERF_ON = false;',
+    'var perfAdd = function () {};',
+    bindingBlock,
+    ';__initDictionarySelection = initDictionarySelection;',
+  ].join('\n'), sandbox);
+  const deps = new Proxy({
+    document, window: sandbox, $: () => ({ textContent: '' }), $$: () => [],
+    PERF_ON: false, perfAdd: noop, state: { current: 0 },
+    loadWorkspaceSnapshot: async () => { calls.push('loadWorkspaceSnapshot'); },
+    preloadRememberedRowForBoot: () => null,
+    refreshTagProfile: async () => { calls.push('refreshTagProfile'); },
+    initWelcome: async () => { calls.push('initWelcome'); return {}; },
+    setHomeConfig: noop, initSettings: noop, initOverlays: noop, initEngineEvents: noop,
+    loadBuildInfo: noop, maybeAutoUpdateCheck: noop,
+    initHomeBindings: () => calls.push('initHomeBindings'),
+    initHome: () => calls.push('initHome'),
+    scheduleEngineRefresh: () => calls.push('scheduleEngineRefresh'),
+    pollEngineForRealRows: () => calls.push('pollEngineForRealRows'),
+    maybeRestoreSession: () => calls.push('maybeRestoreSession'),
+    initDictionarySelection: () => sandbox.__initDictionarySelection(),
+  }, {
+    get(target, property) {
+      if (Object.prototype.hasOwnProperty.call(target, property)) return target[property];
+      return noop;
+    },
+  });
+  // boot-glue constructs the settings view at module scope; the view module is
+  // not under test here, so provide only the factory its controller expects.
+  sandbox.SerapiSettingsView = { create: () => ({ render() {} }) };
+  sandbox.SerapiHomeView = {
+    create: () => ({
+      initWelcome: async () => { calls.push('initWelcome'); return {}; },
+      initHome: () => calls.push('initHome'),
+      initHomeBindings: () => calls.push('initHomeBindings'),
+      maybeRestoreSession: () => calls.push('maybeRestoreSession'),
+      enterWorkspaceView() {},
+      setHomeConfig() {},
+      getHomeConfig: () => ({}),
+      isEngineAuthRequired: () => false,
+      handleRoute() {},
+      handleEngineNavFailed() {},
+      handleEngineDocumentOpened() {},
+    }),
+  };
+  vm.runInContext(bootSource, sandbox);
+  const api = sandbox.window.SerapiBootGlue.create(deps);
+  return {
+    api, timers, lookups, calls, codePane, docListeners,
+    bound: () => vm.runInContext('dictSelectionBound', sandbox),
+    initDictionarySelection: () => sandbox.__initDictionarySelection(),
+    setSelection(value) { selection = value; },
+    selectionHandlers: () => docListeners.selectionchange || [],
+    runNextTimer(expectedMs) {
+      const [id, timer] = timers.entries().next().value || [];
+      assert.ok(timer, 'expected a pending dictionary lookup timer');
+      timers.delete(id);
+      assert.strictEqual(timer.ms, expectedMs);
+      timer.fn();
+    },
+  };
+}
+
+async function dictionaryBootBindingOrder() {
+  const env = makeBootBindingHarness();
+  await env.api.bootWorkspace();
+  assert.strictEqual(env.bound(), true,
+    'bootWorkspace must bind dictionary selection before the empty-workspace early return');
+  assert.ok(env.calls.includes('initHome'),
+    'the empty-workspace early-return branch actually ran during this boot');
+  assert.strictEqual(env.selectionHandlers().length, 1,
+    'an empty-workspace boot still installs the selection listener before returning');
+  assert.strictEqual((env.codePane.listeners.dblclick || []).length, 1,
+    'an empty-workspace boot still binds the deliberate double-click lookup');
+
+  // Binding is idempotent: a second init must not duplicate listeners.
+  env.initDictionarySelection();
+  assert.strictEqual(env.selectionHandlers().length, 1,
+    'initDictionarySelection must not add a second selectionchange listener');
+  assert.strictEqual((env.codePane.listeners.dblclick || []).length, 1,
+    'initDictionarySelection must not add a second dblclick listener');
+
+  const select = (text, inside) => {
+    env.setSelection({
+      isCollapsed: !text,
+      text,
+      anchorNode: { nodeType: 3, parentElement: { closest: (selector) => (inside && selector === '#codePane' ? {} : null) } },
+      toString() { return this.text; },
+    });
+    for (const handler of env.selectionHandlers().slice()) handler({ type: 'selectionchange' });
+  };
+
+  select('見る', true);
+  assert.strictEqual(env.timers.size, 1, 'a short selection inside #codePane schedules one lookup');
+  env.runNextTimer(220);
+  assert.deepStrictEqual(env.lookups, ['見る'], 'the selected word is looked up after the debounce');
+
+  // Rapidly changing the selection must only look up the newest word.
+  select('古', true);
+  select('新', true);
+  assert.strictEqual(env.timers.size, 1, 'a newer selection replaces the pending lookup timer');
+  env.runNextTimer(220);
+  assert.deepStrictEqual(env.lookups, ['見る', '新'], 'only the latest selection is looked up');
+
+  // Selections outside the source pane, collapsed selections and over-long
+  // selections must not trigger a dictionary request.
+  select('外', false);
+  select('', false);
+  select('長'.repeat(41), true);
+  assert.strictEqual(env.timers.size, 0, 'outside/collapsed/over-long selections schedule no lookup');
+  assert.deepStrictEqual(env.lookups, ['見る', '新'], 'ignored selections do not call the dictionary');
+
+  // Double-click is the deliberate lookup gesture and runs immediately.
+  env.setSelection({ isCollapsed: false, text: 'ダブル', toString() { return this.text; } });
+  env.codePane.fire('dblclick');
+  assert.deepStrictEqual(env.lookups, ['見る', '新', 'ダブル'],
+    'double-clicking inside the pane looks the selected word up without waiting');
+}
+
+(async () => {
+  await dictionaryLookupTests();
+  await dictionaryBootBindingOrder();
+  console.log('DICTIONARY_VIEW_TEST: PASS');
+})().catch((error) => {
+  console.error(error.stack || error);
+  process.exitCode = 1;
+});

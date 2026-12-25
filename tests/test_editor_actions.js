@@ -285,12 +285,114 @@ api.handleKeydown(e);
 assert.strictEqual(e.prevented, false, 'Backspace in a form input is left to the input');
 assert.deepStrictEqual(calls, [], 'no editor action fires from a form input');
 
+// --- Cross-line selection marks covered Tag pills (real target-selection.js) ---
+function selectionCoverageBehavior() {
+  const selContext = {
+    window: {}, console, JSON, Array, String, Object, Number, Map, Set, Date, Math, Promise,
+    setTimeout, clearTimeout,
+    SerapiClipboardCore: { create: () => ({}) },
+  };
+  selContext.window = selContext;
+  const listeners = new Map();
+  function pill(name) {
+    const classes = new Set(['tag-pill']);
+    return {
+      name,
+      classList: {
+        add: (cls) => classes.add(cls),
+        remove: (cls) => classes.delete(cls),
+        toggle: (cls, on) => {
+          const next = on === undefined ? !classes.has(cls) : !!on;
+          if (next) classes.add(cls); else classes.delete(cls);
+        },
+        contains: (cls) => classes.has(cls),
+      },
+    };
+  }
+  const pillA = pill('A');
+  const pillB = pill('B');
+  const pillC = pill('C');
+  let selection = null;
+  const selDocument = {
+    body: { classList: { contains: () => false, add() {}, remove() {} } },
+    addEventListener(type, handler) {
+      const list = listeners.get(type) || [];
+      list.push(handler);
+      listeners.set(type, list);
+    },
+    removeEventListener() {},
+    querySelector: () => null,
+    querySelectorAll: (selector) => (selector === '#codePane .tag-pill' ? [pillA, pillB, pillC] : []),
+  };
+  selContext.document = selDocument;
+  selContext.getSelection = () => selection;
+  vm.createContext(selContext);
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'target-selection.js'), 'utf8'),
+    selContext,
+  );
+  selContext.window.SerapiTargetSelection.create({ window: selContext, document: selDocument });
+  const fire = (type) => {
+    for (const handler of listeners.get(type) || []) handler({ type });
+  };
+  assert.ok((listeners.get('selectionchange') || []).length >= 1,
+    'target-selection registers a selectionchange listener for pill coverage');
+  assert.ok((listeners.get('pointerdown') || []).length >= 1,
+    'target-selection registers a pointerdown listener');
+
+  // A cross-line selection spanning two lines covers both line-end Tag pills
+  // but not a Tag pill outside the range.
+  const crossLine = { intersectsNode: (node) => node === pillA || node === pillB };
+  selection = {
+    rangeCount: 1, isCollapsed: false, getRangeAt: () => crossLine,
+    anchorNode: null, toString: () => 'cross-line',
+  };
+  fire('selectionchange');
+  assert.strictEqual(pillA.classList.contains('selection-covered'), true,
+    'the first Tag pill covered by a cross-line selection is marked');
+  assert.strictEqual(pillB.classList.contains('selection-covered'), true,
+    'the other line-end Tag pill covered by the selection is marked');
+  assert.strictEqual(pillC.classList.contains('selection-covered'), false,
+    'a Tag pill outside the selection is not marked');
+
+  // Multi-range selections mark the union of covered pills.
+  const onlyA = { intersectsNode: (node) => node === pillA };
+  const onlyC = { intersectsNode: (node) => node === pillC };
+  selection = {
+    rangeCount: 2, isCollapsed: false,
+    getRangeAt: (index) => (index === 0 ? onlyA : onlyC), anchorNode: null,
+  };
+  fire('selectionchange');
+  assert.strictEqual(pillA.classList.contains('selection-covered'), true);
+  assert.strictEqual(pillB.classList.contains('selection-covered'), false,
+    'a pill no longer covered by the new selection loses the marker');
+  assert.strictEqual(pillC.classList.contains('selection-covered'), true,
+    'pills covered by any selection range are marked');
+
+  // Collapsed caret clears every covered pill.
+  selection = { rangeCount: 1, isCollapsed: true, getRangeAt: () => onlyA };
+  fire('selectionchange');
+  assert.strictEqual(pillA.classList.contains('selection-covered'), false,
+    'a collapsed selection clears Tag pill coverage');
+  assert.strictEqual(pillC.classList.contains('selection-covered'), false);
+
+  // A null selection clears leftovers too.
+  selection = { rangeCount: 2, isCollapsed: false, getRangeAt: () => crossLine };
+  fire('selectionchange');
+  assert.strictEqual(pillA.classList.contains('selection-covered'), true);
+  selection = null;
+  fire('selectionchange');
+  assert.ok([pillA, pillB, pillC].every((item) => !item.classList.contains('selection-covered')),
+    'no selection leaves no Tag pill marked as covered');
+}
+
 // --- E283: Ctrl+Enter/Ctrl+S during IME composition must not write back ---
 // immediately; the intent is deferred and flushed on compositionend. Escape
 // (composition abort) must drop the pending intent.
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 (async () => {
+  selectionCoverageBehavior();
   reset();
   e = event({ key: 'Enter', ctrlKey: true, isComposing: true });
   api.handleKeydown(e);

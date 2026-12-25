@@ -223,6 +223,216 @@ assert.strictEqual(popover.hidden, true);
     'the legacy single-row jump is not used when jumpToRows succeeds');
   assert.ok(recorded.some(([kind, value]) => kind === 'select' && value === 2),
     'the atomic jump selected the target segment');
+  // --- Stale document total: a real target beyond the known total is accepted.
+  // The probe must ask for target-1 (not [0,1]) so the bridge can advance past
+  // the stale 100-row/initial total and prove the row exists.
+  const tick = () => new Promise((resolve) => setImmediate(resolve));
+  function makeJumpHarness(options) {
+    const opts = options || {};
+    let total = opts.total === undefined ? 3 : opts.total;
+    let busyFlag = false;
+    let lockTargetValue = 0;
+    let lockUntilValue = 0;
+    const recordedCalls = [];
+    const hostCalls = [];
+    const stateRef = { current: 0 };
+    const segs = (opts.segments || [{ no: 1 }, { no: 2 }, { no: 3 }]).map((seg) => Object.assign({}, seg));
+    context.serapiHost = {
+      invokeEngineApi: async (name, args) => {
+        hostCalls.push([name, Array.isArray(args) ? args.slice() : args]);
+        if (opts.invoke) return opts.invoke(name, args);
+        return { ok: true, value: { ok: true } };
+      },
+      sidecar: {
+        call: async (name, payload) => {
+          hostCalls.push(['sidecar', name]);
+          if (opts.sidecar) return opts.sidecar(name, payload);
+          return { ok: true, result: { ok: true } };
+        },
+      },
+    };
+    const jumpApi = context.window.SerapiJumpDialog.create({
+      document: { querySelector: (sel) => els.get(sel) || null },
+      window: context,
+      getSegments: () => segs,
+      getState: () => stateRef,
+      getDocumentRowTotal: () => total,
+      setDocumentRowTotal: (value) => {
+        total = Number(value) || 0;
+        recordedCalls.push(['total', total]);
+      },
+      getJumpBusy: () => busyFlag,
+      setJumpBusy: (value) => {
+        busyFlag = !!value;
+        recordedCalls.push(['busy', !!value]);
+      },
+      getJumpLockTarget: () => lockTargetValue,
+      setJumpLockTarget: (value) => { lockTargetValue = Number(value) || 0; },
+      getJumpLockUntil: () => lockUntilValue,
+      setJumpLockUntil: (value) => { lockUntilValue = value; },
+      bumpWorkspaceEpoch: () => recordedCalls.push(['epoch']),
+      setEngineRefreshQuietUntil: () => {},
+      getFilterIsActive: () => false,
+      getFilterHits: () => [],
+      getVirtualRowsEnabled: () => false,
+      enableVirtualRows: () => recordedCalls.push(['virtual']),
+      selectSegment: (target) => {
+        recordedCalls.push(['select', Number(target)]);
+        const index = segs.findIndex((seg) => Number(seg.no) === Number(target));
+        if (index >= 0) stateRef.current = index;
+      },
+      renderSegmentList: () => {},
+      renderEditor: () => {},
+      loadSegmentDetail: () => {},
+      revealSegmentInList: () => {},
+      loadVirtualBlock: async () => {},
+      applySegmentWindow: async () => {},
+      applySnapshot: (snapshot) => recordedCalls.push(['snapshot', snapshot && snapshot.segments && snapshot.segments.length]),
+      updateDataSource: () => recordedCalls.push(['data']),
+      refreshWorkspaceFromEngine: async () => {},
+      toast: (msg) => recordedCalls.push(['toast', String(msg)]),
+    });
+    return {
+      api: jumpApi, state: stateRef, segs, calls: recordedCalls, hostCalls,
+      isBusy: () => busyFlag, total: () => total,
+    };
+  }
+
+  const staleHarness = makeJumpHarness({
+    total: 3,
+    segments: [
+      { no: 1, key: 'k1' }, { no: 2, key: 'k2' }, { no: 3, key: 'k3' },
+      { no: 4, key: 'k4' }, { no: 5, key: 'k5' },
+    ],
+    invoke: async (name) => {
+      if (name === 'windowRows') return { ok: true, value: { ok: true, total: 10, rows: [{ rowNo: 5 }] } };
+      if (name === 'jumpToRows') return { ok: true, value: { ok: true, total: 10, rows: [{ rowNo: 5, key: 'k5' }] } };
+      return { ok: true, value: { ok: true } };
+    },
+    sidecar: async (name) => {
+      assert.strictEqual(name, 'workspace.normalize');
+      return { ok: true, result: { ok: true, segments: [{ no: 5, key: 'k5' }] } };
+    },
+  });
+  els.get('#jumpInput').value = '5';
+  await staleHarness.api.perform();
+  assert.ok(staleHarness.hostCalls.some(([name, args]) => name === 'windowRows'
+    && Array.isArray(args) && Number(args[0]) === 4 && Number(args[1]) === 1),
+  'a target beyond the stale total probes the requested position (target-1) instead of [0,1]');
+  assert.ok(staleHarness.calls.some(([kind, value]) => kind === 'total' && value === 5),
+    'a proven target raises the document total to at least that target');
+  assert.ok(!staleHarness.calls.some(([kind, value]) => kind === 'toast'
+    && String(value).includes('文档中没有第 5 段')),
+  'a real target must not be rejected against the stale document total');
+  assert.ok(staleHarness.calls.some(([kind, value]) => kind === 'select' && value === 5),
+    'the real target beyond the stale total is selected');
+  assert.strictEqual(staleHarness.state.current, 4);
+  assert.ok(staleHarness.hostCalls.some(([name, args]) => name === 'jumpToRows' && Number(args[0]) === 5));
+  assert.strictEqual(staleHarness.isBusy(), false, 'busy is released after a successful jump');
+  assert.strictEqual(staleHarness.total(), 10, 'the atomic jump response can expand the total further');
+
+  // --- Timeout: never-resolving Engine calls must not hang the jump or busy flag.
+  const realSetTimeout = context.setTimeout;
+  const realClearTimeout = context.clearTimeout;
+  const pendingTimers = [];
+  let fakeTimerSeq = 0;
+  context.setTimeout = (fn, ms) => {
+    const id = ++fakeTimerSeq;
+    pendingTimers.push({ id, ms: Number(ms), fn });
+    return id;
+  };
+  context.clearTimeout = (id) => {
+    const index = pendingTimers.findIndex((timer) => timer.id === id);
+    if (index >= 0) pendingTimers.splice(index, 1);
+  };
+  try {
+    const timeoutHarness = makeJumpHarness({
+      total: 3,
+      segments: [{ no: 1, key: 'k1' }, { no: 2, key: 'k2' }, { no: 3, key: 'k3' }],
+      invoke: () => new Promise(() => {}),
+    });
+    els.get('#jumpInput').value = '2';
+    const running = timeoutHarness.api.perform();
+    await tick();
+    assert.strictEqual(timeoutHarness.isBusy(), true,
+      'an in-flight jump marks the jump busy so workspace refresh cannot re-enter it');
+    assert.ok(pendingTimers.some((timer) => timer.ms === 12000),
+      'the atomic jumpToRows request carries a 12s timeout');
+    const atomicTimer = pendingTimers.find((timer) => timer.ms === 12000);
+    pendingTimers.splice(pendingTimers.indexOf(atomicTimer), 1);
+    atomicTimer.fn();
+    await tick();
+    assert.ok(timeoutHarness.hostCalls.some(([name]) => name === 'jumpToRows'));
+    assert.ok(pendingTimers.some((timer) => timer.ms === 8000),
+      'after the atomic timeout the legacy jumpToRow fallback also has an 8s timeout');
+    assert.strictEqual(timeoutHarness.isBusy(), true, 'busy stays set while the fallback is pending');
+    assert.ok(!timeoutHarness.hostCalls.some(([name]) => name === 'activateRow'),
+      'a timed-out atomic jump never falls through to row activation');
+    const legacyTimer = pendingTimers.find((timer) => timer.ms === 8000);
+    pendingTimers.splice(pendingTimers.indexOf(legacyTimer), 1);
+    legacyTimer.fn();
+    await running;
+    await tick();
+    assert.strictEqual(timeoutHarness.isBusy(), false,
+      'both timeouts end the jump and release the busy flag in finally');
+    assert.ok(timeoutHarness.calls.some(([kind, value]) => kind === 'toast'
+      && String(value).includes('跳转失败')),
+    'a jump that times out reports failure instead of hanging silently');
+    assert.strictEqual(timeoutHarness.calls.filter(([kind]) => kind === 'select').length, 0,
+      'a timed-out jump selects nothing');
+  } finally {
+    context.setTimeout = realSetTimeout;
+    context.clearTimeout = realClearTimeout;
+  }
+
+  // --- While a jump is busy, the workspace refresh path must not re-enter.
+  {
+    const syncSrc = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'engine-sync.js'), 'utf8');
+    const scheduled = [];
+    let syncTimer = 1;
+    let hostInfoCalls = 0;
+    const hostContext = {
+      window: {}, console, JSON, URL, Array, String, Object, Number, Math, Promise, Map, Set, Date,
+      document: { body: { classList: { contains: () => false } }, querySelector: () => null },
+      setTimeout(fn, ms) { scheduled.push({ ms: Number(ms), fn }); return syncTimer++; },
+      clearTimeout() {},
+    };
+    hostContext.window = hostContext;
+    hostContext.serapiHost = {
+      info: async () => { hostInfoCalls += 1; return { engineUrl: '' }; },
+      invokeEngineApi: async () => ({ ok: true, value: { ok: true, rows: [], total: 0 } }),
+      sidecar: {},
+    };
+    const base = {
+      document: hostContext.document, window: hostContext, $: () => ({ textContent: '' }),
+      state: { current: 0 }, PERF_ON: false, perfAdd: () => {},
+      getEngineRefreshInFlight: () => false, setEngineRefreshInFlight: () => {},
+      getJumpBusy: () => true,
+      getEngineRefreshTimer: () => 0, setEngineRefreshTimer: () => {},
+      getEngineRefreshQuietUntil: () => 0, setEngineRefreshQuietUntil: () => {},
+      getEngineRefreshTries: () => 0, setEngineRefreshTries: () => {},
+      getEngineDataPollTimer: () => 0, setEngineDataPollTimer: () => {},
+      getCurrentDocumentUrl: () => '', setCurrentDocumentUrl: () => {},
+      getDocumentRowTotal: () => 0, setDocumentRowTotal: () => {},
+      getLastRowsSignature: () => '', setLastRowsSignature: () => {},
+    };
+    const deps = new Proxy(base, {
+      get(target, property) {
+        if (Object.prototype.hasOwnProperty.call(target, property)) return target[property];
+        return () => {};
+      },
+    });
+    vm.createContext(hostContext);
+    vm.runInContext(syncSrc, hostContext);
+    const syncApi = hostContext.window.SerapiEngineSync.create(deps);
+    const result = await syncApi.refreshWorkspaceFromEngine();
+    assert.strictEqual(result, false,
+      'a workspace refresh is refused while the jump busy flag is set (cannot re-enter the jump)');
+    assert.strictEqual(hostInfoCalls, 0, 'the refused refresh does not read the Engine host state');
+    assert.ok(scheduled.some((timer) => timer.ms === 120),
+      'the refused refresh is retried shortly after the jump instead of being lost');
+  }
+
   console.log('JUMP_DIALOG_TEST: PASS');
 })().catch((err) => {
   console.error(err);
