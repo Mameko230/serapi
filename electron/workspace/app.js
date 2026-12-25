@@ -39,7 +39,6 @@ const hitsCache = new Map();
 const hitsRefreshTimers = new Map();
 const HITS_CACHE_LIMIT = 24;
 const HITS_CACHE_TTL_MS = 60000;
-const HITS_REVALIDATE_AFTER_MS = 5000;
 const HITS_AUTO_REFRESH_MS = 20000;
 let hitsAutoRefreshTimer = 0;
 let hitsBridgeDirty = false;
@@ -2615,7 +2614,7 @@ async function loadHitsForSegment(seg, index, options) {
     scheduleHitsAutoRefresh(seg, index, cacheKey);
     // Show cached TM/TB immediately, then always revalidate on selection.
     // Native memoQ re-queries the active row when the cursor moves; a 60s
-    // cache with a 5s gate made writes/term edits look stale for too long.
+    // cache TTL alone made writes/term edits look stale for too long.
     scheduleHitsRefresh(seg, "switch", 150);
     return;
   }

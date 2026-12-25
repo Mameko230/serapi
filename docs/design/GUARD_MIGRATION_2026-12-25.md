@@ -75,7 +75,7 @@
 
 - **TM 历史旧键（已由 E391 修复）**：原 bridge TM 映射丢弃 `modifier/lastModified`、sidecar TM 无旧键回退，导致 TM 详情缺“更新”行；已在独立 E391 PR 修复并加行为守卫，真实 memoQ TM 响应待 SMOKE E391 真机确认。
 - **`scheduleLiveQaLint(seg, 0)` 的有效延迟**：实现为 `Math.max(0, Number(delay) || 320)`，因此传 0 实际仍为 320ms；测试断言有效行为，不改产品。若希望输入后立即 lint，需要单独行为变更与性能评估。
-- **`HITS_REVALIDATE_AFTER_MS`**：常量已定义但未被读取；实际缓存重验证路径为选中缓存项后的 `scheduleHitsRefresh(seg, "switch", 150)`（已行为覆盖）。旧静态 pin 已删，常量是否删除留产品清理。
+- **`HITS_REVALIDATE_AFTER_MS`（已清理）**：原常量已定义但未被读取，实际缓存重验证路径为选中缓存项后的 `scheduleHitsRefresh(seg, "switch", 150)`（已行为覆盖）。已在独立清理 PR 中删除该死常量并修正过时注释；无运行时行为变化。
 
 ## 6. 其他现役测试
 
