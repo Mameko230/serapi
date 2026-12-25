@@ -67,6 +67,10 @@ jobs:
         shell: pwsh
         run: python scripts/check_arch.py
 
+      - name: Secret preflight (values redacted)
+        shell: pwsh
+        run: python scripts/check_secrets.py
+
       - name: Offline regression (Python + bridge)
         shell: pwsh
         run: python tests/run_all.py --full
