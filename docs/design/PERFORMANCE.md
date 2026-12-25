@@ -1,6 +1,6 @@
 # 性能方案与实测记录
 
-更新时间：2026-12-24（v2.5.3；性能结论沿用 E329–E332；E380 高亮调度核对见 E380 节；E382 GPU 合成见 E382 节；E383 确认核验见文末）
+更新时间：2026-12-25（v2.5.5；性能结论沿用 E329–E332/E380/E382/E383；新增 CPU 性能预算见文末）
 
 ## 目标
 
@@ -157,3 +157,11 @@
 - **旧路径（fixture 计数）**：同文档 3 s `listRows` 轮询因 `rowsSignature` 含 status，在确认/核验改状态后触发 `applySnapshot` + `renderEditor`，随后的 `loadSegmentDetail` 再渲染一次（单段观察到 2 次 `renderEditor`，DOM 置换约 3.8 s）；末行确认定时器还主动渲染一次（约 43 ms）；`row-changed` 也能排 detail/全量刷新。结果光标/焦点被重置、高光随 DOM 强制重排。
 - **修复**：非虚拟同文档轮询先用 `liveRowsMatchListed` 比对 raw listRows 与 live rows（允许 240 字摘要 vs 更长 detail 文本）；仅 status/rate 变化时 `applyStatusOnlyRefresh` 原位投影并 `refreshHitsAfterAction`（新确认当前段）——不 `applySnapshot`、不 `renderEditor`、不重读 detail；`row-changed` 不排 detail/全量；末行确认不重绘；自动前进 focus recovery 遇 pointerdown 让位；`renderEditor` root 持焦时按 selection anchor 恢复 caret。真实文本变化/切文档/force 刷新仍全量，虚拟路径不变。
 - **验证**：fixture 修复后单段 0 次后置重建、多段仅自动前进新行首轮渲染，轮询/`row-changed` 后 0 次重建，光标 offset 稳定；离线 183/183、Electron 12/12、check_arch PASS。详见 `docs/SMOKE_RESULTS.md` E386 节；真实 memoQ/安装版待验证。
+
+## CPU 性能预算（2026-12-25，CI）
+
+- **范围**：`tests/test_perf_budget.js` 用真实纯模块 `filter-query.js` 与 `hits-core.js` 在合成数据上测 3 条 CPU 路径；阈值集中在 `tests/perf_budgets.json`。每次取 warm-up 后 5 次的中位数，超预算即非零退出；`tests/run_all.py --full` 自动发现并运行，不新增 CI 平台或 job。
+- **预算**：`filter_query_10k`（10,000 段 × 3 个条件 + 快速全文）≤ 250ms；`tm_jump_pick_5k`（5,000 行 TM 跳转匹配）≤ 150ms；`hit_identity_5k`（5,000 条命中 hash 身份）≤ 300ms。
+- **本机基线（2026-12-25，Node 26，中位数）**：6.7ms / 4.9ms / 16.2ms；阈值先放宽约 20–40 倍，只拦“成倍慢回去”，不宣称真实用户延迟。CI runner 的绝对耗时将在首轮 PR 日志确认。
+- **边界**：这些是纯 CPU 代理指标；E105 的真实 memoQ 全文过滤 2.8s/0.43s、确认读回/网络等待、启动到工作区延迟仍按 SMOKE 记录。需要真机才有意义的数字不伪造成离线预算。
+- **失败验证**：临时把 `tests/perf_budgets.json` 的预算设为 0，`node tests/test_perf_budget.js` 失败并指出具体路径；恢复预算后通过。

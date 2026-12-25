@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | perf | CPU 性能预算进入全量 CI（过滤/TM 跳转/命中身份） | #361 | Mameko230 | `tests/test_perf_budget.js` |
 | 待发版 | chore | 治理文档机器事实块由脚本生成并接入 check_arch | #361 | Mameko230 | `tests/test_sync_docs.py` |
 | — | — | （2.5.5 已发布，待发版条目已清空） | — | — | — |
 
@@ -23,6 +24,11 @@
 
 - `docs/MODULE_GOVERNANCE.md` 与 `CONTEXT_STATE.md` 中的 workspace 计数改成标记块，由 `scripts/sync_docs.py --write` 从 module graph、`app.js`、owner map 和 `architecture_budget.py` 生成；手改生成块会让 `--check` 失败。
 - 守卫 `tests/test_sync_docs.py` 已纳入 `scripts/check_arch.py`；覆盖生成一致、漂移失败和标记缺失 fail-closed，不生成叙事正文、不增加新依赖。
+
+### CPU 性能预算（2026-12-25）
+
+- `tests/test_perf_budget.js` 用真实纯模块 `filter-query.js`/`hits-core.js` 在合成数据上测全文过滤、TM 跳转匹配、命中身份 3 条 CPU 路径；阈值集中在 `tests/perf_budgets.json`，超预算让 `tests/run_all.py --full` 失败。
+- 真实 memoQ 网络/启动/确认延迟不在本预算内，仍按 `docs/SMOKE_RESULTS.md` 记录；离线替代指标不冒充真机通过。
 
 ### E383 确认核验提速 + 待核验徽标（ADR-0030；已折入 2.5.4）
 
