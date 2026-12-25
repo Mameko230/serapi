@@ -305,8 +305,13 @@ function testEnsureAndRevealScrollBehavior() {
     rows, virtualRowsEnabled: false, threshold: 500, clientHeight: 240, current: 2, fakeTimers: true,
   });
   reveal.api.renderSegmentList();
+  // The scroll stamp is written from Date.now() inside reveal, so compare it
+  // with a timestamp captured *before* the call. Reading Date.now() again in
+  // the assertion makes the check depend on both calls landing in the same
+  // millisecond (flaky on slower CI runners).
+  const revealStartedAt = Date.now();
   reveal.api.revealSegmentInList(3, 'center');
-  assert.ok(reveal.getProgrammaticUntil() >= Date.now() + 400,
+  assert.ok(reveal.getProgrammaticUntil() >= revealStartedAt + 400,
     'reveal marks the scroll as programmatic');
   assert.deepStrictEqual(reveal.timers.map((timer) => timer.ms), [0, 90, 260],
     'reveal re-asserts visibility on the 0/90/260ms settle timers');
