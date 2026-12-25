@@ -802,7 +802,7 @@ const autosaveManager = window.SerapiAutosaveManager.create({
   setTimeout,
   clearTimeout,
   readLines: draftLinesFromDom,
-  readTokens: buildTargetTokensFromDom,
+  readTokens: buildTargetTokensFromDom, getDocumentUrl: () => currentDocumentUrl,
   saveDraft,
   getNote: () => document.querySelector("#autosaveNote"),
 });
@@ -2041,7 +2041,7 @@ const editorInput = window.SerapiEditorInput.create({
   getCurrentSegment: () => segments[state.current],
   isEditorRendering: () => editorRender.isEditorRendering(),
   perfAdd,
-  perfOn: PERF_ON,
+  perfOn: PERF_ON, getDocumentGeneration: () => engineSync.getDocumentGeneration(),
 });
 
 inlineAssist = window.SerapiInlineAssist.create({
@@ -3412,7 +3412,7 @@ function getSegmentDetailController() {
     computeLimitSnapshot: (seg) => editorRender.computeLimitSnapshot(seg),
     toast,
     $,
-    isComposing: () => editorInput.isComposing(),
+    isComposing: () => editorInput.isComposing(), getDocumentGeneration: () => engineSync.getDocumentGeneration(), getCurrentDocumentUrl: () => currentDocumentUrl,
   });
   return segmentDetailController;
 }
@@ -3663,7 +3663,7 @@ const segList = window.SerapiSegmentList.create({
   getSegListUserScrollAt: () => segListUserScrollAt, setSegListUserScrollAt: (v) => { segListUserScrollAt = v; },
   getSegProgrammaticScrollUntil: () => segProgrammaticScrollUntil, setSegProgrammaticScrollUntil: (v) => { segProgrammaticScrollUntil = v; },
   getVirtualPriorityUntil: () => virtualPriorityUntil, setVirtualPriorityUntil: (v) => { virtualPriorityUntil = v; },
-  getDocumentRowTotal: () => documentRowTotal, setDocumentRowTotal: (v) => { documentRowTotal = v; },
+  getDocumentRowTotal: () => documentRowTotal, setDocumentRowTotal: (v) => { documentRowTotal = v; }, getDocumentGeneration: () => engineSync.getDocumentGeneration(), getCurrentDocumentUrl: () => currentDocumentUrl,
 });
 const engineSync = window.SerapiEngineSync.create({
   document: window.document,
@@ -3925,7 +3925,7 @@ const editorRender = window.SerapiEditorRender.create({
   statusLabel,
   getSegments: () => segments,
   getQaFocus: () => qaFocus,
-  getDocumentRowTotal: () => documentRowTotal,
+  getDocumentRowTotal: () => documentRowTotal, getDocumentGeneration: () => engineSync.getDocumentGeneration(),
 });
 const writeBack = window.SerapiWriteBack.create({
   document: window.document,
