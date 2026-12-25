@@ -1,0 +1,5 @@
+{
+  "filter_query_10k_ms": 250,
+  "tm_jump_pick_5k_ms": 150,
+  "hit_identity_5k_ms": 300
+}
