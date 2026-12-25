@@ -107,6 +107,26 @@ Scope / Out of scope
 
 不得擅自扩大验收标准；达到验收即停；C 类未批准前不得改 P0/canonical/IPC/存储。
 
+## 5.1 提交信息与 AI 参与披露
+
+### 提交标题
+
+提交标题使用 `type(scope): summary`：
+
+- `type` 必填，使用 `feat` / `fix` / `perf` / `refactor` / `test` / `docs` / `chore` / `release` 等小写类型；
+- `scope` 在改动有明确范围时填写（如 `workspace`、`bridge`、`host`、`release`）；全仓库性改动可省略；
+- `summary` 用一句短句说明结果，不用“update files”这类无信息摘要；
+- 一个提交一个主题；类型只描述改动性质，不替代 A/B/C 分类和 Scope lock。
+
+示例：`fix(workspace): keep live editor when status-only refresh`、`docs: define code signing policy`。
+
+### AI 参与披露
+
+- 如果 AI 实质生成或修改了代码、文档、测试、分析或提交内容，在 commit body 加 `AI-Assisted: yes` trailer；PR 描述也写一行“AI 参与：已使用（范围：…）”。没有 AI 参与时不必写。
+- 披露只需说明是否参与及范围，不要求写模型厂商、账号、提示词或私有上下文；禁止把密钥、真实客户数据或未经授权的截图带进披露。
+- 披露不转移责任：人类提交者仍要核对范围、运行最小验证和全量门禁，并对合入负责；不得伪造人类 co-author、签名或 approval。
+- 本规则当前是人工填写规范，不新增 commit hook、CI 强制或作者身份推断。
+
 ## 6. Issue 可执行性
 
 issue 至少要补：

@@ -36,6 +36,8 @@
 3. 涉及桥接/选择器：跑 `test_bridge_contract.js`、`test_bridge_graph.py`。
 4. 涉及发布：按 [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) 与 [docs/SMOKE.md](docs/SMOKE.md)。
 
+提交标题和 AI 参与披露统一按 [docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md) 第 5.1 节；这里不复制正文。
+
 ### 最小验证
 
 - 每个 bug/fix 必须写出可复制的针对性命令，并记录修复前失败、修复后通过。
