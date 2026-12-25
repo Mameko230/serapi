@@ -649,12 +649,20 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
   const activeKey = getSegments()[state.current] ? getSegments()[state.current].key : "";
   let transitionLocked = false;
   setEngineRefreshInFlight(true);
+  let refreshPerfLast = PERF_ON ? performance.now() : 0;
+  const refreshPerfMark = (name, extra) => {
+    if (!PERF_ON) return;
+    const now = performance.now();
+    perfAdd(name, Math.max(0, now - refreshPerfLast), extra);
+    refreshPerfLast = now;
+  };
   try {
     let info = null;
     if (preloaded && preloaded.docUrl) info = { engineUrl: preloaded.docUrl };
     else {
       try { info = await host.info(); } catch (_) {}
     }
+    refreshPerfMark("workspaceRefreshInfo", { preloaded: !!(preloaded && preloaded.docUrl) });
     const docUrl = String((info && info.engineUrl) || "");
     const nextDocumentKey = canonicalDocumentKey(docUrl);
     const currentDocumentKey = canonicalDocumentKey(getCurrentDocumentUrl());
@@ -714,6 +722,7 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
     if (!listed) listed = (preloaded && Array.isArray(preloaded.rows))
       ? { ok: true, value: { ok: true, rows: preloaded.rows, total: preloaded.total } }
       : await host.invokeEngineApi("listRows", []);
+    refreshPerfMark("workspaceRefreshRows", { rows: Array.isArray(listed && listed.value && listed.value.rows) ? listed.value.rows.length : 0 });
     if (listed && listed.ok && listed.value && listed.value.ok && listed.value.filtered) {
       // 残留的原生过滤（工作区重载/清除超时，可能 0 命中）：先清掉再刷新，不能
       // 把命中数当成文档总段数。清除失败时节流重试。
@@ -837,6 +846,7 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
         rows: listed.value.rows,
         project: { name: "memoQ", file: "", languages: "", progress: null },
       });
+      refreshPerfMark("workspaceRefreshNormalize", { rows: Array.isArray(listed.value.rows) ? listed.value.rows.length : 0 });
       if (normalized && normalized.ok && normalized.result) {
         if (epoch !== getWorkspaceEpoch()) return false;
         const liveActive = getSegments()[state.current];
@@ -938,6 +948,7 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
         renderSegmentList();
         renderEditor(getSegments()[state.current]);
         updateDataSource();
+        refreshPerfMark("workspaceRefreshApply", { rows: getSegments().length });
         setLastRowsSignature(signature);
         scheduleAmbientWork(getSegments()[state.current], state.current, 0);
         setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 320);
