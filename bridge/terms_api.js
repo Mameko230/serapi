@@ -578,7 +578,18 @@ export function create(deps) {
             if (error) {
               try { console.error("[serapi:term-add] terms/quick-add HTTP " + r2.status + " url=" + String(r2.url || "").split("?")[0]); } catch (_) {}
               var err = String(error || '').trim();
-              if (!err) err = r2.status === 409 ? '术语已存在' : ('HTTP ' + r2.status + (txt ? '' : ' · 空响应体'));
+              // responseFailure's label fallback hides whether the body was
+              // empty; rebuild bare HTTP failures here so empty bodies and
+              // bare 409 duplicates get the same stable text as entries/create.
+              var httpFailure = !r2 || r2.ok === false || Number(r2.status) >= 400;
+              var explicit = body && (body.ErrorDetails || body.ErrorMessage
+                || (body.Value && body.Value.ErrorMessage));
+              if (httpFailure && !String(explicit || '').trim()) {
+                var rawBody = String(txt || '').trim();
+                err = r2 && Number(r2.status) === 409 ? '术语已存在'
+                  : ('HTTP ' + (r2 && r2.status || 'error') + (rawBody ? '' : ' · 空响应体'));
+              }
+              if (!err) err = '术语快速添加失败';
               if (/already\s+exists?|already\s+present|duplicate|exists?\s+already|term.*exist|已存在|既に存在|már\s+létezik/i.test(err)) {
                 err = '术语已存在';
               }

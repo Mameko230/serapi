@@ -6,6 +6,8 @@
 
 ## 待发版摘要
 
+E388：修复 Ctrl+Q quick-add 空响应体诊断不可达——HTTP 失败且无显式服务端消息时，空 500 显示 `HTTP 500 · 空响应体`、空 409 归一为「术语已存在」，非空非 JSON 响应只报 `HTTP <status>`；服务端显式错误消息与 HTTP 200 业务错误保持原样。
+
 E387：完整词典浮窗新增搜索栏；打开时默认带入选区文本（含无命中、点击已收起选区/尚未查询的竞态），按 Enter 复用既有 `dictionary.query`/`renderResult` 搜索已导入词典；IME Enter 不查询，空提交提示，搜索后焦点留在输入框便于改词形。
 
 E386：确认/核验后仅原位更新段状态（及右栏 TM/TB），不再整快照重建编辑器/重置光标；自动前进后的 focusout 恢复不再抢走用户点选原文的焦点；状态原位投影统一归一化。
@@ -16,6 +18,7 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | 修复（术语添加错误诊断；A，owner bridge/terms_api） | E388 Ctrl+Q quick-add 空响应体诊断（空 500 → `HTTP 500 · 空响应体`，空 409 → 术语已存在） | 待建 PR | lead | 离线行为通过；真实 memoQ 空响应/409 待真机 |
 | 待发版 | 修复（文档打开/恢复，P0-03 相邻） | E385 重开/切换文档首个窗口直接定位记忆段（根因修复，不靠遮罩延迟显示） | 待建 PR | lead | 离线 + fixture 2500 段 E2E；真实 memoQ/安装版待验证 |
 | 待发版 | 修复（确认后刷新/编辑器光标/焦点，P0-03 相邻） | E386 确认后核验/状态刷新不重建编辑器 + 原文可拖选（根因修复） | 待建 PR | lead | 离线 183/183 + Electron 12/12 + check_arch PASS + 隔离 fixture E2E；真实 memoQ/安装版待验证 |
 | 待发版 | 功能（完整词典搜索；A，owner workspace-dictionary） | E387 完整词典浮窗搜索栏（默认带入选区，Enter 搜索已导入词典） | 待建 PR | lead | 离线行为/契约 + 隔离 Electron fixture（布局/Enter 实测）；真实 memoQ/安装版待验证 |
@@ -64,3 +67,11 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 - **守卫**：`tests/test_dictionary_view.js` 新增行为 harness：选区 ABC 后点击已收选区且卡片仍是 OLD、词典无命中 → input=ABC、查询 `dictionary.query{word:'ABC'}`、空态渲染 ABC、输入框聚焦且 caret 在末尾；改为 `食べる` 按 Enter → 查询 `食べる`、复用分组渲染命中、焦点仍在输入框；IME Enter 不查询；空 Enter 只提示；表单提交同链路；无选区回退卡片词；`openForWord`（candidate/retry）同步 input。`tests/test_dictionary_view.py` 增补 `dictSearchForm`/`dictSearchInput` 目标 token。`electron/tests/*`、`SMOKE E387`。
 - **实测（隔离 dev fixture）**：选中原文 `攻撃力`（当时 `#dictTerm` 仍为 `—`）、收起选区后调用既有 `#openDict` 处理器：浮窗打开，输入框值 `攻撃力`、activeElement=`dictSearchInput`、caret 末尾 3，标题 `攻撃力`，空态显示「未找到「攻撃力」的词条」且候选含 `攻撃力`（临时 profile 无已安装词典，命中为空）；把输入改为 `食べる` 按 Enter：标题/结果更新为 `食べる`，输入框 `食べる`，activeElement 仍为 `dictSearchInput`；`#dictOverlay` 搜索栏布局截图正常（1600×1000）。fixture 的隔离 sidecar 未读到临时 `show_dict_card:true`（config.get 回 false），因此以已绑定的事件处理器程序化触发隐藏的 `#openDict`（用户真实开启词典卡片时该按钮可见）；未使用真实登录会话，未修改安装版。
 - **边界**：真实 memoQ/安装版与真实已导入 Tomoshi 词典命中展示待验证；本轮 fixture 无词典数据，验证的是预填/无命中/二次搜索/布局，命中渲染由行为测试的合成 sidecar 响应覆盖。v2.5.4 仍 latest；E387 进入待发版。
+
+### E388 Ctrl+Q quick-add 空响应体诊断（2026-12-25）
+
+- **问题**：`bridge/terms_api.js` 的 `termQuickAddNew` 在 HTTP 错误时先用 `responseFailure()` 生成错误文本；它在空 body 时也会返回非空标签 `术语快速添加 HTTP 500`。因此紧随其后的 `if (!err)` 分支永远不执行：空 500 永远显示泛化标签，空 409 也不会归一为「术语已存在」，与 Ctrl+E `entries/create` 的「空响应体」诊断不一致。
+- **修复（A，owner bridge/terms_api）**：仅在 `termQuickAddNew` 错误分支内，对 HTTP 失败且没有显式服务端消息（`ErrorDetails` / `ErrorMessage` / `Value.ErrorMessage`）的响应重建稳定错误文本：空 409 → `术语已存在`；其余 → `HTTP <status>`，trim 后 body 为空时追加 ` · 空响应体`。有显式服务端消息时保留原文（duplicate 关键词仍归一到「术语已存在」）；HTTP 200 的 `SessionExpired`/`Success:false`/`Value.Result` 业务错误继续由 `responseFailure` 原样给出。日志格式不变：`[serapi:term-add] terms/quick-add HTTP <status> url=<去 query>`，仍不记录 raw body。
+- **不改/边界**：不改 API/协议/网络目的地、不改 `terms_add.js`、不改成功路径或术语模型；`bridge/bundle.js` 为构建产物（gitignored），由 `npm --prefix electron run build:bridge` 重新生成，不纳入提交。
+- **守卫**：`tests/test_term_add_diagnostics.js` 行为测试驱动真实 bridge + 假 fetch：空 500 → `HTTP 500 · 空响应体`；服务端 `ErrorMessage` 原样保留；空 409 → `术语已存在`；非空 HTML 502 → `HTTP 502`（不带空响应体后缀）；HTTP 200 + `Success:false` 业务错误仍保留服务端消息；日志含 `[serapi:term-add]`/endpoint/status 且剥离 query string。修复前该测试在空 500 断言失败（实际 `术语快速添加 HTTP 500`），修复后通过。
+- **真机/状态**：仅离线合成响应验证；真实 memoQ 的 quick-add 空 500 / 空 409 响应与安装版表现待真机复测（沿用 SMOKE E252）。v2.5.4 仍 latest；E388 进入待发版。
