@@ -193,6 +193,21 @@ function readRememberedRows() {
   } catch (_) { return {}; }
 }
 
+// E385: read-only hint for the document-open path. engine-sync uses it to ask
+// the bridge for a first window centered on the remembered row before any
+// snapshot is installed, so the workspace's very first paint is that row.
+function rememberedRowForDocument(docUrl) {
+  if (!rememberDocumentEnabled()) return null;
+  const doc = String(docUrl || "").trim();
+  if (!doc) return null;
+  const entry = readRememberedRows()[doc];
+  if (!entry || typeof entry !== "object") return null;
+  const no = Number(entry.no);
+  const key = String(entry.key || "").trim();
+  if (!Number.isFinite(no) || no < 1 || !key) return null;
+  return { no, key };
+}
+
 function writeRememberedRows(map) {
   try {
     if (!map || !Object.keys(map).length) {
@@ -421,17 +436,10 @@ async function restoreRememberedRow(options = {}) {
     removeRememberedRow(doc);
     return restoreFallbackRow(doc, run, selectionAtStart);
   }
-  if (no > total) {
-    if (totalAuthoritative) {
-      clearPendingRestore();
-      removeRememberedRow(doc);
-      return restoreFallbackRow(doc, run, selectionAtStart);
-    }
-    // The startup/swing-in total may still be provisional (for example the
-    // bridge reports its current 100-row window first). Keep the memory and
-    // retry; deleting it here is the E302 restart-loss root cause.
-    queuePendingRestore(doc, entry, selectionAtStart, generation);
-    return false;
+  if (no > total && totalAuthoritative) {
+    clearPendingRestore();
+    removeRememberedRow(doc);
+    return restoreFallbackRow(doc, run, selectionAtStart);
   }
   const filterActive = getFilterIsActive();
   const hits = filterActive ? (getFilterHits() || []) : null;
@@ -443,6 +451,23 @@ async function restoreRememberedRow(options = {}) {
     return restoreFallbackRow(doc, run, selectionAtStart);
   }
   const visible = !filterActive || filterShowsRow(no, hits);
+  // E385: a reopened document can arrive with only the first 100-row window
+  // (and even a provisional total). Prefetch the remembered block before
+  // selecting/rendering so callers that defer the workspace reveal can show
+  // the remembered row immediately instead of flashing row 1..100. preload()
+  // only expands the scaffold after the saved row identity is verified; on
+  // failure the existing pending-restore retry below keeps the memory safe.
+  if (visible && !seg && typeof preloadRememberedBlock === "function") {
+    let preloaded = false;
+    try { preloaded = !!(await preloadRememberedBlock(no, savedKey)); } catch (_) {}
+    if (run !== restoreGeneration || selectionGeneration !== selectionAtStart
+        || generation !== getDocumentGeneration()
+        || String(getCurrentDocumentUrl() || "").trim() !== doc) return false;
+    if (preloaded) {
+      segments = getSegments();
+      seg = no <= segments.length ? segments[no - 1] : null;
+    }
+  }
   if (seg && (seg._virtual || seg._loading) && visible) {
     try { await loadVirtualBlock(no, true); } catch (_) {}
     if (run !== restoreGeneration || selectionGeneration !== selectionAtStart
@@ -559,6 +584,7 @@ function selectSegment(no, source) {
       scheduleDetailSync,
       preloadRememberedRowForBoot,
       restoreRememberedRow,
+      rememberedRowForDocument,
       hasPendingRestore: () => !!pendingRestore,
       clearRememberedRows,
       selectSegment

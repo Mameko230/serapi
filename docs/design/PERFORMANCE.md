@@ -143,3 +143,10 @@
 - **结论**：协议等待不是主要耗时；6.5 s 是 E381 移除 view dispatch 后的遗留保护窗，且 bridge ack 本身已由两次连续 confirmed 整行读回构成。E383 把首次 poll 250→0 ms、两次 confirmed 间隔 350→200 ms，并在 ack 后立即做一次只读 `rowStatuses` 结算（不再等 6.5 s + 两次 1 s）。契约仍要求两次 bridge 读回 + 一次结算读回，回退/读空/取消/零重确认语义不变。
 - **预期**：总时长从约 9.1 s 降到确认 POST + 两次读回 + 一次 metaOnly 读回（约 1 s 量级）；真实数字与 DOM 时间线记录在 `docs/SMOKE_RESULTS.md` E383 节（待真实会话复测后更新）。离线守卫：`tests/test_confirm_settlement.js`、`tests/test_new_editor_actions.js`。
 - **风险**：单次立即结算不再覆盖 ack 后 >0.1–0.3 s 的晚到服务端回退；依赖 E381 单写回后 33 s 稳定实测与后续只读刷新纠正。若未来重新引入双写/新原生覆盖，需恢复更长观察窗。
+
+## E385：重开/切换文档首个窗口直接定位记忆段（2026-12-25）
+
+- **旧路径**：`engine-sync` 的 `docChanged` 先 `listRows` 取首 100 段 → `applySnapshot` 进入工作区并渲染 → 再 `restoreRememberedRow` 跳目标；约 1 秒的首窗可见/可点击窗口，用户操作可能打乱顺序。E307 的隐藏+预取只覆盖 boot 已有 snapshot 路径。
+- **根因修复**：读取记忆 `{no,key}` → 首个 snapshot 前调用 `jumpToRows(no)` 原子返回目标中心窗口（不走首 100 段 `listRows`；`loadEngineSnapshot` 冷启动同路径）；规范化后 `snapshot.current`=记忆段（no+key 校验）；`enableVirtualRows` 扩脚手架按段号保留当前行；`restoreRememberedRow` 先于首次列表/编辑器渲染；暂态 total/缺块时先 key 校验预取。`jumpToRows` 失败/旧适配器回退 listRows 首窗 + 现有 pending restore。
+- **fixture 2500 段 E2E（仅记元数据）**：记忆第 1040 段重开；t≈90ms 首屏隐藏（boot/opacity 0/幕布未退；hidden DOM first=1），t≈143ms active=1040/first=1029，幕布 t≈1560ms 退下时 active 仍 1040；首次可见即记忆段，目标窗口 1029 起。未新增持久缓存/网络目的地；不激活 Engine 行、不写回。
+- **边界**：真实 memoQ/安装版待复测；`jumpToRows` 失败时回退旧首窗路径（若随后 pending restore 成功仍可能跳一次，仅双失败边缘）。守卫：`tests/test_engine_generation_guards.js`、`tests/test_segment_memory.js`、`tests/test_workspace_perf_guards.js`、SMOKE E385。

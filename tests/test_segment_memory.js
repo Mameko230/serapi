@@ -208,6 +208,32 @@ async function main() {
   }
 
   {
+    // E385: reopening a document whose first listRows window only holds rows
+    // 1..100 must fetch the remembered block before selection, not queue a
+    // pending retry after painting the first window.
+    let h = null;
+    h = makeHarness({
+      segments: [makeSegment(1)], total: 1,
+      memory: { 'https://example.test/doc/1': { no: 3, key: 'k3' } },
+      preloadRememberedBlock: (segments, no, key) => {
+        assert.strictEqual(Number(no), 3);
+        assert.strictEqual(String(key), 'k3');
+        segments.push(makeSegment(2), makeSegment(3));
+        h.setTotal(3);
+        return true;
+      },
+    });
+    assert.strictEqual(await h.api.restoreRememberedRow({ totalAuthoritative: false }), true,
+      'a provisional first window prefetches the remembered block and restores immediately');
+    assert.strictEqual(h.state.current, 2, 'the remembered row becomes current before any fallback');
+    assert.strictEqual(h.segments[2]._focusOnRender, true);
+    const preloadAt = h.calls.findIndex((call) => Array.isArray(call) && call[0] === 'preload' && call[1] === 3);
+    const renderAt = h.calls.findIndex((call) => Array.isArray(call) && call[0] === 'render' && call[1] === 3);
+    assert.ok(preloadAt >= 0 && renderAt > preloadAt,
+      'the target block is prefetched before the remembered row renders');
+  }
+
+  {
     const h = makeHarness({
       memory: { 'https://example.test/doc/1': { no: 99, key: 'k99' } },
       preloadRememberedBlock: () => true,
