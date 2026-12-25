@@ -439,7 +439,7 @@ async function loadEngineSnapshot() {
   // briefly; with no data the welcome screen takes over instead of demo rows.
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      const listed = await engineSync.readInitialRowsForDocument();
+      const listed = await engineSync.readInitialRowsForDocument(); if (listed && listed.docUrl) currentDocumentUrl = String(listed.docUrl);
       if (listed && listed.ok && listed.value && listed.value.ok) {
         if (listed.value.filtered) {
           // 工作区重载后引擎仍停在上一次原生状态过滤上：清掉再重试，绝不把
@@ -461,16 +461,16 @@ async function loadEngineSnapshot() {
             if (!virtualRowsEnabled && documentRowTotal > segments.length) {
               enableVirtualRows(documentRowTotal, segments);
               renderSegmentList();
-              loadVirtualBlock(segments[state.current] ? segments[state.current].no : 1).catch(() => {});
+              const bootSeg = segments[state.current]; if (!bootSeg || bootSeg._virtual || bootSeg._loading) loadVirtualBlock(bootSeg ? bootSeg.no : 1).catch(() => {});
             }
-            // Seed the document identity on first load. Without this, the first
-            // periodic refresh sees docChanged=true and resets the virtual row
-            // scaffold, leaving segments full but virtualRowsEnabled=false.
-            try {
-              const info = await host.info();
-              const engineUrl = String((info && info.engineUrl) || "");
-              if (engineUrl) currentDocumentUrl = engineUrl;
-            } catch (_) {}
+            // The document URL now arrives with the initial rows and is
+            // installed before the virtual scaffold is enabled. This keeps
+            // both currentDocumentUrl and virtualDocumentUrl on the same
+            // identity from the first snapshot onward, without a second
+            // host.info round trip after rows have already been painted.
+            // The E385 remembered-row path already includes docUrl; ordinary
+            // listRows and native fallback get the same atomic seed here.
+            // No content cache, profile write, or new network destination.
             return applied;
           }
         }
@@ -802,7 +802,7 @@ const autosaveManager = window.SerapiAutosaveManager.create({
   setTimeout,
   clearTimeout,
   readLines: draftLinesFromDom,
-  readTokens: buildTargetTokensFromDom,
+  readTokens: buildTargetTokensFromDom, getDocumentUrl: () => currentDocumentUrl,
   saveDraft,
   getNote: () => document.querySelector("#autosaveNote"),
 });
@@ -2041,7 +2041,7 @@ const editorInput = window.SerapiEditorInput.create({
   getCurrentSegment: () => segments[state.current],
   isEditorRendering: () => editorRender.isEditorRendering(),
   perfAdd,
-  perfOn: PERF_ON,
+  perfOn: PERF_ON, getDocumentGeneration: () => engineSync.getDocumentGeneration(),
 });
 
 inlineAssist = window.SerapiInlineAssist.create({
@@ -3412,7 +3412,7 @@ function getSegmentDetailController() {
     computeLimitSnapshot: (seg) => editorRender.computeLimitSnapshot(seg),
     toast,
     $,
-    isComposing: () => editorInput.isComposing(),
+    isComposing: () => editorInput.isComposing(), getDocumentGeneration: () => engineSync.getDocumentGeneration(), getCurrentDocumentUrl: () => currentDocumentUrl,
   });
   return segmentDetailController;
 }
@@ -3663,7 +3663,7 @@ const segList = window.SerapiSegmentList.create({
   getSegListUserScrollAt: () => segListUserScrollAt, setSegListUserScrollAt: (v) => { segListUserScrollAt = v; },
   getSegProgrammaticScrollUntil: () => segProgrammaticScrollUntil, setSegProgrammaticScrollUntil: (v) => { segProgrammaticScrollUntil = v; },
   getVirtualPriorityUntil: () => virtualPriorityUntil, setVirtualPriorityUntil: (v) => { virtualPriorityUntil = v; },
-  getDocumentRowTotal: () => documentRowTotal, setDocumentRowTotal: (v) => { documentRowTotal = v; },
+  getDocumentRowTotal: () => documentRowTotal, setDocumentRowTotal: (v) => { documentRowTotal = v; }, getDocumentGeneration: () => engineSync.getDocumentGeneration(), getCurrentDocumentUrl: () => currentDocumentUrl,
 });
 const engineSync = window.SerapiEngineSync.create({
   document: window.document,
@@ -3925,7 +3925,7 @@ const editorRender = window.SerapiEditorRender.create({
   statusLabel,
   getSegments: () => segments,
   getQaFocus: () => qaFocus,
-  getDocumentRowTotal: () => documentRowTotal,
+  getDocumentRowTotal: () => documentRowTotal, getDocumentGeneration: () => engineSync.getDocumentGeneration(),
 });
 const writeBack = window.SerapiWriteBack.create({
   document: window.document,

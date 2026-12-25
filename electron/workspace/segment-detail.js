@@ -42,6 +42,16 @@
     const RowCore = deps.RowCore;
     const TagCore = deps.TagCore;
     const textProjection = deps.textProjection;
+    const getDocumentGeneration = typeof deps.getDocumentGeneration === "function" ? deps.getDocumentGeneration : null;
+    const getCurrentDocumentUrl = typeof deps.getCurrentDocumentUrl === "function" ? deps.getCurrentDocumentUrl : null;
+    function captureDocumentIdentity() {
+      if (!getDocumentGeneration) return null;
+      return { generation: getDocumentGeneration(), docUrl: getCurrentDocumentUrl ? String(getCurrentDocumentUrl() || "") : "" };
+    }
+    function documentIdentityStale(identity) {
+      return !!identity && (getDocumentGeneration() !== identity.generation
+        || (getCurrentDocumentUrl && String(getCurrentDocumentUrl() || "") !== identity.docUrl));
+    }
     // E283：写回分歧一次性告警集合（模块级，跨 detail 加载共享）。
     const writeDivergedNotified = new Set();
   // E293：从 runs 推导干净纯文本（徽章污染只存在于旧文本镜像里，runs 是权威）。
@@ -64,6 +74,7 @@
 
 async function loadSegmentDetail(index) {
   if (ctx.workspaceSource !== "engine-listRows") return;
+  const detailIdentity = captureDocumentIdentity();
   const __detailT0 = deps.PERF_ON ? performance.now() : 0;
   const host = window.serapiHost;
   const seg = ctx.segments[index];
@@ -139,6 +150,7 @@ async function loadSegmentDetail(index) {
     // If the virtual grid has not rendered this row, keep the loading
     // placeholder instead of activating or showing old detail.
     detail = await readDetail();
+    if (documentIdentityStale(detailIdentity)) return;
     if (detail && textProjection && typeof textProjection.projectSegmentText === "function") {
       textProjection.projectSegmentText(detail);
     }
@@ -297,11 +309,13 @@ async function prefetchSegmentDetail(seg) {
   const host = window.serapiHost;
   if (!host || !host.invokeEngineApi || !host.sidecar) return;
   if (ctx.workspaceSource !== "engine-listRows") return;
+  const prefetchIdentity = captureDocumentIdentity();
   const task = (async () => {
     try {
       const reply = await host.invokeEngineApi("readSegment", [key]);
       if (!reply || !reply.ok || !reply.value) return;
       const normalized = await host.sidecar.call("workspace.normalize_segment", { segment: reply.value });
+      if (documentIdentityStale(prefetchIdentity)) return;
       if (!normalized || !normalized.ok || !normalized.result || !normalized.result.ok) return;
       const detail = normalized.result.segment || {};
       if (Number(detail.no) !== Number(seg.no)) return;
@@ -309,6 +323,7 @@ async function prefetchSegmentDetail(seg) {
       if (textProjection && typeof textProjection.projectSegmentText === "function") {
         textProjection.projectSegmentText(detail);
       }
+      if (documentIdentityStale(prefetchIdentity)) return;
       deps.segmentDetailCache.set(key, { at: Date.now(), raw: reply, detail });
     } catch (_) {}
   })().finally(() => deps.segmentDetailInFlight.delete(key));

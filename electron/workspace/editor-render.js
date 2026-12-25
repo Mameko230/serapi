@@ -36,6 +36,7 @@ window.SerapiEditorRender = (() => {
     getSegments,
     getQaFocus,
     getDocumentRowTotal,
+    getDocumentGeneration,
     } = deps;
 function limitNumber(value) {
   const n = Number(value);
@@ -419,6 +420,13 @@ function renderEditor(seg) {
   // E281: 替换滚动容器内容会把 scrollTop 归零；同段重渲染（合并/切段、轮询
   // 刷新）必须保持视口，否则退格合并会让窗格不断上爬直到光标行钉在顶部。
   const pane = $("#codePane");
+  // E385 regression guard: the DOM may flow back into a model only when it was
+  // rendered by the current document generation. Dense memoQ rowIds can repeat
+  // across documents, so #editorKey alone is not ownership.
+  if (pane.dataset) {
+    pane.dataset.editorDocumentGeneration = typeof getDocumentGeneration === "function"
+      ? String(Number(getDocumentGeneration()) || 0) : "";
+  }
   const keepScrollTop = previousEditorKey === String(seg.key);
   const scrollBefore = pane.scrollTop;
   editorRendering = true;

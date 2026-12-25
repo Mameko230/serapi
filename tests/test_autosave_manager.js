@@ -109,4 +109,42 @@ runAllTimers();
 assert.ok(notes.includes('草稿未落盘（等待段详情）'), '防抖拒存时指示同样不得显示已保存');
 saveResult = true;
 
+// E385 follow-up: an autosave scheduled before a document switch keeps its own
+// document identity. It must never persist old-document text under the new
+// document's draft key, and same-row timers in two documents are independent.
+{
+  let currentDoc = 'https://example.test/doc/A';
+  const docSaves = [];
+  const pending = new Map();
+  let timerId = 1;
+  const scoped = context.window.SerapiAutosaveManager.create({
+    delay: 280,
+    setTimeout(fn) { const id = timerId++; pending.set(id, fn); return id; },
+    clearTimeout(id) { pending.delete(id); },
+    readLines: () => ['DOM'],
+    readTokens: () => [],
+    getDocumentUrl: () => currentDoc,
+    saveDraft: (seg, lines, tokens) => {
+      docSaves.push({ key: seg.key, lines, documentUrl: currentDoc });
+      return true;
+    },
+    getNote: () => null,
+  });
+  const base = { no: 42, key: 'r42' };
+  scoped.saveSoon(base, ['old document text'], []);
+  scoped.saveNow(base, ['old document text'], []);
+  scoped.saveSoon(base, ['old document unsaved tail'], []);
+  const oldTimer = Array.from(pending.values())[0];
+  currentDoc = 'https://example.test/doc/B';
+  scoped.saveSoon(base, ['new document draft'], []);
+  assert.strictEqual(pending.size, 2, 'same row id in two documents keeps independent timers');
+  for (const fn of Array.from(pending.values())) fn();
+  oldTimer();
+  pending.clear();
+  assert.deepStrictEqual(docSaves, [
+    { key: 'r42', lines: ['old document text'], documentUrl: 'https://example.test/doc/A' },
+    { key: 'r42', lines: ['new document draft'], documentUrl: 'https://example.test/doc/B' },
+  ], 'old-document timers are cancelled by the switch; only the explicit old-doc flush and new-doc draft persist');
+}
+
 console.log('AUTOSAVE_MANAGER_TEST: PASS (G1 draft snapshot + E289 note honesty)');

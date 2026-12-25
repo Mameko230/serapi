@@ -73,14 +73,14 @@ function makeElement(id, tag = 'div') {
 function makeHarness(respond) {
   const docListeners = new Map();
   const elements = {};
-  for (const id of ['dictOverlay', 'dictModal', 'dictEntries', 'dictReadingRow', 'dictReading',
-    'dictForms', 'dictTitle', 'dictSourceLabel', 'dictSourceNav', 'dictCount', 'dictSummary',
+  for (const id of ['dictOverlay', 'dictModal', 'dictEntries', 'dictvReadingRow', 'dictvReading',
+    'dictvForms', 'dictReading', 'dictTitle', 'dictSourceLabel', 'dictSourceNav', 'dictCount', 'dictSummary',
     'dictMeaning', 'dictClose', 'dictSearchForm', 'dictSearchInput', 'dictSearchSubmit',
     'dictTerm', 'dictSection', 'openDict']) {
     elements[id] = makeElement(id);
   }
   elements.dictOverlay.hidden = true;
-  elements.dictReadingRow.hidden = true;
+  elements.dictvReadingRow.hidden = true;
   const app = makeElement('app');
   const body = makeElement('body', 'body');
   const document = {
@@ -291,10 +291,14 @@ def run_dictionary_view_behavior():
 def main():
     # B markup contract: overlay chrome and dynamic targets consumed by the
     # NODE_SCRIPT behavior harness / dictionary-view.js.
-    for token in ("dictOverlay", "dictModal", "dictTitle", "dictReadingRow", "dictSourceNav",
+    for token in ("dictOverlay", "dictModal", "dictTitle", "dictvReadingRow", "dictSourceNav",
                   "dictEntries", "dictClose", "dictSummary", "dictSearchForm", "dictSearchInput"):
         assert token in HTML, f"missing full-dictionary target: {token}"
     assert 'id="dictOverlay" hidden' in HTML, "full dictionary is a closed overlay by default"
+    assert HTML.count('id="dictReading"') == 1, "right-rail reading id must be unique"
+    assert HTML.count('id="dictvReading"') == 1, "overlay reading id must be unique"
+    assert HTML.count('id="dictvForms"') == 1, "overlay forms id must be unique"
+    assert HTML.count('id="dictvReadingRow"') == 1, "overlay reading row id must be unique"
     assert 'role="dialog"' in HTML and 'aria-modal="true"' in HTML
 
     # Wiring only (B): "查看全部" forwards the click to the dictionary-view owner

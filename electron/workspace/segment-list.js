@@ -46,6 +46,17 @@
     const getSegProgrammaticScrollUntil = deps.getSegProgrammaticScrollUntil; const setSegProgrammaticScrollUntil = deps.setSegProgrammaticScrollUntil;
     const getVirtualPriorityUntil = deps.getVirtualPriorityUntil; const setVirtualPriorityUntil = deps.setVirtualPriorityUntil;
     const getDocumentRowTotal = deps.getDocumentRowTotal; const setDocumentRowTotal = deps.setDocumentRowTotal;
+    const getDocumentGeneration = typeof deps.getDocumentGeneration === "function" ? deps.getDocumentGeneration : null;
+    const getCurrentDocumentUrl = typeof deps.getCurrentDocumentUrl === "function" ? deps.getCurrentDocumentUrl : null;
+    function windowRequestGuard() {
+      if (!getDocumentGeneration) return null;
+      return { generation: getDocumentGeneration(), docUrl: getCurrentDocumentUrl ? String(getCurrentDocumentUrl() || "") : "" };
+    }
+    function windowRequestStale(guard) {
+      if (!guard) return false;
+      return getDocumentGeneration() !== guard.generation
+        || (getCurrentDocumentUrl && String(getCurrentDocumentUrl() || "") !== guard.docUrl);
+    }
 
 function segTagsHtml(seg) {
   const tags = Array.isArray(seg.srcTags) ? seg.srcTags : [];
@@ -100,13 +111,16 @@ const SEGMENT_WINDOW_OVERLAP = 100;
 async function applySegmentWindow(startNo, motionAnchorNo) {
   const host = window.serapiHost;
   if (!host || !host.invokeEngineApi || !host.sidecar) return false;
+  const requestGuard = windowRequestGuard();
   const reply = await host.invokeEngineApi("windowRows", [Math.max(0, Number(startNo) || 0), SEGMENT_WINDOW_SIZE]);
+  if (windowRequestStale(requestGuard)) return false;
   if (!reply || !reply.ok || !reply.value || !reply.value.ok || !Array.isArray(reply.value.rows)
       || !reply.value.rows.length) return false;
   const normalized = await host.sidecar.call("workspace.normalize", {
     rows: reply.value.rows,
     project: { name: "memoQ", file: "", languages: "", progress: null },
   });
+  if (windowRequestStale(requestGuard)) return false;
   if (!normalized || !normalized.ok || !normalized.result) return false;
   const anchorNo = Number(motionAnchorNo) || Number(reply.value.rows[0].rowNo) || 1;
   setDocumentRowTotal(Math.max(Number(getDocumentRowTotal()) || 0, Number(reply.value.total) || 0));
@@ -150,15 +164,18 @@ async function loadMoreSegments(direction = "down") {
     : Math.max(0, firstNo - 1 - (SEGMENT_WINDOW_SIZE - SEGMENT_WINDOW_OVERLAP));
   if (getSegments().length >= SEGMENT_WINDOW_SIZE && Number(getSegments()[0].no) === startNo + 1) return false;
   segLoadMoreInFlight = true;
+  const requestGuard = windowRequestGuard();
   try {
     const motionAnchorNo = direction === "up" ? firstNo : lastNo;
     const reply = await host.invokeEngineApi("windowRows", [startNo, SEGMENT_WINDOW_SIZE]);
+    if (windowRequestStale(requestGuard)) return false;
     if (!reply || !reply.ok || !reply.value || !reply.value.ok
         || !Array.isArray(reply.value.rows) || !reply.value.rows.length) return false;
     const normalized = await host.sidecar.call("workspace.normalize", {
       rows: reply.value.rows,
       project: { name: "memoQ", file: "", languages: "", progress: null },
     });
+    if (windowRequestStale(requestGuard)) return false;
     if (!normalized || !normalized.ok || !normalized.result) return false;
     setDocumentRowTotal(Math.max(Number(getDocumentRowTotal()) || 0, Number(reply.value.total) || 0));
     const localEditStates = localEditState.capture(getSegments(), saveDraft, textProjection);

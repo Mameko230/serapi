@@ -24,7 +24,7 @@ const calls = {
 const listeners = {};
 let focusoutSeg = null;
 const renderingFlag = { value: false };
-const V = context.window.SerapiEditorInput.create({
+const inputDeps = {
   document: {
     body: { classList: { remove() { touched.push('class'); } } },
     addEventListener(type, cb) { listeners[type] = cb; },
@@ -60,7 +60,8 @@ const V = context.window.SerapiEditorInput.create({
   // E291/E292: renderEditor rebuilds the pane under focus; the teardown focusout
   // must not reconcile a half-removed DOM back over the fresh model.
   isEditorRendering: () => renderingFlag.value,
-});
+};
+const V = context.window.SerapiEditorInput.create(inputDeps);
 V.handle({ target: {}, isComposing: false }, null, { locked: true, key: 'k' });
 V.handle({ target: {}, isComposing: true }, null, { locked: false, key: 'k' });
 assert.deepStrictEqual(touched, []);
@@ -202,4 +203,26 @@ renderingFlag.value = false;
 // 渲染结束后正常失焦仍收编（E290 行为不变）。
 listeners.focusout({ target: editorRoot });
 assert.strictEqual(focusoutSeg.tgt, 'stale-dom-text', '渲染结束后失焦恢复收编');
+
+// E385 regression: before the first render of the new document, the old
+// document's DOM is still mounted and dense rowIds can have the same key.
+// Document generation ownership must reject reconcile/commit even when the
+// visible #editorKey happens to match.
+let ownedGeneration = 7;
+const ownedPane = { dataset: { editorDocumentGeneration: '7' } };
+inputDeps.getDocumentGeneration = () => ownedGeneration;
+inputDeps.document.querySelector = (sel) => (sel === '#codePane' ? ownedPane : null);
+const ownedInput = context.window.SerapiEditorInput.create(inputDeps);
+const ownedSeg = { locked: false, key: 'dense-42', tgt: 'new-doc-server', _localEditSeq: 0 };
+editorKeyEl.textContent = 'dense-42';
+targetRows[0].textContent = 'old-doc-dom';
+ownedGeneration = 8;
+assert.strictEqual(ownedInput.reconcile(ownedSeg), false, 'old-generation DOM must not reconcile into new document model');
+assert.strictEqual(ownedInput.commit(ownedSeg), false, 'old-generation DOM must not commit into new document model');
+assert.strictEqual(ownedSeg.tgt, 'new-doc-server');
+assert.strictEqual(ownedSeg._dirty, undefined);
+ownedPane.dataset.editorDocumentGeneration = '8';
+assert.strictEqual(ownedInput.reconcile(ownedSeg), true, 'same-generation DOM still reconciles on row switch');
+assert.strictEqual(ownedSeg.tgt, 'old-doc-dom');
+assert.strictEqual(ownedSeg._dirty, true);
 console.log('EDITOR_INPUT_TEST: PASS');

@@ -260,8 +260,10 @@ function create(deps) {
         try { const info = await window.serapiHost.info(); targetUrl = String((info && info.engineUrl) || ""); } catch (_) {}
       }
       const jumped = await jumpToRememberedRows(targetUrl);
-      if (jumped) return jumped;
-      return await window.serapiHost.invokeEngineApi("listRows", []);
+      if (jumped) { jumped.docUrl = targetUrl; return jumped; }
+      const listed = await window.serapiHost.invokeEngineApi("listRows", []);
+      if (listed) listed.docUrl = targetUrl;
+      return listed;
     }
 function applyRemoteSegment(remote) {
   if (!remote || getWorkspaceSource() !== "engine-listRows") return;
@@ -670,6 +672,9 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
       documentGeneration += 1;
       documentTransitionLocks += 1;
       transitionLocked = true;
+      // A same-signature guard from the previous document must never short
+      // circuit installation of the new document after a slower transition.
+      if (typeof setLastRowsSignature === "function") setLastRowsSignature("");
       // Native/task-page navigation bypasses the switch dialog. Persist the
       // previous document's dirty row before its DOM is replaced, and cancel
       // the debounced timer so it cannot write new-document text into the old
