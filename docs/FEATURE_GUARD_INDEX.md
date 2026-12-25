@@ -98,7 +98,7 @@
 | Release evidence/channel/notes | `tests/test_release_channel.py`；`tests/test_release_notes.py`；`tests/test_release_workflow.py` | 发布流程 |
 | CPU 性能预算（全文过滤/ TM 跳转 / 命中身份） | `tests/test_perf_budget.js` + `tests/perf_budgets.json` | 离线；真实延迟见 SMOKE_RESULTS |
 | 公开 Code signing policy 与未签名状态 | `tests/test_signing_policy.py` | 外部审批前保持未签名 |
-| N1–N24 当前安装版矩阵与 accepted/revisit 账本 | `tests/test_smoke_matrix.py`；`docs/SMOKE.md` 的现行矩阵 | v2.5.5 全量未重跑 |
+| N1–N24 当前安装版矩阵与 accepted/revisit 账本 | `tests/test_smoke_matrix.py`；`docs/SMOKE.md` 的现行矩阵 | v2.5.5 安装版 2026-12-25：16 项通过、8 项未完整验证；N23/N24 含个人库未备份/未还原事故，证据见 `docs/SMOKE_RESULTS.md` |
 | 治理文档的机器事实块：模块数、app.js 行数/预算、bridge ESM 数与 owner 数只从代码/清单生成 | `tests/test_sync_docs.py`；`scripts/check_arch.py` | 不适用 |
 | 发版/安装包 | `electron/tests/packaging-contract.js`；`tests/test_release_ready.py` | 发布 checklist |
 | Mac 冷构建的 `.app` / DMG / ZIP 在打包前生成 Engine Bridge | `electron/tests/packaging-contract.js`；E333-Mac arm64 目录包/归档包资源与只读握手检查 | E333-Mac |
