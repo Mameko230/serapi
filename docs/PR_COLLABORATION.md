@@ -132,14 +132,25 @@ Scope / Out of scope
 issue 至少要补：
 
 ```text
-Area：workspace / bridge / host / sidecar / packaging / docs
+Area：workspace / bridge / host / sidecar / packaging / docs / governance
 P0：P0-xx / 无
 Acceptance：离线测试文件或 SMOKE 编号
 Real-machine：需要 / 不需要 / 已跑
 Dependencies：阻塞 issue/PR
 ```
 
-建议标签：`p0`/`p1`/`p2`、`area:*`、`needs-real-machine`、`agent-ready`、`size:small`/`size:large`。
+维护者用以下标签完成 triage；issue form 只能静态预设标签，不能把 Area/P0 下拉值自动映射，因此由维护者根据表单内容人工添加、移除：
+
+| 标签 | 何时加 | 何时移除 |
+|---|---|---|
+| `needs-triage` | 新 bug 默认带上，尚未分诊 | 已确定 area、priority、范围/验收状态后 |
+| `area:*` | 根据实际修改面选一个或多个（`workspace` / `bridge` / `host` / `sidecar` / `packaging` / `docs` / `governance`） | 范围改到不再含该 area |
+| `priority:p0` / `priority:p1` / `priority:p2` | 维护者按提案排期决定；只是排期，不是产品 `P0-01`–`P0-09` 红线等级 | 重新排期或关闭后 |
+| `agent-ready` | 范围、非目标、验收/守卫、依赖和未决问题都已写清，可以直接开工 | 出现未决产品问题、缺验收或阻塞依赖时 |
+| `needs-real-machine` | 任一验收必须靠真实 memoQ、Windows 安装版/打包版或真机冒烟才能证明 | 已补对应证据，或该验收不再需要真机时 |
+| `size:small` / `size:large` | 粗略估计改动面：小改动用 small，不确定或跨切片用 large | 范围变化导致估计失实时；标签不代表工期承诺 |
+
+`agent-ready` 只表示“可接手”，不表示已分配或已批准；缺任一项都先保留 `needs-triage`，不能为了凑齐标签而猜测。关闭/拒绝的 issue 清理不再适用的 triage 标签；需要自动映射时另立一个小 workflow，不把人工约定写成已经自动执行。
 
 ## 7. 真机与测试数据
 
