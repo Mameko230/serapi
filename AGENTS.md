@@ -1,6 +1,6 @@
 # AGENTS.md
 
-所有 agent 必须遵守 `ARCHITECTURE.md`、`CONTEXT_STATE.md`、[docs/README.md](docs/README.md)、[docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md)、[docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md) 和 [docs/MODULE_GOVERNANCE.md](docs/MODULE_GOVERNANCE.md)。
+所有 agent 必须遵守 `ARCHITECTURE.md`、`CONTEXT_STATE.md`、[docs/README.md](docs/README.md)、[docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md)、[docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md)、[docs/MODULE_GOVERNANCE.md](docs/MODULE_GOVERNANCE.md) 和 [docs/GUARD_STANDARD.md](docs/GUARD_STANDARD.md)。
 
 ## 任务开始
 
@@ -13,6 +13,7 @@ AGENTS.md
 docs/README.md（文档入口，按任务跳转）
 docs/MODULE_GOVERNANCE.md
 docs/PR_COLLABORATION.md
+docs/GUARD_STANDARD.md（新增/修改/迁移守卫时）
 docs/adr/README.md + 相关 ADR
 docs/MUST_DO.md / docs/P0_GUARD_INDEX.md（涉及 P0 时）
 docs/UNRELEASED.md
@@ -50,6 +51,8 @@ A/B/C 只定边界风险；所有 PR 还必须执行 **Scope lock** 与 **最小
 13. 最小验证：bug 修复必须有“修复前失败 / 修复后通过”的最小证据；全量门禁仍必须全跑。
 
 14. **文档同步闭环（Documentation Closure）**：每个 commit/PR 必须主动检查并更新受影响的权威文档。行为/修复/P0 更新账本与守卫索引；API/架构/模块/数据流更新对应规范；测试/协作/发布策略更新权威流程；移动/重命名/删除文档必须同步全部引用、索引、taxonomy/allowlist 与归档映射，禁止留下只指向别处的皮套文件；当前状态、日期、计数、版本、ADR 数、测试数等必须刷新或改为链接/命令来源；历史材料必须标注归档/暂停/仅追溯和现役替代入口。同一规则只保留一份权威正文，其它文档只摘要+链接。有对应文档就必须实质更新；确实无文档受影响时，commit/PR 必须明确写 `Docs: no-impact — 原因`，不得静默跳过。PR 必须填写 `Docs impact` 并说明验证方式。
+
+15. **守卫准则**：所有守卫的新增、修改、迁移按 [docs/GUARD_STANDARD.md](docs/GUARD_STANDARD.md)：能行为测试的必须行为测试；静态守卫只守接线/边界/策略/构建且保持最小、可辨红；bug 修复先红后绿；迁移不得净损失覆盖，不得把源码 pin 当模块行为测试。
 
 ## P0
 
