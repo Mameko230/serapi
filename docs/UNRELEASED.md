@@ -6,6 +6,8 @@
 
 ## 待发版摘要
 
+E389：修复真实工作区快照命中面板误清空——`electron/sidecar.py` 的 `workspace.normalize` 快照不再输出显式 `hits: []`，使 `applySnapshot` 的“同文档快照缺 hits 才保留可见命中”契约对真实 envelope 生效；`docChanged` 仍由 engine-sync 先清空/失效命中再换快照。
+
 E388：修复 Ctrl+Q quick-add 空响应体诊断不可达——HTTP 失败且无显式服务端消息时，空 500 显示 `HTTP 500 · 空响应体`、空 409 归一为「术语已存在」，非空非 JSON 响应只报 `HTTP <status>`；服务端显式错误消息与 HTTP 200 业务错误保持原样。真机（真实 memoQ 合成测试文档）：真实 `/terms/quick-add` 成功路径通过，真实页面响应注错 5/5；真实服务器自然空响应/409 仍待复现。
 
 E387：完整词典浮窗新增搜索栏；打开时默认带入选区文本（含无命中、点击已收起选区/尚未查询的竞态），按 Enter 复用既有 `dictionary.query`/`renderResult` 搜索已导入词典；IME Enter 不查询，空提交提示，搜索后焦点留在输入框便于改词形。
@@ -18,6 +20,7 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | 修复（命中面板生命周期；A，owner electron/sidecar.py 快照形状） | E389 sidecar normalize 快照省略 `hits`，同文档全量快照不再清空命中面板 | 待建 PR | lead | 离线行为 + 全量 183/183；真实 memoQ/安装版待验证 |
 | 待发版 | 修复（术语添加错误诊断；A，owner bridge/terms_api） | E388 Ctrl+Q quick-add 空响应体诊断（空 500 → `HTTP 500 · 空响应体`，空 409 → 术语已存在） | #338 / `527dd36` | lead | 离线行为通过；真实 memoQ 合成文档成功路径 + 页面响应注错 5/5；真实服务器自然空响应/409 待复现 |
 | 待发版 | 修复（文档打开/恢复，P0-03 相邻） | E385 重开/切换文档首个窗口直接定位记忆段（根因修复，不靠遮罩延迟显示） | 待建 PR | lead | 离线 + fixture 2500 段 E2E；真实 memoQ/安装版待验证 |
 | 待发版 | 修复（确认后刷新/编辑器光标/焦点，P0-03 相邻） | E386 确认后核验/状态刷新不重建编辑器 + 原文可拖选（根因修复） | 待建 PR | lead | 离线 183/183 + Electron 12/12 + check_arch PASS + 隔离 fixture E2E；真实 memoQ/安装版待验证 |
@@ -75,3 +78,11 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 - **不改/边界**：不改 API/协议/网络目的地、不改 `terms_add.js`、不改成功路径或术语模型；`bridge/bundle.js` 为构建产物（gitignored），由 `npm --prefix electron run build:bridge` 重新生成，不纳入提交。
 - **守卫**：`tests/test_term_add_diagnostics.js` 行为测试驱动真实 bridge + 假 fetch：空 500 → `HTTP 500 · 空响应体`；服务端 `ErrorMessage` 原样保留；空 409 → `术语已存在`；非空 HTML 502 → `HTTP 502`（不带空响应体后缀）；HTTP 200 + `Success:false` 业务错误仍保留服务端消息；日志含 `[serapi:term-add]`/endpoint/status 且剥离 query string。修复前该测试在空 500 断言失败（实际 `术语快速添加 HTTP 500`），修复后通过。
 - **真机/状态（2026-12-25）**：隔离 dev（`527dd36`）加载真实 memoQ 上的合成 `serapi_smoke_2500_zh-ja_tags.xlsx` 测试文档（2500 段），真实 `/terms/quick-add` 调用 5 次均为 `term-quick-result`/主术语库，成功路径未回归。真实页面 `window.fetch` 层仅对 `/terms/quick-add` 响应注错 5/5：空 500 → `HTTP 500 · 空响应体`、空 409 → `术语已存在`、显式 `ErrorMessage` 原样、非空 HTML 502 → `HTTP 502`、200 成功 toast 正常；错误日志均为 `[serapi:term-add] terms/quick-add HTTP <status>` 且去除合成 query/不含术语正文。**空 500/空 409 为页面响应注错，非 memoQ 服务器自然返回的空 envelope；真实服务器自然空响应/真实 409 仍待故障窗口复现（SMOKE E252）。** 真实用户项目/文档与安装版窗口未触碰（安装版 7 个 Serapi 保持运行）；测试副作用仅为合成测试项目主术语库新增 5 条 `E388-*` 合成术语。v2.5.4 仍 latest；E388 进入待发版。详见 `docs/SMOKE_RESULTS.md` E388 节。
+
+### E389 sidecar normalize 快照误清空命中面板（2026-12-25）
+
+- **问题（守卫迁移 batch 8 发现）**：`electron/sidecar.py::_workspace_normalize` 的快照固定带 `"hits": []`；`app.js applySnapshot` 只要 `Array.isArray(snapshot.hits)` 就覆盖可见命中列表。因此真实同文档全量快照刷新（内容变化、任何未走 status-only 快路径的刷新）都会把当前命中面板清空，绕过 E282 的“快照缺 hits 才保留”设计；状态-only 快速路径不受影响。此前`tests/test_e282_hits_pane.py` 等行为测试使用“snapshot 无 hits 字段”的合成形状，未覆盖真实 sidecar envelope。
+- **修复（A，owner electron/sidecar.py 快照形状）**：`_workspace_normalize` 快照省略 `hits` 字段（不再伪造空数组）；同文档 `applySnapshot` 因而保留现有 hits；`docChanged` 路径保持原有显式清理（engine-sync 在替换前清 hits/cache、重置 loading/error/token，再 `applySnapshot`）。
+- **不改/边界**：不改 `applySnapshot` 的保留/显式 hits 契约、不改真实写入/确认/状态语义、不改 `normalize_hits` 端点/缓存、不改网络/隐私/存储；仅移除 normalize 快照中多余的 `hits: []` 字段。
+- **守卫**：`tests/test_e282_hits_pane.py` 驱动真实 `sidecar._workspace_normalize` 处理合成行，断言结果无 `hits` 字段且 E282 设计契约仍由 `tests/test_filter_runtime.js`（缺 hits 保留、显式 hits 替换、docChanged/窗口滑动重载）与 `tests/test_engine_generation_guards.js` 覆盖。离线全量 183/183、Electron 12/12、check_arch PASS。
+- **真机/状态**：仅离线合成行验证；真实 memoQ/安装版同文档全量快照刷新待真机复测（SMOKE E282）。v2.5.4 仍 latest；E389 进入待发版。
