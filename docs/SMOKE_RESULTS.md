@@ -1,5 +1,15 @@
 # SMOKE 结果（当前窗口）
 
+## 2026-12-25 E393 段列表滚动条可见性（隔离 dev + 合成列表/壁纸）
+
+> 环境：隔离 dev（`D:\SerapiDev\launch-isolated-dev.ps1 -Fixture`，无真实登录）fixture 页面；CDP 注入 27 行合成 `.seg` 克隆（仅合成文本）+ 合成渐变壁纸（`linear-gradient`），把面板/编辑器 alpha 设为 0、`has-window-bg`；非真实壁纸/非真实文档。安装版未运行/未触碰。
+
+| 项 | 结果与证据 |
+|---|---|
+| E393 · 计算样式 | `#segList` 的 `::-webkit-scrollbar-track` 背景 `rgba(34,41,39,.44)`（主题 panel 44%）、border 2px、圆角；thumb 背景 `rgba(232,237,233,.40)`（主题 ink 40%）、border 3px、圆角 999px、min-height 36px；宽 11px（改造前标准 `scrollbar-width: thin` 走原生箭头滚动条）。 |
+| E393 · 目视 | 1600×1000 全页 + 左侧裁剪 2× 截图：左栏右侧显示细胶囊轨道与浅色 thumb（滚动到中段），无原生上下箭头/灰块，与合成壁纸/透明面板对比可辨；未做真实亮/暗壁纸矩阵。 |
+| E393 · 收尾 | 关闭隔离 dev 进程；安装版 Serapi/electron 进程 0；临时截图仍在 `%TEMP%` 供本轮查看（未入库），未写真实项目/配置。真实壁纸/安装版目检待 SMOKE E393。 |
+
 ## 2026-12-25 E388 quick-add 空响应体诊断真机验证（真实 memoQ 合成测试文档 + 页面响应注错）
 
 > 环境：隔离 dev Electron（main `527dd36` + E388，源码 `bridge/bundle.js`），临时 `LOCALAPPDATA`/`SERAPI_DATA_DIR` + 会话副本，`SERAPI_REMOTE_DEBUG=9224`。打开真实 memoQ 上的合成测试文档 `serapi_smoke_2500_zh-ja_tags.xlsx`（2500 段），workspace 加载 2500 段。**未操作安装版窗口或其当前真实用户文档；安装版 7 个 Serapi + 1 sidecar 保持运行。** 真实服务器一般不会自然返回空 body 的 500/409，因此错误分支在真实页面的 `window.fetch` 层仅对 `/terms/quick-add` 的响应做合成注错；`/translation/.../info` 与真实成功调用仍走真实 memoQ。只记录合成文档名、合成术语前缀、状态/布尔与脱敏日志，不记录真实 URL/GUID/正文。

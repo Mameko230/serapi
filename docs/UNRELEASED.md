@@ -6,6 +6,8 @@
 
 ## 待发版摘要
 
+E393：段列表滚动条在玻璃透明度 0% / 任意壁纸上保持可见——新增主题派生的胶囊轨道与墨色 thumb（不依赖 `--line`/面板 alpha）、11px 命中区 + 5px 视觉 thumb、悬停/拖动分级状态、`scrollbar-gutter: stable`；移除会被 Chromium 标准滚动条覆盖的 `scrollbar-width/scrollbar-color` 混用。
+
 E392：实时 QA 的 0ms 触发真正在下一 macrotask 执行（不再被 `Number(delay) || 320` 降成 320ms）；0ms 请求与进行中的 hits 刷新/未完成 detail 加载合并，完成后再触发；QA 结果相同时不重写右栏 DOM、不触碰编辑器/术语高亮；输入与切段仍保留 320ms 去抖。
 
 E391：修复 TM 命中详情缺少“更新”历史——`bridge/hits.js` 的 TM 映射现在转发 Engine 的 `modifier/lastModified` 为 `modifiedBy/modifiedTime`，`electron/sidecar.py` 的 TM 分支补旧键回退（显式 `modified*` 仍优先）；TM 详情与 TB 一样可显示更新者/更新时间。
@@ -26,6 +28,7 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | 界面优化（段列表滚动条；A，owner `styles.css` 段列表样式） | E393 段列表滚动条在 0% 玻璃/任意壁纸下可见：主题胶囊轨道 + 分级 thumb | 待建 PR | lead | 隔离 dev + 合成列表/壁纸截图；真实壁纸/安装版目检待复测 |
 | 待发版 | 行为改进（实时 QA 调度；A，owner `qa-intelligence` + `qa-view` + `app` 接线） | E392 实时 QA 0ms 触发 + hits/detail 合并 + 结果签名短路（不产生高亮抖动） | 待建 PR | lead | 离线行为/全量 183/183 + 隔离 dev fixture 启动通过；真实 memoQ/安装版手感待复测 |
 | 待发版 | 修复（TM 详情历史；B，owner `bridge/hits.js` + `electron/sidecar.py` 字段映射） | E391 TM 命中详情缺少“更新”历史：转发并归一化 `modifier/lastModified` | 待建 PR | lead | 离线行为（修复前红/后绿）；真实 memoQ TM 响应待真机 |
 | 待发版 | 修复（旧 profile cookie 快照清理；A，owner `electron/main.js`） | E390 旧版 HKCU `CookieSnapshot` 清理命令使用错误键名（单反斜杠被转义丢失） | 待建 PR | lead | 离线行为（修复前红/后绿）；真实 Windows 旧键清理待真机 |
@@ -118,3 +121,9 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 - **不改/边界**：不改 `lint()`/QA 规则/术语高亮/标点/选区高亮/`CSS.highlights` 写入；不新增网络/存储/遥测；不改变 `renderQA` 的 issue 数据结构；只去掉无意义重绘和旧结果闪烁窗口。
 - **守卫**：`tests/test_qa_view.js`（0ms 定时器为 0ms、hits/detail 未就绪跳过、ready 后一次 lint、相同 QA 结果不重写右栏、QA render 零 `CSS.highlights` 变更）；`tests/test_filter_runtime.js`（真实 app：缓存选择 0ms 不 lint 旧缓存 TB terms →后台重验证后仅一次 fresh lint；detail 未就绪跳过→detail-ready 一次 fresh lint）。临时变异：0ms 改回 320、签名短路关闭、hits 网关关闭、detail 网关关闭、缓存路径提前 lint 均按预期红并 byte-exact 还原。
 - **验证/待真机**：全量 183/183、Electron 12/12、check_arch PASS；隔离 dev（`D:\SerapiDev\launch-isolated-dev.ps1 -Fixture`，无真实登录）启动/CDP 9224 通过、写入只落 gitignored runtime session（安装版 profile / `~/.serapi` 最近写入 0）。真实 memoQ 长文档/连续输入手感与视觉待按 SMOKE E392 复测；v2.5.4 仍 latest，E392 进入待发版。
+
+### E393 段列表滚动条 0% 玻璃可见性（2026-12-25）
+
+- **问题**：段列表 `#segList` 原滚动条 7px、thumb `--line` 75%、轨道全透明、hover 才到 `--line`，并同时写了标准 `scrollbar-width/scrollbar-color` 与 `::-webkit-scrollbar`；面板玻璃透明度 0% 时 `--line`/面板几乎消失，thumb 融进壁纸，hover/拖动也不明显。`.seg-list` 基础规则里的 `scrollbar-width: thin` 还会让 Chromium 走标准滚动条（原生箭头），自定义 thumb/track 不生效。
+- **实现（A，仅段列表样式）**：`.seg-list` 移除 `scrollbar-width`；`#segList` 使用 `::-webkit-scrollbar` 自定义：11px 命中区、`scrollbar-gutter: stable`；轨道 7px 胶囊（`color-mix(in srgb, var(--panel) 44%, transparent)`），thumb 5px（`var(--ink)` 40% → 列表 hover 58% → thumb hover/active 72%，`min-height: 36px`，透明 border + `background-clip: content-box`）。颜色在使用处直接 `color-mix` 主题 token，随 paper/mist/graphite/dark 主题解析，不依赖 `--panel-alpha`/`--line`（不新增会影响其它滚动条）。
+- **守卫/验证**：`tests/test_segment_list_perf.js` 新增结构/稳定视觉 token 断言（主题派生 track/thumb 不使用 `--line`、宽命中区 + content-box 细 thumb、最小长度、hover/active 分级、`scrollbar-gutter: stable`、不得恢复标准 `scrollbar-color/width`）；隔离 dev fixture 注入 27 行合成列表 + 合成渐变壁纸 + 面板 alpha 0，CDP 计算 track `rgba(34,41,39,.44)` / thumb `rgba(232,237,233,.40)`，裁剪截图可见胶囊轨道与浅色 thumb、无原生箭头。真实用户壁纸/安装版目检待按 SMOKE E393 复测。

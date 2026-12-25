@@ -316,7 +316,7 @@ body.dark.has-window-bg .editor { background: rgba(30, 34, 35, var(--editor-alph
 .tm-return { display: block; width: calc(100% - 16px); margin: 0 8px 7px; padding: 5px 8px; border: 1px solid color-mix(in srgb, var(--jade) 24%, var(--line-soft)); border-radius: 8px; background: color-mix(in srgb, var(--jade-soft) 56%, var(--raised)); color: var(--jade); font: 600 var(--ui-font-caption)/1.4 var(--font-ui); text-align: left; cursor: pointer; }
 .tm-return[hidden] { display: none; }
 .tm-return:hover { background: var(--jade-soft); }
-.seg-list { flex: 1; overflow: auto; padding: 0 7px 8px; scrollbar-width: thin; outline: none; overscroll-behavior: contain; scroll-padding-block: 8px; }
+.seg-list { flex: 1; overflow: auto; padding: 0 7px 8px; outline: none; overscroll-behavior: contain; scroll-padding-block: 8px; }
 .seg-list:focus-visible { box-shadow: inset 0 0 0 2px var(--jade); border-radius: 12px; }
 .seg-spacer { width: 100%; pointer-events: none; }
 .seg-return { position: absolute; left: 18px; bottom: 43px; z-index: 5; border: 1px solid var(--line); border-radius: 999px; padding: 4px 9px; background: color-mix(in srgb, var(--panel) 92%, transparent); color: var(--jade); box-shadow: 0 3px 12px rgba(30,45,38,.12); font: 600 9px var(--font-ui); cursor: pointer; }
@@ -2775,16 +2775,35 @@ body.dark ::highlight(serapi-term-tgt) { background-color: rgba(143, 212, 192, .
 .info-preview-lines b { color: var(--ink); }
 
 #segList {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--line) 75%, transparent) transparent;
+  scrollbar-gutter: stable;
 }
-#segList::-webkit-scrollbar { width: 7px; height: 7px; }
-#segList::-webkit-scrollbar-track { background: transparent; }
-#segList::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--line) 75%, transparent);
+#segList::-webkit-scrollbar { width: 11px; height: 11px; }
+/* E393: theme-derived scrollbar, independent of glass opacity/--line. The
+   panel-tinted capsule rail keeps the ink thumb visible over bright or dark
+   wallpapers even when the surrounding panel is fully transparent. These
+   color-mix values must stay at the use site so body theme tokens resolve. */
+#segList::-webkit-scrollbar-track {
+  background: color-mix(in srgb, var(--panel) 44%, transparent);
+  border: 2px solid transparent;
+  background-clip: content-box;
   border-radius: 999px;
 }
-#segList::-webkit-scrollbar-thumb:hover { background: var(--line); }
+#segList::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ink) 40%, transparent);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
+  min-height: 36px;
+}
+#segList:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ink) 58%, transparent);
+  background-clip: content-box;
+}
+#segList::-webkit-scrollbar-thumb:hover,
+#segList::-webkit-scrollbar-thumb:active {
+  background: color-mix(in srgb, var(--ink) 72%, transparent);
+  background-clip: content-box;
+}
 
 .seg.loading .seg-no { color: var(--muted); }
 .seg.loading .seg-skeleton {
