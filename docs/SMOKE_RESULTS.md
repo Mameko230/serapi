@@ -1,5 +1,17 @@
 # SMOKE 结果（当前窗口）
 
+## 2026-12-25 E395 壁纸清晰度 / 清晰模式（隔离 dev + 合成明暗壁纸）
+
+> 环境：隔离 dev fixture（`D:\SerapiDev\launch-isolated-dev.ps1 -Fixture`，无真实登录），程序启动前临时将 `D:\SerapiDev\data` 背景替换为 Pillow 生成的 2400×1500 合成壁纸：暮色湖面（暗调、星空/山脊/细线）与明亮山丘（亮调、云/山丘/草叶）；未使用真实用户壁纸、真实项目或安装版。测试后已 stop dev 并把原背景图片与 meta byte 还原（Hash 相等）。
+
+| 项 | 结果与证据 |
+|---|---|
+| E395 · 柔和基线 | graphite/dark：`blur 12px`、`saturate(0.9)`、`scale(1.02)`、强度 24%、暗化 18%、面板/编辑器 86%/96%、阅读遮罩 top 0.42–0.54；全页截图里高清合成壁纸只剩很淡的模糊底色（用户反馈的「不够高清」）。 |
+| E395 · 清晰预设 | 点击设置「清晰壁纸」后 CDP：body 含 `bg-clear`；`--window-bg-blur=0px`、`--window-bg-opacity=0.72`、`--window-bg-dim=0.06`、`--panel-alpha=0.7`、`--editor-alpha=0.9`；`--glass-scrim-top` 0.42→0.195（亮壁纸）/0.54→0.249（暗壁纸）；backdrop 计算样式 `filter: blur(0px) saturate(1)`、`transform: none`；控件/状态文案显示 72% / 0px / 6% / 70% / 90% 与「清晰模式」。 |
+| E395 · 四组合目视 | 1600×1000 全页对照（graphite×暮色、graphite×明亮、paper×暮色、paper×明亮，另存清晰前后柔和图）全部由隔离 dev 截图；清晰模式下星点/山脊线/草叶细节可辨、无块状模糊；段列表、编辑器、右栏正文与标签保持可读，深色主题+明亮壁纸时面板为半透明深色（主文字可读、次要灰字对比度偏低，作为清晰模式取舍记录）；浅色主题+明亮壁纸整体偏亮但正文可读。 |
+| E395 · 切换/还原 | 「柔和毛玻璃」后 CDP：blur 12px、opacity .24、dim .18、panel .86、editor .96、`bg-clear` 移除、遮罩 top 恢复 0.54、状态无「清晰模式」、clear 复选框 false；单独勾选/取消清晰模式时 `bg-clear` 与遮罩 0.243↔0.540 往返，滑杆值不变。 |
+| E395 · 收尾 | 关闭隔离 dev；安装版 Serapi/electron 进程 0；`D:\SerapiDev\data` 原 `background-image` / `background-meta.json` 已还原且 Hash 与备份相等；合成壁纸与截图仅存 `%TEMP%`（未入库）。本隔离 dev 的 Electron 写 `D:\SerapiDev\data` 受限，host `saveBackground` 未落盘，跨重启持久化/真实用户壁纸/安装版目检待 SMOKE E395。 |
+
 ## 2026-12-25 E393 段列表滚动条可见性（隔离 dev + 合成列表/壁纸）
 
 > 环境：隔离 dev（`D:\SerapiDev\launch-isolated-dev.ps1 -Fixture`，无真实登录）fixture 页面；CDP 注入 27 行合成 `.seg` 克隆（仅合成文本）+ 合成渐变壁纸（`linear-gradient`），把面板/编辑器 alpha 设为 0、`has-window-bg`；非真实壁纸/非真实文档。安装版未运行/未触碰。

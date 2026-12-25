@@ -24,6 +24,11 @@ const storage = { data: {}, getItem(k) { return this.data[k] === undefined ? nul
 const initCalls = [];
 const calls = [];
 const saveCalls = [];
+const bgConfigCalls = [];
+let bgControlConfig = {
+  intensity: 24, blur: 12, dim: 18, panelOpacity: 86, editorOpacity: 96,
+  fit: 'contain', edgeOnly: true, clearMode: false,
+};
 const autoEls = new Map();
 const groups = new Map();
 function makeSettingsElement(key) {
@@ -102,7 +107,8 @@ const api = context.window.SerapiSettingsActions.create({
   toast: (message) => calls.push(['toast', String(message)]),
   clearQuickTermMemory: noop, runUpdateCheck: noop,
   applyWindowBackground: (value, persist) => initCalls.push(['applyBackground', value, persist]),
-  readWindowBackgroundConfigFromControls: () => ({}), applyWindowBackgroundConfig: noop,
+  readWindowBackgroundConfigFromControls: () => bgControlConfig,
+  applyWindowBackgroundConfig: (config, persist) => bgConfigCalls.push({ config, persist }),
   restoreWindowBackground: noop, skipCurrentUpdate: noop,
   renderSettingsState: () => calls.push('render'), initQaSettings: () => calls.push('qaInit'),
 });
@@ -195,6 +201,37 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
   readerQueue[0].reader.onload();
   assert.ok(calls.some(([kind, message]) => kind === 'toast' && String(message).includes('读取背景图片失败')),
     'an empty FileReader result reports a background read failure');
+
+  // --- E395: wallpaper clarity presets and clear-mode toggle -----------------
+  bgConfigCalls.length = 0;
+  calls.length = 0;
+  autoEl('#bgPresetClear').fire('click');
+  assert.strictEqual(bgConfigCalls.length, 1, 'the clear wallpaper preset applies one config');
+  assert.deepStrictEqual(plain(bgConfigCalls[0].config), {
+    intensity: 72, blur: 0, dim: 6, panelOpacity: 70, editorOpacity: 90,
+    fit: 'contain', edgeOnly: true, clearMode: true,
+  }, 'clear preset sharpens the wallpaper and enables clear mode while preserving fit/edge-only');
+  assert.strictEqual(bgConfigCalls[0].persist, true, 'the clear preset is persisted');
+  assert.ok(calls.some(([kind]) => kind === 'toast'), 'applying the clear preset reports success');
+
+  bgConfigCalls.length = 0;
+  calls.length = 0;
+  autoEl('#bgPresetSoft').fire('click');
+  assert.strictEqual(bgConfigCalls.length, 1, 'the soft glass preset applies one config');
+  assert.deepStrictEqual(plain(bgConfigCalls[0].config), {
+    intensity: 24, blur: 12, dim: 18, panelOpacity: 86, editorOpacity: 96,
+    fit: 'contain', edgeOnly: true, clearMode: false,
+  }, 'soft preset restores the default soft glass values and clears clear mode');
+  assert.strictEqual(bgConfigCalls[0].persist, true, 'the soft preset is persisted');
+  assert.ok(calls.some(([kind]) => kind === 'toast'), 'applying the soft preset reports success');
+
+  bgConfigCalls.length = 0;
+  bgControlConfig = Object.assign({}, bgControlConfig, { clearMode: true });
+  autoEl('#bgClearMode').fire('change');
+  assert.strictEqual(bgConfigCalls.length, 1, 'toggling clear mode applies the controls config');
+  assert.strictEqual(bgConfigCalls[0].config.clearMode, true,
+    'toggling clear mode forwards the checked state');
+  assert.strictEqual(bgConfigCalls[0].persist, true, 'toggling clear mode is persisted');
 
   // --- Line-count mode buttons persist the exact mode ------------------------
   saveCalls.length = 0;

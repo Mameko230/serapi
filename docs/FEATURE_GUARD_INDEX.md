@@ -130,6 +130,7 @@
 | 虚拟补丁路径跳过脏行（`seg._dirty/_userEdited` 不接受服务器投影覆盖） | `tests/test_draft_restore_guards.py`（源码守卫） | E280 |
 | 段列表滚动条在 0% 玻璃/任意壁纸可见（E393）：主题派生 track/thumb、11px 命中区、悬停/拖动分级、gutter stable；不混用标准 scrollbar 属性 | `tests/test_segment_list_perf.js`（结构/稳定视觉 token）；隔离 dev 合成列表/壁纸截图 | E393（真实壁纸/安装版目检待复测） |
 | 段列表相似度随 TM 插入/保存/单行刷新更新（E394）：虚拟补丁复制 `tmRate`；rate-only 单行刷新；`applyRemoteSegment` rate-only；TM 命中乐观采用 hit match rate（TB/失败/非法不动），Engine 值为权威 | `tests/test_engine_generation_guards.js`、`tests/test_row_refresh.js`、`tests/test_hit_insert.js` | E394（离线通过；真实 memoQ 待复测） |
+| 壁纸清晰度 / 清晰模式 / 柔和毛玻璃预设（E395）：壁纸去模糊、满饱和、取消 1.02 放大；清晰模式减弱非零阅读遮罩并保留不透明度；快速预设保留 fit/edgeOnly；`clearMode` 默认关闭/读取/持久化/无图不加 class | `tests/test_window_background.js`、`tests/test_settings_actions.js`；隔离 dev 合成明暗壁纸 × 浅深主题截图 | E395（离线通过；真实壁纸/安装版待复测） |
 | 确认未收敛提示草稿联动（not-confirmed 且该段存在本地草稿时明示恢复路径） | `tests/test_draft_restore_guards.py`（源码守卫） | E280 |
 | 编辑器确定性滚动：reveal 兜底到覆盖层行元素（focusTargetLine/placeCaretInTarget/F9）；renderEditor 同段重渲染保留 scrollTop；输入路径 stabilizeCaretViewport（可见恢复 scrollTop、出视口最小 reveal）；程序聚焦 preventScroll；`.code-scroll` 禁用原生 scroll anchoring | 行为：`tests/test_editor_render_guard.js`、`tests/test_editor_insert.js`、`tests/test_target_caret.js`、`tests/test_editor_input.js`、`tests/test_e281_caret_scroll.py`（F9 reveal 兜底：无 `.code-row` 时回退 target，有祖先时用 code-row）；接线/结构：`stabilizeCaretViewport` 注入与 `overflow-anchor` 保留项 | E281 |
 | 模块接线契约：app.js 每个 `Serapi*.create({...})` 调用点不得重复键；模块 create 体内消费的非可选 deps 必须显式传入（拦截 #168 的 `$, $, esc` 同类笔误） | `electron/tests/module-wiring-contract.js` | E296 |

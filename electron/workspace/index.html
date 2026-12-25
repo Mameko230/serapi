@@ -778,6 +778,12 @@
               <div class="setting-title">背景显示</div>
               <div class="setting-note" id="backgroundTuneState">仅影响工作区，不改变文字对比度</div>
             </div>
+            <div class="background-presets">
+              <span class="background-presets-label">快速预设</span>
+              <button class="ghost-btn" type="button" id="bgPresetClear" title="壁纸不模糊、提升强度并减弱面板雾化（保留图片与填充方式）">清晰壁纸</button>
+              <button class="text-btn" type="button" id="bgPresetSoft" title="恢复默认的柔和毛玻璃参数（保留图片与填充方式）">柔和毛玻璃</button>
+              <label class="settings-check" title="减弱面板和编辑器上的阅读遮罩，仍保留不透明度以维持正文对比度"><input id="bgClearMode" type="checkbox">清晰模式（减弱面板雾化）</label>
+            </div>
             <div class="background-controls">
               <label>强度 <input id="bgIntensity" type="range" min="0" max="100" step="1" value="24"><output id="bgIntensityValue">24%</output></label>
               <label>模糊 <input id="bgBlur" type="range" min="0" max="40" step="1" value="12"><output id="bgBlurValue">12px</output></label>

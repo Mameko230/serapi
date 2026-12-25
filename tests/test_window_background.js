@@ -30,12 +30,16 @@ assert.strictEqual(styles.get('--window-bg-opacity'), '0.5');
 assert.strictEqual(styles.get('--window-bg-blur'), '8px');
 assert.ok(classes.has('bg-edge-only'));
 assert.ok(JSON.parse(storage.getItem('serapi:windowBackgroundConfig')).edgeOnly);
+assert.strictEqual(JSON.parse(storage.getItem('serapi:windowBackgroundConfig')).clearMode, false,
+  'the persisted default config keeps soft glass (clear mode off)');
 for (const [sel, value] of [['#bgIntensity', '50'], ['#bgBlur', '8'], ['#bgDim', '20'], ['#bgPanelOpacity', '70'], ['#bgEditorOpacity', '90']]) controlled.set(sel, { value, checked: false });
 controlled.set('#bgFit', { value: 'contain' });
 controlled.set('#bgEdgeOnly', { checked: true });
+controlled.set('#bgClearMode', { checked: true });
 const read = api.readConfigFromControls();
 assert.strictEqual(read.intensity, 50);
 assert.strictEqual(read.fit, 'contain');
+assert.strictEqual(read.clearMode, true, 'the clear mode checkbox is read into the config');
 api.apply('', false);
 assert.ok(!classes.has('has-window-bg'));
 api.restore();
@@ -248,4 +252,51 @@ assert.strictEqual(styles.get('--panel-alpha'), '0', 'panel opacity can reach 0%
 assert.strictEqual(styles.get('--editor-alpha'), '1', 'editor opacity clamps to 100%');
 assert.strictEqual(styles.get('--window-bg-size'), 'cover', 'unknown fit values fall back to cover');
 assert.strictEqual(lowAlphaClass(), true, 'the clamped 0% panel opacity also enters the low-alpha policy');
+
+// E395: clear wallpaper mode. It keeps the user-facing opacity values (text
+// contrast) but damps the reading scrim and marks the page so the backdrop
+// drops its blur-driven upscale and saturation loss in CSS.
+api.apply(pngDataUrl, false);
+loadPixels(pixelsOf([240, 240, 240]));
+const clearBase = { intensity: 72, blur: 0, dim: 6, panelOpacity: 70, editorOpacity: 90 };
+api.applyConfig(clearBase, false);
+assert.strictEqual(classes.has('bg-clear'), false, 'soft glass does not mark the page as clear mode');
+const softPanelScrim = styleNumber('--glass-scrim-top');
+const softEditorScrim = styleNumber('--editor-scrim-top');
+assert.ok(softPanelScrim > 0 && softEditorScrim > 0, 'soft glass has a reading scrim');
+api.applyConfig(Object.assign({}, clearBase, { clearMode: true }), true);
+assert.ok(classes.has('bg-clear'), 'clear mode marks the page while a background image is present');
+assert.strictEqual(controlled.get('#bgClearMode').checked, true,
+  'the clear mode control reflects the active config');
+const clearPanelScrim = styleNumber('--glass-scrim-top');
+const clearEditorScrim = styleNumber('--editor-scrim-top');
+assert.ok(clearPanelScrim > 0 && clearPanelScrim < softPanelScrim,
+  'clear mode keeps a non-zero panel reading scrim but lowers it');
+assert.ok(clearEditorScrim > 0 && clearEditorScrim < softEditorScrim,
+  'clear mode keeps a non-zero editor reading scrim but lowers it');
+assert.strictEqual(styles.get('--panel-alpha'), '0.7',
+  'clear mode still applies the panel opacity token for text contrast');
+assert.strictEqual(styles.get('--editor-alpha'), '0.9',
+  'clear mode still applies the editor opacity token for text contrast');
+assert.strictEqual(JSON.parse(storage.getItem('serapi:windowBackgroundConfig')).clearMode, true,
+  'clear mode is persisted with the background config');
+api.apply('', false);
+assert.strictEqual(classes.has('bg-clear'), false,
+  'removing the image leaves no clear-mode class on the page');
+api.applyConfig(Object.assign({}, clearBase, { clearMode: false }), false);
+assert.strictEqual(styleNumber('--glass-scrim-top'), softPanelScrim,
+  'turning clear mode off restores the normal panel reading scrim');
+
+// Stable visual-token/wiring contract for the clear mode CSS and controls.
+const css = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'styles.css'), 'utf8');
+assert.ok(/filter:\s*blur\(var\(--window-bg-blur,\s*12px\)\)\s*saturate\(var\(--window-bg-saturate/.test(css),
+  'the backdrop blur and saturation are driven by separate CSS tokens');
+assert.ok(/body\.bg-clear\s*\{[^}]*--window-bg-saturate:\s*1/.test(css),
+  'clear mode renders the wallpaper at full saturation');
+assert.ok(/body\.bg-clear\s+\.workspace-backdrop\s*\{[^}]*transform:\s*none/.test(css),
+  'clear mode removes the backdrop upscale so the original pixels stay crisp');
+const html = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'index.html'), 'utf8');
+for (const id of ['bgPresetClear', 'bgPresetSoft', 'bgClearMode']) {
+  assert.ok(html.includes(`id="${id}"`), 'background clarity control exists: ' + id);
+}
 console.log('WINDOW_BACKGROUND_TEST: PASS');
