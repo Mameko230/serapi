@@ -1,6 +1,7 @@
 # SignPath 代码签名接入（Windows）
 
 项目选择 **SignPath Foundation**（开源项目免费代码签名）。
+公开的 [Code signing policy](CODE_SIGNING_POLICY.md) 定义签名范围、角色、MFA、隐私和人工审批边界；本文只记录技术接入，不复制政策正文。
 
 ## 前提
 
@@ -67,7 +68,8 @@ SignPath 的 GitHub Action 参考：
 ## 当前状态
 
 - 本地 NSIS 安装器已能生成（未签名）。
-- 本机签名流程尚不可执行：需要用户完成 SignPath 申请/授权。
+- 公开的 [Code signing policy](CODE_SIGNING_POLICY.md) 已落到 README 和本目录；角色按仓库 GitHub 权限组定义，每个 Release 必须人工批准。
+- 本机签名流程尚不可执行：仍需要用户完成 SignPath 申请/授权；当前没有已确认的获批或签名回执。
 - 应用不因签名流程缺失而无法运行；只影响 Windows 首次下载警告和发布可信度。
 - 签名后 SmartScreen 口碑仍需累积，不能保证立刻无警告。
 

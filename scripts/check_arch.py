@@ -48,6 +48,7 @@ FAST_CHECKS = [
     "tests/test_platform_guards.py",
     "tests/test_packaging.py",
     "tests/test_release_workflow.py",
+    "tests/test_signing_policy.py",
 ]
 
 
