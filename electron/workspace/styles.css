@@ -1657,9 +1657,13 @@ body::before, body::after { display: none; }
   background-size: var(--window-bg-size, cover); background-position: center;
   background-repeat: no-repeat;
   opacity: var(--window-bg-opacity, .24);
-  filter: blur(var(--window-bg-blur, 12px)) saturate(.9);
+  filter: blur(var(--window-bg-blur, 12px)) saturate(var(--window-bg-saturate, .9));
   transform: scale(1.02);
 }
+/* E395: clear mode keeps the wallpaper crisp (no upscale, full saturation)
+   while the JS-side reading scrim is damped to keep text readable. */
+body.bg-clear { --window-bg-saturate: 1; }
+body.bg-clear .workspace-backdrop { transform: none; }
 .workspace-backdrop::after {
   content: ""; position: fixed; inset: 0;
   background: rgba(239, 233, 223, var(--window-bg-dim, .18));
@@ -1737,6 +1741,9 @@ body.dark .workspace-backdrop::after { background: rgba(15, 18, 18, var(--window
 .background-tuning { display: block; }
 .background-tuning-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .background-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; padding-top: 8px; }
+.background-presets { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 8px; }
+.background-presets-label { color: var(--faint); font-size: 10px; margin-right: 2px; }
+.background-presets .settings-check { margin-left: auto; font-size: 10px; }
 .background-controls label { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 10px; }
 .background-controls input[type="range"] { flex: 1; min-width: 70px; accent-color: var(--jade); }
 .background-controls output { min-width: 32px; color: var(--faint); font: 10px var(--font-mono); text-align: right; }

@@ -6,6 +6,8 @@
 
 ## 待发版摘要
 
+E395：壁纸清晰度与快速预设——设置「窗口背景」新增「清晰壁纸 / 柔和毛玻璃」预设和可独立勾选的「清晰模式」；清晰预设将壁纸去模糊（0px）、提高强度（72%）/降低暗化（6%）、面板 70% / 编辑器 90%，清晰模式减弱非零阅读遮罩、取消 1.02 放大并满饱和渲染；柔和预设恢复原默认值；`fit` /「仅显示在面板外」保持用户选择。不改图片字节/不重编码/不新增存储或网络。
+
 E394：修复长文档插入 TM 后段列表相似度不更新——虚拟列表周期补丁复制原始 `tmRate` 并 rate-only patch；单行刷新转发 `tmRate`/触发 rate-only 事件；`applyRemoteSegment` 支持 rate-only 且不重建编辑器；TM 命中成功插入后乐观采用该命中的 match rate（TB/失败/非法值不动），保存后的 Engine `meta.matchRate` 仍为权威。
 
 E393：段列表滚动条在玻璃透明度 0% / 任意壁纸上保持可见——新增主题派生的胶囊轨道与墨色 thumb（不依赖 `--line`/面板 alpha）、11px 命中区 + 5px 视觉 thumb、悬停/拖动分级状态、`scrollbar-gutter: stable`；移除会被 Chromium 标准滚动条覆盖的 `scrollbar-width/scrollbar-color` 混用。
@@ -30,6 +32,7 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | 界面优化（壁纸清晰度 / 清晰模式 / 预设；B，owner `window-background` + `settings-actions` + `index.html/styles.css`） | E395 清晰壁纸/柔和毛玻璃预设 + 清晰模式（去模糊/满饱和/取消放大/减弱面板雾化） | 待建 PR | lead | 离线行为/全量 183/183；隔离 dev 合成明暗壁纸 × 浅深主题截图；真实壁纸/安装版持久化待复测 |
 | 待发版 | 修复（段列表相似度同步；A/B，owner `engine-sync` + `hit-insert` + `bridge/rows_api`） | E394 插入 TM 后段列表相似度不更新（虚拟补丁/单行刷新/TM 乐观相似度） | 待建 PR | lead | 离线行为/全量 183/183；真实 memoQ 待真机（隔离 dev 会话副本未认证） |
 | 待发版 | 界面优化（段列表滚动条；A，owner `styles.css` 段列表样式） | E393 段列表滚动条在 0% 玻璃/任意壁纸下可见：主题胶囊轨道 + 分级 thumb | 待建 PR | lead | 隔离 dev + 合成列表/壁纸截图；真实壁纸/安装版目检待复测 |
 | 待发版 | 行为改进（实时 QA 调度；A，owner `qa-intelligence` + `qa-view` + `app` 接线） | E392 实时 QA 0ms 触发 + hits/detail 合并 + 结果签名短路（不产生高亮抖动） | 待建 PR | lead | 离线行为/全量 183/183 + 隔离 dev fixture 启动通过；真实 memoQ/安装版手感待复测 |
@@ -138,3 +141,11 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 - **不改/边界**：不改写回语义/状态机/文本模型/搜索/筛选；只更新段 `rate` 与列表行；不覆盖 dirty/本地写回行的远端文本；不改 `hits` 缓存。
 - **守卫**：`tests/test_engine_generation_guards.js`（真实 engine-sync：虚拟 listRows rate-only 只 patch 该行、编辑器/detail 0 次；远程 rate-only；`noteHitInserted` TM 乐观更新/TB/非法/幂等）、`tests/test_row_refresh.js`（真实 rows_api.refresh：`tmRate` 转发、rate-only content event）、`tests/test_hit_insert.js`（TM 成功插入通知 similarity owner，TB/失败不通知）；app wiring/module wiring PASS。临时变异红验证另行记录。
 - **验证/待真机**：离线全量 183/183、Electron 12/12、check_arch PASS。隔离 dev 尝试用备份登录 cookie 启动真实模式时只到 memoQ 登录页（会话副本未认证），因此未做真实 memoQ 插入验证；真实 memoQ 合成测试文档 / 安装版手感待按 SMOKE E394 复测。v2.5.4 仍 latest，E394 进入待发版。
+
+### E395 壁纸清晰度 / 清晰模式 / 快速预设（2026-12-25）
+
+- **问题/目标（用户反馈）**：壁纸显示不够高清。默认柔光参数（强度 24% / 模糊 12px / 暗化 18% / 面板 86% / 编辑器 96%）叠加面板与编辑器阅读遮罩，让高分辨率壁纸在界面内主要呈现为模糊底色；也缺少在「清晰壁纸」与原「柔和毛玻璃」风格间一键切换的手段。
+- **实现（B，owner `window-background.js` + `settings-actions.js` + `index.html/styles.css`；不改 `app.js`/模块图/存储格式）**：背景配置新增布尔 `clearMode`（默认 false、`normalizeWindowBgConfig` 保留、原 `serapi:windowBackgroundConfig` 持久化）；状态文案与 `#bgClearMode` 勾选同步；`applyWindowBackgroundConfig` 仅在存在背景图时加/移除 body `bg-clear`；`refreshGlassScrim` 在 clearMode 下将面板/编辑器阅读遮罩 alpha 乘 `0.45`（仍严格非零），不修改不透明度、主题与低透明度策略。`settings-actions` 增加「清晰壁纸」/「柔和毛玻璃」按钮与清晰模式 change handler：以当前控件配置为底，保留 `fit`/`edgeOnly`；清晰预设写入 `{intensity:72, blur:0, dim:6, panelOpacity:70, editorOpacity:90, clearMode:true}`，柔和预设写入默认 `{24,12,18,86,96,clearMode:false}`，均持久化并 toast。设置背景区新增「快速预设」行（`#bgPresetClear`、`#bgPresetSoft`、`#bgClearMode`）；`.workspace-backdrop` 改用 `saturate(var(--window-bg-saturate,.9))`，`body.bg-clear` 设 `--window-bg-saturate:1` 并取消 `.workspace-backdrop` 的 `transform:scale(1.02)`（减少重采样），配合预设 `blur:0` 保持原始像素清晰。
+- **数据流向/边界**：不改图片读取、8MB 上限、Blob 显示或保存路径（仍 localStorage + `serapiHost.saveBackground` 写入 `background-image`/`background-meta.json`）；不重编码/裁剪/上传，无新网络目的地、遥测或日志；不读写项目正文/注释/URL/GUID；不触碰安装版或真实用户数据。
+- **守卫**：`tests/test_window_background.js`（默认 `clearMode:false`、从 `#bgClearMode` 读入、持久化、仅在有图时加 `bg-clear`、清晰模式降低但保持正阅读遮罩、关闭恢复、保留面板/编辑器 alpha；CSS 饱和 token / 取消放大 / HTML 控件结构）；`tests/test_settings_actions.js`（清晰与柔和预设的完整参数、持久化、保留 fit/edgeOnly、toast、clear 勾选变更转发）。临时变异 4 个均红并 byte-exact 还原（bg-clear class 开关、遮罩折扣、预设面板值、CSS 取消放大）。离线全量 183/183、Electron 12/12、check_arch PASS。
+- **验证/待真机**：隔离 dev（`D:\SerapiDev\launch-isolated-dev.ps1 -Fixture`，无真实登录）用 Pillow 生成的 2400×1500 合成暮色/明亮壁纸（非真实用户壁纸），在 graphite/dark 与 paper/light 两主题下做 1600×1000 截图核对：清晰预设下壁纸 0px 模糊、满饱和、无 1.02 放大，正文/列表/编辑器仍可读；柔和预设恢复默认参数与柔和遮罩；单独勾选/取消清晰模式时 `bg-clear`、遮罩值与状态文案正确。临时替换的隔离 dev 背景数据已 byte 还原备份；安装版未运行/未触碰。本隔离 dev 的 Electron 写 `D:\SerapiDev\data` 受限，host `saveBackground` 未落盘，因此跨重启持久化、真实用户壁纸与安装版目检待按 SMOKE E395 复测；v2.5.4 仍 latest，E395 进入待发版。

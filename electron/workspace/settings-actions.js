@@ -178,6 +178,23 @@ function initSettings() {
   document.querySelector("#bgEdgeOnly")?.addEventListener("change", () => {
     deps.applyWindowBackgroundConfig(deps.readWindowBackgroundConfigFromControls(), true);
   });
+  document.querySelector("#bgClearMode")?.addEventListener("change", () => {
+    deps.applyWindowBackgroundConfig(deps.readWindowBackgroundConfigFromControls(), true);
+  });
+  document.querySelector("#bgPresetClear")?.addEventListener("click", () => {
+    const preset = Object.assign({}, deps.readWindowBackgroundConfigFromControls(), {
+      intensity: 72, blur: 0, dim: 6, panelOpacity: 70, editorOpacity: 90, clearMode: true,
+    });
+    deps.applyWindowBackgroundConfig(preset, true);
+    deps.toast("已应用清晰壁纸预设");
+  });
+  document.querySelector("#bgPresetSoft")?.addEventListener("click", () => {
+    const preset = Object.assign({}, deps.readWindowBackgroundConfigFromControls(), {
+      intensity: 24, blur: 12, dim: 18, panelOpacity: 86, editorOpacity: 96, clearMode: false,
+    });
+    deps.applyWindowBackgroundConfig(preset, true);
+    deps.toast("已恢复柔和毛玻璃预设");
+  });
   document.querySelector("#updateSkip")?.addEventListener("click", async () => {
     await deps.skipCurrentUpdate();
   });

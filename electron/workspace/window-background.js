@@ -8,7 +8,10 @@
     const storage = deps.storage;
 const WINDOW_BG_KEY = "serapi:windowBackground";
 const WINDOW_BG_CONFIG_KEY = "serapi:windowBackgroundConfig";
-const DEFAULT_WINDOW_BG_CONFIG = { intensity: 24, blur: 12, dim: 18, panelOpacity: 86, editorOpacity: 96, fit: "cover", edgeOnly: false };
+const DEFAULT_WINDOW_BG_CONFIG = { intensity: 24, blur: 12, dim: 18, panelOpacity: 86, editorOpacity: 96, fit: "cover", edgeOnly: false, clearMode: false };
+// E395: clear mode keeps a weak reading scrim so body text keeps contrast, but
+// lowers it enough for the sharp wallpaper to show through the panels again.
+const CLEAR_MODE_SCRIM_FACTOR = 0.45;
 let windowBackgroundConfig = { ...DEFAULT_WINDOW_BG_CONFIG };
 let windowBackgroundDataUrl = "";
 let windowBackgroundObjectUrl = "";
@@ -28,6 +31,7 @@ function normalizeWindowBgConfig(raw) {
     editorOpacity: clamp(cfg.editorOpacity, 0, 100, DEFAULT_WINDOW_BG_CONFIG.editorOpacity),
     fit: cfg.fit === "contain" ? "contain" : "cover",
     edgeOnly: !!cfg.edgeOnly,
+    clearMode: !!cfg.clearMode,
   };
 }
 
@@ -49,6 +53,7 @@ let backgroundLumaSeq = 0;
 
 function refreshGlassScrim() {
   const cfg = windowBackgroundConfig || DEFAULT_WINDOW_BG_CONFIG;
+  const clearMode = !!cfg.clearMode;
   const base = backgroundLumaTone === "dark" ? 0.58
     : (backgroundLumaTone === "mixed" ? 0.46 : 0.36);
   const scrimFor = (opacity, offset) => {
@@ -58,7 +63,8 @@ function refreshGlassScrim() {
     const boost = Math.max(-0.08, Math.min(0.20, (0.55 - alpha) * 0.45));
     const top = Math.max(0.30, Math.min(0.72, base + boost + offset));
     const bottom = Math.max(0.22, Math.min(0.62, top - 0.10));
-    return { top, bottom };
+    if (!clearMode) return { top, bottom };
+    return { top: top * CLEAR_MODE_SCRIM_FACTOR, bottom: bottom * CLEAR_MODE_SCRIM_FACTOR };
   };
   const panel = scrimFor(cfg.panelOpacity, 0.04);
   const editor = scrimFor(cfg.editorOpacity, 0.06);
@@ -137,7 +143,7 @@ function updateBackgroundState() {
   const hasImage = !!backgroundImageValue();
   const cfg = windowBackgroundConfig;
   const text = hasImage
-    ? `已设置自定义背景 · ${cfg.intensity}% / ${cfg.blur}px / ${cfg.dim}% · 面板 ${cfg.panelOpacity}% / 编辑器 ${cfg.editorOpacity}%`
+    ? `已设置自定义背景 · ${cfg.intensity}% / ${cfg.blur}px / ${cfg.dim}% · 面板 ${cfg.panelOpacity}% / 编辑器 ${cfg.editorOpacity}%${cfg.clearMode ? " · 清晰模式" : ""}`
     : "未设置；建议浅色图片";
   ["#backgroundState", "#backgroundTuneState"].forEach((selector) => {
     const el = document.querySelector(selector);
@@ -150,6 +156,7 @@ function updateBackgroundState() {
   const editorOpacity = document.querySelector("#bgEditorOpacity");
   const fit = document.querySelector("#bgFit");
   const edge = document.querySelector("#bgEdgeOnly");
+  const clearMode = document.querySelector("#bgClearMode");
   if (intensity && Number(intensity.value) !== cfg.intensity) intensity.value = String(cfg.intensity);
   if (blur && Number(blur.value) !== cfg.blur) blur.value = String(cfg.blur);
   if (dim && Number(dim.value) !== cfg.dim) dim.value = String(cfg.dim);
@@ -157,6 +164,7 @@ function updateBackgroundState() {
   if (editorOpacity && Number(editorOpacity.value) !== cfg.editorOpacity) editorOpacity.value = String(cfg.editorOpacity);
   if (fit && fit.value !== cfg.fit) fit.value = cfg.fit;
   if (edge) edge.checked = !!cfg.edgeOnly;
+  if (clearMode) clearMode.checked = !!cfg.clearMode;
   const intensityOut = document.querySelector("#bgIntensityValue");
   const blurOut = document.querySelector("#bgBlurValue");
   const dimOut = document.querySelector("#bgDimValue");
@@ -181,6 +189,7 @@ function applyWindowBackgroundConfig(config, persist) {
   style.setProperty("--editor-alpha", String(cfg.editorOpacity / 100));
   document.body.classList.toggle("has-window-bg", !!backgroundImageValue());
   document.body.classList.toggle("bg-edge-only", !!cfg.edgeOnly);
+  document.body.classList.toggle("bg-clear", !!cfg.clearMode && !!backgroundImageValue());
   refreshGlassScrim();
   if (persist) {
     try { storage.setItem(WINDOW_BG_CONFIG_KEY, JSON.stringify(cfg)); } catch (_) {}
@@ -199,6 +208,7 @@ function readWindowBackgroundConfigFromControls() {
     editorOpacity: value("#bgEditorOpacity") ? value("#bgEditorOpacity").value : windowBackgroundConfig.editorOpacity,
     fit: value("#bgFit") ? value("#bgFit").value : windowBackgroundConfig.fit,
     edgeOnly: value("#bgEdgeOnly") ? value("#bgEdgeOnly").checked : windowBackgroundConfig.edgeOnly,
+    clearMode: value("#bgClearMode") ? value("#bgClearMode").checked : windowBackgroundConfig.clearMode,
   });
 }
 
