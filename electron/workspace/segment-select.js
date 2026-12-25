@@ -15,6 +15,7 @@ window.SerapiSegmentSelect = (() => {
     statusVerifyInFlight,
     statusDowngradeAllowed,
     statusRank,
+    normalizeStatus,
     noteFilterStatusChange,
     renderSegmentList,
     targetStateText,
@@ -128,6 +129,7 @@ function getStatusSyncController() {
     perfAdd,
     segmentRowId,
     statusRank,
+    normalizeStatus,
     noteFilterStatusChange,
     renderSegmentList,
     targetStateText,
@@ -538,7 +540,36 @@ function selectSegment(no, source) {
     }
     if (source === "auto-advance") chosen._focusOnRender = true;
     const focusAfterRender = source === "auto-advance" || (source === "restore" && !chosen.locked);
-    if (focusAfterRender) { const recover = () => requestAnimationFrame(() => { const live = getSegments()[state.current]; if (live && Number(live.no) === Number(no) && !live._userEdited && document.activeElement === document.body) focusTargetLine(0, true); }); document.addEventListener("focusout", recover); setTimeout(() => document.removeEventListener("focusout", recover), 5000); }
+    if (focusAfterRender) {
+      let pointerDown = false;
+      let pointerDownTimer = 0;
+      const onPointerDown = () => {
+        pointerDown = true;
+        clearTimeout(pointerDownTimer);
+        pointerDownTimer = setTimeout(() => { pointerDown = false; }, 150);
+      };
+      // E386: only recover focus lost to our own late detail/status repaint.
+      // A pointerdown (e.g. dragging to select source text) proves the user
+      // moved focus deliberately; refocusing the target here made the source
+      // unselectable for the lifetime of the recovery window.
+      const recover = () => {
+        const userTookFocus = pointerDown;
+        pointerDown = false;
+        clearTimeout(pointerDownTimer);
+        if (userTookFocus) return;
+        requestAnimationFrame(() => {
+          const live = getSegments()[state.current];
+          if (live && Number(live.no) === Number(no) && !live._userEdited && document.activeElement === document.body) focusTargetLine(0, true);
+        });
+      };
+      document.addEventListener("pointerdown", onPointerDown, true);
+      document.addEventListener("focusout", recover);
+      setTimeout(() => {
+        document.removeEventListener("focusout", recover);
+        document.removeEventListener("pointerdown", onPointerDown, true);
+        clearTimeout(pointerDownTimer);
+      }, 5000);
+    }
     if (!chosen._detailLoaded) {
       chosen._detailLoading = true;
       chosen._detailUnavailable = false;

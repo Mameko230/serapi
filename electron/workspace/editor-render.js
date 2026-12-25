@@ -394,8 +394,18 @@ function renderEditor(seg) {
   repairTargetTagIdentities(seg);
   const __perfT0 = PERF_ON ? performance.now() : 0, renderSeq = state.editorRenderSeq = (Number(state.editorRenderSeq) || 0) + 1;
   // it after the DOM replacement, otherwise the next ArrowDown has no target.
-  const activeBefore = targetElementOf(document.activeElement);
   const selectionBefore = window.getSelection && window.getSelection();
+  let activeBefore = targetElementOf(document.activeElement);
+  // E386: when the contenteditable root itself owns focus (the normal state
+  // after focusTargetLine), targetElementOf(activeElement) is null even though
+  // the caret sits inside a target line. Use the collapsing selection anchor
+  // as the caret source so a legitimate repaint restores the exact position
+  // instead of dropping it on the floor.
+  if (!activeBefore && selectionBefore && selectionBefore.isCollapsed && selectionBefore.anchorNode) {
+    const focusEl = document.activeElement;
+    const focusInsidePane = !!(focusEl && focusEl.closest && focusEl.closest("#codePane"));
+    if (focusInsidePane) activeBefore = targetElementOf(selectionBefore.anchorNode);
+  }
   const preserveCaret = !!(activeBefore && activeBefore.closest("#codePane")
     && getSegments()[state.current] === seg && previousEditorKey === String(seg.key)
     && selectionBefore && selectionBefore.isCollapsed);

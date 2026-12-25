@@ -3796,6 +3796,7 @@ const segSelect = window.SerapiSegmentSelect.create({
   statusVerifyInFlight,
   statusDowngradeAllowed,
   statusRank,
+  normalizeStatus,
   noteFilterStatusChange,
   renderSegmentList,
   targetStateText,

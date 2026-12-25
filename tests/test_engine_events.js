@@ -101,6 +101,14 @@ assert.strictEqual(engineRefreshCalls, 0, 'row-refresh status-only notification 
 context.handler({ type: 'rows-updated', data: { source: 'rows-api' } });
 assert.strictEqual(detailSyncCalls, 1, 'non-status rows-updated keeps the existing detail sync path');
 assert.strictEqual(engineRefreshCalls, 1, 'non-status rows-updated keeps the existing workspace refresh path');
+// E386: Engine active-row changes during verification are not content changes
+// for the workspace editor; detail/full refresh would rebuild the auto-advanced
+// row and reset the caret while the user is typing.
+const statusBeforeRowChanged = statusSyncCalls;
+context.handler({ type: 'row-changed', data: { editor: 'new', key: 'new|row-7' } });
+assert.strictEqual(detailSyncCalls, 1, 'row-changed must not schedule a detail reload');
+assert.strictEqual(engineRefreshCalls, 1, 'row-changed must not schedule a full workspace refresh');
+assert.ok(statusSyncCalls > statusBeforeRowChanged, 'row-changed still keeps status sync alive');
 
 let editedRenders = 0;
 let targetState = { textContent: '' };

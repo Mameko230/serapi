@@ -159,6 +159,101 @@ function create(deps) {
       } catch (_) {}
       return null;
     }
+
+    // E386: a periodic listRows poll often differs only in status (confirm /
+    // verify). Compare the raw listed content with the live rows (allowing the
+    // 240-char list summary against a longer detail-loaded target) so a
+    // status/rate-only poll can be projected in place instead of replacing the
+    // snapshot and rebuilding the editor.
+    function liveTextMatchesListed(rawText, liveText) {
+      const raw = String(rawText == null ? "" : rawText).replace(/\r\n?|\n/g, " ");
+      const live = String(liveText == null ? "" : liveText);
+      if (raw === live) return true;
+      const summary = raw.slice(0, 240);
+      return live === summary || (live.length > 240 && live.slice(0, 240) === summary);
+    }
+    function liveRowsMatchListed(rows) {
+      const currentSegs = getSegments();
+      if (!Array.isArray(rows) || !rows.length || rows.length !== currentSegs.length) return false;
+      const byIdentity = new Map();
+      for (const seg of currentSegs) {
+        if (!seg || seg._virtual || seg._loading) return false;
+        const id = Number(seg.no) + "\u0001" + String(seg.key || "");
+        if (byIdentity.has(id)) return false;
+        byIdentity.set(id, seg);
+      }
+      for (const row of rows) {
+        if (!row) return false;
+        const seg = byIdentity.get(Number(row.rowNo) + "\u0001" + String(row.rowId || row.key || ""));
+        if (!seg) return false;
+        if (!liveTextMatchesListed(row.src, seg.src) || !liveTextMatchesListed(row.tgt, seg.tgt)) return false;
+        if (!!row.locked !== !!seg.locked) return false;
+        if (Array.isArray(row.srcTags) && Array.isArray(seg.srcTags) && row.srcTags.length !== seg.srcTags.length) return false;
+        if (Array.isArray(row.tgtTags) && Array.isArray(seg.tgtTags) && row.tgtTags.length !== seg.tgtTags.length) return false;
+      }
+      return true;
+    }
+    function applyStatusOnlyRefresh(nextSegments) {
+      if (!Array.isArray(nextSegments)) return false;
+      const currentSegs = getSegments();
+      if (!currentSegs.length || nextSegments.length !== currentSegs.length) return false;
+      if (currentSegs.some((seg) => !seg || seg._virtual || seg._loading)) return false;
+      const byIdentity = new Map();
+      for (const seg of currentSegs) {
+        byIdentity.set(Number(seg.no) + "\u0001" + String(seg.key || ""), seg);
+      }
+      const current = currentSegs[state.current] || null;
+      let changed = false;
+      let currentChanged = false;
+      let confirmedCurrent = null;
+      const pairs = [];
+      for (const next of nextSegments) {
+        if (!next) return false;
+        const seg = byIdentity.get(Number(next.no) + "\u0001" + String(next.key || ""));
+        if (!seg) return false;
+        pairs.push([seg, next]);
+      }
+      for (const [seg, next] of pairs) {
+        if (next.rate !== undefined && next.rate !== null && Number(next.rate) !== Number(seg.rate)) {
+          seg.rate = next.rate;
+          patchSegmentListRow(seg);
+          changed = true;
+        }
+        const nextStatus = normalizeStatus ? normalizeStatus(next.status) : String(next.status || "");
+        if (!nextStatus || nextStatus === seg.status) continue;
+        const key = String(seg.key || "");
+        if (!statusAuthority.canProject({ key, status: nextStatus, source: "listRows" })) continue;
+        const currentRank = statusRank(seg.status);
+        const incomingRank = statusRank(nextStatus);
+        const protectedDowngrade = currentRank >= statusRank("confirmed")
+          && incomingRank < currentRank && !statusDowngradeAllowed.has(key);
+        if (protectedDowngrade && getFreshStatusAvailable() !== false) {
+          if (typeof scheduleStatusVerification === "function") scheduleStatusVerification(seg);
+          continue;
+        }
+        const wasConfirmed = isConfirmedStatusValue(seg.status);
+        seg.status = nextStatus;
+        noteFilterStatusChange(seg.no, nextStatus, false);
+        patchSegmentListRow(seg);
+        changed = true;
+        if (seg === current) currentChanged = true;
+        if (seg === current && !wasConfirmed && isConfirmedStatusValue(nextStatus)) confirmedCurrent = seg;
+      }
+      if (changed) {
+        if (getFilterIsActive()) scheduleSegmentListRender(60);
+        if (currentChanged && current) {
+          const stateEl = $("#targetState");
+          if (stateEl) stateEl.textContent = targetStateText(current);
+          if (!current._confirmSettling && typeof statusLabel === "function") {
+            const noteEl = $("#statusNote");
+            if (noteEl) noteEl.textContent = `第 ${current.no} 段 · ${statusLabel(current.status)}`;
+          }
+        }
+        if (confirmedCurrent) refreshHitsAfterAction(confirmedCurrent, "remote-confirm", 150);
+        if (typeof refreshNativeProgress === "function") refreshNativeProgress();
+      }
+      return true;
+    }
     async function readInitialRowsForDocument(docUrl) {
       let targetUrl = String(docUrl || "").trim();
       if (!targetUrl) {
@@ -726,6 +821,17 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
         // pulled a successfully jumped row back to the previous active row.
         if (!force && activeKey && !docChanged &&
             !normalized.result.segments.some((row) => row.key === activeKey)) return false;
+        // E386: the periodic poll only saw status changes. Project them onto
+        // the live segment objects and keep the editor DOM untouched; the old
+        // full-snapshot path would replace it and reset the caret (twice with
+        // the detail reload that follows).
+        if (!docChanged && !force && !getVirtualRowsEnabled()
+            && getWorkspaceSource() === "engine-listRows"
+            && liveRowsMatchListed(rows)
+            && applyStatusOnlyRefresh(normalized.result.segments)) {
+          setLastRowsSignature(signature);
+          return true;
+        }
         // E385: the first snapshot's window is centered on the remembered row;
         // make that row the snapshot's current before applySnapshot/scaffold so
         // even the scaffold's own first render targets it (no row-1 flash).

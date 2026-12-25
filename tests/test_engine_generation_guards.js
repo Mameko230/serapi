@@ -21,6 +21,20 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
+function rowsSignatureForTest(rows) {
+  return (rows || []).map((row) => [
+    row && row.rowNo,
+    row && (row.rowId || row.key || ""),
+    row && row.status || "",
+    row && row.locked ? 1 : 0,
+    String(row && row.src || "").length,
+    String(row && row.tgt || "").length,
+    Array.isArray(row && row.srcTags) ? row.srcTags.length : 0,
+    Array.isArray(row && row.tgtTags) ? row.tgtTags.length : 0,
+    Number(row && row.maxLen) || 0,
+  ].join(":" )).join("|");
+}
+
 function makeHarness(options) {
   const opts = options || {};
   const context = {
@@ -51,6 +65,7 @@ function makeHarness(options) {
     sidecar: () => sidecarCalls,
   };
   const activity = { detailSync: 0, renderEditor: 0 };
+  const hitRefreshes = [];
   const toasts = [];
   const verifyScheduled = [];
   const events = [];
@@ -91,7 +106,7 @@ function makeHarness(options) {
     virtualBlockLoadedAt: new Map(), virtualBlockStale: new Set(),
     segmentDetailCache: new Map(), segmentDetailInFlight: new Map(),
     VIRTUAL_BLOCK_SIZE: 100, VIRTUAL_BLOCK_TTL_MS: 60000,
-    isConfirmedStatusValue: (value) => /confirmed/i.test(String(value || '')),
+    isConfirmedStatusValue: opts.isConfirmedStatusValue || ((value) => /confirmed/i.test(String(value || ''))),
     scheduleRemoteHitsInvalidation: noop,
     markVirtualBlockStaleForRowNo: noop,
     segRowHeight: () => 64,
@@ -119,13 +134,13 @@ function makeHarness(options) {
     },
     updateDataSource: noop, scheduleAmbientWork: noop, refreshVisibleStatuses: async () => {},
     rememberWorkspaceRows: noop, ensureVirtualScaffold: noop, enableVirtualRows: noop,
-    rowsSignature: () => 'sig', resetDocumentFilterForDocumentChange: noop,
+    rowsSignature: opts.rowsSignature || (() => 'sig'), resetDocumentFilterForDocumentChange: noop,
     scheduleSimilarRefresh: noop, clearNativeStatusFilter: async () => {},
     i18nText: (key, params, fallback) => fallback || key, toast: (message) => toasts.push(String(message)),
     normalizeStatus: (value) => String(value || ''), noteFilterStatusChange: noop,
     statusRank: (value) => ({ untranslated: 0, draft: 0, edited: 1, rejected: 1, confirmed: 2, reviewer1: 3, reviewer2: 4 }[String(value || '')] ?? 0),
     scheduleSegmentListRender: noop, scheduleDetailSync: () => { activity.detailSync += 1; }, scheduleLiveQaLint: noop,
-    targetStateText: () => '', refreshHitsAfterAction: noop, refreshNativeProgress: noop,
+    targetStateText: () => '', refreshHitsAfterAction: (seg, reason, delay) => { hitRefreshes.push([seg && seg.no, reason, delay]); }, refreshNativeProgress: noop,
     statusLabel: () => '', getCurrentDocumentUrl: () => docUrl,
     setCurrentDocumentUrl: (value) => { docUrl = String(value || ''); },
     getDocumentRowTotal: () => total, setDocumentRowTotal: (value) => { total = Number(value) || 0; },
@@ -196,7 +211,7 @@ function makeHarness(options) {
   };
   const api = context.window.SerapiEngineSync.create(deps);
   return {
-    api, context, counters, activity, toasts, events, bodyClasses,
+    api, context, counters, activity, toasts, events, bodyClasses, hitRefreshes,
     jumpRowsCalls: () => jumpRowsCalls,
     statusDowngradeAllowed: base.statusDowngradeAllowed,
     statusRank: base.statusRank,
@@ -489,6 +504,70 @@ async function bootInitialRowsUsesRememberedWindow() {
   assert.strictEqual(Number(listed.value.total), 100);
 }
 
+async function periodicStatusOnlyRefreshKeepsLiveEditor() {
+  const initialSegments = [
+    makeSegment(1, { key: 'k1', src: 'one', tgt: 't-one', srcLines: ['one'], tgtLines: ['t-one'], status: 'edited' }),
+    makeSegment(2, { key: 'k2', src: 'two', tgt: 't-two', srcLines: ['two'], tgtLines: ['t-two'], status: 'edited' }),
+  ];
+  let listedRows = [
+    { rowNo: 1, rowId: 'k1', src: 'one', tgt: 't-one', status: 'edited' },
+    { rowNo: 2, rowId: 'k2', src: 'two', tgt: 't-two', status: 'edited' },
+  ];
+  const normalizeSegments = (args) => (args && args.rows || []).map((row) => makeSegment(Number(row.rowNo), {
+    key: row.rowId, src: row.src, tgt: row.tgt, srcLines: [row.src], tgtLines: [row.tgt],
+    srcRuns: row.srcRuns || [], tgtRuns: row.tgtRuns || [], status: row.status,
+  }));
+  const h = makeHarness({
+    segments: initialSegments,
+    listRows: () => listedRows,
+    normalizeSegments,
+    rowsSignature: rowsSignatureForTest,
+    isConfirmedStatusValue: (value) => ['confirmed', 'reviewer1', 'reviewer2'].includes(String(value || '')),
+  });
+  const first = await h.api.refreshWorkspaceFromEngine(true);
+  assert.strictEqual(first, true, 'initial same-document snapshot still applies');
+  assert.strictEqual(h.activity.renderEditor, 1, 'initial snapshot still renders once');
+  assert.ok(h.events.some((event) => event[0] === 'apply'), 'initial snapshot still installs');
+  const firstSeg = h.getSegments()[0];
+  const secondSeg = h.getSegments()[1];
+  h.activity.renderEditor = 0;
+  h.activity.detailSync = 0;
+  h.events.length = 0;
+  const hitsBefore = h.hitRefreshes.length;
+
+  // E386: the 3s poll sees the raw status change only. It must project that
+  // status in place and must not rebuild the live editor / re-read detail.
+  listedRows = listedRows.map((row) => row.rowNo === 1 ? Object.assign({}, row, { status: 'reviewer2' }) : row);
+  const ok = await h.api.refreshWorkspaceFromEngine();
+  assert.strictEqual(ok, true);
+  assert.strictEqual(h.getSegments()[0], firstSeg, 'status-only refresh keeps the live current segment object');
+  assert.strictEqual(h.getSegments()[1], secondSeg, 'status-only refresh keeps the other live segment objects');
+  assert.strictEqual(firstSeg.status, 'reviewer2', 'the raw status change is still projected');
+  assert.strictEqual(h.activity.renderEditor, 0, 'status-only periodic refresh must not rebuild the editor');
+  assert.ok(!h.events.some((event) => event[0] === 'apply'),
+    'status-only periodic refresh must patch in place instead of replacing the snapshot');
+  assert.strictEqual(h.activity.detailSync, 0, 'status-only periodic refresh must not reload the detail');
+  assert.ok(h.hitRefreshes.length > hitsBefore,
+    'a newly confirmed current row still refreshes the right-pane TM/TB hits without an editor render');
+
+  // The next poll has the same signature: no repeated normalize/render work.
+  const sidecarBefore = h.counters.sidecar();
+  const again = await h.api.refreshWorkspaceFromEngine();
+  assert.strictEqual(again, true);
+  assert.strictEqual(h.counters.sidecar(), sidecarBefore,
+    'the advanced rows signature prevents a second normalize for the same status snapshot');
+  assert.strictEqual(h.activity.renderEditor, 0, 'the following identical poll stays render-free');
+
+  // Guard must not be over-broad: a real text change still takes the full path.
+  h.events.length = 0;
+  h.activity.renderEditor = 0;
+  listedRows = listedRows.map((row) => row.rowNo === 1 ? Object.assign({}, row, { tgt: 't-one-longer' }) : row);
+  await h.api.refreshWorkspaceFromEngine();
+  assert.ok(h.events.some((event) => event[0] === 'apply'),
+    'a real text change still installs a full snapshot');
+  assert.ok(h.activity.renderEditor >= 1, 'a real text change still refreshes the editor');
+}
+
 (async () => {
   const appSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
   const engineSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'engine-sync.js'), 'utf8');
@@ -505,6 +584,7 @@ async function bootInitialRowsUsesRememberedWindow() {
   await documentOpenStartsAtRememberedRowWindow();
   await rememberedWindowFailureFallsBackToFirstSnapshot();
   await bootInitialRowsUsesRememberedWindow();
+  await periodicStatusOnlyRefreshKeepsLiveEditor();
   await virtualPeriodicPatchDoesNotDowngradeConfirmedRow();
   await virtualPeriodicPatchKeepsLegacyNoFreshStatusBehavior();
   await virtualPeriodicPatchAllowsLocalWriteDowngrade();

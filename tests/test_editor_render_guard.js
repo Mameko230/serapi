@@ -41,6 +41,11 @@ const segB = { key: 'K2', no: 2, tgt: 'B', tgtLines: ['B'], tgtRuns: [[]], srcRu
 const segments = [segA, segB];
 const state = { current: 0, currentLine: 0, editorRenderSeq: 0 };
 let limitSettings = {};
+const placements = [];
+const rafQueue = [];
+let targetElementOfImpl = () => null;
+let caretOffsetImpl = () => 0;
+const caretTarget = { dataset: { line: '0' }, closest: (selector) => (selector === '#codePane' ? caretTarget : null) };
 
 const deps = {
   document: null,
@@ -67,15 +72,15 @@ const deps = {
   getLimitSettings: () => limitSettings,
   getUiConfig: () => ({ line_count_mode: 'all' }),
   applyQaFocus: () => {},
-  caretTextOffset: () => 0,
+  caretTextOffset: () => caretOffsetImpl(),
   focusTargetLine: () => {},
   focusTargetLineAtX: () => {},
   isProjectNewlineToken: () => false,
   markTargetLine: () => {},
-  placeCaretInTarget: () => {},
+  placeCaretInTarget: (element, offset) => placements.push([element, offset]),
   renderSegmentInfoExtras: () => {},
   scheduleTermHighlights: () => {},
-  targetElementOf: () => null,
+  targetElementOf: (node) => targetElementOfImpl(node),
   targetStateText: () => 'draft',
   updateSplitHandle: () => {},
   statusLabel: () => 'edited',
@@ -90,14 +95,14 @@ const context = {
   WeakMap,
   NodeFilter: { SHOW_TEXT: 4, FILTER_REJECT: 2, FILTER_ACCEPT: 1 },
   performance: { now: () => 0 },
-  requestAnimationFrame: () => 0,
+  requestAnimationFrame: (callback) => { rafQueue.push(callback); return rafQueue.length; },
 };
 context.window = context;
 context.getSelection = () => selection;
 context.document = {
   activeElement: outside,
   getSelection: () => selection,
-  querySelector: (selector) => elements[selector] || null,
+  querySelector: (selector) => elements[selector] || (selector === '#codePane .b-target-line[data-line="0"]' ? caretTarget : null),
   querySelectorAll: () => [],
 };
 deps.document = context.document;
@@ -176,5 +181,39 @@ setEditorKey('K1'); // old DOM still belongs to seg A
 setCustody(inside);
 api.renderEditor(segB);
 assert.deepStrictEqual(calls, [], 'previous-segment DOM must not be adopted into next segment');
+
+// E386: the contenteditable root owns focus after focusTargetLine; its
+// selection anchor still identifies the target line. A legitimate repaint must
+// restore that caret instead of losing it because activeElement isn't
+// .target-text itself.
+function flushRaf() {
+  while (rafQueue.length) {
+    const callback = rafQueue.shift();
+    try { callback(); } catch (_) {}
+  }
+}
+const root = { closest: (selector) => (selector === '#codePane' ? root : null) };
+targetElementOfImpl = (node) => (node === caretTarget ? caretTarget : null);
+caretOffsetImpl = () => 4;
+rafQueue.length = 0;
+placements.length = 0;
+state.current = 0;
+context.document.activeElement = root;
+selection.anchorNode = caretTarget;
+selection.isCollapsed = true;
+setEditorKey('K1');
+api.renderEditor(segA);
+flushRaf();
+assert.deepStrictEqual(placements, [[caretTarget, 4]],
+  'render with focus on the contenteditable root restores the target caret from the selection anchor');
+
+rafQueue.length = 0;
+placements.length = 0;
+context.document.activeElement = outside;
+selection.anchorNode = caretTarget;
+api.renderEditor(segA);
+flushRaf();
+assert.strictEqual(placements.length, 0,
+  'a stale selection without editor focus must not move the caret');
 
 console.log('EDITOR_RENDER_GUARD_TEST: PASS');

@@ -6,6 +6,8 @@
 
 ## 待发版摘要
 
+E386：确认/核验后仅原位更新段状态（及右栏 TM/TB），不再整快照重建编辑器/重置光标；自动前进后的 focusout 恢复不再抢走用户点选原文的焦点；状态原位投影统一归一化。
+
 E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆段为中心（`jumpToRows`），首个 snapshot 的 current 就是记忆段，恢复在任何列表/编辑器渲染之前完成，不再先显示前 100 段再跳。2.5.4 的 E383/E384 条目已折入 `CHANGELOG.md` 与 `docs/release/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 条目见 `CHANGELOG.md` 与 `docs/release/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。
 
 ## 条目
@@ -13,6 +15,7 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
 | 待发版 | 修复（文档打开/恢复，P0-03 相邻） | E385 重开/切换文档首个窗口直接定位记忆段（根因修复，不靠遮罩延迟显示） | 待建 PR | lead | 离线 + fixture 2500 段 E2E；真实 memoQ/安装版待验证 |
+| 待发版 | 修复（确认后刷新/编辑器光标/焦点，P0-03 相邻） | E386 确认后核验/状态刷新不重建编辑器 + 原文可拖选（根因修复） | 待建 PR | lead | 离线 183/183 + Electron 12/12 + check_arch PASS + 隔离 fixture E2E；真实 memoQ/安装版待验证 |
 
 ## 详细记录
 
@@ -39,3 +42,13 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 - **不变量**：单写回/确认/状态语义未改；不自动激活 Engine 行；不新增 localStorage key、内容缓存、网络目的地或遥测；优先沿用既有 bridge API。
 - **守卫**：`tests/test_segment_memory.js`（暂态 total 先预取记忆块再恢复，不等待 150ms 重试）、`tests/test_engine_generation_guards.js`（docChanged：`jumpToRows` 先于 listRows；首 snapshot 是目标窗口且 current=记忆段；restore 先于首次列表/编辑器渲染；jump 失败回退；boot 读取路径）、`tests/test_workspace_perf_guards.js`（虚拟切换保持旧窗口不回归）、`tests/test_virtual_block_generation.js`、`tests/test_auto_advance_focus.js`、`electron/tests/*`、SMOKE E385。
 - **实测**：fixture 2500 段、记忆第 1040 段重开：`t≈90ms` 首屏 DOM 仍隐藏（workspace-booting/opacity 0、启动幕布未退；`first=1` 但不可见），`t≈143ms` 已 `active=1040`、首行 1029 起目标窗口，幕布到 `t≈1560ms` 才退；首次可见时活动段已是 1040。详见 `docs/SMOKE_RESULTS.md`。
+
+### E386 确认后核验/状态刷新不重建编辑器 + 原文可拖选（2026-12-25）
+
+- **问题**：安装版 2.5.4 确认后，核验和状态刷新会反复重建编辑器并重置译文光标（fixture 可稳定看到 2 次置换）；用户还反馈确认后有时无法在原文拖选，鼠标点击没反应，要多点几下消掉译文光标才行。
+- **根因**：同文档 3 s `listRows` 轮询的 `rowsSignature` 含 status；确认/核验改状态后签名变化 → `applySnapshot` → `renderEditor` → `loadSegmentDetail` 再 `renderEditor`（2 次）。末行确认定时器也主动 `renderEditor`；`row-changed` 被当成内容变更排 detail/全量刷新；自动前进挂的 5 s `focusout` 恢复器在用户 pointerdown 选原文时仍把焦点抢回译文。
+- **改动**：`engine-sync.refreshWorkspaceFromEngineInner` 在非虚拟同文档轮询中先以 `liveRowsMatchListed` 比较 raw `listRows` 与 live rows（允许 listRows 的 240 字摘要对更长 detail 文本）；仅 status/rate 变化时由 `applyStatusOnlyRefresh` 原位投影到 live segment 对象（保留 statusAuthority、单调降级、legacy 无 fresh 状态语义），不 `applySnapshot`、不 `renderEditor`、不重读 detail；新确认当前段仍 `refreshHitsAfterAction` 刷新右栏 TM/TB。`engine-events` 不再让 `row-changed` 排 detail/全量刷新（仍 `scheduleStatusSync`）。`write-back` 确认受理时原位更新 `#targetState`，不再为了 pending 状态重绘旧行，并移除末行确认的 `renderEditor`。自动前进 focus recovery 新增 pointerdown 判定：用户主动移焦（如拖选原文）时不让位；仅无 pointerdown 的迟到重绘丢焦才恢复。`editor-render` 在 contenteditable 根持焦时用 collapse selection 的 anchor 恢复 caret。`status-sync` 扫描/detail 状态原位投影统一 `normalizeStatus`，修复 raw `partiallyEdited` 丢 badge class/颜色（真实 bridge `row_status.fromMeta` 已规范化；fixture 假 API 暴露了该硬化缺口）。
+- **不变量**：不改写回/确认/核验协议或 P0 状态语义；不新增存储、网络目的地或遥测；真实文本变化、文档切换、`force` 刷新、虚拟列表路径仍走原全量流程；高亮（CSS Custom Highlight/overlay）代码不改，避免重建后不再被强制重绘；右栏 TM/TB 仍独立刷新。
+- **守卫**：`tests/test_engine_generation_guards.js`（`periodicStatusOnlyRefreshKeepsLiveEditor`：status-only 轮询不 `apply`/不 `renderEditor`/不 detail、保留 live segment 对象、status 更新、当前段 hits 刷新、下一轮签名短路、真实文本变化仍全量）；`tests/test_write_flow_guards.js`（`confirmedLastRowDoesNotRebuildTheEditor`）；`tests/test_engine_events.js`（row-changed 不排 detail/全量但 status sync 仍在）；`tests/test_segment_memory.js`（pointerdown 移焦不抢回、repaint-only 丢焦仍恢复）；`tests/test_editor_render_guard.js`（contenteditable root 持焦时恢复 caret、无编辑区焦点不抢）；`tests/test_status_authority.js`、`tests/test_stable_redraw.js`、`electron/tests/*`、SMOKE E386。
+- **实测（隔离 dev fixture，无真实 memoQ/登录会话）**：修复前单段确认后 43 ms 与约 3.8 s 各发生 DOM 置换（约 3.8 s 那次是 2 次 renderEditor），光标丢失；修复后单段 0 次、光标 offset 3 稳定。多段仅自动前进换新行时的首轮渲染（约 8–25 ms，2 次），约 3.8 s 的核验/状态轮询与模拟 `row-changed` 之后 0 次重建；无外部交互时放置的光标（offset 2）保持，输入后 caret 3 保持（fixture 窗口的人工点击/移焦不计入重置）。原文拖选：修复前前三次拖选选区为空、activeElement 在 targetEditor，5 s 恢复器移除后才选中；修复后第一次即选中 `Source two.`。详见 `docs/SMOKE_RESULTS.md` E386 节。
+- **真机/安装版**：待真实 memoQ/安装版复测；本次未触碰安装版进程或真实登录会话。v2.5.4 仍为 latest；E386 仅进入待发版。

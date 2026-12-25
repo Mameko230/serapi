@@ -186,6 +186,16 @@ async function confirmedAutoAdvanceDoesNotRebuildTheOldEditor() {
     'the confirmed old row must not be rebuilt before leaving; the next selection owns its editor render');
 }
 
+async function confirmedLastRowDoesNotRebuildTheEditor() {
+  const h = makeHarness({ freshStatuses: true, nextVisible: null });
+  await h.api.saveCurrentSegment(true);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepStrictEqual(h.selected, [], 'no next visible row means the workspace stays on the confirmed row');
+  assert.strictEqual(h.renders.length, 0,
+    'confirm at the last visible row must not rebuild the editor just to project pending/settled status');
+  assert.strictEqual(h.seg._confirmSettling, true, 'the pending marker is set without a render');
+}
+
 async function staleWriteDoesNotOverwriteNewerLocalEdit() {
   let release;
   const deferred = new Promise((resolve) => { release = resolve; });
@@ -369,6 +379,7 @@ async function settlementCallbacksProjectOnlyVerifiedTerminalState() {
   await successfulSaveClearsDirtyOnlyAfterServerOk();
   await savingConfirmedRowProjectsServerStatusAndForcesRefresh();
   await confirmedAutoAdvanceDoesNotRebuildTheOldEditor();
+  await confirmedLastRowDoesNotRebuildTheEditor();
   await staleWriteDoesNotOverwriteNewerLocalEdit();
   await saveIsSingleFlightForSameDocumentRow();
   console.log('WRITE_FLOW_GUARDS_TEST: PASS');
