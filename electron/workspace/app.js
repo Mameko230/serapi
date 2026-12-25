@@ -1467,6 +1467,7 @@ const qaIntelligence = window.SerapiQaIntelligence.create({
   selectQaIssues,
   setQaIssues: (value) => { qaIssues = value; },
   getHits: () => hits,
+  isHitsPending: (seg) => hitsLoadingKey === hitsCacheKeyFor(seg) || hitsRefreshTimers.has(String(seg.key || seg.no)),
   getTagProfileUi: () => tagProfileUi,
   getWorkspaceSource: () => workspaceSource,
   getCurrentDocumentUrl: () => typeof currentDocumentUrl !== "undefined" ? currentDocumentUrl : "",
@@ -2610,7 +2611,6 @@ async function loadHitsForSegment(seg, index, options) {
     restoreSelectedHit(preserveSelectedKey);
     renderHits();
     scheduleTermHighlights();
-    if (segments[state.current] === seg) scheduleLiveQaLint(seg, 0);
     scheduleHitsAutoRefresh(seg, index, cacheKey);
     // Show cached TM/TB immediately, then always revalidate on selection.
     // Native memoQ re-queries the active row when the cursor moves; a 60s
@@ -2694,33 +2694,34 @@ async function loadHitsForSegment(seg, index, options) {
     hitsCache.set(cacheKey, { hits: nextHits, at: Date.now(), refreshing: false });
     hitsError = "";
     if (hitsRowStillCurrent(seg, index)) scheduleHitsAutoRefresh(liveSeg, index, cacheKey);
+    if (hitsLoadingKey === cacheKey) hitsLoadingKey = "";
     if (!background) {
       hits = nextHits;
       hitsLoading = false;
       restoreSelectedHit(preserveSelectedKey);
       renderHits();
       scheduleTermHighlights();
-      scheduleLiveQaLint(seg, 0);
+      scheduleLiveQaLint(segments[index], 0);
     } else if (hitsRowStillCurrent(seg, index)) {
       hits = nextHits;
       hitsLoading = false;
       restoreSelectedHit(preserveSelectedKey);
       renderHits();
       scheduleTermHighlights();
-      scheduleLiveQaLint(seg, 0);
+      scheduleLiveQaLint(segments[index], 0);
     }
   } catch (err) {
     if (!hitsManager.isCurrent(request) || !hitsRowStillCurrent(seg, index)) return;
     const entry = hitsCache.get(cacheKey); if (entry) entry.refreshing = false;
-    // E282: 普通后台（同段自动刷新/写回后重校验）失败不打断面板：旧命中原位保留，
-    // 不写全局错误条、不整面板重建，由后续 auto-refresh 自然重试。
-    // E316: 但后台重开若接管的正是仍在 loading 的当前面板（如远端失效自愈），
-    // 它必须像前台失败一样收尾并显示错误，不能在 finally 只清状态却留着加载提示。
+    // E282/E316: ordinary background failures keep old hits silently; a background
+    // takeover that still owns the loading pane must finish like a foreground failure.
     if (!background || hitsLoading) {
       hitsError = String(err && err.message || err || "记忆与术语读取失败").slice(0, 160);
       hitsLoading = false;
       if (hitsRowStillCurrent(seg, index)) renderHits();
     }
+    if (hitsLoadingKey === cacheKey) hitsLoadingKey = "";
+    scheduleLiveQaLint(segments[index], 0);
   } finally {
     if (PERF_ON) perfAdd("hitsTotal", performance.now() - __hitsT0, { background: background ? 1 : 0 });
     if (hitsManager.isCurrent(request)) {

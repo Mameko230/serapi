@@ -1418,6 +1418,77 @@ const TEST_CODE = `
     && hitsCache.get(cacheKey) && hitsCache.get(cacheKey).refreshing === false, 4000);
   clearTimeout(hitsAutoRefreshTimer); hitsAutoRefreshTimer = 0;
 
+  // E392: 0ms QA is coalesced with cached hits revalidation and detail load.
+  // A cached selection must not lint stale cached TB terms immediately; once
+  // the fresh hits arrive and detail is ready, one immediate lint runs.
+  const hadDetailLoaded = cacheSeg._detailLoaded;
+  const originalLintEngine = window.serapiHost.lintEngine;
+  const qaLintCalls = [];
+  try {
+    window.serapiHost.lintEngine = async (payload) => {
+      qaLintCalls.push(payload);
+      return { ok: true, result: { ok: true, warnings: [] } };
+    };
+    const cachedQaHit = { type: "TB", res: "Synthetic TB", doc: "tb", rowNo: 2, src: "CACHE-SRC", tgt: "CACHE-TGT", rate: 100 };
+    const freshQaHit = { type: "TB", res: "Synthetic TB", doc: "tb", rowNo: 2, src: "FRESH-SRC", tgt: "FRESH-TGT", rate: 100 };
+    const cachedQaHit2 = { type: "TB", res: "Synthetic TB", doc: "tb", rowNo: 2, src: "CACHE-SRC-2", tgt: "CACHE-TGT-2", rate: 100 };
+    const freshQaHit2 = { type: "TB", res: "Synthetic TB", doc: "tb", rowNo: 2, src: "FRESH-SRC-2", tgt: "FRESH-TGT-2", rate: 100 };
+    resetHitLifecycle();
+    // Let any immediate/320ms lint timer left over from previous harness
+    // sections settle before measuring this block's lint calls.
+    await sleep(340);
+    qaLintCalls.length = 0;
+    state.current = 0;
+    cacheSeg._detailLoaded = true;
+    hitsCache.set(cacheKey, { hits: [cachedQaHit], at: Date.now(), refreshing: false });
+    stats().nextHits = [freshQaHit];
+    await loadHitsForSegment(cacheSeg, 0, {});
+    await sleep(70);
+    if (qaLintCalls.length !== 0)
+      fail("cached selection must not lint stale cached TB terms before background revalidation: "
+        + JSON.stringify(qaLintCalls.map((call) => call.terms)));
+    await waitFor("coalesced cached-selection QA lint", () => qaLintCalls.length >= 1, 4000);
+    const cachedTerms = JSON.stringify(qaLintCalls[0].terms || []);
+    if (cachedTerms.indexOf("FRESH-SRC") < 0 || cachedTerms.indexOf("CACHE-SRC") >= 0)
+      fail("cached-selection QA must use fresh TB terms after revalidation, got " + cachedTerms);
+    await sleep(70);
+    if (qaLintCalls.length !== 1)
+      fail("cached selection must schedule one immediate QA lint after revalidation, got " + qaLintCalls.length);
+    clearTimeout(hitsAutoRefreshTimer); hitsAutoRefreshTimer = 0;
+
+    // While detail is still pending, an immediate request is skipped; the
+    // detail-ready call runs it with the fresh hits already in place.
+    resetHitLifecycle();
+    state.current = 0;
+    delete cacheSeg._detailLoaded;
+    cacheSeg._detailUnavailable = false;
+    hitsCache.set(cacheKey, { hits: [cachedQaHit2], at: Date.now(), refreshing: false });
+    stats().nextHits = [freshQaHit2];
+    qaLintCalls.length = 0;
+    await loadHitsForSegment(cacheSeg, 0, {});
+    await waitFor("background revalidation with pending detail", () =>
+      hitsCache.get(cacheKey) && hitsCache.get(cacheKey).hits[0]
+      && hitsCache.get(cacheKey).hits[0].src === "FRESH-SRC-2" && hitsLoadingKey === "", 4000);
+    await sleep(80);
+    if (qaLintCalls.length !== 0)
+      fail("immediate QA must wait for an unfinished detail load, got " + qaLintCalls.length + " lint call(s)");
+    cacheSeg._detailLoaded = true;
+    scheduleLiveQaLint(cacheSeg, 0);
+    await waitFor("detail-ready immediate QA lint", () => qaLintCalls.length >= 1, 1000);
+    const detailTerms = JSON.stringify(qaLintCalls[0].terms || []);
+    if (detailTerms.indexOf("FRESH-SRC-2") < 0 || detailTerms.indexOf("CACHE-SRC-2") >= 0)
+      fail("detail-ready QA must use the revalidated TB terms, got " + detailTerms);
+    await sleep(50);
+    if (qaLintCalls.length !== 1)
+      fail("detail-ready immediate QA must run once, got " + qaLintCalls.length);
+    clearTimeout(hitsAutoRefreshTimer); hitsAutoRefreshTimer = 0;
+  } finally {
+    window.serapiHost.lintEngine = originalLintEngine;
+    if (hadDetailLoaded === undefined) delete cacheSeg._detailLoaded;
+    else cacheSeg._detailLoaded = hadDetailLoaded;
+    cacheSeg._detailUnavailable = false;
+  }
+
   // Expired cache entries are refetched rather than served stale.
   resetHitLifecycle();
   const staleHit = { type: "TM", res: "tm", doc: "synthetic.docx", rowNo: 2, src: "STALE-CACHE", tgt: "stale", rate: 50 };

@@ -79,6 +79,11 @@
       return bits.join("");
     }
 
+    // The same lint result can be applied twice (e.g. cached hits followed by
+    // an identical background refresh). Rebuilding the list for an identical
+    // visible result makes the rail flicker for no reason; skip those writes.
+    let lastRenderSignature = "";
+
     function render() {
       const qaIssues = selectQaIssues();
       const seg = getSegments()[state.current];
@@ -89,6 +94,25 @@
       const allEntries = allIssues.map((q, idx) => ({ q, idx }));
       const errors = allEntries.filter((entry) => severityOf(entry.q) === "error").length;
       const warnings = allEntries.length - errors;
+      const renderSignature = JSON.stringify([
+        state.current,
+        seg && seg.key || "",
+        activeRuleCount(),
+        qaIssues.length,
+        errors,
+        warnings,
+        allIssues.map((q, idx) => [
+          idx,
+          q && q.severity || "",
+          q && (q.ruleKey || q.rule) || "",
+          q && q.rule || "",
+          q && q.msg || "",
+          Math.max(0, Number(q && q.line) || 0),
+          q && q.quoteFind ? 1 : 0,
+        ]),
+      ]);
+      if (renderSignature === lastRenderSignature) return;
+      lastRenderSignature = renderSignature;
       $("#qaCount").textContent = String(allIssues.length);
       const qualityBadge = document.querySelector("#railQualityCount");
       if (qualityBadge) qualityBadge.textContent = allIssues.length ? String(allIssues.length) : "";
