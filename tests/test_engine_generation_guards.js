@@ -125,7 +125,7 @@ function makeHarness(options) {
     },
     rememberedRowForDocument: typeof opts.rememberedRowForDocument === 'function'
       ? opts.rememberedRowForDocument : () => null,
-    loadSegmentDetail: noop, saveDraftNow: noop, saveDraft: noop,
+    loadSegmentDetail: noop, saveDraftNow: noop, saveDraft: opts.saveDraft || noop,
     applySnapshot: (snapshot, options) => {
       events.push(['apply', !!(options && options.documentChanged), Number(snapshot.current) || 0]);
       segments = snapshot.segments;
@@ -568,6 +568,104 @@ async function periodicStatusOnlyRefreshKeepsLiveEditor() {
   assert.ok(h.activity.renderEditor >= 1, 'a real text change still refreshes the editor');
 }
 
+function writeAuthorityGuards() {
+  const h = makeHarness({ initialTarget: 'local-tgt' });
+  const seg = h.getSegments()[0];
+  seg._localWrittenTgt = 'local-tgt';
+  const divergence = {
+    no: 1, status: 'edited', src: 'old-src', tgt: 'stale-remote',
+    srcLines: ['old-src'], tgtLines: ['stale-remote'],
+  };
+  const divergentToasts = () => h.toasts.filter((message) => message.includes('远端副本与本地写回不一致')).length;
+  h.api.applyRemoteSegment(divergence);
+  assert.strictEqual(seg.tgt, 'local-tgt',
+    'a stale remote target never overwrites a locally written target');
+  assert.strictEqual(seg._localWrittenTgt, 'local-tgt',
+    'the write-authority marker stays while remote content still diverges');
+  assert.strictEqual(seg._remoteUpdated, true, 'divergence still marks the row as remotely updated');
+  assert.strictEqual(divergentToasts(), 1, 'divergence warns once and preserves local text');
+  assert.strictEqual(h.activity.renderEditor, 0, 'divergence does not rebuild the editor');
+  h.api.applyRemoteSegment(divergence);
+  assert.strictEqual(divergentToasts(), 1, 'the divergence warning is emitted only once per row');
+
+  // A matching push clears the authority marker before the no-op early return.
+  const rendersBefore = h.activity.renderEditor;
+  h.api.applyRemoteSegment({
+    no: 1, status: 'edited', src: 'old-src', tgt: 'local-tgt',
+    srcLines: ['old-src'], tgtLines: ['local-tgt'],
+  });
+  assert.strictEqual(seg._localWrittenTgt, undefined,
+    'a matching remote push clears write authority before the early return');
+  assert.strictEqual(seg.tgt, 'local-tgt', 'convergence leaves the confirmed local target untouched');
+  assert.strictEqual(h.activity.renderEditor, rendersBefore, 'a matching push does not render');
+}
+
+async function virtualPeriodicPatchRespectsWriteAuthority() {
+  const rows = [
+    { rowNo: 1, key: 'k1', status: 'edited', tgt: 'stale-remote', tgtLines: ['stale-remote'] },
+    { rowNo: 2, key: 'k2', status: 'confirmed', tgt: 'row2-tgt', tgtLines: ['row2-tgt'] },
+  ];
+  const h = makeVirtualRowsHarness({
+    segments: [
+      makeSegment(1, { key: 'k1', tgt: 'local-tgt', tgtLines: ['local-tgt'], _localWrittenTgt: 'local-tgt' }),
+      makeSegment(2, { key: 'k2', tgt: 'row2-tgt', tgtLines: ['row2-tgt'], status: 'confirmed' }),
+    ],
+    listRows: rows,
+  });
+  const divergentToasts = () => h.toasts.filter((message) => message.includes('远端副本与本地写回不一致')).length;
+  await h.api.refreshWorkspaceFromEngine();
+  const seg = h.getSegments()[0];
+  assert.strictEqual(seg.tgt, 'local-tgt', 'the virtual periodic patch keeps the locally written target');
+  assert.strictEqual(seg._localWrittenTgt, 'local-tgt', 'the virtual path keeps the authority marker while diverging');
+  assert.strictEqual(divergentToasts(), 1, 'the virtual path warns once on divergence');
+  await h.api.refreshWorkspaceFromEngine();
+  assert.strictEqual(divergentToasts(), 1, 'repeated virtual patches do not repeat the divergence warning');
+
+  rows[0].tgt = 'local-tgt';
+  rows[0].tgtLines = ['local-tgt'];
+  await h.api.refreshWorkspaceFromEngine();
+  assert.strictEqual(seg._localWrittenTgt, undefined, 'a matching virtual periodic patch converges and clears authority');
+  assert.strictEqual(seg.tgt, 'local-tgt');
+}
+
+async function applySnapshotPreservesInactiveLocalEdits() {
+  const savedDrafts = [];
+  const initialSegments = [
+    makeSegment(1, { key: 'k1', src: 'one', tgt: 'server-one', tgtLines: ['server-one'], status: 'edited' }),
+    makeSegment(2, {
+      key: 'k2', src: 'two', tgt: 'local-draft', tgtLines: ['local-draft'], status: 'edited',
+      _dirty: true, _userEdited: true, _localEditSeq: 3, _serverTgt: 'server-two',
+    }),
+  ];
+  const h = makeHarness({
+    segments: initialSegments,
+    listRows: [
+      { rowNo: 1, rowId: 'k1', src: 'one', tgt: 'server-one-new', status: 'edited' },
+      { rowNo: 2, rowId: 'k2', src: 'two', tgt: 'server-two', status: 'edited' },
+    ],
+    normalizeSegments: (args) => (args.rows || []).map((row) => makeSegment(Number(row.rowNo), {
+      key: row.rowId, src: row.src, tgt: row.tgt, srcLines: [row.src], tgtLines: [row.tgt], status: row.status,
+    })),
+    rowsSignature: rowsSignatureForTest,
+    saveDraft: (seg, lines) => savedDrafts.push({ key: seg.key, lines: Array.from(lines || []) }),
+  });
+  const oldDirty = h.getSegments()[1];
+  const ok = await h.api.refreshWorkspaceFromEngine();
+  assert.strictEqual(ok, true);
+  assert.ok(h.events.some((event) => event[0] === 'apply'), 'a real content change still installs a full snapshot');
+  const fresh = h.getSegments()[1];
+  assert.notStrictEqual(fresh, oldDirty, 'the snapshot replaces the segment object (so restore is required)');
+  assert.strictEqual(fresh.tgt, 'local-draft', 'the inactive dirty row keeps its local text across applySnapshot');
+  assert.strictEqual(fresh._dirty, true, 'the active-session dirty guard is restored');
+  assert.strictEqual(fresh._userEdited, true, 'the user-edited marker is restored');
+  assert.strictEqual(fresh._localEditSeq, 3, 'the local edit sequence is restored');
+  assert.strictEqual(fresh._serverTgt, 'server-two', 'the draft baseline is restored');
+  assert.ok(savedDrafts.some((draft) => draft.key === 'k2' && draft.lines[0] === 'local-draft'),
+    'the dirty row draft is persisted during capture before replacement');
+  assert.strictEqual(h.getSegments()[0].tgt, 'server-one-new',
+    'the clean row still takes the new server snapshot');
+}
+
 (async () => {
   const appSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
   const engineSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'engine-sync.js'), 'utf8');
@@ -585,6 +683,9 @@ async function periodicStatusOnlyRefreshKeepsLiveEditor() {
   await rememberedWindowFailureFallsBackToFirstSnapshot();
   await bootInitialRowsUsesRememberedWindow();
   await periodicStatusOnlyRefreshKeepsLiveEditor();
+  writeAuthorityGuards();
+  await virtualPeriodicPatchRespectsWriteAuthority();
+  await applySnapshotPreservesInactiveLocalEdits();
   await virtualPeriodicPatchDoesNotDowngradeConfirmedRow();
   await virtualPeriodicPatchKeepsLegacyNoFreshStatusBehavior();
   await virtualPeriodicPatchAllowsLocalWriteDowngrade();

@@ -48,7 +48,8 @@ function makeHarness(options = {}) {
     renderSegmentList: () => events.push('renderList'),
     scheduleSegmentListRender: (delay) => events.push('scheduleList:' + delay),
     targetStateText: () => '', statusLabel: () => '', canUseFreshStatuses: () => false, legacySyncRowStatuses: noop,
-    editorInput: { reconcile: noop }, saveDraftNow: noop, rowSwitch: { begin: noop },
+    editorInput: { reconcile: (seg) => events.push('reconcile:' + (seg && seg.no)) },
+    saveDraftNow: (seg) => events.push('saveDraft:' + (seg && seg.no)), rowSwitch: { begin: noop },
     clearQaFocusHighlight: noop, resetHitsRenderSignature: noop, focusTargetLine: noop,
     loadHitsForSegment: () => { events.push('hits'); return Promise.resolve(); },
     renderEditor: (seg) => events.push('render:' + seg.no),
@@ -105,6 +106,19 @@ function makeHarness(options = {}) {
   assert.ok(Array.from(h.timers.values()).some((timer) => timer.ms === 120)
     && Array.from(h.timers.values()).some((timer) => timer.ms === 320),
   'ordinary selection still schedules its 120/320ms visibility corrections');
+}
+
+// E290: leaving a dirty row must reconcile DOM-only edits into the model BEFORE
+// flushing the draft; otherwise the last keystrokes/preedit are lost.
+{
+  const h = makeHarness();
+  h.segments[0]._dirty = true;
+  h.segments[0]._userEdited = true;
+  h.api.selectSegment(2, 'click');
+  const reconcileAt = h.events.indexOf('reconcile:1');
+  const saveDraftAt = h.events.indexOf('saveDraft:1');
+  assert.ok(reconcileAt >= 0 && saveDraftAt > reconcileAt,
+    'dirty-row switch reconciles the previous DOM into the model before saving its draft');
 }
 
 // Static checks still cover wiring-only facts that do not have a cheap
