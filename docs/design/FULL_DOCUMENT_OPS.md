@@ -78,6 +78,6 @@
   点选命中段绑定真实 rowId、清除恢复骨架/滚动；输出 `FILTER_RUNTIME_TEST: PASS`）。
 - 静态接线：`electron/tests/workspace-contract.js`（五个分类、原生枚举、filterState 接线、
   回退标注、过滤期间不覆盖文档总段数、序号守卫、loading、清除恢复骨架）。
-- 文档与源码一致性：`tests/test_full_document_ops.py`。
+- 文档/HTML/allowlist/账本一致性：`tests/test_full_document_ops.py`（静态契约；过滤行为由 `tests/test_status_filter.js`、`tests/test_new_editor_filter.js`、`tests/test_filter_runtime.js`、`tests/test_filter_run.js` 覆盖）。
 - 真机：`docs/SMOKE.md` E104（状态分类过滤，原生 filterSet.status）与 E105（原文/译文全文过滤 + 性能）。
 - 账本：`docs/BUGS.md` 2026-12-01 条目；功能索引：`docs/FEATURE_GUARD_INDEX.md`。

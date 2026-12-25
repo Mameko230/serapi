@@ -26,6 +26,20 @@ const elements = {
   '#railId': makeElement(),
 };
 
+// #codePane is a real scroll container: assigning innerHTML drops its native
+// scrollTop back to 0, which is the E281 "view jumps to the top" symptom.
+// Simulate that in the fake pane so the scroll-restore guard is real.
+let paneHTML = '';
+let paneScrollResets = 0;
+Object.defineProperty(elements['#codePane'], 'innerHTML', {
+  get: () => paneHTML,
+  set: (value) => {
+    paneHTML = String(value);
+    elements['#codePane'].scrollTop = 0;
+    paneScrollResets += 1;
+  },
+});
+
 const inside = { closest: (selector) => (selector === '#codePane' ? inside : null) };
 const outside = { closest: () => null };
 const selection = {
@@ -153,6 +167,33 @@ api.renderEditor(segA);
 assert.deepStrictEqual(calls, [], 'first render cannot adopt a DOM from nowhere');
 assert.strictEqual(elements['#editorKey'].textContent, 'K1');
 
+// E281: a same-segment repaint (merge/split, poll refresh) rebuilds the pane
+// content and resets the native scrollTop to 0. The pre-render offset must be
+// restored, otherwise the view jumps to the top and reveal pins the caret row.
+reset();
+setEditorKey('K1');
+setCustody(inside);
+elements['#codePane'].scrollTop = 240;
+const resetsBefore = paneScrollResets;
+api.renderEditor(segA);
+assert.ok(paneScrollResets > resetsBefore, 'same-segment re-render replaces the pane content');
+assert.strictEqual(elements['#codePane'].scrollTop, 240,
+  'same-segment re-render restores the pre-render scrollTop');
+
+// E281: a segment switch must not carry over the previous segment's offset...
+reset();
+setCustody(outside);
+setEditorKey('K1'); // pane DOM still belongs to segA; rendering segB is a switch
+elements['#codePane'].scrollTop = 180;
+api.renderEditor(segB);
+assert.strictEqual(elements['#codePane'].scrollTop, 0,
+  'switching to another segment does not carry the old scrollTop');
+// ...while a later same-segment repaint of the new segment keeps its own offset.
+elements['#codePane'].scrollTop = 120;
+api.renderEditor(segB);
+assert.strictEqual(elements['#codePane'].scrollTop, 120,
+  'same-segment re-render of the new segment keeps its own scrollTop');
+
 // E297 behavior retained: same segment, model unchanged, editor still owns the
 // DOM -> DOM-only user text must be adopted before rendering.
 reset();
@@ -273,5 +314,81 @@ assert.strictEqual(segA._focusOnRender, true,
 delete segA._detailLoading;
 segA._focusOnRender = false;
 context.document.activeElement = outside;
+
+// E281: the per-keystroke viewport stabilizer must restore the scrollTop while
+// the caret row was visible, and only minimally reveal it once it left the
+// viewport. Executed from the real app.js source (the logic is the viewport
+// half of E281; editor-render's keepScrollTop is exercised above).
+function appFunctionSource(source, name) {
+  const marker = `function ${name}(`;
+  const start = source.indexOf(marker);
+  assert.ok(start >= 0, `app function ${name} exists`);
+  const brace = source.indexOf('{', start);
+  let depth = 0;
+  for (let i = brace; i < source.length; i += 1) {
+    if (source[i] === '{') depth += 1;
+    else if (source[i] === '}') {
+      depth -= 1;
+      if (depth === 0) return source.slice(start, i + 1);
+    }
+  }
+  throw new Error(`unbalanced function ${name}`);
+}
+{
+  const appSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
+  const pendingRaf = [];
+  const scroller = {
+    scrollTop: 0,
+    clientHeight: 200,
+    getBoundingClientRect: () => ({ top: 0, bottom: 200 }),
+  };
+  const ctx = {
+    console, Math, Date, JSON, Array, Number, String, Object,
+    document: { querySelector: (selector) => (selector === '#codePane' ? scroller : null) },
+    requestAnimationFrame: (callback) => { pendingRaf.push(callback); return pendingRaf.length; },
+  };
+  vm.createContext(ctx);
+  vm.runInContext(
+    appFunctionSource(appSource, 'revealCodeRow') + '\n'
+      + appFunctionSource(appSource, 'stabilizeCaretViewport') + '\n'
+      + 'this.__stabilizeCaretViewport = stabilizeCaretViewport;',
+    ctx,
+  );
+  const stabilize = ctx.__stabilizeCaretViewport;
+  const rect = (top, height = 20) => () => ({ top, bottom: top + height, height });
+
+  // Visible row: native anchoring/focus scrolled the pane; restore the offset.
+  scroller.scrollTop = 100;
+  pendingRaf.length = 0;
+  stabilize({ isConnected: true, getBoundingClientRect: rect(50) });
+  assert.strictEqual(pendingRaf.length, 1, 'stabilization defers the correction to the next frame');
+  scroller.scrollTop = 130;
+  pendingRaf.shift()();
+  assert.strictEqual(scroller.scrollTop, 100,
+    'a caret row that stayed visible keeps its pre-edit viewport position');
+
+  // Row left the viewport below the fold: reveal it with the minimal scroll.
+  scroller.scrollTop = 100;
+  pendingRaf.length = 0;
+  stabilize({ isConnected: true, getBoundingClientRect: rect(300) });
+  pendingRaf.shift()();
+  assert.strictEqual(scroller.scrollTop, 228,
+    'a caret row that fell below the viewport is minimally revealed');
+
+  // Row left the viewport above the fold: same minimal reveal upward.
+  scroller.scrollTop = 100;
+  pendingRaf.length = 0;
+  stabilize({ isConnected: true, getBoundingClientRect: rect(-50) });
+  pendingRaf.shift()();
+  assert.strictEqual(scroller.scrollTop, 42,
+    'a caret row that moved above the viewport is minimally revealed');
+
+  // Detached row: nothing is queued and the scroll position is untouched.
+  scroller.scrollTop = 77;
+  pendingRaf.length = 0;
+  stabilize({ isConnected: false, getBoundingClientRect: () => { throw new Error('must not measure a detached row'); } });
+  assert.strictEqual(pendingRaf.length, 0, 'a detached caret row queues no scroll work');
+  assert.strictEqual(scroller.scrollTop, 77, 'a detached caret row does not move the scrollport');
+}
 
 console.log('EDITOR_RENDER_GUARD_TEST: PASS');

@@ -198,7 +198,7 @@
   - 外部纯文本、只保留 `text/plain` 的剪贴板管理器、或没有本 payload metadata 的外部 HTML（含 `data-tag-id` pill）一律按纯文本插入，不猜 Tag、不重建 Tag 胶囊（`sanitizeHtml` 只保留可读文本）；
   - 单 pill 快捷复制（聚焦 pill Ctrl+C / 复制事件）继续保留 Tag 身份；粘贴到缺少该 Tag 的段时跳过并计数，不插入未绑定 Tag；
   - 粘贴后用同一 token 投影刷新右侧行/字统计；多行粘贴按顺序插入并在行拆分后同步定位新行光标，模型 `tgtRuns/tgtLines/tgt` 与 DOM 行数一致。
-- **守卫**：`tests/test_clipboard_e378.js`（纯 token 管线 + fake DOM 列选择）、`tests/test_confirm_badge_e383.js`（`cut` 监听/三格式/`execCommand("delete")` 静态接线）、`electron/tests/workspace-contract.js`、`docs/SMOKE.md` E378 / E384。
+- **守卫**：`tests/test_clipboard_e378.js`（纯 token 管线 + 真实 `target-selection` DOM 事件：copy/cut 三格式 MIME、mixed 提示、跳过计数、`execCommand("delete")` 与失败回退、粘贴绑定/多行光标/limit 刷新）、`tests/test_confirm_badge_e383.js`（待核验/状态行为）、`electron/tests/workspace-contract.js`、`docs/SMOKE.md` E378 / E384。
 
 ---
 

@@ -403,8 +403,8 @@ assert.ok(html.includes('punctTipToggle') && punctuationView.includes('punctTipE
 assert.ok(app.includes('function ensureSegmentVisible') && app.includes('segListUserScrollAt')
   && app.includes('revealSegmentInList') && punctuationView.includes('rect.height * 0.52'),
   'selection/jump keeps the active row visible and space markers center in the text line');
-assert.ok(hitsView.includes('hit-tb') && hitsDetail.includes('detail-tb'),
-  'TB hits show their termbase name in the list and detail');
+// Behavior: tests/test_hits_view.js asserts TB termbase names render in the hit
+// list (hit-tb-inline) and the detail card (detail-tb) from termBaseDisplayName.
 // Behavior: tests/test_term_quick_add.js asserts first Ctrl+Q with no memory pushes term-pick-tb.
 assert.ok(app.includes('function adjacentVisibleSegment') && panelsMod.includes('moveTargetCaret(delta, caretX)'),
   'single-visual-line target arrows fall through to the adjacent segment');
@@ -432,9 +432,11 @@ assert.ok(html.includes('tourLayer') && onboardingTour.includes('const TOUR_KEY'
 assert.ok(bootGlueMod.includes('getOnboardingTourController')
   && onboardingTour.includes('function create(deps)') && onboardingTour.includes('steps: tourSteps'),
   'onboarding tour is extracted into onboarding-tour.js with a thin app wrapper');
-assert.ok(onboardingTour.includes('settings.hidden = true') && onboardingTour.includes('positionTour();')
-  && !css.includes('transition: left .18s ease'),
-  'replay returns to the workspace and the spotlight positions without a slide transition');
+// Behavior: tests/test_onboarding_tour.js proves replay hides settings,
+// restarts the tour and positions the spotlight. Keep only the visual
+// no-slide-transition rule here (no cheap runtime animation check).
+assert.ok(!css.includes('transition: left .18s ease'),
+  'tour spotlight positions without a slide transition');
 assert.ok(onboardingTour.includes('const DETAILED_TOUR_STEPS') && onboardingTour.includes('TOUR_MODE_KEY')
   && onboardingTour.includes('switchTourMode') && html.includes('id="tourSwitch"')
   && html.includes('id="tourFeatures"') && html.includes('id="tourChapter"')
@@ -443,8 +445,9 @@ assert.ok(onboardingTour.includes('const DETAILED_TOUR_STEPS') && onboardingTour
   && css.includes('.tour-features') && css.includes('.tour-chapter')
   && !onboardingTour.includes('350ms') && !html.includes('350ms'),
   'detailed onboarding is the default, switches to the four-step tour, and keeps copy free of timing trivia');
-assert.ok(onboardingTour.includes('if (event.key === "Escape")') && onboardingTour.includes('advanceTour(-1)'),
-  'the onboarding tour closes with Escape and supports back/forward');
+// Behavior: tests/test_onboarding_tour.js drives real keydown listeners:
+// Escape closes/marks seen, ArrowRight/Left advance/back, and the switch
+// button toggles detailed/simple modes.
 assert.ok(html.includes('id="showContextCard"') && html.includes('id="showDictCard"')
   && app.includes('show_context_card') && app.includes('show_dict_card')
   && app.includes('applyWorkspaceCardVisibility'),

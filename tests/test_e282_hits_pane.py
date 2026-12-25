@@ -1,54 +1,73 @@
 # -*- coding: utf-8 -*-
-"""E282：TM/TB 命中面板不得渲染虚假空态（离线源码契约）。
+"""E282: the TM/TB hits pane must never render a fake empty state (offline).
 
-真机反馈（记录器实锤）：
-1. 确认并自动前进后，命中面板被 detail 加载清空（segment-detail.js 的
-   ctx.hits = []），ambient renderHits 把真实命中画成「当前段没有记忆或
-   术语命中」，稍后内容又自动出现——反复横跳、欺骗用户。
-2. 同文档周期刷新 applySnapshot 无条件 hits = []，同样制造假空态。
-3. 后台刷新失败写全局错误条并整面板重建。
-4. AR 行 hitDomKey 含 tgt，编辑时键变化导致整行重建闪烁。
+Dev-field report (2026-12-15): after confirm + auto-advance, segment-detail
+cleared the pane, so the ambient renderHits painted "no memory or term hits"
+until the next refresh; same-document periodic applySnapshot also cleared hits
+unconditionally; a failed background refresh wrote a global error bar and
+rebuilt the whole pane; AR rows kept `tgt` in their DOM key, rebuilding the
+row on every keystroke.
 
-修复契约见下方断言。
+The old source pins were migrated to behavior guards on real modules / the
+full workspace VM (all offline):
+- detail arrival must not clear/replace ctx.hits (normal merge, locally edited
+  late detail, unavailable detail, cached-detail refresh; zero ctx.hits
+  assignments): tests/test_segment_detail.js -> detailLoadNeverClearsHits.
+- applySnapshot only overrides the hits pane when the snapshot explicitly
+  carries a hits array; a snapshot without hits preserves the visible rows and
+  paints no empty state, while explicit hits still render:
+  tests/test_filter_runtime.js -> applySnapshot block.
+- a real document change clears visible hits, the workspace hits cache and
+  in-flight request tokens, sets the honest loading state and clears the old
+  error before the replacement snapshot is installed; a same-document refresh
+  leaves hits/cache/tokens alone:
+  tests/test_engine_generation_guards.js -> documentChangeClearsHitsAndCache;
+  tests/test_filter_runtime.js -> document-change block (app wiring).
+- window slides (applySegmentWindow / loadMoreSegments) clear hits from the
+  old current row, show loading and reload hits exactly once for the new
+  current row, in order snapshot -> clear -> reload -> render/detail:
+  tests/test_filter_runtime.js -> windowSlideResetsHitsAndReloads (real
+  segment-list.js module with boundary stubs).
+- background error behavior: an ordinary background failure keeps old hits in
+  place with no global error and no pane rebuild; a background reload that owns
+  a visible loading state must surface the error; a background reload that
+  gave up on its retry must still settle loading and repaint to hide the hint:
+  tests/test_filter_runtime.js -> E316 block, quiet-background block,
+  retry-exhausted block.
+- AR identity/DOM key ignore target-only differences while still separating
+  different src/res, and non-AR identities still include tgt:
+  tests/test_hits_core.js -> AR identity block.
+
+Only one static fact remains: the cross-module shared-object wiring that lets
+engine-sync invalidate the workspace hits cache and in-flight request tokens on
+a real document change. A module behavior harness supplies its own Map/token
+manager, so it cannot prove app.js passes the *same* hitsCache/hitsManager.
+Everything else is covered by the behavior tests listed above.
+
+Known follow-up (found during migration, product untouched): the real
+electron/sidecar.py `_workspace_normalize` snapshot still returns an explicit
+`hits: []`. In real same-document full-snapshot refreshes that makes
+`Array.isArray(snapshot.hits)` true and overrides the visible hits with `[]`;
+the app-level guard here uses snapshots without a hits field (the E282 design
+assumption). Tracked for a separate bug-fix change (drop `hits` from the
+normalize snapshot or only accept empties on documentChanged).
 """
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 app = (ROOT / "electron" / "workspace" / "app.js").read_text(encoding="utf-8")
-detail = (ROOT / "electron" / "workspace" / "segment-detail.js").read_text(encoding="utf-8")
-core = (ROOT / "electron" / "workspace" / "hits-core.js").read_text(encoding="utf-8")
-seg = (ROOT / "electron" / "workspace" / "segment-list.js").read_text(encoding="utf-8")
-sync = (ROOT / "electron" / "workspace" / "engine-sync.js").read_text(encoding="utf-8")
 
-# 1. detail 加载不得清空命中面板（命中生命周期唯一所有者是 loadHitsForSegment）
-assert "ctx.hits = [];" not in detail, "segment-detail 仍在清空 hits"
-assert "E282" in detail, "segment-detail 缺少 E282 归属注释"
-
-# 2. applySnapshot 只在快照显式携带 hits 时覆盖，不得无条件清空
-assert "if (Array.isArray(snapshot.hits)) hits = snapshot.hits;" in app, \
-    "applySnapshot 必须改为条件覆盖 hits"
-assert "hits = Array.isArray(snapshot.hits) ? snapshot.hits : [];" not in app, \
-    "applySnapshot 仍在无条件清空 hits"
-
-# 3. docChanged 路径负责跨文档清空（含缓存与请求令牌）
-assert "if (docChanged) {" in sync and "hitsCache.clear();" in sync, \
-    "docChanged 未负责跨文档命中作废"
-
-# 4. 窗口滑动后清空并按新当前段重载命中（两个调用点）
-assert "E282: 窗口滑动后当前段身份可能变化" in seg, "applySegmentWindow 缺少命中重置与重载"
-assert "E282: 同 applySegmentWindow" in seg, "loadMoreSegments 缺少命中重置与重载"
-assert seg.count('setHitsLoadingKey("");') >= 2 and seg.count("loadHitsForSegment(getSegments()[state.current], state.current).catch") >= 2, \
-    "窗口滑动路径缺少命中重置与重载"
-
-# 5. 普通后台刷新失败不写全局错误条、不重建面板；但若它接管的正是
-#    仍在前台的 loading（hitsLoading=true），必须收尾显示错误，不能停在加载。
-assert "if (!background || hitsLoading) {\n      hitsError =" in app, \
-    "只有普通后台失败才能保持面板原位；接管 loading 的后台失败必须写 hitsError"
-assert "(!background || wasLoading)) renderHits();" in app, \
-    "后台请求结束 loading 后必须重新渲染以隐藏 loading 提示"
-
-# 6. AR 行身份不含 tgt
-assert 'if (hit.type !== "AR") parts.push(String(hit.tgt || ""));' in core, \
-    "AR 行 hitIdentity 未去 tgt"
+# 跨模块共享接线：docChanged 的命中作废（hitsCache.clear / hitsManager.invalidate）
+# 必须落在 app 的同一个缓存与请求令牌管理器上，行为见文档串上列出的两个测试。
+engineBlock = re.search(
+    r"const engineSync = window\.SerapiEngineSync\.create\(\{([\s\S]*?)\n\}\);", app
+)
+assert engineBlock, "app.js 缺少 engineSync 创建接线"
+engineDeps = engineBlock.group(1)
+assert re.search(r"\bhitsCache\b", engineDeps), \
+    "engine-sync 必须注入 app 的 hitsCache，docChanged 才能清掉工作区命中缓存"
+assert re.search(r"\bhitsManager\b", engineDeps), \
+    "engine-sync 必须注入 app 的 hitsManager，docChanged 才能作废在途命中请求令牌"
 
 print("E282_HITS_PANE_TEST: PASS")

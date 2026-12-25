@@ -86,10 +86,9 @@ assert.strictEqual(targetStateText({ status: 'reviewer2' }), 'R2',
 assert.strictEqual(targetStateText({ status: 'reviewer2', locked: true, _confirmSettling: true }), 'R2 · 锁定 · 待核验',
   'locked and pending-verification suffixes combine');
 assert.strictEqual(targetStateText(null), '—');
-const targetSel = fs.readFileSync(path.join(WORKSPACE, 'target-selection.js'), 'utf8');
-assert.ok(targetSel.includes('document.addEventListener("cut"')
-  && targetSel.includes('document.execCommand("delete")')
-  && targetSel.includes('application/x-serapi-fragment'),
-  'Cut shares the E378 payload and deletes through the native edit transaction');
+// E384 Cut shares the E378 payload and deletes through the native edit
+// transaction. That behavior is driven through the real target-selection
+// listeners (payload/MIME, delete, read-only source/mixed/locked/failed
+// execCommand branches) in tests/test_clipboard_e378.js §4d.
 
 console.log('CONFIRM_BADGE_E383_TEST: PASS');

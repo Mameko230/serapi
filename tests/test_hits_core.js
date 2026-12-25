@@ -17,6 +17,34 @@ assert.strictEqual(H.visibleHits(hits, 'TB', 'tm').length, 1);
 assert.strictEqual(H.hitIdentity(hits[1]), ['TM', 'tm', 'd', '1', 'c', 'd'].join('\u0001'));
 assert.ok(H.hitDomKey(hits[1]));
 assert.notStrictEqual(H.hitDomKey(hits[0]), H.hitDomKey(hits[1]));
+
+// E282: AR (auto-replace suggestion) rows derive their target from the live
+// segment translation, so every keystroke changes `tgt`. Their identity and
+// DOM key must ignore target-only changes so the row is patched in place
+// instead of rebuilt (the pane used to flicker on each edit). Source/row
+// differences must still yield distinct rows, and non-AR hits keep `tgt` in
+// their identity so a changed memory translation remains a separate row.
+const arRow = { type: 'AR', res: 'ar', doc: 'd', rowNo: 2, src: 'alpha beta', tgt: 'alpha gamma' };
+const arRetyped = { type: 'AR', res: 'ar', doc: 'd', rowNo: 2, src: 'alpha beta', tgt: 'alpha delta' };
+assert.strictEqual(H.hitIdentity(arRetyped), H.hitIdentity(arRow),
+  'AR identity must ignore a target-only difference (target is derived from the live translation)');
+assert.strictEqual(H.hitDomKey(arRetyped), H.hitDomKey(arRow),
+  'AR DOM key must stay stable while only the derived target text changes');
+assert.notStrictEqual(
+  H.hitIdentity({ ...arRow, src: 'alpha beta!' }),
+  H.hitIdentity(arRow),
+  'AR identity must still distinguish a different source match',
+);
+assert.notStrictEqual(
+  H.hitDomKey({ ...arRow, res: 'ar-other' }),
+  H.hitDomKey(arRow),
+  'AR DOM key must still distinguish a different replacement resource',
+);
+const tmRetyped = { ...hits[1], tgt: 'other target' };
+assert.notStrictEqual(H.hitIdentity(tmRetyped), H.hitIdentity(hits[1]),
+  'non-AR hit identity must keep the target: a different memory translation is a different hit');
+assert.notStrictEqual(H.hitDomKey(tmRetyped), H.hitDomKey(hits[1]),
+  'non-AR DOM key must still change when the target translation changes');
 assert.deepStrictEqual(
   JSON.parse(JSON.stringify(H.hitTagStats({
     tgtTokens: [
