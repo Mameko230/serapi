@@ -13,6 +13,7 @@
     const selectQaIssues = deps.selectQaIssues;
     const setQaIssues = deps.setQaIssues;
     const getHits = deps.getHits;
+    const isHitsPending = typeof deps.isHitsPending === "function" ? deps.isHitsPending : () => false;
     const getTagProfileUi = deps.getTagProfileUi;
     const getWorkspaceSource = deps.getWorkspaceSource;
     const getCurrentDocumentUrl = deps.getCurrentDocumentUrl;
@@ -168,9 +169,25 @@
     
     function scheduleLiveQaLint(seg, delay) {
       if (!seg || !seg.key || getWorkspaceSource() !== "engine-listRows") return;
+      // E392: delay 0 means "next macrotask", but immediate requests are
+      // coalesced with an in-flight hits refresh (its completion reschedules)
+      // and an unfinished detail load (detail-ready reschedules). This keeps
+      // QA from painting a transient result from stale hits/source.
+      if (delay === 0) {
+        if (isHitsPending(seg)) return;
+        const segs = getSegments();
+        const index = segs.indexOf(seg);
+        const current = index >= 0 && state.current === index && segs[state.current] === seg;
+        if (current && !seg._detailLoaded && !seg._detailUnavailable) return;
+      }
       clearTimeout(qaLintTimer);
       const key = String(seg.key);
       const generation = qaGate.begin("qa");
+      // 0 means "next macrotask" (the caller already coalesced in-flight
+      // hits/detail work); missing/invalid delay keeps the 320ms debounce used
+      // by typing and segment switches.
+      const numericDelay = delay === undefined || delay === null || delay === '' ? NaN : Number(delay);
+      const effectiveDelay = Number.isFinite(numericDelay) ? Math.max(0, numericDelay) : 320;
       qaLintTimer = setTimeout(async () => {
         if (!qaGate.isCurrent("qa", generation)) return;
         const live = getSegments()[state.current];
@@ -204,7 +221,7 @@
             renderQA();
           }
         } catch (_) {}
-      }, Math.max(0, Number(delay) || 320));
+      }, effectiveDelay);
     }
     
     const QA_RULE_LABELS = { digits: "数字", tags: "Tag", width: "全半角", terms: "术语", lineLength: "行长度" };

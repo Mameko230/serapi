@@ -83,6 +83,83 @@ Q.render();
 assert.strictEqual(els['#qaCount'].textContent, '0');
 assert.ok(els['#qaSeverity'].textContent.includes('无问题'));
 
+// E392: identical QA results must not rewrite the rail DOM (the same lint
+// result can arrive from cached hits and a background refresh). QA rail
+// rendering also never touches CSS Custom Highlights.
+{
+  let listHtml = '';
+  let countText = '';
+  let severityText = '';
+  let severityHtml = '';
+  let railText = '';
+  const writes = [];
+  const tracked = {
+    '#qaCount': {
+      get textContent() { return countText; },
+      set textContent(v) { writes.push('count'); countText = String(v); },
+    },
+    '#qaList': {
+      get innerHTML() { return listHtml; },
+      set innerHTML(v) { writes.push('list'); listHtml = String(v); },
+    },
+    '#qaSeverity': {
+      get textContent() { return severityText; },
+      set textContent(v) { writes.push('severity'); severityText = String(v); },
+      get innerHTML() { return severityHtml; },
+      set innerHTML(v) { writes.push('severity'); severityHtml = String(v); },
+    },
+    '#railQualityCount': {
+      get textContent() { return railText; },
+      set textContent(v) { writes.push('rail'); railText = String(v); },
+    },
+  };
+  let issues2 = [];
+  let quotes2 = [];
+  let activeRules = 1;
+  let highlightMutations = 0;
+  const previousCss = context.CSS;
+  context.CSS = { highlights: {
+    set() { highlightMutations += 1; },
+    delete() { highlightMutations += 1; },
+    get() { return null; },
+  } };
+  try {
+    const V = context.window.SerapiQaView.create({
+      document: { querySelector: () => null },
+      $(selector) { return tracked[selector] || { textContent: '', innerHTML: '' }; },
+      $$() { return []; },
+      state: { current: 0 },
+      esc: (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
+      getSegments: () => [{ no: 9, key: 'synthetic-9', tgtLines: [] }],
+      selectQaIssues: () => issues2,
+      getQuoteIssues: () => quotes2,
+      setQuoteIssues(v) { quotes2 = v; },
+      quoteIssuesFromLines: () => quotes2,
+      activeRuleCount: () => activeRules,
+      focusQA() {}, findQuoteOtherSide() {}, openQaSettings() {}, ignoreQaRule() {},
+    });
+    issues2 = [{ severity: 'warn', rule: '术语', ruleKey: 'terms', line: 0, msg: 'term' }];
+    V.render();
+    const firstWrites = writes.length;
+    assert.ok(firstWrites > 0, 'the first QA render writes the rail');
+    V.render();
+    assert.strictEqual(writes.length, firstWrites,
+      'identical QA results skip the rail DOM rewrite (no duplicate repaint)');
+    activeRules = 0;
+    V.render();
+    assert.ok(writes.length > firstWrites,
+      'an active-rule count change still re-renders the QA empty state');
+    const beforeChange = writes.length;
+    issues2 = [{ severity: 'error', rule: '数字', ruleKey: 'digits', line: 2, msg: 'digit' }];
+    V.render();
+    assert.ok(writes.length > beforeChange, 'changed QA issues re-render the rail');
+    assert.strictEqual(highlightMutations, 0,
+      'QA rail rendering never mutates CSS Custom Highlights');
+  } finally {
+    context.CSS = previousCss;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Live QA lint (real qa-intelligence.js + real TagCore + real async gate).
 // Segment switch schedules a 320ms rerun with the latest TB hits; typing
@@ -129,12 +206,15 @@ async function liveQaLintBehavior() {
 
   const segA = { no: 3, key: 'row-a', srcRuns: [[{ t: 'text', v: 'SRC-A' }]], qa: 0 };
   const segB = { no: 4, key: 'row-b', srcRuns: [[{ t: 'text', v: 'SRC-B' }]], qa: 0 };
+  segA._detailLoaded = true;
+  segB._detailLoaded = true;
   const segments = [segA, segB];
   const state = { current: 0 };
   const lintCalls = [];
   const lintQueue = [];
   let qaIssues = [];
   let hits = [];
+  let hitsPending = false;
   let renders = 0;
   let configCalls = 0;
   const flushMicrotasks = async () => { for (let i = 0; i < 12; i += 1) await Promise.resolve(); };
@@ -161,6 +241,7 @@ async function liveQaLintBehavior() {
     selectQaIssues: () => qaIssues,
     setQaIssues: (value) => { qaIssues = value; },
     getHits: () => hits,
+    isHitsPending: () => hitsPending,
     getTagProfileUi: () => ({ getTagProfileSettings: () => ({
       lineLimit: 50, rowLimit: 2, maxLines: 3, compareSourceLines: true,
       compareSourceMaxLine: false, weighted: false,
@@ -234,9 +315,11 @@ async function liveQaLintBehavior() {
   hits = [{ type: 'TB', src: 'latest-src', tgt: 'latest-tgt' }];
   QI.scheduleLiveQaLint(segA, 0);
   assert.strictEqual(scheduled.size, 1, 'rescheduling live lint cancels the older pending timer');
-  await runTimer(320);
+  assert.ok([...scheduled.values()].every((timer) => timer.ms === 0),
+    'delay 0 schedules live lint on the next macrotask, not the 320ms debounce');
+  await runTimer(0);
   await flushMicrotasks();
-  assert.strictEqual(lintCalls.length, 1, 'typing reruns lint once after debounce');
+  assert.strictEqual(lintCalls.length, 1, 'two immediate schedules still rerun lint once');
   assert.strictEqual(lintCalls[0].terms[0].source, 'latest-src',
     'QA reads TB hits when the lint runs, not when it was scheduled');
 
@@ -275,11 +358,11 @@ async function liveQaLintBehavior() {
     ok: true, result: { ok: true, warnings: [{ rule: 'terms', label: '术语', message: 'fresh', line: 0 }] },
   }));
   QI.scheduleLiveQaLint(segA, 0);
-  const firstRun = fireTimer(320);
+  const firstRun = fireTimer(0);
   await flushMicrotasks();
   assert.strictEqual(lintCalls.length, 1, 'the first lint request is in flight');
   QI.scheduleLiveQaLint(segA, 0);
-  await runTimer(320);
+  await runTimer(0);
   await flushMicrotasks();
   assert.strictEqual(lintCalls.length, 2);
   releaseFirst({
@@ -290,6 +373,29 @@ async function liveQaLintBehavior() {
   assert.strictEqual(qaIssues.length, 1, 'only the newest lint result is applied');
   assert.strictEqual(qaIssues[0].msg, 'fresh', 'the late older-generation result is ignored');
   assert.strictEqual(segA.qa, 1);
+
+  // 6) E392: immediate QA waits for in-flight hits and unfinished detail, then
+  // runs on the next macrotask once both inputs are ready.
+  lintCalls.length = 0;
+  scheduled.clear();
+  state.current = 0;
+  qaIssues = [];
+  hitsPending = true;
+  segA._detailLoaded = true;
+  QI.scheduleLiveQaLint(segA, 0);
+  assert.strictEqual(scheduled.size, 0, 'immediate QA waits while a hits refresh is in flight');
+  hitsPending = false;
+  segA._detailLoaded = false;
+  QI.scheduleLiveQaLint(segA, 0);
+  assert.strictEqual(scheduled.size, 0, 'immediate QA waits for an unfinished detail load');
+  segA._detailLoaded = true;
+  QI.scheduleLiveQaLint(segA, 0);
+  assert.ok([...scheduled.values()].some((timer) => timer.ms === 0),
+    'immediate QA schedules once hits and detail are ready');
+  await runTimer(0);
+  await flushMicrotasks();
+  assert.strictEqual(lintCalls.length, 1, 'ready inputs produce one immediate lint');
+  assert.strictEqual(segA.qa, 0, 'empty lint result updates the segment QA count');
 }
 
 // ---------------------------------------------------------------------------

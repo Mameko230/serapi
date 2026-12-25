@@ -6,6 +6,8 @@
 
 ## 待发版摘要
 
+E392：实时 QA 的 0ms 触发真正在下一 macrotask 执行（不再被 `Number(delay) || 320` 降成 320ms）；0ms 请求与进行中的 hits 刷新/未完成 detail 加载合并，完成后再触发；QA 结果相同时不重写右栏 DOM、不触碰编辑器/术语高亮；输入与切段仍保留 320ms 去抖。
+
 E391：修复 TM 命中详情缺少“更新”历史——`bridge/hits.js` 的 TM 映射现在转发 Engine 的 `modifier/lastModified` 为 `modifiedBy/modifiedTime`，`electron/sidecar.py` 的 TM 分支补旧键回退（显式 `modified*` 仍优先）；TM 详情与 TB 一样可显示更新者/更新时间。
 
 E390：修复旧版 HKCU `CookieSnapshot` 注册表清理使用错误键名——`electron/main.js` 的单反斜杠 JS 字面量导致运行时实参丢失反斜杠（`HKCUSoftwareSerapi`），清理命令静默无效；改为真实 `HKCU\Software\Serapi`。文件快照清理/profile 迁移/退出清理逻辑不变。
@@ -24,6 +26,7 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | 行为改进（实时 QA 调度；A，owner `qa-intelligence` + `qa-view` + `app` 接线） | E392 实时 QA 0ms 触发 + hits/detail 合并 + 结果签名短路（不产生高亮抖动） | 待建 PR | lead | 离线行为/全量 183/183 + 隔离 dev fixture 启动通过；真实 memoQ/安装版手感待复测 |
 | 待发版 | 修复（TM 详情历史；B，owner `bridge/hits.js` + `electron/sidecar.py` 字段映射） | E391 TM 命中详情缺少“更新”历史：转发并归一化 `modifier/lastModified` | 待建 PR | lead | 离线行为（修复前红/后绿）；真实 memoQ TM 响应待真机 |
 | 待发版 | 修复（旧 profile cookie 快照清理；A，owner `electron/main.js`） | E390 旧版 HKCU `CookieSnapshot` 清理命令使用错误键名（单反斜杠被转义丢失） | 待建 PR | lead | 离线行为（修复前红/后绿）；真实 Windows 旧键清理待真机 |
 | 待发版 | 修复（命中面板生命周期；A，owner electron/sidecar.py 快照形状） | E389 sidecar normalize 快照省略 `hits`，同文档全量快照不再清空命中面板 | 待建 PR | lead | 离线行为 + 全量 183/183；真实 memoQ/安装版待验证 |
@@ -107,3 +110,11 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 - **修复（B，owner `bridge/hits.js` + `electron/sidecar.py` 字段映射；两模块但只增加响应字段，不新增依赖/不改变消费者 API 形态）**：bridge TM push 增加 `modifiedBy: String(h.modifier || '')`、`modifiedTime: String(h.lastModified || '').slice(0, 19)`（与 TB 的 19 位截断一致）；sidecar TM 分支改为 `modifiedBy || modifier`、`modifiedTime || lastModified`（显式 `modified*` 优先，与 TB 对齐）。不改 hit 正文/Tag/插入/缓存/网络/存储。
 - **守卫**：`tests/test_new_editor_hits.js` 的 TM push 断言 `modifiedBy='user-a-updated'`、`modifiedTime='2026-01-04T10:00:00'`（并保留 user/time 断言）；`tests/test_sidecar_hit_tokens.py` 增加 TM 旧键归一化与显式优先两组断言；`tests/test_hits_detail.js` 已覆盖真实 `renderHitDetail` 的 TM/TB 更新+创建历史渲染。修复前红（bridge `actual: undefined`，sidecar `modifiedBy: ''`）/修复后绿；全量 183/183、Electron 12/12、check_arch PASS。
 - **待真机**：真实 memoQ TM 响应是否稳定提供 `modifier/lastModified` 仍待隔离 dev 合成测试文档确认（见 SMOKE E391）；本轮只做离线合成响应验证，未登录/未触碰安装版。v2.5.4 仍 latest；E391 进入待发版。
+
+### E392 实时 QA 0ms 触发 + 不产生高亮抖动（2026-12-25）
+
+- **问题**：`scheduleLiveQaLint(seg, delay)` 末尾用 `Math.max(0, Number(delay) || 320)`，调用方传 `0`（缓存 hits 显示后、hits 响应后、detail 就绪/缓存重入、QA 选项切换）也实际变成 320ms 去抖，QA 面板与问题计数最多少更新约 320ms。直接把 `0` 改成立即执行又会让被 320ms 合并掉的两类触发拆成两次 lint：缓存命中（旧 TB terms）→150ms 后台重验证（fresh terms）；首次 detail（provisional 正文）→hits 返回。虽然 QA rail 不写 `CSS.highlights`/编辑器 DOM（不会造成术语/标点高亮抖动），但 QA 列表可能先显示旧结果再刷新。
+- **实现（A，owner `qa-intelligence` / `qa-view`，`app.js` 仅 deps 接线与既有 hits 路径调用）**：`qa-intelligence` 的 0ms 真正在下一 macrotask 执行（缺省/非法 delay 仍 320ms，负值夹 0）；`delay===0` 时若 `isHitsPending(seg)`（hits 请求在飞/待重验证）或当前段 detail 未 loaded 且未 unavailable，则跳过本次，由 hits 成功/失败或 detail 就绪路径再次调度；`app.js` 对 `qaIntelligence` 增加一行 `isHitsPending` dep，缓存命中快速路径不再立即 lint（等 150ms 后台重验证成功/失败后再调度），成功/失败分支在调度前清对应 `hitsLoadingKey`；`qa-view.render()` 用当前 segment/key + activeRuleCount + 可见 issue 字段签名短路，相同结果不重写右栏 DOM。输入/切段（320ms）与 `qa.config` 读取、lint 请求形状、编辑器/术语/标点高亮通道均不变。
+- **不改/边界**：不改 `lint()`/QA 规则/术语高亮/标点/选区高亮/`CSS.highlights` 写入；不新增网络/存储/遥测；不改变 `renderQA` 的 issue 数据结构；只去掉无意义重绘和旧结果闪烁窗口。
+- **守卫**：`tests/test_qa_view.js`（0ms 定时器为 0ms、hits/detail 未就绪跳过、ready 后一次 lint、相同 QA 结果不重写右栏、QA render 零 `CSS.highlights` 变更）；`tests/test_filter_runtime.js`（真实 app：缓存选择 0ms 不 lint 旧缓存 TB terms →后台重验证后仅一次 fresh lint；detail 未就绪跳过→detail-ready 一次 fresh lint）。临时变异：0ms 改回 320、签名短路关闭、hits 网关关闭、detail 网关关闭、缓存路径提前 lint 均按预期红并 byte-exact 还原。
+- **验证/待真机**：全量 183/183、Electron 12/12、check_arch PASS；隔离 dev（`D:\SerapiDev\launch-isolated-dev.ps1 -Fixture`，无真实登录）启动/CDP 9224 通过、写入只落 gitignored runtime session（安装版 profile / `~/.serapi` 最近写入 0）。真实 memoQ 长文档/连续输入手感与视觉待按 SMOKE E392 复测；v2.5.4 仍 latest，E392 进入待发版。

@@ -1608,3 +1608,14 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 3. 创建与更新完全相同：按现有抑制规则只显示一条；无历史字段：不显示空历史块；TB 现有「更新/创建」展示不回归。
 4. 守卫：`tests/test_new_editor_hits.js`（TM push 转发 modifiedBy/modifiedTime）、`tests/test_sidecar_hit_tokens.py`（TM 旧键回退与显式优先）、`tests/test_hits_detail.js`（真实 renderHitDetail 历史渲染）；修复前红/修复后绿；全量 183/183、Electron 12/12、check_arch PASS。
 5. 结果：☐ 待真实 memoQ/安装版复测；本轮无真实登录/真机，仅离线合成响应验证。
+
+## E392 实时 QA 0ms 触发 + 不产生高亮抖动（2026-12-25）
+
+> 状态：☐ 待真实 memoQ/安装版手感复测（离线 183/183 + fake-timer/full-app harness 通过；隔离 dev fixture 启动/CDP 通过）。只用隔离 dev（`D:\SerapiDev\launch-isolated-dev.ps1`），不操作安装版或真实用户项目。
+
+1. 选中已缓存段（快速切走再切回）或触发后台命中重验证：QA 面板不应先显示缓存旧 TB 术语的临时告警再刷新；fresh hits 返回后一次更新（0ms 触发立即执行）。
+2. 首次打开段且 detail 较慢：detail 未完成时不显示基于旧正文/旧命中的临时 QA；detail 与 hits 就绪后立即 lint；输入/切段仍保留 320ms 去抖，不重复乱序。
+3. 高亮稳定：QA 刷新或相同 lint 结果重复返回时，编辑器术语/标点/选区高亮不重建、不闪烁，光标与滚动位置不变；右栏 QA 相同结果不重写列表。
+4. QA 选项切换即时生效；连续输入时 lint 请求数不因 0ms 增加（typing 仍 320ms）。
+5. 守卫：`tests/test_qa_view.js`（0ms/网关/签名短路/`CSS.highlights` 零变更）、`tests/test_filter_runtime.js`（缓存重验证只 lint 一次、detail-ready 只 lint 一次）。变异红验证 + 全量 183/183、Electron 12/12、check_arch PASS。
+6. 结果：☐ 待真实 memoQ/安装版复测；本轮隔离 dev fixture 仅验证启动/CDP/隔离写入，无真实内容读取。
