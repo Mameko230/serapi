@@ -59,6 +59,8 @@ Boundary/P0：workspace / bridge / sidecar / host / IPC / P0
 
 模块测试按 `docs/MODULE_GOVERNANCE.md` 写在 owner 模块的测试文件；没有直接测试时必须在 PR 写原因和 SMOKE 编号。仅靠全局 contract 的源码字符串断言不算模块行为测试。
 
+守卫层级、行为/静态选层、红验证与存量迁移统一按 [GUARD_STANDARD.md](GUARD_STANDARD.md)：能行为测试的必须行为测试；静态只守接线/边界/策略/构建且保持最小、可辨红；删除静态 pin 前必须有等价行为覆盖；PR 必须说明守的层级与保留静态的理由。
+
 所有 bug 修复：
 
 ```text

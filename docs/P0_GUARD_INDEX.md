@@ -3,6 +3,7 @@
 > 用途：把 `docs/MUST_DO.md` 的 P0 红线映射到具体守卫、真机步骤和当前状态。
 > 非 P0 的功能维持清单见 `docs/FEATURE_GUARD_INDEX.md`。
 > 修改任何涉及 P0 的代码前，先找到对应编号；改完后必须让对应守卫变绿，或明确标记“待真机验证”。
+> 守卫分层与写法统一按 [GUARD_STANDARD.md](GUARD_STANDARD.md)。
 
 状态：
 - ✅ 有离线守卫且通过

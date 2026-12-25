@@ -3,6 +3,7 @@
 > 这个文件回答：**这个功能/行为由哪条测试或冒烟守住？**
 > 完整历史行已归档到 [`archive/feature-guard/FEATURE_GUARD_INDEX_2026-12-08.md`](archive/feature-guard/FEATURE_GUARD_INDEX_2026-12-08.md)。
 > 当前只保留 P0、核心交互和最近版本；新增功能仍在本文件补一行。
+> 守卫分层与写法统一按 [GUARD_STANDARD.md](GUARD_STANDARD.md)。
 
 ## P0
 
