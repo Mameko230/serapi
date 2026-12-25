@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | E397 Ctrl+R 重载后连接标签误显示未连接 | #383 | Mameko230 | 行为测试 + dev 真机 Ctrl+R |
 | 待发版 | ui | E398 底部浮窗收敛：静默后台状态与重复成功提示 | #384 | Mameko230 | 行为测试 + dev 真机（见详细记录） |
 | 待发版 | perf | CPU 性能预算进入全量 CI（过滤/TM 跳转/命中身份） | #361 | Mameko230 | `tests/test_perf_budget.js` |
 | 待发版 | release | Release body 由 evidence 生成（ADR-0031） | #361 | Mameko230 | `tests/test_release_notes.py` |
@@ -23,6 +24,12 @@
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
 
+### E397 Ctrl+R 重载后连接标签误显示未连接（2026-12-26）
+
+- **问题/根因（A，用户报告；owner `app.js` 既有 `updateDataSource`）**：Ctrl+R 后 2500 段数据、记忆段、`virtualDocumentUrl` 都恢复，但顶栏连接标签停在 HTML 默认的 `memoQ 未连接`。`updateDataSource()` 先查询 `#dataSource`，该节点已不在 `index.html`，于是提前 `return`，后面的 `setConnectionState(true)` 永远不执行。全新启动因稍后收到 `bridge-ready` 事件而看似正常；重载的新 renderer 收不到之前的事件，所以暴露。
+- **实现**：由 `workspaceSource === "engine-listRows"` 计算连接状态，先调用 `setConnectionState(connected)`，再尝试更新仅为兼容旧 DOM 外壳保留的可选 `#dataSource`；删除不再可达的旧“已加载 memoQ 实时数据”成功 toast（不复活浮窗）。未改数据来源、桥接状态机、写回、存储或网络。
+- **数据流向/边界**：无新增网络/存储/IPC；只根据现有内存状态更新可见连接标签，不记录或输出正文、URL、GUID、账号。
+- **守卫与验证**：新增 `tests/test_workspace_connection_state.js`（真实 app 函数；缺失/存在旧节点，engine-listRows 显示已连接、非 engine 显示未连接，且无成功 toast）；`run_all --full` 191/191、Electron 12/12、`check_arch` PASS。dev 真机合成测试文档严格重载：timeOrigin 变化且旧 marker 消失后，`memoQ 未连接 → memoQ 已连接`、offline class 移除、segments=2500、记忆段保留、`virtualDocumentUrl` 匹配、无 loading/booting 标志、无运行时异常。
 ### E398 底部浮窗收敛（2026-12-26）
 
 - **问题/决定（B，用户反馈）**：底部全局 toast 过于频繁，包括后台 bridge handshake 未就绪、自动更新检查提示“已是最新版本”、文档就绪/成功确认等不需要用户处理的代码层状态。用户要求只在有必要提醒时弹，例如核验失败。

@@ -53,8 +53,8 @@ let nativeProgressAt = 0;
 let nativeProgressAttemptAt = 0;
 let nativeProgressInFlight = false;
 let nativeProgressQueuedForce = false;
+// Connection visibility follows workspaceSource, not legacy DOM nodes.
 let workspaceSource = "empty";
-let dataSourceAnnounced = false;
 let ambientWorkSeq = 0;
 let ambientWorkTimer = 0;
 let ambientWorkIdle = 0;
@@ -234,18 +234,18 @@ function setConnectionState(connected) {
 }
 
 function updateDataSource() {
+  // #dataSource no longer exists in index.html: always update the live
+  // connection label, including Ctrl+R with restored rows and no bridge event.
+  // Keep optional legacy inline text best-effort, but never return before the
+  // connection state is updated.
+  const connected = workspaceSource === "engine-listRows";
+  setConnectionState(connected);
   const el = document.querySelector("#dataSource");
   if (!el) return;
-  if (workspaceSource === "engine-listRows") {
-    setConnectionState(true);
+  if (connected) {
     el.textContent = `数据：memoQ 实时 · ${segments.length} 段`;
     el.classList.add("live");
-    if (!dataSourceAnnounced) {
-      dataSourceAnnounced = true;
-      toast(`已加载 memoQ 实时数据：${segments.length} 段`);
-    }
   } else {
-    setConnectionState(false);
     el.textContent = "数据：未连接";
     el.classList.remove("live");
   }
