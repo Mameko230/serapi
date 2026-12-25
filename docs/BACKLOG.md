@@ -98,7 +98,7 @@
 
 ### 15. 供应链治理：pin + lock + grouped updates
 
-- 状态：`待方案`
+- 状态：`已实现（2026-12-25；精确 pin、Dependabot 分组、runtime audit；守卫 tests/test_dependency_policy.py）`
 - 现状：Electron 本体已精确钉死，但 `electron-builder`、`ws` 仍有 caret 范围；依赖升级主要靠记忆。
 - 目标：
   - `electron-builder`、`ws` 改为精确版本并保留 `package-lock.json`；

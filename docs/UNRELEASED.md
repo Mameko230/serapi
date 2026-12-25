@@ -2,7 +2,7 @@
 
 > 基线：`v2.5.5`
 > 最后更新：2026-12-25
-> 维护规则：**每个合入 `main` 的功能或修复，作者在同一个 PR 里加一条**。`CHANGELOG.md` 和 `docs/RELEASE_$ver.md` 只在发版时由 release manager 从本文件整理，不在这里写发布历史。
+> 维护规则：**每个合入 `main` 的功能或修复，作者在同一个 PR 里加一条**。`CHANGELOG.md` 只收已发布版本；`docs/release-evidence.json` 的 `notes` 是 Release body 摘要的来源，最终正文由 `scripts/release_notes.py` 生成，不在这里写发布历史。
 
 ## 待发版摘要
 
@@ -13,12 +13,19 @@
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
 | 待发版 | perf | CPU 性能预算进入全量 CI（过滤/TM 跳转/命中身份） | #361 | Mameko230 | `tests/test_perf_budget.js` |
+| 待发版 | release | Release body 由 evidence 生成（ADR-0031） | #361 | Mameko230 | `tests/test_release_notes.py` |
+| 待发版 | chore | 精确 pin 运行时/打包依赖；Dependabot 分组；CI runtime audit | #361 | Mameko230 | `tests/test_dependency_policy.py` + npm audit |
 | 待发版 | chore | 治理文档机器事实块由脚本生成并接入 check_arch | #361 | Mameko230 | `tests/test_sync_docs.py` |
 | — | — | （2.5.5 已发布，待发版条目已清空） | — | — | — |
 
 ## 详细记录
 
-<!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+<!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### Release body 从 evidence 生成（ADR-0031）
+
+- `scripts/release_notes.py` 先复用 `release_channel.validate_evidence()`，再从 `release-evidence.json` 渲染 `## 更新摘要`、channel、P0 证据表和 installer checksum 行；tag workflow 不再读取手写 `RELEASE_$ver.md`。
+- `tests/test_release_notes.py` 覆盖 latest/prerelease、notes/证据变化、错误 version/installer、notes 含 `##` 失败关闭；`tests/test_release_workflow.py` 改为要求 workflow 调用生成器并禁止读手写正文。
 
 ### 治理文档机器事实块（2026-12-25）
 
@@ -29,6 +36,11 @@
 
 - `tests/test_perf_budget.js` 用真实纯模块 `filter-query.js`/`hits-core.js` 在合成数据上测全文过滤、TM 跳转匹配、命中身份 3 条 CPU 路径；阈值集中在 `tests/perf_budgets.json`，超预算让 `tests/run_all.py --full` 失败。
 - 真实 memoQ 网络/启动/确认延迟不在本预算内，仍按 `docs/SMOKE_RESULTS.md` 记录；离线替代指标不冒充真机通过。
+
+### 依赖治理配置（2026-12-25）
+
+- `electron/package.json` 的 `electron-builder`、`ws` 改为精确版本，lockfile 根规格同步；`.github/dependabot.yml` 按 electron-builder、ws、普通 dev patch/minor 和 Actions 分组，每周检查且不自动合并；CI/release workflow 的 Actions 固定到 commit SHA 并保留版本注释。
+- `ci.yml` 在安装后运行 `npm audit --omit=dev --audit-level=high`；本机实测 runtime audit 为 0，仓库仍存在的 dev 依赖告警不混入运行时门。
 
 ### E383 确认核验提速 + 待核验徽标（ADR-0030；已折入 2.5.4）
 
