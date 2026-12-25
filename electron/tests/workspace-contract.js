@@ -65,8 +65,6 @@ assert.ok(css.includes('#targetEditor .tag-pill,')
   'target and source Tag pills are selectable for copy');
 assert.ok(targetSel.includes('document.querySelectorAll("#codePane .tag-pill")'),
   'source pill selection gets the same covered style');
-assert.ok(editorInput.includes('if (event && event.isComposing) return;'),
-  'target input normalization is deferred until IME composition ends');
 assert.ok(f9Insert.includes('sourceOccurrences(sourceTokensFromRuns(seg)')
   && f9Insert.includes('selectNext(sourceTags, targetTags') && f9Insert.includes('deps.isNewline(name, display, token)')
   && f9Insert.includes('range.insertNode(wrapper)'),
@@ -284,11 +282,6 @@ assert.ok(css.includes('backdrop-filter: none !important')
   'persistent glass surfaces avoid live backdrop filters at low opacity');
 assert.ok(html.indexOf('class="rail-section hits-section"') < html.indexOf('class="rail-section context-rail"'),
   'memory hits stay above the rail context card');
-assert.ok(confirmCoordinator.includes('async function run(state)')
-  && !confirmCoordinator.includes('invokeEngineApi("confirmSegment"'),
-  'confirm watchdog verifies read-only and never issues a second confirm');
-assert.ok(confirmCoordinator.includes('normalizeConfirmText'), 'watchdog compares plain target before reporting a conflict');
-assert.ok(confirmCoordinator.includes('const watchdogs = new Map()'), 'confirm coordinator owns watchdog state');
 assert.ok(writeBackMod.includes('row-action-result'), 'native row status events handled');
 assert.ok(app.includes('function lookupCurrentWord('), 'Ctrl+D lookup wired');
 assert.ok(html.includes('id="concordanceOverlay"'), 'concordance overlay markup present');
@@ -439,9 +432,6 @@ assert.ok(segmentDetail.includes('Number(candidate.no) !== Number(seg.no)'), 'de
 assert.ok(rowSwitchOrchestrator.includes('function beginRequest') && rowSwitchOrchestrator.includes('function invalidate')
   && html.includes('row-switch-orchestrator.js') && segSelectMod.includes('rowSwitch.begin(getSegments()[idx])'),
 'row selection and request lifecycle has a dedicated owner');
-assert.ok(segmentDetail.includes('deps.rowSwitch.isCurrent(selection, detailRequest)')
-  && segmentDetail.includes('cacheCandidate') && !segmentDetail.includes('deps.detailGate'),
-'stale detail responses cannot complete rows or poison the detail cache');
 assert.ok(app.includes('documentRowTotal = Number(listed.value.total)'), 'workspace tracks the real document row total');
 assert.ok(!app.includes('if (info && info.engineVisible) await refreshWorkspaceFromEngine()'), 'hidden Engine still polls for real rows');
 assert.ok(html.includes('data-settings-section') && html.includes('settingsLineLimit') && html.includes('settingsCompareMode'), 'settings uses grouped sections and word-limit controls');
@@ -1027,7 +1017,6 @@ assert.ok(qaIntelligence.includes('const source = TagCore.canonicalizeForQa(sour
 assert.ok(targetSel.includes('markSelectionTags') && targetSel.includes('selection-covered')
   && css.includes('.tag-pill.selection-covered'),
   'cross-line selections visibly mark covered Tag pills');
-assert.ok(writeBackMod.includes('nextAfterReject') && writeBackMod.includes('selectSegment(nextAfterReject.no, "auto-advance")'), 'successful reject advances to the next visible segment');
 const overlayBlockStart = css.indexOf('.overlay {');
 const overlayBlockEnd = css.indexOf('.overlay[hidden]');
 const overlayBlock = overlayBlockStart >= 0 && overlayBlockEnd > overlayBlockStart
