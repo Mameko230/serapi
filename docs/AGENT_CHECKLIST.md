@@ -64,8 +64,8 @@
 - [ ] **Windows Setup-only Release**：tag 只跑 Windows workflow；Release channel 由 `docs/release-evidence.json` 决定，P0 未真机只能 prerelease；只发 Setup，不构建 portable、不把 StarDict 放进 `sidecar/dictionaries`；内置常见词库与安装器可选 Tomoshi 须附来源/许可；macOS 包不打、不跑 mac workflow；细则见 `docs/RELEASE_WINDOWS_PRERELEASE.md`
 - [ ] minor/major 版本仍要求完整 N1–N24 冒烟通过
 - [ ] patch 未跑全量冒烟时，Release notes 必须明列未覆盖项
-- [ ] `docs/UNRELEASED.md` 的待发版条目已整理进 `docs/RELEASE_$ver.md` 和 `CHANGELOG.md`，并清空候选池
-- [ ] `docs/RELEASE_$ver.md` 含“更新摘要”，并同步到应用内更新弹窗
+- [ ] `docs/UNRELEASED.md` 的待发版条目已整理进 `docs/release-evidence.json` 的 `notes` 和 `CHANGELOG.md`，并清空候选池
+- [ ] Release body 由 `scripts/release_notes.py` 生成并含 `## 更新摘要`，供应用内更新弹窗读取；不再依赖手写 `docs/release/RELEASE_$ver.md`
 - [ ] UI 字体全部走 `--font-ui`/`--font-brand`/`--font-mono`，没有硬编码字体族
 - [ ] 字体字号/字重默认走 UI token；只有与固定行高、控件高度或画布尺寸强绑定时才允许局部显式值，并注明原因
 - [ ] 改 `styles.css` 时只改对应 `/* module: ... */` 段；字号迁移先查 `docs/FONT_AUDIT.md`，不要机械替换 262 处裸字号

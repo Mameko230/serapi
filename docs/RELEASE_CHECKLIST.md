@@ -25,7 +25,7 @@
 - [ ] 桥接选择器契约测试通过（`test_bridge_contract.js`）
 - [ ] 结构回归测试通过（`test_architecture_limits.py`）
 - [ ] 没有新增真实 URL / GUID / 正文 / 客户数据
-- [ ] `docs/UNRELEASED.md` 已整理进 CHANGELOG 和 `docs/release/RELEASE_$ver.md`，候选池已清空
+- [ ] `docs/UNRELEASED.md` 已整理进 CHANGELOG 和 `docs/release-evidence.json` 的 `notes`，候选池已清空
 - [ ] CHANGELOG 已更新，版本号与 tag 一致
 
 ## 2. 契约与页面结构
@@ -81,10 +81,10 @@
 - [ ] `docs/release-evidence.json` 版本与 `APP_VERSION` 一致；latest 时 `p0_latest_ready=true` 且 P0 evidence 全 pass
 - [ ] minor/major 仍按完整冒烟执行
 - [ ] Release notes 明列未覆盖的真机项
-- [ ] `docs/release/RELEASE_$ver.md` 含“更新摘要”，供应用内更新弹窗展示
-- [ ] 若发布后手动编辑 Release body，必须保留 `installer: ... SHA256 ...` 的机器可读 checksum 行，否则旧客户端无法校验安装包
-- [ ] Release body 使用 UTF-8 写入；人工同步后检查中文无乱码
-- [ ] force push 同版本 tag 后重新下载/校验资产，并同步 `docs/release/RELEASE_$ver.md`、Release body 的 size/SHA256
+- [ ] Release body 由 `scripts/release_notes.py` 从 evidence 与构建出的 Setup 生成；含 `## 更新摘要`（应用内更新弹窗读取）
+- [ ] 不在 GitHub 页面手改生成的 Release body；如需修正，改 evidence/生成器并重跑；紧急手改也必须保留 `installer:` checksum 行
+- [ ] 生成 body 使用 UTF-8；发布前检查中文无乱码
+- [ ] force push 同版本 tag 后重新下载/校验资产，并重跑 tag workflow 重新生成 body；size/SHA256 必须与资产一致
 - [ ] 更新说明中的未覆盖真机项与实际 SMOKE_RESULTS 一致
 
 ## 5.1 macOS（暂停）

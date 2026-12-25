@@ -83,7 +83,7 @@ assert "Serapi-Setup-2.0.0.exe" in notes
 
 # 8) The contributor-facing unreleased ledger is the release-note source.
 unreleased = read(os.path.join("docs", "UNRELEASED.md"))
-for token in ["# 未发版变更", "## 待发版摘要", "## 条目", "## 详细记录", "docs/RELEASE_$ver.md"]:
+for token in ["# 未发版变更", "## 待发版摘要", "## 条目", "## 详细记录", "docs/release-evidence.json"]:
     assert token in unreleased, f"docs/UNRELEASED.md missing {token!r}"
 assert "## 未发布" not in read("CHANGELOG.md"), \
     "CHANGELOG must contain released versions only; put pending work in docs/UNRELEASED.md"

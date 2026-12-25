@@ -56,7 +56,7 @@ GitHub 未认证 API 约 **60 次/小时/IP**。不要因为方便就把每次�
 
 ## 2. Release body 协议
 
-GitHub Release body 必须同时包含：
+GitHub Release body 由 `scripts/release_notes.py` 从 `docs/release-evidence.json` 与构建出的 Setup 生成，必须同时包含：
 
 1. 人类可读的更新说明；
 2. 机器可读的 checksum 行：
@@ -67,7 +67,7 @@ installer: Serapi-Setup-x.y.z.exe  <bytes> bytes  SHA256 <64hex>
 
 规则：
 
-- 发布后人工编辑 body 时**不得删除**该行；
+- 不手改生成的 Release body；要改摘要就改 `docs/release-evidence.json.notes` 后重跑生成器；紧急手改也**不得删除**该行；
 - 写入必须使用 UTF-8；
 - 不要用会改变编码的临时 PowerShell 文本管道；
 - body 改乱码/丢行会让旧客户端显示“缺少可校验的安装包”；

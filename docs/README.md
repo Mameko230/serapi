@@ -56,7 +56,7 @@ docs/
 1. **CHANGELOG 只收已发布版本**；未发版变化写 `UNRELEASED.md`。
 2. **BUGS 只保留当前未闭环 + 最近版本**；更早历史移入 `docs/archive/bugs/`。
 3. **SMOKE_RESULTS 只保留当前版本 + 当前待办**；历史结果移入 `docs/archive/smoke/`。
-4. **docs/release/RELEASE_$ver.md 是发布时快照**；发布后不再改正文，只允许修正安装包 checksum；上一版说明移入 `docs/archive/releases/`。
+4. **`docs/release/RELEASE_$ver.md` 只是人读发布档案，不是 Release body 的输入**；最终正文由 `scripts/release_notes.py` 从 `docs/release-evidence.json` 与构建产物生成。发布后档案正文不追改；上一版档案移入 `docs/archive/releases/`。
 5. **入口文档必须与现实一致**：README、`electron/README.md`、`CONTEXT_STATE.md` 每轮发版/架构变更后同步。
 6. **数据流向**：新增网络目的地、日志含正文、写入新本地文件时，按 [AGENTS.md](../AGENTS.md#数据流向) 声明；离开本机默认 C 类。
 7. **归档不删除**：历史文档只移动路径，不移出仓库；入口文档不引用归档内部实现细节。
@@ -74,6 +74,6 @@ docs/
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
 - `main`：以 `git log -1` 为准；包含 2.5.4（E383/E384，ADR-0030）与 2.5.5（E385–E396）发布提交
 - 门禁：`check_arch PASS`、`full 183/183`、Electron contracts `12/12`
-- ADR：30 份；P0/写回语义见 2026-12-25 2.5.5 真机（row3 编辑/确认 R2/自动前进、记忆 row1040、QA/相似度/个人词典）+ 2026-12-24 2.5.4 真机（E383/E384）+ 2.5.3 安装版真机（E381）+ 既有真机证据 + 离线守卫；见 SMOKE_RESULTS 与 release-evidence
+- ADR：31 份；P0/写回语义见 2026-12-25 2.5.5 真机（row3 编辑/确认 R2/自动前进、记忆 row1040、QA/相似度/个人词典）+ 2026-12-24 2.5.4 真机（E383/E384）+ 2.5.3 安装版真机（E381）+ 既有真机证据 + 离线守卫；见 SMOKE_RESULTS 与 release-evidence
 - 已发版：v2.5.5（2026-12-25，latest）；2.5.5 条目已清空（[UNRELEASED.md](UNRELEASED.md)）；2.5.4 见 [archive/releases/RELEASE_2.5.4.md](archive/releases/RELEASE_2.5.4.md)
 - 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md) E383–E396；当前待发版以 [UNRELEASED.md](UNRELEASED.md) 为准

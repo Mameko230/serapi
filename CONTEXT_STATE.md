@@ -14,7 +14,7 @@
 ```text
 python tests/run_all.py --full    183/183 passed（E385–E396）
 Electron contracts                12/12 passed（electron/package.json 的 npm test）
-python scripts/check_arch.py      PASS（30 ADR；governance/arch limits/workspace graph/bridge/platform/packaging）
+python scripts/check_arch.py      PASS（31 ADR；governance/arch limits/workspace graph/bridge/platform/packaging）
 ```
 
 > 本轮 E376–E380 的 dev 合成 fixture 冒烟与离线门禁通过；真实 memoQ 长文档/安装版未逐项复跑（SMOKE_RESULTS 2026-12-24；P0 既有真机证据沿用）。
@@ -40,7 +40,7 @@ python scripts/check_arch.py      PASS（30 ADR；governance/arch limits/workspa
 - 词典搜索（E387）：完整词典浮窗新增 `#dictSearchForm`/`#dictSearchInput`/`#dictSearchSubmit`；`openFromCard` 优先级：当前窗口选区 → `selectionchange` 记住的最近 `#codePane` 选区 → 卡片词 → `currentLookupWord()`（点击收选区竞态仍保留选中文本）；`openForWord` 同步输入框并复用既有 `dictionary.query`/`renderResult`/`renderEmpty`；Enter/表单共用 `submitSearch`，IME Enter 不查询，空提交只提示；打开聚焦输入框 caret 末尾，重复搜索保持焦点；Tab trap 含 input；不改 sidecar/存储/网络。
 - 启动与短动效（E376，v2.5.2）：`index.html` 首帧真实 `#startupSplash`（纸白/雾青→纸幕，石墨→墨玉；主题缓存 `localStorage["serapi:startup-tone"]`，`ui-config` 写、`boot-glue` 首帧同步读）；`bootWorkspace()` 就绪即退，最短 650ms / 最长 2800ms / 820ms rAF 蒙版揭开，reduced-motion 与 `perf-lite` 仅 200ms 淡出。真实落地页是 `#homeScreen`（不是 `#welcome`）。`applySnapshot()` 的 `enterWorkspaceView({ animate: true })` 做主页 280ms 退 + 工作区 360ms 进（顺序交接，无 filter 动画）；`chrome-layout.js` 的 `.rail-tab-indicator` 用 `translateX + scaleX` 160ms + 面板 6px 淡入；`mask-image` 是 MOTION 规范唯一例外。守卫：`tests/test_startup_motion.py`、`test_home_view.js`、`test_chrome_layout.js`、`test_ui_config.js`、SMOKE E376。
 - 模块治理：`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记高风险 owner；`tests/test_module_contract.py`、`tests/test_architecture_limits.py` 共用 `tests/architecture_budget.py` 预算源；新业务逻辑必须落 owner module，`app.js` 只做组合根/wiring。
-- ADR：30 份（`docs/adr/0001`–`0030`；0026/0027 为 2026-12-23 模块边界审计补齐的 retro-ADR）。V3-lite 当前决策是 ADR-0018；E332 性能实现登记在 `docs/UNRELEASED.md`、`docs/BUGS.md`、`docs/SMOKE.md` 与 `docs/design/PERFORMANCE.md`。E382 的 GPU 合成决策见 ADR-0029；E383/E384 见 ADR-0030。
+- ADR：31 份（`docs/adr/0001`–`0031`；0026/0027 为 2026-12-23 模块边界审计补齐的 retro-ADR；0031 固定 Release notes 由 evidence 生成）。V3-lite 当前决策是 ADR-0018；E332 性能实现登记在 `docs/UNRELEASED.md`、`docs/BUGS.md`、`docs/SMOKE.md` 与 `docs/design/PERFORMANCE.md`。E382 的 GPU 合成决策见 ADR-0029；E383/E384 见 ADR-0030。
 - 文档切换与状态：`documentGeneration`、切换锁和 `engine-sync` 负责快照/切换事务；`local-edit-state` 捕获/恢复本地编辑；`segment-select` 只读消费门闩。虚拟块/详情/hits 请求按代次或 rowId 请求 token 丢弃迟到响应。
 - 虚拟列表：E332 后只有视口附近 `.seg` DOM；高度测量 rAF 合并、批量读→写并缓存。进一步合并编辑区布局/滚动调度等未验证试验未保留。切换回深段仍有约 0.3s 残余间隔，GC 后常驻内存未明显下降，详见 `docs/design/PERFORMANCE.md` E329–E332 与 `docs/SMOKE.md` E332。
 - 持久化：草稿 v2、Tag rules v2、sidecar config v2；用户数据目录 `~/.serapi/`。P0 状态与写回规则以 `ARCHITECTURE.md`、`docs/MUST_DO.md`、`docs/P0_GUARD_INDEX.md` 为准。
