@@ -5,7 +5,7 @@
 
 - 更新时间：2026-12-25
 - 分支：`main`（以 `git log -1` 为准）；v2.5.5 已发版
-- 发布：`v2.5.5`（latest；2026-12-25，PR #357；Release https://github.com/Mameko230/serapi/releases/tag/v2.5.5；资产 `Serapi-Setup-2.5.5.exe` 最终 checksum 见 Release 页与 `docs/release/RELEASE_2.5.5.md`）。范围 E385–E396：记忆段首窗、确认/状态刷新不重建编辑器+原文拖选、完整词典搜索、TM 更新历史、命中面板保留、实时 QA 0ms、TM 相似度、个人词典状态 pill/编辑/迁移/优先设置、清晰壁纸预设、段列表滚动条，以及 Ctrl+Q 诊断/旧注册表清理。离线 183/183、Electron 12/12、check_arch PASS（30 ADR）；2.5.5 打包版 win-unpacked 真实 memoQ 合成测试文档真机（2026-12-25）：E385 row1040 首窗 1029–1043/active1040；E386 row3 编辑/确认 R2/自动前进、settle 后 2.6s 0 次编辑 DOM 变更、原文拖选 21 字、恢复 68 字/编辑；E387 搜索；E391 更新+创建历史；E392 QA 一次更新后静置 3s 零抖动；E394 相似度 0%→99%；E396 已验证 pill→编辑废弃刷新、真实个人库 hash 未变。未重跑 N1–N24 全量；已知边界见 `docs/release/RELEASE_2.5.5.md`。
+- 发布：`v2.5.5`（latest；2026-12-25，发布准备 PR #357 + E393 测试断言时间基准修复 PR #358；Release https://github.com/Mameko230/serapi/releases/tag/v2.5.5；资产 `Serapi-Setup-2.5.5.exe` **142,951,107 bytes**，SHA256 `F834DF2D2CCDEDDEE1E25EDA74462F292651FF4FB4DA14FAF97B62185ECE2F8A`，CI Run 51770497574）。范围 E385–E396：记忆段首窗、确认/状态刷新不重建编辑器+原文拖选、完整词典搜索、TM 更新历史、命中面板保留、实时 QA 0ms、TM 相似度、个人词典状态 pill/编辑/迁移/优先设置、清晰壁纸预设、段列表滚动条，以及 Ctrl+Q 诊断/旧注册表清理。离线 183/183、Electron 12/12、check_arch PASS（30 ADR）；2.5.5 打包版 win-unpacked 真实 memoQ 合成测试文档真机（2026-12-25）：E385 row1040 首窗 1029–1043/active1040；E386 row3 编辑/确认 R2/自动前进、settle 后 2.6s 0 次编辑 DOM 变更、原文拖选 21 字、恢复 68 字/编辑；E387 搜索；E391 更新+创建历史；E392 QA 一次更新后静置 3s 零抖动；E394 相似度 0%→99%；E396 已验证 pill→编辑废弃刷新、真实个人库 hash 未变。未重跑 N1–N24 全量；已知边界见 `docs/release/RELEASE_2.5.5.md`。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`。
 - 待发版：暂无（2.5.5 的 E385–E396 已折入 `CHANGELOG.md` 与 `docs/release/RELEASE_2.5.5.md`；详细记录保留在 `docs/UNRELEASED.md`）。
 
