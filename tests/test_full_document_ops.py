@@ -22,12 +22,381 @@
 - `docs/design/FULL_DOCUMENT_OPS.md` 的操作/策略/待真机契约（docs）；
 - `index.html` 过滤按钮的 data-filter / aria-pressed 最小标记（UI 接线）；
 - `electron/engine-api-allowlist.json` 的过滤与全文扫描白名单（安全策略）；
-- LIMITATIONS / SMOKE / BUGS / FEATURE_GUARD_INDEX 账本登记（docs）；
-- 三条暂时没有行为覆盖的接线（deferred，见文件末尾标注）。
+- LIMITATIONS / SMOKE / BUGS / FEATURE_GUARD_INDEX 账本登记（docs）。
+
+原先三条 deferred 静态 pin 已由行为断言替换：
+- 切文档清空全文过滤缓存：NODE_SCRIPT 驱动真实 engine-sync.js 的 docChanged
+  路径断言 `resetDocumentFilterForDocumentChange` 被调用（且此时不会继续 listRows），
+  并执行真实 filter-glue reset 函数断言状态/命中/缓存/原生过滤全部归零；
+- 过滤状态下跳行到非命中段提示：tests/test_tm_jump_virtual.js 用真实
+  jump-dialog.js 的 perform() 断言警告文案且不选中/不发 Engine 请求（过滤内目标
+  仍正常跳转作为正向对照）；
+- 写回成功后补语料：NODE_SCRIPT 驱动真实 write-back.js 保存成功路径断言
+  `patchFilterCorpusRow(seg)` 在正文/状态更新后调用一次，失败路径不调用；并执行
+  真实 filter-run.patchFilterCorpusRow 断言只补当前行、不重扫其它行。
 """
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+WS = ROOT / "electron" / "workspace"
+
+NODE_SCRIPT = r"""
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const WS = process.argv[2];
+const engineSource = fs.readFileSync(path.join(WS, 'engine-sync.js'), 'utf8');
+const filterGlueSource = fs.readFileSync(path.join(WS, 'filter-glue.js'), 'utf8');
+const filterRunSource = fs.readFileSync(path.join(WS, 'filter-run.js'), 'utf8');
+const writeBackSource = fs.readFileSync(path.join(WS, 'write-back.js'), 'utf8');
+
+// ---------------------------------------------------------------------------
+// 1) Real engine-sync docChanged path invokes resetDocumentFilterForDocumentChange.
+// ---------------------------------------------------------------------------
+async function engineDocumentChangeResetsFilter() {
+  const OLD_DOC = 'https://example.test/projects/p/docs/old';
+  const NEW_DOC = 'https://example.test/projects/p/docs/new';
+  const events = [];
+  const segments = [{ no: 1, key: 'k1', status: 'edited', tgt: 'old', tgtLines: ['old'], _dirty: false, _userEdited: false }];
+  const state = { current: 0, currentLine: 0 };
+  let docUrl = OLD_DOC;
+  let inFlight = false;
+  let refreshTimer = 0;
+  let tries = 0;
+  const timers = [];
+  const context = {
+    window: {}, console, Date, JSON, URL, Array, String, Object, Number, Math, Promise, Set, Map,
+    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimeout: () => {},
+    document: { querySelector: () => null, body: { classList: { contains: () => false, add() {}, remove() {} } } },
+  };
+  context.window = context;
+  // app.js declares these two maps at top level; classic scripts in the
+  // workspace share that global lexical scope with engine-sync.js.
+  context.segmentDetailCache = new Map();
+  context.segmentDetailInFlight = new Map();
+  context.serapiHost = {
+    info: async () => ({ engineUrl: NEW_DOC }),
+    invokeEngineApi: async (name) => { events.push(['api', name]); return { ok: true, value: { ok: true, rows: [] } }; },
+    sidecar: { call: async () => ({ ok: true, result: { ok: true, segments: [] } }) },
+  };
+  vm.createContext(context);
+  vm.runInContext(engineSource, context);
+  const deps = {
+    window: context, document: context.document, state, PERF_ON: false, perfAdd: () => {},
+    statusAuthority: { clearAll: () => events.push(['authorityClear']), canProject: () => true },
+    rowSwitch: { invalidate: () => events.push(['rowSwitchInvalidate']) },
+    statusDowngradeAllowed: new Set(),
+    similarSeen: new Set(),
+    setSimilarFullCorpus: (value) => events.push(['similarCorpus', value]),
+    setSimilarCandidates: (value) => events.push(['similarCandidates', value]),
+    setVirtualDocumentUrl: (value) => events.push(['virtualUrl', value]),
+    virtualLoadedBlocks: new Set(), virtualLoadingBlocks: new Set(), virtualBlockPromises: new Map(),
+    virtualBlockLoadedAt: new Map(), virtualBlockStale: new Set(),
+    remoteContentRows: new Map(),
+    getRemoteContentTimer: () => 0, setRemoteContentTimer: () => {},
+    segmentDetailCache: new Map(), segmentDetailInFlight: new Map(),
+    setPreviewRows: (value) => events.push(['previewRows']), setPreviewContextDoc: (value) => events.push(['previewDoc']),
+    setSimilarDetailOpen: () => {},
+    scheduleSimilarRefresh: (delay) => events.push(['similarRefresh', delay]),
+    resetDocumentFilterForDocumentChange: () => events.push(['resetFilter']),
+    setJumpLockTarget: () => {}, setJumpLockUntil: () => {},
+    statusVerifyTimers: new Map(),
+    getCurrentDocumentUrl: () => docUrl,
+    setCurrentDocumentUrl: (value) => { docUrl = String(value || ''); },
+    getSegments: () => segments,
+    getState: () => state,
+    getEngineRefreshInFlight: () => inFlight,
+    setEngineRefreshInFlight: (value) => { inFlight = !!value; },
+    getEngineRefreshQuietUntil: () => 0,
+    getJumpBusy: () => false,
+    getWorkspaceEpoch: () => 0,
+    // Block after the docChanged reset block so this harness stays focused on
+    // the reset ordering without a full listRows/normalize loop.
+    getFilterNativeStatusActive: () => true,
+    getEngineRefreshTries: () => tries, setEngineRefreshTries: (value) => { tries = Number(value) || 0; },
+    getEngineRefreshTimer: () => refreshTimer, setEngineRefreshTimer: (value) => { refreshTimer = value; },
+    scheduleEngineRefresh: () => events.push(['scheduleEngineRefresh']),
+  };
+  const api = context.window.SerapiEngineSync.create(deps);
+  const result = await api.refreshWorkspaceFromEngine(true);
+  assert.strictEqual(result, false, 'the blocked native-filter check returns false after the reset');
+  assert.ok(events.some((event) => event[0] === 'resetFilter'),
+    'a real document change must call resetDocumentFilterForDocumentChange');
+  assert.ok(events.some((event) => event[0] === 'virtualUrl' && event[1] === ''),
+    'the previous document virtual URL is cleared in the same transition');
+  assert.ok(events.some((event) => event[0] === 'authorityClear')
+    && events.some((event) => event[0] === 'rowSwitchInvalidate'),
+    'status authority and row switching are invalidated for the new document');
+  assert.ok(!events.some((event) => event[0] === 'api'),
+    'the native-filter gate short-circuits after the reset, before any listRows request');
+  assert.ok(events.some((event) => event[0] === 'similarRefresh' && event[1] === 180),
+    'similar refresh is scheduled for the new document');
+  assert.ok(events.some((event) => event[0] === 'resetFilter')
+    && events.some((event) => event[0] === 'virtualUrl' && event[1] === ''),
+  'the reset filter/URL diagnostics are recorded');
+  console.log('DOC_CHANGE_FILTER_RESET_TEST: PASS');
+}
+
+// ---------------------------------------------------------------------------
+// 2) Real filter-glue reset clears state, hits, native filter and caches.
+// ---------------------------------------------------------------------------
+function filterResetBehavior() {
+  const start = filterGlueSource.indexOf('function resetDocumentFilterForDocumentChange() {');
+  const end = filterGlueSource.indexOf('$$("#filters .filter").forEach(', start);
+  assert.ok(start >= 0 && end > start, 'filter-glue exposes the real reset function');
+  const events = [];
+  const state = { statusFilter: 'edited', filterText: 'old', filterConditions: [{ field: 'source', op: 'contains', value: 'x' }] };
+  const filterText = { value: 'old' };
+  const filterRunState = { synthetic: true };
+  const context = {
+    console, String, Number, Array, Object, Set, Map,
+    state, filterText, filterRunState,
+    filterDebounceTimer: 11,
+    filterIsActive: true,
+    filterHits: [1, 2, 3],
+    filterMeta: { category: 'edited' },
+    window: {},
+    events,
+    clearTimeout: (id) => events.push(['clearTimeout', id]),
+    getFilterRecomputeTimer: () => 77,
+    resetDocumentFilterCaches: () => events.push(['resetCaches']),
+    setFilterNativeStatusActive: (value) => events.push(['nativeActive', value]),
+    setFilterNativeStatusBusy: (value) => events.push(['nativeBusy', value]),
+    setFilterNativeStatusHits: (value) => events.push(['nativeHits', value]),
+    setFilterNativeFallbackNotified: (value) => events.push(['nativeFallback', value]),
+    setFilterNativeLastError: (value) => events.push(['nativeError', value]),
+    setFilterNativeClearRetryAt: (value) => events.push(['nativeRetryAt', value]),
+    setFilterSavedScrollTop: (value) => events.push(['savedScrollTop', value]),
+    setFilterBusyState: (value) => events.push(['busyState', value]),
+    renderFilterButtons: () => events.push(['renderButtons']),
+    renderFilterChips: () => events.push(['renderChips']),
+    renderFilterConditionEditor: () => events.push(['renderConditionEditor']),
+    setFilterBusy: (value) => events.push(['busy', value]),
+    setFilterInfo: (value) => events.push(['info', value]),
+    getSegments: () => [{ no: 1 }],
+    renderSegmentList: () => events.push(['renderList']),
+  };
+  context.window = context;
+  context.SerapiFullFilter = { cancel: (value) => events.push(['cancel', value]) };
+  vm.createContext(context);
+  vm.runInContext(filterGlueSource.slice(start, end)
+    + '\nwindow.contextReset = resetDocumentFilterForDocumentChange;'
+    + '\nwindow.contextResetSnapshot = () => ({ state: JSON.parse(JSON.stringify(state)), filterTextValue: filterText.value,'
+    + ' filterIsActive, filterHits: filterHits.slice(), filterMeta });', context);
+  context.window.contextReset();
+  const snapshot = context.window.contextResetSnapshot();
+  assert.strictEqual(snapshot.state.statusFilter, 'all', 'the status category returns to all');
+  assert.strictEqual(snapshot.state.filterText, '', 'the text filter is cleared');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(snapshot.state.filterConditions)), [],
+    'condition rows are cleared');
+  assert.strictEqual(snapshot.filterTextValue, '', 'the filter text input is cleared');
+  assert.strictEqual(snapshot.filterIsActive, false, 'the active filter flag is cleared');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(snapshot.filterHits)), [],
+    'old document filter hits are dropped');
+  assert.strictEqual(snapshot.filterMeta, null, 'old document filter metadata is dropped');
+  const names = events.map((event) => event[0]);
+  for (const expected of ['clearTimeout', 'cancel', 'resetCaches', 'nativeActive', 'nativeBusy', 'nativeHits',
+    'nativeFallback', 'nativeError', 'nativeRetryAt', 'savedScrollTop', 'busyState', 'renderButtons',
+    'renderChips', 'renderConditionEditor', 'busy', 'info', 'renderList']) {
+    assert.ok(names.includes(expected), 'reset must also ' + expected);
+  }
+  assert.deepStrictEqual(events.filter((event) => event[0] === 'clearTimeout').map((event) => event[1]), [11, 77],
+    'both the debounce and recompute timers are cancelled');
+  assert.deepStrictEqual(events.filter((event) => event[0] === 'nativeActive').map((event) => event[1]), [false]);
+  assert.deepStrictEqual(events.filter((event) => event[0] === 'nativeBusy').map((event) => event[1]), [0]);
+  assert.deepStrictEqual(events.filter((event) => event[0] === 'nativeHits').map((event) => event[1]), [null]);
+  assert.ok(events.some((event) => event[0] === 'cancel' && event[1] === filterRunState),
+    'the in-flight full-filter run is cancelled for that run state');
+  assert.deepStrictEqual(events.filter((event) => event[0] === 'savedScrollTop').map((event) => event[1]), [null]);
+  assert.ok(events.some((event) => event[0] === 'busy' && event[1] === false));
+  assert.ok(events.some((event) => event[0] === 'info' && event[1] === ''));
+  assert.strictEqual(names[names.length - 1], 'renderList', 'the list is repainted last if segments exist');
+  console.log('FILTER_RESET_BEHAVIOR_TEST: PASS');
+}
+
+// ---------------------------------------------------------------------------
+// 3) Real filter-run.patchFilterCorpusRow updates only the written row.
+// ---------------------------------------------------------------------------
+function patchCorpusRowBehavior() {
+  const start = filterRunSource.indexOf('function patchFilterCorpusRow(seg) {');
+  const end = filterRunSource.indexOf('function noteRowsUpdatedForFilter() {', start);
+  assert.ok(start >= 0 && end > start, 'filter-run exposes the real patchFilterCorpusRow function');
+  const row5 = { no: 5, key: 'k5', src: 'old-src', tgt: 'old-tgt', status: 'edited', srcLines: ['old-src'], tgtLines: ['old-tgt'] };
+  const row6 = { no: 6, key: 'k6', src: 'other-src', tgt: 'other-tgt', status: 'edited' };
+  const corpus = { byNo: new Map([[5, row5], [6, row6]]), patchedAt: 0 };
+  const context = {
+    console, Number, String, Array, Object, Date: { now: () => 1234 },
+    ctx: { filterTextCorpus: corpus },
+  };
+  vm.createContext(context);
+  vm.runInContext(filterRunSource.slice(start, end) + '\ncontextPatchCorpusRow = patchFilterCorpusRow;', context);
+  context.contextPatchCorpusRow({
+    no: 5, key: 'k5', src: 'new-src', tgt: 'new-tgt', srcLines: ['new-src'], tgtLines: ['new-tgt'],
+    srcRuns: [{ t: 'text', v: 'new-src' }], tgtRuns: [{ t: 'text', v: 'new-tgt' }],
+    status: 'confirmed', speaker: 'S',
+  });
+  assert.strictEqual(row5.src, 'new-src', 'the written source text replaces the corpus row');
+  assert.strictEqual(row5.tgt, 'new-tgt', 'the written target text replaces the corpus row');
+  assert.strictEqual(row5.status, 'confirmed', 'the written status is patched into the corpus row');
+  assert.deepStrictEqual(row5.srcLines, ['new-src']);
+  assert.deepStrictEqual(row5.tgtLines, ['new-tgt']);
+  assert.strictEqual(row5.speaker, 'S');
+  assert.strictEqual(corpus.patchedAt, 1234, 'patchedAt is stamped so external refresh does not discard the patch');
+  assert.strictEqual(corpus.byNo.get(5), row5, 'the existing corpus row object is patched in place');
+  assert.deepStrictEqual(row6, { no: 6, key: 'k6', src: 'other-src', tgt: 'other-tgt', status: 'edited' },
+    'other corpus rows are untouched (no full rescan)');
+  assert.strictEqual(corpus.byNo.size, 2, 'no corpus rows are added or removed');
+
+  const patchedAt = corpus.patchedAt;
+  context.contextPatchCorpusRow({ no: 99, src: 'ghost', tgt: 'ghost' });
+  assert.strictEqual(corpus.patchedAt, patchedAt, 'a row outside the corpus does not stamp or mutate it');
+  assert.strictEqual(corpus.byNo.size, 2);
+  context.contextPatchCorpusRow(null);
+  assert.strictEqual(corpus.size, undefined);
+  console.log('PATCH_FILTER_CORPUS_ROW_TEST: PASS');
+}
+
+// ---------------------------------------------------------------------------
+// 4) Real write-back success path calls patchFilterCorpusRow(seg); failure does not.
+// ---------------------------------------------------------------------------
+async function writeBackPatchAfterWrite() {
+  const context = {
+    window: {}, console, Date, JSON, Array, Object, String, Number, Math, Promise, Map, Set, Error,
+    setTimeout, clearTimeout,
+  };
+  context.window = context;
+  vm.createContext(context);
+  vm.runInContext(writeBackSource, context);
+
+  function makeHarness(writeReply) {
+    const order = [];
+    const seg = {
+      no: 7, key: '6', tgt: 'old', tgtLines: ['old'], status: 'edited',
+      _serverTgt: 'old', _dirty: true, _userEdited: true, _draftRestored: false,
+      _detailLoaded: true, _localEditSeq: 0, locked: false,
+    };
+    const segments = [seg];
+    const state = { current: 0, currentLine: 0 };
+    const calls = { patch: [], note: [], hitRefresh: [], clearedDraft: [], patchRow: [] };
+    context.serapiHost = {
+      invokeEngineApi: async (name) => {
+        if (name === 'editorState') return { ok: true, value: { tracking: false, readOnly: false } };
+        if (name === 'writeSegment') return writeReply;
+        if (name === 'refreshRowCacheByRow') return { ok: true, value: { ok: true } };
+        throw new Error('unexpected engine API ' + name);
+      },
+      sidecar: {
+        call: async (name) => {
+          if (name === 'write.decide') return { ok: true, result: { ok: true, allowed: true } };
+          throw new Error('unexpected sidecar ' + name);
+        },
+      },
+    };
+    const api = context.window.SerapiWriteBack.create({
+      document: {}, $: () => ({ textContent: '' }), state,
+      i18nText: (key, params, fallback) => fallback || key,
+      toast: () => {}, toastError: () => '',
+      isProjectNewlineToken: () => false, renderEditor: () => {}, selectSegment: () => {},
+      sourceTokensFromRuns: () => [], clearDraft: (target) => calls.clearedDraft.push(target.key),
+      saveDraft: () => true, renderSegmentList: () => {}, statusLabel: () => '', targetStateText: () => '',
+      autosaveNote: () => null, buildTargetTokensFromDom: () => [{ t: 'text', v: 'new' }],
+      tokensToRuns: (tokens) => tokens,
+      normalizeStatus: (value) => String(value || '').toLowerCase() === 'confirmed' ? 'confirmed' : String(value || '').toLowerCase(),
+      patchSegmentListRow: (target) => { calls.patchRow.push(target.no); order.push('patchRow'); },
+      refreshHitsAfterAction: (target, reason, delay) => { calls.hitRefresh.push([target.no, reason, delay]); order.push('hits'); },
+      refreshNativeProgress: async () => {}, noteFilterStatusChange: (...args) => { calls.note.push(args); order.push('note'); },
+      patchFilterCorpusRow: (target) => {
+        calls.patch.push({ no: target.no, tgt: target.tgt, serverTgt: target._serverTgt, status: target.status });
+        order.push('patchCorpus');
+      },
+      nextVisibleSegmentFrom: () => null, adjacentVisibleSegment: () => null,
+      refreshVisibleStatuses: async () => {}, scheduleStatusSync: () => {},
+      armConfirmWatchdog: () => {}, armConfirmSettlement: () => false, clearConfirmWatchdog: () => {},
+      traceStatusSources: () => {}, canUseFreshStatuses: async () => false,
+      statusAuthority: { begin: () => ({ op: 1 }), clear: () => {} },
+      tagWritePlan: { write: (tokens) => tokens },
+      getEngineRefreshQuietUntil: () => 0, setEngineRefreshQuietUntil: () => {},
+      getWorkspaceSource: () => 'engine-listRows',
+      getSegmentDetailCache: () => new Map(), getStatusDowngradeAllowed: () => new Set(),
+      getSegments: () => segments, getDocumentGeneration: () => 0,
+      getBridgeStatus: () => ({ state: 'ready', adapterSchema: 1 }),
+      refreshInlineAssistRow: () => {}, cleanTargetLines: () => ['new'],
+    });
+    return { api, seg, calls, order };
+  }
+
+  // Success: the corpus hook fires once after the row content/model is updated,
+  // before the status index patch and the hits refresh.
+  const ok = makeHarness({ ok: true, value: { ok: true, targetSymbols: [], status: 'Confirmed' } });
+  const result = await ok.api.saveCurrentSegment(false);
+  assert.strictEqual(result.ok, true, 'the non-confirm write succeeded');
+  assert.strictEqual(ok.calls.patch.length, 1, 'a successful write patches the filter corpus exactly once');
+  assert.deepStrictEqual(ok.calls.patch[0], { no: 7, tgt: 'new', serverTgt: 'new', status: 'confirmed' },
+    'the corpus patch sees the post-write text, baseline and normalized status');
+  assert.ok(ok.order.indexOf('patchCorpus') > -1
+    && ok.order.indexOf('patchCorpus') < ok.order.indexOf('note')
+    && ok.order.indexOf('note') < ok.order.indexOf('hits'),
+  'corpus patch order: patch after write, then status note, then hits refresh');
+  assert.deepStrictEqual(ok.calls.note[0].slice(0, 2), [7, 'confirmed'], 'status index patch follows the corpus patch');
+  assert.deepStrictEqual(ok.calls.hitRefresh, [[7, 'write', 120]], 'the hit pane refresh still runs after the write');
+  assert.deepStrictEqual(ok.calls.clearedDraft, ['6'], 'the draft is cleared after the successful write');
+  assert.ok(ok.calls.patchRow.includes(7), 'the row status patch still runs');
+
+  // Failure: a rejected PUT must not patch the corpus with uncommitted text.
+  const failed = makeHarness({ ok: true, value: { ok: false, err: 'synthetic server down' } });
+  const failResult = await failed.api.saveCurrentSegment(false);
+  assert.strictEqual(failResult.ok, false, 'a server write failure is reported as failure');
+  assert.strictEqual(failed.calls.patch.length, 0, 'a failed write never patches the filter corpus');
+  assert.strictEqual(failed.calls.note.length, 0, 'a failed write never patches the status index');
+  assert.deepStrictEqual(failed.calls.hitRefresh, [], 'a failed write does not refresh hits');
+  assert.deepStrictEqual(failed.calls.clearedDraft, [], 'a failed write keeps the local draft');
+  console.log('WRITE_BACK_CORPUS_PATCH_TEST: PASS');
+}
+
+(async () => {
+  await engineDocumentChangeResetsFilter();
+  filterResetBehavior();
+  patchCorpusRowBehavior();
+  await writeBackPatchAfterWrite();
+  console.log('FULL_DOCUMENT_OPS_BEHAVIOR_TEST: PASS');
+})().catch((error) => { console.error(error.stack || error); process.exit(1); });
+"""
+
+
+def node_exe():
+    for key in ("SERAPI_NODE", "MEMODESK_NODE"):
+        value = os.environ.get(key)
+        if value and Path(value).exists():
+            return value
+    return shutil.which("node")
+
+
+def run_full_document_behavior():
+    node = node_exe()
+    if not node:
+        sys.stderr.write("FULL_DOCUMENT_OPS_TEST: node not found; cannot run the deferred behavior harness\n")
+        return 2
+    with tempfile.TemporaryDirectory() as tmp:
+        script = Path(tmp) / "full_document_ops_behavior.js"
+        script.write_text(NODE_SCRIPT, encoding="utf-8")
+        proc = subprocess.run(
+            [node, str(script), str(WS)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=str(ROOT),
+        )
+    sys.stdout.write(proc.stdout)
+    sys.stderr.write(proc.stderr)
+    if proc.returncode != 0:
+        return proc.returncode
+    return 0 if "FULL_DOCUMENT_OPS_BEHAVIOR_TEST: PASS" in proc.stdout else 1
 
 
 def read(rel):
@@ -126,41 +495,25 @@ def main():
     assert "全文过滤" in guard or "状态分类" in guard, "FEATURE_GUARD_INDEX 缺少功能行"
 
     # ------------------------------------------------------------------
-    # Deferred：以下三条不变量目前没有行为覆盖，按 GUARD_STANDARD §6.3 先保留
-    # 最小接线 pin，补上 owner 行为断言后再删除（不在本批次范围）。
+    # 原先三条 deferred 静态 pin 已迁移为行为测试：
+    # - 切文档清空全文过滤缓存 + filter-glue reset 状态归零 + filter-run
+    #   patchFilterCorpusRow 单行补丁 + write-back 成功/失败路径调用该补丁：
+    #   本文件 NODE_SCRIPT（真实 engine-sync.js / filter-glue.js / filter-run.js /
+    #   write-back.js 在 node VM 中执行）。
+    # - 过滤状态下跳行到非命中段警告：tests/test_tm_jump_virtual.js
+    #   （真实 jump-dialog.js perform()，含过滤内目标正常跳转正向对照）。
+    # 不再保留 reset/patch/jump-warning 的源码字符串 pin。
     # ------------------------------------------------------------------
-    app = read("electron/workspace/app.js")
-    engine_sync = read("electron/workspace/engine-sync.js")
-    filter_glue = read("electron/workspace/filter-glue.js")
-    # 切文档必须清空全文过滤缓存：app 壳 + filter-glue 实现 + engine-sync 调用点。
-    # Deferred：tests/test_engine_generation_guards.js 已 stub
-    # resetDocumentFilterForDocumentChange 但尚未断言其被调用；
-    # 补“切文档 → resetFilter 事件”行为断言后删除本 pin。
-    assert "function resetDocumentFilterForDocumentChange" in app \
-        and "function resetDocumentFilterForDocumentChange" in filter_glue \
-        and "resetDocumentFilterForDocumentChange();" in engine_sync, \
-        "切文档必须清空全文过滤缓存（deferred：待在 engine-sync 行为测试断言调用）"
-    # 过滤状态下跳行到非命中段必须明确提示，不能把隐藏段当可见结果。
-    # Deferred：tests/test_jump_dialog.js 目前只驱动 getFilterIsActive: false；
-    # 补过滤态行为用例后删除本 pin。
-    jump_dialog = read("electron/workspace/jump-dialog.js")
-    assert "不在当前筛选结果中" in jump_dialog, \
-        "过滤状态下跳行到非命中段必须明确提示（deferred：待 test_jump_dialog 补过滤态行为用例）"
-    # 写回成功后把该行正文补进全文语料（只补单行，不重扫全文）。
-    # 行为覆盖：tests/test_filter_runtime.js 覆盖了
-    # noteFilterStatusChange() 的状态补丁路径（不重发原生过滤、不扫全文）；
-    # Deferred：write-back.js → patchFilterCorpusRow(seg) 的正文语料补丁路径尚无
-    # 行为断言（test_write_flow_guards.js / test_reject_transaction.js 仅 stub 该
-    # 依赖），保留最小接线 pin，待 write-back 行为测试补齐后删除。
-    write_back = read("electron/workspace/write-back.js")
-    filter_run = read("electron/workspace/filter-run.js")
-    assert "patchFilterCorpusRow(seg);" in write_back \
-        and "function patchFilterCorpusRow(seg)" in filter_run \
-        and "function patchFilterCorpusRow" in filter_glue, \
-        "写回成功后必须把该行正文补进全文语料（deferred：待 write-back 行为断言）"
-
     print("FULL_DOCUMENT_OPS_TEST: PASS", len(required_ops), "ops")
 
 
 if __name__ == "__main__":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+    code = run_full_document_behavior()
+    if code != 0:
+        sys.exit(code)
     main()

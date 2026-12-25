@@ -94,4 +94,158 @@ assert.ok(!classes.has('has-window-bg'));
 api.apply('synthetic://legacy-background', false);
 assert.strictEqual(styles.get('--window-bg-image'), 'url("synthetic://legacy-background")');
 api.apply('', false);
+
+// --- Glass readability: luma sampling, adaptive scrim and low-alpha policy --
+const lumaImages = [];
+context.window.Image = function RecordingImage() {
+  this.src = '';
+  this.onload = null;
+  this.onerror = null;
+  lumaImages.push(this);
+};
+let lumaPixels = [];
+let noCanvasContext = false;
+document.createElement = () => ({
+  width: 0,
+  height: 0,
+  getContext() {
+    if (noCanvasContext) return null;
+    return {
+      drawImage() {},
+      getImageData() { return { data: lumaPixels }; },
+    };
+  },
+});
+function pixelsOf(rgb, alpha) {
+  const a = alpha === undefined ? 255 : alpha;
+  const data = [];
+  for (let i = 0; i < 64 * 64; i += 1) data.push(rgb[0], rgb[1], rgb[2], a);
+  return data;
+}
+function mixedPixels() {
+  // 30% near-black + 70% white: the mean is bright but the p10 is dark, so a
+  // mean-only heuristic would wrongly call this a light background.
+  const data = [];
+  for (let i = 0; i < 64 * 64; i += 1) {
+    if (i % 10 < 3) data.push(10, 10, 10, 255);
+    else data.push(255, 255, 255, 255);
+  }
+  return data;
+}
+const lastImage = () => lumaImages[lumaImages.length - 1];
+const loadPixels = (pixels) => {
+  lumaPixels = pixels;
+  lastImage().onload();
+};
+const styleNumber = (name) => Number(styles.get(name));
+const bodyDataset = document.body.dataset;
+const lowAlphaClass = () => classes.has('glass-low-alpha');
+
+// Light background + mid opacity: the base scrim state and its valid range.
+api.apply('', false);
+api.applyConfig({ panelOpacity: 60, editorOpacity: 60 }, false);
+assert.strictEqual(bodyDataset.bgLuma, 'light', 'no background image samples as the light tone');
+const lightPanelTop = styleNumber('--glass-scrim-top');
+const lightPanelBottom = styleNumber('--glass-scrim-bottom');
+const lightEditorTop = styleNumber('--editor-scrim-top');
+const lightEditorBottom = styleNumber('--editor-scrim-bottom');
+for (const [label, value, min, max] of [
+  ['panel top', lightPanelTop, 0.30, 0.72],
+  ['panel bottom', lightPanelBottom, 0.22, 0.62],
+  ['editor top', lightEditorTop, 0.30, 0.72],
+  ['editor bottom', lightEditorBottom, 0.22, 0.62],
+]) {
+  assert.ok(Number.isFinite(value) && value >= min && value <= max,
+    label + ' scrim stays within its readable range (' + min + '..' + max + '): ' + value);
+}
+assert.ok(lightPanelBottom < lightPanelTop, 'the panel scrim feathers lighter toward the bottom');
+assert.ok(lightEditorBottom < lightEditorTop, 'the editor scrim feathers lighter toward the bottom');
+assert.notStrictEqual(lightEditorTop, lightPanelTop, 'the editor gets its own scrim offset');
+
+// Dark image: the tone and scrim must darken (higher overlay alpha) so text stays readable.
+api.apply(pngDataUrl, false);
+loadPixels(pixelsOf([10, 10, 10]));
+assert.strictEqual(bodyDataset.bgLuma, 'dark', 'a dark image samples as the dark tone');
+const darkPanelTop = styleNumber('--glass-scrim-top');
+const darkEditorTop = styleNumber('--editor-scrim-top');
+assert.ok(darkPanelTop > lightPanelTop, 'a dark background raises the panel scrim alpha');
+assert.ok(darkEditorTop > lightEditorTop, 'a dark background raises the editor scrim alpha');
+assert.ok(darkPanelTop <= 0.72 && darkPanelTop >= 0.30, 'dark panel scrim stays clamped');
+
+// Uniform bright image: mean and p10 are both high -> light tone and scrim.
+api.apply(pngDataUrl, false);
+loadPixels(pixelsOf([245, 245, 245]));
+assert.strictEqual(bodyDataset.bgLuma, 'light', 'a uniformly bright image samples as the light tone');
+assert.strictEqual(styleNumber('--glass-scrim-top'), lightPanelTop,
+  'the same tone + opacity reproduces the same panel scrim');
+
+// Bright mean but dark decile: must be mixed, not light (percentile, not mean-only).
+api.apply(pngDataUrl, false);
+loadPixels(mixedPixels());
+assert.strictEqual(bodyDataset.bgLuma, 'mixed',
+  'a bright mean with a dark p10 is a mixed background, not light');
+const mixedPanelTop = styleNumber('--glass-scrim-top');
+assert.ok(mixedPanelTop > lightPanelTop && mixedPanelTop < darkPanelTop,
+  'the mixed-tone scrim sits between the light and dark scrims');
+
+// Fully transparent pixels are ignored; with no visible pixels the tone is light.
+api.apply(pngDataUrl, false);
+loadPixels(pixelsOf([255, 255, 255], 0));
+assert.strictEqual(bodyDataset.bgLuma, 'light', 'transparent pixels are ignored and fall back to light');
+
+// Stale sample: a slow earlier image must not overwrite the current background.
+const imageA = (() => { api.apply(pngDataUrl, false); return lastImage(); })();
+api.apply(pngDataUrl, false);
+const imageB = lastImage();
+lumaPixels = pixelsOf([10, 10, 10]);
+imageA.onload();
+assert.strictEqual(bodyDataset.bgLuma, 'light', 'a superseded luma sample is ignored');
+lumaPixels = pixelsOf([10, 10, 10]);
+imageB.onload();
+assert.strictEqual(bodyDataset.bgLuma, 'dark', 'the latest image sample still applies');
+
+// No 2D context -> mixed fallback, not a crash or stale light claim.
+noCanvasContext = true;
+api.apply(pngDataUrl, false);
+loadPixels(pixelsOf([10, 10, 10]));
+assert.strictEqual(bodyDataset.bgLuma, 'mixed', 'a missing canvas context falls back to the mixed tone');
+noCanvasContext = false;
+
+// Image load failure -> mixed fallback.
+api.apply(pngDataUrl, false);
+loadPixels(pixelsOf([10, 10, 10]));
+assert.strictEqual(bodyDataset.bgLuma, 'dark');
+api.apply(pngDataUrl, false);
+lastImage().onerror();
+assert.strictEqual(bodyDataset.bgLuma, 'mixed', 'an image load error falls back to the mixed tone');
+
+// Low-alpha policy: persistent glass surfaces drop live backdrop filters when
+// either the panel OR editor opacity is at/below 25% (exactly 25 included).
+api.applyConfig({ panelOpacity: 25, editorOpacity: 80 }, false);
+assert.strictEqual(lowAlphaClass(), true, 'panel opacity 25% enters the low-alpha glass policy');
+api.applyConfig({ panelOpacity: 26, editorOpacity: 80 }, false);
+assert.strictEqual(lowAlphaClass(), false, 'panel opacity 26% keeps full glass effects');
+api.applyConfig({ panelOpacity: 80, editorOpacity: 25 }, false);
+assert.strictEqual(lowAlphaClass(), true, 'editor opacity 25% enters the low-alpha glass policy');
+api.applyConfig({ panelOpacity: 80, editorOpacity: 26 }, false);
+assert.strictEqual(lowAlphaClass(), false, '26%/26% keeps full glass effects');
+
+// Low opacity boosts the scrim (more overlay) compared with high opacity on the same tone.
+api.apply('', false); // reset to the light tone
+api.applyConfig({ panelOpacity: 20, editorOpacity: 80 }, false);
+const lowOpacityTop = styleNumber('--glass-scrim-top');
+api.applyConfig({ panelOpacity: 80, editorOpacity: 80 }, false);
+const highOpacityTop = styleNumber('--glass-scrim-top');
+assert.ok(lowOpacityTop > highOpacityTop,
+  'a more translucent panel gets a stronger reading scrim: ' + lowOpacityTop + ' vs ' + highOpacityTop);
+
+// Opacity/intensity/blur/dim are clamped; 0% opacity must be reachable.
+api.applyConfig({ intensity: 250, blur: 99, dim: 99, panelOpacity: -10, editorOpacity: 130, fit: 'weird' }, false);
+assert.strictEqual(styles.get('--window-bg-opacity'), '1', 'intensity clamps to the 100% maximum');
+assert.strictEqual(styles.get('--window-bg-blur'), '40px', 'blur clamps to the 40px maximum');
+assert.strictEqual(styles.get('--window-bg-dim'), '0.6', 'dim clamps to the 60% maximum');
+assert.strictEqual(styles.get('--panel-alpha'), '0', 'panel opacity can reach 0%');
+assert.strictEqual(styles.get('--editor-alpha'), '1', 'editor opacity clamps to 100%');
+assert.strictEqual(styles.get('--window-bg-size'), 'cover', 'unknown fit values fall back to cover');
+assert.strictEqual(lowAlphaClass(), true, 'the clamped 0% panel opacity also enters the low-alpha policy');
 console.log('WINDOW_BACKGROUND_TEST: PASS');

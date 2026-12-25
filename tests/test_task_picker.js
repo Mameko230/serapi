@@ -81,6 +81,10 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
     'hideEngine runs before the online task request');
   assert.ok(list.innerHTML.includes('Cached Doc'), 'cached tasks paint immediately (stale-while-revalidate)');
   assert.strictEqual(status.textContent, '正在刷新在线任务…');
+  assert.ok(taskPicker.expanded.has('g1'),
+    'opening from cached tasks auto-expands the last used project (from the opaque memory key)');
+  assert.ok(list.innerHTML.includes('aria-expanded="true"'),
+    'the remembered project group renders expanded while the refresh is in flight');
   assert.ok(events.some(([kind, name]) => kind === 'api' && name === 'onlineTasksReq'));
   refreshGate({
     ok: true,
@@ -97,6 +101,8 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
   assert.strictEqual(taskPickerCache.tasks.length, 1);
   assert.strictEqual(taskPickerCache.tasks[0].projectGuid, 'g2');
   assert.ok(status.textContent.includes('1 个在线任务') && status.textContent.includes('1 个项目'));
+  assert.ok(!taskPicker.expanded.has('g1'),
+    'a refreshed list without the remembered project clears the stale expansion');
 
   // A hideEngine failure must not block the workspace picker or its refresh.
   context.serapiHost = {
@@ -116,6 +122,185 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
   overlay.hidden = true;
   await api.open();
   assert.strictEqual(overlay.hidden, true, 'without the Engine host the picker stays closed');
+
+  // --- Project grouping, workflow roles and long progress bars ---------------
+  const groupTasks = [
+    {
+      documentName: 'Doc A1', projectName: 'Alpha', projectGuid: 'ga', documentGuid: 'da1',
+      sourceLangCode: 'zh', targetLangCode: 'en', workflowStatus: 'trInProgress', segmentsAll: 10,
+      wordsAll: 100, wordsTranslatorConfirmed: 50, wordsReviewer1Confirmed: 0, wordsReviewer2Confirmed: 100,
+      deadline: '2026-12-31T00:00:00Z',
+    },
+    {
+      documentName: 'Doc A2', projectName: 'Alpha', projectGuid: 'ga', documentGuid: 'da2',
+      sourceLangCode: 'ja', targetLangCode: 'zh', workflowStatus: 'r2InProgress',
+      wordsAll: 300, wordsTranslatorConfirmed: 100, wordsReviewer1Confirmed: 50, wordsReviewer2Confirmed: 25,
+    },
+    {
+      documentName: 'Doc B1', projectName: 'Beta', projectGuid: 'gb', documentGuid: 'db1',
+      sourceLangCode: 'en', targetLangCode: 'zh', workflowStatus: 'r1Confirmed',
+      wordsAll: 50, wordsTranslatorConfirmed: 150, wordsReviewer1Confirmed: 80, wordsReviewer2Confirmed: 50,
+    },
+    {
+      documentName: 'Doc C1', projectGuid: 'gc', documentGuid: 'dc1',
+      sourceLangCode: 'zh', targetLangCode: 'ja', workflowStatus: 'rejected',
+      wordsAll: 0, wordsTranslatorConfirmed: 'synthetic-not-a-number',
+    },
+  ];
+  const groupStorage = { data: {}, getItem(k) { return this.data[k] || null; }, setItem(k, v) { this.data[k] = String(v); } };
+  const groupPicker = { tasks: groupTasks, loading: false, expanded: new Set(['ga']), seq: 0 };
+  const groupCache = { tasks: [], at: 0 };
+  const openedRows = [];
+  const groupApi = context.window.SerapiTaskPicker.create({
+    document, window: context.window, esc: (s) => String(s), taskPicker: groupPicker,
+    taskPickerCache: groupCache, openTaskDocument: (index) => openedRows.push(index), storage: groupStorage,
+  });
+  const headHandlers = new Map();
+  const rowHandlers = new Map();
+  const realQuerySelectorAll = list.querySelectorAll;
+  list.querySelectorAll = (selector) => {
+    if (selector === '[data-project-key]') {
+      return ['ga', 'gb', 'unknown'].map((key) => ({
+        dataset: { projectKey: key },
+        addEventListener(type, handler) { if (type === 'click') headHandlers.set(key, handler); },
+      }));
+    }
+    if (selector === '[data-task-index]') {
+      return groupTasks.map((_, index) => ({
+        dataset: { taskIndex: String(index) },
+        addEventListener(type, handler) { if (type === 'click') rowHandlers.set(String(index), handler); },
+      }));
+    }
+    return [];
+  };
+  try {
+    groupApi.render();
+    assert.strictEqual((list.innerHTML.match(/class="task-project"/g) || []).length, 3,
+      'tasks are grouped into one section per project');
+    assert.ok(list.innerHTML.indexOf('<b>Alpha</b>') < list.innerHTML.indexOf('<b>Beta</b>')
+      && list.innerHTML.indexOf('<b>Beta</b>') < list.innerHTML.indexOf('<b>未命名项目</b>'),
+      'groups render in first-seen project order and fall back to an unnamed-project label');
+    assert.strictEqual((list.innerHTML.match(/data-task-index="/g) || []).length, 4,
+      'every task renders exactly one selectable row');
+    const chunkFor = (name) => {
+      const idx = list.innerHTML.indexOf(`<b>${name}</b>`);
+      assert.ok(idx >= 0, 'missing project group ' + name);
+      const start = list.innerHTML.lastIndexOf('<div class="task-project">', idx);
+      const next = list.innerHTML.indexOf('<div class="task-project">', idx);
+      return list.innerHTML.slice(start, next < 0 ? undefined : next);
+    };
+    const rowFor = (index) => {
+      const at = list.innerHTML.indexOf(`data-task-index="${index}"`);
+      assert.ok(at >= 0, 'missing task row ' + index);
+      return list.innerHTML.slice(at, list.innerHTML.indexOf('</button>', at));
+    };
+    const rolePct = (row, role) => {
+      const match = new RegExp('aria-label="' + role + '"[^>]*aria-valuenow="(\\d+)"').exec(row);
+      return match ? Number(match[1]) : null;
+    };
+    const roleWidth = (row, role) => {
+      const match = new RegExp('aria-label="' + role + '"[\\s\\S]*?<i style="width:(\\d+)%"></i>').exec(row);
+      return match ? Number(match[1]) : null;
+    };
+    const roleSpan = (row, role) => {
+      const match = new RegExp('<span class="task-role[^>]*aria-label="' + role + '"[^>]*>').exec(row);
+      return match ? match[0] : '';
+    };
+
+    // Expanded state: the pre-expanded group is open, the others stay collapsed.
+    const alpha = chunkFor('Alpha');
+    const beta = chunkFor('Beta');
+    const unnamed = chunkFor('未命名项目');
+    assert.ok(alpha.includes('aria-expanded="true"') && alpha.includes('▾'),
+      'the expanded project head reflects aria-expanded and the open caret');
+    assert.ok(alpha.includes('2 个任务'), 'the group shows its task count');
+    assert.ok(alpha.includes('<div class="task-project-body" >'), 'the expanded group body is visible');
+    assert.ok(beta.includes('aria-expanded="false"') && beta.includes('▸')
+      && beta.includes('<div class="task-project-body" hidden>'), 'collapsed groups keep their body hidden');
+
+    // Workflow labels come from the status mapping with a readable fallback.
+    assert.strictEqual(groupApi.statusLabel('trNotStarted'), '未开始');
+    assert.strictEqual(groupApi.statusLabel('r1Confirmed'), 'R1 已确认');
+    assert.strictEqual(groupApi.statusLabel('r2InProgress'), 'R2 编辑中');
+    assert.strictEqual(groupApi.statusLabel('rejected'), '拒绝');
+    assert.strictEqual(groupApi.statusLabel('trSynthetic'), 'TR Synthetic',
+      'unknown workflow statuses keep a humanized role prefix');
+
+    // Role progress: memoQ sends percentages, NOT counts — never divide by wordsAll.
+    const row0 = rowFor(0);
+    assert.ok(row0.includes('Doc A1') && row0.includes('zh → en') && row0.includes('编辑中'),
+      'task row renders name, language pair and workflow label');
+    assert.strictEqual(rolePct(row0, 'TR'), 50, 'translatorConfirmed=50 is shown as 50%');
+    assert.strictEqual(roleWidth(row0, 'TR'), 50, 'the TR bar width follows the percentage');
+    assert.strictEqual(rolePct(row0, 'R1'), 0, 'a 0% reviewer bar is kept');
+    assert.strictEqual(roleWidth(row0, 'R1'), 0);
+    assert.strictEqual(rolePct(row0, 'R2'), 100, 'a completed reviewer bar shows 100%');
+    assert.ok(roleSpan(row0, 'R2').includes('task-role done'),
+      'a 100% role bar is marked done');
+    assert.ok(!roleSpan(row0, 'TR').includes('done') && !roleSpan(row0, 'TR').includes('muted'),
+      'an in-progress role bar is not marked done');
+    assert.ok(row0.includes('10 段'), 'task row shows the segment count');
+    assert.ok(row0.includes('2026-12-31'), 'task row shows the deadline date');
+
+    // Every workflow role renders for every task, even when the current user's
+    // role is only one of them; unknown status label falls back gracefully.
+    const row1 = rowFor(1);
+    assert.ok(row1.includes('R2 编辑中'), 'r2InProgress maps to the R2 label');
+    assert.ok(row1.includes('Doc A2') && row1.includes('ja → zh'));
+    assert.strictEqual(rolePct(row1, 'TR'), 100);
+    assert.ok(roleSpan(row1, 'TR').includes('task-role done'));
+    assert.strictEqual(rolePct(row1, 'R1'), 50);
+    assert.strictEqual(rolePct(row1, 'R2'), 25);
+    assert.ok(!row1.includes('21%') && !row1.includes('width:21%'),
+      'role percentages are not divided by wordsAll');
+
+    // Long progress: values > 100 are clamped to a full 100% bar.
+    const row2 = rowFor(2);
+    assert.strictEqual(rolePct(row2, 'TR'), 100, 'a 150% source value is clamped to 100');
+    assert.strictEqual(roleWidth(row2, 'TR'), 100, 'the clamped bar never overflows its track');
+    assert.ok(!row2.includes('width:150%'), 'the raw >100 width never reaches the DOM');
+    assert.ok(roleSpan(row2, 'TR').includes('task-role done'));
+    assert.strictEqual(rolePct(row2, 'R1'), 80);
+    assert.strictEqual(rolePct(row2, 'R2'), 50);
+
+    // Missing/invalid percentages render as muted "—" bars, not 0/NaN/Infinity.
+    const row3 = rowFor(3);
+    assert.strictEqual(rolePct(row3, 'TR'), 0, 'missing percentage reports aria-valuenow 0');
+    assert.ok(!row3.includes('NaN') && !row3.includes('Infinity'),
+      'missing percentage never leaks NaN into the bar markup');
+    assert.strictEqual((row3.match(/class="task-role muted"/g) || []).length, 3,
+      'all three missing role percentages are marked muted');
+    assert.strictEqual((row3.match(/<b class="task-role-pct">—<\/b>/g) || []).length, 3,
+      'missing roles show a dash instead of a fake 0%');
+    assert.ok(row3.includes('拒绝'));
+
+    // Project progress is weighted by task word count (Alpha: 50*100 + 100*300 = 35000 / 400 = 88).
+    assert.ok(alpha.includes('style="width:88%"') && alpha.includes('TR 88%'),
+      'project TR progress is word-weighted across its tasks: ' + alpha);
+    assert.ok(beta.includes('style="width:100%"') && beta.includes('TR 100%'),
+      'a project whose TR work is complete shows 100%');
+    assert.ok(unnamed.includes('style="width:0%"') && unnamed.includes('task-project-pct">—<'),
+      'a project with no valid progress shows a dash, not a fake percentage');
+
+    // Clicking a project head toggles expansion, remembers the opaque project
+    // key and re-renders; clicking a task row requests that task index.
+    assert.ok(headHandlers.has('gb') && rowHandlers.has('2'));
+    headHandlers.get('gb')();
+    assert.ok(groupPicker.expanded.has('gb'), 'clicking a collapsed project head expands it');
+    assert.ok(list.innerHTML.includes('<b>Beta</b>') && chunkFor('Beta').includes('aria-expanded="true"'),
+      'the expanded group re-renders open');
+    const rememberedKey = groupStorage.getItem('serapi:lastTaskProject');
+    assert.ok(rememberedKey && !rememberedKey.includes('gb'),
+      'expanding a project remembers an opaque key, never the project GUID');
+    headHandlers.get('gb')();
+    assert.ok(!groupPicker.expanded.has('gb'), 'clicking the expanded head collapses it again');
+    rowHandlers.get('2')();
+    assert.deepStrictEqual(openedRows, [2], 'clicking a task row opens that task index');
+  } finally {
+    list.querySelectorAll = realQuerySelectorAll;
+    list.innerHTML = '';
+    taskPicker.tasks = [];
+  }
 
   // --- Unauthorized task document: clear old workspace + show unavailable ----
   async function unauthorizedDocumentBehavior() {

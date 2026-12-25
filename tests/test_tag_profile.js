@@ -216,4 +216,258 @@ assert.equal(T.loadProjectProfile(cstore, 'https://host|p2').rules.length, 1,
 assert.equal(T.loadProjectProfile(cstore, 'https://host|p3').rules.length, 1,
   'explicit project deletion blocks conflict discovery');
 
-console.log('TAG_PROFILE_TEST: PASS');
+// ---------------------------------------------------------------------------
+// UI owner behavior: refreshTagProfile re-projects/re-renders only the layers
+// whose structure changed, source-pill clicks open the rule editor, and the
+// quick-classify click is limited to source pills. The old contract pinned
+// `openTagProfileFromPill`, `#codePane .source-text .tag-pill` and
+// `refreshTagProfile` as source strings; this drives the real tag-profile-ui /
+// tag-render modules against a fake DOM + project storage.
+// ---------------------------------------------------------------------------
+(async () => {
+  const WS = path.join(__dirname, '..', 'electron', 'workspace');
+  const storage = memoryStorage();
+  // Skip the one-time legacy global migration: this scenario seeds the global
+  // layer directly and the migration is unrelated to the UI wiring.
+  storage.setItem('serapi:tagProfile:global:legacyMigrated', '1');
+
+  function makeUiEl(initial) {
+    const classes = new Set();
+    return Object.assign({
+      hidden: false, value: '', checked: false, textContent: '', innerHTML: '',
+      dataset: {}, style: {},
+      scrollIntoView() {},
+      addEventListener() {},
+      querySelectorAll: () => [],
+      classList: {
+        add: (name) => classes.add(name),
+        remove: (name) => classes.delete(name),
+        toggle: (name, on) => {
+          const next = on === undefined ? !classes.has(name) : !!on;
+          if (next) classes.add(name); else classes.delete(name);
+        },
+        contains: (name) => classes.has(name),
+      },
+    }, initial || {});
+  }
+
+  const elements = new Map();
+  for (const id of [
+    '#tagProfileOverlay', '#tagProfileEditor', '#tagProfileList', '#tagProfileProject',
+    '#tagProfilePanelRules', '#tagProfilePanelQa', '#tagProfileTabRules', '#tagProfileTabQa',
+    '#tagProfileStatus', '#tagProfileScopeRow', '#tagProfileLayerBadge',
+    '#tagProfileCategory', '#tagProfilePattern', '#tagProfileDisplayPattern', '#tagProfileLabel',
+    '#tagProfileIcon', '#tagProfileColor', '#tagProfileClosePattern', '#tagProfileMaxChars',
+    '#tagProfileMaxLines', '#tagProfileCountForLimit', '#tagProfileQaExempt', '#tagProfileScopeProject',
+  ]) {
+    elements.set(id, makeUiEl());
+  }
+  elements.get('#tagProfileOverlay').hidden = true;
+  elements.get('#tagProfileEditor').hidden = true;
+  const tpfFields = ['pattern', 'display', 'label', 'color', 'close', 'icon', 'count', 'maxChars', 'maxLines', 'qa']
+    .map((name) => makeUiEl({ dataset: { tpf: name } }));
+  const docListeners = new Map();
+  const document = {
+    addEventListener(type, handler) {
+      const list = docListeners.get(type) || [];
+      list.push(handler);
+      docListeners.set(type, list);
+    },
+    querySelector(selector) { return elements.get(selector) || null; },
+    querySelectorAll(selector) {
+      return selector === '#tagProfileEditor [data-tpf]' ? tpfFields : [];
+    },
+  };
+  const esc = (value) => String(value);
+  let engineUrl = 'https://example.test/memoqweb/editor/projects/p1/docs/d1';
+  const uiContext = {
+    console, URL, JSON, Object, Array, String, Number, Boolean, Map, Set, RegExp, Date, Math, Promise,
+    localStorage: storage,
+    document,
+    setTimeout, clearTimeout,
+  };
+  uiContext.window = uiContext;
+  vm.createContext(uiContext);
+  for (const file of ['tag-core.js', 'tag-profile.js', 'tag-render.js', 'tag-profile-ui.js']) {
+    vm.runInContext(fs.readFileSync(path.join(WS, file), 'utf8'), uiContext, { filename: file });
+  }
+  uiContext.canonicalTagToken = uiContext.window.SerapiTagCore.canonicalToken;
+  uiContext.splitScriptRuns = (text) => [{ text: String(text), script: 'cjk' }];
+  uiContext.fontScriptFallback = () => 'cjk';
+  const tagRender = uiContext.window.SerapiTagRender.create({
+    document,
+    esc,
+    state: {},
+    uiConfig: { tag_display: 'long' },
+    tagRuleFor: () => ({ kind: 'normal' }),
+    tagDisplayValue: (token) => String(((token && token.display && token.display.text) || (token && token.display) || '')),
+    isNewlineTag: () => false,
+  });
+  uiContext.tagRender = tagRender;
+  uiContext.serapiHost = { info: async () => ({ engineUrl }) };
+
+  const calls = [];
+  const ui = uiContext.window.SerapiTagProfileUi.create({
+    window: uiContext,
+    document,
+    state: { current: 0 },
+    esc,
+    appConfirm: async () => true,
+    host: { info: async () => ({ engineUrl }) },
+    loadSegmentDetail: async () => {},
+    refreshTagRuleProjection: () => calls.push('projection'),
+    renderContext: () => calls.push('context'),
+    renderEditor: () => calls.push('editor'),
+    renderHits: () => calls.push('hits'),
+    renderSegmentList: () => calls.push('list'),
+    TagCore: uiContext.window.SerapiTagCore,
+  });
+  uiContext.tagProfileUi = ui;
+  uiContext.segments = [{ key: 'k1', no: 1, src: 'A ${x}', srcLines: ['A ${x}'], tgt: '', tgtLines: [''] }];
+
+  const P1 = 'https://example.test|p1';
+  const P2 = 'https://example.test|p2';
+  const saveProject = (key, rules) => {
+    const profile = T.normalizeProfile({ projectKey: key, rules }, key);
+    assert.strictEqual(T.saveProjectProfile(storage, profile), true);
+  };
+  saveProject(P1, [
+    { id: 'project:rxt-color', category: 'color', pattern: 'mq:rxt', display: '${x}',
+      color: '#e11d48', label: '变量' },
+  ]);
+
+  // 1) First refresh resolves the project layer and re-renders every consumer.
+  calls.length = 0;
+  await ui.refreshTagProfile(true);
+  assert.strictEqual(ui.getTagProfileProjectKey(), P1, 'refresh derives the project key from the engine URL');
+  assert.ok(ui.getTagProfileResolved().some((rule) => rule.id === 'project:rxt-color'),
+    'refresh resolves the project profile into the active rule set');
+  assert.deepStrictEqual(calls, ['list', 'context', 'editor', 'hits'],
+    'a project/structure change re-renders the list, context, editor and hits');
+  const classified = ui.tagRuleFor({ t: 'tag', name: 'mq:rxt', display: '${x}' });
+  assert.strictEqual(classified.kind, 'color', 'the resolved project rule is what tagRuleFor classifies with');
+  assert.strictEqual(classified.color, '#e11d48');
+
+  // 2) Re-refreshing the same project without changes is a no-op.
+  calls.length = 0;
+  await ui.refreshTagProfile(false);
+  assert.deepStrictEqual(calls, [], 'same project + same resolved profile does not repaint');
+
+  // 3) Style-only change: keep the editor DOM, refresh the rule projection and hits.
+  saveProject(P1, [
+    { id: 'project:rxt-color', category: 'color', pattern: 'mq:rxt', display: '${x}',
+      color: '#654321', label: '变量' },
+  ]);
+  calls.length = 0;
+  await ui.refreshTagProfile(true);
+  assert.deepStrictEqual(calls, ['projection', 'hits'],
+    'a style-only rule change refreshes the pill projection and hits without re-rendering the editor');
+  assert.strictEqual(ui.tagRuleFor({ t: 'tag', name: 'mq:rxt', display: '${x}' }).color, '#654321');
+
+  // 4) Structure change (new newline rule): rebuild list/context/editor/hits.
+  saveProject(P1, [
+    { id: 'project:rxt-color', category: 'color', pattern: 'mq:rxt', display: '${x}',
+      color: '#654321', label: '变量' },
+    { id: 'project:br-newline', category: 'newline', pattern: 'br', display: '<br>' },
+  ]);
+  calls.length = 0;
+  await ui.refreshTagProfile(true);
+  assert.deepStrictEqual(calls, ['list', 'context', 'editor', 'hits'],
+    'a newline/structure change re-renders the editor and segment list');
+  assert.strictEqual(ui.tagRuleFor({ name: 'br', display: '<br>' }).kind, 'newline',
+    'the new project newline rule takes effect after refresh');
+
+  // 5) Project switch: load the other project's rules and rebuild everything.
+  saveProject(P2, [
+    { id: 'project:p2-color', category: 'color', pattern: 'mq:p2', color: '#222222' },
+  ]);
+  engineUrl = 'https://example.test/memoqweb/editor/projects/p2/docs/d2';
+  calls.length = 0;
+  await ui.refreshTagProfile(true);
+  assert.strictEqual(ui.getTagProfileProjectKey(), P2, 'switching engine project updates the active project key');
+  assert.ok(ui.getTagProfileResolved().some((rule) => rule.id === 'project:p2-color'));
+  assert.ok(!ui.getTagProfileResolved().some((rule) => rule.id === 'project:rxt-color'),
+    'the previous project rules no longer resolve in the new project');
+  assert.deepStrictEqual(calls, ['list', 'context', 'editor', 'hits'],
+    'a project switch rebuilds list/context/editor/hits');
+
+  // Back to P1 for the click scenarios.
+  engineUrl = 'https://example.test/memoqweb/editor/projects/p1/docs/d1';
+  await ui.refreshTagProfile(true);
+  assert.strictEqual(ui.getTagProfileProjectKey(), P1);
+
+  const fireClick = (target) => {
+    const event = {
+      target,
+      prevented: false,
+      stopped: false,
+      preventDefault() { this.prevented = true; },
+      stopPropagation() { this.stopped = true; },
+    };
+    for (const handler of docListeners.get('click') || []) handler(event);
+    return event;
+  };
+  // A pill's closest() only matches selectors that describe its real pane. This
+  // makes a widened quick-classify selector (one that also accepts target
+  // pills) observable: the target pill would then match and open the editor.
+  const makePill = (kind, tagId) => {
+    const pill = {
+      dataset: { tagId },
+      closest(selector) {
+        const text = String(selector);
+        if (!text.includes('.tag-pill')) return null;
+        if (text.includes('.source-text') && kind !== 'source') return null;
+        return pill;
+      },
+    };
+    return pill;
+  };
+
+  // 6) Clicking a source pill with an existing rule opens the editor on that rule.
+  const rxtToken = { t: 'tag', name: 'mq:rxt', display: '${x}' };
+  const rxtTagId = tagRender.registerDomTagToken(rxtToken);
+  assert.strictEqual(tagRender.domTagToken(rxtTagId).display, '${x}');
+  elements.get('#tagProfileOverlay').hidden = true;
+  elements.get('#tagProfileEditor').hidden = true;
+  const existingClick = fireClick(makePill('source', rxtTagId));
+  assert.strictEqual(existingClick.prevented, true, 'a source pill click is handled by the tag-profile owner');
+  assert.strictEqual(existingClick.stopped, true, 'the source pill click does not bubble into other handlers');
+  assert.strictEqual(elements.get('#tagProfileOverlay').hidden, false, 'the rule editor overlay opens');
+  assert.strictEqual(elements.get('#tagProfileEditor').hidden, false, 'the rule form opens');
+  assert.strictEqual(elements.get('#tagProfileCategory').value, 'color', 'the hit rule category is loaded');
+  assert.strictEqual(elements.get('#tagProfilePattern').value, 'mq:rxt', 'the hit rule pattern is loaded');
+  assert.strictEqual(elements.get('#tagProfileDisplayPattern').value, '${x}', 'the hit rule display condition is loaded');
+  assert.strictEqual(elements.get('#tagProfileColor').value, '#654321', 'the hit rule color is loaded');
+  assert.ok(elements.get('#tagProfileStatus').textContent.includes('命中项目规则'),
+    'the status explains the editor is editing the hit project rule');
+  assert.strictEqual(elements.get('#tagProfileScopeRow').hidden, true, 'existing rules hide the new-rule scope choice');
+  assert.strictEqual(elements.get('#tagProfileLayerBadge').hidden, false);
+
+  // 7) A source pill with no matching rule proposes a specific-identity new rule.
+  const newToken = { t: 'tag', name: 'mq:newtag', display: '{X}' };
+  const newTagId = tagRender.registerDomTagToken(newToken);
+  elements.get('#tagProfileOverlay').hidden = true;
+  elements.get('#tagProfileEditor').hidden = true;
+  const newClick = fireClick(makePill('source', newTagId));
+  assert.strictEqual(newClick.prevented, true);
+  assert.strictEqual(elements.get('#tagProfileOverlay').hidden, false);
+  assert.strictEqual(elements.get('#tagProfileCategory').value, 'variable', 'an unmatched pill opens a new variable rule');
+  assert.strictEqual(elements.get('#tagProfilePattern').value, 'mq:newtag', 'the new rule binds the exact tag name');
+  assert.strictEqual(elements.get('#tagProfileDisplayPattern').value, '{X}', 'the new rule binds the exact tag display');
+  assert.strictEqual(elements.get('#tagProfileScopeRow').hidden, false, 'a new rule lets the user choose its scope');
+  assert.strictEqual(elements.get('#tagProfileLayerBadge').hidden, true);
+  assert.ok(elements.get('#tagProfileStatus').textContent.includes('未命中规则'));
+
+  // 8) Quick-classify is limited to source pills: a target pill never opens it.
+  elements.get('#tagProfileOverlay').hidden = true;
+  elements.get('#tagProfileEditor').hidden = true;
+  const targetClick = fireClick(makePill('target', rxtTagId));
+  assert.strictEqual(targetClick.prevented, false, 'a target pill click is not intercepted');
+  assert.strictEqual(targetClick.stopped, false, 'a target pill click is not swallowed');
+  assert.strictEqual(elements.get('#tagProfileOverlay').hidden, true, 'a target pill click does not open the rule editor');
+  assert.strictEqual(elements.get('#tagProfileEditor').hidden, true);
+  const outsideClick = fireClick({ closest: () => null });
+  assert.strictEqual(outsideClick.prevented, false, 'clicks outside a source pill are ignored');
+
+  console.log('TAG_PROFILE_TEST: PASS');
+})().catch((err) => { console.error(err); process.exitCode = 1; });

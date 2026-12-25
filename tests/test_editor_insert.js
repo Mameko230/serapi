@@ -235,4 +235,222 @@ const busyInsert = context.window.SerapiEditorInsert.create({ isComposing: () =>
 assert.strictEqual(busyInsert.insertLineBreak(splitTarget), false);
 assert.strictEqual(busyInsert.insertText('x'), false);
 assert.strictEqual(splitFocus.length, 1, 'IME-blocked insertion does not focus or scroll');
+// --- rememberTargetSelection stores the exact caret; insertion restores it ---
+// The contract pinned only the `rememberTargetSelection` wiring name. Here the
+// real target-selection module hears selectionchange, clones the exact range at
+// offset 2, and the real editor-insert applies that saved range (not the moved
+// live selection at offset 5) before execCommand, then re-remembers the caret.
+{
+  const WS = path.join(__dirname, '..', 'electron', 'workspace');
+  const makeRange = (startContainer, startOffset, endContainer, endOffset) => ({
+    startContainer, startOffset, endContainer, endOffset,
+    commonAncestorContainer: startContainer === endContainer ? startContainer : textNode,
+    collapsed: startContainer === endContainer && startOffset === endOffset,
+    cloneRange() {
+      return makeRange(this.startContainer, this.startOffset, this.endContainer, this.endOffset);
+    },
+    deleteContents() {},
+    insertNode() {},
+  });
+
+  const textNode = { nodeType: 3, nodeValue: 'hello', parentElement: null, isConnected: true };
+  let editorRoot = null;
+  const lineEl = {
+    nodeType: 1, dataset: { line: '0' }, childNodes: [textNode], isConnected: true,
+    closest(selector) {
+      if (selector === '.target-text' || selector === '.b-target-line') return lineEl;
+      if (selector === '.b-target-editor') return editorRoot;
+      return null;
+    },
+    contains(node) { return node === lineEl || node === textNode; },
+    focus() {},
+  };
+  textNode.parentElement = lineEl;
+  editorRoot = { focusCalls: [], focus(options) { editorRoot.focusCalls.push(options); } };
+  // A text node in the source pane (outside the target) for the negative case.
+  const sourceNode = {
+    nodeType: 3, nodeValue: 'source', isConnected: true,
+    parentElement: { closest: () => null },
+  };
+
+  const listeners = new Map();
+  const targetDocument = {
+    body: { classList: { contains: () => false, add() {}, remove() {}, toggle() {} } },
+    addEventListener(type, handler) {
+      const list = listeners.get(type) || [];
+      list.push(handler);
+      listeners.set(type, list);
+    },
+    removeEventListener() {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+  const savedState = { range: null };
+  const selState = { current: 0, currentLine: -1 };
+  let activeSelection = null;
+  const selContext = {
+    window: {}, console, JSON, Object, Array, String, Number, Boolean, Map, Set, RegExp, Date, Math, Promise, WeakMap,
+    setTimeout, clearTimeout,
+    document: targetDocument,
+    getSelection: () => activeSelection,
+    SerapiClipboardCore: { create: () => ({}) },
+  };
+  selContext.window = selContext;
+  vm.createContext(selContext);
+  vm.runInContext(
+    fs.readFileSync(path.join(WS, 'target-selection.js'), 'utf8'),
+    selContext,
+    { filename: 'target-selection.js' },
+  );
+  const selApi = selContext.window.SerapiTargetSelection.create({
+    window: selContext,
+    document: targetDocument,
+    $: () => ({ textContent: '' }),
+    $$: () => [],
+    esc: (value) => String(value),
+    state: selState,
+    getSegments: () => [],
+    perfOn: false,
+    perfAdd: () => {},
+    uiConfig: { hit_insert_mode: 'replace' },
+    targetEditorLines: () => [lineEl],
+    normalizeTargetEditorRoot: () => {},
+    syncTargetEditorLayout: () => {},
+    getSavedRange: () => savedState.range,
+    setSavedRange: (range) => { savedState.range = range; },
+    statusAuthority: { clear() {} },
+    saveDraftSoon: () => {},
+    localEditState: { tokensFromRuns: () => [] },
+    renderEditor: () => {},
+    autosaveNote: () => null,
+    schedulePunctuationView: () => {},
+    toast: () => {},
+    tokensToRuns: () => [[]],
+    runsFor: () => [[]],
+    TagCore: {},
+    domTagToken: () => null,
+    hitTokenLabel: (token) => String(token),
+    renderTagPill: () => '',
+    mapHitTokensToSource: () => ({ tokens: [], dropped: 0 }),
+    insertTextAtTarget: () => true,
+    insertHtmlAtTarget: () => true,
+    insertTokenFragmentAtTarget: () => true,
+    insertTargetLineBreak: () => true,
+    sourceTokensFromRuns: () => [],
+    isProjectNewlineToken: () => false,
+  });
+  const fire = (type) => {
+    for (const handler of listeners.get(type) || []) handler({ type });
+  };
+  assert.ok((listeners.get('selectionchange') || []).length >= 1,
+    'target-selection listens to selectionchange to remember the target caret');
+
+  const liveAtTwo = makeRange(textNode, 2, textNode, 2);
+  activeSelection = {
+    rangeCount: 1, isCollapsed: true, anchorNode: textNode, focusNode: textNode,
+    currentRange: liveAtTwo,
+    getRangeAt() { return this.currentRange; },
+    removeAllRanges() { this.currentRange = null; },
+    addRange(range) { this.currentRange = range; },
+  };
+  fire('selectionchange');
+  assert.ok(savedState.range, 'a collapsed target selection is remembered');
+  assert.notStrictEqual(savedState.range, liveAtTwo, 'the remembered range is a clone, not the live selection range');
+  assert.strictEqual(savedState.range.startContainer, textNode, 'the remembered range keeps its exact start node');
+  assert.strictEqual(savedState.range.startOffset, 2, 'the remembered range keeps its exact start offset');
+  assert.strictEqual(savedState.range.endContainer, textNode);
+  assert.strictEqual(savedState.range.endOffset, 2);
+  assert.strictEqual(selState.currentLine, 0, 'remembering the caret marks its target line');
+
+  // A selection in the source pane must not replace the remembered target caret.
+  const savedSnapshot = savedState.range;
+  selState.currentLine = -1;
+  activeSelection = {
+    rangeCount: 1, isCollapsed: true, anchorNode: sourceNode, focusNode: sourceNode,
+    currentRange: makeRange(sourceNode, 1, sourceNode, 1),
+    getRangeAt() { return this.currentRange; },
+    removeAllRanges() {},
+    addRange() {},
+  };
+  fire('selectionchange');
+  assert.strictEqual(savedState.range, savedSnapshot,
+    'a selection outside the target pane leaves the remembered target caret untouched');
+  assert.strictEqual(selState.currentLine, -1, 'a source selection does not mark a target line');
+
+  // Now the live caret moves to offset 5 while the remembered caret stays at 2.
+  const movedRange = makeRange(textNode, 5, textNode, 5);
+  const appliedRanges = [];
+  activeSelection = {
+    rangeCount: 1, isCollapsed: true, anchorNode: textNode, focusNode: textNode,
+    currentRange: movedRange,
+    getRangeAt() { return this.currentRange; },
+    removeAllRanges() { this.currentRange = null; },
+    addRange(range) { this.currentRange = range; appliedRanges.push(range); },
+  };
+  context.window.getSelection = () => activeSelection;
+
+  const insertSeg = {
+    key: 'remember-1', no: 1, locked: false,
+    tgt: 'hello', tgtLines: ['hello'], tgtRuns: [[]],
+  };
+  const insertCalls = [];
+  let execSeen = null;
+  const insertApi = context.window.SerapiEditorInsert.create({
+    document: {
+      querySelector: () => null,
+      createElement: () => ({ innerHTML: '', content: { lastChild: null } }),
+      createRange: () => makeRange(textNode, 0, textNode, 0),
+      execCommand(command, ui, value) {
+        execSeen = { command, value, range: activeSelection.currentRange };
+        return true;
+      },
+    },
+    state: { current: 0, currentLine: 0 },
+    getSegments: () => [insertSeg],
+    activeTargetText: () => lineEl,
+    targetElementForRange: () => lineEl,
+    getSavedRange: () => savedState.range,
+    rememberTargetSelection: selApi.rememberTargetSelection,
+    draftLinesFromDom: () => ['helXlo'],
+    saveDraftSoon: () => insertCalls.push('draft'),
+    $: () => ({ textContent: '' }),
+    autosaveNote: () => null,
+    schedulePunctuationView: () => insertCalls.push('punct'),
+    tokensToRuns: () => [[]],
+    buildTargetTokensFromDom: () => [],
+    targetTextElements: () => [lineEl],
+    selectionCoversAllTargets: () => false,
+    clearAllTargetText() {},
+    insertTargetLineBreak() {},
+    renderTagPill: () => '',
+    esc: (value) => String(value),
+    runsFor: () => [[]],
+    targetLineTokens: () => [],
+    projectLines: () => [{ text: '' }],
+    renderEditor() {},
+    renderSegmentList() {},
+    focusTargetLine() {},
+    revealCodeRow() {},
+    commitPendingTarget() {},
+  });
+  assert.strictEqual(insertApi.insertText('X'), true, 'insertText runs on the unlocked target');
+  assert.ok(execSeen, 'insertText reaches execCommand');
+  assert.strictEqual(execSeen.command, 'insertText');
+  assert.strictEqual(execSeen.value, 'X');
+  assert.ok(execSeen.range, 'insertion applied a selection range before execCommand');
+  assert.strictEqual(execSeen.range.startContainer, textNode, 'insertion restores the remembered start node');
+  assert.strictEqual(execSeen.range.startOffset, 2,
+    'insertion uses the remembered offset 2 instead of the live caret at offset 5');
+  assert.strictEqual(execSeen.range.endOffset, 2, 'the restored caret stays collapsed at the remembered offset');
+  assert.notStrictEqual(execSeen.range, movedRange, 'the moved live range is not what gets applied');
+  assert.ok(!appliedRanges.includes(movedRange), 'the moved live range is never re-applied');
+  assert.strictEqual(JSON.stringify(editorRoot.focusCalls), JSON.stringify([{ preventScroll: true }]),
+    'insertion focuses the editor host without native scroll');
+  assert.ok(savedState.range && savedState.range.startOffset === 2,
+    'after insertion the caret is remembered again at the same exact offset');
+  assert.ok(insertCalls.includes('punct'), 'programmatic text insertion repaints punctuation');
+  assert.ok(insertCalls.includes('draft'), 'programmatic text insertion saves a draft');
+  assert.strictEqual(insertSeg._dirty, true, 'programmatic text insertion marks the segment dirty');
+  context.window.getSelection = () => null;
+}
 console.log('EDITOR_INSERT_TEST: PASS');

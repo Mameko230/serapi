@@ -71,4 +71,206 @@ liveConfig = { ...liveConfig, editor_font_size: 24, outer_theme: 'graphite' };
 liveView.render();
 assert.strictEqual(liveFont.textContent, '24', 'font size follows replaced config');
 assert.ok(liveOuter[1].classes.has('active'), 'theme follows replaced config');
-console.log('SETTINGS_VIEW_TEST: PASS');
+
+// --- Line-count mode + context/dictionary card toggles reflect the config --
+const countButtons = [button({ linecount: 'all' }, false), button({ linecount: 'over' }, false)];
+const showContextToggle = { checked: true };
+const showDictToggle = { checked: false };
+let cardConfig = {
+  editor_font_size: 16, outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow',
+  text_tone: 'standard', ui_font_size: 'standard', tag_display: 'label',
+  line_count_mode: 'over', editor_line_style: 'line', hit_order: 'tm', hit_insert_mode: 'caret',
+  show_context_card: false, show_dict_card: true,
+};
+const cardDoc = {
+  querySelector(sel) {
+    if (sel === '#showContextCard') return showContextToggle;
+    if (sel === '#showDictCard') return showDictToggle;
+    if (sel === '#fontValue') return { textContent: '' };
+    if (sel === '#quickTermMemory') return { textContent: '' };
+    if (sel === '#engineAutoClose') return { checked: false };
+    return null;
+  },
+  querySelectorAll(sel) {
+    if (sel === '#lineCountMode button') return countButtons;
+    return [];
+  },
+};
+const cardView = context.window.SerapiSettingsView.create({
+  document: cardDoc,
+  getUiConfig: () => cardConfig,
+  currentProjectProfile: () => ({ settings: {} }),
+  fillSettingsWordLimits() {}, engineAutoCloseEnabled: () => false,
+  tbDetailPrefs: {}, readQuickTermMemory: () => null,
+  getLastUpdateInfo: () => null, setUpdateState() {},
+});
+cardView.render();
+assert.ok(countButtons[1].classes.has('active') && !countButtons[0].classes.has('active'),
+  'the over-only line-count button is active for line_count_mode=over');
+assert.strictEqual(showContextToggle.checked, false, 'the hidden context card renders unchecked');
+assert.strictEqual(showDictToggle.checked, true, 'the visible dictionary card renders checked');
+
+cardConfig = { ...cardConfig, line_count_mode: 'all', show_context_card: true, show_dict_card: false };
+cardView.render();
+assert.ok(countButtons[0].classes.has('active') && !countButtons[1].classes.has('active'),
+  'the all-rows line-count button is active for line_count_mode=all');
+assert.strictEqual(showContextToggle.checked, true, 'the context card toggle reflects the saved on state');
+assert.strictEqual(showDictToggle.checked, false, 'the dictionary card toggle reflects the saved off state');
+
+// Missing config keys keep the documented defaults: all rows, context on,
+// dictionary off (the dictionary card is opt-in).
+cardConfig = {
+  editor_font_size: 16, outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow',
+  text_tone: 'standard', ui_font_size: 'standard', tag_display: 'label',
+  editor_line_style: 'line', hit_order: 'tm', hit_insert_mode: 'caret',
+};
+cardView.render();
+assert.ok(countButtons[0].classes.has('active') && !countButtons[1].classes.has('active'),
+  'a missing line_count_mode defaults to showing all rows');
+assert.strictEqual(showContextToggle.checked, true, 'a missing show_context_card defaults on');
+assert.strictEqual(showDictToggle.checked, false, 'a missing show_dict_card defaults the dictionary card off');
+
+// --- Settings version content comes from the real host build info ----------
+const metaSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'page-meta.js'), 'utf8');
+const metaRoot = { window: {}, console, Date, JSON, Array, String, Object, Number, Math, Promise };
+metaRoot.window = metaRoot;
+vm.createContext(metaRoot);
+vm.runInContext(metaSource, metaRoot);
+const metaEls = {
+  '#buildInfo': { textContent: '', title: '' },
+  '#settingsVersion': { textContent: '' },
+};
+let metaInfo = { version: '9.8.7', build: '2026-12-01T00:00:00.000Z', engineBridgeReady: true };
+metaRoot.serapiHost = { info: async () => metaInfo };
+const metaApi = metaRoot.window.SerapiPageMeta.create({
+  document: { querySelector: (sel) => metaEls[sel] || null },
+  window: metaRoot,
+  ctx: {},
+  setConnectionState() {}, applyFontSettings() {}, renderNativeProgress() {},
+  refreshNativeProgress: async () => {}, clearTmReturn() {},
+});
+
+// --- Real applyLimitSnapshot: all-rows vs over-only line counting -----------
+function makeEditorRenderHarness(rowSpecs) {
+  const makeClasses = () => {
+    const set = new Set();
+    return {
+      _set: set,
+      add: (n) => set.add(n),
+      remove: (...names) => names.forEach((n) => set.delete(n)),
+      toggle: (n, on) => { if (on) set.add(n); else set.delete(n); },
+      contains: (n) => set.has(n),
+    };
+  };
+  const rows = rowSpecs.map((sourceOnly) => {
+    const rowClasses = makeClasses();
+    if (sourceOnly) rowClasses.add('source-only');
+    const badgeClasses = makeClasses();
+    const badge = {
+      textContent: '', title: '', classList: badgeClasses,
+      removeAttribute(name) { if (name === 'title') badge.title = ''; },
+    };
+    return {
+      classList: rowClasses,
+      _badge: badge,
+      querySelector(sel) { return sel === '.line-limit' ? badge : null; },
+    };
+  });
+  const pane = { querySelectorAll: (sel) => (sel === '.code-row' ? rows : []) };
+  const stat = { textContent: '' };
+  const chip = { textContent: '', classList: makeClasses() };
+  const hint = { textContent: '', classList: makeClasses() };
+  const els = { '#codePane': pane, '#editorStat': stat, '#limitChip': chip, '#editorLimitHint': hint };
+  const document = { querySelector: (sel) => els[sel] || null };
+  const harness = { mode: 'all', limits: {}, rows, stat, chip, hint };
+  const renderContext = { window: {}, console, Date, JSON, Array, String, Object, Number, Math, Map, Set, Promise };
+  renderContext.window = renderContext;
+  vm.createContext(renderContext);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'editor-render.js'), 'utf8'), renderContext);
+  harness.api = renderContext.window.SerapiEditorRender.create({
+    document,
+    getUiConfig: () => ({ line_count_mode: harness.mode }),
+    getLimitSettings: () => harness.limits,
+    projectLines: (seg, side) => (side === 'tgt' ? seg.tgtLines : seg.srcLines),
+    weightedLength: () => 0,
+  });
+  return harness;
+}
+
+function showAllCountsBehavior() {
+  // 'all' mode: every target row shows its weighted count; a source-only row
+  // never gets a target count badge.
+  const all = makeEditorRenderHarness([false, false, true]);
+  all.mode = 'all';
+  all.limits = { lineLimit: 10 };
+  const seg = { key: 'seg-fixture', tgtLines: ['abcdefghijk', 'short'], srcLines: ['12345', '12345'] };
+  const snapshot = all.api.computeLimitSnapshot(seg);
+  assert.strictEqual(snapshot.lineCount, 2);
+  assert.deepStrictEqual([...snapshot.overLines], [0]);
+  all.api.applyLimitSnapshot(seg, snapshot);
+  assert.strictEqual(all.rows[0]._badge.textContent, '11/10 +1', 'over-limit row shows count/limit and excess');
+  assert.ok(all.rows[0]._badge.classList.contains('over'), 'over-limit row is marked over');
+  assert.ok(all.rows[0]._badge.title.includes('已超限'), 'over-limit row explains the violation in its title');
+  assert.strictEqual(all.rows[1]._badge.textContent, '5', 'all-rows mode shows the ordinary line count');
+  assert.ok(!all.rows[1]._badge.classList.contains('over'), 'ordinary line is not marked over');
+  assert.strictEqual(all.rows[2]._badge.textContent, '', 'source-only alignment row never gets a target count');
+  assert.ok(all.stat.textContent.includes('1 行超限'), 'editor stat counts the over-limit row: ' + all.stat.textContent);
+
+  // 'over' mode: ordinary lines lose their count/title, but genuinely
+  // over-limit rows keep the full warning (simplification must not hide them).
+  all.mode = 'over';
+  all.api.applyLimitSnapshot(seg, snapshot);
+  assert.strictEqual(all.rows[0]._badge.textContent, '11/10 +1', 'over-only mode keeps real over-limit rows');
+  assert.ok(all.rows[0]._badge.classList.contains('over'));
+  assert.strictEqual(all.rows[1]._badge.textContent, '', 'over-only mode hides ordinary line counts');
+  assert.strictEqual(all.rows[1]._badge.title, '', 'hidden counts also drop their explanatory title');
+  assert.ok(!all.rows[1]._badge.classList.contains('over'));
+  assert.strictEqual(all.rows[2]._badge.textContent, '', 'source-only row stays blank in over-only mode');
+  assert.ok(all.stat.textContent.includes('1 行超限'), 'the editor stat still reports the real over-limit count');
+
+  // Whole-row overflow: over-only mode still shows the row whose total
+  // exceeds the row limit (and marks it row-over), while ordinary rows hide.
+  const rowOver = makeEditorRenderHarness([false, false]);
+  rowOver.mode = 'over';
+  rowOver.limits = { rowLimit: 9 };
+  const seg2 = { key: 'seg-row-over', tgtLines: ['12345', '67890'], srcLines: ['', ''] };
+  const snapshot2 = rowOver.api.computeLimitSnapshot(seg2);
+  assert.strictEqual(snapshot2.rowOver, true);
+  rowOver.api.applyLimitSnapshot(seg2, snapshot2);
+  assert.strictEqual(rowOver.rows[0]._badge.textContent, '', 'over-only hides non-overflow rows');
+  assert.strictEqual(rowOver.rows[1]._badge.textContent, '5', 'the whole-row overflow row stays visible');
+  assert.ok(rowOver.rows[1]._badge.classList.contains('row-over'), 'the overflow row is marked row-over');
+  assert.ok(rowOver.rows[1]._badge.title.includes('整段超限'), 'the overflow title explains the whole-row limit');
+  assert.ok(rowOver.stat.textContent.includes('1 行超限'), 'whole-row overflow is counted once: ' + rowOver.stat.textContent);
+
+  rowOver.mode = 'all';
+  rowOver.api.applyLimitSnapshot(seg2, snapshot2);
+  assert.strictEqual(rowOver.rows[0]._badge.textContent, '5', 'all-rows mode shows every target row');
+  assert.strictEqual(rowOver.rows[1]._badge.textContent, '5');
+  assert.ok(rowOver.rows[1]._badge.classList.contains('row-over'), 'whole-row overflow stays marked in all-rows mode');
+  assert.ok(rowOver.rows[0]._badge.title.includes('全角1/半角0.5'), 'the count title documents the weighted rule');
+}
+
+(async () => {
+  await metaApi.loadBuildInfo();
+  assert.strictEqual(metaEls['#settingsVersion'].textContent, 'v9.8.7',
+    'the settings about row shows the real host version with a v prefix');
+  assert.ok(metaEls['#buildInfo'].textContent.startsWith('Serapi 9.8.7'),
+    'build info is populated from the same host info');
+  await metaApi.loadBuildInfo();
+  assert.strictEqual(metaEls['#settingsVersion'].textContent, 'v9.8.7');
+  metaInfo = { engineBridgeReady: true };
+  const withVersion = metaEls['#settingsVersion'].textContent;
+  await metaApi.loadBuildInfo();
+  assert.strictEqual(metaEls['#settingsVersion'].textContent, withVersion,
+    'host info without a version leaves the previous version label intact');
+  metaRoot.serapiHost = {};
+  await metaApi.loadBuildInfo();
+  assert.strictEqual(metaEls['#settingsVersion'].textContent, withVersion,
+    'a host without info is ignored and does not clear the version label');
+  metaEls['#settingsVersion'] = null;
+  metaRoot.serapiHost = { info: async () => ({ version: '1.0.0', build: '2026-12-01T00:00:00.000Z' }) };
+  await metaApi.loadBuildInfo();
+  showAllCountsBehavior();
+  console.log('SETTINGS_VIEW_TEST: PASS');
+})().catch((error) => { console.error(error.stack || error); process.exitCode = 1; });

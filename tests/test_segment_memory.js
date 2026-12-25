@@ -213,7 +213,8 @@ async function rememberLastDocumentToggleBehavior() {
 // with injected boot steps. The remembered-block preload must start after the
 // snapshot and before the first list paint, the booting veil must hide that
 // first window, and restore/reveal must wait for the preload promise.
-function makeBootContext(restoreResult, bootSource) {
+function makeBootContext(restoreResult, bootSource, options) {
+  const opts = options || {};
   const events = [];
   const classes = new Set();
   const segments = [];
@@ -261,7 +262,7 @@ function makeBootContext(restoreResult, bootSource) {
     loadWorkspaceSnapshot: async () => {
       events.push('snapshot-start');
       await Promise.resolve();
-      segments.push({ no: 1, key: 'k1' });
+      if (!opts.emptySnapshot) segments.push({ no: 1, key: 'k1' });
       events.push('snapshot-end');
     },
     preloadRememberedRowForBoot: () => { events.push('preload-start'); return preloadGate; },
@@ -356,6 +357,36 @@ async function bootWorkspaceOrderBehavior() {
     'a failed remembered-row restore falls back to loading detail for the current row');
   assert.ok(h2.events.indexOf('loadDetail:0') > h2.events.indexOf('restore:provisional'),
     'the detail fallback runs after the restore attempt');
+
+  // Listeners (scroll loader + splitter) must be bound before the first
+  // snapshot await, so an empty workspace still has them bound before the
+  // empty-state return (a later snapshot can fill rows without a re-bind).
+  for (const [label, h] of [['remembered restore', h1], ['restore fallback', h2]]) {
+    const snapshotAt = h.events.indexOf('snapshot-start');
+    for (const listener of ['initSegmentScrollLoader', 'initSplitter']) {
+      const at = h.events.indexOf(listener);
+      assert.ok(at >= 0 && at < snapshotAt,
+        `boot binds ${listener} before awaiting the first snapshot (${label})`);
+    }
+  }
+
+  // Case 3: an empty first snapshot takes the home/empty-state branch; the
+  // scroll loader and splitter were already bound before that return.
+  const h3 = makeBootContext(false, bootSource, { emptySnapshot: true });
+  const third = h3.boot();
+  for (let i = 0; i < 100 && !h3.events.includes('initHome'); i += 1) await Promise.resolve();
+  await third;
+  assert.ok(h3.events.includes('initHome'), 'an empty snapshot enters the home/empty state');
+  assert.ok(!h3.events.some((event) => event === 'renderList'),
+    'an empty snapshot does not paint a segment list');
+  for (const listener of ['initSegmentScrollLoader', 'initSplitter']) {
+    const at = h3.events.indexOf(listener);
+    assert.ok(at >= 0 && at < h3.events.indexOf('snapshot-start'),
+      `boot binds ${listener} before the first empty snapshot can return`);
+    assert.ok(at < h3.events.indexOf('initHome'),
+      `${listener} is already bound when the empty state takes over`);
+  }
+  h3.preloadResolve();
 }
 
 async function main() {

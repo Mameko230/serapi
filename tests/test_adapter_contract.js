@@ -43,6 +43,56 @@ for (const f of consumers) {
       f + ' must bind adapter_dom once');
   }
 }
-console.log('ADAPTER_CONTRACT_TEST: PASS');
+// Behavior: the real writeView must build Tag schema nodes with the normalized
+// attributes memoQ expects. A null/undefined output made DOMSerializer crash
+// during dispatch; the adapter must default output to "" (and keep a real
+// output untouched) without mutating the caller's token attrs.
+(function tagOutputNormalizerBehavior() {
+  const dispatched = [];
+  const created = [];
+  const schema = {
+    marks: {},
+    nodes: {
+      tag: {
+        create(attrs) { created.push(attrs); return { type: { name: 'tag' }, attrs }; },
+      },
+      text: { create() { return {}; } },
+    },
+  };
+  const view = {
+    state: {
+      schema,
+      doc: { content: { size: 0 }, forEach() {} },
+      tr: { replaceWith(from, to, nodes) { return { from, to, nodes }; } },
+    },
+    dispatch(tr) { dispatched.push(tr); },
+  };
 
-assert.ok(src.includes("tagAttrs.output = \"\""), "adaptor normalizes missing tag output");
+  const inputNull = { type: 1, name: 'mq:rxt', output: null, attributes: [{ name: 'displaytext', type: 3, value: 'x' }] };
+  const inputMissing = { type: 1, name: 'mq:rxt', attributes: [] };
+  const result = api.writeView(view, [
+    { t: 'tag', attrs: inputNull },
+    { t: 'tag', attrs: inputMissing },
+    { t: 'tag', attrs: { type: 1, name: 'mq:rxt', output: '42', attributes: [] } },
+  ]);
+  assert.strictEqual(result.ok, true, 'a valid normalized write is accepted');
+  assert.strictEqual(dispatched.length, 1, 'the normalized nodes are dispatched once');
+  assert.strictEqual(dispatched[0].nodes.length, 3, 'every Tag token becomes one schema node');
+  assert.strictEqual(created[0].output, '', 'null output is normalized to an empty string');
+  assert.strictEqual(created[1].output, '', 'missing output is normalized to an empty string');
+  assert.strictEqual(created[2].output, '42', 'a real output survives the normalization');
+  assert.strictEqual(created[0].attributes.displaytext.value, 'x',
+    'normalized attrs still expose the keyed displaytext attribute');
+  assert.strictEqual(inputNull.output, null, 'the caller token attrs are not mutated');
+  assert.ok(!Object.prototype.hasOwnProperty.call(inputMissing, 'output'),
+    'a token without output is not mutated by the normalizer');
+
+  // Negative path: a Tag without attrs is still rejected before dispatch.
+  let rejected;
+  try { rejected = api.writeView(view, [{ t: 'tag' }]); } catch (err) { rejected = { threw: err }; }
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(rejected)), { ok: false, err: 'tag attrs missing' },
+    'a Tag without attrs is rejected instead of dispatching a broken node');
+  assert.strictEqual(dispatched.length, 1, 'a rejected write dispatches nothing');
+})();
+
+console.log('ADAPTER_CONTRACT_TEST: PASS');
