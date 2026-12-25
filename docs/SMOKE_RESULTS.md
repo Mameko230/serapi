@@ -1,5 +1,17 @@
 # SMOKE 结果（当前窗口）
 
+## 2026-12-25 E388 quick-add 空响应体诊断真机验证（真实 memoQ 合成测试文档 + 页面响应注错）
+
+> 环境：隔离 dev Electron（main `527dd36` + E388，源码 `bridge/bundle.js`），临时 `LOCALAPPDATA`/`SERAPI_DATA_DIR` + 会话副本，`SERAPI_REMOTE_DEBUG=9224`。打开真实 memoQ 上的合成测试文档 `serapi_smoke_2500_zh-ja_tags.xlsx`（2500 段），workspace 加载 2500 段。**未操作安装版窗口或其当前真实用户文档；安装版 7 个 Serapi + 1 sidecar 保持运行。** 真实服务器一般不会自然返回空 body 的 500/409，因此错误分支在真实页面的 `window.fetch` 层仅对 `/terms/quick-add` 的响应做合成注错；`/translation/.../info` 与真实成功调用仍走真实 memoQ。只记录合成文档名、合成术语前缀、状态/布尔与脱敏日志，不记录真实 URL/GUID/正文。
+
+| 项 | 结果与证据 |
+|---|---|
+| E388 · 真实 `/terms/quick-add` 成功路径 | 修复版 bridge 在真实页面调用 `__md.api.termQuickAddReq(req, {source,target})`（不带 tbGuid，走 `/terms/quick-add`）5 次，均返回 `term-quick-result` / `ok:true` / `tbName:"主术语库"`，成功路径可用。**副作用**：向合成测试项目的主术语库写入 5 条 `E388-*` 合成术语（未清理）；未触碰真实用户项目/文档。 |
+| E388 · 真实页面响应注错（5/5） | 仅替换 `/terms/quick-add` 的 Response：空 500 → `term-quick-err` err=`HTTP 500 · 空响应体`、toast=`添加失败：HTTP 500 · 空响应体`；空 409 → err=`术语已存在`、toast=`术语已存在`；500 + `ErrorMessage` → err 原样 `E388 synthetic server message`、toast=`添加失败：E388 synthetic server message`；502 非空 HTML → err=`HTTP 502`、toast=`添加失败：HTTP 502`；200 成功 → `term-quick-result`、toast=`术语已添加到 memoQ：主术语库`。 |
+| E388 · 日志/脱敏 | 4 个错误分支日志均为 `[serapi:term-add] terms/quick-add HTTP <status> url=https://example.test/terms/quick-add`（合成 URL 的 `?token=secret-value` 被剥离；不含 synthetic 术语正文）；成功 200 不产生错误日志。 |
+| E388 · 限制 | 空 500/空 409 是真实页面响应注错，不是 memoQ 服务器自然返回的空 envelope；自然空响应/真实 409 仍待真实故障窗口复现（SMOKE E252）。首次 CDP Fetch 层拦截未命中，4 个故障用例 + 1 个真实成功用例先到达服务器并写入 5 条合成术语；随后改用页面 fetch 层注错完成 5/5 验证。 |
+| E388 · 收尾 | 关闭隔离 dev 进程树（含 sidecar），9224 释放；安装版仍 7 个 Serapi + 1 sidecar；临时 profile/data/session 清理。 |
+
 ## 2026-12-25 E387 完整词典浮窗搜索栏（离线行为/契约 + 隔离 Electron fixture；待真实 memoQ/安装版）
 
 > 环境：隔离 dev Electron（main `35e95bf` + 本 PR），`SERAPI_ENGINE_FIXTURE_API=1 SERAPI_WORKSPACE_ONLY=1`，临时 profile/data（`%TEMP%\serapi-e387-fixture`），原始合成 fixture（`攻撃力が上がった。` 等）。**未登录/未连接真实 memoQ；安装版 7 个 Serapi 进程保持运行、配置未动。** 临时 profile 没装词典，因此 `dictionary.query` 返回无命中；命中结果渲染由 `tests/test_dictionary_view.js` 的合成 sidecar 响应覆盖。截图仅包含合成源文/界面（`%TEMP%\serapi-e387-search.png`）。

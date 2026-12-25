@@ -6,7 +6,7 @@
 
 ## 待发版摘要
 
-E388：修复 Ctrl+Q quick-add 空响应体诊断不可达——HTTP 失败且无显式服务端消息时，空 500 显示 `HTTP 500 · 空响应体`、空 409 归一为「术语已存在」，非空非 JSON 响应只报 `HTTP <status>`；服务端显式错误消息与 HTTP 200 业务错误保持原样。
+E388：修复 Ctrl+Q quick-add 空响应体诊断不可达——HTTP 失败且无显式服务端消息时，空 500 显示 `HTTP 500 · 空响应体`、空 409 归一为「术语已存在」，非空非 JSON 响应只报 `HTTP <status>`；服务端显式错误消息与 HTTP 200 业务错误保持原样。真机（真实 memoQ 合成测试文档）：真实 `/terms/quick-add` 成功路径通过，真实页面响应注错 5/5；真实服务器自然空响应/409 仍待复现。
 
 E387：完整词典浮窗新增搜索栏；打开时默认带入选区文本（含无命中、点击已收起选区/尚未查询的竞态），按 Enter 复用既有 `dictionary.query`/`renderResult` 搜索已导入词典；IME Enter 不查询，空提交提示，搜索后焦点留在输入框便于改词形。
 
@@ -18,7 +18,7 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
-| 待发版 | 修复（术语添加错误诊断；A，owner bridge/terms_api） | E388 Ctrl+Q quick-add 空响应体诊断（空 500 → `HTTP 500 · 空响应体`，空 409 → 术语已存在） | 待建 PR | lead | 离线行为通过；真实 memoQ 空响应/409 待真机 |
+| 待发版 | 修复（术语添加错误诊断；A，owner bridge/terms_api） | E388 Ctrl+Q quick-add 空响应体诊断（空 500 → `HTTP 500 · 空响应体`，空 409 → 术语已存在） | #338 / `527dd36` | lead | 离线行为通过；真实 memoQ 合成文档成功路径 + 页面响应注错 5/5；真实服务器自然空响应/409 待复现 |
 | 待发版 | 修复（文档打开/恢复，P0-03 相邻） | E385 重开/切换文档首个窗口直接定位记忆段（根因修复，不靠遮罩延迟显示） | 待建 PR | lead | 离线 + fixture 2500 段 E2E；真实 memoQ/安装版待验证 |
 | 待发版 | 修复（确认后刷新/编辑器光标/焦点，P0-03 相邻） | E386 确认后核验/状态刷新不重建编辑器 + 原文可拖选（根因修复） | 待建 PR | lead | 离线 183/183 + Electron 12/12 + check_arch PASS + 隔离 fixture E2E；真实 memoQ/安装版待验证 |
 | 待发版 | 功能（完整词典搜索；A，owner workspace-dictionary） | E387 完整词典浮窗搜索栏（默认带入选区，Enter 搜索已导入词典） | 待建 PR | lead | 离线行为/契约 + 隔离 Electron fixture（布局/Enter 实测）；真实 memoQ/安装版待验证 |
@@ -74,4 +74,4 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 - **修复（A，owner bridge/terms_api）**：仅在 `termQuickAddNew` 错误分支内，对 HTTP 失败且没有显式服务端消息（`ErrorDetails` / `ErrorMessage` / `Value.ErrorMessage`）的响应重建稳定错误文本：空 409 → `术语已存在`；其余 → `HTTP <status>`，trim 后 body 为空时追加 ` · 空响应体`。有显式服务端消息时保留原文（duplicate 关键词仍归一到「术语已存在」）；HTTP 200 的 `SessionExpired`/`Success:false`/`Value.Result` 业务错误继续由 `responseFailure` 原样给出。日志格式不变：`[serapi:term-add] terms/quick-add HTTP <status> url=<去 query>`，仍不记录 raw body。
 - **不改/边界**：不改 API/协议/网络目的地、不改 `terms_add.js`、不改成功路径或术语模型；`bridge/bundle.js` 为构建产物（gitignored），由 `npm --prefix electron run build:bridge` 重新生成，不纳入提交。
 - **守卫**：`tests/test_term_add_diagnostics.js` 行为测试驱动真实 bridge + 假 fetch：空 500 → `HTTP 500 · 空响应体`；服务端 `ErrorMessage` 原样保留；空 409 → `术语已存在`；非空 HTML 502 → `HTTP 502`（不带空响应体后缀）；HTTP 200 + `Success:false` 业务错误仍保留服务端消息；日志含 `[serapi:term-add]`/endpoint/status 且剥离 query string。修复前该测试在空 500 断言失败（实际 `术语快速添加 HTTP 500`），修复后通过。
-- **真机/状态**：仅离线合成响应验证；真实 memoQ 的 quick-add 空 500 / 空 409 响应与安装版表现待真机复测（沿用 SMOKE E252）。v2.5.4 仍 latest；E388 进入待发版。
+- **真机/状态（2026-12-25）**：隔离 dev（`527dd36`）加载真实 memoQ 上的合成 `serapi_smoke_2500_zh-ja_tags.xlsx` 测试文档（2500 段），真实 `/terms/quick-add` 调用 5 次均为 `term-quick-result`/主术语库，成功路径未回归。真实页面 `window.fetch` 层仅对 `/terms/quick-add` 响应注错 5/5：空 500 → `HTTP 500 · 空响应体`、空 409 → `术语已存在`、显式 `ErrorMessage` 原样、非空 HTML 502 → `HTTP 502`、200 成功 toast 正常；错误日志均为 `[serapi:term-add] terms/quick-add HTTP <status>` 且去除合成 query/不含术语正文。**空 500/空 409 为页面响应注错，非 memoQ 服务器自然返回的空 envelope；真实服务器自然空响应/真实 409 仍待故障窗口复现（SMOKE E252）。** 真实用户项目/文档与安装版窗口未触碰（安装版 7 个 Serapi 保持运行）；测试副作用仅为合成测试项目主术语库新增 5 条 `E388-*` 合成术语。v2.5.4 仍 latest；E388 进入待发版。详见 `docs/SMOKE_RESULTS.md` E388 节。
