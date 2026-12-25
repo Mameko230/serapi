@@ -6,6 +6,8 @@
 
 ## 待发版摘要
 
+E387：完整词典浮窗新增搜索栏；打开时默认带入选区文本（含无命中、点击已收起选区/尚未查询的竞态），按 Enter 复用既有 `dictionary.query`/`renderResult` 搜索已导入词典；IME Enter 不查询，空提交提示，搜索后焦点留在输入框便于改词形。
+
 E386：确认/核验后仅原位更新段状态（及右栏 TM/TB），不再整快照重建编辑器/重置光标；自动前进后的 focusout 恢复不再抢走用户点选原文的焦点；状态原位投影统一归一化。
 
 E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆段为中心（`jumpToRows`），首个 snapshot 的 current 就是记忆段，恢复在任何列表/编辑器渲染之前完成，不再先显示前 100 段再跳。2.5.4 的 E383/E384 条目已折入 `CHANGELOG.md` 与 `docs/release/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 条目见 `CHANGELOG.md` 与 `docs/release/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。
@@ -16,6 +18,7 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 |---|---|---|---|---|---|
 | 待发版 | 修复（文档打开/恢复，P0-03 相邻） | E385 重开/切换文档首个窗口直接定位记忆段（根因修复，不靠遮罩延迟显示） | 待建 PR | lead | 离线 + fixture 2500 段 E2E；真实 memoQ/安装版待验证 |
 | 待发版 | 修复（确认后刷新/编辑器光标/焦点，P0-03 相邻） | E386 确认后核验/状态刷新不重建编辑器 + 原文可拖选（根因修复） | 待建 PR | lead | 离线 183/183 + Electron 12/12 + check_arch PASS + 隔离 fixture E2E；真实 memoQ/安装版待验证 |
+| 待发版 | 功能（完整词典搜索；A，owner workspace-dictionary） | E387 完整词典浮窗搜索栏（默认带入选区，Enter 搜索已导入词典） | 待建 PR | lead | 离线行为/契约 + 隔离 Electron fixture（布局/Enter 实测）；真实 memoQ/安装版待验证 |
 
 ## 详细记录
 
@@ -52,3 +55,12 @@ E385：重新打开/恢复/切换文档时，首个数据窗口直接以记忆�
 - **守卫**：`tests/test_engine_generation_guards.js`（`periodicStatusOnlyRefreshKeepsLiveEditor`：status-only 轮询不 `apply`/不 `renderEditor`/不 detail、保留 live segment 对象、status 更新、当前段 hits 刷新、下一轮签名短路、真实文本变化仍全量）；`tests/test_write_flow_guards.js`（`confirmedLastRowDoesNotRebuildTheEditor`）；`tests/test_engine_events.js`（row-changed 不排 detail/全量但 status sync 仍在）；`tests/test_segment_memory.js`（pointerdown 移焦不抢回、repaint-only 丢焦仍恢复）；`tests/test_editor_render_guard.js`（contenteditable root 持焦时恢复 caret、无编辑区焦点不抢）；`tests/test_status_authority.js`、`tests/test_stable_redraw.js`、`electron/tests/*`、SMOKE E386。
 - **实测（隔离 dev fixture，无真实 memoQ/登录会话）**：修复前单段确认后 43 ms 与约 3.8 s 各发生 DOM 置换（约 3.8 s 那次是 2 次 renderEditor），光标丢失；修复后单段 0 次、光标 offset 3 稳定。多段仅自动前进换新行时的首轮渲染（约 8–25 ms，2 次），约 3.8 s 的核验/状态轮询与模拟 `row-changed` 之后 0 次重建；无外部交互时放置的光标（offset 2）保持，输入后 caret 3 保持（fixture 窗口的人工点击/移焦不计入重置）。原文拖选：修复前前三次拖选选区为空、activeElement 在 targetEditor，5 s 恢复器移除后才选中；修复后第一次即选中 `Source two.`。详见 `docs/SMOKE_RESULTS.md` E386 节。
 - **真机/安装版**：待真实 memoQ/安装版复测；本次未触碰安装版进程或真实登录会话。v2.5.4 仍为 latest；E386 仅进入待发版。
+
+### E387 完整词典浮窗搜索栏（默认带入选区，Enter 搜索）（2026-12-25）
+
+- **需求**：完整词典浮窗增加搜索栏；在已导入词典中按 Enter 搜索，结果复用现有 `dictionary.query` + 分组/空态/错误渲染。搜索框默认内置用户选区文本——即使词典未命中，选中 ABC 打开后 input 仍应为 ABC，便于用户只改动词变形后再搜。
+- **实现**：`index.html` 在 `#dictEntries` 前加入 `#dictSearchForm`/`#dictSearchInput`/`#dictSearchSubmit`；`dictionary-view.js`（owner workspace-dictionary）新增当前/最近编辑区选区记录、`setSearchValue`、`focusSearchInput`、`submitSearch`。`openFromCard` 的默认词优先级：当前窗口选区 → `selectionchange` 记住的最近 `#codePane` 内非折叠选区 → 卡片 `#dictTerm` → `currentLookupWord()`；点击导致选区收起的竞态由最近选区覆盖。`openForWord` 同步搜索框并继续调用既有 sidecar `dictionary.query` 与 `resetForLoading`/`renderResult`/`renderEmpty`/`renderError`；Enter（keydown）与表单提交都走 `submitSearch`，空输入只 toast 提示；IME 组合中 Enter 不查询；打开时输入框聚焦、caret 置末尾；从搜索框/候选/重试再次搜索时保持当前焦点便于连续改词；Tab focus trap 纳入 input。`styles.css` 在 dictionary-view 模块段新增搜索栏样式（仅现有 token，无写死字体/颜色）；重新生成 `docs/FONT_AUDIT.md`。
+- **不改/边界**：不改 sidecar 查询协议、结果解析/分组/来源/高亮、账号/网络/存储；不新增 deps 或跨模块 API；不新增持久化或遥测。仅 A 类 owner 文件 + index/CSS + 测试/文档。
+- **守卫**：`tests/test_dictionary_view.js` 新增行为 harness：选区 ABC 后点击已收选区且卡片仍是 OLD、词典无命中 → input=ABC、查询 `dictionary.query{word:'ABC'}`、空态渲染 ABC、输入框聚焦且 caret 在末尾；改为 `食べる` 按 Enter → 查询 `食べる`、复用分组渲染命中、焦点仍在输入框；IME Enter 不查询；空 Enter 只提示；表单提交同链路；无选区回退卡片词；`openForWord`（candidate/retry）同步 input。`tests/test_dictionary_view.py` 增补 `dictSearchForm`/`dictSearchInput` 目标 token。`electron/tests/*`、`SMOKE E387`。
+- **实测（隔离 dev fixture）**：选中原文 `攻撃力`（当时 `#dictTerm` 仍为 `—`）、收起选区后调用既有 `#openDict` 处理器：浮窗打开，输入框值 `攻撃力`、activeElement=`dictSearchInput`、caret 末尾 3，标题 `攻撃力`，空态显示「未找到「攻撃力」的词条」且候选含 `攻撃力`（临时 profile 无已安装词典，命中为空）；把输入改为 `食べる` 按 Enter：标题/结果更新为 `食べる`，输入框 `食べる`，activeElement 仍为 `dictSearchInput`；`#dictOverlay` 搜索栏布局截图正常（1600×1000）。fixture 的隔离 sidecar 未读到临时 `show_dict_card:true`（config.get 回 false），因此以已绑定的事件处理器程序化触发隐藏的 `#openDict`（用户真实开启词典卡片时该按钮可见）；未使用真实登录会话，未修改安装版。
+- **边界**：真实 memoQ/安装版与真实已导入 Tomoshi 词典命中展示待验证；本轮 fixture 无词典数据，验证的是预填/无命中/二次搜索/布局，命中渲染由行为测试的合成 sidecar 响应覆盖。v2.5.4 仍 latest；E387 进入待发版。

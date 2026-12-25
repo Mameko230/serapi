@@ -7,7 +7,7 @@
 - 分支：`main`（以 `git log -1` 为准）；v2.5.4 已发版
 - 发布：`v2.5.4`（latest；2026-12-24，PR #328，Release https://github.com/Mameko230/serapi/releases/tag/v2.5.4；资产 `Serapi-Setup-2.5.4.exe` 142,940,504 bytes，SHA256 `0168B897086E0AEECC8E79622787A0DCFFBE7A9B8E7274CCD98A56D94CEA28AB`）。E383 确认核验提速 + 待核验徽标、E384 Ctrl+X 剪切接入 E378 剪贴板协议（ADR-0030）；离线 183/183、Electron 12/12、check_arch PASS（30 ADR）；真实 memoQ 合成测试文档（隔离 dev + 2.5.4 打包版 win-unpacked）：E383 已核验 1.31s/1.343s（旧 9.115s，约 7.0×/6.8×），E384 单 target Tag `Ctrl+X→Ctrl+V` 恢复 1 pill/1 行/34 字、无额外换行；row3 68 字/edited、row9 34 字/R2/1 原生 pill；未重跑 N1–N24 全量；NSIS 静默安装本次未完成，未覆盖 `D:\软件\Serapi`。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`。
-- 待发版：#330 E385 重开/切换文档首个窗口直接定位记忆段（根因修复，`jumpToRows` 首窗 + snapshot current=记忆段 + 首渲染前 restore）；E386 确认后核验/状态刷新只原位更新状态与右栏，不重建编辑器/不重置光标，并修复自动前进后原文不可拖选（focusout 恢复让位 pointerdown）。两者 fixture E2E 与离线 183/183 通过，真实 memoQ/安装版待复测。
+- 待发版：#330 E385 重开/切换文档首个窗口直接定位记忆段（根因修复，`jumpToRows` 首窗 + snapshot current=记忆段 + 首渲染前 restore）；E386 确认后核验/状态刷新只原位更新状态与右栏，不重建编辑器/不重置光标，并修复自动前进后原文不可拖选（focusout 恢复让位 pointerdown）；E387 完整词典浮窗新增搜索栏（默认带入选区、Enter 复用 dictionary.query/renderResult 搜索，IME/空提交/焦点保持）。三者 fixture E2E 与离线 183/183 通过，真实 memoQ/安装版待复测。
 
 ## 验证状态（2026-12-24，v2.5.4 已发布）
 
@@ -22,6 +22,7 @@ python scripts/check_arch.py      PASS（30 ADR；governance/arch limits/workspa
 > E383（ADR-0030，修订 ADR-0028 §B）：离线通过；真实 memoQ 合成测试文档（隔离 dev + 2.5.4 打包版 win-unpacked）确认回执后立即单次只读核验，旧 9.115s → 1.31s/1.343s（约 7.0×/6.8×），徽标显示 `待核验` 后清；仍 1 次 PUT + 1 次确认、无第二次 PUT。E384：row9 单 target Tag `Ctrl+X→Ctrl+V` 恢复 1 pill/1 行/34 字、无额外换行；source-only/mixed 不删除。NSIS 静默安装本次未完成，未覆盖 `D:\软件\Serapi`；详见 `docs/SMOKE_RESULTS.md` 2026-12-24 E383/E384 节。
 > E385（B，2026-12-25，#330）：离线 183/183 + Electron 12/12 + check_arch PASS；fixture Engine 2500 段、记忆第 1040 段重开：首次可见 active=1040、首窗 1029 起，无第 1–100 段可见闪屏；真实 memoQ/安装版待验证。
 > E386（B，2026-12-25，待发版）：离线 183/183 + Electron 12/12 + check_arch PASS；隔离 fixture 确认后单段 0 次后置重建、多段仅自动前进新行首轮渲染，3 s 轮询/模拟 row-changed 后 0 次后置重建（首轮后编辑器 DOM 不再替换）；原文首次拖选成功；真实 memoQ/安装版待验证（未触碰真实登录会话/安装版进程）。
+> E387（A，2026-12-25，待发版）：离线 183/183 + Electron 12/12 + check_arch PASS；`tests/test_dictionary_view.js` 行为 harness + 隔离 Electron fixture：选中 `攻撃力` 时卡片尚未返回/点击已收选区，打开后搜索栏仍输入 `攻撃力`、caret 末尾、输入框聚焦、无命中空态；改 `食べる` Enter 走同一 query，标题/结果更新且焦点留在搜索框；真实 memoQ/安装版与真实词典命中待验证。
 
 ## 当前架构事实
 
@@ -35,6 +36,7 @@ python scripts/check_arch.py      PASS（30 ADR；governance/arch limits/workspa
 - 高亮渲染：`editor-render` 拥有编辑 DOM，`term-highlight` 拥有术语 CSS ranges，`punctuation-view` 拥有标点/引号/空格绘制与唯一合并 rAF 入口 `scheduleHighlightView`（`schedulePunctuationView` 为别名）；E380 修复 `_detailLoading` 清除后不 `renderEditor` 的失败/本地编辑路径不补发标点高亮（详见 `docs/design/PERFORMANCE.md` E380）。
 - 文字对比度：标准 / 柔和 / 高对比（E374）；浅色柔和只把 `--source-ink` 提到标准译文 `--ink`，不改译文/标题，高对比与深色保持；旧 `strong` 配置兼容。
 - 词典：不再随包内置常用词库（`dictionaries/ja-zh-thesaurus` 已删除，安装包/配置不再出现）；只保留 Tomoshi 全量日中词典作为可选组件（`installer-assets/tomoshi` → `%USERPROFILE%\.serapi\dictionaries\tomoshi`），全新安装页与更新弹层默认不勾选，旧版/静默更新不自动安装（E373 取代 E369 的随包常用词库部分与 E371 的自动补装）；E370 更新浮层/原生对话框可选复选框保留，E371 的 Windows dist 先重建 sidecar 保留。个人库旧 `.memodesk` 路径迁移后在 `dictionary.info`/config 中回报 `.serapi` 实际路径；用户 StarDict 仍放用户词典目录。完整词典弹层由 `dictionary-view.js` 承接（E372）：全部来源/同来源多词条、加载/空/错、逐条展开；来源不用编号/专属颜色，材质跟随主题/背景/面板透明度；侧车不再截断 `entries`/`hits`。
+- 词典搜索（E387）：完整词典浮窗新增 `#dictSearchForm`/`#dictSearchInput`/`#dictSearchSubmit`；`openFromCard` 优先级：当前窗口选区 → `selectionchange` 记住的最近 `#codePane` 选区 → 卡片词 → `currentLookupWord()`（点击收选区竞态仍保留选中文本）；`openForWord` 同步输入框并复用既有 `dictionary.query`/`renderResult`/`renderEmpty`；Enter/表单共用 `submitSearch`，IME Enter 不查询，空提交只提示；打开聚焦输入框 caret 末尾，重复搜索保持焦点；Tab trap 含 input；不改 sidecar/存储/网络。
 - 启动与短动效（E376，v2.5.2）：`index.html` 首帧真实 `#startupSplash`（纸白/雾青→纸幕，石墨→墨玉；主题缓存 `localStorage["serapi:startup-tone"]`，`ui-config` 写、`boot-glue` 首帧同步读）；`bootWorkspace()` 就绪即退，最短 650ms / 最长 2800ms / 820ms rAF 蒙版揭开，reduced-motion 与 `perf-lite` 仅 200ms 淡出。真实落地页是 `#homeScreen`（不是 `#welcome`）。`applySnapshot()` 的 `enterWorkspaceView({ animate: true })` 做主页 280ms 退 + 工作区 360ms 进（顺序交接，无 filter 动画）；`chrome-layout.js` 的 `.rail-tab-indicator` 用 `translateX + scaleX` 160ms + 面板 6px 淡入；`mask-image` 是 MOTION 规范唯一例外。守卫：`tests/test_startup_motion.py`、`test_home_view.js`、`test_chrome_layout.js`、`test_ui_config.js`、SMOKE E376。
 - 模块治理：`docs/MODULE_OWNERSHIP.md` + `docs/module-owners.json` 登记高风险 owner；`tests/test_module_contract.py`、`tests/test_architecture_limits.py` 共用 `tests/architecture_budget.py` 预算源；新业务逻辑必须落 owner module，`app.js` 只做组合根/wiring。
 - ADR：30 份（`docs/adr/0001`–`0030`；0026/0027 为 2026-12-23 模块边界审计补齐的 retro-ADR）。V3-lite 当前决策是 ADR-0018；E332 性能实现登记在 `docs/UNRELEASED.md`、`docs/BUGS.md`、`docs/SMOKE.md` 与 `docs/design/PERFORMANCE.md`。E382 的 GPU 合成决策见 ADR-0029；E383/E384 见 ADR-0030。

@@ -16,7 +16,7 @@ SIDECAR = (ROOT / "electron" / "sidecar.py").read_text(encoding="utf-8")
 def main():
     # Overlay chrome and dynamic targets exist.
     for token in ("dictOverlay", "dictModal", "dictTitle", "dictReadingRow", "dictSourceNav",
-                  "dictEntries", "dictClose", "dictSummary"):
+                  "dictEntries", "dictClose", "dictSummary", "dictSearchForm", "dictSearchInput"):
         assert token in HTML, f"missing full-dictionary target: {token}"
     assert 'id="dictOverlay" hidden' in HTML, "full dictionary is a closed overlay by default"
     assert 'role="dialog"' in HTML and 'aria-modal="true"' in HTML

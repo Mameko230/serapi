@@ -1573,3 +1573,17 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 6. **颜色回归（fixture 发现）**：确认后左栏「编辑」徽标必须仍为 amber（class `badge edited`，`data-status="edited"`），R2 仍为 violet；不得出现无背景/默认墨色的「编辑」。fixture 假 API 返回 raw `partiallyEdited` 曾暴露 `status-sync.patchStatusRow` 未归一化的缺口；真实 bridge `row_status.fromMeta` 本会映射为 `edited`，安装版应不出现。现状态原位投影统一 `normalizeStatus` 后，fixture 复测 badge class `badge edited`、颜色 `rgb(180,83,9)` / indicator amber。
 7. **守卫**：`tests/test_engine_generation_guards.js`（`periodicStatusOnlyRefreshKeepsLiveEditor`）、`tests/test_write_flow_guards.js`（`confirmedLastRowDoesNotRebuildTheEditor`）、`tests/test_engine_events.js`（row-changed）、`tests/test_segment_memory.js`（pointerdown 移焦不抢回/repaint-only 丢焦仍恢复）、`tests/test_editor_render_guard.js`（contenteditable root 持焦时按 selection anchor 恢复 caret）、`tests/test_status_authority.js`、`tests/test_stable_redraw.js`、`electron/tests/*`；记录见 `docs/SMOKE_RESULTS.md` E386。
 8. 结果：☐ 未在真实 memoQ/安装版复测；fixture E2E：单段 0 次后置重建、多段轮询/`row-changed` 后 0 次重建、光标保持；原文首次拖选成功。不得使用真实会话做本轮验证以免影响登录态。
+
+
+## E387 完整词典浮窗搜索栏（默认带入选区，Enter 搜索）（2026-12-25）
+
+> 状态：☐ 待真实 memoQ/安装版与真实已导入词典命中复测（离线 183/183、Electron 12/12、check_arch PASS；隔离 Electron fixture 实测通过；见 `docs/SMOKE_RESULTS.md` E387 节）。A 类：owner workspace-dictionary；不改 sidecar/查询协议/存储/网络。
+
+1. **默认带入选区（核心）**：在原文或译文中选中一段文本（如 `ABC`），点击完整词典的打开入口。预期：浮窗搜索栏自动填入 `ABC`（或实际所选文本），无需再手录；即使该文本没命中任何词条，输入框仍保持 `ABC`，空态标题/候选也对应 `ABC`。
+2. **点击收选区竞态**：选中后立刻点击“查看全部/打开词典”（在卡片异步查询 220ms 防抖完成前，点击可能先收起编辑器选区）。预期：搜索栏仍拿到刚选中的文本并查询；不能退回旧卡片词或 `—`。
+3. **无选区回退**：没有选区时从卡片打开，搜索栏使用卡片当前词；卡片为 `—` 时再回退到 `currentLookupWord()`；都没有则提示先选中要查的词。
+4. **Enter 搜索**：打开后在搜索栏把词改成另一词形（如把 `攻撃力` 改成 `食べる`）并按 Enter。预期：走同一条 `dictionary.query`，加载/错误/空态/来源分组/条目展开等行为与原浮窗一致；输入框保留搜索词；焦点仍在搜索栏，可继续改词再按 Enter。搜索按钮/表单提交同链路。
+5. **边界**：IME 组合中 Enter 不触发搜索；空输入 Enter 不查询、只提示「请输入要查询的词」；候选词点击/重试后输入框同步为该词；重复搜索 `overlaySeq` 仍丢弃旧响应。
+6. **键盘/可访问性**：打开时输入框聚焦、caret 在末尾；Tab 在浮窗内循环且包含搜索框/搜索按钮；Esc 关闭并回到原打开控件；搜索栏不遮挡结果/关闭按钮。
+7. **守卫**：`tests/test_dictionary_view.js`（行为 harness：选区默认、无命中、Enter、IME、空、表单、焦点保持、候选同步）、`tests/test_dictionary_view.py`（`dictSearchForm`/`dictSearchInput` 目标）、`electron/tests/*`、SMOKE E387；证据见 `docs/SMOKE_RESULTS.md` E387。
+8. 结果：☐ 真实 memoQ/安装版待验证；隔离 fixture：输入框默认 `攻撃力`、caret 末尾、active=输入框、无命中空态；改 `食べる` Enter 后标题/结果更新且焦点保持。

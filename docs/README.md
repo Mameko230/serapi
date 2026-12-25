@@ -71,8 +71,8 @@ docs/
 
 - 版本：`2.5.4`（latest）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
-- `main`：以 `git log -1` 为准；截至 2026-12-25 已含 #322（E376–E380）、#324（E381 确认单通道 + 静默核验）、#325（E382 Windows 默认 GPU 合成，ADR-0029）、#327（2.5.3 状态）、2.5.4（E383 确认核验提速 + 待核验徽标、E384 Tag 剪切剪贴板，ADR-0030）、#330（E385 记忆段首窗根治，待发版）及 E386（确认后刷新不重建编辑器/原文可拖选，待发版）
+- `main`：以 `git log -1` 为准；截至 2026-12-25 已含 #322（E376–E380）、#324（E381 确认单通道 + 静默核验）、#325（E382 Windows 默认 GPU 合成，ADR-0029）、#327（2.5.3 状态）、2.5.4（E383 确认核验提速 + 待核验徽标、E384 Tag 剪切剪贴板，ADR-0030）、#330（E385 记忆段首窗根治，待发版）、E386（确认后刷新不重建编辑器/原文可拖选，待发版）及 E387（完整词典浮窗搜索栏，待发版）
 - 门禁：`check_arch PASS`、`full 183/183`、Electron contracts `12/12`
 - ADR：30 份；P0/写回语义见 2026-12-24 2.5.4 真机（E383/E384 关键路径）+ 2.5.3 安装版真机（E381）+ 既有真机证据 + 离线守卫；见 SMOKE_RESULTS 与 release-evidence
-- 已发版：v2.5.4（2026-12-24，latest）；待发版 E385/E386 见 [UNRELEASED.md](UNRELEASED.md)（真实 memoQ/安装版待验证）
-- 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md) E383/E384/E385/E386（E329–E332 历史记录保留）；当前待发版以 [UNRELEASED.md](UNRELEASED.md) 为准
+- 已发版：v2.5.4（2026-12-24，latest）；待发版 E385/E386/E387 见 [UNRELEASED.md](UNRELEASED.md)（真实 memoQ/安装版待验证）
+- 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md) E383/E384/E385/E386/E387（E329–E332 历史记录保留）；当前待发版以 [UNRELEASED.md](UNRELEASED.md) 为准

@@ -383,6 +383,14 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
       </header>
+      <form class="dictv-search" id="dictSearchForm" role="search" autocomplete="off">
+        <label class="dictv-search-label" for="dictSearchInput">搜索词典</label>
+        <div class="dictv-search-box">
+          <svg class="dictv-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+          <input class="dictv-search-input" id="dictSearchInput" name="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入词形或变形，按 Enter 搜索已导入词典" aria-label="在已导入词典中搜索">
+          <button class="dictv-search-submit" id="dictSearchSubmit" type="submit">搜索</button>
+        </div>
+      </form>
       <div class="dictv-entries" id="dictEntries" aria-live="polite"></div>
       <footer class="dictv-main-foot">
         <span>释义来自本机词库，按来源分组展示</span>
