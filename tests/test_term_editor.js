@@ -55,13 +55,17 @@ const paneSelectionMemory = { source: '', target: '' };
 let quickMemory = null;
 const rememberedQuick = [];
 let termContextItems = [];
+const termBaseNamesByGuid = { 'tb-guid-1': 'Synthetic TB', 'tb-guid-2': 'Second TB' };
 const V = context.window.SerapiTermEditor.create({
   document,
   esc: (value) => String(value),
   toast: (message) => { toasts.push(String(message)); },
   state: { current: 0 },
   nextTermReq: () => 1,
-  termBaseDisplayName: () => '',
+  termBaseDisplayName: (hit) => {
+    if (!hit) return '';
+    return String(hit.tbName || termBaseNamesByGuid[String(hit.tbGuid)] || '').trim();
+  },
   readQuickTermMemory: () => quickMemory,
   rememberQuickTerm: (guid, name) => { rememberedQuick.push([guid, name]); quickMemory = { guid, name }; },
   selectedTextIn: (selector) => selected[selector] || '',
@@ -100,6 +104,37 @@ assert.ok(V.errorText('boom').startsWith('添加失败：'));
   assert.ok(toasts.some((message) => message.includes('synthetic-tb')));
   V.close();
   assert.strictEqual(elements.get('#termOverlay').hidden, true);
+
+  // --- Editing an existing term entry resolves the real TB name ------------
+  // hit-menu passes the clicked hit as the fallback; the dialog must resolve
+  // its label through termBaseDisplayName(fallback), not read a stale shape.
+  engineCalls.length = 0;
+  await V.openEdit('tb-guid-1', 'entry-7', { tbGuid: 'tb-guid-1', entryId: 'entry-7', src: '旧源', tgt: '旧译' });
+  assert.strictEqual(elements.get('#termOverlay').hidden, false, 'openEdit opens the term editor');
+  assert.strictEqual(elements.get('#termTitle').textContent, '编辑术语', 'openEdit labels the dialog as an edit');
+  assert.strictEqual(elements.get('#termBase').disabled, true, 'the termbase is fixed while editing an entry');
+  assert.ok(elements.get('#termBase').innerHTML.includes('Synthetic TB'),
+    'the edit dialog shows the TB name resolved through termBaseDisplayName(fallback): '
+      + elements.get('#termBase').innerHTML);
+  assert.strictEqual(elements.get('#termSource').value, '旧源', 'the clicked entry source seeds the edit form');
+  assert.strictEqual(elements.get('#termTarget').value, '旧译', 'the clicked entry target seeds the edit form');
+  const entryCall = engineCalls.find(([name]) => name === 'termEntryReq');
+  assert.ok(entryCall, 'openEdit requests the term entry from Engine');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(entryCall[1][1])), { tbGuid: 'tb-guid-1', entryId: 'entry-7' },
+    'the term entry request targets the clicked termbase entry');
+  V.close();
+
+  // No resolvable TB name: fall back to the generic label, and never render a
+  // stale fallback.meta value as if it were the termbase name.
+  await V.openEdit('tb-guid-unknown', 'entry-8', {
+    tbGuid: 'tb-guid-unknown', entryId: 'entry-8', meta: 'LEGACY-META',
+  });
+  const fallbackBase = elements.get('#termBase').innerHTML;
+  assert.ok(fallbackBase.includes('>术语库<'),
+    'with no resolvable TB name the edit dialog falls back to the generic 术语库 label: ' + fallbackBase);
+  assert.ok(!fallbackBase.includes('LEGACY-META'),
+    'the edit dialog must not render the stale fallback.meta value: ' + fallbackBase);
+  V.close();
 
   // --- Ctrl+E uses remembered pane selections when no live selection exists ---
   paneSelectionMemory.source = '源记忆';

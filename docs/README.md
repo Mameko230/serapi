@@ -20,7 +20,7 @@
 | 接 memoQ API | [BRIDGE_CONTRACT.md](design/BRIDGE_CONTRACT.md)、`tests/fixtures/api/`、[SMOKE.md](SMOKE.md) |
 | 查当前 bug / 已知限制 | [BUGS.md](BUGS.md)、[LIMITATIONS.md](LIMITATIONS.md)、[SMOKE_RESULTS.md](SMOKE_RESULTS.md) |
 | 查某功能守卫 | [FEATURE_GUARD_INDEX.md](FEATURE_GUARD_INDEX.md) |
-| 设计/新增/迁移守卫 | [GUARD_STANDARD.md](GUARD_STANDARD.md)、[P0_GUARD_INDEX.md](P0_GUARD_INDEX.md)、[FEATURE_GUARD_INDEX.md](FEATURE_GUARD_INDEX.md)、[BUGS.md](BUGS.md)、[SMOKE.md](SMOKE.md) |
+| 设计/新增/迁移守卫 | [GUARD_STANDARD.md](GUARD_STANDARD.md)、[P0_GUARD_INDEX.md](P0_GUARD_INDEX.md)、[FEATURE_GUARD_INDEX.md](FEATURE_GUARD_INDEX.md)、[BUGS.md](BUGS.md)、[SMOKE.md](SMOKE.md)；迁移计数/映射/保留理由见 [守卫迁移收口账本](design/GUARD_MIGRATION_2026-12-25.md) |
 | 查 inline assist 当前边界 | [ADR-0018](adr/0018-inline-assist-v3-lite-document-alignment.md)、[ADR-0016](adr/0016-inline-assist-layer.md)、[ADR-0017](adr/0017-inline-assist-v2-contextual-suggestions.md)；历史计划在 `archive/inline-assist/` |
 | 性能方案、实测与已知瓶颈 | [PERFORMANCE.md](design/PERFORMANCE.md) |
 | UI / Tag / i18n / 开发规范 | [WORKSPACE_CHROME.md](design/WORKSPACE_CHROME.md)、[UI_TAG_SPEC.md](design/UI_TAG_SPEC.md)、[TAG_PROFILE_DESIGN.md](design/TAG_PROFILE_DESIGN.md)、[i18n.md](design/i18n.md)、[MOTION.md](design/MOTION.md)、[DEV_PITFALLS_AND_TASTE.md](design/DEV_PITFALLS_AND_TASTE.md) |

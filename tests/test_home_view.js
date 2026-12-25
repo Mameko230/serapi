@@ -181,13 +181,15 @@ api.enterWorkspaceView();
 assert.strictEqual(els['#homeScreen'].hidden, true, 'boot and other callers keep the instant path');
 assert.strictEqual(pendingTimers.size, 0);
 
+// B wiring only: the Escape/back-button path is behavior-tested above through
+// the real home-view handlers; the main<->preload global-shortcut bridge
+// (`workspace:close-welcome` -> `onCloseWelcome`) is host wiring that the
+// renderer harness cannot execute. The connection-page Escape hint text is
+// user-facing copy covered by SMOKE E368, not a static pin.
 const mainJs = fs.readFileSync(path.join(__dirname, '..', 'electron', 'main.js'), 'utf8');
 const preloadJs = fs.readFileSync(path.join(__dirname, '..', 'electron', 'preload.js'), 'utf8');
-const html = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'index.html'), 'utf8');
 assert.ok(mainJs.includes("workspace:close-welcome") && mainJs.includes('welcomeOpen = await workspace.webContents.executeJavaScript')
   && preloadJs.includes('onCloseWelcome'), 'the global shortcut closes an open account sheet before toggling engine visibility');
-assert.ok(html.includes('Esc 返回工作区') || html.includes('Esc</b><span>返回工作区'),
-  'connection-page shortcut copy matches the implemented Escape return');
 
 (async () => {
   // rememberCurrentDocument() is fire-and-forget from the event handler.

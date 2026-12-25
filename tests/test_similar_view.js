@@ -30,10 +30,23 @@ const html = V.diffHtml('Hello old', 'Hello new');
 assert.ok(html.includes('similar-diff-remove'));
 assert.ok(html.includes('similar-diff-add'));
 assert.ok(html.includes('&lt;旧&gt;'));
+// Visual layout contract (GUARD_STANDARD §4.1.6): only stable structural
+// tokens stay here. The exact drawer width (~600px), two-line clamp and gutter
+// size are visual checks in SMOKE E256/E257; the diff markup and hidden-drawer
+// behavior above are the behavior guard.
 const css = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'styles.css'), 'utf8');
-assert.ok(css.includes('width: min(600px'), 'similar drawer defaults wider');
-assert.ok(css.includes('-webkit-line-clamp: 2'), 'candidate previews wrap to two lines');
-assert.ok(css.includes('grid-template-columns: 24px minmax(0, 1fr)'), 'similar detail stacks source/target instead of a 26px target column');
+function cssBlock(selector) {
+  const match = new RegExp(selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{([^}]*)\\}').exec(css);
+  assert.ok(match, 'missing similar-view CSS block: ' + selector);
+  return match[1];
+}
+assert.ok(/width:\s*min\(/.test(cssBlock('.similar-drawer')),
+  'similar drawer defaults wider with a narrow-screen min() fallback');
+assert.ok(/-webkit-line-clamp:/.test(cssBlock('.similar-preview')),
+  'candidate previews clamp to a fixed line count');
+const detailTracks = /grid-template-columns:\s*([^;]+);/.exec(cssBlock('.similar-line'));
+assert.ok(detailTracks && /^\S+\s+minmax\(0,\s*1fr\)$/.test(detailTracks[1].trim()),
+  'similar detail stacks one content column (plus gutter) instead of a separate target column');
 
 // A closed drawer must return before reading the corpus or building pattern
 // candidates (render is scheduled after jumps/refreshes even when hidden).

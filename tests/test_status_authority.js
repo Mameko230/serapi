@@ -61,6 +61,389 @@ function setup(options = {}) {
   };
 }
 
+// A1-3: Engine dom-status rowIds path, driven through the real status-sync
+// module with a fake timer queue and a read-only fake host. The debounce is
+// 120ms; only the wanted rowIds are queried; only changed rows are applied;
+// a conflict/missing row forces refreshRowCacheByRow(seg.no) and a re-read;
+// events arriving while a refresh is in flight are queued (never dropped or
+// sent concurrently); a generation switch drops late results and old ids.
+async function runDomStatusRowIdsBehavior() {
+  const realSetTimeout = context.setTimeout;
+  const realClearTimeout = context.clearTimeout;
+  const timers = new Map();
+  let nextTimer = 1;
+  context.setTimeout = (fn, ms) => { const id = nextTimer++; timers.set(id, { fn, ms }); return id; };
+  context.clearTimeout = (id) => { timers.delete(id); };
+  const realTick = () => new Promise((resolve) => realSetTimeout(resolve, 0));
+  const pending = () => Array.from(timers.values()).map((timer) => timer.ms);
+  async function fireTimer(ms) {
+    const found = Array.from(timers.entries()).filter(([, timer]) => timer.ms === ms);
+    assert.ok(found.length, `expected a queued ${ms}ms timer, got ${JSON.stringify(pending())}`);
+    const [id, timer] = found[0];
+    timers.delete(id);
+    timer.fn();
+    await realTick();
+    await realTick();
+  }
+
+  function makeEnv(options) {
+    const opts = options || {};
+    const segs = opts.segments || [
+      { no: 1, key: 'row-a', status: 'edited' },
+      { no: 2, key: 'row-b', status: 'edited' },
+      { no: 3, key: 'row-c', status: 'edited' },
+    ];
+    const calls = [];
+    const notes = [];
+    const patched = [];
+    const authority = context.window.SerapiStatusAuthority.create({ now: () => 1000 });
+    const ctx = {
+      segments: segs, state: { current: 0 }, filterIsActive: false,
+      workspaceSource: 'engine-listRows',
+      statusVerifyInFlight: new Set(), statusVerifyTimers: new Map(),
+      statusDowngradeAllowed: new Set(), documentGeneration: 0,
+      statusSyncInFlight: false, statusRefreshSeq: 0,
+    };
+    const targetState = { textContent: '' };
+    const statusNote = { textContent: '' };
+    const hostWindow = {
+      document: { querySelector: (selector) => { patched.push(selector); return null; } },
+      serapiHost: {
+        sidecar: {},
+        invokeEngineApi: async (name, args) => {
+          calls.push([name, args]);
+          return opts.host(name, args);
+        },
+      },
+    };
+    const api = context.window.SerapiStatusSync.create({
+      window: hostWindow,
+      ctx,
+      statusAuthority: authority,
+      segmentRowId: (seg) => String(seg.key),
+      statusRank: (status) => ({ edited: 1, rejected: 1, confirmed: 2, reviewer1: 3, reviewer2: 4 }[status] || 0),
+      noteFilterStatusChange: (no, status) => notes.push([no, status]),
+      renderSegmentList() {},
+      targetStateText: (current) => current.status,
+      statusLabel: (status) => status,
+      $: (selector) => {
+        if (selector === '#targetState') return targetState;
+        if (selector === '#statusNote') return statusNote;
+        return { textContent: '' };
+      },
+      canUseFreshStatuses: async () => true,
+    });
+    return { api, segs, ctx, calls, notes, patched, targetState, statusNote };
+  }
+
+  try {
+    // 1) 120ms debounce, wanted rowIds only, only changed rows applied.
+    {
+      const statusByNo = { 1: 'reviewer2', 2: 'edited', 3: 'confirmed' };
+      const h = makeEnv({
+        host: async (name, args) => {
+          if (name === 'rowStatuses') {
+            return { ok: true, value: { ok: true, rows: args.map((id) => ({
+              rowId: id, status: id === 'row-a' ? statusByNo[1] : id === 'row-b' ? statusByNo[2] : statusByNo[3],
+            })) } };
+          }
+          if (name === 'listRows') {
+            return { ok: true, value: { ok: true, rows: Object.keys(statusByNo).map((no) => ({
+              rowNo: Number(no), status: statusByNo[no],
+            })) } };
+          }
+          return { ok: true, value: { ok: true } };
+        },
+      });
+      h.api.scheduleStatusForRowIds(['row-a']);
+      assert.deepStrictEqual(pending(), [120], 'row status events debounce for 120ms');
+      assert.strictEqual(h.calls.length, 0, 'no host read happens before the debounce window closes');
+      h.api.scheduleStatusForRowIds(['row-b']);
+      assert.deepStrictEqual(pending(), [120],
+        'a second event inside the window resets the same 120ms debounce timer');
+      await fireTimer(120);
+      assert.deepStrictEqual(h.calls.map((call) => call[0]), ['rowStatuses', 'listRows'],
+        'one targeted refresh reads metaOnly then listRows');
+      assert.deepStrictEqual(Array.from(h.calls[0][1]), ['row-a', 'row-b'],
+        'only the wanted rowIds are queried (accumulated across the debounce window)');
+      assert.strictEqual(h.segs[0].status, 'reviewer2', 'the changed wanted row is applied');
+      assert.strictEqual(h.segs[1].status, 'edited', 'a wanted row whose status did not change is untouched');
+      assert.strictEqual(h.segs[2].status, 'edited',
+        'an unwanted row is not applied even though listRows reports a different status for it');
+      assert.deepStrictEqual(h.notes, [[1, 'reviewer2']], 'only the changed row notifies the filter status cache');
+      assert.strictEqual(h.patched.length, 1, 'only the changed row is patched in the segment list');
+      assert.ok(h.patched[0].includes('data-no="1"'), 'the patched DOM row is the changed one: ' + h.patched[0]);
+      assert.strictEqual(h.targetState.textContent, 'reviewer2', 'the current row header follows the applied status');
+      assert.strictEqual(h.statusNote.textContent, '第 1 段 · reviewer2');
+      assert.deepStrictEqual(pending(), [], 'a settled refresh leaves no retry timer behind');
+    }
+
+    // 2) conflict/missing -> refreshRowCacheByRow(seg.no) then re-read.
+    {
+      let fresh = false;
+      const refreshArgs = [];
+      const h = makeEnv({
+        segments: [
+          { no: 1, key: 'row-a', status: 'edited' },
+          { no: 2, key: 'row-b', status: 'edited' },
+          { no: 3, key: 'row-c', status: 'edited' },
+        ],
+        host: async (name, args) => {
+          if (name === 'rowStatuses') {
+            // row-a conflicts with listRows below; row-b is omitted (metaOnly miss).
+            return { ok: true, value: { ok: true, rows: [{ rowId: 'row-a', status: 'reviewer2' }] } };
+          }
+          if (name === 'listRows') {
+            if (!fresh) {
+              return { ok: true, value: { ok: true, rows: [
+                { rowNo: 1, status: 'edited' }, // contradicts metaOnly reviewer2
+                // rowNo 2 missing from the window snapshot too
+              ] } };
+            }
+            return { ok: true, value: { ok: true, rows: [
+              { rowNo: 1, status: 'reviewer2' }, { rowNo: 2, status: 'confirmed' },
+            ] } };
+          }
+          if (name === 'refreshRowCacheByRow') {
+            refreshArgs.push(args);
+            fresh = true;
+            return { ok: true, value: { ok: true } };
+          }
+          return { ok: true, value: { ok: true } };
+        },
+      });
+      h.api.scheduleStatusForRowIds(['row-a', 'row-b']);
+      await fireTimer(120);
+      assert.deepStrictEqual(refreshArgs.map((args) => args[0]), [1, 2],
+        'a conflicting and a missing row each force refreshRowCacheByRow(seg.no)');
+      assert.deepStrictEqual(h.calls.map((call) => call[0]),
+        ['rowStatuses', 'listRows', 'refreshRowCacheByRow', 'refreshRowCacheByRow'],
+        'the forced row refreshes happen before any re-read');
+      assert.deepStrictEqual(pending(), [280],
+        'after forcing the row cache it waits 280ms before the re-read');
+      assert.strictEqual(h.segs[0].status, 'edited', 'a conflict is not decided before the forced re-read');
+      assert.strictEqual(h.segs[1].status, 'edited', 'a missing row is not decided before the forced re-read');
+      assert.deepStrictEqual(h.notes, [], 'no status is projected before the re-read resolves the rows');
+      await fireTimer(280);
+      assert.strictEqual(h.segs[0].status, 'reviewer2',
+        'the re-read resolves the conflicting row from the refreshed row cache');
+      assert.strictEqual(h.segs[1].status, 'confirmed',
+        'the re-read resolves the missing row from the refreshed row cache');
+      assert.strictEqual(h.segs[2].status, 'edited', 'untouched rows stay untouched');
+      const after = h.calls.map((call) => call[0]);
+      assert.deepStrictEqual(after,
+        ['rowStatuses', 'listRows', 'refreshRowCacheByRow', 'refreshRowCacheByRow', 'listRows'],
+        'the forced path re-reads listRows exactly once after refreshing both rows');
+      assert.ok(after.lastIndexOf('listRows') > after.indexOf('refreshRowCacheByRow'),
+        'the re-read happens after the forced single-row refresh');
+      assert.deepStrictEqual(h.notes, [[1, 'reviewer2'], [2, 'confirmed']]);
+      assert.deepStrictEqual(pending(), []);
+    }
+
+    // 3) A second event while a refresh is in flight is queued, not dropped or
+    //    sent concurrently; its own refresh starts after the first settles.
+    {
+      let release;
+      const gate = new Promise((resolve) => { release = resolve; });
+      const h = makeEnv({
+        segments: [
+          { no: 1, key: 'row-a', status: 'edited' },
+          { no: 2, key: 'row-b', status: 'edited' },
+        ],
+        host: async (name, args) => {
+          if (name === 'rowStatuses') {
+            await gate;
+            return { ok: true, value: { ok: true, rows: args.includes('row-a')
+              ? [{ rowId: 'row-a', status: 'reviewer2' }]
+              : [{ rowId: 'row-b', status: 'confirmed' }] } };
+          }
+          if (name === 'listRows') {
+            await gate;
+            return { ok: true, value: { ok: true, rows: [
+              { rowNo: 1, status: 'reviewer2' }, { rowNo: 2, status: 'confirmed' },
+            ] } };
+          }
+          return { ok: true, value: { ok: true } };
+        },
+      });
+      h.api.scheduleStatusForRowIds(['row-a']);
+      await fireTimer(120);
+      assert.deepStrictEqual(h.calls.map((call) => call[0]), ['rowStatuses', 'listRows']);
+      h.api.scheduleStatusForRowIds(['row-b']);
+      assert.deepStrictEqual(pending(), [120], 'the queued event keeps a 120ms retry scheduled');
+      await fireTimer(120);
+      assert.deepStrictEqual(h.calls.map((call) => call[0]), ['rowStatuses', 'listRows'],
+        'while in flight the new rowIds are not sent concurrently');
+      assert.deepStrictEqual(pending(), [120], 'the queued event re-arms the drain instead of being dropped');
+      assert.strictEqual(h.segs[1].status, 'edited', 'the queued row is not applied by the first flight');
+      release();
+      await realTick();
+      await realTick();
+      assert.strictEqual(h.segs[0].status, 'reviewer2', 'the first in-flight refresh still applies its row');
+      assert.strictEqual(h.segs[1].status, 'edited', 'the queued row waits for its own refresh');
+      await fireTimer(120);
+      assert.deepStrictEqual(h.calls.map((call) => call[0]),
+        ['rowStatuses', 'listRows', 'rowStatuses', 'listRows'],
+        'the queued event starts its own refresh once the first flight has settled');
+      assert.deepStrictEqual(Array.from(h.calls[2][1]), ['row-b'],
+        'the queued refresh asks only for the newly arrived rowId');
+      assert.strictEqual(h.segs[1].status, 'confirmed', 'the queued row applies once its own refresh resolves');
+      assert.deepStrictEqual(h.notes, [[1, 'reviewer2'], [2, 'confirmed']]);
+      assert.deepStrictEqual(pending(), []);
+    }
+
+    // 4) Generation switch drops a late in-flight result.
+    {
+      let release;
+      const gate = new Promise((resolve) => { release = resolve; });
+      const h = makeEnv({
+        segments: [{ no: 1, key: 'row-a', status: 'edited' }],
+        host: async (name) => {
+          if (name === 'rowStatuses') {
+            await gate;
+            return { ok: true, value: { ok: true, rows: [{ rowId: 'row-a', status: 'reviewer2' }] } };
+          }
+          if (name === 'listRows') {
+            await gate;
+            return { ok: true, value: { ok: true, rows: [{ rowNo: 1, status: 'reviewer2' }] } };
+          }
+          return { ok: true, value: { ok: true } };
+        },
+      });
+      h.api.scheduleStatusForRowIds(['row-a']);
+      await fireTimer(120);
+      assert.strictEqual(h.calls.length, 2, 'the old-document targeted read is in flight');
+      h.ctx.documentGeneration = 1;
+      const newSeg = { no: 1, key: 'row-a', status: 'edited' };
+      h.ctx.segments = [newSeg];
+      release();
+      await realTick();
+      await realTick();
+      await realTick();
+      assert.strictEqual(newSeg.status, 'edited',
+        'a late old-document status result must be dropped after a generation switch');
+      assert.deepStrictEqual(h.notes, [], 'the dropped late result does not notify the filter status cache');
+    }
+
+    // 5) A pending debounced event from the old generation is discarded.
+    {
+      const h = makeEnv({
+        segments: [{ no: 1, key: 'row-a', status: 'edited' }],
+        host: async (name, args) => {
+          if (name === 'rowStatuses') {
+            return { ok: true, value: { ok: true, rows: args.map((id) => ({
+              rowId: id, status: id === 'row-a' ? 'reviewer2' : 'confirmed',
+            })) } };
+          }
+          if (name === 'listRows') {
+            return { ok: true, value: { ok: true, rows: [
+              { rowNo: 1, status: 'reviewer2' }, { rowNo: 2, status: 'confirmed' },
+            ] } };
+          }
+          return { ok: true, value: { ok: true } };
+        },
+      });
+      h.api.scheduleStatusForRowIds(['row-a']);
+      h.ctx.documentGeneration = 1;
+      h.ctx.segments = [
+        { no: 1, key: 'row-a', status: 'edited' },
+        { no: 2, key: 'row-b', status: 'edited' },
+      ];
+      h.api.scheduleStatusForRowIds(['row-b']);
+      await fireTimer(120);
+      assert.deepStrictEqual(Array.from(h.calls[0][1]), ['row-b'],
+        'a generation switch clears queued rowIds from the previous document');
+      assert.strictEqual(h.ctx.segments[0].status, 'edited',
+        'an old-generation rowId is not applied to the new document row with the same key');
+      assert.strictEqual(h.ctx.segments[1].status, 'confirmed');
+      assert.deepStrictEqual(h.notes, [[2, 'confirmed']]);
+    }
+
+    // 6) Direct export contract of refreshStatusesForRowIds(rowIds, generation):
+    //    it resolves the wanted row, reports whether it changed, and ignores a
+    //    caller whose expected generation is no longer current.
+    {
+      const h = makeEnv({
+        segments: [{ no: 1, key: 'row-a', status: 'edited' }],
+        host: async (name) => {
+          if (name === 'rowStatuses') {
+            return { ok: true, value: { ok: true, rows: [{ rowId: 'row-a', status: 'reviewer2' }] } };
+          }
+          if (name === 'listRows') {
+            return { ok: true, value: { ok: true, rows: [{ rowNo: 1, status: 'reviewer2' }] } };
+          }
+          return { ok: true, value: { ok: true } };
+        },
+      });
+      assert.strictEqual(await h.api.refreshStatusesForRowIds(['row-a'], 0), true,
+        'refreshStatusesForRowIds reports an applied change');
+      assert.strictEqual(h.segs[0].status, 'reviewer2');
+      assert.strictEqual(await h.api.refreshStatusesForRowIds(['row-a'], 0), false,
+        'a second identical read reports no change');
+      const before = h.calls.length;
+      assert.strictEqual(await h.api.refreshStatusesForRowIds(['row-a'], 7), false,
+        'a stale expectedGeneration is ignored');
+      assert.strictEqual(h.calls.length, before,
+        'a stale expectedGeneration does not read or apply anything');
+    }
+  } finally {
+    context.setTimeout = realSetTimeout;
+    context.clearTimeout = realClearTimeout;
+  }
+}
+
+// The two-source verification path (workspace-contract pin
+// `refreshRowCacheByRow", [current.no]`) must force one row refresh and re-read
+// before deciding a conflict or a missing metaOnly row.
+async function runTwoSourceForcedRefreshBehavior() {
+  for (const [label, initialMeta, initialList] of [
+    ['conflict', 'edited', 'confirmed'],
+    ['missing metaOnly row', '', 'confirmed'],
+  ]) {
+    let refreshed = false;
+    const calls = [];
+    const host = {
+      sidecar: {},
+      async invokeEngineApi(method, args) {
+        calls.push([method, args]);
+        if (method === 'rowStatuses') {
+          return { ok: true, value: { ok: true, rows: refreshed
+            ? [{ rowId: 'row-a', status: 'edited' }]
+            : (initialMeta ? [{ rowId: 'row-a', status: initialMeta }] : []) } };
+        }
+        if (method === 'listRows') {
+          return { ok: true, value: { ok: true, rows: [
+            { rowNo: 1, status: refreshed ? 'edited' : initialList },
+          ] } };
+        }
+        if (method === 'refreshRowCacheByRow') {
+          refreshed = true;
+          return { ok: true, value: { ok: true } };
+        }
+        throw new Error('unexpected engine api ' + method);
+      },
+    };
+    const env = setup({ host });
+    await env.api.verifyStatusWithTwoSources('row-a', 'confirmed');
+    const methods = calls.map((call) => call[0]);
+    assert.strictEqual(env.seg.status, 'edited',
+      label + ': the forced re-read resolves the lower real server status');
+    assert.strictEqual(methods.filter((name) => name === 'refreshRowCacheByRow').length, 1,
+      label + ': exactly one forced single-row refresh');
+    const refreshCall = calls.find((call) => call[0] === 'refreshRowCacheByRow');
+    assert.deepStrictEqual(Array.from(refreshCall[1]), [1],
+      label + ': the forced refresh addresses the row number, not a rowId');
+    assert.ok(methods.lastIndexOf('listRows') > methods.indexOf('refreshRowCacheByRow'),
+      label + ': the re-read happens after the forced refresh');
+    assert.strictEqual(methods.filter((name) => name === 'rowStatuses').length, 2,
+      label + ': the conflicting/missing read is repeated after the refresh');
+    assert.strictEqual(methods.filter((name) => name === 'listRows').length, 2,
+      label + ': both listRows reads are made');
+    assert.deepStrictEqual(env.notes, [[1, 'edited']],
+      label + ': the resolved lower status is applied exactly once');
+  }
+}
+
 (async () => {
   // The source, not a higher/lower status rank, decides whether projection is allowed.
   let env = setup();
@@ -244,6 +627,9 @@ function setup(options = {}) {
       context.setTimeout = realSetTimeout;
     }
   }
+
+  await runTwoSourceForcedRefreshBehavior();
+  await runDomStatusRowIdsBehavior();
 
   console.log('STATUS_AUTHORITY_TEST: PASS (G4 pending projection gate)');
 })().catch((error) => {

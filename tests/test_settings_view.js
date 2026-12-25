@@ -215,6 +215,12 @@ function showAllCountsBehavior() {
   assert.ok(!all.rows[1]._badge.classList.contains('over'), 'ordinary line is not marked over');
   assert.strictEqual(all.rows[2]._badge.textContent, '', 'source-only alignment row never gets a target count');
   assert.ok(all.stat.textContent.includes('1 行超限'), 'editor stat counts the over-limit row: ' + all.stat.textContent);
+  assert.ok(all.hint.textContent.includes('本段 2 行'),
+    'the inline limit hint counts only the target rows (the source-only row is excluded): ' + all.hint.textContent);
+  assert.ok(all.hint.textContent.includes('1 行超限'),
+    'the inline limit hint reports the over-limit row: ' + all.hint.textContent);
+  assert.ok(all.hint.classList.contains('over'),
+    'the inline limit hint is marked .over when a line exceeds the limit');
 
   // 'over' mode: ordinary lines lose their count/title, but genuinely
   // over-limit rows keep the full warning (simplification must not hide them).
@@ -227,6 +233,10 @@ function showAllCountsBehavior() {
   assert.ok(!all.rows[1]._badge.classList.contains('over'));
   assert.strictEqual(all.rows[2]._badge.textContent, '', 'source-only row stays blank in over-only mode');
   assert.ok(all.stat.textContent.includes('1 行超限'), 'the editor stat still reports the real over-limit count');
+  assert.ok(all.hint.textContent.includes('1 行超限'),
+    'over-only mode keeps the same over-limit inline hint: ' + all.hint.textContent);
+  assert.ok(all.hint.classList.contains('over'),
+    'over-only mode keeps the inline hint marked .over');
 
   // Whole-row overflow: over-only mode still shows the row whose total
   // exceeds the row limit (and marks it row-over), while ordinary rows hide.
@@ -242,6 +252,8 @@ function showAllCountsBehavior() {
   assert.ok(rowOver.rows[1]._badge.classList.contains('row-over'), 'the overflow row is marked row-over');
   assert.ok(rowOver.rows[1]._badge.title.includes('整段超限'), 'the overflow title explains the whole-row limit');
   assert.ok(rowOver.stat.textContent.includes('1 行超限'), 'whole-row overflow is counted once: ' + rowOver.stat.textContent);
+  assert.ok(rowOver.hint.textContent.includes('整段≤9'),
+    'the inline limit hint names the whole-row limit that overflowed: ' + rowOver.hint.textContent);
 
   rowOver.mode = 'all';
   rowOver.api.applyLimitSnapshot(seg2, snapshot2);
@@ -249,6 +261,27 @@ function showAllCountsBehavior() {
   assert.strictEqual(rowOver.rows[1]._badge.textContent, '5');
   assert.ok(rowOver.rows[1]._badge.classList.contains('row-over'), 'whole-row overflow stays marked in all-rows mode');
   assert.ok(rowOver.rows[0]._badge.title.includes('全角1/半角0.5'), 'the count title documents the weighted rule');
+
+  // Without an over-limit row the inline hint describes the active limits and
+  // must not be marked as a violation; with no limits it says so explicitly.
+  const clean = makeEditorRenderHarness([false]);
+  clean.limits = { lineLimit: 10 };
+  const cleanSeg = { key: 'seg-clean', tgtLines: ['short'], srcLines: ['s'] };
+  const cleanSnapshot = clean.api.computeLimitSnapshot(cleanSeg);
+  assert.deepStrictEqual([...cleanSnapshot.overLines], [], 'the clean fixture has no over-limit row');
+  clean.api.applyLimitSnapshot(cleanSeg, cleanSnapshot);
+  assert.ok(!clean.hint.classList.contains('over'),
+    'a within-limit row does not mark the inline hint .over');
+  assert.ok(clean.hint.textContent.includes('本段 1 行'),
+    'the inline hint reports the target line count: ' + clean.hint.textContent);
+  assert.ok(clean.hint.textContent.includes('每行≤10'),
+    'the inline hint names the active per-line limit: ' + clean.hint.textContent);
+  clean.limits = {};
+  clean.api.applyLimitSnapshot(cleanSeg, cleanSnapshot);
+  assert.ok(!clean.hint.classList.contains('over'),
+    'clearing the limits leaves the inline hint unmarked');
+  assert.ok(clean.hint.textContent.includes('未设限制'),
+    'with no configured limits the inline hint says no limit is set: ' + clean.hint.textContent);
 }
 
 (async () => {

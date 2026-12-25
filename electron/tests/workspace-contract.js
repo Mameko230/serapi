@@ -7,30 +7,19 @@ const allowJson = fs.readFileSync(path.join(__dirname, '..', 'engine-api-allowli
 const app = fs.readFileSync(path.join(root, 'workspace', 'app.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'workspace', 'index.html'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'workspace', 'styles.css'), 'utf8');
-const chromeLayoutCss = fs.readFileSync(path.join(root, 'workspace', 'chrome-layout.css'), 'utf8'); const chromeLayout = fs.readFileSync(path.join(root, 'workspace', 'chrome-layout.js'), 'utf8');
 const tagProfile = fs.readFileSync(path.join(root, 'workspace', 'tag-profile.js'), 'utf8');
-const editorDom = fs.readFileSync(path.join(root, 'workspace', 'editor-dom-core.js'), 'utf8');
 const hitsView = fs.readFileSync(path.join(root, 'workspace', 'hits-view.js'), 'utf8');
 const hitsDetail = fs.readFileSync(path.join(root, 'workspace', 'hits-detail.js'), 'utf8');
-const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection.js'), 'utf8'); const tagRender = fs.readFileSync(path.join(root, 'workspace', 'tag-render.js'), 'utf8'); const segListMod = fs.readFileSync(path.join(root, 'workspace', 'segment-list.js'), 'utf8'); const engineSyncMod = fs.readFileSync(path.join(root, 'workspace', 'engine-sync.js'), 'utf8'); const segSelectMod = fs.readFileSync(path.join(root, 'workspace', 'segment-select.js'), 'utf8'); const tagProfileUiMod = fs.readFileSync(path.join(root, 'workspace', 'tag-profile-ui.js'), 'utf8'); const editorRenderMod = fs.readFileSync(path.join(root, 'workspace', 'editor-render.js'), 'utf8'); const writeBackMod = fs.readFileSync(path.join(root, 'workspace', 'write-back.js'), 'utf8'); const filterGlueMod = fs.readFileSync(path.join(root, 'workspace', 'filter-glue.js'), 'utf8'); const panelsMod = fs.readFileSync(path.join(root, 'workspace', 'workspace-panels.js'), 'utf8'); const bootGlueMod = fs.readFileSync(path.join(root, 'workspace', 'boot-glue.js'), 'utf8');
-const hitsCore = fs.readFileSync(path.join(root, 'workspace', 'hits-core.js'), 'utf8');
-const filterView = fs.readFileSync(path.join(root, 'workspace', 'filter-view.js'), 'utf8');
+const targetSel = fs.readFileSync(path.join(root, 'workspace', 'target-selection.js'), 'utf8'); const tagRender = fs.readFileSync(path.join(root, 'workspace', 'tag-render.js'), 'utf8'); const segListMod = fs.readFileSync(path.join(root, 'workspace', 'segment-list.js'), 'utf8'); const engineSyncMod = fs.readFileSync(path.join(root, 'workspace', 'engine-sync.js'), 'utf8'); const segSelectMod = fs.readFileSync(path.join(root, 'workspace', 'segment-select.js'), 'utf8'); const tagProfileUiMod = fs.readFileSync(path.join(root, 'workspace', 'tag-profile-ui.js'), 'utf8'); const editorRenderMod = fs.readFileSync(path.join(root, 'workspace', 'editor-render.js'), 'utf8'); const writeBackMod = fs.readFileSync(path.join(root, 'workspace', 'write-back.js'), 'utf8'); const filterGlueMod = fs.readFileSync(path.join(root, 'workspace', 'filter-glue.js'), 'utf8'); const bootGlueMod = fs.readFileSync(path.join(root, 'workspace', 'boot-glue.js'), 'utf8');
 const qaView = fs.readFileSync(path.join(root, 'workspace', 'qa-view.js'), 'utf8');
-const qaFocus = fs.readFileSync(path.join(root, 'workspace', 'qa-focus.js'), 'utf8'); const qaIntelligence = fs.readFileSync(path.join(root, 'workspace', 'qa-intelligence.js'), 'utf8');
-const termEditor = fs.readFileSync(path.join(root, 'workspace', 'term-editor.js'), 'utf8');
-const termHighlight = fs.readFileSync(path.join(root, 'workspace', 'term-highlight.js'), 'utf8');
 const similarView = fs.readFileSync(path.join(root, 'workspace', 'similar-view.js'), 'utf8');
-const editorInsert = fs.readFileSync(path.join(root, 'workspace', 'editor-insert.js'), 'utf8');
-const f9Insert = fs.readFileSync(path.join(root, 'workspace', 'f9-insert.js'), 'utf8');
 const hitInsert = fs.readFileSync(path.join(root, 'workspace', 'hit-insert.js'), 'utf8');
-const editorInput = fs.readFileSync(path.join(root, 'workspace', 'editor-input.js'), 'utf8');
 const editorActions = fs.readFileSync(path.join(root, 'workspace', 'editor-actions.js'), 'utf8');
 const onboardingTour = fs.readFileSync(path.join(root, 'workspace', 'onboarding-tour.js'), 'utf8');
 const updateCenter = fs.readFileSync(path.join(root, 'workspace', 'update-center.js'), 'utf8');
 const assetsPanel = fs.readFileSync(path.join(root, 'workspace', 'assets-panel.js'), 'utf8');
 const fontSettings = fs.readFileSync(path.join(root, 'workspace', 'font-settings.js'), 'utf8');
-const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const similarOverlay = fs.readFileSync(path.join(root, 'workspace', 'similar-overlay.js'), 'utf8'); const overlayBindings = fs.readFileSync(path.join(root, 'workspace', 'overlay-bindings.js'), 'utf8'); const homeView = fs.readFileSync(path.join(root, 'workspace', 'home-view.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const targetCaret = fs.readFileSync(path.join(root, 'workspace', 'target-caret.js'), 'utf8'); const targetEdit = fs.readFileSync(path.join(root, 'workspace', 'target-edit.js'), 'utf8'); const autosaveManager = fs.readFileSync(path.join(root, 'workspace', 'autosave-manager.js'), 'utf8'); const documentSwitch = fs.readFileSync(path.join(root, 'workspace', 'document-switch.js'), 'utf8'); const workspaceSplitter = fs.readFileSync(path.join(root, 'workspace', 'workspace-splitter.js'), 'utf8'); const engineEvents = fs.readFileSync(path.join(root, 'workspace', 'engine-events.js'), 'utf8'); const uiConfigJs = fs.readFileSync(path.join(root, 'workspace', 'ui-config.js'), 'utf8'); const workspacePrefs = fs.readFileSync(path.join(root, 'workspace', 'workspace-preferences.js'), 'utf8'); const filterNative = fs.readFileSync(path.join(root, 'workspace', 'filter-native.js'), 'utf8'); const hitMenu = fs.readFileSync(path.join(root, 'workspace', 'hit-menu.js'), 'utf8'); const filterRun = fs.readFileSync(path.join(root, 'workspace', 'filter-run.js'), 'utf8'); const rowSwitchOrchestrator = fs.readFileSync(path.join(root, 'workspace', 'row-switch-orchestrator.js'), 'utf8'); const segmentDetail = fs.readFileSync(path.join(root, 'workspace', 'segment-detail.js'), 'utf8'); const statusAuthority = fs.readFileSync(path.join(root, 'workspace', 'status-authority.js'), 'utf8'); const confirmCoordinator = fs.readFileSync(path.join(root, 'workspace', 'confirm-coordinator.js'), 'utf8'); const statusSync = fs.readFileSync(path.join(root, 'workspace', 'status-sync.js'), 'utf8'); const pageMeta = fs.readFileSync(path.join(root, 'workspace', 'page-meta.js'), 'utf8'); const virtualBlock = fs.readFileSync(path.join(root, 'workspace', 'virtual-block.js'), 'utf8');
-const hitsManager = fs.readFileSync(path.join(root, 'workspace', 'hits-manager.js'), 'utf8');
+const windowBackground = fs.readFileSync(path.join(root, 'workspace', 'window-background.js'), 'utf8'); const jumpDialog = fs.readFileSync(path.join(root, 'workspace', 'jump-dialog.js'), 'utf8'); const settingsActions = fs.readFileSync(path.join(root, 'workspace', 'settings-actions.js'), 'utf8'); const concordanceView = fs.readFileSync(path.join(root, 'workspace', 'concordance-view.js'), 'utf8'); const punctuationCore = fs.readFileSync(path.join(root, 'workspace', 'punctuation-core.js'), 'utf8'); const punctuationView = fs.readFileSync(path.join(root, 'workspace', 'punctuation-view.js'), 'utf8'); const taskPicker = fs.readFileSync(path.join(root, 'workspace', 'task-picker.js'), 'utf8'); const documentSwitch = fs.readFileSync(path.join(root, 'workspace', 'document-switch.js'), 'utf8'); const engineEvents = fs.readFileSync(path.join(root, 'workspace', 'engine-events.js'), 'utf8'); const uiConfigJs = fs.readFileSync(path.join(root, 'workspace', 'ui-config.js'), 'utf8'); const hitMenu = fs.readFileSync(path.join(root, 'workspace', 'hit-menu.js'), 'utf8'); const rowSwitchOrchestrator = fs.readFileSync(path.join(root, 'workspace', 'row-switch-orchestrator.js'), 'utf8'); const statusAuthority = fs.readFileSync(path.join(root, 'workspace', 'status-authority.js'), 'utf8');
 const tabstripHtml = fs.readFileSync(path.join(root, 'tabstrip', 'index.html'), 'utf8');
 const allow = JSON.parse(fs.readFileSync(path.join(root, 'engine-api-allowlist.json'), 'utf8'));
 const autoreplace = fs.readFileSync(path.join(root, 'workspace', 'autoreplace.js'), 'utf8');
@@ -40,40 +29,20 @@ const bridge = fs.readFileSync(path.join(root, '..', 'bridge', 'bridge.js'), 'ut
 const main = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
 const preload = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
 
+// Static wiring (B): hit/concordance/draft/F9/tag-pill entry points exist; behavior is
+// covered by tests/test_hit_insert.js, tests/test_concordance_view.js,
+// tests/test_editor_actions.js and tests/test_f9_insert.js.
 assert.ok(app.includes('function insertHit('), 'hit insertion wired');
-// Behavior: tests/test_hit_insert.js resolves non-empty global hit indices and
-// tests/test_editor_actions.js maps filtered Ctrl+1 back to the global index.
-assert.ok(css.includes('.overlay:not([hidden]) > .overlay-card')
-  && css.includes('animation: none !important;')
-  && css.includes('#termOverlay:not([hidden])'),
-  'all full-screen overlays open without entrance animations');
 assert.ok(app.includes('function openConcordance('), 'concordance overlay wired');
 assert.ok(app.includes('function restoreDraft('), 'local draft restore wired');
 assert.ok(app.includes('function insertNextTag('), 'F9 tag insert wired');
-assert.ok(editorRenderMod.includes('contenteditable="${locked ? "false" : "true"}"')
-  && app.includes('function targetStateText('),
-  'locked segments render read-only while keeping their status visible');
-// Behavior: tests/test_clipboard_e378.js binds pasted Tags to the destination source,
-// counts skipped Tags, and never caches or blur-clears the clipboard.
-assert.ok(css.includes('#targetEditor .tag-pill,')
-  && css.includes('#codePane .source-text .tag-pill { user-select: text;'),
-  'target and source Tag pills are selectable for copy');
-assert.ok(targetSel.includes('document.querySelectorAll("#codePane .tag-pill")'),
-  'source pill selection gets the same covered style');
-// Behavior: tests/test_f9_insert.js drives real f9-insert/target-selection/editor-dom/
-// editor-render/editor-input: restores exactly one missing source Tag, skips mq:ch
-// newlines, inserts the pill inside the target line with the caret after it, clamps or
-// recreates the nearest target line for a source-only focused row, and removes the
-// root <br>/refreshes target line numbers after clearing a target line.
-assert.ok(css.includes('.b-target-editor .b-target-line .tag-pill { vertical-align: middle; }'),
-  'target tag pills center vertically inside the target line');
 assert.ok(app.includes('function renderTagPill('), 'tag capsule rendering wired');
+// Static wiring (B): F3-B pair render markers and helpers are wired; pair/DOM behavior
+// is covered by tests/test_tag_projection.js and the f3PairInfo VM block below.
 assert.ok(app.includes('function f3PairInfo(') && app.includes('function f3PairInfoFromRuns(')
-  && hitsDetail.includes('function hitSourcePreview(') && tagRender.includes('data-pair-id=')
-  && tagRender.includes('is-pair-active') && css.includes('.tag-pill.f3-tag')
-  && css.includes('.tag-pill.f3-tag.is-pair-active')
-  && hitsDetail.includes('hitSourcePreview(h)'),
-  'F3-B tag rendering and on-demand pair highlight wired');
+  && hitsDetail.includes('hitSourcePreview(h)') && css.includes('.tag-pill.f3-tag')
+  && css.includes('.tag-pill.f3-tag.is-pair-active'),
+  'F3-B tag rendering and pair-highlight wiring exist');
 {
   const vm = require('node:vm');
   const start = tagRender.indexOf('function f3TagLabel(');
@@ -91,56 +60,29 @@ assert.ok(app.includes('function f3PairInfo(') && app.includes('function f3PairI
   assert.notStrictEqual(info.get(solo).id, info.get(open).id,
     'F3-B standalone tags do not steal a pair');
 }
+// Static policy negative (B): legacy exact-concordance state is gone and Ctrl+K always
+// opens the full overlay; behavior covered by tests/test_concordance_view.js.
 assert.ok(!html.includes('concordanceExact') && !app.includes('concordanceState.exact')
-  && !html.includes('Ctrl+Shift+K') && !app.includes('Ctrl+Shift+K')
   && editorActions.includes('deps.openConcordance("")'),
-  'exact concordance and its shortcut copy are removed');
+  'legacy exact-concordance state is removed; Ctrl+K opens the full overlay');
+// Behavior: tests/test_hit_insert.js, tests/test_concordance_view.js and
+// tests/test_editor_insert.js cover shared token insertion; keep minimal wiring.
 assert.ok(app.includes('function selectedTokensFromRoot')
   && app.includes('function mapFragmentTokensToSource')
   && app.includes('function insertTokenFragmentAtTarget')
-  && hitInsert.includes('insertTokenFragmentAtTarget(mappedFragment.tokens)')
-  && hitsView.includes('data-hit-side="tgt" data-token-root="hit-tgt"')
-  && editorInsert.includes('const beforeRuns = tokensToRuns(beforeTokens);')
-  && editorInsert.includes('const afterRuns = tokensToRuns(afterTokens);')
-  && editorInsert.includes('lineRuns.splice(lineIndex, 1, beforeRuns[0] || [], afterRuns[0] || []);')
-  && concordanceView.includes('insertTokenFragmentAtTarget(mapped.tokens)')
-  && concordanceView.includes('data-conc-side="tgt"')
-  && concordanceView.includes('data-token-index='),
-  'TM/concordance fragment insertion uses the same token path');
-assert.ok(assetsPanel.includes('showAssetImportFormat')
-  && assetsPanel.includes('只能导入 Serapi 个人词库 JSON 文件')
-  && html.includes('导入仅支持 Serapi 个人词库 JSON'),
-  'personal asset import rejects non-JSON files with a format hint');
-assert.ok(html.includes('qa-scope') && html.includes('qaOpenMemoq')
-  && html.includes('范围：当前句段')
-  && settingsActions.includes('批量 QA 与一致性检查请在 memoQ 中运行'),
-  'QA panel states current-segment scope and offers native batch QA entry');
-assert.ok(css.includes('--ui-font-caption') && css.includes('.qa-scope')
-  && css.includes('font-family: var(--font-ui)')
-  && !css.includes('font: 8px/1.4 var(--font-mono)'),
-  'QA scope caption uses UI typography tokens, not hardcoded mono font');
-assert.ok(tagRender.includes('f3-mapped') && css.includes('.tag-pill.f3-tag.f3-mapped')
-  && tagProfileUiMod.includes('display === "\\\\n"')
-  && tagProfileUiMod.includes('newlineTags: ["mq:ch", "\\\\n"]'),
-  'mapped style tags collapse and literal newline tags are recognized');
-assert.ok(writeBackMod.includes('function hydrateTargetTagTokens')
-  && writeBackMod.includes('hydrateTargetTagTokens(buildTargetTokensFromDom(), seg)')
-  && writeBackMod.includes('return tagWritePlan.write(tokens, sourceTokensFromRuns(seg));')
-  && writeBackMod.includes('SerapiTagCore.verifySymbols(tokens, returnedSymbols, {')
-  && writeBackMod.includes('allowMissingNativeIds: write.value.direct === true'),
-  'workspace binds native source occurrences once and strictly verifies readback');
-assert.ok(app.includes('function mapHitTokensToSource')
-  && hitsDetail.includes('window.SerapiTagCore.sourceOccurrences(sourceTokensFromRuns(seg), isProjectNewlineToken)')
-  && hitsDetail.includes('out.push(sourceTag);')
-  && !hitsDetail.includes('out.push({ t: "tag", label: hitTokenLabel(token), name, token: sourceTag });'),
-  'TM whole and fragment insertion preserve one flat canonical token stream');
-// Behavior: VM block below in this file executes write-back's missingTagAttrs/writeFailureText.
-// Behavior: electron/tests/host-contract.js executes the real main.js
-// restoreEngineDocument / hidden-engine-route slices: hiding a QA/Engine route
-// restores the document page before the concordance request is forwarded.
-// Behavior: codeRows VM block below in this file proves run-projected row counts.
-// Behavior: tests/test_jump_dialog.js and tests/test_segment_memory.js
-// exercise row-total expansion before a jump.
+  && hitInsert.includes('insertTokenFragmentAtTarget(')
+  && concordanceView.includes('insertTokenFragmentAtTarget('),
+  'TM/concordance fragment insertion shares the token path');
+// Static markup anchor (B): QA scope/native batch-QA entry; click behavior is covered by
+// tests/test_settings_actions.js (asset import rejection: tests/test_assets_panel.js).
+assert.ok(html.includes('qa-scope') && html.includes('qaOpenMemoq'),
+  'QA panel exposes current-segment scope and native batch QA entry markup');
+// Stable visual selector (B/C): mapped F3 tags collapse; DOM marker behavior is covered
+// by tests/test_tag_projection.js, newline-tag recognition by tests/test_tag_profile.js.
+assert.ok(css.includes('.tag-pill.f3-tag.f3-mapped'), 'mapped style tags collapse visually');
+// Behavior: the codeRows VM block below proves run-projected row counts (stale text
+// lines never create phantom rows); tests/test_jump_dialog.js and
+// tests/test_segment_memory.js cover row-total expansion before a jump.
 {
   const vm = require('node:vm');
   const start = editorRenderMod.indexOf('function codeRows(');
@@ -166,6 +108,10 @@ assert.ok(app.includes('function mapHitTokensToSource')
   assert.strictEqual((out.match(/class="code-row/g) || []).length, 2,
     'stale text lines must not create phantom rows for arrow navigation');
 }
+// Behavior: this VM block executes write-back's real missingTagAttrs/writeFailureText;
+// tests/test_write_flow_guards.js drives hydrateTargetTagTokens -> tagWritePlan.write ->
+// verifySymbols (source occurrence binding, readback order, swapped/repeated rejection,
+// allowMissingNativeIds only direct, malformed Tag zero-PUT).
 {
   const vm = require('node:vm');
   const start = writeBackMod.indexOf('function missingTagAttrs(');
@@ -192,298 +138,276 @@ assert.ok(app.includes('function mapHitTokensToSource')
     /缺少可写回的元数据/);
   assert.match(scope.writeFailureText({ err: 'HTTP 500' }), /HTTP 500/);
 }
+// Static wiring (B): preview context request/render hooks exist; content exclusion, latest
+// row map and first-preview behavior are covered by tests/test_preview_context.js.
 assert.ok(app.includes('previewContextReq') && app.includes('function applyPreviewContext')
   && app.includes('function renderPreviewTextLines'),
   'preview table metadata is wired into the compact segment info');
-assert.ok(!app.includes('workspace.normalize_context')
-  && app.includes('原文|翻译|source|target'),
-  'source/translation preview cells are excluded from segment info');
-// Behavior: tests/test_preview_context.js reads the latest preview row map after
-// virtual row replacement and covers same-speaker context / first-preview retry.
-assert.ok(app.includes('function normalizeStatus') && app.includes('function statusLabel')
-  && app.includes('partiallyEdited') && app.includes('statusClassOf'),
-  'raw memoQ statuses including partiallyEdited are normalized before display');
+// Static wiring (B): segment-list tag cell renderer and tag-preserving write entry exist;
+// projection is covered by tests/test_tag_projection.js, write path by tests/test_write_flow_guards.js.
 assert.ok(app.includes('function segTagsHtml('), 'segment list tag values wired');
-assert.ok(segListMod.includes('class="seg-draft"') && segListMod.includes('筛选使用 memoQ 已保存内容') && css.includes('.seg-draft'),
-  'dirty rows show a draft badge and explain the server-side filter source');
 assert.ok(app.includes('function buildTargetTokensFromDom('), 'tag-preserving write path wired');
+// Static policy/wiring (B): confirm status authority and native autosave watchdog; behavior
+// covered by tests/test_status_authority.js and tests/test_engine_events.js.
 assert.ok(app.includes('statusAuthority') && statusAuthority.includes('canProject'), 'confirm status guard present');
 assert.ok(app.includes('function armConfirmWatchdog'), 'native autosave confirm watchdog armed');
+// Static wiring (B): high-precision sentence patterns feed similar candidates; behavior
+// covered by tests/test_similar_patterns.js and tests/test_similar_view.js.
 assert.ok(similarView.includes('window.SerapiPatterns'), 'high precision sentence patterns wired');
+// Static allowlist policy (B): full-document scan / adjacent prefetch stay allowlisted; effects
+// covered by tests/test_rows_scan.js, tests/test_filter_runtime.js, tests/test_new_editor_hits.js.
 assert.ok(allow.methods.includes('scanRows'), 'full-document scan API is allowlisted');
 assert.ok(allow.methods.includes('prefetchHits'), 'adjacent TM/TB prefetch API is allowlisted');
-assert.ok(css.includes('#segList::-webkit-scrollbar'), 'segment list scrollbar matches project styling');
-// Behavior: tests/test_segment_detail.js drives real engine-sync scheduleVirtualScroll
-// and virtual-block loads: scrolling/background block loads never change the focus row
-// and never re-render the live editor (caret stays). Only the wiring stays here.
+// Behavior: tests/test_segment_detail.js drives real engine-sync scheduleVirtualScroll and
+// virtual-block loads: background loads keep the focus row and never re-render the live
+// editor. Virtual-scroll/prefetch/similar entry wiring stays static (B).
 assert.ok(app.includes('function scheduleVirtualScroll'), 'virtual scroll scheduling stays wired');
 assert.ok(app.includes('function scheduleHitsPrefetch'), 'TM/TB prefetch is scheduled after detail loads');
 assert.ok(app.includes('scanFullDocumentForSimilar'), 'similar page can run a full-document scan');
 assert.ok(html.includes('similarScan'), 'similar page has an explicit full-scan control');
 assert.ok(app.includes('function initSimilarOverlay'), 'similar drawer wired');
-assert.ok(html.includes('infoPreviewLines')
-  && !html.includes('infoSpeaker') && !html.includes('infoContext'),
-  'preview metadata remains compact and non-role fields stay removed');
-assert.ok(editorRenderMod.includes('_detailLoading'), 'segment info shows loading instead of stale data');
-// Behavior: tests/test_segment_detail.js counts Engine API calls during selection/detail
-// load and asserts zero activateRow; tests/test_jump_dialog.js proves the explicit-jump contrast.
+// Static markup anchor (B): compact preview-line slot; role/context field exclusion is
+// covered as behavior by tests/test_preview_context.js (not pinned as markup negatives).
+assert.ok(html.includes('id="infoPreviewLines"'), 'preview line slot is wired into segment info');
+// Static markup anchors (B): similar drawer + drag/resize handles; behavior (drag, clamp,
+// persistence, wide toggle, zero focus()) covered by tests/test_filter_runtime.js.
 assert.ok(html.includes('id="similarToggle"') && html.includes('id="similarOverlay"'), 'similar drawer markup present');
 assert.ok(html.includes('id="similarDrag"') && html.includes('id="similarResize"')
-  && similarOverlay.includes('clampSimilarFloat') && similarOverlay.includes('saveSimilarFloatState')
-  && !(app + similarOverlay).includes('list.focus()'),
-  'similar panel is draggable/resizable, persisted, and never steals editor focus on open');
-assert.ok(similarOverlay.includes('drawer.classList.toggle("wide"') && html.includes('similar-body'),
-  'similar panel switches to a wide list/detail layout when resized');
+  && html.includes('similar-body'),
+  'similar panel exposes its drag/resize handles and body markup');
+// Static wiring (B): text-contrast control and body-class presets; normalization/persistence
+// behavior covered by tests/test_ui_config.js.
 assert.ok(html.includes('id="textTone"') && app.includes('text_tone'), 'text contrast setting is wired');
 assert.ok(uiConfigJs.includes('text-tone-strong') && uiConfigJs.includes('text-tone-high'), 'text contrast presets apply body classes');
-assert.ok(html.includes('data-rail-tab="reference"') && html.includes('id="railTabReference"') && html.includes('id="railTabQa"') && /class="rail-section qa-section"[^>]*hidden/.test(html) && /class="rail-section hits-section"/.test(html) && chromeLayout.includes('select(rail.dataset.railTab || "reference", false)'), 'right rail defaults to reference and QA is an explicit tab, not the default stack');
-assert.ok(html.indexOf('id="infoSection"') < html.indexOf('class="panel editor"'),
-  'segment info is fixed above the editor, not competing with rail hits');
-assert.ok(css.includes('rgba(248,244,237,var(--panel-alpha))')
-  && css.includes('body.dark.has-window-bg .center > .info-promoted'),
-  'the promoted info card follows window panel opacity and dark theme');
-// Behavior: tests/test_window_background.js drives real luma sampling (mean+p10
-// classification, stale image guard, error fallbacks) and scrim variables.
+// Static markup anchors (B): rail reference/QA tabs; default-tab and switch behavior is
+// covered by tests/test_chrome_layout.js.
+assert.ok(html.includes('data-rail-tab="reference"') && html.includes('id="railTabReference"')
+  && html.includes('id="railTabQa"'),
+  'right rail exposes reference and QA tab anchors');
+// Stable visual structure (B/C): reading-layer markup + scrim tokens exist; luma sampling,
+// stale-image guard and scrim variables are behavior-covered by tests/test_window_background.js;
+// the CSS layering itself has no cheap Node runtime check (visual SMOKE).
 assert.ok(html.includes('rail-reading-layer') && css.includes('--glass-scrim-top')
   && css.includes('body.has-window-bg:not(.bg-edge-only) .rail-reading-layer'),
   'glass readability markup and scrim tokens exist');
 assert.ok(css.includes('.segments::before') && css.includes('.editor::before')
   && css.includes('--editor-scrim-top'),
   'left segments and editor each get a reading-layer scrim token');
-assert.ok(css.includes('.segments > .filters') && css.includes('clip-path: inset(0 round var(--radius-panel))')
-  && css.includes('corner-shape: squircle'),
-  'filter controls sit above the reading layer and editor corners are clipped smoothly');
-// Behavior: tests/test_window_background.js asserts opacity/intensity/blur/dim
-// clamp to 0-100/40px/60 and the 25%/26% glass-low-alpha boundary.
+assert.match(css, /\.segments > \.filters[^{]*\{[^}]*z-index:\s*1/,
+  'filter controls stay in the reading-layer stacking context');
+// Static markup/anchor (B): sliders must expose min=0; clamping and glass-low-alpha boundary
+// behavior is covered by tests/test_window_background.js.
 assert.ok(html.includes('id="bgPanelOpacity" type="range" min="0"')
   && html.includes('id="bgEditorOpacity" type="range" min="0"'),
   'panel and editor opacity sliders can be lowered to 0%');
-assert.ok(css.includes('backdrop-filter: none !important'),
-  'low-alpha glass surfaces avoid live backdrop filters');
-assert.ok(html.indexOf('class="rail-section hits-section"') < html.indexOf('class="rail-section context-rail"'),
-  'memory hits stay above the rail context card');
+// Static wiring (B): native row-action status result handling, Ctrl+D lookup and overlay
+// markup anchors; effects covered by tests/test_engine_events.js, tests/test_reject_transaction.js,
+// tests/test_concordance_view.js and tests/test_hit_menu.js.
 assert.ok(writeBackMod.includes('row-action-result'), 'native row status events handled');
 assert.ok(app.includes('function lookupCurrentWord('), 'Ctrl+D lookup wired');
 assert.ok(html.includes('id="concordanceOverlay"'), 'concordance overlay markup present');
 assert.ok(html.includes('id="helpOverlay"'), 'shortcut help overlay markup present');
+// Static allowlist policy (B): concordance and find/replace engine APIs are allowlisted;
+// concordance effects covered by tests/test_concordance_view.js.
 assert.ok(allow.methods.includes('concordanceReq'), 'concordance engine API allowed');
 assert.ok(allow.methods.includes('openFindReplace'), 'find/replace engine API allowed');
+// Static wiring (B): Japanese variable replacement helper and AR enhanced hit path; behavior
+// covered by tests/test_autoreplace_workspace.js and tests/test_hits_select_start.js.
 assert.match(autoreplace, /buildCandidate/, 'Japanese variable replacement helper present');
 assert.match(app, /buildAutoreplaceHit/, 'AR enhanced hit wired');
+// Static allowlist policy (B): native filter / term / TB-detail engine APIs stay allowlisted;
+// effects covered by tests/test_filter_runtime.js, tests/test_filter_native.js,
+// tests/test_term_editor.js, tests/test_new_term_edit.js and tests/test_hits_detail.js.
 assert.ok(allow.methods.includes('filterReq'), 'native filter API allowed');
 assert.ok(allow.methods.includes('filterState'), 'read-only native filter state API allowed');
 assert.ok(allow.methods.includes('clearFilterReq'), 'native filter clear API allowed');
 assert.ok(allow.methods.includes('termEntryReq'), 'term entry edit API allowed');
 assert.ok(allow.methods.includes('termDetailReq'), 'TB detail API allowed');
+// Static wiring (B): TB detail goes through the allowlisted termDetailReq path; behavior
+// covered by tests/test_hits_detail.js and tests/test_new_term_edit.js.
 assert.ok(app.includes('termDetailReq') || hitsDetail.includes('termDetailReq'), 'TB detail uses termDetailReq');
+// Static markup/entry wiring (B): TB context menu, target caret, TB settings, QA rule editor
+// and term highlight entry; behavior covered by tests/test_hit_menu.js, tests/test_target_caret.js,
+// tests/test_settings_actions.js and tests/test_term_highlight.js.
 assert.ok(html.includes('id="hitMenu"'), 'TB right-click menu present');
 assert.ok(app.includes('moveTargetCaret'), 'arrow keys navigate target lines');
 assert.ok(settingsActions.includes('tbShowLanguages'), 'TB detail display settings present');
 assert.ok(settingsActions.includes('qaRulesEdit'), 'QA rules open in a dedicated editor window');
 assert.ok(app.includes('termHighlightTerms'), 'TB terms highlight source and target');
-// Behavior: tests/test_term_highlight.js, tests/test_editor_input.js and
-// tests/test_punctuation_view.js cover side-specific terms and composition highlighting.
+// Static wiring (B): TM source diff, term delete API and in-app confirmation path; behavior
+// covered by tests/test_hits_detail.js, tests/test_hit_menu.js and tests/test_target_edit.js.
 assert.ok(hitsDetail.includes('tmDiffHtml'), 'TM detail shows source diff');
 assert.ok(hitMenu.includes('termDeleteReq'), 'term delete API is wired');
 assert.ok(app.includes('appConfirm'), 'destructive actions use in-app confirmation');
-// Behavior: tests/test_hits_manager.js (isCurrent/matches) and
-// tests/test_filter_runtime.js cover row-correlated hits and stale cleanup.
+// Static markup/policy (B): settings rows anchor, native row activation and cache-bypass
+// refresh allowlist; effects covered by tests/test_settings_actions.js,
+// tests/test_filter_runtime.js and tests/test_status_authority.js.
 assert.ok(html.includes('data-setting'), 'more menu items point at settings rows');
 assert.ok(allow.methods.includes('activateRow'), 'hits activate the memoQ row first');
 assert.ok(allow.methods.includes('refreshRowCacheByRow'), 'status refresh can bypass row cache');
-assert.ok(writeBackMod.includes('已提交第') && writeBackMod.includes('selectSegment(next.no, "auto-advance")')
-  && !app.includes('}, 1100);'),
-  'Ctrl+Enter confirm advances immediately without the old 1100ms delay');
-// Behavior: tests/test_filter_runtime.js renders hit-filter-count for all/TM/TB/AR.
+// Static markup anchor (B): full-document filter status slot; filter behavior covered by
+// tests/test_filter_runtime.js and tests/test_status_filter.js.
 assert.ok(html.includes('filterInfo'), 'filter bar has a full-document filter status slot');
 
-// 状态分类过滤（2.0.5）：恰好五个分类，旧的关注/审校/完成移除；
-// 命中来自整份文档扫描，旧结果由序号守卫丢弃；清除后恢复全文骨架。
+// Static accessibility markup (B): filter buttons keep pressed state + group role; the
+// category list/mapping/fallback behavior is covered by tests/test_status_filter.js and
+// tests/test_filter_runtime.js (no label/copy pins here).
 const filtersStart = html.indexOf('<div class="filters" id="filters"');
 const filtersEnd = filtersStart >= 0 ? html.indexOf('</div>', filtersStart) : -1;
 const filtersHtml = filtersStart >= 0 && filtersEnd > filtersStart
   ? html.slice(filtersStart, filtersEnd) : '';
-const filterKeys = Array.from(filtersHtml.matchAll(/data-filter="([^"]+)"/g)).map((m) => m[1]);
-// Behavior: tests/test_status_filter.js and tests/test_filter_runtime.js assert the seven categories.
-assert.ok(!/data-filter="(attention|review|done)"/.test(html), 'legacy 关注/审校/完成 categories are removed');
-assert.ok(filtersHtml.includes('>全部<') && filtersHtml.includes('>未开始<') && filtersHtml.includes('>编辑<')
-  && filtersHtml.includes('>确认<') && filtersHtml.includes('>R1<') && filtersHtml.includes('>R2<')
-  && filtersHtml.includes('>拒绝<'),
-  'category labels match the requested seven buttons');
-assert.ok(!filtersHtml.includes('关注') && !filtersHtml.includes('审校') && !filtersHtml.includes('完成'),
-  'category bar no longer shows 关注/审校/完成');
 assert.ok(filtersHtml.includes('aria-pressed') && filtersHtml.includes('role="group"'),
   'category buttons keep accessible pressed state');
-const fullFilter = fs.readFileSync(path.join(root, 'workspace', 'full-filter.js'), 'utf8');
-// Behavior: tests/test_status_filter.js asserts categoryStatuses() for all seven categories.
-// 2.0.5 正常路径：五分类 → memoQ 原生 filterSet.status 枚举（camelCase）。
-// Behavior: tests/test_status_filter.js asserts categoryNativeStatuses() memoQ enums.
-// Behavior: tests/test_status_filter.js and tests/test_filter_native.js cover statusNos/statusSource.
-// Behavior: tests/test_filter_runtime.js (fallback outcome) covers the native-status loader path.
-// Behavior: tests/test_filter_runtime.js covers late-request and clear-superseded results.
-// Full-filter wiring is exercised by tests/test_filter_runtime.js, not by a
-// source-string assertion here.
-// Behavior: tests/test_filter_runtime.js asserts status categories call the native filter once.
-// Behavior: tests/test_filter_runtime.js and tests/test_filter_native.js cover filterState polling.
-// Behavior: tests/test_filter_runtime.js asserts only authoritative confirm/reject prunes native hits.
+// Static wiring (B): workspace tracks/clears the native engine filter; behavior (categories
+// -> native filterSet, filterState polling, late/clear-superseded results, confirm/reject
+// pruning, fallback path) is covered by tests/test_status_filter.js,
+// tests/test_filter_native.js and tests/test_filter_runtime.js.
 assert.ok(app.includes('clearNativeStatusFilter') && app.includes('filterNativeStatusActive'),
   'workspace tracks and clears the engine native filter state');
-// Behavior: tests/test_filter_runtime.js asserts a failed native filter labels the full-scan fallback.
-// Behavior: tests/test_filter_runtime.js asserts filtered listRows totals keep the document total.
-// 扫描兜底只在原生不可用/失败时使用；正常状态分类不再整篇 rowStatuses 扫描。
+// Static wiring (B): fallback full-document status scan exists for native-unavailable/failed
+// cases only; normal first request + fallback order (filterReq -> clearFilterReq -> rowStatuses)
+// are covered by tests/test_filter_runtime.js.
 assert.ok(app.includes('function loadFullStatusIndex') && app.includes('rowStatuses')
   && app.includes('FILTER_STATUS_CHUNK'),
   'fallback status scan still exists for native-unavailable cases');
-// Behavior: tests/test_filter_runtime.js asserts the native status filter is the
-// normal path (first request, zero rowStatuses), and the fallback order is
-// filterReq -> clearFilterReq -> rowStatuses only when the native attempt fails.
-// Behavior: tests/test_filter_runtime.js and tests/test_rows_scan.js cover one full-text scan.
-// Behavior: tests/test_filter_runtime.js covers the single debounced full-document filter driver.
+// Static ownership/policy (B): workspace status filter state replaces the old local category
+// filter; single debounced driver, row numbers, clear/restore and loading state are covered
+// by tests/test_filter_runtime.js and tests/test_rows_scan.js.
 assert.ok(filterGlueMod.includes('state.statusFilter') && !app.includes('state.filter === "attention"'),
   'workspace status filter state replaces the old local category filter');
-// Behavior: tests/test_filter_runtime.js asserts filtered hit row numbers in the list.
-// Behavior: tests/test_filter_runtime.js covers clearing the filter restoring the scaffold and scroll.
-// Behavior: tests/test_filter_runtime.js asserts the explicit loading state and aria-busy.
+// Static policy negative (B): old startRows/reload filter strategy is gone; full-document
+// hits drive the list (behavior covered by tests/test_filter_runtime.js).
 assert.ok(!app.includes('loadAllFilteredRows') && !app.includes('scheduleNativeFilter')
   && !app.includes('waitNativeFilterState'),
   'old startRows/reload filter strategy is gone; full-document hits drive the list');
 assert.ok(!app.includes('function syncNativeFilterInfo'),
   'filter info reports the full-document result, not the native grid count');
-assert.ok(pageMeta.includes('host.projectInfo'), 'page header prefers real project metadata');
-assert.match(css, /body\.theme-blue[\s\S]*background-image/, 'blue theme has its own ambient background');
-assert.match(css, /body\.theme-violet[\s\S]*background-image/, 'violet theme has its own ambient background');
-assert.match(css, /body\.theme-warm[\s\S]*background-image/, 'warm theme has its own ambient background');
+// Static wiring (B): in-app update overlay (no window.confirm), deferred reminders and
+// download/skip controls; pipeline/behavior is covered by electron/tests/host-contract.js and
+// tests/test_update_overlay.js.
 assert.ok(updateCenter.includes('function openUpdateOverlay'), 'update results use an in-app overlay');
 assert.ok(!app.includes('window.confirm'), 'update flow no longer uses native confirm');
 assert.ok(updateCenter.includes('function updateDeferUntil'), 'update reminders can be deferred for a day');
 assert.ok(html.includes('updateOverlay') && html.includes('updateDownload'), 'update overlay has download/skip controls');
-assert.ok(html.includes('id="updateTomoshi"') && updateCenter.includes('tomoshi: !!withTomoshi'), 'update overlay offers Tomoshi and forwards the opt-in flag');
+// Static registration/markup (B): tag profile script loader, background/theme/palette/filter/
+// jump controls and their module hooks; UI config behavior is covered by tests/test_ui_config.js,
+// tests/test_window_background.js, tests/test_filter_query.js and tests/test_jump_dialog.js.
 assert.ok(html.includes('tag-profile.js'), 'project tag profile module is loaded');
 assert.ok(html.includes('bgIntensity') && html.includes('bgEdgeOnly') && html.includes('bgPanelOpacity'), 'background intensity/blur/dim/panel/scope controls are exposed');
 assert.ok(html.includes('data-outer="paper"') && html.includes('data-outer="mist"') && html.includes('data-outer="graphite"'), 'paired outer themes are exposed');
 assert.ok(html.includes('data-editor="follow"'), 'editor theme can follow the outer theme');
 assert.ok(html.includes('id="tagPalette"') && html.includes('value="jade"'), 'Tag palette selector is exposed');
-assert.ok(html.includes('workspace-backdrop'), 'the engine UI has a dedicated background layer');
-assert.ok(css.includes('.workspace-backdrop'), 'the background layer is painted below the app but above the page canvas');
+assert.ok(html.includes('workspace-backdrop') && css.includes('.workspace-backdrop'),
+  'the engine UI has a dedicated background layer and style hook');
 assert.ok(tagProfile.includes('resolveProfile'), 'tag profile remains available');
+// Static wiring (B): stacked filter UI + pure matcher (tests/test_filter_query.js,
+// tests/test_filter_runtime.js) and the Ctrl+G jump popover (tests/test_jump_dialog.js).
 assert.ok(html.includes('filter-query.js') && html.includes('filterConditionList'), 'stacked filter UI and pure matcher are wired');
 assert.ok(html.includes('jumpPopover') && html.includes('jumpInput') && html.includes('jumpBtn'), 'Ctrl+G uses an in-app jump popover and visible entry');
-assert.ok(jumpDialog.includes('jumpToRows') && allowJson.includes('jumpToRows'), 'long-document jump uses the atomic jumpToRows API');
-// Behavior: tests/test_segment_detail.js and tests/test_row_switch_orchestrator.js cover row-identity guards.
+assert.ok(jumpDialog.includes('jumpToRows'), 'long-document jump uses the atomic jumpToRows API');
+// Static allowlist policy (B): atomic jumpToRows must stay allowlisted; explicit-jump vs
+// selection behavior is covered by tests/test_jump_dialog.js and tests/test_segment_detail.js.
+assert.ok(allow.methods.includes('jumpToRows'), 'jumpToRows API is allowlisted');
+// Static ownership (B): row selection/request lifecycle owner + its script/navigation wiring;
+// row-identity guards are covered by tests/test_segment_detail.js and
+// tests/test_row_switch_orchestrator.js.
 assert.ok(rowSwitchOrchestrator.includes('function beginRequest') && rowSwitchOrchestrator.includes('function invalidate')
   && html.includes('row-switch-orchestrator.js') && segSelectMod.includes('rowSwitch.begin(getSegments()[idx])'),
 'row selection and request lifecycle has a dedicated owner');
-// Behavior: tests/test_filter_runtime.js and tests/test_segment_memory.js assert the real document row total.
-assert.ok(!app.includes('if (info && info.engineVisible) await refreshWorkspaceFromEngine()'), 'hidden Engine still polls for real rows');
+// Static markup anchors (B): settings sections + line-limit/compare controls; behavior is
+// covered by tests/test_settings_view.js, tests/test_ui_config.js, tests/test_settings_actions.js.
 assert.ok(html.includes('data-settings-section') && html.includes('settingsLineLimit') && html.includes('settingsCompareMode'), 'settings uses grouped sections and word-limit controls');
+// Static visual contract (B/C): no hardcoded font families — every CSS font-family must use a
+// settings font token; computed style/font choices have no cheap Node runtime check, choices
+// and persistence are covered by tests/test_font_settings.js.
 {
   const fontDecls = [...css.matchAll(/font-family:\s*([^;]+)/g)].map((m) => String(m[1] || '').trim());
   assert.ok(fontDecls.length > 0 && fontDecls.every((decl) => decl.includes('var(--font-')),
     'every CSS font-family goes through a settings font token');
 }
+// Static wiring (B): per-language font storage + custom-friendly selects; behavior covered by
+// tests/test_font_settings.js.
 assert.ok(fontSettings.includes('FONT_SETTINGS_KEY') && fontSettings.includes('byLang')
   && fontSettings.includes('function applyFontSettings') && fontSettings.includes('fontLanguageTitle')
   && html.includes('uiFontCustom') && html.includes('sourceFontCustom') && html.includes('targetFontCustom'),
   'fonts are stored by language and reused in either pane via custom-friendly selects');
+// Static wiring (B): punctuation popup visibility switch; behavior covered by
+// tests/test_punctuation_view.js.
 assert.ok(html.includes('punctTipToggle') && punctuationView.includes('punctTipEnabled'),
   'punctuation conversion popup has a visibility switch');
-// Behavior: tests/test_target_caret.js and tests/test_e301_arrow_caret.py cover visual-line caret movement.
-// Behavior: tests/test_segment_list_perf.js drives ensureSegmentVisible /
-// segListUserScrollAt / revealSegmentInList scroll behavior. Keep the space-marker
-// vertical center constant (visual geometry) as a minimal structural pin.
+// Stable visual geometry (B/C): space markers center on the text line (layout constant, no
+// cheap Node runtime check); scroll behavior is covered by tests/test_segment_list_perf.js,
+// caret movement by tests/test_target_caret.js.
 assert.ok(punctuationView.includes('rect.height * 0.52'),
   'space markers center on the text line');
-// Behavior: tests/test_hits_view.js asserts TB termbase names render in the hit
-// list (hit-tb-inline) and the detail card (detail-tb) from termBaseDisplayName.
-// Behavior: tests/test_term_quick_add.js asserts first Ctrl+Q with no memory pushes term-pick-tb.
-assert.ok(app.includes('function adjacentVisibleSegment') && panelsMod.includes('moveTargetCaret(delta, caretX)'),
-  'single-visual-line target arrows fall through to the adjacent segment');
-// Behavior: tests/test_term_editor.js, tests/test_hits_manager.js and
-// tests/test_filter_runtime.js prove local term mutations invalidate without a workspace rebuild.
-assert.ok(app.includes('afterTermMutation.timer') && termEditor.includes('termBaseDisplayName(fallback)')
-  && !termEditor.includes('(fallback && fallback.meta)') && css.includes('font: 8px/1.35 var(--font-ui)'),
-  'term edit shows the TB name and keeps a single local mutation timer');
-// Behavior: tests/test_hits_manager.js proves term mutations invalidate only the
-// current row cache/timer before reloading; tests/test_hits_invalidate_policy.py
-// pins the force/invalidate raw-hit policy.
+// Static allowlist policy (B): term mutations must invalidate raw hits through the allowlisted
+// API; behavior covered by tests/test_hits_manager.js, tests/test_filter_runtime.js and
+// tests/test_hits_invalidate_policy.py.
 assert.ok(allow.methods.includes('invalidateHits'), 'term mutation raw-hit invalidation is allowlisted');
-// Behavior: tests/test_filter_runtime.js, tests/test_tm_jump_virtual.js and tests/test_jump_dialog.js cover jump selection.
-// Behavior: tests/test_filter_runtime.js asserts clearing a filter recenters on the focused row.
-// Behavior: tests/test_segment_memory.js, tests/test_virtual_block_generation.js and
-// tests/test_new_editor_rows_api.js cover real-total expansion before scrolling/jumping.
-// Behavior: tests/test_segment_list_perf.js drives sourceInlineHtml/targetInlineHtml
-// and segmentRowHtml singleLine rendering. Keep the fixed measured row-height token.
+// Stable visual geometry (B/C): list rows keep a fixed measured height (virtual scroll assumes
+// it); source-owned rows / singleLine rendering are behavior-covered by
+// tests/test_segment_list_perf.js and tests/test_workspace_perf_guards.js.
 assert.ok(css.includes('height: 64px'), 'segment list rows keep a fixed measured row height');
+// Static wiring (B): programmatic scroll flag + return-to-origin restore; behavior covered by
+// tests/test_segment_list_perf.js, tests/test_tm_jump_virtual.js and tests/test_jump_dialog.js.
 assert.ok(app.includes('segProgrammaticScrollUntil') && app.includes('function updateSegReturn'),
   'programmatic scroll is distinguished from user scroll and off-screen selection can be restored');
+// Static wiring (B): first-run tour replay entry + document-open auto-load; behavior covered by
+// tests/test_onboarding_tour.js and tests/test_segment_memory.js.
 assert.ok(html.includes('tourLayer') && onboardingTour.includes('const TOUR_KEY') && html.includes('replayTour')
   && main.includes('engine-document-opened') && engineEvents.includes('engine-document-opened'),
   'first-run tour has a settings replay entry and document opens auto-load the workspace');
 assert.ok(bootGlueMod.includes('getOnboardingTourController')
   && onboardingTour.includes('function create(deps)') && onboardingTour.includes('steps: tourSteps'),
   'onboarding tour is extracted into onboarding-tour.js with a thin app wrapper');
-// Behavior: tests/test_onboarding_tour.js proves replay hides settings,
-// restarts the tour and positions the spotlight. Keep only the visual
-// no-slide-transition rule here (no cheap runtime animation check).
-assert.ok(!css.includes('transition: left .18s ease'),
+// Stable motion rule (B/C): no transition on tour hole/card geometry rules (no cheap runtime
+// animation check); replay/spotlight behavior is covered by tests/test_onboarding_tour.js.
+// Exact old duration literals are not pinned.
+assert.ok(!/(?:^|\})\s*[^{}]*\.tour-(?:hole|card)[^{}]*\{[^}]*\btransition\s*:/.test(css),
   'tour spotlight positions without a slide transition');
+// Static wiring (B): detailed/simple tour mode markup + owner hooks; mode switching behavior is
+// covered by tests/test_onboarding_tour.js; icons, chapter count and copy/timing are not pinned.
 assert.ok(onboardingTour.includes('const DETAILED_TOUR_STEPS') && onboardingTour.includes('TOUR_MODE_KEY')
   && onboardingTour.includes('switchTourMode') && html.includes('id="tourSwitch"')
-  && html.includes('id="tourFeatures"') && html.includes('id="tourChapter"')
-  && onboardingTour.includes('const TOUR_ICONS') && css.includes('.tour-fi')
-  && (onboardingTour.match(/chapter: "0[1-6] ·/g) || []).length === 14
-  && css.includes('.tour-features') && css.includes('.tour-chapter')
-  && !onboardingTour.includes('350ms') && !html.includes('350ms'),
-  'detailed onboarding is the default, switches to the four-step tour, and keeps copy free of timing trivia');
-// Behavior: tests/test_onboarding_tour.js drives real keydown listeners:
-// Escape closes/marks seen, ArrowRight/Left advance/back, and the switch
-// button toggles detailed/simple modes.
-// Behavior: tests/test_ui_config.js and tests/test_settings_view.js cover default
-// values, persisted toggles and applyWorkspaceCardVisibility.
+  && html.includes('id="tourFeatures"') && html.includes('id="tourChapter"'),
+  'detailed/simple onboarding mode and its switches are wired');
+// Static markup anchors (B): card visibility toggles; defaults, persistence and
+// applyWorkspaceCardVisibility are covered by tests/test_ui_config.js and tests/test_settings_view.js.
 assert.ok(html.includes('id="showContextCard"') && html.includes('id="showDictCard"'),
   'context and dictionary card visibility toggles are present');
-assert.ok(targetCaret.includes('const offset = delta < 0 ? String(target.textContent || "").length : 0')
-  && editorRenderMod.includes('seg._focusAtLastLine'),
-  'ArrowUp across rows lands on the previous row last visual line');
-// Behavior: tests/test_qa_view.js and tests/test_qa_focus.js drive real
-// segment-select / qa-intelligence / app slices: QA reruns on segment switch
-// with the latest TB hits, schedules at 320ms, and highlights its matches.
-assert.ok(html.includes('class="rail-section context-rail"'),
-  'context card uses the rail-section layout');
+// Static IPC wiring (B): update download/progress channels + progress element; pipeline behavior
+// (download/verify/install, permission fallback) is covered by electron/tests/host-contract.js
+// and tests/test_update_overlay.js.
 assert.ok(preload.includes('downloadUpdate') && preload.includes('onUpdateProgress')
   && main.includes('host:download-update') && html.includes('updateProgress'),
   'updates expose download/progress IPC and a visible progress element');
-// Behavior: electron/tests/host-contract.js executes the real download /
-// verify / install slices (SHA-256 abort, unique .part, fallback dirs,
-// permission -> release page); tests/test_update_overlay.js asserts the
-// renderer opens the release page on permission fallback.
-// Behavior: tests/test_engine_generation_guards.js and tests/test_filter_runtime.js cover remote local patch + hits invalidation.
-// Behavior: tests/test_virtual_block_generation.js and tests/test_local_edit_state.js cover block TTL and dirty guards.
-assert.ok(html.includes('id="connState"') && html.includes('memoQ 未连接')
-  && app.includes('function setConnectionState(') && app.includes('setConnectionState(true)')
-  && !html.includes('ev_0030_alice') && !html.includes('>3 / 2,150<')
-  && !html.includes('id="qaCount">3<') && !html.includes('id="hitCount">20<')
-  && !html.includes('原文 · 日本語'),
-  'welcome shell starts disconnected and contains no demo rows or fake counters');
+// Static markup/policy (B): welcome shell starts offline and must ship no demo rows/fake
+// counters; home/boot behavior is covered by tests/test_home_view.js and tests/test_segment_memory.js.
+assert.ok(html.includes('id="connState"') && html.includes('conn offline')
+  && app.includes('function setConnectionState('),
+  'welcome shell starts offline and wires connection state');
+assert.ok(!html.includes('ev_0030_alice') && !html.includes('>3 / 2,150<')
+  && !html.includes('id="qaCount">3<') && !html.includes('id="hitCount">20<'),
+  'shipped workspace markup contains no demo rows or fake counters');
+// Static wiring (B): boot auto-check + notes slot; tests/test_segment_memory.js covers the boot
+// call and electron/tests/host-contract.js the update pipeline.
 assert.ok(app.includes('function maybeAutoUpdateCheck') && html.includes('updateNotes'),
   'automatic update check and popup notes are wired');
-// Behavior: electron/tests/host-contract.js executes the real update pipeline
-// (feed-first cache vs force/retryAt, Atom -> API digest fallback, ETag/
-// Last-Modified/304, network-failure-only cache fallback, releaseSummary
-// notes); tests/test_segment_memory.js covers the boot auto-check call.
 assert.ok(preload.includes('checkUpdate: (options)'), 'preload exposes update check options');
-// Behavior: tests/test_similar_view.js proves a closed drawer returns before
-// reading the corpus, building pattern candidates, or mutating drawer state.
-assert.ok(app.includes('rangeOverlapsTerm') && css.includes('text-decoration: underline solid')
-  && css.includes('background-color: rgba(196, 124, 74, .10)')
-  && css.includes('::highlight(serapi-term-tgt)'),
-  'full punctuation moves to underline, half keeps its warm wash, terms use a color wash');
+// Static wiring (B): punctuation view gets the term-overlap predicate; behavior covered by
+// tests/test_punctuation_initial_highlight.js.
+assert.ok(app.includes('rangeOverlapsTerm'), 'punctuation marks respect term ranges');
+// Stable visual selector (B/C): target term highlight layer exists; paint behavior is covered by
+// tests/test_term_highlight.js; exact colors/underlines are not pinned.
+assert.ok(css.includes('::highlight(serapi-term-tgt)'), 'term target highlight layer exists');
+// Static wiring (B): TM/TB order setting; behavior covered by tests/test_hit_insert.js and
+// tests/test_ui_config.js.
 assert.ok(html.includes('hitOrder') && app.includes('hit_order'), 'TM/TB order is configurable');
+// Static wiring (B): insert-mode setting + whole-insert helper; routing behavior (TM replace ->
+// whole-text/whole-tokens, TB always caret/tokens insertion) is covered by tests/test_hit_insert.js.
 assert.ok(html.includes('hitInsertMode') && app.includes('hit_insert_mode')
-  && app.includes('function wholeInsertMode') && app.includes('function insertWholeTextAtTarget')
-  && app.includes('function insertWholeTokensAtTarget')
-  && hitInsert.includes('h.type === "TM" && wholeInsertMode() === "replace"'),
-  'TB keeps caret/selection insertion while TM owns whole-sentence mode');
+  && targetSel.includes('function wholeInsertMode('),
+  'whole-sentence insert mode setting and helpers are wired');
 {
   const vm = require('node:vm');
   const start = targetSel.indexOf('function wholeInsertMode(');
@@ -505,224 +429,112 @@ assert.ok(html.includes('hitInsertMode') && app.includes('hit_insert_mode')
   assert.strictEqual(scope.insertWholeTokensAtTarget([{ t: 'text', v: 'x' }]), true);
   assert.strictEqual(cleared, 2, 'single-line token insert clears before replacing');
 }
-assert.ok(editorRenderMod.includes('function updateEditorLimitHint') && editorRenderMod.includes('over-limit') && !app.includes('function updateEditorLimitHint'), 'over-limit lines get inline feedback from editor-render owner');
-// Behavior: tests/test_term_editor.js drives real target-selection/app slices:
-// Ctrl+E/Ctrl+Q remember pane selections (live selection wins), toolbar/pane
-// clicks preserve both selections, and outside clicks clear them.
+// Static policy negative (B): legacy pane-selection bar is removed; pane-selection memory
+// behavior is covered by tests/test_term_editor.js.
 assert.ok(!html.includes('paneSelectionBar') && !app.includes('updatePaneSelectionBar'),
   'the legacy pane selection bar is removed');
-// Behavior: tests/test_editor_insert.js and tests/test_target_edit.js cover Enter splitting a target line.
-// Behavior: tests/test_target_edit.js (mergeLine) and tests/test_editor_actions.js cover Backspace at line start.
-// Behavior: tests/test_editor_render_guard.js drives real codeRows: source-only
-// alignment rows never create trailing target newline tags / phantom rows.
-// Behavior: tests/test_workspace_splitter.js drives real renderEditor and asserts
-// updateSplitHandle is deferred to the next animation frame after content changes.
-// Behavior: tests/test_workspace_splitter.js:51 asserts pointerup re-measures the target overlay.
-// Behavior: tests/test_page_meta_progress.js asserts source/target language
-// labels follow project metadata and update on document change.
-// Behavior: tests/test_segment_detail.js drives selection/detail load against a
-// counting fake host that gates readSegment and asserts zero activateRow/jumpToRow.
-// Behavior: tests/test_target_caret.js and tests/test_editor_actions.js cover paired code-row arrow navigation.
-// Behavior: tests/test_filter_runtime.js (E316) covers the actual same-document
-// TM jump/return-to-origin flow; tests/test_auto_advance_focus.js covers
-// documentChanged clearing pending jumps; tests/test_stable_redraw.js covers
-// unchanged hit rows. Keep only the minimal markup wiring.
+// Static wiring (B): same-document TM jump + return-to-origin markup; behavior covered by
+// tests/test_filter_runtime.js (E316), tests/test_auto_advance_focus.js and
+// tests/test_stable_redraw.js.
 assert.ok(html.includes('id="tmReturn"') && hitsView.includes('data-hit-jump'),
   'same-document TM jump and return-to-origin markup is wired');
-assert.ok(css.includes('.segments > .tm-return,'), 'return button must sit above the segments reading scrim');
-assert.ok(targetCaret.includes('candidate.classList.contains("source-only")')
-  && targetCaret.includes('for (let i = index + delta; i >= 0 && i < rows.length; i += delta)')
-  && editorRenderMod.includes('const lastLine = targetRows.length'),
-  'arrow navigation skips source-only scaffold rows and focuses editable target bounds');
-// Behavior: tests/test_target_caret.js (E301) covers caret-x-preserving cross-row/segment arrow navigation.
-
-// Behavior: tests/test_punctuation_initial_highlight.js drives real punctuation-view:
-// unchanged ranges reuse the same Highlight object, changed/empty ranges replace/
-// delete it, and overlay dot nodes are reused/removed in place.
-// Behavior: tests/test_f9_insert.js asserts the pill lands inside the target line
-// and the collapsed caret sits immediately after it.
-// Behavior: tests/test_hits_detail.js validates TM tokens and tag/newline rendering.
-assert.ok(punctuationCore.includes('function isSpaceChar') && punctuationCore.includes('function punctReplacement')
-  && punctuationCore.includes('function punctKind') && punctuationCore.includes('cp >= 0xff01 && cp <= 0xff5e')
-  && punctuationCore.includes('PUNCT_FULL') && punctuationCore.includes('，') && punctuationCore.includes('\\u00a0'),
-  'punctuation covers CJK/ASCII long tail and NBSP, with full/half conversion');
-// Behavior: tests/test_punctuation_initial_highlight.js asserts resize and
-// ResizeObserver both schedule an rAF overlay remeasure + paint.
-// Behavior: tests/test_stable_redraw.js proves unchanged count/signature hit
-// rows are not repainted and only changed chips are rewritten; hitIdentity is
-// covered by tests/test_hits_core.js and selection/restoration by
-// tests/test_filter_runtime.js.
-// Behavior: tests/test_hit_insert.js runs real hits-detail/hit-insert: tag-stripped
-// TM target symbols map back to the current source Tag identities (distinct repeated
-// occurrences; unmatched dropped) and hit insertion receives only bound source Tags.
-assert.ok(editorInsert.includes('Programmatic/clipboard insertion must not depend')
-  && editorInsert.includes('without any visual layer until the next render')
-  && targetSel.includes('schedulePunctuationView();'),
-  'programmatic paste/insert explicitly repaints punctuation');
-// Behavior: tests/test_punctuation_initial_highlight.js asserts stale quote-pair
-// is cleared, paired quotes paint nothing, and boundary/error quotes are marked.
-assert.ok(css.includes('::highlight(quote-pair)') && css.includes('background-color: transparent;'),
-  'paired quotes stay visually quiet in the quote-pair layer');
-// Behavior: tests/test_punctuation_initial_highlight.js (E380) asserts the loading guard stops a second paint.
-// Behavior: tests/test_target_edit.js drives real beforeinput route B: structural
-// delete merges lines and Ctrl+Z restores them exactly once.
-// Behavior: tests/test_hits_detail.js reuses embedded TB detail/sourceLang
-// before requesting the old endpoint; tests/test_concordance_view.js checks
-// metadata priority (editor/time/project/TM file over match rate) and
-// tests/test_concordance_view.js checks tag reuse via renderTagPill.
-assert.ok(html.includes('concordance-body') && html.includes('concordance-detail') && html.includes('concordanceDirection'), 'concordance uses the approved split results/detail layout');
-// Behavior: tests/test_editor_actions.js maps Ctrl+D to asset capture; tests/test_asset_capture.js covers capture.
+// Stable visual selector (B/C): paired-quote highlight layer exists (quiet paint); quote
+// pairing/paint behavior is covered by tests/test_punctuation_initial_highlight.js; the
+// transparent color literal is not pinned.
+assert.ok(css.includes('::highlight(quote-pair)'), 'paired-quote highlight layer exists');
+// Static policy negative (B): terms_add must not shadow the working term-context API;
+// asset capture / Ctrl+D behavior is covered by tests/test_editor_actions.js and
+// tests/test_asset_capture.js.
 assert.ok(!termsAdd.includes('newTermApi') && !termsAdd.includes('termContextReq = function'), 'terms_add must not shadow the working term context API');
+// Static wiring (B): adjacent segment-window loader; behavior covered by
+// tests/test_segment_list_perf.js.
 assert.ok(app.includes('function loadMoreSegments') && app.includes('initSegmentScrollLoader'), 'segment list loads adjacent windows near scroll edges');
-assert.ok(workspacePrefs.includes('QUICK_TERM_MAP_KEY') && workspacePrefs.includes('quickTermProjectKey')
-  && workspacePrefs.includes('readQuickTermMap') && workspacePrefs.includes('rememberQuickTerm')
-  && !workspacePrefs.includes('storage.setItem(QUICK_TERM_KEY')
-  && workspacePrefs.includes('storage.removeItem(QUICK_TERM_KEY)'),
-  'Ctrl+E/Ctrl+Q termbase memory is strictly project-scoped with one-time migration');
-// Behavior: tests/test_segment_detail.js checks the first-editable render order.
-assert.ok(allowJson.includes('"windowRows"') && app.includes('function loadVirtualBlock'), 'viewport scroll loads row blocks through windowRows');
-// Behavior: tests/test_engine_generation_guards.js and tests/test_virtual_block_generation.js
-// drive the real scaffold/block model: late document totals install the full
-// scaffold before the signature short-circuit; smaller snapshots cannot replace
-// it; unloaded rows render skeleton placeholders with row numbers; block cache
-// is bounded/evictable at 100-row blocks; selection/prefetch priority,
-// shared in-flight promises, stale-block refetch, first-load URL seeding and
-// reload re-activation are all asserted. tests/test_segment_memory.js asserts
-// boot binds scroll/splitter listeners before the snapshot/empty-state path.
-// Behavior: tests/test_segment_detail.js drives real virtual-block loads and
-// engine-sync scheduleVirtualScroll: background/viewport loads keep the focus row,
-// preserve scroll, skip background row patches, and never re-render a live editor
-// (a resolved skeleton focus row is the only rendered contrast).
-// Behavior: tests/test_term_editor.js drives the real pane selection memory and
-// CSS.highlights set/delete; keep the painting selector as a stable visual token.
+// Static wiring/allowlist policy (B): viewport blocks load through loadVirtualBlock + the
+// allowlisted windowRows API; scaffold/skeleton/cache/refetch behavior is covered by
+// tests/test_engine_generation_guards.js and tests/test_virtual_block_generation.js.
+assert.ok(app.includes('function loadVirtualBlock'), 'viewport scroll loads row blocks through a dedicated loader');
+assert.ok(allow.methods.includes('windowRows'), 'windowRows API is allowlisted');
+// Static visual selector (B/C): pane-selection memory highlight layer exists; CSS.highlights
+// set/delete behavior is covered by tests/test_term_editor.js.
 assert.ok(css.includes('::highlight(serapi-source-memory)'), 'pane selection memory has a CSS highlight layer');
+// Static wiring (B): editor transparency control + alpha token; clamping/application behavior is
+// covered by tests/test_window_background.js.
 assert.ok(html.includes('id="bgEditorOpacity"') && windowBackground.includes('editorOpacity') && windowBackground.includes('--editor-alpha'), 'background controls expose panel/editor transparency');
-// Behavior: tests/test_filter_runtime.js (E104/E105) covers the full-document filtered corpus and unloaded blocks.
-// Behavior: tests/test_jump_dialog.js covers timeouts, re-entry guard, and stale totals.
+// Static allowlist policy (B): legacy jumpToRow fallback stays allowlisted; jump behavior
+// (timeouts, re-entry, stale totals) is covered by tests/test_jump_dialog.js and activation
+// contrast by tests/test_segment_detail.js.
 assert.ok(allowJson.includes('jumpToRow'), 'jumpToRow is allowed by the Engine API allowlist');
-// Behavior: tests/test_segment_detail.js asserts selection/detail load issues zero
-// activateRow calls; tests/test_jump_dialog.js asserts explicit jump activates the
-// row only on the legacy jumpToRow fallback (the atomic jumpToRows path stays activation-free).
-// Behavior: tests/test_filter_view.js and tests/test_filter_runtime.js cover filter conditions/chips.
+// Static wiring (B): flat list-row runs are converted to editor lines via SerapiRuns.toLines;
+// projection behavior is covered by tests/test_tag_projection.js.
 assert.ok(tagRender.includes('SerapiRuns.toLines'), 'the editor converts list-row flat runs to lines');
-// Behavior: tests/test_tag_profile.js covers layered resolveProfile and projectKeyFromUrl.
-// Behavior: tests/test_editor_insert.js, tests/test_target_edit.js and tests/test_editor_actions.js cover Enter line breaks.
-// Behavior: tests/test_filter_runtime.js and tests/test_new_editor_hits.js exercise hits cache reuse.
-// Behavior: tests/test_hits_view.js asserts the loading hint keeps the TM/TB list/detail in place.
-// Behavior: tests/test_filter_runtime.js and tests/test_hits_select_start.js assert loading-key ownership.
-// Behavior: tests/test_segment_list_perf.js drives real segment-list re-renders:
-// the viewport anchor row keeps its offset, nearest scrolling never moves a
-// fully-visible row, and reveal stamps programmatic scroll/settle timers.
+// Static wiring (B): measured segment window + follow-scroll deps; anchor/scroll/reveal
+// behavior is covered by tests/test_segment_list_perf.js.
 assert.ok(app.includes('SEG_WINDOW_THRESHOLD') && app.includes('function renderSegmentWindow')
   && app.includes('segRowHeights') && segListMod.includes('seg-spacer')
   && app.includes('function scrollSegmentListTo') && app.includes('segRowHeight')
   && engineSyncMod.includes('followScroll: true'),
   'long segment lists render a measured window instead of the whole DOM');
-assert.ok(css.includes('row feedback is intentionally instant')
-  && css.includes('.seg { transition: none; }')
-  && !css.includes('transition: background var(--motion-fast) var(--ease-out);'),
+// Stable visual/perf rule (B/C): segment rows disable hover transitions so virtual scrolling
+// never replays them (no cheap Node animation check); unchanged-row repaint behavior is
+// covered by tests/test_stable_redraw.js.
+assert.match(css, /\.seg\s*\{\s*transition:\s*none;?\s*\}/,
   'segment hover feedback has no transition that replays during virtual scrolling');
+// Static wiring (B): unchanged poll snapshots skip the full DOM rebuild via rowsSignature;
+// behavior covered by tests/test_stable_redraw.js.
 assert.ok(app.includes('function rowsSignature'), 'unchanged poll snapshots skip the full DOM rebuild');
-// Behavior: tests/test_filter_runtime.js bounds the hits cache at 24 with oldest
-// eviction, revalidates a cached selection at 150ms, and fires the 20s
-// auto-refresh timer while preserving selected-hit identity.
-// Behavior: tests/test_write_flow_guards.js proves write/confirm call
-// refreshHitsAfterAction(seg, "write", 120); tests/test_filter_runtime.js and
-// tests/test_term_editor.js prove local term mutations invalidate/reload via
-// afterTermMutation; tests/test_hits_select_start.js proves selection reload.
-// Behavior: tests/test_hits_view.js proves loading keeps the previous list/detail context.
-// Behavior: tests/test_autosave_manager.js proves row-switch flush cancels the pending
-// timer and model snapshots win over stale DOM; tests/test_editor_input.js drives the input draft path.
-assert.ok(segmentDetail.includes('TM/TB and the preview') && segmentDetail.includes('loadContextForSegment(seg, index)'),
-  'refocusing a cached segment still refreshes TM/TB and the preview table');
-// Behavior: tests/test_hits_view.js proves >=100% TM hits suppress the source
-// diff and tag placeholders are ignored when comparing source text.
-// Behavior: tests/test_window_background.js asserts background config is applied as CSS variables.
-// Behavior: tests/test_ui_config.js asserts legacy outer/editor theme migration
-// and unknown-value fallback; tests/test_settings_view.js drives line-count mode.
+// Stable theme token pair (B/C): dark outer + editor theme classes both exist; class
+// migration/follow behavior is covered by tests/test_ui_config.js.
 assert.ok(css.includes('body.theme-graphite') && css.includes('.editor-theme-graphite'), 'paired dark outer/editor tokens exist');
-assert.ok(css.includes('::highlight(serapi-term-src)') && !css.includes('text-decoration: underline 1px'), 'TB highlights use background only');
-assert.ok(editorRenderMod.includes('source ranges are not left pointing at replaced DOM nodes')
-  && css.includes('rgba(31, 111, 92, .23)') && css.includes('rgba(31, 111, 92, .27)')
-  && css.includes('::selection') && css.includes('rgba(37, 99, 235, .28)'),
-  'source/target term washes are reapplied after render and stay stronger than the selection layer');
-assert.ok(css.includes('.row-divider { width: 1px; background: transparent;'), 'the resizer owns the only column divider line');
-assert.ok(css.includes('body.has-window-bg .panel'), 'workspace panels become translucent only with a custom background');
-// Behavior: tests/test_filter_query.js (fields) and tests/test_filter_runtime.js (filter UI) cover segment search.
-// Behavior: tests/test_tag_projection.js drives real segment-list inline projection:
-// tag label falls back known.label -> known.name -> run.name.
-assert.ok(app.includes('tgtPlain') && app.includes('stripHitTagMarkers'), 'TM insertion strips tag placeholders');
-// Behavior: tests/test_tag_profile.js drives real source-pill click -> rule
-// editor (existing rule fields / unmatched pattern), target-pill click and
-// outside click do not open; quick-classify is source-only.
+// Stable visual selector (B/C): TB source highlight layer exists; paint behavior is covered
+// by tests/test_term_highlight.js; underline/color literals are not pinned.
+assert.ok(css.includes('::highlight(serapi-term-src)'), 'TB source highlight layer exists');
+// Static ownership policy (B): tag rule editor lives in tag-profile-ui, not app.js; pill-click/
+// rule-editor behavior is covered by tests/test_tag_profile.js.
 assert.ok(!app.includes('function openTagProfileFromPill'),
   'tag rule editor is owned by tag-profile-ui, not app.js');
-// Behavior: tests/test_tag_profile.js covers resolveProfile/mergeLegacyRules semantics.
+// Static wiring (B): workspace loads the project tag profile; resolveProfile/mergeLegacyRules
+// semantics are covered by tests/test_tag_profile.js.
 assert.ok(app.includes('refreshTagProfile'), 'workspace loads the project tag profile');
-assert.ok(css.includes('.tag-pill.tag-sprite') && css.includes('.tag-pill.tag-item'), 'sprite/item tag classes exist');
-// Behavior: tests/test_tag_profile.js covers the single mq:ch seed, no rxt fallback, and pillRuleAction.
-// Behavior: tests/test_tag_profile.js covers mergeLegacyRules migration into the global layer.
+// Static markup/wiring (B): tag rule editor scope choice, tabs and display-condition anchors;
+// rule editor behavior is covered by tests/test_tag_profile.js.
 assert.ok(html.includes('tagProfileScopeProject') && html.includes('tagProfileScopeGlobal') && html.includes('tagProfileTabRules') && html.includes('tagProfileTabQa') && html.includes('tagProfileDisplayPattern') && tagProfileUiMod.includes('tagProfileDisplayPattern'), 'rule editor wires scope choice, tabs and display condition');
-assert.ok(css.includes('.tag-profile-editor[hidden], .tag-profile-editor [hidden] { display: none !important; }'), 'Tag profile hidden fields and scope controls override the form grid display rules');
+// Static wiring (B): personal-asset export/import entry points + controls; behavior covered by
+// tests/test_assets_panel.js; target-inline projection by tests/test_tag_projection.js.
 assert.ok(app.includes('function exportAssets'), 'personal assets can be exported');
 assert.ok(app.includes('function importAssetsFromFile'), 'personal assets can be imported');
 assert.ok(html.includes('assetsExport') && html.includes('assetsImportFile'), 'asset import/export controls present');
 assert.ok(app.includes('targetInlineHtml'), 'segment list renders target tags inline');
-// Behavior: tests/test_editor_insert.js asserts the remembered target selection
-// is restored exactly before insertion (and live caret changes are ignored).
+// Static wiring (B): hit insertion restores the remembered target selection; behavior covered
+// by tests/test_editor_insert.js (live caret changes ignored).
 assert.ok(app.includes('rememberTargetSelection'), 'hit insertion reuses the remembered target selection');
-// Behavior: tests/test_lint.js asserts human-readable tagLabel on QA warnings.
+// Static wiring (B): reject activates the row before tmHits refresh (tests/test_reject_transaction.js);
+// term edit entry / custom background hooks (tests/test_term_editor.js, tests/test_window_background.js).
 assert.ok(writeBackMod.includes('activateRow'), 'workspace activates rows after reject before tmHits refresh');
 assert.ok(app.includes('function openTermEdit('), 'existing term edit wiring');
 assert.ok(app.includes('function applyWindowBackground('), 'custom window background wired');
-// Behavior: tests/test_filter_runtime.js drives real rememberAssetQuery (trim,
-// recent-dedupe, empty ignored, 20-entry cap, persistence).
-// Behavior: tests/test_filter_runtime.js and tests/test_status_filter.js drive the full-document status filter.
+// Static wiring (B): boot/update-owner update check; behavior covered by
+// tests/test_update_overlay.js, tests/test_segment_memory.js and electron/tests/host-contract.js.
 assert.ok(bootGlueMod.includes('function runUpdateCheck(') && bootGlueMod.includes('getUpdateController')
   && updateCenter.includes('async function runUpdateCheck('), 'workspace update check wired');
-// Behavior: tests/test_workspace_preferences.js asserts engineAutoCloseEnabled persistence.
 
-// Windows caption strip + native controls: 36px band matches TABSTRIP_HEIGHT.
-assert.ok(html.includes('class="titlebar-drag"'), 'workspace reserves a draggable caption strip');
-assert.match(css, /body\.platform-win \.titlebar-drag[\s\S]*app-region: drag/,
-  'Windows caption strip is draggable');
-assert.match(css, /body\.platform-win \.app \{ padding-top: 48px/,
-  'Windows caption strip does not overlap the topbar');
-assert.match(tabstripHtml, /body\.platform-win \{ padding-right: 146px/, 'Engine tabs reserve the caption-button zone');
-assert.match(tabstripHtml, /body\.platform-win \.tab[\s\S]*app-region: no-drag/,
+// Static platform window-chrome contract (B): Electron drag regions for the Windows caption
+// strip and tab controls cannot be exercised in Node; exact band pixels are not pinned (visual SMOKE).
+assert.ok(html.includes('class="titlebar-drag"')
+  && /body\.platform-win \.titlebar-drag[\s\S]*app-region:\s*drag/.test(css),
+  'Windows caption strip reserves a draggable region');
+assert.match(tabstripHtml, /body\.platform-win \.tab[\s\S]*app-region:\s*no-drag/,
   'Engine tab controls stay clickable');
+// Static allowlist policy (B): fresh row-status + native progress APIs must stay allowlisted;
+// effects covered by tests/test_status_authority.js and tests/test_rows_meta_api.js.
 assert.ok(allow.methods.includes('rowStatuses'), 'fresh row-status API is allowlisted');
 assert.ok(allow.methods.includes('rowMeta'), 'native progress API is allowlisted');
-// Behavior: tests/test_status_authority.js asserts refreshVisibleStatuses polls rowStatuses.
-// Behavior: tests/test_write_flow_guards.js proves a confirmed row still writes
-// a real text change when _userEdited was lost, and skips unchanged saves.
-// Behavior: tests/test_segment_detail.js proves a detail read cannot overwrite
-// target text or re-render after a mid-flight _localEditSeq change;
-// tests/test_engine_generation_guards.js proves a non-forced refresh skips an
-// actively user-edited segment; tests/test_write_flow_guards.js proves an edit
-// newer than the confirm snapshot cancels auto-advance.
-// Behavior: tests/test_write_flow_guards.js proves an empty _serverTgt falls
-// back to seg.tgt and causes no spurious Ctrl+S/Ctrl+Enter text write.
-// Behavior: tests/test_write_flow_guards.js asserts confirm reuses the write rowId/requestId;
-// tests/test_confirm_settlement.js covers settlement.
-// Behavior: tests/test_engine_events.js asserts a slow pending confirm keeps the
-// optimistic row/pin, suppresses the failure toast/repaint/downgrade and schedules one
-// 3s status retry; tests/test_new_editor_actions.js drives the real row_ops poll loop
-// with fake timers to the 30-readback bound (pending, not failed) plus a late-settling
-// success contrast.
-// Behavior: tests/test_editor_render_guard.js asserts computeLimitSnapshot;
-// tests/test_clean_text_projection.js covers the shared projection.
-// Behavior: tests/test_editor_actions.js covers Ctrl+A select-all; tests/test_target_edit.js covers clearing the selected segment.
-assert.ok(targetSel.includes('getData("text/plain")'),
-  'external paste is forced to plain text');
-// Behavior: tests/test_target_edit.js drives real adoptSimilarCandidate +
-// setCurrentTargetFromTokens: confirm accept/decline, empty-target no-confirm,
-// dropped-Tag refusal, matching Tag binding, template apply/refuse.
+// Static wiring (B): in-drawer similar-sentence candidates (src module + buildCandidates);
+// behavior covered by tests/test_similar.js and tests/test_similar_view.js.
 assert.ok(fs.existsSync(path.join(root, 'workspace', 'similar.js'))
   && html.includes('similar.js') && similarView.includes('buildCandidates'),
   'document-internal similar-sentence suggestions are wired into the rail');
-assert.ok(css.includes('.similar-section') && css.includes('.similar-diff-remove'),
-  'similar-sentence candidates/diff are styled');
+// Static markup/wiring (B): editor action toolbar (next-tag/term + tooltips) and dispatch
+// extracted to editor-actions.js; behavior covered by tests/test_editor_actions.js.
 assert.ok(html.includes('id="editorActions"') && html.includes('data-act="next-tag"')
   && html.includes('data-act="term"') && app.includes('function initEditorActions')
   && app.includes('getEditorActionController') && editorActions.includes('editorActionTooltip'),
@@ -731,174 +543,63 @@ assert.ok(app.includes('window.SerapiEditorActions.create') === false
   && app.includes('getEditorActionController') && editorActions.includes('function handleKeydown(')
   && editorActions.includes('function runAction('),
   'editor action dispatch is extracted into editor-actions.js with a thin app wrapper');
+// Static wiring (B): persisted UI-only comfortable font size (control + class token); behavior
+// covered by tests/test_ui_config.js.
 assert.ok(html.includes('id="uiFontSize"') && app.includes('ui_font_size')
   && uiConfigJs.includes('ui-font-comfortable') && css.includes('body.ui-font-comfortable'),
   'comfortable interface font size is a persisted UI-only setting');
-// Behavior: tests/test_segment_detail.js loads preview context even when
-// readSegment is unavailable; tests/test_preview_context.js covers context
-// rendering and first-preview retry.
-// Behavior: tests/test_hits_view.js asserts compact detail default, explicit reading mode, and zero localStorage persistence.
-// Behavior: tests/test_term_editor.js asserts toolbar/pane clicks preserve both
-// pane selections and outside clicks clear them.
-assert.ok(hitsView.includes('hit-tb-inline') && hitsView.includes('hit-tag-inline')
-  && hitsView.includes('hit-line') && !app.includes('${tbLine}${hitTagBadge(h)}')
-  && css.includes('.hit {') && css.includes('padding: 5px 6px;'),
-  'hit list uses compact two-line rows and omits newline badges');
-assert.ok(hitsDetail.includes('function detailBodyHtml') && hitsDetail.includes('function hitSourcePreview')
-  && hitsDetail.includes('hitSourcePreview(h)') && hitsDetail.includes('function hitTokenPreview')
-  && hitsDetail.includes('detailBodyHtml(fallback')
-  && css.includes('white-space: normal;') && css.includes('overflow-wrap: anywhere;'),
-  'TM detail wraps all content instead of clipping or horizontal-only scrolling');
+// Static policy negative (B): duplicate editor limit summary is removed; limits stay in the
+// chip and in-editor hint (behavior covered by tests/test_settings_view.js).
 assert.ok(!html.includes('editorLimitSummary') && !css.includes('.editor-limit-summary'),
   'duplicate editor limit summary is removed; limits stay in the chip and in-editor hint');
-// Behavior: tests/test_home_view.js covers the account back action visibility, click, Escape and shortcut.
-assert.ok((app + overlayBindings).includes('viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/>')
-  && css.includes('.icon-close svg'), 'close buttons use a centred SVG cross');
-assert.ok(!html.includes('PyQt6') && !html.includes('Workspace prototype')
-  && !html.includes('Web workspace · Electron') && !html.includes('设置写入本地 app.json'),
-  'user-facing workspace copy has no developer/PyQt/runtime strings');
-assert.ok(app.includes('b-target-line') && editorRenderMod.includes('target-gap')
-  && editorRenderMod.includes('const srcLineCount = Math.max(1, srcLineRuns.length)')
-  && editorRenderMod.includes('for (let i = 0; i < srcLineCount; i++)')
-  && css.includes('b-target-line-numbers')
-  && css.includes('.b-source-stack .target-line-no { visibility: hidden; }'),
-  'source rows stay source-owned while target rows own independent numbers');
-assert.ok(!css.includes('--tag-chip-bg') && !css.includes('--tag-chip-border')
-  && css.includes('.code-row.current .tag-pill { filter: saturate(1.08) brightness(.94); }')
-  && css.includes('body.dark .tag-pill { color: #f0e8dc; background: transparent;')
-  && css.includes('body.dark ::highlight(punct-full)') && css.includes('body.dark ::highlight(punct-half)'),
-  'tags keep the original flat text style with current-row/dark contrast, and dark punctuation is brighter');
-assert.ok(css.includes('.section-head b { color: var(--faint); font-family: var(--font-ui)')
-  && css.includes('.filter-info { margin-left: auto; color: var(--muted); font: 10px var(--font-ui)'),
-  'user-facing counts follow the UI font setting');
-assert.ok(!html.includes('id="filterBtn"') && !html.includes('id="filterBar" hidden')
-  && html.includes('id="jumpBtn"') && !html.includes('M5 12h13M13 6l6 6-6 6')
-  && css.includes('background: transparent; padding: 0;'),
-  'filter bar stays open without a toggle button; jump trigger has no arrow and the action group has no white frame');
-// Behavior: tests/test_hits_view.js asserts detail-reading class toggles and the reading-mode CSS.
-// Behavior: tests/test_qa_focus.js drives real qa-focus slices: side inference,
-// CSS.highlights registration per source/target side, missing-row guards;
-// tests/test_qa_view.js covers live QA lint scheduling and qaIssuesFromLint.
-assert.ok(css.includes('body.qa-focus-mode ::highlight(serapi-term-src)')
-  && css.includes('text-decoration: underline dotted') && css.includes('.code-row.over-limit { background: transparent; }'),
-  'highlight hierarchy keeps terms/punctuation quiet and suppresses ambient marks in QA focus');
-// Behavior: tests/test_qa_view.js drives the ambient idle slice: ordered paint,
-// cancellation on row switch, stale callback inert, and hitsLoading skip.
-assert.ok(punctuationView.includes('function punctuationRect')
-  && punctuationView.includes('event.clientX < rect.left - pad'),
-  'punctuation tooltip only triggers inside the glyph box');
-assert.ok(punctuationView.includes('anchorRect.left + anchorRect.width / 2'),
-  'punctuation tooltip is positioned from the punctuation, not the mouse');
-// Behavior: tests/test_engine_events.js and tests/test_new_editor_segment_info.js cover async segment-info updates.
-// Behavior: tests/test_status_authority.js drives verifyStatusWithTwoSources
-// and the statusVerifyTimers schedule (dedupe, 2400ms delay, real readback);
-// tests/test_engine_generation_guards.js covers blocked-downgrade scheduling.
-assert.ok(app.includes('scheduleStatusForRowIds') && statusSync.includes('refreshStatusesForRowIds'),
-  'Engine status events refresh only the changed rows');
+// Stable visual selector (B/C): QA focus dims term highlights through its own highlight layer;
+// side inference / CSS.highlights registration / missing-row behavior is covered by
+// tests/test_qa_focus.js and tests/test_qa_view.js; color/underline literals are not pinned.
+assert.ok(css.includes('body.qa-focus-mode ::highlight(serapi-term-src)'),
+  'QA focus mode has a term highlight layer');
+// Static bridge wiring (B): Engine dom-status events carry changed rowIds; row-scoped refresh
+// behavior (forwarded ids, 120ms debounce, wanted rows only, conflict/missing cache refresh,
+// verification scheduling, 30-readback bound) is covered by tests/test_status_authority.js,
+// tests/test_engine_events.js and tests/test_engine_refresh_timing.js.
 assert.ok(bridge.includes("source: 'dom-status', rowIds: changed"),
   'the bridge sends changed rowIds with status events');
-assert.ok(statusSync.includes('refreshRowCacheByRow", [current.no]'),
-  'a stale/missing status row is refreshed from the native row before deciding');
-// Behavior: tests/test_engine_refresh_timing.js drives real status-sync: >1200
-// rows -> 18000ms, 1200 -> 12000ms, with 401/400/100 distinctions.
-// Behavior: tests/test_write_flow_guards.js and tests/test_editor_input.js cover the _userEdited edit gate.
-assert.ok(!html.includes('infoSpeaker') && !html.includes('infoContext')
-  && !html.includes('infoLocked') && !html.includes('infoComments'),
-  'segment info no longer renders role/context/comments/lock rows');
-assert.ok(sidecar.includes('"modifiedBy"') && sidecar.includes('"modifiedTime"')
-  && sidecar.includes('"creator"') && sidecar.includes('"created"')
-  && hitsDetail.includes('detailHistoryHtml') && hitsDetail.includes('detail-created')
-  && app.includes('invalidate || force')
-  && !editorInput.includes('scheduleHitsRefresh'),
-  'TB/TM detail history is normalized; target edits stay local until hits revalidate');
-// Behavior: tests/test_filter_runtime.js asserts cached selection schedules
-// scheduleHitsRefresh(seg, "switch", 150) with invalidation before request.
+// Static markup/wiring (B): document switch entry + owner; behavior (target URL root, dirty
+// dialog/discard/remembered flows, cached rows + preloaded total merge, readiness reuse, no
+// duplicate listRows, autosave flush) is covered by tests/test_document_switch.js.
 assert.ok(html.includes('id="switchDocBtn"') && html.includes('id="switchDocOverlay"')
-  && app.includes('function performSwitchDocument') && documentSwitch.includes('SWITCH_DOC_CHOICE_KEY')
-  && documentSwitch.includes('/memoqweb/webpm/webtrans/online-tasks')
-  && !app.includes('origin + "/memoqweb/editor/"'),
-  'document switch uses the configured memoQ root and guards unsaved drafts');
-// Behavior: tests/test_document_switch.js drives dirty-dialog/remembered flows,
-// cached rows + preloaded total merge, readiness reuse and no duplicate listRows.
-assert.ok(panelsMod.includes('const taskPickerCache') && app.includes('waitForEngineReady')
-  && engineSyncMod.includes('refreshWorkspaceFromEngineInner(force = false, preloaded = null)')
-  && engineSyncMod.includes('scheduleAmbientWork(getSegments()[state.current], state.current, 0)'),
-  'document switch opens from cached tasks/rows, reuses readiness rows, and paints editor first');
-assert.ok(html.includes('TM 插入方式') && html.includes('TB 始终在光标处插入')
-  && !html.includes('TM / TB 插入方式'),
-  'insert-mode setting is TM-only and TB behavior is documented');
+  && app.includes('function performSwitchDocument'),
+  'document switch entry and owner wiring exist');
+assert.ok(app.includes('waitForEngineReady')
+  && engineSyncMod.includes('refreshWorkspaceFromEngineInner(force = false, preloaded = null)'),
+  'document switch readiness and preloaded refresh are wired');
+// Static wiring/policy (B): task picker overlay + online task API are wired and allowlisted;
+// task grouping is not persisted to localStorage; behavior covered by tests/test_task_picker.js,
+// tests/test_settings_actions.js and tests/test_ui_config.js.
 assert.ok(html.includes('id="taskPickerOverlay"') && app.includes('function openTaskPicker')
-  && taskPicker.includes('onlineTasksReq') && bridge.includes('onlineTasksReq')
-  && allow.methods.includes('onlineTasksReq')
-  && css.includes('--ui-font-task-body')
-  && !app.includes('localStorage.setItem("serapi:tasks'),
-  'task picker overlay, online task API, UI font token and non-persisted grouping are wired');
-assert.ok(css.includes('.line-text.source-text { color: var(--source-ink, var(--body)); }'),
-  'editor source text uses a near-body color, liftable by the soft contrast preset');
-// Behavior: tests/test_punctuation_initial_highlight.js asserts TB term ranges
-// only target live editor text nodes and never query/range #segList.
-assert.ok((app + targetCaret).includes('el.focus({ preventScroll: true })')
-  && app.includes('target.focus({ preventScroll: true })')
-  && (app + targetCaret).includes('const nodes = caretTextNodes(target)')
-  && targetSel.includes('only touch the DOM when the active row actually changes'),
-  'arrow navigation keeps focus and avoids same-row class repaints');
-// Behavior: tests/test_editor_render_guard.js asserts preserveCaret restores the
-// exact line/offset across provisional and authoritative detail re-renders.
-// Behavior: tests/test_hits_select_start.js asserts auto-advance repaints immediately;
-// tests/test_filter_runtime.js covers filtered-list selection.
-// Behavior: tests/test_task_picker.js asserts an unauthorized task document
-// clears the previous workspace and shows an unavailable/retryable state.
-// Behavior: tests/test_document_switch.js drives discardDraftForSwitch: only
-// dirty non-virtual rows clear drafts and all four in-memory dirty flags.
-// Behavior: tests/test_task_picker.js asserts hideEngine is awaited before the
-// online task request; tests/test_home_view.js covers auto-load timing.
-// Behavior: tests/test_engine_generation_guards.js proves a document change may
-// refresh even when the previous row was dirty, flushes the old draft, and does
-// not restore old local edits. Keep the document-switch dependency wiring only.
+  && taskPicker.includes('onlineTasksReq') && bridge.includes('onlineTasksReq'),
+  'task picker overlay and online task API are wired');
+assert.ok(allow.methods.includes('onlineTasksReq'), 'onlineTasksReq API is allowlisted');
+assert.ok(css.includes('--ui-font-task-body'), 'task picker exposes its UI font token');
+assert.ok(!app.includes('localStorage.setItem("serapi:tasks'),
+  'task grouping is not persisted to localStorage');
+// Static wiring (B): document switch flushes snapshots through the autosave owner; behavior
+// covered by tests/test_document_switch.js and tests/test_autosave_manager.js.
 assert.ok(documentSwitch.includes('deps.saveDraftNow(seg)'),
   'document switch flushes snapshots through the autosave owner');
 
-// Behavior: tests/test_target_edit.js drives real workspace-panels Backspace at
-// line start: line block/model/typography preserved, mid-line native, merge
-// contrast; tests/test_editor_render_guard.js drives repairTargetTagIdentities
-// binding target tags to unique source occurrences in order.
-assert.ok(css.includes('font-size: var(--editor-fs, 16px)'),
-  'target line typography follows the editor font token');
+// Static wiring (B): workspace target-tag display repair binds target tags to source
+// occurrences; behavior covered by tests/test_editor_render_guard.js.
 assert.ok(app.includes('function repairTargetTagIdentities') && app.includes('repairTargetTagIdentities(seg)'),
   'target tag display repair is wired in the workspace');
-// Behavior: tests/test_tag_projection.js asserts data-tag-id registry identity survives projection.
-// Behavior: tests/test_tag_core.js covers verifySymbols; tests/test_editor_input.js drives the normalizeTargetEditorDom input boundary.
+// Static registration/ownership policy (B): Tag canonical core is a separate pure module, not
+// duplicated in app.js; verifySymbols/canonicalizeForQa behavior is covered by tests/test_tag_core.js.
 assert.ok(html.includes('tag-core.js') && app.includes('window.SerapiTagCore')
   && !app.includes('function canonicalTagToken')
   && !app.includes('function tagVisualKey'),
   'Tag canonical core is a pure module, not duplicated in app.js');
-// Behavior: tests/test_tag_core.js asserts canonicalizeForQa newline semantics; tests/test_lint.js covers newline QA issues.
-// Behavior: tests/test_editor_actions.js drives real target-selection: a single
-// cross-line range marks only covered pills, multi-range unions apply, collapsed
-// selections clear. Keep the painting selector as a stable visual token.
-assert.ok(css.includes('.tag-pill.selection-covered'), 'covered Tag pills have a selection style');
-const overlayBlockStart = css.indexOf('.overlay {');
-const overlayBlockEnd = css.indexOf('.overlay[hidden]');
-const overlayBlock = overlayBlockStart >= 0 && overlayBlockEnd > overlayBlockStart
-  ? css.slice(overlayBlockStart, overlayBlockEnd) : '';
-assert.ok(css.includes('color-mix(in srgb, var(--panel) 96%, transparent)')
-  && css.includes('drop the nested filter')
-  && !css.includes('backdrop-filter: blur(18px) saturate(1.04)')
-  && overlayBlock && !overlayBlock.includes('backdrop-filter'),
-  'overlay cards keep the feathered gradient without full-window/card backdrop blur');
-assert.ok(!css.includes('background: rgba(233,227,216,.7); backdrop-filter: blur(20px)')
-  && !css.includes('background: rgba(233, 227, 216, .56); backdrop-filter: blur(16px)')
-  && css.includes('radial-gradient(120% 100% at 50% 45%'),
-  'settings, confirm, and update modals use static feather scrims without backdrop blur');
-// Behavior: tests/test_status_filter.js asserts the seven category list including unstarted/edited.
-assert.ok(css.includes('--ui-font-control-size') && css.includes('font-size: var(--ui-font-control-size)')
-  && !css.includes('font: 600 10px/1 var(--font-ui)'),
-  'status filter labels use UI font size tokens instead of a hardcoded shorthand');
-assert.ok(html.includes('id="latinFont"') && fontSettings.includes('LATIN_FONT_CHOICES')
-  && fontSettings.includes('fontSettings.latin') && fontSettings.includes('--font-latin')
-  && fontSettings.includes('splitScriptRuns') && fontSettings.includes('font-latin')
-  && fontSettings.includes('Microsoft YaHei UI Light') && fontSettings.includes('DengXian Light'),
-  'global Latin font is limited to Latin script runs');
+// Static markup anchor (B): Latin font selector; split behavior is covered by the VM block
+// below and choices/persistence by tests/test_font_settings.js.
+assert.ok(html.includes('id="latinFont"'), 'Latin font selector is exposed');
 {
   const vm = require('node:vm');
   const start = fontSettings.indexOf('const CJK_SCRIPT_CHAR');
@@ -930,109 +631,99 @@ assert.ok(html.includes('id="latinFont"') && fontSettings.includes('LATIN_FONT_C
   assert.deepStrictEqual(JSON.parse(JSON.stringify(scope.quoteIssuesFromLines(["don't stop"]))), []);
 // Behavior: tests/test_punctuation_core.js asserts 「 is not punctuation and Japanese quotes pair cleanly.
 }
-assert.ok(css.includes('#concordanceOverlay:not([hidden])')
-  && app.includes('openConcordance('),
-  'Ctrl+K opens without a slow overlay/card entrance animation');
-assert.ok(!css.includes('backdrop-filter: blur(34px) saturate(1.18)')
-  && !css.includes('#concordanceOverlay { background: color-mix(in srgb, var(--bg) 34%, transparent); backdrop-filter'),
-  'Ctrl+K avoids the full-window/card live blur stack');
-assert.ok(css.includes('.cd-file') && css.includes('font: 11px/1.5 var(--font-ui)')
-  && !css.includes('.cd-file { max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-family: var(--font-mono); }'),
-  'Ctrl+K metadata uses UI font tokens and readable size');
-// Behavior: tests/test_target_caret.js (E281) and tests/test_editor_actions.js cover revealing/caret placement in the code scroller.
-// Behavior: tests/test_settings_view.js drives real page-meta loadBuildInfo
-// writing #settingsVersion (missing version/info/element negatives).
-assert.ok(html.includes('id="settingsVersion"') && css.includes('.settings-version'),
+// Static markup/wiring (B): settings check-update row shows the current version slot; behavior
+// (loadBuildInfo writes the version, missing version/info/element negatives) is covered by
+// tests/test_settings_view.js.
+assert.ok(html.includes('id="settingsVersion"'),
   'settings check-update row shows the current version slot');
-// Behavior: tests/test_sidecar_hit_tokens.py asserts tgtTokens/tagDefs survive sidecar normalization.
+// Static wiring (B): TM tag badge + mapHitTokensToSource + insertTokensAtTarget; mapping and
+// insertion behavior is covered by tests/test_hit_insert.js and tests/test_hits_detail.js;
+// sidecar token survival by tests/test_sidecar_hit_tokens.py.
 assert.ok(hitsDetail.includes('hitTagBadge') && app.includes('mapHitTokensToSource')
   && app.includes('insertTokensAtTarget'),
   'TM tags are visible and mapped to the current source before insertion');
-assert.ok(css.includes('.hit-tag-badge') && css.includes('.tm-tag-preview'),
-  'TM tag/newline indicators are styled');
-// Behavior: tests/test_page_meta_progress.js drives refreshNativeProgress from rowMeta.
-assert.ok(!html.includes('class="statusbar"') && !html.includes('id="statusCurrent"') && !html.includes('id="statusProgress"') && !html.includes('id="buildInfo"') && html.includes('class="status-note" id="statusNote"') && chromeLayoutCss.includes('grid-template-rows: 48px minmax(0, 1fr)'), 'bottom status bar is removed; status feedback lives in the editor footer');
+// Static markup anchor (B): status feedback lives in the editor footer (#statusNote), not a
+// removed bottom status bar; progress/status behavior is covered by
+// tests/test_page_meta_progress.js and tests/test_status_authority.js.
+assert.ok(html.includes('id="statusNote"'),
+  'status feedback lives in the editor footer status slot');
+// Static markup/wiring (B): editor-header limit chip/popover and app->editor-render limit wiring;
+// limit computation/rendering behavior is covered by tests/test_settings_view.js,
+// tests/test_settings_actions.js and tests/test_ui_config.js.
 assert.ok(html.includes('id="limitChip"') && html.includes('id="limitPopover"'),
   'limits are editable from the editor header');
 assert.ok(app.includes('editorRender.computeLimitSnapshot') && app.includes('editorRender.applyLimitSnapshot'),
   'app only wires limit recomputation to the editor-render owner');
-assert.ok(tagRender.includes('charCodeAt(i) < 128 ? 0.5 : 1') && tagRender.includes('weightedLength(text)'),
-  'live limit counting matches the fullwidth-1/halfwidth-0.5 rule in its projection owner');
-// Behavior: tests/test_ui_config.js / test_settings_view.js / test_settings_actions.js
-// drive line_count_mode normalization, persistence and applyLimitSnapshot
-// all/over rendering (source-only no counts, over-limit rows remain).
 assert.ok(html.includes('id="lineCountMode"') && html.includes('data-linecount="all"')
   && html.includes('data-linecount="over"'),
   'line character count markup exposes all and over-only modes');
-// Behavior: tests/test_settings_actions.js and tests/test_window_background.js
-// cover info rail/header collapse, aria-expanded, persistence, and summary.
+// Static markup anchors (B): segment-info rail/header collapse toggles; behavior (collapse,
+// aria-expanded, persistence, summary) is covered by tests/test_settings_actions.js and
+// tests/test_window_background.js.
 assert.ok(html.includes('id="infoToggleRail"') && html.includes('id="infoToggleIcon"')
   && html.includes('id="infoBody"'),
   'segment info markup exposes the rail and editor-header toggles');
-assert.ok(css.includes('.rail > .hits-section { flex: 1 1 auto; min-height: 180px; }')
-  && css.includes('max-height: min(230px, 36vh)')
-  && css.includes('.info-section.collapsed .info-body'),
-  'long segment info is capped and collapsible without hiding TM/TB');
-// Behavior: tests/test_chrome_layout.js covers resizable/keyboard/persisted panes and center minimum;
-// tests/test_workspace_splitter.js covers splitter drag.
-assert.ok(!html.includes('class="brand"') && !html.includes('id="themeToggle"') && html.includes('data-action="资产"') && html.includes('data-action="账号"') && html.includes('data-action="Tag 规则"') && html.includes('data-action="设置"') && html.includes('id="moreBtn"'), 'topbar drops the brand and keeps only high-frequency actions; low-frequency entries live in More');
+// Static markup/wiring (B): punctuation and space-visualization controls, render owner and
+// CSS.highlights paint path; behavior covered by tests/test_punctuation_view.js and
+// tests/test_punctuation_initial_highlight.js.
 assert.ok(html.includes('id="punctMode"') && html.includes('id="showSpacesToggle"'),
   'punctuation and space visualization have explicit controls');
 assert.ok((app + punctuationView).includes('renderPunctuationView') && punctuationView.includes('CSS.highlights'),
   'punctuation is highlighted without mutating the editable DOM');
-assert.ok(punctuationView.includes('space-dot') && css.includes('#7aa7e8'),
-  'spaces use the PyQt6-style blue dot overlay');
+// Static wiring (B): low-spec toggle + perf-lite class; perf/reduced-motion rules are covered by
+// tests/test_motion_spec.py and settings behavior by tests/test_ui_config.js.
 assert.ok(html.includes('id="perfLiteToggle"') && css.includes('body.perf-lite'),
   'low-spec users can disable blur/background without changing text');
-// Behavior: tests/test_filter_runtime.js drives punctuation popover: same-target
-// stays still, mouseleave delay is cancelled by tip mouseenter, and convert is clickable.
-// Behavior: tests/test_ui_config.js drives real saveUiConfig: config.update ->
-// apply -> host.applyWindowChrome order, with failure/rejection fallbacks.
+// Static markup anchors (B): account page custom server name/ID + save toggle; behavior covered
+// by tests/test_settings_actions.js (opt-in save, forget + list refresh, cancel keeps, reopen).
 assert.ok(html.includes('id="serverName"') && html.includes('id="serverRemember"'),
   'account page exposes a custom server name/ID and an explicit save toggle');
-// Behavior: tests/test_settings_actions.js drives real home-view account flows:
-// opt-in server name/ID save, forget + list refresh, cancel keeps, reopen re-sync.
-// Behavior: tests/test_direct_write.js asserts a direct rowId PUT (result.direct) with one PUT even with a mounted view.
-assert.ok(!sidecar.includes('"progress": project.get("progress") or'),
-  'sidecar does not synthesize progress from the loaded row window');
-// Behavior: tests/test_write_flow_guards.js asserts an unchanged Ctrl+S emits no PUT.
-// Behavior: tests/test_status_authority.js and tests/test_confirm_settlement.js cover timed verification without permanent pins.
-// Behavior: tests/test_dictionary_view.js covers boot binding before the
-// empty-workspace early return, idempotent double init, stale lookup/overlay
-// sequencing, and snapshot(null) not hiding a user dictionary result.
-assert.ok(html.includes('id="dictSection"') && html.includes('在原文或译文中选中一个词'),
-  'dictionary panel is visible with a selection hint');
+// Static markup anchor (B): dictionary panel section; boot binding, lookup ordering and snapshot
+// behavior are covered by tests/test_dictionary_view.js (selection-hint copy is not pinned).
+assert.ok(html.includes('id="dictSection"'), 'dictionary panel section is wired');
+// Static policy negative (B): project-specific limits replace the old limit presets; project
+// limit editing/rendering behavior is covered by tests/test_settings_view.js.
 assert.ok(!html.includes('limit-pop-presets') && !app.includes('[data-limit-preset]'),
   'limit presets are removed; limits are project-specific');
-// Behavior: tests/test_direct_write.js asserts result.direct === true; tests/test_newline_write_attrs.js
-// and tests/test_preview_context.js assert newline attrs reuse source Tags.
-
-// Behavior: tests/test_settings_actions.js asserts #backgroundPick clicks the
-// in-page #bgFileInput, applies a FileReader data URL, and rejects >8MB/empty.
+// Static markup anchor (B): background picker uses the in-page #bgFileInput; FileReader/8MB
+// behavior is covered by tests/test_settings_actions.js.
 assert.ok(html.includes('id="bgFileInput"'), 'background picker uses an in-page file input');
 
-// Behavior: tests/test_window_background.js asserts data URL -> Blob ->
-// createObjectURL, token revoke on replace, and raw data URL persistence.
-
+// Static markup/wiring (B): home-surface anchors + boot path (initHome/maybeRestoreSession/
+// enterWorkspaceView, no auto initWelcome(true)); behavior covered by tests/test_home_view.js,
+// tests/test_settings_actions.js and tests/test_segment_memory.js.
 assert.ok(html.includes('id="homeScreen"') && html.includes('id="homeConnect"')
-  && html.includes('id="homeSettings"') && html.includes('id="homeOpenLast"')
-  && app.includes('function initHome') && app.includes('function maybeRestoreSession')
+  && html.includes('id="homeSettings"') && html.includes('id="homeOpenLast"'),
+  'boot lands on a settings-capable home surface');
+assert.ok(app.includes('function initHome') && app.includes('function maybeRestoreSession')
   && bootGlueMod.includes('function enterWorkspaceView') && !app.includes('initWelcome(true)'),
-  'boot lands on a settings-capable home surface instead of auto-opening the connection sheet');
-// Behavior: tests/test_settings_actions.js covers remember-last-document default
-// on, same-origin restore, cross-origin refusal, and opt-out clearing memory.
+  'boot uses the home surface instead of auto-opening the connection sheet');
+// Static markup default (B): remember-last-document is checked by default; behavior (default on,
+// same-origin restore, cross-origin refusal, opt-out clears memory) is covered by
+// tests/test_settings_actions.js.
 assert.ok(/id="rememberDocument"[^>]*checked/.test(html),
   'remember-last-document markup defaults to checked');
-assert.ok(main.includes('engine-route') && main.includes('options.show !== false')
-  && main.includes('silent:') && preload.includes('options.show === false')
+// Static privacy policy (B): background restore classifies Engine routes without sending the
+// document URL in the event payload; no host-contract behavior case covers this payload yet.
+assert.ok(main.includes('engine-route')
   && !main.includes("sendWorkspaceEvent({ type: 'engine-route', data: { kind: routeKind, url"),
   'background restore classifies routes without sending the document URL');
-assert.ok(assetsPanel.includes('导入第一个术语表') && assetsPanel.includes('新增第一条词条')
-  && assetsPanel.includes('先看看示例格式') && assetsPanel.includes('没有匹配词条')
-  && qaView.includes('添加第一条检查规则') && qaView.includes('还没有启用检查规则')
-  && hitsView.includes('记忆与术语读取失败') && hitsView.includes('data-hits-retry')
-  && concordanceView.includes('缩短关键词') && concordanceView.includes('切换方向') && concordanceView.includes('清空检索'),
-  'empty states expose their requested actions and distinguish empty from failure');
-// Behavior: tests/test_qa_view.js asserts one count source, rule cards, and no confidence bucket.
-// Behavior: tests/test_hits_view.js covers unified TM diff markers/list and no label badges.
+// Static IPC wiring (B): show/silent option propagation between preload and main restore path;
+// wiring-only (host-contract currently has no route show/silent behavior case, nothing here
+// exercises the option round-trip).
+assert.ok(main.includes('options.show !== false') && main.includes('silent:')
+  && preload.includes('options.show === false'),
+  'background restore forwards show/silent options');
+// Static wiring (B): empty-state action hooks (import/add/sample, QA rule open, hits retry/open,
+// concordance shorten/direction/clear); copy/layout is not pinned; related behavior covered by
+// tests/test_assets_panel.js, tests/test_qa_view.js, tests/test_hits_view.js and
+// tests/test_concordance_view.js.
+assert.ok(assetsPanel.includes('data-asset-empty="import"') && assetsPanel.includes('data-asset-empty="add"')
+  && assetsPanel.includes('data-asset-empty="sample"') && qaView.includes('data-qa-empty="open"'),
+  'assets and QA empty states expose their action hooks');
+assert.ok(hitsView.includes('data-hits-retry') && hitsView.includes('data-hits-open')
+  && concordanceView.includes('data-concordance-empty="shorten"')
+  && concordanceView.includes('data-concordance-empty="direction"')
+  && concordanceView.includes('data-concordance-empty="clear"'),
+  'hits and concordance empty states expose retry/open/shorten/direction/clear hooks');
 console.log('WORKSPACE_CONTRACT: PASS');

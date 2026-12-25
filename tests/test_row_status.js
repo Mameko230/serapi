@@ -55,6 +55,118 @@ rowStatusesApi();
 assert.deepStrictEqual(JSON.parse(JSON.stringify(seenStatusIds)), [['2099'], ['1', '2'], []],
   'rowStatuses passes arrays through, wraps scalars, and maps null/undefined to an empty id list');
 
+// Behavior: execute the real app.js status normalization helpers. Raw memoQ
+// statuses (notably partiallyEdited, which is in progress, not confirmed) must
+// normalize before they drive labels, badge classes and the confirm watchdog.
+function statusNormalizationBehavior() {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
+  const start = app.indexOf('const statusLabels = {');
+  const end = app.indexOf('function setConnectionState(connected) {', start);
+  assert.ok(start >= 0 && end > start, 'app.js exposes the real status mapping block');
+  const statusContext = { console, String, Object, Array };
+  vm.createContext(statusContext);
+  vm.runInContext(
+    app.slice(start, end)
+      + '\nthis.__statusHelpers = { normalizeStatus, statusLabel, statusClassOf, targetStateText };',
+    statusContext);
+  const { normalizeStatus, statusLabel, statusClassOf, targetStateText } = statusContext.__statusHelpers;
+
+  // normalizeStatus: raw memoQ vocabulary, case/space/hyphen variants, empty.
+  const normalizeCases = [
+    ['partiallyEdited', 'edited'],
+    ['Partially Edited', 'edited'],
+    ['partially_edited', 'edited'],
+    ['partially-edited', 'edited'],
+    ['PartiallyEdited', 'edited'],
+    ['partial', 'edited'],
+    ['inProgress', 'edited'],
+    ['edited', 'edited'],
+    ['draft', 'edited'],
+    ['manuallyConfirmed', 'confirmed'],
+    ['Manually Confirmed', 'confirmed'],
+    ['trConfirmed', 'confirmed'],
+    ['translated', 'confirmed'],
+    ['translatedConfirmed', 'confirmed'],
+    ['translated_confirmed', 'confirmed'],
+    ['confirmed', 'confirmed'],
+    ['reviewer1Confirmed', 'reviewer1'],
+    ['reviewer 1 confirmed', 'reviewer1'],
+    ['reviewed', 'reviewer1'],
+    ['r1Confirmed', 'reviewer1'],
+    ['reviewer1', 'reviewer1'],
+    ['reviewer2Confirmed', 'reviewer2'],
+    ['reviewer-2-confirmed', 'reviewer2'],
+    ['proofread', 'reviewer2'],
+    ['r2Confirmed', 'reviewer2'],
+    ['reviewer2', 'reviewer2'],
+    ['rejected', 'rejected'],
+    ['untranslated', 'untranslated'],
+    ['notStarted', 'untranslated'],
+    ['not started', 'untranslated'],
+  ];
+  for (const [raw, expected] of normalizeCases) {
+    assert.strictEqual(normalizeStatus(raw), expected,
+      `normalizeStatus(${JSON.stringify(raw)}) should normalize to ${expected}`);
+  }
+  assert.strictEqual(normalizeStatus(''), 'untranslated', 'an empty status is untranslated');
+  assert.strictEqual(normalizeStatus(null), 'untranslated', 'a missing status is untranslated');
+  assert.strictEqual(normalizeStatus('   '), 'untranslated', 'a blank status is untranslated');
+  assert.strictEqual(normalizeStatus('  Unknown State  '), 'Unknown State',
+    'an unknown raw status keeps its trimmed text for a safe unknown display');
+
+  // statusLabel: internal status -> localized label; unknown -> em dash.
+  const labelCases = [
+    ['partiallyEdited', '编辑'],
+    ['Partially Edited', '编辑'],
+    ['edited', '编辑'],
+    ['draft', '编辑'],
+    ['manuallyConfirmed', '已确认'],
+    ['confirmed', '已确认'],
+    ['reviewer1Confirmed', 'R1'],
+    ['reviewer2Confirmed', 'R2'],
+    ['rejected', '拒绝'],
+    ['untranslated', '未译'],
+    ['', '未译'],
+  ];
+  for (const [raw, expected] of labelCases) {
+    assert.strictEqual(statusLabel(raw), expected,
+      `statusLabel(${JSON.stringify(raw)}) should show ${expected}`);
+  }
+  assert.strictEqual(statusLabel('mysteryState'), '—',
+    'an unknown raw status is displayed as the em dash, never as raw internal text');
+
+  // targetStateText consumes the same normalization for locked/settling rows.
+  assert.strictEqual(targetStateText({ status: 'partiallyEdited' }), '编辑',
+    'a partiallyEdited row shows the edited label, not raw/unknown text');
+  assert.strictEqual(targetStateText({ status: 'partiallyEdited', locked: true }), '编辑 · 锁定',
+    'a locked partiallyEdited row keeps the edited label plus the lock marker');
+  assert.strictEqual(targetStateText({ status: 'manuallyConfirmed', _confirmSettling: true }), '已确认 · 待核验',
+    'a settling manuallyConfirmed row shows the confirmed label plus the pending marker');
+
+  // statusClassOf: internal status -> badge class token, unknown -> edited.
+  const classCases = [
+    ['partiallyEdited', 'edited'],
+    ['edited', 'edited'],
+    ['draft', 'edited'],
+    ['manuallyConfirmed', 'confirmed'],
+    ['confirmed', 'confirmed'],
+    ['reviewer1Confirmed', 'r1'],
+    ['reviewer2Confirmed', 'r2'],
+    ['rejected', 'rejected'],
+    ['untranslated', 'untranslated'],
+    ['', 'untranslated'],
+  ];
+  for (const [raw, expected] of classCases) {
+    assert.strictEqual(statusClassOf(raw), expected,
+      `statusClassOf(${JSON.stringify(raw)}) should be badge class ${expected}`);
+  }
+  assert.strictEqual(statusClassOf('mysteryState'), 'edited',
+    'an unknown raw status falls back to the edited badge class');
+  assert.strictEqual(statusClassOf(null), 'untranslated',
+    'a missing status uses the untranslated badge class');
+}
+statusNormalizationBehavior();
+
 // Behavior: execute the real readStatusSources/statusProbe slice from app.js.
 // The probe is exposed on window, reads the same row from the three read-only
 // sources (meta/window/list), forces one row-cache refresh between the before
