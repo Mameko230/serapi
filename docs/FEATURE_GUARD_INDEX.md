@@ -96,6 +96,7 @@
 |---|---|---|
 | 更新检查/下载/校验/弹窗：SHA-256 校验拒绝错包、唯一 `.part` 与 userData/Downloads 回退、权限失败→release、feed-first 缓存 vs force/retryAt、Atom→API digest、ETag/Last-Modified/304、缓存仅网络失败回退；启动后自动检查与迟到进度忽略 | 行为：`electron/tests/host-contract.js`（真实 main 更新管线 VM）、`tests/test_update_center.js`、`tests/test_update_overlay.js`（权限回退打开 release、notes 渲染）；B：net/preload 接线 | E121/E246/E370 |
 | Release evidence/channel | `tests/test_release_channel.py`；`tests/test_release_workflow.py` | 发布流程 |
+| 治理文档的机器事实块：模块数、app.js 行数/预算、bridge ESM 数与 owner 数只从代码/清单生成 | `tests/test_sync_docs.py`；`scripts/check_arch.py` | 不适用 |
 | 发版/安装包 | `electron/tests/packaging-contract.js`；`tests/test_release_ready.py` | 发布 checklist |
 | Mac 冷构建的 `.app` / DMG / ZIP 在打包前生成 Engine Bridge | `electron/tests/packaging-contract.js`；E333-Mac arm64 目录包/归档包资源与只读握手检查 | E333-Mac |
 | 字体/样式 token | `tests/test_style_modules.py`；workspace-contract | E224 |
