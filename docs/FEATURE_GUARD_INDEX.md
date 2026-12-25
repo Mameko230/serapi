@@ -108,6 +108,8 @@
 | Workspace chrome：右栏参考/QA tabs、列表/阅读模式、只读差异、三栏拖拽与持久化 | `tests/test_chrome_layout.js`、`tests/test_hits_detail.js`、`tests/test_hits_view.js`、`electron/tests/workspace-contract.js` | dev 1100/1440/1920 截图；无真实数据读取 |
 | Workspace 统一 QA + 当前原文干净/TM 统一差异 + 差异明细（E392：实时 QA 0ms 触发；与在飞 hits/detail 合并；相同结果不重写右栏；不触碰编辑器/术语高亮） | `tests/test_qa_view.js`、`tests/test_filter_runtime.js`、`tests/test_hits_view.js`、`tests/test_hits_detail.js`、`electron/tests/workspace-contract.js` | 离线行为 + 隔离 dev fixture 启动；真实 memoQ 手感待复测 |
 
+| E397 Ctrl+R 重载连接标签：`updateDataSource` 先按 `workspaceSource` 更新 `memoQ 已连接/未连接` 与 offline 样式，再处理已从当前 index.html 删除的兼容 `#dataSource` 节点；恢复文档时不再错误停在未连接，且不重新引入加载成功 toast | `tests/test_workspace_connection_state.js` | PR #383；dev 真机 Ctrl+R（合成 2500 段测试文档） |
+
 ## 历史
 
 - [完整功能守卫索引归档](archive/feature-guard/FEATURE_GUARD_INDEX_2026-12-08.md)
