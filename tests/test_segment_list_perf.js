@@ -434,5 +434,42 @@ function testUnloadedRowsKeepNumbersAndSkeletonContent() {
   testEnsureAndRevealScrollBehavior();
   testSingleLineInlineRendering();
   testUnloadedRowsKeepNumbersAndSkeletonContent();
+
+  // E393: segment-list scrollbar visibility is a stable visual-token contract:
+  // its own theme-derived capsule track/thumb (independent of --line/glass alpha),
+  // wider hit area with a slim painted thumb, and hover/active states.
+  function testSegListScrollbarVisibility() {
+    const css = fs.readFileSync(path.join(WIN, 'styles.css'), 'utf8');
+    const segStart = css.indexOf('#segList {');
+    assert.ok(segStart >= 0, '#segList base rule exists');
+    const segBlock = css.slice(segStart, css.indexOf('}', segStart) + 1);
+    assert.ok(segBlock.includes('scrollbar-gutter: stable'),
+      'segment list reserves the scrollbar gutter to avoid row-width jumps');
+    assert.ok(!segBlock.includes('scrollbar-color'),
+      'standard scrollbar-color must not override the custom thumb/track states');
+    const listBaseStart = css.indexOf('.seg-list {');
+    const listBase = css.slice(listBaseStart, css.indexOf('}', listBaseStart) + 1);
+    assert.ok(listBaseStart >= 0 && !listBase.includes('scrollbar-width'),
+      'base .seg-list must not set standard scrollbar-width (Chromium would drop the custom thumb/track)');
+    const sbStart = css.indexOf('#segList::-webkit-scrollbar {');
+    const sbEnd = css.indexOf('\n.seg.loading', sbStart);
+    assert.ok(sbStart >= 0 && sbEnd > sbStart, '#segList scrollbar rules exist');
+    const sb = css.slice(sbStart, sbEnd);
+    const width = Number((sb.match(/width:\s*(\d+)px/) || [])[1] || 0);
+    assert.ok(width >= 10, 'scrollbar hit area is wide enough to grab, got ' + width + 'px');
+    assert.ok(/track\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--panel\)/.test(sb),
+      'scrollbar track derives from the theme panel color, not glass --line alpha');
+    assert.ok(/thumb\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--ink\)/.test(sb),
+      'scrollbar thumb derives from the theme ink color');
+    assert.ok(!/background:[^;]*--line/.test(sb),
+      'scrollbar visibility must not follow the low-contrast --line token');
+    assert.ok(sb.includes('background-clip: content-box') && sb.includes('min-height: 36px'),
+      'painted thumb is slim inside the wider hit area with a usable minimum length');
+    assert.ok(sb.includes('#segList:hover::-webkit-scrollbar-thumb')
+      && sb.includes('#segList::-webkit-scrollbar-thumb:hover')
+      && sb.includes('#segList::-webkit-scrollbar-thumb:active'),
+      'list hover, thumb hover and drag states have distinct visibility');
+  }
+  testSegListScrollbarVisibility();
   console.log('SEGMENT_LIST_PERF_TEST: PASS');
 })();

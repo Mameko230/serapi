@@ -128,6 +128,7 @@
 | 草稿恢复保护标志（restoreDraft 置 `_dirty/_userEdited`/`_localEditSeq`，恢复行对轮询与补丁路径可见） | `tests/test_draft_restore_guards.py`（源码守卫）+ `tests/test_persistence_core.js` | E280 |
 | baseTgt 基线（`_serverTgt` 未定义拒绝落盘；详情晚到 localEditing 分支补记基线） | `tests/test_persistence_core.js`、`tests/test_segment_detail.js` | E280 |
 | 虚拟补丁路径跳过脏行（`seg._dirty/_userEdited` 不接受服务器投影覆盖） | `tests/test_draft_restore_guards.py`（源码守卫） | E280 |
+| 段列表滚动条在 0% 玻璃/任意壁纸可见（E393）：主题派生 track/thumb、11px 命中区、悬停/拖动分级、gutter stable；不混用标准 scrollbar 属性 | `tests/test_segment_list_perf.js`（结构/稳定视觉 token）；隔离 dev 合成列表/壁纸截图 | E393（真实壁纸/安装版目检待复测） |
 | 确认未收敛提示草稿联动（not-confirmed 且该段存在本地草稿时明示恢复路径） | `tests/test_draft_restore_guards.py`（源码守卫） | E280 |
 | 编辑器确定性滚动：reveal 兜底到覆盖层行元素（focusTargetLine/placeCaretInTarget/F9）；renderEditor 同段重渲染保留 scrollTop；输入路径 stabilizeCaretViewport（可见恢复 scrollTop、出视口最小 reveal）；程序聚焦 preventScroll；`.code-scroll` 禁用原生 scroll anchoring | 行为：`tests/test_editor_render_guard.js`、`tests/test_editor_insert.js`、`tests/test_target_caret.js`、`tests/test_editor_input.js`、`tests/test_e281_caret_scroll.py`（F9 reveal 兜底：无 `.code-row` 时回退 target，有祖先时用 code-row）；接线/结构：`stabilizeCaretViewport` 注入与 `overflow-anchor` 保留项 | E281 |
 | 模块接线契约：app.js 每个 `Serapi*.create({...})` 调用点不得重复键；模块 create 体内消费的非可选 deps 必须显式传入（拦截 #168 的 `$, $, esc` 同类笔误） | `electron/tests/module-wiring-contract.js` | E296 |

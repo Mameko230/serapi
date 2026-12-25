@@ -1619,3 +1619,13 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 4. QA 选项切换即时生效；连续输入时 lint 请求数不因 0ms 增加（typing 仍 320ms）。
 5. 守卫：`tests/test_qa_view.js`（0ms/网关/签名短路/`CSS.highlights` 零变更）、`tests/test_filter_runtime.js`（缓存重验证只 lint 一次、detail-ready 只 lint 一次）。变异红验证 + 全量 183/183、Electron 12/12、check_arch PASS。
 6. 结果：☐ 待真实 memoQ/安装版复测；本轮隔离 dev fixture 仅验证启动/CDP/隔离写入，无真实内容读取。
+
+## E393 段列表滚动条可见性（0% 玻璃 / 任意壁纸）（2026-12-25）
+
+> 状态：☐ 待真实壁纸/安装版目检（隔离 dev fixture + 合成列表/壁纸截图已通过）。只使用隔离 dev，不操作安装版或真实项目。
+
+1. 打开含长段列表（数百段以上）的合成测试文档，把面板/编辑器透明度调到 0%/25% 边界；分别在浅色/深色外观、亮/暗/彩色壁纸上观察列表右侧滚动条。
+2. 默认状态：应可见低对比胶囊轨道 + 更亮的 slim thumb；不出现系统原生的上下箭头/灰色方块滚动条。悬停列表时 thumb 加强，hover 或拖动 thumb 时最亮；滚动/悬停不引起列表行宽跳动（gutter stable）。
+3. 0% 玻璃/亮壁纸、0% 玻璃/暗壁纸都应能分辨 thumb 位置；不影响滚动性能/虚拟窗口/键盘滚动与其它面板滚动条。
+4. 守卫：`tests/test_segment_list_perf.js`（E393 滚动条结构/稳定视觉 token 断言）、全量 183/183、Electron 12/12、check_arch PASS；隔离 dev fixture 合成 27 行 + 合成壁纸 + 面板 alpha 0 截图核对。
+5. 结果：☐ 真实壁纸/安装版目检待复测；本轮仅合成背景与合成行。
