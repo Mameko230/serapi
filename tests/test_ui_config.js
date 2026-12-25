@@ -28,11 +28,17 @@ const initialConfig = { outer_theme: 'paper', editor_theme: 'follow', tag_palett
 let current = initialConfig;
 // E343: app mutates the shared object in place; owner closures keep this ref.
 const captured = initialConfig;
-assert.ok(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8').includes('Object.keys(uiConfig).forEach((k) => delete uiConfig[k]); Object.assign(uiConfig, v || {});'));
+const appSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
+const setterMatch = /setUiConfigState: \(v\) => \{([^\n]+?)\},/.exec(appSource);
+if (!setterMatch) throw new Error('app.js setUiConfigState setter not found');
+const setterContext = { uiConfig: current };
+vm.createContext(setterContext);
+vm.runInContext('function setUiConfigState(v) {' + setterMatch[1] + '}', setterContext);
+const setUiConfig = setterContext.setUiConfigState;
 const api = context.window.SerapiUiConfig.create({
   document,
   getUiConfig: () => current,
-  setUiConfig: (value) => { Object.keys(current).forEach((k) => delete current[k]); Object.assign(current, value || {}); },
+  setUiConfig,
   renderSettingsState: () => {}, applyWorkspaceCardVisibility: () => {},
   renderSegmentList: () => {}, renderEditor: () => {},
   getSegments: () => [], getState: () => ({ current: 0 }),

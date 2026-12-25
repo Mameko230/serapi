@@ -69,10 +69,13 @@ function makeHarness(options) {
   const toasts = [];
   const verifyScheduled = [];
   const events = [];
+  const patched = [];
+  const draftSaves = [];
   const bodyClasses = new Set(opts.initialBodyClasses || []);
   let jumpRowsCalls = 0;
   const setSegments = (next) => { segments = next; };
   const noop = () => {};
+  let virtualDocumentUrl = '';
   const normalizeSegments = opts.normalizeSegments || ((args) => {
     const first = args && args.rows && args.rows[0] || {};
     return [makeSegment(Number(first.rowNo) || 1, {
@@ -111,7 +114,11 @@ function makeHarness(options) {
     markVirtualBlockStaleForRowNo: noop,
     segRowHeight: () => 64,
     renderSegmentList: () => events.push(['renderList']), mergeVirtualRows: noop, makeVirtualPlaceholder: noop,
-    patchSegmentListRow: noop, renderEditor: (seg) => { activity.renderEditor += 1; events.push(['renderEditor', seg && seg.no]); },
+    patchSegmentListRow: (seg) => { patched.push({ no: seg && seg.no, status: seg && seg.status }); events.push(['patch', seg && seg.no]); },
+    renderEditor: (seg) => {
+      activity.renderEditor += 1;
+      events.push(['renderEditor', seg && seg.no, virtualDocumentUrl]);
+    },
     loadVirtualBlock: async () => false,
     scheduleStatusVerification: (seg) => { verifyScheduled.push(seg); },
     restoreRememberedRow: async (options) => {
@@ -125,17 +132,32 @@ function makeHarness(options) {
     },
     rememberedRowForDocument: typeof opts.rememberedRowForDocument === 'function'
       ? opts.rememberedRowForDocument : () => null,
-    loadSegmentDetail: noop, saveDraftNow: noop, saveDraft: opts.saveDraft || noop,
+    loadSegmentDetail: noop, saveDraft: opts.saveDraft || noop,
+    saveDraftNow: (seg) => {
+      draftSaves.push(seg && seg.key);
+      events.push(['saveDraftNow', seg && seg.key]);
+    },
     applySnapshot: (snapshot, options) => {
-      events.push(['apply', !!(options && options.documentChanged), Number(snapshot.current) || 0]);
+      // Record whether the old virtual window was still active at the exact
+      // moment the replacement snapshot is installed.
+      events.push(['apply', !!(options && options.documentChanged), Number(snapshot.current) || 0,
+        virtualRowsEnabled]);
       segments = snapshot.segments;
       state.current = Math.max(0, Math.min(segments.length - 1, Number(snapshot.current) || 0));
       return true;
     },
     updateDataSource: noop, scheduleAmbientWork: noop, refreshVisibleStatuses: async () => {},
-    rememberWorkspaceRows: noop, ensureVirtualScaffold: noop, enableVirtualRows: noop,
-    rowsSignature: opts.rowsSignature || (() => 'sig'), resetDocumentFilterForDocumentChange: noop,
-    scheduleSimilarRefresh: noop, clearNativeStatusFilter: async () => {},
+    rememberWorkspaceRows: noop,
+    ensureVirtualScaffold: () => { events.push(['scaffold']); return false; },
+    enableVirtualRows: noop,
+    rowsSignature: opts.rowsSignature || (() => 'sig'),
+    resetDocumentFilterForDocumentChange: () => events.push(['resetFilter']),
+    resetSegmentListForDocumentChange: () => events.push(['resetList']),
+    resetNativeProgressForDocumentChange: () => events.push(['resetNativeProgress']),
+    notifyInlineAssistDocumentChanged: () => events.push(['inlineAssistChanged']),
+    refreshPageMeta: () => { events.push(['refreshPageMeta']); return Promise.resolve(); },
+    scheduleSimilarRefresh: (delay) => events.push(['similarRefresh', delay]),
+    clearNativeStatusFilter: async () => {},
     i18nText: (key, params, fallback) => fallback || key, toast: (message) => toasts.push(String(message)),
     normalizeStatus: (value) => String(value || ''), noteFilterStatusChange: noop,
     statusRank: (value) => ({ untranslated: 0, draft: 0, edited: 1, rejected: 1, confirmed: 2, reviewer1: 3, reviewer2: 4 }[String(value || '')] ?? 0),
@@ -155,9 +177,13 @@ function makeHarness(options) {
     getWorkspaceEpoch: () => 0, getSegments: () => segments,
     getRemoteContentTimer: () => remoteTimer, setRemoteContentTimer: (value) => { remoteTimer = value; },
     getLastRowsSignature: () => lastRowsSignature, setLastRowsSignature: (value) => { lastRowsSignature = value; },
-    getVirtualRowsEnabled: () => virtualRowsEnabled, setVirtualRowsEnabled: (value) => { virtualRowsEnabled = !!value; },
-    getVirtualTotal: () => virtualTotal, setVirtualTotal: (value) => { virtualTotal = Number(value) || 0; },
-    setVirtualDocumentUrl: noop, getVirtualPriorityUntil: () => 0,
+    getVirtualRowsEnabled: () => virtualRowsEnabled,
+    setVirtualRowsEnabled: (value) => { virtualRowsEnabled = !!value; events.push(['virtualEnabled', !!value]); },
+    getVirtualTotal: () => virtualTotal,
+    setVirtualTotal: (value) => { virtualTotal = Number(value) || 0; events.push(['virtualTotal', virtualTotal]); },
+    setVirtualDocumentUrl: (value) => { virtualDocumentUrl = String(value || ''); events.push(['virtualUrl', virtualDocumentUrl]); },
+    getVirtualDocumentUrl: () => virtualDocumentUrl,
+    getVirtualPriorityUntil: () => 0,
     getVirtualScrollTimer: () => 0, setVirtualScrollTimer: noop,
     getPreviewRows: () => [], setPreviewRows: noop, getPreviewContextDoc: () => '',
     setPreviewContextDoc: noop, setSimilarCandidates: noop, setSimilarDetailOpen: noop,
@@ -181,6 +207,7 @@ function makeHarness(options) {
   const defaultListRows = [{ rowNo: 1, key: 'k1', src: 'old-src', tgt: 'old-tgt' }];
   const invokeEngineApi = async (name, args) => {
     if (name === 'listRows') {
+      events.push(['listRows']);
       listRowsCalls += 1;
       const rows = typeof opts.listRows === 'function' ? opts.listRows() : (opts.listRows || defaultListRows);
       return { ok: true, value: { ok: true, rows, total: opts.listRowsTotal === undefined ? rows.length : opts.listRowsTotal } };
@@ -191,6 +218,7 @@ function makeHarness(options) {
     }
     if (name === 'refreshRowCacheByRow') return { ok: true, value: { ok: true } };
     if (name === 'jumpToRows') {
+      events.push(['jumpRows']);
       jumpRowsCalls += 1;
       if (typeof opts.jumpToRows === 'function') return opts.jumpToRows(args);
       throw new Error('unexpected engine API ' + name);
@@ -203,6 +231,7 @@ function makeHarness(options) {
     sidecar: {
       call: async (name, args) => {
         if (name !== 'workspace.normalize') throw new Error('unexpected sidecar ' + name);
+        events.push(['sidecar', name]);
         sidecarCalls += 1;
         if (opts.sidecarCall) return opts.sidecarCall(args);
         return { ok: true, result: { ok: true, segments: normalizeSegments(args) } };
@@ -211,13 +240,15 @@ function makeHarness(options) {
   };
   const api = context.window.SerapiEngineSync.create(deps);
   return {
-    api, context, counters, activity, toasts, events, bodyClasses, hitRefreshes,
+    api, context, counters, activity, toasts, events, bodyClasses, hitRefreshes, patched, draftSaves,
     jumpRowsCalls: () => jumpRowsCalls,
     statusDowngradeAllowed: base.statusDowngradeAllowed,
     statusRank: base.statusRank,
     verifyScheduled,
     getSegments: () => segments,
     getDocumentUrl: () => docUrl,
+    getVirtualDocumentUrl: () => virtualDocumentUrl,
+    setVirtualDocumentUrl: (value) => { virtualDocumentUrl = String(value || ''); },
     setSegments,
   };
 }
@@ -699,6 +730,146 @@ async function activeUserEditedSegmentSkipsPeriodicSnapshot() {
     'skipping the active-edit refresh does not rebuild the editor');
 }
 
+// E333/E288: a real document switch must keep the old virtual window until the
+// replacement snapshot is installed, invalidate the virtual document URL
+// before awaiting the new rows, reset total/scroll/progress only after the swap,
+// and never restore the previous document's dirty edits onto same-key rows.
+async function documentSwitchOrdersVirtualResetAndSkipsOldEditRestore() {
+  const NEW_DOC = 'https://example.test/projects/p/docs/next';
+  const h = makeHarness({
+    initialTarget: 'old-tgt',
+    virtualRowsEnabled: true,
+    segments: [
+      makeSegment(1, {
+        key: 'k1', status: 'confirmed', tgt: 'old-local-draft', tgtLines: ['old-local-draft'],
+        _dirty: true, _userEdited: true, _localEditSeq: 4, _serverTgt: 'old-server-tgt',
+      }),
+      makeSegment(2, { key: 'k2', status: 'edited' }),
+    ],
+    listRows: [
+      { rowNo: 1, key: 'k1', status: 'edited', tgt: 'new-server-tgt' },
+      { rowNo: 2, key: 'k2', status: 'edited', tgt: 'new-row2-tgt' },
+    ],
+    listRowsTotal: 2,
+    normalizeSegments: (args) => (args.rows || []).map((row) => makeSegment(Number(row.rowNo), {
+      key: row.key, src: 'new-src', srcLines: ['new-src'],
+      tgt: row.tgt, tgtLines: [row.tgt], status: row.status,
+    })),
+  });
+  h.setVirtualDocumentUrl(DOC_URL);
+  h.context.serapiHost.info = async () => ({ engineUrl: NEW_DOC });
+  // No force flag: a document change must be allowed to install even though
+  // the active previous-document row is dirty (its draft is flushed first).
+  const ok = await h.api.refreshWorkspaceFromEngine();
+  assert.strictEqual(ok, true, 'the new document snapshot is installed');
+
+  const applyIdx = h.events.findIndex((event) => event[0] === 'apply' && event[1] === true);
+  assert.ok(applyIdx >= 0, 'the new snapshot is applied as a document change');
+  assert.strictEqual(h.events[applyIdx][3], true,
+    'the old virtual window is still enabled at the moment the replacement snapshot is installed');
+
+  const disableIdx = h.events.findIndex((event) => event[0] === 'virtualEnabled' && event[1] === false);
+  assert.ok(disableIdx > applyIdx,
+    'virtual rows are disabled only after the replacement snapshot is installed');
+  const totalZeroIdx = h.events.findIndex((event) => event[0] === 'virtualTotal' && event[1] === 0);
+  assert.ok(totalZeroIdx > applyIdx, 'the new-document virtual total is reset only after the swap');
+
+  const urlClearIdx = h.events.findIndex((event) => event[0] === 'virtualUrl' && event[1] === '');
+  const rowWaitIdx = h.events.findIndex((event) => event[0] === 'listRows' || event[0] === 'sidecar');
+  assert.ok(urlClearIdx >= 0 && rowWaitIdx > urlClearIdx && applyIdx > urlClearIdx,
+    'document identity is invalidated while the next-document rows are still being fetched');
+
+  const resetIdx = h.events.findIndex((event) => event[0] === 'resetList');
+  const scaffoldIdx = h.events.findIndex((event) => event[0] === 'scaffold');
+  assert.ok(resetIdx > applyIdx && resetIdx < scaffoldIdx,
+    'the old list scroll/anchor is reset after the swap and before the new scaffold is built');
+
+  const pageMetaIdx = h.events.findIndex((event) => event[0] === 'refreshPageMeta');
+  assert.ok(pageMetaIdx > applyIdx, 'progress metadata is refreshed for the new document');
+
+  const draftSaveIdx = h.events.findIndex((event) => event[0] === 'saveDraftNow' && event[1] === 'k1');
+  assert.ok(draftSaveIdx >= 0 && draftSaveIdx < applyIdx,
+    'the previous document dirty row draft is flushed before its DOM/model is replaced');
+  assert.deepStrictEqual(h.draftSaves, ['k1']);
+
+  const fresh = h.getSegments()[0];
+  assert.strictEqual(fresh.tgt, 'new-server-tgt',
+    'the new document text is not overwritten by the old document local draft');
+  assert.strictEqual(fresh._dirty, undefined,
+    'the previous document dirty flag is never restored onto a same-key row');
+  assert.strictEqual(fresh._userEdited, undefined,
+    'the previous document user-edited flag is never restored onto a same-key row');
+  assert.notStrictEqual(fresh.tgt, 'old-local-draft');
+}
+
+// A timer that fires during the swap must not fetch the next document's block
+// and merge it into the old list: loads require a non-empty virtual URL that
+// matches the current document URL.
+async function virtualBlockLoadsRequireMatchingDocumentUrl() {
+  const NEW_DOC = 'https://example.test/projects/p/docs/next';
+  const h = makeHarness({
+    initialTarget: 'old-tgt',
+    virtualRowsEnabled: true,
+    segments: [makeSegment(1, { key: 'k1' })],
+    listRows: [{ rowNo: 1, key: 'k1' }],
+  });
+  const loadCalls = [];
+  let controllerCreates = 0;
+  h.context.SerapiVirtualBlock = {
+    create: () => {
+      controllerCreates += 1;
+      return {
+        loadNow: async (rowNo, background) => { loadCalls.push([rowNo, !!background]); return true; },
+        preload: async () => false,
+      };
+    },
+  };
+  h.setVirtualDocumentUrl('');
+  assert.strictEqual(await h.api.loadVirtualBlock(1), false,
+    'a virtual load is gated while the swap has cleared the document URL');
+  h.setVirtualDocumentUrl(NEW_DOC);
+  assert.strictEqual(await h.api.loadVirtualBlock(1), false,
+    'a virtual load for a different document than the current one is rejected');
+  assert.strictEqual(await h.api.loadVirtualBlockNow(1), false,
+    'the immediate virtual load path applies the same document URL gate');
+  assert.strictEqual(controllerCreates, 0, 'gated loads never reach the virtual-block controller');
+  assert.deepStrictEqual(loadCalls, []);
+
+  h.setVirtualDocumentUrl(h.getDocumentUrl());
+  assert.strictEqual(await h.api.loadVirtualBlock(1), true,
+    'a load whose virtual URL matches the current document still runs');
+  assert.strictEqual(controllerCreates, 1);
+  assert.deepStrictEqual(loadCalls, [[1, false]]);
+}
+
+// The 3s virtual-list poll must patch only the rows whose projection changed;
+// unchanged rows and the whole list DOM must not be repainted.
+async function virtualPeriodicRefreshPatchesOnlyChangedRows() {
+  const h = makeVirtualRowsHarness({
+    listRows: [
+      { rowNo: 1, key: 'k1', status: 'confirmed', tgtRuns: [{ t: 'text', v: 'row1-new-tgt' }] },
+      { rowNo: 2, key: 'k2', status: 'confirmed' },
+    ],
+    textProjection: {
+      refreshSegmentText(seg) {
+        seg.tgt = (seg.tgtRuns || []).map((run) => String(run && run.v !== undefined ? run.v : '')).join('');
+        seg.tgtLines = [seg.tgt];
+      },
+    },
+  });
+  const ok = await h.api.refreshWorkspaceFromEngine();
+  assert.strictEqual(ok, true);
+  assert.deepStrictEqual(h.patched, [{ no: 1, status: 'confirmed' }],
+    'only the row whose projected content changed is patched');
+  assert.ok(h.events.some((event) => event[0] === 'patch' && event[1] === 1));
+  assert.ok(!h.events.some((event) => event[0] === 'patch' && event[1] === 2),
+    'the unchanged row is not patched');
+  assert.ok(!h.events.some((event) => event[0] === 'renderList'),
+    'the changed-only virtual refresh does not repaint the whole segment list');
+  assert.ok(!h.events.some((event) => event[0] === 'apply'),
+    'the changed-only virtual refresh patches rows instead of installing a full snapshot');
+}
+
 (async () => {
   const appSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
   const engineSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'engine-sync.js'), 'utf8');
@@ -720,6 +891,9 @@ async function activeUserEditedSegmentSkipsPeriodicSnapshot() {
   await virtualPeriodicPatchRespectsWriteAuthority();
   await applySnapshotPreservesInactiveLocalEdits();
   await activeUserEditedSegmentSkipsPeriodicSnapshot();
+  await documentSwitchOrdersVirtualResetAndSkipsOldEditRestore();
+  await virtualBlockLoadsRequireMatchingDocumentUrl();
+  await virtualPeriodicRefreshPatchesOnlyChangedRows();
   await virtualPeriodicPatchDoesNotDowngradeConfirmedRow();
   await virtualPeriodicPatchKeepsLegacyNoFreshStatusBehavior();
   await virtualPeriodicPatchAllowsLocalWriteDowngrade();

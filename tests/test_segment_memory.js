@@ -53,6 +53,7 @@ function makeHarness(options) {
   let switching = !!opts.switching;
   let generation = opts.generation || 0;
   const calls = [];
+  const draftCalls = [];
   const noop = () => {};
   const loadVirtualBlock = async (no, background) => {
     calls.push(['loadVirtualBlock', Number(no), !!background]);
@@ -90,7 +91,13 @@ function makeHarness(options) {
     statusDowngradeAllowed: new Set(), statusRank: () => 0, noteFilterStatusChange: noop,
     renderSegmentList: () => calls.push('renderList'), targetStateText: () => '',
     statusLabel: () => '', canUseFreshStatuses: () => false, legacySyncRowStatuses: noop,
-    editorInput: { reconcile: noop }, saveDraftNow: noop, rowSwitch: { begin: noop },
+    editorInput: { reconcile: (seg) => calls.push(['reconcile', seg && seg.no]) },
+    saveDraftNow: (seg) => {
+      draftCalls.push(seg && seg.no);
+      calls.push(['saveDraftNow', seg && seg.no]);
+      if (typeof opts.saveDraftNow === 'function') opts.saveDraftNow(seg);
+    },
+    rowSwitch: { begin: noop },
     clearQaFocusHighlight: noop, resetHitsRenderSignature: noop,
     focusTargetLine: (line, atStart) => calls.push(['focus', line, atStart]),
     loadHitsForSegment: () => Promise.resolve(), renderEditor: (seg) => calls.push(['render', seg.no]),
@@ -118,7 +125,7 @@ function makeHarness(options) {
     getStatusSyncTimer: () => 0, setStatusSyncTimer: noop, getWorkspaceSource: () => 'engine-listRows',
   });
   return {
-    api, segments, state, storage, calls, document,
+    api, segments, state, storage, calls, document, draftCalls,
     setFilter(value, hits) { filterActive = !!value; filterHits = hits || []; },
     setDocUrl(value) { docUrl = String(value || ''); },
     setTotal(value) { total = Number(value); },
@@ -129,6 +136,226 @@ function makeHarness(options) {
       return raw ? JSON.parse(raw) : null;
     },
   };
+}
+
+// Behavior: disabling "remember last document" through the real home-view
+// wiring must clear the per-document row memory and the remembered last
+// document, while re-enabling must not clear memory.
+async function rememberLastDocumentToggleBehavior() {
+  const homeContext = {
+    window: {}, console, Date, JSON, Array, String, Object, Number, Math,
+    setTimeout, clearTimeout, URL, URLSearchParams, Promise,
+  };
+  homeContext.window = homeContext;
+  homeContext.window.location = { search: '', hash: '' };
+  const storageData = new Map();
+  storageData.set(REMEMBER_KEY, '1');
+  storageData.set('serapi:lastDocumentUrl', 'https://example.test/memoqweb/editor/projects/p/docs/d');
+  const storage = {
+    getItem: (key) => (storageData.has(key) ? storageData.get(key) : null),
+    setItem: (key, value) => { storageData.set(key, String(value)); },
+    removeItem: (key) => { storageData.delete(key); },
+  };
+  vm.createContext(homeContext);
+  vm.runInContext(fs.readFileSync(
+    path.join(__dirname, '..', 'electron', 'workspace', 'home-view.js'), 'utf8'), homeContext);
+  const remember = {
+    checked: true, handlers: {},
+    addEventListener(type, handler) { this.handlers[type] = handler; },
+  };
+  const noop = () => {};
+  const els = {
+    '#welcome': { hidden: true },
+    '#serverInput': { value: '', addEventListener: noop, focus: noop, select: noop },
+    '#serverName': { value: '', addEventListener: noop },
+    '#serverRemember': { checked: true },
+    '#serverHistory': { innerHTML: '', querySelectorAll: () => [] },
+    '#rememberDocument': remember,
+    '#connectBtn': { textContent: '', disabled: false, addEventListener: noop },
+    '#welcomeError': { textContent: '' },
+  };
+  homeContext.document = {
+    body: { classList: { add: noop, remove: noop, toggle: noop, contains: () => false } },
+    querySelector: (selector) => els[selector] || null,
+    querySelectorAll: () => [],
+  };
+  homeContext.serapiHost = { sidecar: { call: async () => ({ ok: true, result: {} }) } };
+  let clearCalls = 0;
+  const homeApi = homeContext.window.SerapiHomeView.create({
+    document: homeContext.document, window: homeContext, storage,
+    esc: (value) => String(value), appConfirm: async () => true, toast: noop, toastError: () => '',
+    i18nText: (key, params, fallback) => fallback,
+    setConnectionState: noop, showConnectError: noop, scheduleEngineRefresh: noop,
+    updateDataSource: noop, applyUiConfig: noop, openSettings: noop, runUpdateCheck: noop,
+    getSegments: () => [], getCurrentDocumentUrl: () => '', getVirtualDocumentUrl: () => '',
+    clearSegmentMemory: () => { clearCalls += 1; },
+  });
+  await homeApi.initWelcome(false);
+  assert.strictEqual(typeof remember.handlers.change, 'function',
+    'the remember-last-document checkbox change handler is wired');
+
+  remember.checked = false;
+  remember.handlers.change();
+  assert.strictEqual(storage.getItem(REMEMBER_KEY), '0',
+    'disabling remember-last-document persists the disabled preference');
+  assert.strictEqual(clearCalls, 1,
+    'disabling remember-last-document clears the per-document row memory');
+  assert.strictEqual(storage.getItem('serapi:lastDocumentUrl'), null,
+    'disabling remember-last-document also clears the remembered last document');
+
+  remember.checked = true;
+  remember.handlers.change();
+  assert.strictEqual(storage.getItem(REMEMBER_KEY), '1');
+  assert.strictEqual(clearCalls, 1, 're-enabling remember-last-document does not clear row memory');
+}
+
+// Behavior: execute the real bootWorkspace body (extracted from boot-glue.js)
+// with injected boot steps. The remembered-block preload must start after the
+// snapshot and before the first list paint, the booting veil must hide that
+// first window, and restore/reveal must wait for the preload promise.
+function makeBootContext(restoreResult, bootSource) {
+  const events = [];
+  const classes = new Set();
+  const segments = [];
+  let preloadResolve = null;
+  const preloadGate = new Promise((resolve) => { preloadResolve = resolve; });
+  const bootContext = {
+    window: {}, console, Date, JSON, Array, String, Object, Number, Math, Promise, Error,
+    state: { current: 0 },
+    segments,
+    requestAnimationFrame: (fn) => { events.push('raf'); if (typeof fn === 'function') fn(); return 0; },
+    setInterval: (fn, ms) => { events.push('setInterval:' + ms); return 0; },
+    setTimeout: (fn, ms) => { events.push('setTimeout:' + ms); return 0; },
+  };
+  bootContext.window = bootContext;
+  bootContext.window.serapiHost = {};
+  bootContext.document = {
+    body: {
+      classList: {
+        add: (...names) => {
+          for (const name of names) { classes.add(name); events.push('class-add:' + name); }
+        },
+        remove: (...names) => {
+          for (const name of names) { classes.delete(name); events.push('class-remove:' + name); }
+        },
+        toggle: (name, force) => {
+          const on = force === undefined ? !classes.has(name) : !!force;
+          if (on) classes.add(name); else classes.delete(name);
+        },
+        contains: (name) => classes.has(name),
+      },
+    },
+    querySelector: () => null,
+  };
+  const log = (name) => () => { events.push(name); };
+  Object.assign(bootContext, {
+    beginStartupVeil: log('beginStartupVeil'),
+    syncTargetEditorLayout: log('syncTargetEditorLayout'),
+    schedulePunctuationView: log('schedulePunctuationView'),
+    initSimilarOverlay: log('initSimilarOverlay'),
+    initSimilarScan: log('initSimilarScan'),
+    initSplitter: log('initSplitter'),
+    initSegmentScrollLoader: log('initSegmentScrollLoader'),
+    initEditorActions: log('initEditorActions'),
+    initDictionarySelection: log('initDictionarySelection'),
+    loadWorkspaceSnapshot: async () => {
+      events.push('snapshot-start');
+      await Promise.resolve();
+      segments.push({ no: 1, key: 'k1' });
+      events.push('snapshot-end');
+    },
+    preloadRememberedRowForBoot: () => { events.push('preload-start'); return preloadGate; },
+    refreshTagProfile: async () => { events.push('refreshTagProfile'); },
+    initWelcome: async () => { events.push('initWelcome'); return {}; },
+    setHomeConfig: log('setHomeConfig'),
+    initSettings: log('initSettings'),
+    initOverlays: log('initOverlays'),
+    initEngineEvents: log('initEngineEvents'),
+    loadBuildInfo: log('loadBuildInfo'),
+    maybeAutoUpdateCheck: log('maybeAutoUpdateCheck'),
+    initHomeBindings: log('initHomeBindings'),
+    initHome: log('initHome'),
+    finishStartupVeil: log('finishStartupVeil'),
+    scheduleEngineRefresh: log('scheduleEngineRefresh'),
+    pollEngineForRealRows: log('pollEngineForRealRows'),
+    maybeRestoreSession: log('maybeRestoreSession'),
+    renderSegmentList: () => { events.push('renderList'); },
+    renderContext: () => { events.push('renderContext'); },
+    renderEditor: (seg) => { events.push('renderEditor:' + (seg && seg.no)); },
+    renderQA: log('renderQA'),
+    renderHits: log('renderHits'),
+    resetHeaderPlaceholder: log('resetHeaderPlaceholder'),
+    scheduleStatusSync: log('scheduleStatusSync'),
+    getWorkspaceSource: () => 'engine-listRows',
+    refreshPageMeta: log('refreshPageMeta'),
+    restoreRememberedRow: async (options) => {
+      events.push('restore:' + (options && options.totalAuthoritative === false ? 'provisional' : 'authoritative'));
+      return !!restoreResult;
+    },
+    enterWorkspaceView: () => { events.push('enterWorkspace'); },
+    loadSegmentDetail: (index) => { events.push('loadDetail:' + index); },
+  });
+  vm.createContext(bootContext);
+  vm.runInContext(bootSource + '\ncontextBootWorkspace = bootWorkspace;', bootContext);
+  return { events, classes, preloadResolve, boot: bootContext.contextBootWorkspace };
+}
+
+async function bootWorkspaceOrderBehavior() {
+  const bootGlue = fs.readFileSync(
+    path.join(__dirname, '..', 'electron', 'workspace', 'boot-glue.js'), 'utf8');
+  const start = bootGlue.indexOf('async function bootWorkspace() {');
+  const end = bootGlue.indexOf('\n    return {', start);
+  assert.ok(start >= 0 && end > start, 'bootWorkspace source slice is available');
+  const bootSource = bootGlue.slice(start, end);
+
+  // Case 1: a remembered row restores successfully.
+  const h1 = makeBootContext(true, bootSource);
+  const booting = h1.boot();
+  for (let i = 0; i < 100 && !h1.events.includes('renderList'); i += 1) await Promise.resolve();
+  assert.ok(h1.events.includes('preload-start'), 'boot starts the remembered-block preload');
+  assert.ok(h1.events.includes('renderList'),
+    'the first list paint runs without waiting for the remembered-block preload');
+  assert.ok(h1.events.indexOf('snapshot-end') < h1.events.indexOf('preload-start'),
+    'the remembered-block preload starts only after the workspace snapshot loaded');
+  assert.ok(h1.events.indexOf('preload-start') < h1.events.indexOf('renderList'),
+    'the remembered-block preload starts before the first list paint');
+  assert.ok(h1.classes.has('workspace-booting'),
+    'the first window stays hidden while the remembered-row preload is pending');
+  assert.ok(h1.events.indexOf('class-add:workspace-booting') < h1.events.indexOf('renderList'),
+    'the booting class hides the workspace before the first paint');
+  assert.ok(!h1.events.some((event) => event.startsWith('restore:')),
+    'restore does not start before the preload promise settles');
+
+  h1.events.push('preload-resolved');
+  h1.preloadResolve();
+  await booting;
+  const restoreIdx = h1.events.indexOf('restore:provisional');
+  assert.ok(restoreIdx > h1.events.indexOf('preload-resolved'),
+    'the remembered row restore runs after the preload settles');
+  assert.ok(restoreIdx > h1.events.indexOf('renderList'),
+    'the first list paint happens before the restored selection is applied');
+  assert.ok(restoreIdx < h1.events.indexOf('enterWorkspace'),
+    'the workspace view is entered only after the restore attempt');
+  const removeIdx = h1.events.indexOf('class-remove:workspace-booting');
+  assert.ok(removeIdx > restoreIdx,
+    'the booting veil is removed only after the restore attempt resolves');
+  assert.ok(removeIdx > h1.events.indexOf('enterWorkspace'),
+    'the workspace reveal happens after entering the workspace view');
+  assert.ok(!h1.events.some((event) => event.startsWith('loadDetail:')),
+    'a successfully restored remembered row does not trigger the first-row detail fallback');
+
+  // Case 2: the restore finds nothing; the current row detail still loads.
+  const h2 = makeBootContext(false, bootSource);
+  const second = h2.boot();
+  for (let i = 0; i < 100 && !h2.events.includes('renderList'); i += 1) await Promise.resolve();
+  h2.preloadResolve();
+  await second;
+  assert.ok(h2.events.includes('restore:provisional'),
+    'boot still attempts the provisional remembered-row restore');
+  assert.ok(h2.events.includes('loadDetail:0'),
+    'a failed remembered-row restore falls back to loading detail for the current row');
+  assert.ok(h2.events.indexOf('loadDetail:0') > h2.events.indexOf('restore:provisional'),
+    'the detail fallback runs after the restore attempt');
 }
 
 async function main() {
@@ -375,10 +602,66 @@ async function main() {
       'a repaint-only focus loss still recovers the auto-advanced target line');
   }
 
+  // E298/ADR-0015: leaving a dirty row reconciles any DOM text, persists only
+  // the local draft, and never writes/confirms through the Engine.
+  {
+    const h = makeHarness({
+      segments: [
+        makeSegment(1, {
+          _dirty: true, _userEdited: true,
+          tgt: 'local draft', tgtLines: ['local draft'],
+        }),
+        makeSegment(2),
+      ],
+    });
+    const hostCalls = [];
+    const previousHost = context.serapiHost;
+    context.serapiHost = {
+      invokeEngineApi: (...args) => {
+        hostCalls.push(['engine', ...args]);
+        return Promise.resolve({ ok: true });
+      },
+      sidecar: {
+        call: (...args) => {
+          hostCalls.push(['sidecar', ...args]);
+          return Promise.resolve({ ok: true });
+        },
+      },
+    };
+    try {
+      h.api.selectSegment(2);
+    } finally {
+      context.serapiHost = previousHost;
+    }
+    assert.strictEqual(h.state.current, 1, 'selection moves to the next row');
+    assert.deepStrictEqual(h.draftCalls, [1],
+      'leaving a dirty row saves that row local draft exactly once');
+    const reconcileAt = h.calls.findIndex((call) => Array.isArray(call) && call[0] === 'reconcile');
+    const saveAt = h.calls.findIndex((call) => Array.isArray(call) && call[0] === 'saveDraftNow');
+    assert.ok(reconcileAt >= 0 && saveAt > reconcileAt,
+      'unsynced editor DOM text is reconciled before the draft is saved');
+    assert.strictEqual(h.segments[0]._dirty, true,
+      'saving the draft does not mark the left row clean or confirmed');
+    assert.strictEqual(h.segments[0].tgt, 'local draft',
+      'leaving the row preserves its local draft text');
+    assert.deepStrictEqual(hostCalls, [],
+      'leaving a dirty row never writes or confirms through Engine IPC/sidecar');
+
+    h.draftCalls.length = 0;
+    h.api.selectSegment(1);
+    assert.deepStrictEqual(h.draftCalls, [],
+      'leaving a clean row saves no draft');
+  }
+
+  await rememberLastDocumentToggleBehavior();
+  await bootWorkspaceOrderBehavior();
+
   const homeView = fs.readFileSync(
     path.join(__dirname, '..', 'electron', 'workspace', 'home-view.js'), 'utf8');
-  assert.ok(/function writeRememberLastDocument[\s\S]*?if \(!enabled\) \{[\s\S]*?clearSegmentMemory/.test(homeView),
-    'disabling remember-last-document clears row memory');
+  // Behavior: tests above drive the real home-view checkbox handler
+  // (rememberLastDocumentToggleBehavior) for the clear-on-disable contract.
+  assert.ok(homeView.includes('REMEMBER_DOC_KEY') && homeView.includes('clearSegmentMemory'),
+    'home-view owns the remember-last-document preference and row-memory clear hook');
   const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
   const bootGlue = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'boot-glue.js'), 'utf8');
   const engineSync = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'engine-sync.js'), 'utf8');
@@ -401,8 +684,6 @@ async function main() {
     && app.includes('function restoreRememberedRowForDocument(options) { return segSelect.restoreRememberedRow(options); }')
     && app.includes('function hasPendingRememberedRowRestoreForDocument() { return segSelect.hasPendingRestore(); }')
     && engineSyncBlock.includes('hasPendingRememberedRowRestore: hasPendingRememberedRowRestoreForDocument')
-    && bootGlue.includes('restoreRememberedRow({ totalAuthoritative: false })')
-    && bootGlue.includes('if (!restoredRememberedRow) loadSegmentDetail(state.current)')
     && engineSync.includes('restoreRememberedRow({')
     && engineSync.includes('totalAuthoritative: expectedTotal > 0')
     && engineSync.includes('refreshWorkspaceForDocumentSwitch')
@@ -412,32 +693,24 @@ async function main() {
     && app.includes('clearSegmentMemory: clearSegmentMemoryForDocument')
     && app.includes('storage: localStorage') && app.includes('getFilterHits: () => filterHits'),
     'workspace boot/document changes restore rows and honor the switch transaction');
-  const bootStart = bootGlue.indexOf('async function bootWorkspace()');
-  const bootBody = bootStart >= 0 ? bootGlue.slice(bootStart) : '';
+  // Behavior: bootWorkspaceOrderBehavior executes the real bootWorkspace body
+  // from boot-glue.js and asserts preload-before-paint, booting-veil ordering,
+  // restore-after-preload and the detail fallback. Only the wiring below stays
+  // static: the modules must expose the injected preload/clear hooks, and the
+  // CSS rule hides the first virtual window.
   assert.ok(segmentSelectSource.includes('async function preloadRememberedRowForBoot()')
     && app.includes('preloadRememberedBlock: (rowNo, savedKey) => engineSync.preloadRememberedBlock(rowNo, savedKey)')
     && engineSync.includes('async function preloadRememberedBlock(rowNo, expectedKey)')
     && virtualBlock.includes('async function preload(rowNo, expectedKey)')
-    && bootBody.includes('preloadRememberedRowForBoot()')
-    && bootBody.includes('await bootMemoryPreload')
     && app.includes('preloadRememberedRowForBoot: () => segSelect.preloadRememberedRowForBoot()')
-    && bootBody.indexOf('preloadRememberedRowForBoot()') > bootBody.indexOf('await loadWorkspaceSnapshot();')
-    && bootBody.indexOf('preloadRememberedRowForBoot()') < bootBody.indexOf('renderSegmentList();')
-    && bootBody.indexOf('await bootMemoryPreload') < bootBody.indexOf('restoreRememberedRow({ totalAuthoritative: false })')
-    && bootBody.indexOf('restoreRememberedRow({ totalAuthoritative: false })') < bootBody.indexOf('enterWorkspaceView();')
-    && bootBody.indexOf('document.body.classList.add("workspace-booting")') < bootBody.indexOf('renderSegmentList();')
-    && bootBody.indexOf('restoreRememberedRow({ totalAuthoritative: false })')
-      < bootBody.indexOf('document.body.classList.remove("workspace-booting")',
-        bootBody.indexOf('restoreRememberedRow({ totalAuthoritative: false })'))
     && styles.includes('body.workspace-booting .workspace { opacity: 0; pointer-events: none; }'),
-    'boot starts the remembered block prefetch before first paint, hides the first window, and restores before revealing');
+    'boot modules expose the remembered-block preload wiring and the first-window veil');
   assert.ok(app.includes('function focusTargetLine') && app.includes('target.closest(".b-target-editor")')
     && targetCaret.includes('el.closest && el.closest(".b-target-editor")')
     && segmentSelectSource.includes('const focusAfterRender = source === "auto-advance" || (source === "restore" && !chosen.locked)'),
     'programmatic restore focus targets the contenteditable root and recovers after same-row repaints');
-  assert.ok(segmentSelectSource.includes('if (previous && previous._dirty) saveDraftNow(previous);')
-    && !segmentSelectSource.includes('saveCurrentSegment'),
-    'E298/ADR-0015: leaving a dirty segment preserves only the local draft and never auto-writes');
+  // Behavior: the dirty-row case above drives real selectSegment and asserts
+  // draft-only saving with zero Engine IPC/sidecar calls.
   console.log('SEGMENT_MEMORY_TEST: PASS');
 }
 

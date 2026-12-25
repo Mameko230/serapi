@@ -15,6 +15,7 @@ vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspac
 let current = 'doc-A';
 let file = 'fixture-a';
 let chars = 111;
+let langPair = 'ja → zh';
 const renderCalls = [];
 const refreshCalls = [];
 let clearCalls = 0;
@@ -39,7 +40,7 @@ const ctx = {
 const host = {
   async invokeEngineApi(name) {
     assert.strictEqual(name, 'pageMeta');
-    return { ok: true, value: { ok: true, project: 'fixture-project', file, languages: ['ja → zh'] } };
+    return { ok: true, value: { ok: true, project: 'fixture-project', file, languages: [langPair] } };
   },
   async projectInfo() { return { ok: true, file, sourceLang: 'ja', targetLang: 'zh', counts: { characters: chars } }; },
 };
@@ -57,17 +58,24 @@ ctx.ctx = undefined;
 (async () => {
   await api.refreshPageMeta();
   assert.strictEqual(ctx.projectInfo.file, 'fixture-a');
+  assert.strictEqual(labels['.col-label.source'].textContent, '原文 · 日本語 ',
+    'source column label follows the project language metadata');
+  assert.strictEqual(labels['.col-label.target'].textContent, '译文 · 中文 ',
+    'target column label follows the project language metadata');
   assert.deepStrictEqual(refreshCalls, [false], 'same-document metadata refresh is not forced');
 
   // A→B switch: old doc was deep, new file differs. Show no old progress and
   // force a fresh request even if the previous rowMeta throttle is still hot.
   current = 'doc-B'; file = 'fixture-b'; chars = 222; ctx.currentDocumentUrl = current; ctx.documentGeneration = 1;
+  langPair = 'en → zh';
   ctx.nativeProgress = { progress: { completed: 126253, all: 199076, unit: 'characters', percentage: 63 } };
   ctx.nativeCounts = { characters: 199076 };
   ctx.nativeProgressAt = 123456; ctx.nativeProgressAttemptAt = 123000;
   const rendersBefore = renderCalls.length;
   await api.refreshPageMeta();
   assert.strictEqual(ctx.projectInfo.file, 'fixture-b', 'new document metadata must be committed');
+  assert.strictEqual(labels['.col-label.source'].textContent, '原文 · English ',
+    'source column label updates when the new document language differs');
   assert.strictEqual(ctx.nativeProgress, null, 'old translated progress must be cleared');
   assert.strictEqual(ctx.nativeProgressAt, 0);
   assert.strictEqual(ctx.nativeProgressAttemptAt, 0);

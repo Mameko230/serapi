@@ -42,4 +42,221 @@ const result = api.evaluateDocumentFilter({ total: 4, category: 'all', query: ''
 assert.strictEqual(result.total, 4);
 assert.strictEqual(JSON.stringify(result.hits), '[2]');
 assert.strictEqual(api.nextVisibleSegmentFrom(0).no, 2);
-console.log('FILTER_RUN_TEST: PASS');
+
+// ---------------------------------------------------------------------------
+// Behavior: real full-filter.js + filter-run.js. Deferred preflight/native
+// promises prove a superseded run cannot revive or write filter state, and a
+// real text-filter apply proves live rows are copies, not corpus aliases.
+const FULL_FILTER_SRC = fs.readFileSync(
+  path.join(__dirname, '..', 'electron', 'workspace', 'full-filter.js'), 'utf8');
+const FILTER_RUN_SRC = fs.readFileSync(
+  path.join(__dirname, '..', 'electron', 'workspace', 'filter-run.js'), 'utf8');
+const FILTER_DOC_URL = 'https://example.test/doc/filter';
+
+function deferred() {
+  let resolve = null;
+  let reject = null;
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+
+function makeRealHarness(options) {
+  const opts = options || {};
+  const context = {
+    window: {}, console, Date, JSON, Array, String, Object, Number, Math, Promise, Map, Set,
+    setTimeout, clearTimeout, URL,
+  };
+  context.window = context;
+  // app.js globals that filter-run.js reads without going through deps.
+  context.virtualDocumentUrl = '';
+  context.filterNativeStatusBusy = false;
+  context.serapiHost = {
+    invokeEngineApi: async () => ({ ok: true, value: { ok: true, rows: [] } }),
+    sidecar: { call: async () => ({ ok: true, result: {} }) },
+  };
+  context.SerapiFilter = {
+    matches: (row, conditions, query) => String((row && row.tgt) || '').includes(String(query || '')),
+  };
+  vm.createContext(context);
+  vm.runInContext(FULL_FILTER_SRC, context);
+  vm.runInContext(FILTER_RUN_SRC, context);
+  const calls = {
+    renderList: 0, renderSummary: 0, select: [], toast: [], loadNative: 0, clearNative: 0,
+  };
+  const statusIndex = {
+    gen: 0, doc: '', at: 0, total: 0, byNo: new Map(), inFlight: null, inFlightKey: '',
+  };
+  const textCorpus = {
+    gen: 0, doc: '', at: 0, total: 0, patchedAt: 0, rows: [], byNo: new Map(), inFlight: null, inFlightKey: '',
+  };
+  const state = opts.state || { current: 0, statusFilter: 'all', filterText: '', filterConditions: [] };
+  const ctx = Object.assign({
+    filterStatusIndex: statusIndex, filterTextCorpus: textCorpus,
+    filterBusy: false, filterSavedScrollTop: null, filterHits: [], filterMeta: null,
+    filterIsActive: false, filterNativeStatusActive: false, filterNativeStatusHits: null,
+    filterNativeFilterAvailable: null, filterNativeLastError: '',
+    filterNativeFallbackNotified: false, filterNativeClearRetryAt: 0,
+    filterDebounceTimer: 0, filterRecomputeTimer: 0, documentRowTotal: 4,
+    virtualRowsEnabled: false, virtualTotal: 0, currentDocumentUrl: FILTER_DOC_URL,
+    workspaceSource: 'engine-listRows',
+    segments: opts.segments || [1, 2, 3, 4].map((no) => ({
+      no, key: 'k' + no, locked: false, _virtual: false,
+    })),
+    state,
+  }, opts.ctx || {});
+  const runState = { seq: 0 };
+  const noopFn = () => {};
+  const filterRunApi = context.window.SerapiFilterRun.create({
+    document: { querySelector: () => null, createRange: () => ({}) },
+    window: context,
+    ctx,
+    filterRunState: runState,
+    statusAuthority: { canProject: () => true },
+    renderFilterSummary: () => { calls.renderSummary += 1; },
+    renderFilterChips: noopFn,
+    renderFilterConditionEditor: noopFn,
+    renderFilterButtons: noopFn,
+    renderSegmentList: () => { calls.renderList += 1; },
+    renderEditor: noopFn,
+    selectSegment: (no, source) => { calls.select.push([no, source]); },
+    revealSegmentInList: noopFn,
+    toast: (message) => calls.toast.push(String(message)),
+    i18nText: (key, params, fallback) => fallback,
+    clearNativeStatusFilter: async () => { calls.clearNative += 1; return true; },
+    canUseNativeStatusFilter: opts.canUseNativeStatusFilter || (async () => false),
+    loadStatusFilterHits: opts.loadStatusFilterHits || (async () => ({ mode: 'native', nos: [] })),
+    enableVirtualRows: noopFn,
+    scheduleDocumentFilterRun: noopFn,
+    FILTER_STATUS_TTL_MS: 5000,
+    FILTER_CORPUS_TTL_MS: 120000,
+    FILTER_STATUS_CHUNK: 800,
+    FILTER_SCAN_CHUNK: 300,
+    VIRTUAL_BLOCK_SIZE: 100,
+  });
+  return {
+    api: filterRunApi, context, ctx, state, runState, calls, statusIndex, textCorpus,
+  };
+}
+
+async function supersededPreflightRunCannotReviveState() {
+  const gate = deferred();
+  let canUseCalls = 0;
+  const h = makeRealHarness({
+    state: { current: 0, statusFilter: 'edited', filterText: '', filterConditions: [] },
+    canUseNativeStatusFilter: () => { canUseCalls += 1; return gate.promise; },
+    loadStatusFilterHits: async () => {
+      h.calls.loadNative += 1;
+      return { mode: 'native', nos: [2, 4] };
+    },
+  });
+  const running = h.api.runDocumentFilter('test');
+  for (let i = 0; i < 10 && canUseCalls === 0; i += 1) await Promise.resolve();
+  assert.strictEqual(canUseCalls, 1, 'the run paused at the native-status preflight');
+
+  // A newer input/clear/document reset cancels the same runState ticket while
+  // the preflight await is pending.
+  h.api.clearAppliedFilter({ silent: true });
+  const rendersAfterClear = h.calls.renderList;
+  const summariesAfterClear = h.calls.renderSummary;
+  const selectsAfterClear = h.calls.select.length;
+  gate.resolve(true);
+  const outcome = await running;
+
+  assert.strictEqual(outcome, false,
+    'a run superseded during preflight returns without starting the full filter');
+  assert.strictEqual(h.calls.loadNative, 0,
+    'the superseded preflight never requests native status hits');
+  assert.strictEqual(h.ctx.filterIsActive, false,
+    'the superseded preflight cannot revive the filter');
+  assert.deepStrictEqual(Array.from(h.ctx.filterHits), [],
+    'the superseded preflight writes no hits into state');
+  assert.strictEqual(h.ctx.filterMeta, null, 'the superseded preflight writes no filter metadata');
+  assert.strictEqual(h.calls.renderList, rendersAfterClear,
+    'the superseded preflight triggers no list repaint after the clear');
+  assert.strictEqual(h.calls.renderSummary, summariesAfterClear,
+    'the superseded preflight triggers no summary repaint after the clear');
+  assert.strictEqual(h.calls.select.length, selectsAfterClear,
+    'the superseded preflight performs no row selection');
+  assert.strictEqual(h.ctx.filterBusy, false, 'the superseded preflight leaves no busy state behind');
+  assert.ok(h.calls.toast.length === 0, 'the superseded preflight shows no failure toast');
+}
+
+async function supersededLoadedRunCannotApplyOrWriteState() {
+  const hitsGate = deferred();
+  let loadCalls = 0;
+  const h = makeRealHarness({
+    state: { current: 0, statusFilter: 'confirmed', filterText: '', filterConditions: [] },
+    canUseNativeStatusFilter: async () => true,
+    loadStatusFilterHits: () => { loadCalls += 1; return hitsGate.promise; },
+  });
+  const running = h.api.runDocumentFilter('test');
+  for (let i = 0; i < 20 && loadCalls === 0; i += 1) await Promise.resolve();
+  assert.strictEqual(loadCalls, 1, 'the native status request started');
+
+  h.api.clearAppliedFilter({ silent: true });
+  const rendersAfterClear = h.calls.renderList;
+  const summariesAfterClear = h.calls.renderSummary;
+  const selectsAfterClear = h.calls.select.length;
+  hitsGate.resolve({ mode: 'native', nos: [2, 4] });
+  const outcome = await running;
+
+  assert.notStrictEqual(outcome && outcome.applied, true,
+    'a native status result that arrives after cancellation is not applied');
+  assert.strictEqual(h.ctx.filterIsActive, false,
+    'the late native hits cannot revive an already-cleared filter');
+  assert.deepStrictEqual(Array.from(h.ctx.filterHits), [],
+    'the late native hits are discarded instead of written to state');
+  assert.strictEqual(h.ctx.filterMeta, null, 'the late native hits write no filter metadata');
+  assert.strictEqual(h.ctx.filterNativeStatusHits, null,
+    'the late native hits do not populate the cached native hit set');
+  assert.strictEqual(h.calls.renderList, rendersAfterClear,
+    'the late native result triggers no list repaint after the clear');
+  assert.strictEqual(h.calls.renderSummary, summariesAfterClear,
+    'the late native result triggers no summary repaint after the clear');
+  assert.strictEqual(h.calls.select.length, selectsAfterClear,
+    'the late native result performs no row selection');
+  assert.strictEqual(h.ctx.filterBusy, false, 'the late native result leaves no busy state behind');
+}
+
+async function liveFilteredRowsAreCopiesNotCorpusAliases() {
+  const corpusRow1 = { no: 1, key: 'k1', src: 'one', tgt: 'not matching', status: 'edited' };
+  const corpusRow2 = { no: 2, key: 'k2', src: 'two', tgt: 'needle in text', status: 'edited' };
+  const seg1 = { no: 1, key: null, _virtual: true, _loading: true };
+  const seg2 = { no: 2, key: null, _virtual: true, _loading: true };
+  const state = { current: 0, statusFilter: 'all', filterText: 'needle', filterConditions: [] };
+  const h = makeRealHarness({ state, segments: [seg1, seg2], ctx: { documentRowTotal: 2 } });
+  // A fresh cached text corpus: matching row 2 is already loaded in the cache
+  // while both live rows are still virtual placeholders.
+  Object.assign(h.textCorpus, {
+    doc: FILTER_DOC_URL, at: Date.now(), total: 2, rows: [corpusRow1, corpusRow2],
+    byNo: new Map([[1, corpusRow1], [2, corpusRow2]]),
+  });
+
+  await h.api.runDocumentFilter('test');
+  assert.strictEqual(h.ctx.filterIsActive, true, 'a current text filter run applies');
+  assert.deepStrictEqual(Array.from(h.ctx.filterHits), [2],
+    'the text filter finds the matching row from the corpus');
+  assert.ok(h.calls.renderList >= 1, 'applying the filter repaints the list');
+
+  const live = h.ctx.segments[1];
+  assert.strictEqual(live.tgt, 'needle in text', 'the hit row is materialized from the corpus');
+  assert.notStrictEqual(live, corpusRow2,
+    'the live row is a copy, not an alias of the cached corpus row');
+  assert.notStrictEqual(live, h.textCorpus.byNo.get(2));
+  live.tgt = 'local user edit';
+  assert.strictEqual(corpusRow2.tgt, 'needle in text',
+    'editing the live row does not rewrite the saved corpus cache');
+  assert.strictEqual(h.textCorpus.byNo.get(2).tgt, 'needle in text');
+  assert.strictEqual(h.ctx.segments[0], seg1,
+    'virtual rows outside the hit set keep their existing live object');
+}
+
+(async () => {
+  await supersededPreflightRunCannotReviveState();
+  await supersededLoadedRunCannotApplyOrWriteState();
+  await liveFilteredRowsAreCopiesNotCorpusAliases();
+  console.log('FILTER_RUN_TEST: PASS');
+})().catch((error) => {
+  console.error(error.stack || error);
+  process.exit(1);
+});

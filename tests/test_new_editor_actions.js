@@ -38,7 +38,8 @@ function makeEl(tag, attrs) {
   };
 }
 
-function load() {
+function load(options) {
+  const opts = options || {};
   const pm = makeEl('div', { class: 'ProseMirror', contenteditable: 'true' });
   const rows = [];
   for (let i = 1; i <= 5; i++) {
@@ -96,7 +97,7 @@ function load() {
   const context = {
     console, URL, JSON, Date, Promise, Object, Array, String, Number, Boolean, Math,
     parseInt, isFinite, encodeURIComponent, decodeURIComponent,
-    setTimeout, setInterval: () => 0, clearInterval() {},
+    setTimeout: opts.setTimeout || setTimeout, setInterval: () => 0, clearInterval() {},
     Event: function (type, opts) { return { type, bubbles: !!(opts && opts.bubbles) }; },
     KeyboardEvent: function (type, init) {
       Object.assign(this, { type, bubbles: !!(init && init.bubbles) }, init || {});
@@ -170,6 +171,54 @@ assert.strictEqual(cap.features.reject, true);
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Slow partiallyEdited confirm job: the bridge keeps polling with backoff and,
+// once the bounded poll budget is spent, reports a *pending* (not failed)
+// action so the workspace can keep its optimistic row without a failure flap.
+function makeFakeTimers() {
+  const timers = [];
+  const seenDelays = [];
+  return {
+    timers,
+    seenDelays,
+    setTimeout(fn, ms) {
+      timers.push({ fn, ms: Number(ms) || 0 });
+      return timers.length;
+    },
+    async flush(rounds) {
+      for (let i = 0; i < (rounds || 12); i += 1) await new Promise((resolve) => setImmediate(resolve));
+    },
+    async drive(limit) {
+      const max = limit || 500;
+      await this.flush();
+      let steps = 0;
+      while (timers.length && steps < max) {
+        const next = timers.shift();
+        seenDelays.push(next.ms);
+        next.fn();
+        steps += 1;
+        await this.flush();
+      }
+      return { steps, remaining: timers.length };
+    },
+  };
+}
+
+async function driveSlowConfirm(statusQueue) {
+  const clock = makeFakeTimers();
+  const ctx = load({ setTimeout: clock.setTimeout });
+  ctx.__rowStatusQueue = statusQueue.slice();
+  ctx.__fetches.length = 0;
+  ctx.__pushes.length = 0;
+  const ret = ctx.__md.api.confirmSegment(5, '4', 'confirm:0:row-7:1');
+  assert.strictEqual(ret.ok, true, 'slow confirm request is accepted');
+  assert.strictEqual(ret.pending, true);
+  const driven = await clock.drive();
+  assert.strictEqual(driven.remaining, 0, 'the confirm poll loop always terminates within its bound');
+  const pushes = ctx.__pushes.map((payload) => (typeof payload === 'string' ? JSON.parse(payload) : payload));
+  const rowReads = ctx.__fetches.filter((f) => f.url.endsWith('/rows'));
+  return { ctx, ret, pushes, rowReads, clock, driven };
+}
 
 (async () => {
   // 1) 确认第 5 行：rowNo=5 → rowId=4，走原生批量 rows/confirm，再轮询行状态。
@@ -391,6 +440,52 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const wr = jsonPushes.find((p) => p.type === 'row-write-result').data;
   assert.strictEqual(wr.rowNo, 5);
   assert.strictEqual(wr.mappedStatus, 'edited');
+
+  // 8) Slow partiallyEdited confirm job: keep polling with backoff, then report
+  //    pending at the bound — never a false failure or false success ack.
+  {
+    const slow = await driveSlowConfirm(Array.from({ length: 40 }, () => 'partiallyEdited'));
+    const resultPush = slow.pushes.find((p) => p.type === 'row-action-result');
+    assert.ok(resultPush, 'a bounded slow confirm still reports its outcome');
+    assert.strictEqual(resultPush.data.ok, false);
+    assert.strictEqual(resultPush.data.pending, true,
+      'a still-partiallyEdited confirm at the polling bound is pending, not failed');
+    assert.strictEqual(resultPush.data.action, 'confirm');
+    assert.strictEqual(resultPush.data.rowNo, 5);
+    assert.strictEqual(String(resultPush.data.rowId), '4');
+    assert.strictEqual(resultPush.data.status, 'partiallyEdited');
+    assert.strictEqual(String(resultPush.data.requestId), 'confirm:0:row-7:1');
+    assert.ok(String(resultPush.data.err).includes('确认处理中'), JSON.stringify(resultPush.data));
+    assert.ok(!slow.pushes.some((p) => p.type === 'row-action-result' && p.data && p.data.ok),
+      'a slow confirm never emits a success ack while the row stays partiallyEdited');
+    assert.strictEqual(slow.rowReads.length, 30,
+      'the poll loop is bounded to 30 row readbacks before reporting pending');
+    assert.strictEqual(slow.rowReads.filter((f) => !f.body || f.body.scope !== 'entireRow').length, 0,
+      'every confirm poll is a full-row read of the target row');
+    assert.ok(slow.clock.seenDelays.includes(300) && slow.clock.seenDelays.includes(600),
+      'slow polling backs off from 300ms to 600ms: ' + JSON.stringify(slow.clock.seenDelays));
+    const simulatedWait = slow.clock.seenDelays.reduce((sum, ms) => sum + ms, 0);
+    assert.ok(simulatedWait > 0 && simulatedWait <= 20000,
+      'the bounded polling worst case stays under a 20s simulated wait: ' + simulatedWait);
+  }
+  // 9) Slow but eventually-confirming job: the same loop converges to success
+  //    and never also emits the pending result.
+  {
+    const slowSettled = await driveSlowConfirm(
+      Array(10).fill('partiallyEdited').concat(['reviewer1Confirmed', 'reviewer1Confirmed']));
+    const ack = slowSettled.pushes.find((p) => (
+      p.type === 'row-action-result' && p.data && p.data.action === 'confirm'
+    ));
+    assert.ok(ack, JSON.stringify(slowSettled.pushes));
+    assert.strictEqual(ack.data.ok, true,
+      'a slow job that eventually reaches confirmed reports success');
+    assert.strictEqual(ack.data.mappedStatus, 'reviewer1');
+    assert.ok(!slowSettled.pushes.some((p) => (
+      p.type === 'row-action-result' && p.data && p.data.pending
+    )), 'a job that settles late must not also emit a pending result');
+    assert.ok(slowSettled.clock.seenDelays.includes(600),
+      'polling backed off to 600ms while the job was slow');
+  }
 
   console.log('NEW_EDITOR_ACTIONS_TEST: PASS (offline only)');
 })().catch((e) => {

@@ -5,45 +5,19 @@ const path = require('path');
 const vm = require('vm');
 
 const APP = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
-const SYNC = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'engine-sync.js'), 'utf8');
 const EDITOR = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'editor-render.js'), 'utf8');
-const FILTER = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'filter-run.js'), 'utf8');
 
-// A document switch must keep the old virtual window alive until the new
-// snapshot is installed. Disabling it early lets an interim renderSegmentList
-// fall back to the full 3618-row HTML path during the swap.
-(function virtualSwitchGuard() {
-  const applyAt = SYNC.indexOf('applySnapshot(normalized.result, { documentChanged: docChanged });');
-  const disableAt = SYNC.indexOf('setVirtualRowsEnabled(false);');
-  assert.ok(applyAt > 0 && disableAt > applyAt, 'virtual rows stay enabled until replacement snapshot install');
-  const earlyBlock = SYNC.slice(SYNC.indexOf('if (docChanged) {'), applyAt);
-  assert.ok(earlyBlock.length > 0 && !earlyBlock.includes('setVirtualRowsEnabled(false)'));
-  assert.ok(earlyBlock.includes('setVirtualDocumentUrl("")'),
-    'document identity is still invalidated while the swap is in flight');
-  const after = SYNC.slice(disableAt);
-  assert.ok(after.includes('setVirtualTotal(0)'), 'new-document virtual total is reset only after swap');
-  // E333: a no-memory fallback selects row 1 without selectSegment, so the
-  // document swap itself must clear the old deep viewport before any scaffold
-  // render and refresh progress metadata for the new file.
-  const resetAt = SYNC.indexOf('resetSegmentListForDocumentChange();', applyAt);
-  const scaffoldAt = SYNC.indexOf('ensureVirtualScaffold();', applyAt);
-  assert.ok(resetAt > applyAt && resetAt < scaffoldAt,
-    'document swap resets list scroll/anchor before building/rendering the new scaffold');
-  assert.ok(SYNC.includes('refreshPageMeta()'), 'document swap refreshes progress metadata for the new document');
-  assert.ok(SYNC.includes('if (!docChanged) window.SerapiLocalEditState.restore(getSegments(), localEditStates);'),
-    'previous-document dirty edits are never restored onto same-numbered rows after a document switch');
-  assert.ok(SYNC.includes('if (!getVirtualDocumentUrl() || getVirtualDocumentUrl() !== getCurrentDocumentUrl()) return Promise.resolve(false);'),
-    'virtual loads are gated while the next document snapshot is still being fetched');
-})();
-
-(function filterPreflightGuard() {
-  assert.ok(FILTER.includes('const preflightSeq = Number(runState.seq || 0) + 1;')
-    && FILTER.includes('const preflightCurrent = () => Number(runState.seq) === preflightSeq;')
-    && FILTER.includes('if (!preflightCurrent()) return false;'),
-    'filter preflight awaits cannot revive a superseded run state');
-  assert.ok(FILTER.includes('ctx.segments[no - 1] = Object.assign({}, row);'),
-    'live rows are copies, not aliases of the cached saved corpus');
-})();
+// Behavior: virtual document-switch ordering (old virtual window kept until
+// the replacement snapshot installs, virtual URL cleared during the await,
+// total/scroll reset after the swap, progress refresh, no old local-edit
+// restore, virtual URL gate) is asserted by
+// tests/test_engine_generation_guards.js:documentSwitchOrdersVirtualResetAndSkipsOldEditRestore
+// and :virtualBlockLoadsRequireMatchingDocumentUrl.
+//
+// Behavior: filter preflight/run superseded runs cannot revive or write state,
+// and merged live rows are copies rather than corpus aliases, are asserted by
+// tests/test_filter_run.js (superseded preflight, superseded load, live-row
+// alias cases).
 
 // applyPreviewContext must be O(rows + segments), not rows × segments, and must
 // keep only the compact fields the workspace reads.

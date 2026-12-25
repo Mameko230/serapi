@@ -25,6 +25,9 @@ function makeHarness(options) {
   const merged = [];
   const loads = [];
   const enableCalls = [];
+  const patches = [];
+  const listRenders = [];
+  const editorRenders = [];
   const host = opts.host || {};
   const ctx = {
     virtualRowsEnabled: opts.virtualRowsEnabled !== false,
@@ -32,20 +35,23 @@ function makeHarness(options) {
     virtualLoadingBlocks: new Set(),
     virtualBlockLoadedAt: new Map(),
     virtualBlockStale: new Set(),
-    segments: [{ no: 1, key: 'row-1', _virtual: false, _detailLoaded: true }],
+    segments: opts.segments || [{ no: 1, key: 'row-1', _virtual: false, _detailLoaded: true }],
     state: { current: 0 },
   };
   const api = context.window.SerapiVirtualBlock.create({
-    document: { querySelector: () => null },
+    document: opts.document || { querySelector: () => null },
     window: { serapiHost: host },
     ctx,
     VIRTUAL_BLOCK_SIZE: 100,
     getDocumentGeneration: () => generation,
-    mergeVirtualRows: (rows) => { merged.push(rows); },
+    mergeVirtualRows: (rows) => {
+      merged.push(rows);
+      if (typeof opts.mergeVirtualRows === 'function') opts.mergeVirtualRows(rows, ctx);
+    },
     makeVirtualPlaceholder: (no) => ({ no, _virtual: true }),
-    renderSegmentList: () => {},
-    patchSegmentListRow: () => {},
-    renderEditor: () => {},
+    renderSegmentList: () => { listRenders.push('list'); },
+    patchSegmentListRow: (seg) => { patches.push({ no: seg && seg.no, key: seg && seg.key }); },
+    renderEditor: (seg) => { editorRenders.push(seg && seg.no); },
     loadSegmentDetail: (index) => { loads.push(index); },
     enableVirtualRows: (total, loaded) => {
       enableCalls.push([total, loaded]);
@@ -54,7 +60,7 @@ function makeHarness(options) {
     getDocumentRowTotal: () => Number(opts.documentRowTotal) || 100,
   });
   return {
-    api, ctx, merged, loads, enableCalls,
+    api, ctx, merged, loads, enableCalls, patches, listRenders, editorRenders,
     setGeneration(value) { generation = value; },
   };
 }
@@ -158,12 +164,90 @@ async function testStalePreloadIsDiscarded() {
   assert.strictEqual(h.merged.length, 0);
 }
 
+function makeBlockPatchHarness() {
+  const placeholders = Array.from({ length: 100 }, (_, i) => ({
+    no: i + 1, key: null, _virtual: true, _loading: true,
+  }));
+  const listNodes = [1, 2, 3].map((no) => ({ dataset: { no: String(no) } }));
+  const list = {
+    scrollTop: 512,
+    querySelectorAll: (selector) => (selector === '.seg' ? listNodes : []),
+  };
+  const document = {
+    querySelector: (selector) => (selector === '#segList' ? list : null),
+  };
+  const rows = [
+    { rowNo: 1, key: 'row-1' },
+    { rowNo: 2, key: 'row-2' },
+    { rowNo: 3, key: 'row-3' },
+  ];
+  return makeHarness({
+    segments: placeholders,
+    document,
+    host: {
+      invokeEngineApi: async (name) => {
+        assert.strictEqual(name, 'windowRows');
+        return { ok: true, value: { ok: true, rows, total: 100 } };
+      },
+      sidecar: {
+        call: async () => ({
+          ok: true,
+          result: {
+            segments: rows.map((row) => ({
+              no: row.rowNo, key: row.key, src: 's', tgt: 't', _detailLoaded: true,
+            })),
+          },
+        }),
+      },
+    },
+    mergeVirtualRows: (segments, ctx) => {
+      for (const row of segments) {
+        ctx.segments[Number(row.no) - 1] = Object.assign({}, row, {
+          _virtual: false, _loading: false, _detailLoaded: true,
+        });
+      }
+    },
+  });
+}
+
+async function testForegroundBlockLoadPatchesVisibleRows() {
+  const h = makeBlockPatchHarness();
+  assert.strictEqual(await h.api.loadNow(1, false), true);
+  assert.deepStrictEqual(h.patches.map((patch) => patch.no), [1, 2, 3],
+    'foreground block load patches each visible row that changed from a virtual placeholder');
+  assert.deepStrictEqual(h.listRenders, [],
+    'foreground block load patches rows in place instead of repainting the whole list');
+  assert.deepStrictEqual(h.editorRenders, [1],
+    'a focused row that was a skeleton is re-rendered once the block arrives');
+  assert.deepStrictEqual(h.loads, [0],
+    'the focused row detail is reloaded once after its block arrives');
+  assert.strictEqual(h.ctx.virtualLoadedBlocks.has(1), true);
+  assert.strictEqual(h.ctx.virtualLoadingBlocks.size, 0);
+}
+
+async function testBackgroundBlockLoadDoesNotRepaintOrPatch() {
+  const h = makeBlockPatchHarness();
+  assert.strictEqual(await h.api.loadNow(1, true), true);
+  assert.strictEqual(h.merged.length, 1, 'the background block rows are still merged into the model');
+  assert.deepStrictEqual(h.patches, [],
+    'background block loads do not patch segments');
+  assert.deepStrictEqual(h.listRenders, [],
+    'background block loads do not repaint the segment list');
+  assert.deepStrictEqual(h.editorRenders, [],
+    'background block loads do not re-render the editor or steal caret focus');
+  assert.deepStrictEqual(h.loads, [],
+    'background block loads do not trigger detail/status repaints');
+  assert.strictEqual(h.ctx.virtualLoadedBlocks.has(1), true);
+}
+
 (async () => {
   await testStaleBlockIsDiscarded();
   await testFreshBlockIsMerged();
   await testPreloadExpandsScaffoldBeforeFirstPaint();
   await testPreloadRejectsUnverifiedTarget();
   await testStalePreloadIsDiscarded();
+  await testForegroundBlockLoadPatchesVisibleRows();
+  await testBackgroundBlockLoadDoesNotRepaintOrPatch();
   console.log('VIRTUAL_BLOCK_GENERATION_TEST: PASS');
 })().catch((error) => {
   console.error(error);
