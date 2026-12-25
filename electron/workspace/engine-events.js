@@ -17,26 +17,9 @@
         d.state = "degraded"; d.errorCode = "adapter-schema-unsupported";
       }
       if (typeof deps.setBridgeStatus === "function") deps.setBridgeStatus(d);
-      if (["failed", "timeout", "degraded"].includes(String(d.state || ""))) {
-        const code = String(d.errorCode || "unknown").slice(0, 48);
-        deps.toast("Bridge 未就绪（" + code + "）：已禁用写操作，请刷新或重载 Engine Tab");
-        let button = document.getElementById("bridgeReloadBtn");
-        if (!button) {
-          button = document.createElement("button");
-          button.id = "bridgeReloadBtn";
-          button.type = "button";
-          button.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:9999";
-          button.addEventListener("click", () => {
-            const host = window.serapiHost;
-            if (host && typeof host.reloadEngine === "function") host.reloadEngine();
-          });
-          document.body.appendChild(button);
-        }
-        button.textContent = "Reload Engine (bridge not ready: " + code + ")";
-      } else if (String(d.state || "") === "ready") {
-        const button = document.getElementById("bridgeReloadBtn");
-        if (button) button.remove();
-      }
+      // Bridge health is internal state: non-ready handlers still block writes
+      // and actual write attempts surface their own actionable error. Do not
+      // toast every background handshake or inject a floating debug button.
       return;
     }
     if (event.type === "row-content-updated") {
@@ -165,7 +148,6 @@ if (event.type === "row-action-result") {
           deps.$("#targetState").textContent = deps.targetStateText(seg);
         }
         deps.$("#statusNote").textContent = `第 ${seg.no} 段 · ${deps.statusLabel(mapped)}`;
-        deps.toast(`第 ${seg.no} 段 · ${deps.statusLabel(mapped)}`);
         setTimeout(() => { deps.refreshVisibleStatuses().catch(() => {}); }, 500);
       } else if (d.action === "confirm" && d.pending) {
         // The action was accepted but the native batch job is still reporting
@@ -174,7 +156,6 @@ if (event.type === "row-action-result") {
         const key = String(seg.key);
         deps.statusAuthority.begin(key, "confirmed", 30000, "confirm");
         deps.$("#statusNote").textContent = `第 ${seg.no} 段 · 确认处理中`;
-        deps.toast("确认请求已受理，服务端仍在处理");
         setTimeout(() => { deps.refreshVisibleStatuses().catch(() => {}); }, 3000);
       } else {
         delete seg._confirmRequestId;

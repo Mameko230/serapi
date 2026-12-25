@@ -13,6 +13,7 @@
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
 | 待发版 | fix | E397 Ctrl+R 重载后连接标签误显示未连接 | #383 | Mameko230 | 行为测试 + dev 真机 Ctrl+R |
+| 待发版 | ui | E398 底部浮窗收敛：静默后台状态与重复成功提示 | #384 | Mameko230 | 行为测试 + dev 真机（见详细记录） |
 | 待发版 | perf | CPU 性能预算进入全量 CI（过滤/TM 跳转/命中身份） | #361 | Mameko230 | `tests/test_perf_budget.js` |
 | 待发版 | release | Release body 由 evidence 生成（ADR-0031） | #361 | Mameko230 | `tests/test_release_notes.py` |
 | 待发版 | chore | 精确 pin 运行时/打包依赖；Dependabot 分组；CI runtime audit | #361 | Mameko230 | `tests/test_dependency_policy.py` + npm audit |
@@ -29,6 +30,12 @@
 - **实现**：由 `workspaceSource === "engine-listRows"` 计算连接状态，先调用 `setConnectionState(connected)`，再尝试更新仅为兼容旧 DOM 外壳保留的可选 `#dataSource`；删除不再可达的旧“已加载 memoQ 实时数据”成功 toast（不复活浮窗）。未改数据来源、桥接状态机、写回、存储或网络。
 - **数据流向/边界**：无新增网络/存储/IPC；只根据现有内存状态更新可见连接标签，不记录或输出正文、URL、GUID、账号。
 - **守卫与验证**：新增 `tests/test_workspace_connection_state.js`（真实 app 函数；缺失/存在旧节点，engine-listRows 显示已连接、非 engine 显示未连接，且无成功 toast）；`run_all --full` 191/191、Electron 12/12、`check_arch` PASS。dev 真机合成测试文档严格重载：timeOrigin 变化且旧 marker 消失后，`memoQ 未连接 → memoQ 已连接`、offline class 移除、segments=2500、记忆段保留、`virtualDocumentUrl` 匹配、无 loading/booting 标志、无运行时异常。
+### E398 底部浮窗收敛（2026-12-26）
+
+- **问题/决定（B，用户反馈）**：底部全局 toast 过于频繁，包括后台 bridge handshake 未就绪、自动更新检查提示“已是最新版本”、文档就绪/成功确认等不需要用户处理的代码层状态。用户要求只在有必要提醒时弹，例如核验失败。
+- **实现（owner `engine-events.js`、`engine-sync.js`、`update-center.js`；`app.js` 只删现有 toast 调用）**：`bridge-status` 的 failed/timeout/degraded 只记录桥接健康并保持写操作阻断，不再 toast，也不再动态插入 `bridgeReloadBtn` 调试按钮；自动更新检查的失败/已是最新版本结果只更新设置页状态，手动检查仍用自带结果面板、发现新版本仍打开更新浮层；移除文档就绪、实时数据加载、确认成功/待处理、草稿恢复/丢弃后的重复 toast。核验失败、确认未生效、写回/保存失败且草稿保留、远端冲突/写回不一致以及动作触发的阻断原因全部保留。
+- **数据流向/边界**：无新增网络、存储、IPC 或写回语义；只移除 UI 通知和动态临时调试 DOM。不读取/记录文档正文、URL、GUID 或账号。保留写操作策略及 `Bridge 未就绪` 的按动作阻断提示（如术语写入尝试）。
+- **守卫与验证**：`tests/test_engine_events.js`（后台 health 变化无 toast/无按钮，仍阻断写入；确认成功/待处理静默，失败仍提示）、`tests/test_update_center.js`（自动检查静默、手动结果保留）、`tests/test_engine_generation_guards.js`（文档就绪无 toast）、`tests/test_quiet_notifications.js`（草稿选择仍生效且无重复 toast）；`run_all --full` 191/191、Electron 12/12、`check_arch` PASS。dev 真机见 PR #384 验证记录。
 
 ### Release body 从 evidence 生成（ADR-0031）
 

@@ -907,12 +907,12 @@ function promptDraftRestore(seg) {
         delete seg._draftConflict;
         const live = segments[state.current];
         if (live === seg) renderEditor(seg);
-        toast(`第 ${seg.no} 段：已恢复本地草稿`);
+        // The selected dialog choice is already visible; no duplicate toast.
       }
     } else if (choice === "discard") {
       clearDraft(seg);
       delete seg._draftPending;
-      toast(`第 ${seg.no} 段：已丢弃本地草稿`);
+      // The discard is visible in the row; skip a redundant success toast.
     }
     // cancel：保留草稿与标记，下次进入该段再次询问
   }).catch(() => {});
