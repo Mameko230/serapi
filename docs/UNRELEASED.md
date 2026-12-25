@@ -2,7 +2,7 @@
 
 > 基线：`v2.5.5`
 > 最后更新：2026-12-25
-> 维护规则：**每个合入 `main` 的功能或修复，作者在同一个 PR 里加一条**。`CHANGELOG.md` 和 `docs/RELEASE_$ver.md` 只在发版时由 release manager 从本文件整理，不在这里写发布历史。
+> 维护规则：**每个合入 `main` 的功能或修复，作者在同一个 PR 里加一条**。`CHANGELOG.md` 只收已发布版本；`docs/release-evidence.json` 的 `notes` 是 Release body 摘要的来源，最终正文由 `scripts/release_notes.py` 生成，不在这里写发布历史。
 
 ## 待发版摘要
 
@@ -12,13 +12,19 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | release | Release body 由 evidence 生成（ADR-0031） | #361 | Mameko230 | `tests/test_release_notes.py` |
 | 待发版 | chore | 精确 pin 运行时/打包依赖；Dependabot 分组；CI runtime audit | #361 | Mameko230 | `tests/test_dependency_policy.py` + npm audit |
 | 待发版 | chore | 治理文档机器事实块由脚本生成并接入 check_arch | #361 | Mameko230 | `tests/test_sync_docs.py` |
 | — | — | （2.5.5 已发布，待发版条目已清空） | — | — | — |
 
 ## 详细记录
 
-<!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+<!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### Release body 从 evidence 生成（ADR-0031）
+
+- `scripts/release_notes.py` 先复用 `release_channel.validate_evidence()`，再从 `release-evidence.json` 渲染 `## 更新摘要`、channel、P0 证据表和 installer checksum 行；tag workflow 不再读取手写 `RELEASE_$ver.md`。
+- `tests/test_release_notes.py` 覆盖 latest/prerelease、notes/证据变化、错误 version/installer、notes 含 `##` 失败关闭；`tests/test_release_workflow.py` 改为要求 workflow 调用生成器并禁止读手写正文。
 
 ### 治理文档机器事实块（2026-12-25）
 

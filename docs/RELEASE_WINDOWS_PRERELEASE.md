@@ -10,7 +10,7 @@
    - `channel: prerelease`：P0 真机未复测时使用，`make_latest=false`；
    - workflow 调 `scripts/release_channel.py`，不再硬编码 latest；
 3. **Windows Setup 必须构建**，由 tag 触发的 workflow 构建并上传；本地也可构建用于冒烟/校验；不再构建 portable；
-4. 必须更新 `docs/RELEASE_$ver.md` 和 `docs/release-evidence.json`，Release body 同时作为应用内更新摘要来源；
+4. 必须更新 `docs/release-evidence.json`（含 `notes`）；最终 Release body 由 `scripts/release_notes.py` 从 evidence 与构建出的 Setup 生成，`## 更新摘要` 同时供应用内更新弹窗读取；不再用手写 `docs/release/RELEASE_$ver.md` 作为正文输入；
 5. 仍需 L0 全量测试 + Electron contracts 通过。
 
 ## macOS：暂停
@@ -32,4 +32,4 @@
 - [ ] `docs/release-evidence.json` 的 channel 与 workflow 输出一致
 - [ ] channel=latest 时 P0 evidence 全部 pass；否则发 prerelease
 - [ ] 本机没有把 dist/vendor 产物提交进仓库
-- [ ] `docs/RELEASE_$ver.md` 含程序更新摘要
+- [ ] workflow 生成的 Release body 含 `## 更新摘要`，其内容来自 `release-evidence.json.notes`

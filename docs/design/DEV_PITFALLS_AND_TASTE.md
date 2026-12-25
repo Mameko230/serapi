@@ -53,13 +53,14 @@ Serapi 的难点通常不在“功能能不能写出来”，而在：
   installer: Serapi-Setup-x.y.z.exe  <size> bytes  SHA256 <hash>
   ```
 
-- 后来用人工整理的 release notes 覆盖 body，把这行删了；
+- 旧流程曾用人工整理的 release notes 覆盖 body，把这行删了；
 - 旧客户端的 Atom 更新检查只认这行，于是显示“当前版本缺少可校验的安装包”；
 - 用 PowerShell 临时文件同步 body 时又把 UTF-8 写坏，GitHub 页面出现乱码。
 
 **规则**
 
-- 可以改 release notes，但必须保留 `installer:` 机器行；
+- Release body 现在由 `scripts/release_notes.py` 从 `docs/release-evidence.json` 和构建出的 Setup 生成；改摘要去改 evidence 的 `notes` 并重跑，不手改最终 body；
+- 紧急情况下人工编辑 body 也必须保留 `installer:` 机器行，且事后把修正回收进 evidence/生成器；
 - 写入 GitHub Release body 时使用 UTF-8（推荐 Node 直接读写或 `gh --notes-file` 指向已确认 UTF-8 的文档）；
 - 不要把 PowerShell 的显示编码当成文件编码；
 - 更新器现已支持 Atom 缺 checksum 时回退 GitHub API asset digest，但**不要因此故意删除机器行**。
