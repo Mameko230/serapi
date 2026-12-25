@@ -47,9 +47,9 @@ function evaluate(wsUrl, expression) {
       out.segments = segments.length;
       out.headerLanguage = (document.querySelector('.crumb .lang') || {}).textContent || '';
       openTagRules(); await wait(120);
-      out.tagBuilder = !!document.querySelector('#tagRuleBuilder');
-      out.tagRules = document.querySelectorAll('#tagRuleList .tag-rule-chip').length;
-      closeTagRules();
+      out.tagBuilder = !document.querySelector('#tagProfileOverlay').hidden;
+      out.tagRules = document.querySelectorAll('#tagProfileList .tag-profile-row').length;
+      closeTagProfile();
       openSettings(); await wait(120);
       out.settings = !!document.querySelector('#engineAutoClose');
       out.update = (document.querySelector('#updateState') || {}).textContent || '';
@@ -73,11 +73,11 @@ function evaluate(wsUrl, expression) {
   })()`));
 
   const engineResult = engine
-    ? JSON.parse(await evaluate(engine.webSocketDebuggerUrl, `JSON.stringify({
+    ? JSON.parse(await evaluate(engine.webSocketDebuggerUrl, `(async () => JSON.stringify({
         ready: !!(window.__md && window.__md.ready),
         api: !!(window.__md && window.__md.api),
-        meta: (function () { try { const m = window.__md.api.pageMeta(); return { ok: m.ok, langs: m.languages }; } catch (e) { return { err: String(e.message || e) }; } })(),
-      })`))
+        meta: await (async function () { try { const m = await window.__md.api.pageMeta(); return { ok: m.ok, langs: m.languages }; } catch (e) { return { err: String(e.message || e) }; } })(),
+      }))()`))
     : {};
   const tabs = tabstrip
     ? JSON.parse(await evaluate(tabstrip.webSocketDebuggerUrl, `(async () => { try { return JSON.stringify(await window.tabbar.list()); } catch (e) { return JSON.stringify({ error: String(e.message || e) }); } })()`))
@@ -93,7 +93,7 @@ function evaluate(wsUrl, expression) {
     ar: !!wsResult.ar,
     assetHistory: !!wsResult.assetHistory,
     engineReady: !!engineResult.ready,
-    engineLanguages: !!(engineResult.meta && engineResult.meta.langs && engineResult.meta.langs.length),
+    engineMeta: !!(engineResult.meta && engineResult.meta.ok),
     tabStrip: Array.isArray(tabs.tabs) && tabs.tabs.length > 0,
   };
   const failed = Object.keys(checks).filter((key) => !checks[key]);

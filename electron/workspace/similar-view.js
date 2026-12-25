@@ -60,12 +60,12 @@
       const scopeEl = document.querySelector("#similarScope");
       if (!listEl || !detailEl) return;
       const drawer = document.querySelector("#similarOverlay");
-      if (drawer && drawer.hidden) return;
       rememberSegments();
       if (!current || !window.SerapiSimilar) {
         setCandidates([]);
         setDetailOpen(false);
         if (countEl) countEl.textContent = "0";
+        if (drawer && drawer.hidden) return;
         listEl.innerHTML = '<div class="similar-empty">没有当前段</div>';
         detailEl.innerHTML = "";
         detailEl.hidden = true;
@@ -91,6 +91,10 @@
           : "查找同句式组";
       }
       if (scopeEl) scopeEl.textContent = `已看 ${corpus.length} 段`;
+      // Keep the compact count/tooltip current while the drawer is closed. A
+      // scheduled refresh after row changes must not require opening the
+      // drawer before the user can trust the badge.
+      if (drawer && drawer.hidden) return;
       if (!candidates.length) {
         setDetailOpen(false);
         listEl.innerHTML = '<div class="similar-empty">当前已加载/滚动过的段里没有相似句；继续加载后会自动更新。</div>';

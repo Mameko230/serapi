@@ -577,6 +577,7 @@ function makeBootHarness(segments) {
     scheduleEngineRefresh: log('scheduleEngineRefresh'), pollEngineForRealRows: log('pollEngineForRealRows'),
     maybeRestoreSession: log('maybeRestoreSession'),
     renderSegmentList: log('renderSegmentList'), renderContext: log('renderContext'),
+    revealSegmentInList: log('revealSegmentInList'),
     renderEditor: (seg) => {
       events.push(['renderEditor', seg && seg.no, bodyClasses.contains('startup-booting'), !splashEl.hidden]);
     },
