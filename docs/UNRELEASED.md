@@ -12,11 +12,17 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | chore | 治理文档机器事实块由脚本生成并接入 check_arch | #361 | Mameko230 | `tests/test_sync_docs.py` |
 | — | — | （2.5.5 已发布，待发版条目已清空） | — | — | — |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/RELEASE_$ver.md，并清空待发版条目。-->
+
+### 治理文档机器事实块（2026-12-25）
+
+- `docs/MODULE_GOVERNANCE.md` 与 `CONTEXT_STATE.md` 中的 workspace 计数改成标记块，由 `scripts/sync_docs.py --write` 从 module graph、`app.js`、owner map 和 `architecture_budget.py` 生成；手改生成块会让 `--check` 失败。
+- 守卫 `tests/test_sync_docs.py` 已纳入 `scripts/check_arch.py`；覆盖生成一致、漂移失败和标记缺失 fail-closed，不生成叙事正文、不增加新依赖。
 
 ### E383 确认核验提速 + 待核验徽标（ADR-0030；已折入 2.5.4）
 
