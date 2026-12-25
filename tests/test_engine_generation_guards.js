@@ -117,7 +117,7 @@ function makeHarness(options) {
     hitsCache, hitsManager,
     writeDivergedNotified: new Set(), remoteConflictNotified: new Set(),
     remoteContentRows: new Map(),
-    REMOTE_CONTENT_FIELDS: ['tgt', 'tgtLines', 'tgtRuns', 'src', 'srcLines', 'srcRuns', 'status'],
+    REMOTE_CONTENT_FIELDS: ['tgt', 'tgtLines', 'tgtRuns', 'src', 'srcLines', 'srcRuns', 'status', 'rate'],
     virtualLoadedBlocks: new Set(), virtualLoadingBlocks: new Set(), virtualBlockPromises: new Map(),
     virtualBlockLoadedAt: new Map(), virtualBlockStale: new Set(),
     segmentDetailCache: new Map(), segmentDetailInFlight: new Map(),
@@ -445,6 +445,60 @@ async function virtualPeriodicPatchDoesNotDowngradeConfirmedRow() {
   assert.strictEqual(h.verifyScheduled.length, 1,
     'E377: a blocked lower listRows status is routed to the existing read-only verification');
   assert.strictEqual(String(h.verifyScheduled[0].key), 'k1');
+}
+
+// E394: long documents use the virtual periodic patch path, which used to copy
+// status/text only and silently drop matchRate/similarity changes.
+async function virtualPeriodicPatchAppliesRateOnlyChange() {
+  const h = makeVirtualRowsHarness({
+    segments: [
+      makeSegment(1, { key: 'k1', rate: 40, src: 'row1-src', tgt: 'row1-tgt', tgtLines: ['row1-tgt'], status: 'confirmed' }),
+      makeSegment(2, { key: 'k2', rate: 30, src: 'row2-src', tgt: 'row2-tgt', tgtLines: ['row2-tgt'], status: 'edited' }),
+    ],
+    listRows: [
+      { rowNo: 1, key: 'k1', status: 'confirmed', tmRate: 92 },
+      { rowNo: 2, key: 'k2', status: 'edited', tmRate: 30 },
+    ],
+  });
+  const ok = await h.api.refreshWorkspaceFromEngine();
+  assert.strictEqual(ok, true, 'virtual periodic refresh with a rate-only change completes');
+  assert.strictEqual(h.getSegments()[0].rate, 92,
+    'E394: listRows matchRate updates the virtual row rate even when text/status are unchanged');
+  assert.deepStrictEqual(h.patched.map((patch) => patch.no), [1],
+    'E394: a rate-only change patches only that list row');
+  assert.strictEqual(h.getSegments()[1].rate, 30, 'an unchanged rate is left untouched');
+  assert.strictEqual(h.activity.renderEditor, 0,
+    'a rate-only list patch never rebuilds the editor');
+  assert.strictEqual(h.activity.detailSync, 0,
+    'a rate-only list patch never reloads segment detail');
+}
+
+// E394: single-row refresh (rows_api refresh -> row-content-updated) and
+// optimistic TM-insert updates also feed the same rate field.
+function rateOnlyRemoteUpdateAndHitInsertRate() {
+  const h = makeHarness({ initialTarget: 'old-tgt' });
+  const seg = h.getSegments()[0];
+  seg.rate = 40;
+  const patchedBefore = h.patched.length;
+  h.api.applyRemoteSegment({
+    no: 1, key: 'k1', status: 'edited', src: 'old-src', tgt: 'old-tgt',
+    srcLines: ['old-src'], tgtLines: ['old-tgt'], rate: 93,
+  });
+  assert.strictEqual(seg.rate, 93, 'a rate-only remote segment update is applied');
+  assert.strictEqual(h.patched.length, patchedBefore + 1, 'rate-only remote update patches the list row');
+  assert.strictEqual(h.activity.renderEditor, 0, 'rate-only remote update does not rebuild the editor');
+  assert.strictEqual(h.activity.detailSync, 0, 'rate-only remote update does not reload detail');
+
+  assert.strictEqual(h.api.noteHitInserted(seg, { type: 'TM', rate: '88%' }), true,
+    'inserting a TM hit updates the row similarity optimistically');
+  assert.strictEqual(seg.rate, 88);
+  assert.strictEqual(h.api.noteHitInserted(seg, { type: 'TB', rate: '99%' }), false,
+    'a TB hit does not change similarity');
+  assert.strictEqual(h.api.noteHitInserted(seg, { type: 'TM', rate: '' }), false,
+    'a malformed TM rate is ignored');
+  assert.strictEqual(seg.rate, 88, 'ignored hits leave the similarity unchanged');
+  assert.strictEqual(h.api.noteHitInserted(seg, { type: 'TM', rate: '88%' }), false,
+    'the same rate is idempotent and does not repatch');
 }
 
 async function virtualPeriodicPatchKeepsLegacyNoFreshStatusBehavior() {
@@ -1496,6 +1550,8 @@ async function selectingUnloadedRowRaisesPrefetchPriority() {
   await virtualBlockLoadsRequireMatchingDocumentUrl();
   await virtualPeriodicRefreshPatchesOnlyChangedRows();
   await virtualPeriodicPatchDoesNotDowngradeConfirmedRow();
+  await virtualPeriodicPatchAppliesRateOnlyChange();
+  rateOnlyRemoteUpdateAndHitInsertRate();
   await virtualPeriodicPatchKeepsLegacyNoFreshStatusBehavior();
   await virtualPeriodicPatchAllowsLocalWriteDowngrade();
   await virtualPeriodicPatchStillAllowsVerifiedDowngrade();

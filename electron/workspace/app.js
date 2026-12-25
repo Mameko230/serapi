@@ -608,6 +608,7 @@ function scheduleRemoteHitsInvalidation() {
 }
 
 function applyRemoteSegment(remote) { return engineSync.applyRemoteSegment(remote); }
+function noteHitInserted(seg, hit) { return engineSync.noteHitInserted(seg, hit); }
 
 document.addEventListener("compositionend", () => { // E284：组合结束重放推迟的远端更新（须冒泡：editor-input capture 先清 composing，capture 重放会再中 defer 闸）
   const seg = segments[state.current]; if (!seg) return;
@@ -2111,6 +2112,7 @@ const hitInsert = window.SerapiHitInsert.create({
   insertWholeTextAtTarget,
   insertTextAtTarget,
   stripHitTagMarkers,
+  onHitInserted: noteHitInserted,
 });
 
 function insertHit(index) { return hitInsert.insertHit(index); }

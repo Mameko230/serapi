@@ -321,10 +321,12 @@ export function refresh(deps, rowId) {
           for (var pk in (st.rows || {})) {
             if (Object.prototype.hasOwnProperty.call(st.rows, pk) && st.rows[pk] && String(st.rows[pk].rowId) === String(entry.rowId)) { previous = st.rows[pk]; previousKey = pk; break; }
           }
+          var previousRate = previous && previous.tmRate != null ? previous.tmRate : (previous && previous.rate);
+          var entryRate = entry.tmRate != null ? entry.tmRate : entry.rate;
           var payload = {
             rowId: entry.rowId, rowNo: entry.rowNo,
             src: entry.src, tgt: entry.tgt, status: entry.status,
-            rate: entry.rate, locked: entry.locked,
+            tmRate: entryRate, rate: entryRate, locked: entry.locked,
             srcRuns: entry.srcRuns, tgtRuns: entry.tgtRuns,
             srcTags: entry.srcTags, tgtTags: entry.tgtTags,
           };
@@ -334,7 +336,8 @@ export function refresh(deps, rowId) {
           st.rows[previousKey !== null ? previousKey : entry.rowNo] = entry;
           refreshedIds.push(entry.rowId);
           if (previous.src === entry.src && previous.tgt === entry.tgt
-              && previous.status === entry.status) continue;
+              && previous.status === entry.status
+              && Number(previousRate) === Number(entryRate)) continue;
           contentRows.push(payload);
         }
         if (refreshedIds.length) {

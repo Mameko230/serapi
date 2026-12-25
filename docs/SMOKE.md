@@ -1629,3 +1629,14 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 3. 0% 玻璃/亮壁纸、0% 玻璃/暗壁纸都应能分辨 thumb 位置；不影响滚动性能/虚拟窗口/键盘滚动与其它面板滚动条。
 4. 守卫：`tests/test_segment_list_perf.js`（E393 滚动条结构/稳定视觉 token 断言）、全量 183/183、Electron 12/12、check_arch PASS；隔离 dev fixture 合成 27 行 + 合成壁纸 + 面板 alpha 0 截图核对。
 5. 结果：☐ 真实壁纸/安装版目检待复测；本轮仅合成背景与合成行。
+
+## E394 插入 TM 后段列表相似度更新（2026-12-25）
+
+> 状态：☐ 待真实 memoQ/安装版复测（离线行为/全量通过；隔离 dev 会话副本未认证，未做真实插入）。只用隔离 dev + 合成测试文档，不操作真实用户项目/安装版。
+
+1. 打开长文档（>500 段，虚拟列表）的合成测试文档；选一条有 TM 命中的段，记录段列表 `seg-rate`、hits 中 TM 命中率（如 99%）。
+2. 用 caret/整句替换两种方式插入 TM，预期段列表该行率立即变为所插入 TM 的 match rate（不需切段/刷新）；TB 插入、插入失败、无 rate 不改变相似度。
+3. 保存/确认后让周期 `listRows` 或 `refreshRowCacheByRow` 返回 Engine 的 `meta.matchRate`，预期列表率收敛到服务端权威值；继续编辑/切段不出现旧值回跳或整表重建。
+4. 短文档（<500 段）与长文档行为一致；rate-only 更新不重建编辑器/不移动光标/不重载 detail；过滤全部/未开始/编辑/确认等分类仍正常。
+5. 守卫：`tests/test_engine_generation_guards.js`、`tests/test_row_refresh.js`、`tests/test_hit_insert.js`；离线全量 183/183、Electron 12/12、check_arch PASS。
+6. 结果：☐ 待真实 memoQ/安装版复测；本轮隔离 dev 真实会话备份未认证，仅离线合成验证。
