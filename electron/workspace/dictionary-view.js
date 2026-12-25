@@ -94,6 +94,7 @@
     let overlaySeq = 0;
     let overlayOpener = null;
     let currentWord = "";
+    let lastSelectedText = "";
 
     function host() {
       return typeof getHost === "function" ? getHost() : null;
@@ -171,6 +172,51 @@
     function entriesEl() { return document.querySelector("#dictEntries"); }
     function reducedMotion() {
       try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (_) { return false; }
+    }
+    function currentSelectionText() {
+      try {
+        const sel = window.getSelection && window.getSelection();
+        if (!sel || sel.isCollapsed) return "";
+        return String(sel.toString() || "").trim();
+      } catch (_) { return ""; }
+    }
+    function selectedTextInCodePane() {
+      const text = currentSelectionText();
+      if (!text) return "";
+      try {
+        const sel = window.getSelection();
+        const node = sel.anchorNode;
+        const el = node && (node.nodeType === 3 ? node.parentElement : node);
+        if (!el || !el.closest || !el.closest("#codePane")) return "";
+        return text;
+      } catch (_) { return ""; }
+    }
+    function setSearchValue(value) {
+      const input = document.querySelector("#dictSearchInput");
+      if (input) input.value = String(value == null ? "" : value);
+    }
+    function focusSearchInput() {
+      const input = document.querySelector("#dictSearchInput");
+      if (!input || typeof input.focus !== "function") return;
+      try {
+        input.focus({ preventScroll: true });
+        if (typeof input.setSelectionRange === "function") {
+          const end = String(input.value || "").length;
+          input.setSelectionRange(end, end);
+        }
+      } catch (_) {}
+    }
+    function submitSearch() {
+      const input = document.querySelector("#dictSearchInput");
+      const text = input ? String(input.value || "").trim() : "";
+      if (!text) {
+        toast("请输入要查询的词");
+        focusSearchInput();
+        return false;
+      }
+      if (input) input.value = text;
+      openForWord(text);
+      return true;
     }
 
     function hideReadingRow() {
@@ -386,6 +432,25 @@
       overlayBound = true;
       const close = document.querySelector("#dictClose");
       if (close) close.addEventListener("click", closeOverlay);
+      const searchForm = document.querySelector("#dictSearchForm");
+      if (searchForm) searchForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        submitSearch();
+      });
+      const searchInput = document.querySelector("#dictSearchInput");
+      if (searchInput) searchInput.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter") return;
+        if (event.isComposing || event.keyCode === 229) return;
+        event.preventDefault();
+        submitSearch();
+      });
+      // Remember the last non-collapsed editor selection so clicking a button
+      // (which can collapse the selection before its click handler runs) still
+      // prefills the search with what the user selected.
+      document.addEventListener("selectionchange", () => {
+        const text = selectedTextInCodePane();
+        if (text) lastSelectedText = text;
+      });
       root.addEventListener("click", (event) => { if (event.target === root) closeOverlay(); });
       const entries = entriesEl();
       if (entries) {
@@ -414,7 +479,7 @@
         if (event.key !== "Tab") return;
         const box = modal();
         if (!box) return;
-        const items = Array.from(box.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter((item) => !item.hidden && item.offsetParent !== null);
+        const items = Array.from(box.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter((item) => !item.hidden && item.offsetParent !== null);
         if (!items.length) { event.preventDefault(); box.focus({ preventScroll: true }); return; }
         const first = items[0];
         const last = items[items.length - 1];
@@ -443,18 +508,27 @@
 
     async function openForWord(word) {
       const text = String(word || "").trim();
-      if (!text) return;
+      if (!text) return false;
       bindOverlay();
       const root = overlay();
-      if (!root) return;
+      if (!root) return false;
       root.hidden = false;
       const app = document.querySelector(".app");
       if (app) app.setAttribute("inert", "");
+      setSearchValue(text);
       currentWord = text;
       const seq = ++overlaySeq;
       resetForLoading(text);
       const box = modal();
-      if (box) box.focus({ preventScroll: true });
+      // Opening from outside focuses the dialog; searching again from the
+      // search box (or clicking a candidate/retry inside the modal) keeps the
+      // user's current focus so they can keep tweaking and pressing Enter.
+      const activeNow = document.activeElement;
+      const activeInOverlay = !!(activeNow && (
+        (activeNow.closest && activeNow.closest("#dictOverlay"))
+        || activeNow.id === "dictSearchInput"
+      ));
+      if (box && !activeInOverlay) box.focus({ preventScroll: true });
       const h = host();
       if (!h || !h.sidecar || typeof h.sidecar.call !== "function") {
         renderError(text, "词典服务不可用");
@@ -482,12 +556,21 @@
     }
 
     function openFromCard() {
-      const termEl = document.querySelector("#dictTerm");
-      let word = termEl ? String(termEl.textContent || "").trim() : "";
-      if (!word || word === "—") word = typeof currentLookupWord === "function" ? currentLookupWord() : "";
+      // Prefer what the user currently has selected; if clicking the button
+      // collapsed it first, use the last editor selection captured on
+      // selectionchange. Only then fall back to the dictionary card / caret
+      // word. A no-hit lookup still opens with the selected text prefilled.
+      let word = currentSelectionText() || lastSelectedText;
+      if (!word) {
+        const termEl = document.querySelector("#dictTerm");
+        word = termEl ? String(termEl.textContent || "").trim() : "";
+        if (!word || word === "—") word = typeof currentLookupWord === "function" ? currentLookupWord() : "";
+      }
       if (!word) { toast("请先选中要查的词，或在译文里放置光标"); return false; }
+      lastSelectedText = "";
       overlayOpener = document.querySelector("#openDict") || document.activeElement;
       openForWord(word);
+      focusSearchInput();
       return true;
     }
 

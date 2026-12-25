@@ -1,5 +1,17 @@
 # SMOKE 结果（当前窗口）
 
+## 2026-12-25 E387 完整词典浮窗搜索栏（离线行为/契约 + 隔离 Electron fixture；待真实 memoQ/安装版）
+
+> 环境：隔离 dev Electron（main `35e95bf` + 本 PR），`SERAPI_ENGINE_FIXTURE_API=1 SERAPI_WORKSPACE_ONLY=1`，临时 profile/data（`%TEMP%\serapi-e387-fixture`），原始合成 fixture（`攻撃力が上がった。` 等）。**未登录/未连接真实 memoQ；安装版 7 个 Serapi 进程保持运行、配置未动。** 临时 profile 没装词典，因此 `dictionary.query` 返回无命中；命中结果渲染由 `tests/test_dictionary_view.js` 的合成 sidecar 响应覆盖。截图仅包含合成源文/界面（`%TEMP%\serapi-e387-search.png`）。
+
+| 项 | 结果与证据 |
+|---|---|
+| E387 · 离线行为 harness（`tests/test_dictionary_view.js`） | 选区 `ABC` → 触发 `selectionchange` → 模拟点击收起选区、`#dictTerm` 仍 `OLD`、无命中响应 → `openFromCard()` 后 input=`ABC`、`calls[0]=['dictionary.query',{word:'ABC'}]`、空态含 `ABC` 不含 `OLD`、输入框聚焦/caret=[3,3]。输入 `  食べる  ` + Enter → 查询 `食べる`、input=`食べる`、分组 `dictv-source-group` 命中渲染、`dictCount=1`、焦点仍在输入框。IME composing Enter 不查询；空 Enter 不查询且 toast「请输入要查询的词」；表单 submit 同链路；无选区回退 `CARDWORD`；`openForWord('候補')` 同步 input。 |
+| E387 · 离线契约/门禁 | `python tests/test_dictionary_view.py` → `DICTIONARY_VIEW_CONTRACT: PASS`（新增 `dictSearchForm`/`dictSearchInput` 目标）；`python tests/run_all.py --full` → 183/183；`npm --prefix electron test` → 12/12；`python scripts/check_arch.py` → PASS；`docs/FONT_AUDIT.md` 已按新 CSS 重新生成。 |
+| E387 · 隔离 Electron fixture（真实 workspace DOM/sidecar） | 选中编辑器原文 `攻撃力` 时 `#dictTerm` 仍 `—`（220ms 防抖尚未返回）、`getSelection()='攻撃力'`、anchor 在 `#codePane`；收起选区并调用已绑定的 `#openDict` 处理器后：`#dictOverlay.hidden=false`、`#dictSearchInput.value='攻撃力'`、`activeElement.id='dictSearchInput'`、selectionStart/End=3、`#dictTitle='攻撃力'`、`#dictSummary='未找到词条'`、`#dictEntries` 空态含「未找到「攻撃力」的词条」与候选 `攻撃力`。真实键盘输入 `食べる` 后按 Enter：input=`食べる`、title=`食べる`、空态更新为「未找到「食べる」的词条」、`aria-busy=false`、**activeElement 仍为 `dictSearchInput`**（可继续改词再搜）。截图 1600×1000 显示搜索栏在标题/结果区上方，标签/输入框/搜索按钮布局正常、不遮挡关闭按钮。 |
+| E387 · fixture 限制 | 临时隔离 sidecar 的 `config.get` 回 `show_dict_card:false`（未读到临时 app.json 的 true），因此 `#dictSection` 在 fixture 中隐藏；用已绑定 `#openDict` 点击处理器程序化触发（真实用户启用词典卡片时按钮可见/可点）。未向 sidecar `config.update` 写入任何配置，避免误写真实 profile。真实卡片可见路径与真实词典命中/变形查询待安装版/真实 memoQ 复测。 |
+| E387 · 高亮/边界 | 不改 `dictionary.query` 协议、`renderResult` 来源分组、条目展开/候选/重试、错误态；不改编辑器/高亮/写回/确认；无新存储 key、网络目的地、遥测；`dictionary-view.js` 不新增 deps。搜索栏只读本地已导入词典。 |
+
 ## 2026-12-25 E386 确认后核验/状态刷新不重建编辑器 + 原文可拖选（离线 + 隔离 fixture；待真实 memoQ/安装版）
 
 > 环境：隔离 dev Electron（main `427c813` + 本 PR），`SERAPI_ENGINE_FIXTURE_API=1 SERAPI_WORKSPACE_ONLY=1`，临时 profile/data（`%TEMP%\serapi-e386-fixture`）；CDP 注入合成 Engine API（行内容为 `Source one./Target one.` 等，`rowId=r1..r3`）；确认/写入/状态均为合成。**未登录/未连接真实 memoQ，未触碰安装版进程（7 个 Serapi 进程保持运行）和用户真实会话。** 记录仅段号/时间/布尔/合成文本，不含真实项目数据。
