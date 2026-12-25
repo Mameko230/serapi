@@ -177,6 +177,56 @@ async function verifyWindowReplacementsPreserveLocalEdits() {
   console.log('SEGMENT_WINDOW_LOCAL_EDITS_TEST: PASS');
 }
 
+function appFunctionSource(source, name) {
+  const marker = `function ${name}(`;
+  const start = source.indexOf(marker);
+  assert.ok(start >= 0, `app function ${name} exists`);
+  const brace = source.indexOf("{", start);
+  let depth = 0;
+  for (let i = brace; i < source.length; i += 1) {
+    if (source[i] === "{") depth += 1;
+    else if (source[i] === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(start, i + 1);
+    }
+  }
+  throw new Error(`unbalanced function ${name}`);
+}
+
+// E280: applying a restored draft must turn the row into local user content:
+// without _draftRestored/_dirty/_userEdited/_localEditSeq the next 3s poll or
+// virtual patch would paint server text over the restored draft.
+{
+  const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
+  const statusCleared = [];
+  const ctx = {
+    console,
+    tokensToRuns: (tokens) => [{ restored: tokens }],
+    statusAuthority: { clear: (key) => statusCleared.push(key) },
+  };
+  vm.createContext(ctx);
+  vm.runInContext(appFunctionSource(app, 'applyDraftPayload') + '\nthis.__applyDraftPayload = applyDraftPayload;', ctx);
+  const applyDraftPayload = ctx.__applyDraftPayload;
+  const seg = { no: 7, key: 'draft-row', tgt: 'server text', tgtLines: ['server text'], _localEditSeq: 2 };
+  const tokens = [{ t: 'text', v: 'restored draft' }];
+  const ok = applyDraftPayload(seg, { lines: ['restored', 'draft'], joined: 'restored draft', tokens });
+  assert.strictEqual(ok, true, 'a valid draft payload applies');
+  assert.strictEqual(seg.tgt, 'restored draft');
+  assert.deepStrictEqual(Array.from(seg.tgtLines), ['restored', 'draft']);
+  assert.deepStrictEqual(seg.tgtRuns, [{ restored: tokens }]);
+  assert.strictEqual(seg._draftRestored, true, 'restored draft is marked as restored');
+  assert.strictEqual(seg._dirty, true, 'restored draft participates in dirty-edit protection');
+  assert.strictEqual(seg._userEdited, true, 'restored draft participates in user-edited protection');
+  assert.strictEqual(seg._localEditSeq, 3, 'restored draft advances the local edit sequence so stale snapshots cannot clobber it');
+  assert.deepStrictEqual(statusCleared, ['draft-row'], 'restoring a draft clears any pending status authority');
+
+  const before = { tgt: seg.tgt, tgtLines: seg.tgtLines.slice(), _localEditSeq: seg._localEditSeq };
+  assert.strictEqual(applyDraftPayload(seg, null), false, 'a missing plan is rejected');
+  assert.strictEqual(applyDraftPayload(seg, { lines: null }), false, 'a malformed plan is rejected');
+  assert.strictEqual(seg.tgt, before.tgt, 'rejected payload leaves the model untouched');
+  assert.strictEqual(seg._localEditSeq, before._localEditSeq);
+}
+
 (async () => {
   await verifyWindowReplacementsPreserveLocalEdits();
   console.log('TEST_LOCAL_EDIT_STATE: PASS');
