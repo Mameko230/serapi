@@ -15,6 +15,26 @@ const read = (name) => fs.readFileSync(path.join(WS, name), 'utf8');
 const plain = (value) => (value === undefined ? value : JSON.parse(JSON.stringify(value)));
 const HTML = fs.readFileSync(path.join(WS, 'index.html'), 'utf8');
 
+// E457: settings-actions owns the confirmed "clear local document traces"
+// transaction and several settings-persistence writes through `deps.storage`.
+// The controller is created in boot-glue (not app.js), so the app-level wiring
+// contract does not see it. Assert the real factory call supplies storage;
+// without it cleanup receives undefined and leaves drafts/project tag profiles
+// behind (observed on the installed 2.5.6 build).
+{
+  const bootGlue = read('boot-glue.js');
+  const start = bootGlue.indexOf('function getSettingsActionsController()');
+  const end = bootGlue.indexOf('function initSettings()', start);
+  assert.ok(start >= 0 && end > start, 'settings-actions factory must exist in boot-glue.js');
+  const block = bootGlue.slice(start, end);
+  assert.match(block, /window\.SerapiSettingsActions/,
+    'settings-actions factory must be resolved in boot-glue.js');
+  assert.match(block, /factory\.create\(/,
+    'settings-actions must be created through its factory');
+  assert.match(block, /\bstorage\s*:\s*localStorage\b/,
+    'E457: settings-actions must receive storage for cleanup and settings persistence');
+}
+
 const ORIGIN = 'https://memoq.example.test';
 const PROJECT_GUID = 'project-guid-aaaa';
 const DOC_GUID = 'doc-guid-1111';

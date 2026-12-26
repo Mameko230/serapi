@@ -334,6 +334,7 @@ function getSettingsActionsController() {
   settingsActionsController = factory.create({
     document,
     window,
+    storage: localStorage,
     initUpdateProgress,
     initFontSettings,
     initTour,

@@ -166,6 +166,12 @@
 | E452 certificate-error 日志只写 origin/subject 8 位稳定 hash（issuer/error/trusted 保留），无真实客户主机名 | `electron/tests/net-trust-contract.js`、`privacy-hardening-contract.js::testCertificateLogTags` | 离线通过，待真机 |
 | E453 SERAPI_NET_LOG 默认无 body/#BODY；仅 `SERAPI_NET_LOG_BODY=1` opt-in 并结构脱敏+截断；文档不再承诺可直接贴 issue | `electron/tests/host-contract.js::testEngineBodyLogRedaction`、`privacy-hardening-contract.js::testBodyOptInDocs`、CONTRIBUTING/AGENT_CHECKLIST 断言 | 离线通过，待真机 |
 
+## 2026-12-27 E457 settings-actions 必须注入 storage（安装版清理入口/settings 持久化）
+
+| 不变量 | 守卫 | 状态 |
+|---|---|---|
+| E457 `boot-glue.js` 创建 `SerapiSettingsActions` 控制器时必须注入 `storage: localStorage`；确认“清除本机文档痕迹”删除 `serapi:draft:*` 与项目 Tag 规则并清段记忆，取消不改变；settings 分区、TB detail 偏好可正常持久化 | `tests/test_audit_privacy_clear.js`（boot-glue settings-actions factory 实参断言，先红后绿；settings 清理行为） | 离线通过；真实已安装 2.5.6 pre-fix 复现，2.5.7 重建安装包复测见 release PR/SMOKE_RESULTS |
+
 ## 2026-12-27 E456 未挂载 Engine view 的保存也必须标记 stale（E455 残余盲区）
 
 | 不变量 | 守卫 | 状态 |
