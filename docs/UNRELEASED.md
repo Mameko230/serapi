@@ -1,7 +1,7 @@
 # 未发版变更
 
 > 基线：`v2.5.5`
-> 最后更新：2026-12-25
+> 最后更新：2026-12-26
 > 维护规则：**每个合入 `main` 的功能或修复，作者在同一个 PR 里加一条**。`CHANGELOG.md` 只收已发布版本；`docs/release-evidence.json` 的 `notes` 是 Release body 摘要的来源，最终正文由 `scripts/release_notes.py` 生成，不在这里写发布历史。
 
 ## 待发版摘要
@@ -12,6 +12,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | E400 N7 清除过滤恢复原选段；N19/N20 有角色无语境显示明确空态 | #386 | Mameko230 | 193/193 + Electron 12/12 + 隔离 packaged 复测（见详细记录） |
 | 待发版 | fix | E399 恢复记忆段视口/跳转、相似句自动计数、dev 桥接握手与全功能冒烟 | #385 | Mameko230 | 193/193 + Electron 12/12 + source smoke + dev 实测 |
 | 待发版 | fix | E397 Ctrl+R 重载后连接标签误显示未连接 | #383 | Mameko230 | 行为测试 + dev 真机 Ctrl+R |
 | 待发版 | ui | E398 底部浮窗收敛：静默后台状态与重复成功提示 | #384 | Mameko230 | 行为测试 + dev 真机（见详细记录） |
@@ -24,6 +25,14 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E400 N7 清除过滤恢复原选段；N19/N20 有角色无语境明确空态（2026-12-26）
+
+- **问题/根因（B，owner `filter-run.js` 与 `app.js` 既有语境渲染；从旧版 N1–N24 失败项复测发现）**：N7 的原文/译文/Tag/状态及叠加命中都正确，但过滤会把当前段移到首个命中；`clearAppliedFilter` 只保存并恢复滚动位置，没有保存过滤前选段，清除后停在此前的命中段而不是原段。N19/N20 在段有 speaker、但此前没有同角色段/既往译法时，`#contextPanel` 整块隐藏；无数据没有明确空态。
+- **修复**：首次进入过滤时保存当前段号 `filterOriginNo`；清除时消费此值，恢复完整列表/网格、清掉命中且关闭摘要后，若原段仍存在则调用既有 `selectSegment(originNo, "filter-clear")` 回到原选段；无有效原段时保留原最近可见行回退。语境栏在配置开启且当前段有 speaker 时保持显示：无同角色前文显示「暂无同角色前文」，角色既往译法区域显示 `0 条` 与「暂无该角色的既往译法」；无 speaker 仍隐藏且角色 chip 为「—」。未改数据模型、公开 API、写回、存储或网络。
+- **数据流向/边界**：只读既有内存段模型并更新本地 DOM/选择；不新增存储、IPC、遥测或外发。复测只用合成测试文档；N23/N24 的合成词条只写仓库内独立隔离 profile 的 localStorage、镜像 `assets/personal.*` 与手工拷入的 Tomoshi，未写真实用户 profile。
+- **守卫**：`tests/test_filter_runtime.js` 在首次状态过滤前记录原选段，清除后断言当前段回到它；`tests/test_preview_context.js` 增加有 speaker 无前文/无既往译法的空态断言并保留无 speaker 隐藏断言。定向测试通过；`run_all --full` **193/193 PASS**、Electron contracts **12/12 PASS**、`check_arch` PASS、脱敏扫描 PASS、`git diff --check` 干净、`app.js` 4300 行未增。`test_smoke_matrix.py` 在 N7/N19/N20 的最终包复验与矩阵同步前保持原「未验证」门槛，不提前改绿。
+- **真机证据与边界**：见 [SMOKE_RESULTS.md](SMOKE_RESULTS.md) 的 2026-12-26 v2.5.5 N1–N24 未通过项复测节。新构建的 `win-unpacked` 上复现 N7 清除后停在 20/19 而非原 2497；修复需最终重打包复验。N15/N21/N22/N23/N24 在该新构建通过；N19/N20 安全测试文档没有同角色重复 speaker，真实正例仍受环境限制，不把空态/离线正例写成完整真机通过。
 
 ### E397 Ctrl+R 重载后连接标签误显示未连接（2026-12-26）
 

@@ -320,6 +320,7 @@ const TEST_CODE = `
   const rowStatusesAfterBoot = stats().rowStatuses;
   const scansAfterBoot = stats().scanRows;
 
+  const preFilterSelectionNo = Number(segments[state.current].no);
   // 1) 点击「确认」：只发一条原生状态过滤请求 + filterState 轮询，不做全文 rowStatuses 扫描。
   const filterReqBefore = stats().filterReq;
   stats().filterEvents.length = 0;
@@ -587,6 +588,9 @@ const TEST_CODE = `
   if (filterHits.length) fail("clear must drop filter hits");
   if (segList.scrollTop === 777) fail("clear must recenter the focused row, not restore the old pixel offset");
   if (!/class="seg active"/.test(segList.innerHTML)) fail("clear must keep the focused row active and visible");
+  if (Number(segments[state.current].no) !== preFilterSelectionNo) {
+    fail("clear must restore the selection from before filtering, got " + Number(segments[state.current].no));
+  }
   if (listNumbers().length !== 250) fail("clear must restore the full skeleton list");
   if (!filterInfo.hidden) fail("clear must hide the filter summary");
   if (state.statusFilter !== "all") fail("clear must reset the category");
