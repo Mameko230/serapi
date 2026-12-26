@@ -955,6 +955,109 @@ function createRouteHarness() {
   };
 }
 
+function createAutoReturnHarness() {
+  const events = [];
+  const handlers = {};
+  const timers = new Map();
+  let nextTimer = 1;
+  let apiResult = { ok: true, value: { ok: true, rows: [{ rowNo: 42 }], total: 100 } };
+  const engine = {
+    webContents: {
+      isDestroyed: () => false,
+      executeJavaScript: () => Promise.resolve(apiResult),
+    },
+  };
+  const sandbox = {
+    console: silentConsole(),
+    process: { env: {}, platform: 'win32', pid: 4242 },
+    URL, JSON, String, Number, Array, Object, Set, Error, Promise,
+    setTimeout(fn, ms) {
+      const id = nextTimer++;
+      timers.set(id, { fn, ms: Number(ms) || 0 });
+      return id;
+    },
+    clearTimeout(id) { timers.delete(id); },
+    ipcMain: { handle(name, fn) { handlers[name] = fn; } },
+    externalEngine: {},
+    ENGINE_API_ALLOWED: new Set(['listRows', 'jumpToRows']),
+    EXTERNAL_ENGINE_DEBUG: '',
+    engine,
+    engineVisible: false,
+    autoReturnArmed: true,
+    engineAutoClose: true,
+    setEngineVisible(visible) {
+      sandbox.engineVisible = !!visible;
+      events.push({ type: 'visibility', visible: !!visible });
+    },
+  };
+  const context = vm.createContext(sandbox);
+  vm.runInContext(mainSlice('async function invokeEngineApi(name, args) {', "ipcMain.on('i18n:catalog'"),
+    context, { filename: 'main.js#engine-api' });
+  const autoCloseStart = main.indexOf("ipcMain.handle('engine:auto-close'");
+  assert.ok(autoCloseStart >= 0, 'main.js registers the engine:auto-close handler');
+  vm.runInContext(main.slice(autoCloseStart, main.indexOf('\n', autoCloseStart) + 1),
+    context, { filename: 'main.js#engine-auto-close' });
+  return {
+    events,
+    handlers,
+    sandbox,
+    runTimers(maxMs = 350) {
+      let ran = 0;
+      for (const [id, timer] of Array.from(timers.entries())) {
+        if (timer.ms > maxMs) continue;
+        timers.delete(id);
+        timer.fn();
+        ran += 1;
+      }
+      return ran;
+    },
+  };
+}
+
+async function testEngineAutoReturn() {
+  // E404: E385's remembered-row bootstrap gets its first real rows from
+  // jumpToRows instead of listRows. Both entry points must let the default-on
+  // auto-close preference return to the workspace after a fresh login.
+  {
+    const h = createAutoReturnHarness();
+    h.sandbox.engineVisible = true;
+    const result = await h.handlers['engine:api'](null, 'jumpToRows', [42]);
+    assert.equal(result.ok, true, 'the remembered-row jump result reaches the workspace');
+    assert.equal(h.events.filter((event) => event.type === 'visibility').length, 0,
+      'jumpToRows must not hide Engine before the renderer has received the rows');
+    assert.ok(h.runTimers(350) >= 1, 'a successful remembered-row jump schedules the auto-return');
+    assert.deepEqual(h.events.filter((event) => event.type === 'visibility').map((event) => event.visible),
+      [false], 'engine auto-close on jumpToRows returns to the workspace after a cold-login row open');
+  }
+
+  // The ordinary no-remembered-row path still works.
+  {
+    const h = createAutoReturnHarness();
+    h.sandbox.engineVisible = true;
+    await h.handlers['engine:api'](null, 'listRows', []);
+    h.runTimers(350);
+    assert.deepEqual(h.events.filter((event) => event.type === 'visibility').map((event) => event.visible),
+      [false], 'listRows still auto-returns when auto-close is enabled');
+  }
+
+  // Explicitly disabling auto-close is honored (the IPC preference was
+  // previously stored in main but never consulted by the auto-return gate).
+  for (const method of ['listRows', 'jumpToRows']) {
+    const h = createAutoReturnHarness();
+    h.sandbox.engineVisible = true;
+    assert.equal(h.handlers['engine:auto-close'](null, false), true);
+    await h.handlers['engine:api'](null, method, []);
+    h.runTimers(350);
+    assert.deepEqual(h.events.filter((event) => event.type === 'visibility'), [],
+      `disabling auto-close keeps Engine visible after ${method}`);
+    h.sandbox.autoReturnArmed = true;
+    assert.equal(h.handlers['engine:auto-close'](null, true), true);
+    h.runTimers(350);
+    assert.deepEqual(h.events.filter((event) => event.type === 'visibility'), [],
+      're-enabling auto-close does not retroactively hide an already viewed Engine');
+  }
+}
+
 async function testEngineRouteRestore() {
   const docUrl = 'https://memoq.invalid/memoqweb/editor/projects/p1/docs/d1';
   const qaUrl = docUrl + '/qa';
@@ -1757,6 +1860,7 @@ async function runHostBehavior() {
   await testUpdateFeedAndCache();
   await testUpdateDialog();
   await testEngineRouteRestore();
+  await testEngineAutoReturn();
   await testLifecycleHandlers();
   testDidFailLoadGuards();
   testTrayIconSelection();
