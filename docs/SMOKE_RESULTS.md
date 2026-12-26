@@ -235,7 +235,7 @@
 
 > 这个文件回答：**最近版本的真机/冒烟结果是什么？还有哪些待真机？**
 > 历史窗口：[archive/smoke/README.md](archive/smoke/README.md)（含 2026-12-08 与 2026-12-18 归档）。归档只移动，不删除。
-> 当前窗口：`v2.5.6` latest（2026-12-27）。发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.5.6.md](release/RELEASE_2.5.6.md)；2.5.5 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件只保留当前版本与当前待办窗口；12-22 前证据已归档，见 `archive/smoke/`。
+> 当前窗口：`v2.5.7` latest（2026-12-27）。发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.5.7.md](release/RELEASE_2.5.7.md)；2.5.6 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件只保留当前版本与当前待办窗口；12-22 前证据已归档，见 `archive/smoke/`。
 
 ## E376 启动幕布与短动效 dev 运行时记录（2026-12-24，仅 dev，安装版待）
 
@@ -435,12 +435,16 @@
 - **已知边界**：未在安装目录覆盖安装（使用同构建 win-unpacked）；未重跑 N1–N24；物理系统 IME、跨文档同 rowId、SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态、安装版升级迁移未覆盖；详见 `docs/release/RELEASE_2.5.6.md`。
 - **发布结果（2026-12-27）**：`v2.5.6` 已由 tag workflow 发布为 **latest**（非 prerelease），Release <https://github.com/Mameko230/serapi/releases/tag/v2.5.6>；最终 CI 资产 `Serapi-Setup-2.5.6.exe`：**143,000,206 bytes**，SHA256 `c9c0be6b79bb9d34af7b726f6268215d8651fc9cea9535219ccc53f3a84ef934`（API digest 一致；Run 51976906021）；Release body 含 `## 更新摘要`、`P0 证据`、`installer:` 行；本地 `A8CC60BC…` 包仅用于冒烟。
 
-## 2026-12-27 v2.5.6 安装版真实升级、localStorage hash 迁移与清理入口（E457 发现）
+## 2026-12-27 安装版真实升级、localStorage hash 迁移、E457 清理修复与 Ctrl+R（2.5.5→2.5.6→2.5.7）
 
-- **环境/准备**：已安装目录 `C:\软件\serapi` 原为 2.5.5（DisplayName「Serapi 2.5.5」）；先完整备份安装目录（`installed-2.5.5` 398,879,867 bytes）与本地 profile（`local-Serapi` 70,072,652 bytes）到忽略目录，再运行本地最终 2.5.6 Setup `/S /D=C:\软件\serapi` 静默升级。升级前实际已安装 2.5.5 的 profile 有 31 个 localStorage key（含明文 URL `serapi:lastDocumentUrl`、URL-keyed `lastSegmentByDocument`、`quickTermMemoryByProject`、项目 Tag profile、5 个草稿、`serapi:personal=[]`）。
-- **实际安装/升级（通过）**：安装器 exit 0；`C:\软件\serapi\Serapi.exe` 版本变为 2.5.6.0；注册表 `Serapi 2.5.6`（原 2.5.5 覆盖）；启动后 `[serapi] sidecar: packaged`、真实 memoQ 合成 2500 段测试文档打开、workspace 显示 2.5.6；本地最终构建 `Serapi-Setup-2.5.6.exe` 142,131,654 bytes SHA256 `A8CC60BC…`（GitHub Release 最终资产为 CI 构建 c9c0be6b…，见发布结果）。
+- **环境/准备**：已安装目录 `C:\软件\serapi` 原为 2.5.5（DisplayName「Serapi 2.5.5」）；先完整备份安装目录（`installed-2.5.5` 398,879,867 bytes）与本地 profile（`local-Serapi` 70,072,652 bytes）到忽略目录。先用本地最终 2.5.6 Setup `/S /D=C:\软件\serapi` 静默升级（exit 0），后用 2.5.7 最终构建（`142,133,042 bytes` SHA256 `91289A0B…`）同法覆盖升级到 2.5.7（exit 0；`Serapi.exe` 2.5.7.0、注册表「Serapi 2.5.7」）。升级前实际已安装 2.5.5 的 profile 有 31 个 localStorage key（含明文 URL `serapi:lastDocumentUrl`、URL-keyed `lastSegmentByDocument`、`quickTermMemoryByProject`、项目 Tag profile、5 个草稿、`serapi:personal=[]`）。
+- **实际安装/升级（通过）**：2.5.6/2.5.7 启动均 `[serapi] sidecar: packaged`、真实 memoQ 合成 2500 段测试文档打开、workspace 显示对应版本；2.5.6 为 `Serapi-Setup-2.5.6.exe` 142,131,654 bytes SHA256 `A8CC60BC…`；2.5.7 为 `Serapi-Setup-2.5.7.exe` 142,133,042 bytes SHA256 `91289A0B…`（本地构建；Release CI 最终资产见发布结果）。
 - **localStorage hash 迁移（真实安装 profile，通过）**：升级后默认 profile 29 个 key。`serapi:lastDocumentUrl` 已移除（remember opt-out/无 key）；`lastSegmentByDocument` 变为 2 个 16 位 hex hash key（无 URL/GUID）；`quickTermMemoryByProject` 变为 3 个 `h:<hash>` key（无 URL；value 保留 `guid/name` 为既有设计）；`tagProfile:global` 保留且无 URL/GUID；5 个 `serapi:draft:*` 与 `serapi:personal=[]` 原样保留。旧 URL key 未复活。说明旧 key 迁移在真实安装 profile 生效。
-- **清理入口（先取消后确认；发现 E457）**：在真实默认 profile 打开 设置→术语与记忆，`#clearLocalDocumentData` 可见；弹窗文本含「将删除本机保存的上次文档地址、全部文档的段记忆、全部项目 Tag 规则和全部本地草稿（包括未保存的译文）。此操作不可撤销；不会退出登录，也不会删除词典、服务器列表和其他设置。」；取消后 29 keys/5 草稿/段记忆/personal 均不变。**在 profile 副本确认清理**：`lastSegmentByDocument` 被清，但 5 个草稿与项目 Tag 未清，toast「部分本机文档数据未能清除，请重试」；直接对同一 Storage 调 `SerapiPersistenceCore.clearLocalDocumentData(localStorage,{drafts:true})` 可 `ok:true` 删 5 草稿。根因 `boot-glue.js` 创建 settings-actions 时漏传 `storage`（E457）；修复与 2.5.7 重建安装包复测见 release PR/后续记录。
-- **已知边界**：本次升级使用本地最终 2.5.6 构建（与 Release CI 资产同源码，checksum 不同）；实际 Release 资产下载在本机网络下卡住未完成（API digest 已核对 c9c0be6b…）；profile 备份保留在忽略目录，未提交。
+- **清理入口取消路径（通过）**：真实默认 profile 打开 设置→术语与记忆，`#clearLocalDocumentData` 可见；弹窗含「将删除本机保存的上次文档地址、全部文档的段记忆、全部项目 Tag 规则和全部本地草稿（包括未保存的译文）。此操作不可撤销；不会退出登录，也不会删除词典、服务器列表和其他设置。」；取消后 29 keys/5 草稿/段记忆/personal 均不变。
+- **E457（2.5.6 pre-fix 发现 → 2.5.7 修复后通过）**：
+  - 2.5.6 在 profile 副本正常入口确认清理：`lastSegmentByDocument` 被清，但 5 个草稿与项目 Tag 未清，toast「部分本机文档数据未能清除，请重试」；直接对同一 Storage 调 `SerapiPersistenceCore.clearLocalDocumentData(localStorage,{drafts:true})` 可 `ok:true` 删 5 草稿。根因 `boot-glue.js` 创建 settings-actions 时漏传 `storage`；已安装 2.5.6 的 settings 分区/TB 偏好持久化也静默失效。
+  - **2.5.7 已安装修复后（profile 副本，正常可见入口）：确认清理 29→24 keys、5 草稿清零、段记忆移除、`personal`/engineAutoClose/global Tag 保留、toast「已清除本机文档痕迹」。**
+- **安装版 Ctrl+R（2.5.7 已安装 exe，真实 profile 29 keys/5 草稿；Page.reload 等价 Ctrl+R）**：第 3 段保存临时 `P2SAVE` 标记→reload→重选第 3 段：model/DOM 保留标记，`listRows` 的 tgt/tgtRuns 含标记；`readSegment` 先为 `row-not-mounted` pending（未返回旧 baseline；Engine 停留在记忆的 row2497），无旧内容覆盖。随后清理标记+保存、`reloadEngine` 后第 3 段 68 字/edited、listRows 无 P2 标记，真实 profile 仍 29 keys/5 草稿/personal 未损。安装版 E454/E455/E456 主路径见 2.5.6 打包版/安装版记录。
+- **已知边界**：真实 Release 资产下载在本机网络下卡住未完成，故实际升级使用本地同源码最终构建（checksum 与 CI 不同）；最终 Release 资产以 GitHub API digest 核对。profile 与安装目录备份保留在忽略目录，未提交。
 
 历史窗口（v2.4.1 及更早、2026-12-18 前证据）见 [archive/smoke/SMOKE_RESULTS_2026-12-18.md](archive/smoke/SMOKE_RESULTS_2026-12-18.md)。

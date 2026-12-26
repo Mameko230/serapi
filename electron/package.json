@@ -1,6 +1,6 @@
 {
   "name": "serapi-electron",
-  "version": "2.5.6",
+  "version": "2.5.7",
   "private": true,
   "description": "Serapi Electron desktop host (migration branch)",
   "main": "main.js",

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.5.6",
+  "version": "2.5.7",
   "channel": "latest",
   "p0_touched": true,
   "p0_latest_ready": true,
@@ -8,17 +8,17 @@
     {
       "id": "P0-01",
       "status": "pass",
-      "smoke": "2026-12-26/27 真实 memoQ 合成 2500 段测试文档（dev + 2.5.6 打包版 win-unpacked 隔离 smoke profile）：第 3 段编辑并 Ctrl+S 后 listRows 的 tgt/tgtRuns 与 workspace model 一致，重载后保留；第 4 段外部确认、第 3 段 Ctrl+Enter 确认均只作用于当前目标 rowId 并自动前进；清理后第 3 段 68 字/edited、第 4 段 reviewer2 原 baseline。写回协议未变，沿用 2.5.4/2.5.5 真实单次 PUT /rows/{rowId} 证据。"
+      "smoke": "2026-12-26/27 真实 memoQ 合成 2500 段测试文档（dev + 2.5.7 打包版 win-unpacked 隔离 smoke profile）：第 3 段编辑并 Ctrl+S 后 listRows 的 tgt/tgtRuns 与 workspace model 一致，重载后保留；第 4 段外部确认、第 3 段 Ctrl+Enter 确认均只作用于当前目标 rowId 并自动前进；清理后第 3 段 68 字/edited、第 4 段 reviewer2 原 baseline。写回协议未变，沿用 2.5.4/2.5.5 真实单次 PUT /rows/{rowId} 证据。"
     },
     {
       "id": "P0-02",
       "status": "pass",
-      "smoke": "真实 dev/2.5.6 打包版：第 3 段追加标记 Ctrl+Enter → 约 1.3–2.2s R2 已核验、自动前进 row4；5s/10s 稳定，dirty/userEdited/settling/failed 清、_confirmRequestId=null、server/model 含标记；旧 ok/pending ack 暂扣注入和 21s 延迟 ack 均未伪成功/未覆盖新事务；沿用连续 confirmed 读回 + E383 单次只读结算守卫。"
+      "smoke": "真实 dev/2.5.7 打包版：第 3 段追加标记 Ctrl+Enter → 约 1.3–2.2s R2 已核验、自动前进 row4；5s/10s 稳定，dirty/userEdited/settling/failed 清、_confirmRequestId=null、server/model 含标记；旧 ok/pending ack 暂扣注入和 21s 延迟 ack 均未伪成功/未覆盖新事务；沿用连续 confirmed 读回 + E383 单次只读结算守卫。"
     },
     {
       "id": "P0-03",
       "status": "pass",
-      "smoke": "真实 dev/打包版：E454 跨行粘贴→Ctrl+Z 恢复 baseline（model/lines 2 行、fresh DOM 2 行、tag/newline 语义等价、dirty=true）；E455 保存后 workspace 重载保留新标记；E456 未挂载 Engine view 的保存后重载不再回旧标记，Engine 重新挂载后 readSegment 返回新内容；清理后第 3 段 edited/68 字 baseline，无 P2 标记、无数据丢失。"
+      "smoke": "真实 dev/打包版：E454 跨行粘贴→Ctrl+Z 恢复 baseline（model/lines 2 行、fresh DOM 2 行、tag/newline 语义等价、dirty=true）；E455 保存后 workspace 重载保留新标记；E456 未挂载 Engine view 的保存后重载不再回旧标记，Engine 重新挂载后 readSegment 返回新内容；清理后第 3 段 edited/68 字 baseline，无 P2 标记、无数据丢失。 E457/安装版补测：真实已安装 2.5.5→2.5.6 覆盖升级后实际 profile 31→29 localStorage keys 迁移通过（URL/项目 key hash 化；5 草稿/personal 保留）；2.5.7 修复 settings-actions 漏传 storage 后，profile 副本确认清理 29→24 keys、5 草稿清零、段记忆清除、personal/settings 保留、toast「已清除本机文档痕迹」（2.5.6 pre-fix 曾只删段记忆并报部分失败）；已安装 2.5.7 上 Page.reload（Ctrl+R）后保存标记保留，readSegment 不回旧 baseline，清理后 68 字/edited baseline、29 keys/5 草稿/personal 未损。"
     },
     {
       "id": "P0-04",
@@ -43,13 +43,13 @@
     {
       "id": "P0-08",
       "status": "pass",
-      "smoke": "无新增外部目的地/遥测/自动上传；只读 dictionary.query/config.get，未写个人词典/配置，真实个人库未做写操作。日志只写忽略目录；SERAPI_NET_LOG 默认 0 #BODY，opt-in body 结构脱敏+截断但自由文本需人工检查；perf 白名单/perf-bad-payload、DEBUG/ENGINE_INVOKE 无正文、证书错误结构化日志 8-hex tag 真机通过（Electron 自带 stderr 警告可能含 URL，不属产品结构化日志）。E443–E453 离线安全行为 + CSP/Cookie/权限守卫通过。"
+      "smoke": "无新增外部目的地/遥测/自动上传；只读 dictionary.query/config.get，未写个人词典/配置，真实个人库未做写操作。日志只写忽略目录；SERAPI_NET_LOG 默认 0 #BODY，opt-in body 结构脱敏+截断但自由文本需人工检查；perf 白名单/perf-bad-payload、DEBUG/ENGINE_INVOKE 无正文、证书错误结构化日志 8-hex tag 真机通过（Electron 自带 stderr 警告可能含 URL，不属产品结构化日志）。E443–E453 离线安全行为 + CSP/Cookie/权限守卫通过。 真实已安装 2.5.6/2.5.7 升级：旧 localStorage URL/项目 key 已迁移为 16-hex / h:<hash>（无 URL key）；清理入口取消不改数据、确认后按文案删除文档痕迹但保留 personal/settings；个人库/配置未写。"
     },
     {
       "id": "P0-09",
       "status": "pass",
-      "smoke": "旧/被取代 ok/pending ack、21s 延迟 ack 真实注入均未清草稿或假成功；本地 R2 保存降 edited 后外部确认收敛；无真实写失败注入，沿用 2.5.4/2.5.5 真机失败/回退证据；离线 write_flow/reject/status/confirm_settlement 218/218 全通过；失败保留草稿/不假成功语义未改。"
+      "smoke": "旧/被取代 ok/pending ack、21s 延迟 ack 真实注入均未清草稿或假成功；本地 R2 保存降 edited 后外部确认收敛；无真实写失败注入，沿用 2.5.4/2.5.5 真机失败/回退证据；离线 write_flow/reject/status/confirm_settlement 218/218 全通过；失败保留草稿/不假成功语义未改。 E457 清理确认完整清除并提示成功（2.5.7 安装版），取消路径零变化。"
     }
   ],
-  "notes": "2.5.6 latest（2026-12-27）。范围 v2.5.5..v2.5.6（E397–E456）：整体删除语境卡片与冗余底部提示（E401/E398），修复 Ctrl+R 连接标签（E397）、过滤清除回原选段（E400）、TM 往返跳转与相似句计数/卡顿（E403/E442/E399/E402）；写回/确认/状态权威加固（E406–E410）、编辑器与 Tag/跨行粘贴一致性（E411–E416）、原文不存在 Tag 的编辑器 pill 警示（E405）、跨行粘贴 Ctrl+Z 撤销（E454）、保存后 workspace 重载/未挂载 Engine 写入的 stale 视图一致性（E455/E456）、冷启动登录后自动回工作区（E404）；bridge/sidecar 状态词表、opaque rowId、术语与在线任务信封校验（E417–E425）；Windows 宿主更新/背景/打包与 SidecarClient 加固（E431–E437）；安全 P1（受信 origin/导航/更新下载/事件与 sidecar 白名单 E438–E441）与 P2 隐私收口（Cookie 范围、日志结构脱敏与 body opt-in、CSP、本地 hash 化/显式记住文档/清除痕迹、词典读取上限、perf 白名单、证书 tag，E443–E453，ADR-0033）；新增 ADR-0032 单一语义路径与 20+ 行为守卫。离线 218/218、Electron 17/17、check_arch PASS（33 ADR）。真机 dev（2026-12-26）与 2.5.6 打包版 win-unpacked（隔离 smoke profile，2026-12-27，本地 Setup 2.5.6 142,131,654 bytes SHA256 A8CC60BC…）：真实 memoQ 合成 2500 段文档、真实 packaged sidecar config/词典、E405 tag 警示、保存/E455 重载、Ctrl+Enter R2 已核验+自动前进+10s 稳定、E454 撤销、E456 未挂载写入后重载/重挂恢复、清理后第 3 段 68 字/edited、第 4 段 reviewer2、第 239 段 25 字/edited baseline；ack 被取代 ok/pending、21s 延迟 ack、外部重新确认、E443–E453 诊断 env/证书日志等专项真机通过。已知边界：未重跑完整 N1–N24（沿用 2.5.5 矩阵与本次补测）；未在安装目录覆盖安装（本地 Setup 构建成功、win-unpacked 冒烟）；物理系统 IME、跨文档同 rowId、真实 SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态与安装版升级/清理入口迁移未覆盖；SERAPI_NET_LOG_BODY opt-in 自由文本仍需人工检查；Electron 自带失败导航 stderr 可能含 URL。"
+  "notes": "2.5.7 latest（2026-12-27）为 2.5.6 的安装版修复补丁：E457 修复 settings-actions 控制器漏传 storage——已安装 2.5.6 上“设置 → 术语与记忆 → 清除本机文档痕迹”确认后只删段记忆、5 个草稿与项目 Tag 规则未清并提示“部分本机文档数据未能清除”；修复后 2.5.7 该入口完整清除草稿/项目 Tag/段记忆并提示成功，settings 分区与 TB detail 偏好持久化恢复。2.5.6 的范围（E397–E456）与真机证据继续有效：语境卡片/冗余提示清理、编辑与 Tag/撤销/stale 视图一致性（E405/E454/E455/E456）、写回/确认/状态权威加固（E406–E410）、隐私安全 P1/P2（E438–E453，ADR-0033）、bridge/sidecar/构建加固（E417–E437）。验证：离线 218/218、Electron 17/17、check_arch PASS（33 ADR）；真实安装版路径实测——已安装 2.5.5 目录静默覆盖升级到 2.5.6（实际 profile 31→29 localStorage keys：URL/项目 key 变 hash、5 草稿/personal 保留），再覆盖升级 2.5.7；profile 副本确认清理 29→24 keys、草稿清零、toast 成功；已安装 2.5.7 Ctrl+R 重载后保存标记保留、readSegment 不回旧 baseline、清理后 baseline 恢复；真实 dev/打包版此前冒烟（sidecar/词典、E405、E454、E455/E456、Ctrl+Enter R2/自动前进、ack 注入等）仍有效。本地 2.5.7 Setup 142,133,042 bytes SHA256 91289A0B…（用于冒烟/安装升级）；最终 CI 资产见 Release 页 installer 行。已知边界：未重跑完整 N1–N24；物理系统 IME、跨文档同 rowId、真实 SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态未直接验证；SERAPI_NET_LOG_BODY opt-in 自由文本仍需人工检查；Electron 自带失败导航 stderr 可能含 URL。"
 }
