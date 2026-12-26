@@ -1,26 +1,31 @@
 # Serapi 宣传图
 
-`assets/serapi-demo.png`、`assets/serapi-editor.png`、`assets/serapi-rail.png` 由这套流程从真实运行的工作区截图生成。
+`assets/serapi-demo.png`、`assets/serapi-editor.png`、`assets/serapi-rail.png` 来自 Serapi 2.5.7 工作区的真实截图（纸白主题、无背景图），演示状态由 `state.js` 在页面里临时生成。
 
-- 截图里的项目、文件、人名、译文、翻译记忆、术语和词典释义全部是合成演示数据（`demo-state.json`，`synthetic: true`），不包含任何真实项目、账号或客户内容。
-- 画面是应用真实渲染的 UI。`state.js` 只做三件事：载入演示快照、切到纸白主题、把语境栏收起来给编辑器让出位置。
-- `compose.py` 只加背景、圆角和阴影，不修改 UI 内容。
+- 画面是应用自己渲染的 UI；没有手绘、拼贴或修图。
+- 段文本取自 memoQ 测试文档的句子，去掉测试编号和测试残留后拼成 10 段演示数据。
+- 项目名、文件名、审校人、日期、进度、翻译记忆条目都是合成的演示信息（`Project Aurora`、`chapter_03.xlsx`、`审校 A` 等）。
+- 不包含真实项目名、文件名、账号、GUID、服务器地址或客户正文。
 
 ## 重新生成
 
-1. 启动开发版，并打开远程调试端口：
+1. 用一次性 profile 启动 Serapi，打开测试文档，并带远程调试参数：
 
    ```powershell
-   cd electron
-   $env:SERAPI_REMOTE_DEBUG = "9224"
-   npm start
+   Serapi.exe --remote-debugging-port=9228 --remote-allow-origins=http://127.0.0.1:9228
    ```
 
-2. 另开一个终端，刷新页面、载入演示数据并截图：
+   需要工作区已显示测试文档的前 20 段：`state.js` 会从第 11、17 段取 `<color>`、`<sprite>` 两种 Tag 样式。不要用日常 profile。
+
+2. 另开一个终端，截图：
 
    ```powershell
    node design/promo/capture.js
    ```
+
+   脚本会刷新工作区页、套用演示状态，截两张原图到 `design/promo/raw/`：
+   `hero-raw.png`（参考页签）和 `qa-raw.png`（检查页签）。
+   它只改页面内存，不写 memoQ；截完刷新一下工作区（`Ctrl+R`）即可离开演示状态。
 
 3. 生成最终图片：
 
@@ -28,12 +33,10 @@
    python design/promo/compose.py
    ```
 
-`capture.js` 输出 `design/promo/raw/hero-raw.png`；`compose.py` 以它为源，按比例裁出首图、编辑器细节和右栏细节三张，再套上背景与圆角。
+   `compose.py` 只加纸色渐变背景、圆角和阴影，再按固定比例裁出首图、编辑器细节和 QA 细节三张。
 
-参考截图是 1600×1000 窗口、1.25 倍缩放（1983×1204）。换显示器时裁切比例仍然适用，字体大小会跟随系统缩放。
+## 注意
 
-## 改动文案或数据时
-
-- 只改演示文案：编辑 `demo-state.json`，重新跑第 2、3 步。
-- 改了界面布局：先重新截图，再确认 `compose.py` 里的 `CROP_EDITOR` / `CROP_RAIL` 比例仍然对得上。
-- 不要往截图里加真实项目名、真实译文、服务器地址或账号。
+- 参考截图是 1600×912 工作区、1.5 倍缩放（2400×1368）。换窗口大小或缩放后要同步修改 `compose.py` 的裁切框。
+- 演示状态会清掉页面的定时器来避免同步把数据改回去（`state.js`）。只用于截图，不要把这套脚本接到日常使用流程里。
+- 改演示文案就编辑 `state.js` 里的 `rows`、`qa`、`demoHits`，重新跑第 2、3 步。
