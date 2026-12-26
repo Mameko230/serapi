@@ -236,15 +236,6 @@
         <div class="hit-detail" id="hitDetail" aria-live="polite"></div>
       </section>
 
-      <section class="rail-section context-rail" id="contextPanel" hidden>
-        <div class="context-head"><div class="eyebrow">语境</div><span class="speaker-chip" id="ctxSpeaker">—</span><span class="spacer"></span><button class="text-btn" id="ctxToggle">收起</button></div>
-        <div class="context-rows" id="contextTrack"></div>
-        <div class="context-speaker-tm" id="ctxSpeakerTm" hidden>
-          <div class="ctx-tm-head"><span>角色既往译法</span><b id="ctxTmCount"></b></div>
-          <div class="ctx-tm-list" id="ctxTmList"></div>
-        </div>
-      </section>
-
       <section class="rail-section dict-section" id="dictSection" hidden>
         <div class="section-head"><span>词典</span><span class="section-note" id="dictSectionNote">个人库优先 · 不含 TB</span></div>
         <div class="dict-card" id="dictCard">
@@ -362,7 +353,7 @@
       <div class="dictv-aside-eyebrow"><i aria-hidden="true"></i>Serapi · 完整词典</div>
       <div class="dictv-query-label">查询词</div>
       <h1 class="dictv-headword" id="dictTitle" dir="auto">—</h1>
-      <div class="dictv-reading-row" id="dictReadingRow" hidden><span id="dictReading" dir="auto"></span><span class="dictv-alt" id="dictForms" dir="auto"></span></div>
+      <div class="dictv-reading-row" id="dictvReadingRow" hidden><span id="dictvReading" dir="auto"></span><span class="dictv-alt" id="dictvForms" dir="auto"></span></div>
       <div class="dictv-aside-rule"></div>
       <div class="dictv-count-row"><b id="dictCount">—</b><span id="dictSummary">正在查询…</span></div>
       <div class="dictv-source-nav-label" id="dictSourceLabel" hidden>命中词库</div>
@@ -623,10 +614,6 @@
             <div class="segmented" id="textTone">
               <button data-texttone="standard">标准</button><button data-texttone="strong">柔和</button><button data-texttone="high">高对比</button>
             </div>
-          </div>
-          <div class="setting-row" id="settingContextCard">
-            <div><div class="setting-title">语境卡片</div><div class="setting-note">仅显示同角色的上一句和上上句；无明确说话人时自动隐藏</div></div>
-            <label class="settings-check"><input id="showContextCard" type="checkbox" checked> 显示</label>
           </div>
           <div class="setting-row" id="settingDictCard">
             <div><div class="setting-title">词典卡片</div><div class="setting-note">关闭后不占右栏；Ctrl+D 仍可打开完整词典</div></div>

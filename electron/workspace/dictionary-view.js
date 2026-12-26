@@ -362,10 +362,10 @@
     }
 
     function hideReadingRow() {
-      const row = document.querySelector("#dictReadingRow");
+      const row = document.querySelector("#dictvReadingRow");
       if (row) row.hidden = true;
-      const reading = document.querySelector("#dictReading");
-      const forms = document.querySelector("#dictForms");
+      const reading = document.querySelector("#dictvReading");
+      const forms = document.querySelector("#dictvForms");
       if (reading) reading.textContent = "";
       if (forms) forms.textContent = "";
     }
@@ -534,9 +534,9 @@
       const singlePrimary = primaries.size <= 1;
       const reading = singlePrimary ? (all.find((entry) => entry.reading)?.reading || "") : "";
       const forms = singlePrimary ? Array.from(new Set(all.flatMap((entry) => entry.variants))) : [];
-      const readingRow = document.querySelector("#dictReadingRow");
-      const readingEl = document.querySelector("#dictReading");
-      const formsEl = document.querySelector("#dictForms");
+      const readingRow = document.querySelector("#dictvReadingRow");
+      const readingEl = document.querySelector("#dictvReading");
+      const formsEl = document.querySelector("#dictvForms");
       if (readingRow && (reading || forms.length)) {
         readingRow.hidden = false;
         if (readingEl) { readingEl.textContent = reading; readingEl.setAttribute("dir", "auto"); }

@@ -348,4 +348,44 @@
 - 用户确认：其他写回/确认等功能之前版本也做了真机测试，证据可沿用。用户授权将 v2.5.0 release evidence 记为 P0 全 pass、`channel=latest`、`p0_latest_ready=true`。
 - 据此 v2.5.0 由 prerelease 提升为 latest；业务代码未变，只更新发布状态、证据与 release note 表述。E307 首屏短暂前窗闪现仍是已知问题。
 
+## 2026-12-26 E399 全功能回归/dev 冒烟（PR #385）
+
+- **自动化**：`run_all --full` 193/193、Electron contracts 12/12、`check_arch` PASS、脱敏扫描 PASS；修正后的 `smoke:source` 11/11 PASS（segments/header/tagBuilder/rules/settings/termBases/filterBar/AR/assetHistory/engineReady/engineMeta/tabStrip）。
+- **dev 真机（合成 `serapi_smoke_2500_zh-ja_tags.xlsx`，允许破坏性验证）**：
+  - fresh boot：当前记忆段1500，视口1495–1503；连接已连接，virtualDocumentUrl匹配，相似句徽标自动6（未点击）。
+  - 受控文档切换（同一合成文档临时合成URL映射并恢复，不触业务文档）：修复前 active1500→1467、可见232–240、scrollTop14796；修复后 active1500保持、可见1496–1504、scrollTop95749；随后真实段跳1500→2000，active2000、可见1995–2003、无busy。
+  - 编辑/保存/确认：第1491段用真实输入追加 `[DEVSMOKE-20261226]`；保存返回 ok/wrote true，服务端返回含标记；确认请求先 pending，随后自动前进1492并 toast「第1491段 · R2 · 已核验」。
+  - 相似句：隐藏抽屉 count=6；点击打开6卡片、scope「已看300段」；关闭正常。
+  - 术语：prestart 自动 rebuild 后日志 `engine bridge ready (handshake)`，bridge ready/schema1/writeBlocked=false；在 `Serapi测试用术语库` 实际添加 `回帰確認用語_20261226 / 回归验证术语_20261226`，toast「术语已写入 memoQ 术语库」。
+  - 词典：`食べる` 查询命中，`dictReading`/`dictv*` IDs 各1，浮层显示结果并正常关闭。
+  - 其他：source smoke 覆盖设置、Tag 规则构建器（2规则）、术语库下拉、过滤栏、AR构建、个人词条历史、Engine/Tabstrip；`npm start` 日志实际执行 prestart build bridge。
+- **说明**：全量自动化测试覆盖所有模块；本轮 dev 实机矩阵覆盖核心用户流程与所有本次回归，不把业务文档作为试验对象。PASS 判定基于真实 DOM/引擎响应/状态字段，未读取或记录业务正文/URL/GUID。
+
+## 2026-12-26 v2.5.5 N7/N15/N21–N24 补测（E400）
+
+- **构建与运行**：从 `main` 的 `7a29f69`（含 E397–E399）执行 `npm.cmd run dist:installer`，生成 `Serapi-Setup-2.5.5.exe`（142,112,876 字节，SHA256 `7A72735B4D881181A1FAB002E70ABCA119F8C011C9676CCF33CC9927F6F0CB6B`，ProductVersion 2.5.5）。安装器构建/完整性校验通过；静默安装到仓库内独立目录没有生成安装结果，未反复执行 NSIS，也未触碰系统现有 `C:\软件\Serapi`。真机项使用同一构建的 `dist/win-unpacked/Serapi.exe --no-sandbox --remote-debugging-port=9224`。
+- **隔离与素材**：独立 profile 在仓库 `.dev-runtime/n1n24-profile`，`LOCALAPPDATA/APPDATA/SERAPI_SESSION_DIR/SERAPI_DATA_DIR` 全隔离；只从真实 profile 只读复制 `session` 用于恢复登录，其余为空。Tomoshi 从构建器 `electron/build/installer-dictionaries/tomoshi` 手工拷入隔离 `data\dictionaries\tomoshi`。仅打开允许破坏性验证的 `serapi_smoke_2500_zh-ja_tags.xlsx`、`测试用.xlsx` 与 `测试项目.xlsx`，且任务名过滤只列出这三份，未打开其他任务/业务正文。新包加载合成 smoke 后 segments=2500、memoQ 已连接、bridge ready、相似句徽标自动 6、虚拟文档 URL 匹配。
+- **本轮范围**：只补测旧结果中仍未通过的 N7、N15、N21、N22、N23、N24；上次已通过的 16 项本轮没有重复执行，不把旧证据改记成新版真机复跑。原游戏语境/角色既往译法两项随后按用户决定随语境卡片整体删除（E401），相关补测记录、测试与守卫不再保留在当前文档。
+
+| 项 | 本轮观察（先在新构建 `7a29f69` 上） | 处置/结论 |
+|---|---|---|
+| N7 过滤 | 原选段 2497；原文「保留标签」125/2500、译文「プレイヤー」499/2500、Tag 条件 `<br>` 250/2500；Tag+R2 13/2500，再叠加文本仍 13。清除后完整 2500 骨架/空筛选状态恢复，但当前段停在 19/20，未回原 2497。 | **新包复测命中全部正确、清除恢复原选段失败**，不是仅文档措辞问题。源码记录过滤前段号并在清除时恢复，离线运行时回归通过；最终重打包后复验此验收点。 |
+| N15 文档切换 | `serapi_smoke…`（2500 段）→ `测试用.xlsx`（5 段、active 1、连接正常）→ smoke（2500 段、virtual=true、docMatch=true、active 19、无 switching/dirty）；未见旧文档段/状态串入。只有测试文档间切换。 | **通过**（在该新构建上）。 |
+| N21 个人词典查询 | 隔离 profile 保存合成 `食べる` 与 `N23検証語` 后，实际调用完整词典控制器查询 `食べる`：个人库优先开 → 分组 `[个人库, Tomoshi 日中词典]`；关闭 → `[Tomoshi 日中词典, 个人库]`；恢复开。两组/共 2 条一致，设置 checkbox 与 uiConfig 同步。 | **通过**（实际 UI 分组顺序）；只写隔离 profile。 |
+| N22 活用/繁简 | 经运行中 packaged sidecar `dictionary.query`：`食べた/食べます/見た` 候选均回退至 `食べる/見る` 辞书形并命中 Tomoshi，`食べる` 直接命中；结果无残留 HTML、抽查常见繁体字未出现在简体释义中。 | **通过**（查询/候选回退/简体输出；已在隔离 profile 有 Tomoshi 时实测）。 |
+| N23 Ctrl+Shift+D 捕获 | 在隔离 profile 用 packaged 工作区真实快捷键处理器（document keydown）打开捕获浮层，标题「捕获到本地词库」，仅手工填合成的两条（含 `食べる / 合成个人释义_N23 / N23検証` 与 `N23検証語 / 合成個人釋義_N23 / N23検証`），点保存均 toast「已加入个人词库（本机）」；localStorage `serapi:personal` 恰 2 条，状态分别「已验证/验证中」；完整查询分别命中个人库与个人库+Tomoshi。 | **通过**（隔离 profile；未验收 OS 级物理键盘，也未测试从选区自动预填）。 |
+| N24 个人词典持久化 | 完全结束该新构建的 7 个 `Serapi.exe` 与 sidecar（确认 CDP 下线），同隔离 profile 再启动：登录/文档恢复，localStorage 仍 2 条且词条/状态一致；查询 `食べる` 为个人库+Tomoshi，`N23検証語` 为个人库；UI 分组仍个人库优先。`personal.json` 918B、`.dict` 210B、`.idx` 39B、`.ifo` 111B，四个 SHA256 重启前后逐一一致。 | **通过**（隔离 profile 本地权威、磁盘镜像一致；未对真实 profile/系统 ACL 做写入测试）。 |
+
+- **修复前/后最小证据**：N7 修复前真机清除为 active 20/19，离线新增断言在旧代码会期望 2497 而失败；保存 `filterOriginNo` 后 `node tests/test_filter_runtime.js` PASS、`node tests/test_filter_run.js` PASS。
+- **门禁**：`run_all --full` 193/193、Electron contracts 12/12、`check_arch` PASS、脱敏扫描 PASS、`git diff --check` 干净、app.js 4300 行。最终重打包后的 N7/重启持久化复验与矩阵状态见后续最终包记录。
+- **未冒充通过**：N7 的源码修复在 `7a29f69` 新包上尚无修复结果；其它已通过项没有在本轮全部重跑；安装器未实际覆盖安装到系统现有版本。以上边界由后续最终包记录或后续发布验收继续跟踪。
+
+### 最终重建包复验（main `ccb27f1`，E400+E401，2026-12-26）
+
+- **最终产物**：PR #387 合并后的 main `ccb27f1b42884f5825d6efb9f99b64bb302a9c4e` 重新执行 `npm.cmd run dist:installer`，生成 **`electron/dist/Serapi-Setup-2.5.5.exe`**：**142,111,483 字节**、SHA256 **`12B5A8BF66AD2E2D5FAE70732FEFA568A417A52CF916BAF31D19545E8A5DBC9C`**、FileVersion/ProductVersion **2.5.5**。同次构建的 `electron/dist/win-unpacked/Serapi.exe` 时间 `2026-12-26T12:14:28`；构建日志无 error 标记，`verify-clean-package.cjs` 退出 0 / `PACKAGE_CLEAN`。此前 `7a29f69`（142,112,876 字节）与中间修复包 `029c0c6`（142,114,628 字节）的 Setup 均被本次最终产物取代；未再次尝试 NSIS 静默安装到系统，也未覆盖 `C:\软件\Serapi`。
+- **最终包 E401 删除验收（通过）**：沿用仓库隔离 profile 启动最终 `win-unpacked`。packaged workspace 中 `#contextPanel`、`.context-rail`、`#ctxSpeaker`、`#ctxToggle`、`#ctxTmList`、`#settingContextCard`、`#showContextCard` 全部不存在；`#showDictCard` 仍在。全局 `formatContextText/contextSpeaker/speakerTranslations/renderSpeakerTranslations/renderContext` 均为 `undefined`；`uiConfig` 无 `show_context_card`、`state` 无 `contextCollapsed`，页面文本不含「语境卡片」。打开设置（`#settings` 可见）：无“语境卡片”文字/开关，仍有词典卡片 `#settingDictCard` 且 `showDictCard` 选中。经 packaged sidecar `config.update` 发送旧字段 `{show_context_card:false}` 返回 ok，但公开 config 不含该键、本地 uiConfig 也不含。无旧 UI/设置复活；测试页与返回 smoke 后同样无语境 DOM。
+- **最终包 N7（通过）**：切到 `测试用.xlsx`（5 段、memoQ 已连接）再回合成 smoke：2500 段、`virtual/docMatch=true`、bridge ready、active 2497、可见 2488–2496，未见旧状态串入。跳转 2497 后基线可见 `2492–2500`。原文「保留标签」**125/2500**（active 20，125 行）；实际点清除后 `active=2497`、可见 `2489–2498`、完整 2500 骨架、`activeFilter=false/hits=0/status=all/text=""/conditions=0`。译文「プレイヤー」**499/2500**，清除后同样 `active=2497`。Tag 条件 `<br>` **250/2500**（conditions=1）；点 R2 后 **13/2500**（status=r2）；第二次清除仍 `active=2497` 可见。最终 E401 包上原文、译文、Tag+R2 三次清除的 `selectionRestored=true`、`visibleIncludes2497=true`。中间 E400 包 `029c0c6` 上另已确认 Tag+R2 后再叠加文本仍为 13、清除后回 2497；最终包未重复叠文本。
+- **最终包 N21/N22/N23/N24（通过/边界）**：最终 E401 packaged UI 查 `食べる`：关闭个人库优先 → `[Tomoshi, 个人库]`，恢复开启 → `[个人库, Tomoshi]`，两次均「2 个词库命中 / 共 2 条词条」。packaged sidecar：`食べた→[食べた,食べる]`、`食べます→[食べます,食べる]`、`見た→[見た,見る]`、`食べる→[食べる]`；含合成 `食べる` 时来源为个人库+Tomoshi，`見た` 命中 Tomoshi；无残留 HTML、抽查常见繁体字未出现在简体释义。最终 E401 包启动同一隔离 profile：localStorage 仍有 2 条 `[食べる,N23検証語]`、状态 `[已验证,验证中]`、`dictPersonalFirst=true`；sidecar 查询个人库+Tomoshi 共 2 条，UI 分组个人库优先。`personal.json` 918B、`.dict` 210B、`.idx` 39B、`.ifo` 111B，四 SHA256 与捕获/重启/中间包/最终包一致。N23 的快捷键捕获与保存证据在 `7a29f69` 新构建隔离 profile（合成词条，未验收 OS 级物理键盘/选区自动预填）；最终 E401 包未再新增词条，只复验继承读取与持久化。
+- **矩阵同步**：`docs/SMOKE.md` 现有 22 行（N19/N20 随 E401 删除）；本日只将 N7、N15、N21、N22、N23、N24 六项记 `☑ 通过`，其余 16 项本轮未重跑继续 `☐ 未验证`。`tests/test_smoke_matrix.py` 断言保留编号为 `1..18,21..24`、N19/N20 行不得返回、通过集合恰为 `{7,15,21,22,23,24}` 且余 16 项未验证，防止沿用旧证据或把删除/未跑项写成通过。
+
 历史窗口（v2.4.1 及更早、2026-12-18 前证据）见 [archive/smoke/SMOKE_RESULTS_2026-12-18.md](archive/smoke/SMOKE_RESULTS_2026-12-18.md)。

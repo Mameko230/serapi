@@ -29,7 +29,6 @@ let similarSelected = 0;
 let similarDetailOpen = false;
 let similarRefreshTimer = null;
 let qaFocus = null;
-let contextLines = [];
 let previewRows = {};
 let previewContextDoc = "";
 let quoteQaIssues = [];
@@ -53,8 +52,8 @@ let nativeProgressAt = 0;
 let nativeProgressAttemptAt = 0;
 let nativeProgressInFlight = false;
 let nativeProgressQueuedForce = false;
+// Connection visibility follows workspaceSource, not legacy DOM nodes.
 let workspaceSource = "empty";
-let dataSourceAnnounced = false;
 let ambientWorkSeq = 0;
 let ambientWorkTimer = 0;
 let ambientWorkIdle = 0;
@@ -83,7 +82,6 @@ function scheduleAmbientWork(seg, index, delay) {
     // flight. Rendering the loading skeleton again here creates a second
     // blank->content paint (visible TM/TB flicker); the response renders once.
     if (!hitsLoading) renderHits();
-    renderContext();
     renderQA();
     renderSegmentInfoExtras();
     // renderEditor/renderHits own the shared punctuation/term schedule. Ambient
@@ -106,7 +104,7 @@ function scheduleAmbientWork(seg, index, delay) {
 const SEGMENT_DETAIL_CACHE_TTL_MS = 15000;
 const segmentDetailCache = new Map();
 const segmentDetailInFlight = new Map();
-let uiConfig = { outer_theme: "paper", editor_theme: "follow", tag_palette: "follow", editor_font_size: 16, editor_line_style: "zebra", tag_display: "long", hit_order: "tm", hit_insert_mode: "caret", line_count_mode: "all", text_tone: "standard", ui_font_size: "comfortable", show_context_card: true, show_dict_card: false, dict_personal_first: true };
+let uiConfig = { outer_theme: "paper", editor_theme: "follow", tag_palette: "follow", editor_font_size: 16, editor_line_style: "zebra", tag_display: "long", hit_order: "tm", hit_insert_mode: "caret", line_count_mode: "all", text_tone: "standard", ui_font_size: "comfortable", show_dict_card: false, dict_personal_first: true };
 
 let fontSettingsController = null;
 
@@ -234,18 +232,18 @@ function setConnectionState(connected) {
 }
 
 function updateDataSource() {
+  // #dataSource no longer exists in index.html: always update the live
+  // connection label, including Ctrl+R with restored rows and no bridge event.
+  // Keep optional legacy inline text best-effort, but never return before the
+  // connection state is updated.
+  const connected = workspaceSource === "engine-listRows";
+  setConnectionState(connected);
   const el = document.querySelector("#dataSource");
   if (!el) return;
-  if (workspaceSource === "engine-listRows") {
-    setConnectionState(true);
+  if (connected) {
     el.textContent = `数据：memoQ 实时 · ${segments.length} 段`;
     el.classList.add("live");
-    if (!dataSourceAnnounced) {
-      dataSourceAnnounced = true;
-      toast(`已加载 memoQ 实时数据：${segments.length} 段`);
-    }
   } else {
-    setConnectionState(false);
     el.textContent = "数据：未连接";
     el.classList.remove("live");
   }
@@ -402,7 +400,6 @@ function applySnapshot(snapshot, options) {
       snapshotChanges += 1;
           }
   }
-  contextLines = Array.isArray(snapshot.contextLines) ? snapshot.contextLines : [];
   qaIssues = Array.isArray(snapshot.qa) ? snapshot.qa : [];
   // E282: 快照只在显式携带 hits 时覆盖命中面板。同文档的周期刷新与窗口
   // 滑动不带 hits 字段，无权清空——清空后下一次 renderHits 会把真实命中画
@@ -416,7 +413,6 @@ function applySnapshot(snapshot, options) {
   state.selectedHitKey = "";
   resetHitsRenderSignature();
   renderNativeProgress();
-  document.querySelector("#contextPanel").hidden = contextLines.length === 0;
   const dictionary = snapshot.dictionary || null;
   if (dictionary) {
     // 真实 Engine 快照固定 dictionary:null；不要因此隐藏用户主动查到的结果。
@@ -439,7 +435,7 @@ async function loadEngineSnapshot() {
   // briefly; with no data the welcome screen takes over instead of demo rows.
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      const listed = await engineSync.readInitialRowsForDocument();
+      const listed = await engineSync.readInitialRowsForDocument(); if (listed && listed.docUrl) currentDocumentUrl = String(listed.docUrl);
       if (listed && listed.ok && listed.value && listed.value.ok) {
         if (listed.value.filtered) {
           // 工作区重载后引擎仍停在上一次原生状态过滤上：清掉再重试，绝不把
@@ -461,16 +457,16 @@ async function loadEngineSnapshot() {
             if (!virtualRowsEnabled && documentRowTotal > segments.length) {
               enableVirtualRows(documentRowTotal, segments);
               renderSegmentList();
-              loadVirtualBlock(segments[state.current] ? segments[state.current].no : 1).catch(() => {});
+              const bootSeg = segments[state.current]; if (!bootSeg || bootSeg._virtual || bootSeg._loading) loadVirtualBlock(bootSeg ? bootSeg.no : 1).catch(() => {});
             }
-            // Seed the document identity on first load. Without this, the first
-            // periodic refresh sees docChanged=true and resets the virtual row
-            // scaffold, leaving segments full but virtualRowsEnabled=false.
-            try {
-              const info = await host.info();
-              const engineUrl = String((info && info.engineUrl) || "");
-              if (engineUrl) currentDocumentUrl = engineUrl;
-            } catch (_) {}
+            // The document URL now arrives with the initial rows and is
+            // installed before the virtual scaffold is enabled. This keeps
+            // both currentDocumentUrl and virtualDocumentUrl on the same
+            // identity from the first snapshot onward, without a second
+            // host.info round trip after rows have already been painted.
+            // The E385 remembered-row path already includes docUrl; ordinary
+            // listRows and native fallback get the same atomic seed here.
+            // No content cache, profile write, or new network destination.
             return applied;
           }
         }
@@ -651,7 +647,7 @@ bindStoreGlobal("hitsLoadingKey", "hitsLoadingKey", "");
 bindStoreGlobal("hitsEpoch", "hitsEpoch", 0);
 const state = workspaceStore.slice("ui", {
   current: 2, currentLine: 3, statusFilter: "all", hitFilter: "all",
-  selectedHit: 0, selectedHitKey: "", contextCollapsed: false,
+  selectedHit: 0, selectedHitKey: "",
   filterText: "", filterConditions: [],
 });
 // Read-only selectors. Writes still go through the compatibility setters below
@@ -802,7 +798,7 @@ const autosaveManager = window.SerapiAutosaveManager.create({
   setTimeout,
   clearTimeout,
   readLines: draftLinesFromDom,
-  readTokens: buildTargetTokensFromDom,
+  readTokens: buildTargetTokensFromDom, getDocumentUrl: () => currentDocumentUrl,
   saveDraft,
   getNote: () => document.querySelector("#autosaveNote"),
 });
@@ -907,12 +903,12 @@ function promptDraftRestore(seg) {
         delete seg._draftConflict;
         const live = segments[state.current];
         if (live === seg) renderEditor(seg);
-        toast(`第 ${seg.no} 段：已恢复本地草稿`);
+        // The selected dialog choice is already visible; no duplicate toast.
       }
     } else if (choice === "discard") {
       clearDraft(seg);
       delete seg._draftPending;
-      toast(`第 ${seg.no} 段：已丢弃本地草稿`);
+      // The discard is visible in the row; skip a redundant success toast.
     }
     // cancel：保留草稿与标记，下次进入该段再次询问
   }).catch(() => {});
@@ -983,93 +979,9 @@ function scrollSegmentListTo(no, block) { return segList.scrollSegmentListTo(no,
 function bindSegmentListDelegation() { return segList.bindSegmentListDelegation(); }
 function renderSegmentList(options) { return segList.renderSegmentList(options); }
 
-function formatContextText(text) {
-  const escaped = esc(text);
-  return escaped.replace(/\[(\/?)([^\[\]\s]+)\]/g, (whole, slash, rawName) => {
-    const name = String(rawName || "");
-    if (!/^mq:|^[A-Za-z][A-Za-z0-9:_-]*$/.test(name)) return whole;
-    let label = "◆";
-    if (/^mq:ch$/i.test(name) || /^br$/i.test(name)) label = "↵";
-    else if (/rxt|rtx|color|style/i.test(name)) label = "◆";
-    return `<span class="ctx-tag" title="${esc(label)}">${slash ? "/" : ""}${label}</span>`;
-  });
-}
-
-function contextSpeaker(seg) {
-  return String((seg && seg.speaker) || "").trim();
-}
-
-function speakerTranslations(seg) {
-  const speaker = contextSpeaker(seg);
-  if (!speaker) return [];
-  const seen = new Set();
-  const out = [];
-  for (const item of segments) {
-    if (Number(item.no) >= Number(seg.no)) continue;
-    if (contextSpeaker(item) !== speaker) continue;
-    const target = String(item.tgt || "").trim();
-    if (!target || seen.has(target)) continue;
-    seen.add(target);
-    out.push({ no: item.no, target, source: String(item.src || "") });
-    if (out.length >= 8) break;
-  }
-  return out;
-}
-
-function renderSpeakerTranslations(seg) {
-  const box = document.querySelector("#ctxSpeakerTm");
-  const list = document.querySelector("#ctxTmList");
-  const count = document.querySelector("#ctxTmCount");
-  if (!box || !list || !count) return;
-  const entries = speakerTranslations(seg);
-  if (!entries.length) { box.hidden = true; return; }
-  box.hidden = false;
-  count.textContent = entries.length + " 条";
-  list.innerHTML = entries.map((entry) => `<button class="ctx-tm" data-no="${entry.no}" title="${esc(entry.source)}">${esc(entry.target)}<small>行 ${entry.no}</small></button>`).join("");
-}
-
-function renderContext() {
-  const seg = segments[state.current];
-  if (!seg) return;
-  const speaker = contextSpeaker(seg);
-  const enabled = uiConfig.show_context_card !== false;
-  const currentIndex = segments.findIndex((item) => Number(item.no) === Number(seg.no));
-  const previous = [];
-  if (enabled && speaker) {
-    for (let i = currentIndex - 1; i >= 0 && previous.length < 2; i -= 1) {
-      const item = segments[i];
-      if (!item || item._virtual) continue;
-      if (contextSpeaker(item) === speaker) previous.push(item);
-    }
-  }
-  const chip = $("#ctxSpeaker");
-  if (chip) {
-    chip.textContent = speaker || "—";
-    chip.title = speaker ? "同角色前文" : "memoQ 没有返回该段角色";
-    chip.classList.remove("inherited");
-  }
-  const track = $("#contextTrack");
-  if (track) {
-    track.innerHTML = previous.map((item, index) => {
-      const label = index === 0 ? "上一句" : "上上句";
-      const src = String(item.src || "").trim();
-      const tgt = String(item.tgt || "").trim();
-      return `<div data-no="${item.no}">
-        <span>${label}</span>
-        <b>${esc(src || "—")}${tgt ? `<small>${esc(tgt)}</small>` : ""}</b>
-      </div>`;
-    }).join("");
-  }
-  $("#contextPanel").hidden = !enabled || !speaker || previous.length === 0;
-  renderSpeakerTranslations(seg);
-}
-
 function applyWorkspaceCardVisibility() {
   const dict = document.querySelector("#dictSection");
   if (dict) dict.hidden = !uiConfig.show_dict_card;
-  const context = document.querySelector("#contextPanel");
-  if (context && (!uiConfig.show_context_card || !segments.length)) context.hidden = true;
-  if (uiConfig.show_context_card && segments.length) renderContext();
 }
 
 function tokensToRuns(tokens) { return tagRender.tokensToRuns(tokens); }
@@ -1265,13 +1177,6 @@ function renderEditor(seg) {
   if (inlineAssist) inlineAssist.afterEditorRender();
   return result;
 }
-
-document.addEventListener("click", (event) => {
-  const chip = event.target && event.target.closest ? event.target.closest("#ctxTmList .ctx-tm") : null;
-  if (!chip) return;
-  selectSegment(Number(chip.dataset.no));
-});
-
 
 function selRowsUpTo(index) {
   return Array.from(document.querySelectorAll("#codePane .code-row"))
@@ -1681,12 +1586,12 @@ async function jumpToTmHit(hit) {
     return null;
   };
   let target = pickFrom(segments);
-  if (!target) {
+  if (hitsCore.tmJumpNeedsFullSearch(target, current.no)) {
     const status = document.querySelector("#statusNote");
     if (status) status.textContent = "正在同一文档中查找 TM 对应段…";
     let corpus = null;
     try { corpus = await loadFullTextCorpus(); } catch (_) {}
-    target = corpus && corpus.rows ? pickFrom(corpus.rows) : null;
+    target = (corpus && corpus.rows && pickFrom(corpus.rows)) || target;
   }
   if (!originStillCurrent()) return;
   let targetNo = target ? Number(target.no) : 0;
@@ -2041,7 +1946,7 @@ const editorInput = window.SerapiEditorInput.create({
   getCurrentSegment: () => segments[state.current],
   isEditorRendering: () => editorRender.isEditorRendering(),
   perfAdd,
-  perfOn: PERF_ON,
+  perfOn: PERF_ON, getDocumentGeneration: () => engineSync.getDocumentGeneration(),
 });
 
 inlineAssist = window.SerapiInlineAssist.create({
@@ -2767,7 +2672,6 @@ function applyPreviewContext(rows, sourceMeta) {
     if (Array.isArray(row.previewTextLines)) seg.previewTextLines = row.previewTextLines;
   }
   renderSegmentInfoExtras();
-  if (segments[state.current]) renderContext();
 }
 
 const contextGate = window.SerapiAsyncCore.createGate();
@@ -2813,7 +2717,6 @@ function applySegmentInfo(data) {
   if (!seg) return;
   if (data.speaker) seg.speaker = String(data.speaker);
   if (segments[state.current] !== seg) return;
-  renderContext();
   renderSegmentInfoExtras();
 }
 
@@ -3412,7 +3315,7 @@ function getSegmentDetailController() {
     computeLimitSnapshot: (seg) => editorRender.computeLimitSnapshot(seg),
     toast,
     $,
-    isComposing: () => editorInput.isComposing(),
+    isComposing: () => editorInput.isComposing(), getDocumentGeneration: () => engineSync.getDocumentGeneration(), getCurrentDocumentUrl: () => currentDocumentUrl,
   });
   return segmentDetailController;
 }
@@ -3638,7 +3541,6 @@ const segList = window.SerapiSegmentList.create({
   statusClassOf,
   statusLabel,
   normalizeStatus,
-  renderContext,
   applySnapshot,
   localEditState: window.SerapiLocalEditState,
   saveDraft,
@@ -3663,7 +3565,7 @@ const segList = window.SerapiSegmentList.create({
   getSegListUserScrollAt: () => segListUserScrollAt, setSegListUserScrollAt: (v) => { segListUserScrollAt = v; },
   getSegProgrammaticScrollUntil: () => segProgrammaticScrollUntil, setSegProgrammaticScrollUntil: (v) => { segProgrammaticScrollUntil = v; },
   getVirtualPriorityUntil: () => virtualPriorityUntil, setVirtualPriorityUntil: (v) => { virtualPriorityUntil = v; },
-  getDocumentRowTotal: () => documentRowTotal, setDocumentRowTotal: (v) => { documentRowTotal = v; },
+  getDocumentRowTotal: () => documentRowTotal, setDocumentRowTotal: (v) => { documentRowTotal = v; }, getDocumentGeneration: () => engineSync.getDocumentGeneration(), getCurrentDocumentUrl: () => currentDocumentUrl, getDocumentSwitching: () => engineSync.isDocumentSwitching(),
 });
 const engineSync = window.SerapiEngineSync.create({
   document: window.document,
@@ -3887,7 +3789,6 @@ const tagProfileUi = window.SerapiTagProfileUi.create({
   tagRender,
   TagCore,
   refreshTagRuleProjection,
-  renderContext,
   renderEditor,
   renderHits,
   renderSegmentList,
@@ -3925,7 +3826,7 @@ const editorRender = window.SerapiEditorRender.create({
   statusLabel,
   getSegments: () => segments,
   getQaFocus: () => qaFocus,
-  getDocumentRowTotal: () => documentRowTotal,
+  getDocumentRowTotal: () => documentRowTotal, getDocumentGeneration: () => engineSync.getDocumentGeneration(),
 });
 const writeBack = window.SerapiWriteBack.create({
   document: window.document,
@@ -4139,14 +4040,13 @@ const bootGlue = window.SerapiBootGlue.create({
   refreshTagProfile,
   refreshWorkspaceFromEngine,
   rejectCurrentSegment,
-  renderContext,
   renderEditor,
   preloadRememberedRowForBoot: () => segSelect.preloadRememberedRowForBoot(),
   restoreRememberedRow: restoreRememberedRowForDocument,
   renderHitDetail,
   renderHits,
   renderQA,
-  renderSegmentList,
+  renderSegmentList, revealSegmentInList,
   renderSimilar,
   resetHeaderPlaceholder,
   restoreTmReturn,

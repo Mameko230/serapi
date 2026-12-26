@@ -85,9 +85,6 @@ function initSettings() {
   document.querySelectorAll("#uiFontSize button").forEach((btn) => {
     btn.addEventListener("click", () => deps.saveUiConfig({ ui_font_size: btn.dataset.uifont }));
   });
-  document.querySelector("#showContextCard")?.addEventListener("change", (event) => {
-    deps.saveUiConfig({ show_context_card: !!(event.target && event.target.checked) });
-  });
   document.querySelector("#showDictCard")?.addEventListener("change", (event) => {
     deps.saveUiConfig({ show_dict_card: !!(event.target && event.target.checked) });
   });

@@ -100,9 +100,9 @@ const DETAILED_TOUR_STEPS = [
     features: [["memory", "TM"], ["term", "TB"], ["bolt", "AR"], ["keyboard", "双击 / Ctrl+数字"]],
   },
   {
-    chapter: "05 · 右栏", target: "#contextPanel", fallback: ["#infoSection", "#rail"], title: "资料区",
-    body: "段信息、语境、词典和相似句。",
-    features: [["info", "段信息"], ["context", "语境"], ["doc", "词典"], ["search", "相似句"]],
+    chapter: "05 · 右栏", target: "#infoSection", fallback: ["#rail"], title: "资料区",
+    body: "段信息、词典和相似句。",
+    features: [["info", "段信息"], ["doc", "词典"], ["search", "相似句"]],
   },
   {
     chapter: "06 · 更多与设置", target: "#moreBtn", title: "更多与设置",

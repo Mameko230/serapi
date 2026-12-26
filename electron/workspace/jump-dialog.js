@@ -161,8 +161,22 @@ async function performJumpToSegment() {
         setDocumentRowTotal(Math.max(Number(getDocumentRowTotal()) || 0, target));
       }
       const targetSeg = getSegments().find((item) => Number(item.no) === target);
+      let loaded;
       if (!targetSeg || targetSeg._virtual) {
-        await deps.loadVirtualBlock(target).catch(() => {});
+        loaded = await deps.loadVirtualBlock(target).catch(() => false);
+      }
+      const loadedTarget = getSegments().find((item) => Number(item.no) === target);
+      if (!loadedTarget || loadedTarget._virtual || loadedTarget._loading) {
+        if (loaded === false) {
+          setJumpLockTarget(0);
+          setJumpLockUntil(0);
+          deps.toast(`第 ${target} 段加载失败，请重试`);
+          return;
+        }
+        setJumpLockTarget(target);
+        setJumpLockUntil(Date.now() + 10000);
+        deps.toast(`正在定位第 ${target} 段…`);
+        return;
       }
       if (jumpSelectTarget(target)) {
         deps.toast(`已定位到第 ${target} 段`);

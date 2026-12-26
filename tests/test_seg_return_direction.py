@@ -99,7 +99,7 @@ function makeHarness(options = {}) {
     state, getSegments: () => segs, perfOn: false, perfAdd: () => {}, uiConfig: {},
     segRowEstimate: () => 64, segWindowThreshold: 500, segWindowOverscan: 0, segRowHeights: new Map(),
     statusClassOf: () => '', statusLabel: () => '', normalizeStatus: (value) => value,
-    renderContext: () => {}, applySnapshot: () => {}, localEditState: null,
+    applySnapshot: () => {}, localEditState: null,
     saveDraft: () => {}, textProjection: null, loadVirtualBlock: () => {}, scheduleVirtualScroll: () => {},
     visibleSegments: () => segs, renderEditor: () => {}, selectSegment: () => {}, loadSegmentDetail: () => {},
     loadHitsForSegment: () => Promise.resolve(), getFilterMeta: () => null, getFilterBusy: () => false,

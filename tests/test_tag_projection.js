@@ -261,7 +261,6 @@ assert.strictEqual(api.refresh(), 1, 'repeated projection uses the same DOM pill
     statusClassOf: () => '',
     statusLabel: () => '',
     normalizeStatus: (status) => status,
-    renderContext: stub,
     applySnapshot: stub,
     localEditState: { capture: () => [], restore: stub },
     saveDraft: stub,
