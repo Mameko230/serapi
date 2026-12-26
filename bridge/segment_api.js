@@ -180,12 +180,14 @@ export function create(deps) {
             direct: true,
           });
         } catch (ePush) {}
-        if (view) {
-          // The Engine editor still shows the old text until its page reloads.
-          // Ask the host to refresh it read-only the next time it is shown
-          // (never dispatch a fake edit into memoQ's live ProseMirror view).
-          try { deps.push('row-view-stale', { rowNo: rowNo, rowId: requestedRid }); } catch (eStale) {}
-        }
+        // E456: a direct write can happen while the Engine view is hidden and
+        // no target row is mounted (for example after a background reload).
+        // The page can still retain stale rows/caches, and an unmounted write
+        // used to emit no stale request, so a later readSegment/display could
+        // show old text. Always mark the Engine view stale; the host refreshes
+        // it read-only on the next workspace load/show (never dispatch a fake
+        // edit into memoQ's live ProseMirror view).
+        try { deps.push('row-view-stale', { rowNo: rowNo, rowId: requestedRid }); } catch (eStale) {}
         return { ok: true, status: st, rowNo: rowNo, rowId: requestedRid, direct: true,
                  targetSymbols: (writtenRow.target && writtenRow.target.symbols) || [] };
         }

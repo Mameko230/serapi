@@ -46,8 +46,9 @@ assert.strictEqual(calls.length, 1, 'one PUT is issued');
 assert.strictEqual(calls[0].rid, '10');
 assert.strictEqual(calls[0].side, 'target');
 assert.deepStrictEqual(calls[0].symbols, [{ type: 1, value: 84 }]);
-assert.strictEqual(pushes.some((p) => p.type === 'row-view-stale'), false,
-  'unmounted view write does not mark Engine view stale');
+const unmountedStale = pushes.find((p) => p.type === 'row-view-stale');
+assert.ok(unmountedStale && String(unmountedStale.data.rowId) === '10',
+  'E456: an unmounted Engine view write still marks the view stale so the host refreshes it before a later read/display');
 
 
 // Stale/unmounted view + row absent from window cache: fetch just this row
@@ -67,6 +68,7 @@ assert.deepStrictEqual(fetchedCalls, ['10'], 'only the selected rowId is fetched
 // single rowId PUT path. Dispatching the live ProseMirror editor arms memoQ's
 // own autosave, which can land after confirm and revert the row to edited.
 calls.length = 0;
+pushes.length = 0;
 let viewWrites = 0;
 const mountedView = {
   state: { doc: { attrs: { rowId: '10', segmentType: 'target', locked: false } } },
@@ -86,7 +88,7 @@ assert(result3 && result3.ok && result3.direct === true, 'mounted view still use
 assert.strictEqual(viewWrites, 0, 'mounted view must not be dispatched (no second writer)');
 assert.strictEqual(calls.length, 1, 'single-writer: exactly one PUT even with a mounted view');
 assert.strictEqual(calls[0].rid, '10');
-const stalePush = pushes.reverse().find((p) => p.type === 'row-view-stale');
+const stalePush = pushes.find((p) => p.type === 'row-view-stale');
 assert.ok(stalePush && String(stalePush.data.rowId) === '10',
   'mounted view write requests read-only Engine view refresh');
 
