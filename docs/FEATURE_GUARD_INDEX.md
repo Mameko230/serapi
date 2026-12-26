@@ -10,6 +10,7 @@
 
 | 功能/不变量 | 守卫 | 冒烟 |
 |---|---|---|
+| 相似句隐藏徽标自动计数不得在每次切段同步全量重算：签名/相似度表缓存、相邻切换仅新增当前行相似度；隐藏抽屉不清空候选（保留徽标） | `tests/test_similar_patterns.js`、`tests/test_similar_view.js` | E402（待真机长文档目测） |
 | 写回只作用于当前 rowId | `tests/test_direct_write.js`；workspace-contract | E65/E68 |
 | 不假保存/失败保留内容 | `tests/test_direct_write.js`；`tests/test_row_statuses_api.js`；`tests/test_write_flow_guards.js`；workspace-contract | E65/E168 |
 | 确认与写回同一 rowId | `tests/test_new_editor_actions.js`；workspace-contract | E68/E87 |
