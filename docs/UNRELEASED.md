@@ -1,19 +1,18 @@
 # 未发版变更
 
-> 基线：`v2.5.6`
+> 基线：`v2.5.7`
 > 最后更新：2026-12-27
 > 维护规则：**每个合入 `main` 的功能或修复，作者在同一个 PR 里加一条**。`CHANGELOG.md` 只收已发布版本；`docs/release-evidence.json` 的 `notes` 是 Release body 摘要的来源，最终正文由 `scripts/release_notes.py` 生成，不在这里写发布历史。
 
 ## 待发版摘要
 
-- E457 安装版“清除本机文档痕迹”清理不完整：settings-actions 的 `const storage = deps.storage`，但 `boot-glue.js` 创建 settings-actions controller 时漏传 `storage`；确认清理时 `clearSegmentMemory()` 先删了段记忆，随后 `clearLocalDocumentData(undefined,{drafts:true})` 必然 `ok:false`，草稿/项目 Tag 规则未删并 toast「部分本机文档数据未能清除，请重试」，settings 分区/TB 偏好持久化也静默失效。修复为 factory.create 注入 `storage: localStorage`；补 boot-glue 接线守卫。
-- 2.5.6 已发布（E397–E456 已折入 `CHANGELOG.md` 与 `docs/release/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
+（暂无。2.5.7 的 E457 与 2.5.6 的 E397–E456 已折入 `CHANGELOG.md`、`docs/release/RELEASE_2.5.7.md` 与 `docs/release/RELEASE_2.5.6.md`（已归档）；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
-| 待发版 | fix | E457 settings-actions 漏传 storage：安装版“清除本机文档痕迹”只删段记忆、草稿/项目 Tag 未清并提示失败；settings 持久化也失效。boot-glue factory.create 注入 `storage: localStorage` | 本 PR | agent | tests/test_audit_privacy_clear.js 接线守卫先红后绿；真实已安装 2.5.6 复现；2.5.7 重建安装复测见 release PR/SMOKE_RESULTS |
+| — | — | （2.5.7 已发布，待发版条目已清空） | — | — | — |
 
 ## 详细记录
 
