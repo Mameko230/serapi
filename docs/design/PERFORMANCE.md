@@ -165,3 +165,9 @@
 - **本机基线（2026-12-25，Node 26，中位数）**：6.7ms / 4.9ms / 16.2ms；阈值先放宽约 20–40 倍，只拦“成倍慢回去”，不宣称真实用户延迟。CI runner 的绝对耗时将在首轮 PR 日志确认。
 - **边界**：这些是纯 CPU 代理指标；E105 的真实 memoQ 全文过滤 2.8s/0.43s、确认读回/网络等待、启动到工作区延迟仍按 SMOKE 记录。需要真机才有意义的数字不伪造成离线预算。
 - **失败验证**：临时把 `tests/perf_budgets.json` 的预算设为 0，`node tests/test_perf_budget.js` 失败并指出具体路径；恢复预算后通过。
+
+## 2026-12-26 boot/refresh 分阶段实测（仅脱敏计数；尚未优化）
+
+- **安装版 v2.5.5 真实冷启动基线**：同一 2500 段合成测试文档，`SERAPI_PERF=1` 重开安装版后首 5s 窗口 `workspaceRefresh` max≈546ms，长帧约 103/199ms；随后的窗口出现 `workspaceRefresh` max≈8136ms（avg181ms，45 次）、`rowStatuses` max245ms、`hitsTotal`≈169ms。热重载后 refresh≈6ms、`rowStatuses`≈174ms、`hitsTotal`≈94ms。此日志只有整段桶，不能判定 8.14s 落在 Info/Rows/Normalize/Apply。
+- **带子阶段埋点 dev（`npm start -- --remote-debugging-port=9224 --no-sandbox`，合成测试文档 2500 段，CDP 重载）**：`bootSnapshotReady`≈228.9ms → `bootTagProfileReady`≈237.3ms → `bootConfigReady`≈256.7ms → `bootFirstRenderDone`≈266.3ms → `bootRestoreDone`≈273.8ms → `bootVeilComplete`≈474.1ms。重载期间 `workspaceRefreshInfo` max≈16.4ms、Rows max≈25.1ms（100 行）、Normalize≈20.8ms、Apply 单样本≈156.7ms；`hitsTotal`≈106.8ms、`rowStatuses`≈104ms。后续稳态 refresh 约 5–15ms，无 long task。
+- **结论/边界**：热重载到恢复完成约 274ms、到遮罩结束约 474ms，首段最大是 snapshot-ready 约229ms；这组数字**不是安装版冷启动**，也未复现 8136ms 长尾，不能互比作 10 倍已达成。尚未据此改加载策略；后续须在 cold Engine/auth 未就绪路径重复同类分阶段采样。只记耗时/行数/布尔/桶名，不含 URL、GUID、正文或新持久化。
