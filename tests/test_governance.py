@@ -73,7 +73,7 @@ assert "验证状态" in context
 assert "治理文件" in context
 assert "未完成" in context or "后续" in context
 
-# PR metadata is parsed by the lightweight required workflow.  Test the real
+# PR metadata is parsed inside the existing required PR CI.  Test the real
 # validator with filled/broken bodies so the check itself cannot silently rot.
 pr_meta_script = ROOT / "scripts" / "check_pr_metadata.py"
 pr_meta_spec = importlib.util.spec_from_file_location("_serapi_check_pr_metadata", pr_meta_script)
