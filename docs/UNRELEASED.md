@@ -6,12 +6,14 @@
 
 ## 待发版摘要
 
+- E403 同文档 TM 两段相似结果往返跳转：已加载窗口先匹配到当前段后不再查全文，误报“TM 结果就是当前段”；当前段命中后继续查全文并选真正的原段。
 （暂无。2.5.5 的 E385–E396 条目已折入 `CHANGELOG.md` 与 `docs/release/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | E403 同文档 TM 相似段返回跳转：已加载窗口先命中当前段就提前返回，错误提示“TM 结果就是当前段”；改为继续查全文取非当前原段 | 本 PR | agent | 193/193 + Electron 12/12 + check_arch；行为回归先红后绿 |
 | 待发版 | removal | E401 整体删除语境卡片：UI、设置、聚合逻辑、测试、冒烟与守卫 | #387 | Mameko230 | 193/193 + Electron 12/12 + 最终 main `ccb27f1` 重建包真机回归 |
 | 待发版 | fix | E400 N7 清除过滤恢复原选段 | #386 | Mameko230 | 193/193 + Electron 12/12 + 最终 main `ccb27f1` 重建包复验 |
 | 待发版 | fix | E399 恢复记忆段视口/跳转、相似句自动计数、dev 桥接握手与全功能冒烟 | #385 | Mameko230 | 193/193 + Electron 12/12 + source smoke + dev 实测 |
@@ -26,6 +28,14 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E403 同文档 TM 两段相似结果往返跳转误判当前段（2026-12-26，A 类缺陷修复）
+
+- **现象**：当前段有当前段和另一个相似段的 TM 结果；跳转去相似段后，在该段点跳转想回最开始的段，提示「TM 结果就是当前段」。
+- **根因**：`jumpToTmHit` 先在已加载 `segments` 窗口 `pickFrom`。两段的 source 归一化相同，当原段不在已加载窗口时，该窗口只有当前段可匹配；它被当成最终命中，随后 `targetNo === current.no` 提前 toast，不再执行已经设计好的 `loadFullTextCorpus` 全文匹配。不是 TM 结果错误，也不是跳转按钮没绑定。
+- **修复**：`jumpToTmHit` 在已加载窗口命中当前段时也不提前结束，继续 `loadFullTextCorpus` 并按同一 `tmJumpPick` 选全文命中；若全文仍只有当前段才保留原来的「TM 结果就是当前段」。原目标不存在的旧提示路径保持。
+- **守卫**：`tests/test_filter_runtime.js` 增加同 source 两行回归——已加载窗口含当前段（no=2）与另一无关 row（no=3），原段 no=1 只在全文语料中返回；旧代码对 `loadFullTextCorpus` 零调用并停在当前段（先红），修复后调用全文、选择 no=1、保留 origin no=2（后绿）。全套 193/193、Electron 12/12、check_arch PASS。
+- **边界/数据**：只改内存里同一文档 TM 跳转候选选择，不涉及写回/状态/持久化/网络；仍需用户安装版或 dev 现场复测确认同场景。
 
 ### E401 整体删除语境卡片及关联设置/逻辑/测试/冒烟/守卫（2026-12-26）
 

@@ -1586,12 +1586,12 @@ async function jumpToTmHit(hit) {
     return null;
   };
   let target = pickFrom(segments);
-  if (!target) {
+  if (hitsCore.tmJumpNeedsFullSearch(target, current.no)) {
     const status = document.querySelector("#statusNote");
     if (status) status.textContent = "正在同一文档中查找 TM 对应段…";
     let corpus = null;
     try { corpus = await loadFullTextCorpus(); } catch (_) {}
-    target = corpus && corpus.rows ? pickFrom(corpus.rows) : null;
+    target = (corpus && corpus.rows && pickFrom(corpus.rows)) || target;
   }
   if (!originStillCurrent()) return;
   let targetNo = target ? Number(target.no) : 0;
