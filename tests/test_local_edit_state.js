@@ -133,7 +133,6 @@ function makeWindowSwapHarness() {
     perfOn: false, perfAdd: () => {}, uiConfig: {}, segRowEstimate: () => 20,
     segWindowThreshold: 100, segWindowOverscan: 10, segRowHeights: {},
     statusClassOf: () => '', statusLabel: (value) => String(value || ''), normalizeStatus: (value) => value,
-    renderContext: () => {},
     applySnapshot: (snapshot) => { segments = snapshot.segments; return true; },
     localEditState: win.SerapiLocalEditState,
     saveDraft: (seg, lines, tokens) => savedDrafts.push({ key: String(seg.key), lines: lines.slice(), tokens }),

@@ -52,8 +52,6 @@
       fillSettingsWordLimits(currentSettings);
       const autoClose = document.querySelector("#engineAutoClose");
       if (autoClose) autoClose.checked = engineAutoCloseEnabled();
-      const showContextCard = document.querySelector("#showContextCard");
-      if (showContextCard) showContextCard.checked = uiConfig.show_context_card !== false;
       const showDictCard = document.querySelector("#showDictCard");
       if (showDictCard) showDictCard.checked = uiConfig.show_dict_card === true;
       const dictPersonalFirst = document.querySelector("#dictPersonalFirst");

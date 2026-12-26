@@ -109,8 +109,15 @@
     return best;
   }
 
+  // E403: a loaded-window match on the current row is not conclusive when
+  // another same-source row may sit outside that window. Search the full
+  // corpus before saying the TM result is the current row.
+  function tmJumpNeedsFullSearch(picked, currentNo) {
+    return !picked || Number(picked.no) === Number(currentNo);
+  }
+
   window.SerapiHitsCore = {
     visibleHits, hitIdentity, hitDomKey, hitTagStats, hitTokenLabel,
-    normalizeTmJumpText, tmJumpTextCandidates, tmJumpMatchScore, tmJumpPick,
+    normalizeTmJumpText, tmJumpTextCandidates, tmJumpMatchScore, tmJumpPick, tmJumpNeedsFullSearch,
   };
 })();

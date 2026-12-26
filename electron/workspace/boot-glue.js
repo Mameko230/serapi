@@ -55,14 +55,13 @@ window.SerapiBootGlue = (() => {
     refreshTagProfile,
     refreshWorkspaceFromEngine,
     rejectCurrentSegment,
-    renderContext,
     renderEditor,
     preloadRememberedRowForBoot,
     restoreRememberedRow,
     renderHitDetail,
     renderHits,
     renderQA,
-    renderSegmentList,
+    renderSegmentList, revealSegmentInList,
     renderSimilar,
     resetHeaderPlaceholder,
     restoreTmReturn,
@@ -748,7 +747,6 @@ async function bootWorkspace() {
     return;
   }
   renderSegmentList();
-  renderContext();
   renderEditor(segments[state.current]);
   renderQA();
   renderHits();
@@ -762,6 +760,8 @@ async function bootWorkspace() {
   try { restoredRememberedRow = await restoreRememberedRow({ totalAuthoritative: false }); } catch (_) {}
   enterWorkspaceView();
   document.body.classList.remove("workspace-booting");
+  const bootVisible = segments[state.current];
+  if (bootVisible && typeof revealSegmentInList === "function") revealSegmentInList(bootVisible.no, "center");
   finishStartupVeil();
   scheduleEngineRefresh(2500);
   pollEngineForRealRows();

@@ -9,7 +9,7 @@
 - 不顺手改格式、改名、升级依赖、调整无关 UI 或测试；相邻问题另开 issue。
 - 超过 10 个文件或 400 行净改动，PR 必须说明为什么不能拆，并由仓库主确认。
 - 多个 agent 不要并发修改同一组文件；先声明 write scope，冲突时由仓库主协调。
-- 合入前必须通过 CI、CODEOWNERS 和 required review；落后超过 10 个提交先 rebase。
+- 合入前必须通过 CI 和仓库要求的 review/checks。当前 required approving review 数为 0，仓库主可直接合并；作者仍需完成 Scope lock、验证与文档同步。落后超过 10 个提交先 rebase。
 
 ## 红线（PR 必须遵守）
 
