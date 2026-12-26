@@ -35,6 +35,11 @@
       ? deps.applyLimitSnapshot : null;
     const computeLimitSnapshot = typeof deps.computeLimitSnapshot === "function"
       ? deps.computeLimitSnapshot : null;
+    // Single structural-delete owner (target-edit: delete = merge). Used when a
+    // programmatic fragment insertion targets a multi-line selection so the
+    // selected text is actually replaced at the caret junction instead of the
+    // fragment being appended at the end of the last selected line.
+    const deleteTargetRange = typeof deps.deleteTargetRange === "function" ? deps.deleteTargetRange : null;
 
     // E378: programmatic paste/insertion does not rely on a browser input event,
     // so the right-side line/char stats must be refreshed explicitly from the
@@ -81,6 +86,24 @@
       // scrolling, so programmatic focus must not scroll.
       (focusHost || el).focus({ preventScroll: true });
       const sel = window.getSelection();
+      // E416 family: a non-collapsed selection spanning target lines must be
+      // replaced structurally first. Base this on the Range (not anchorNode):
+      // a backwards selection's anchor lives in a later line, and the old
+      // `el.contains(sel.anchorNode)` gate fell through to a line-end insert.
+      const editorHost = el.closest ? el.closest(".b-target-editor") : null;
+      const liveRange = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+      const crossRange = [liveRange, range].find((candidate) => candidate
+        && !candidate.collapsed && editorHost
+        && candidate.commonAncestorContainer === editorHost) || null;
+      if (crossRange && deleteTargetRange && deleteTargetRange(crossRange)) {
+        const afterSel = window.getSelection();
+        const afterRange = afterSel && afterSel.rangeCount ? afterSel.getRangeAt(0).cloneRange() : null;
+        if (afterRange) {
+          const liveEl = targetElementForRange(afterRange);
+          if (liveEl) el = liveEl;
+          range = afterRange;
+        }
+      }
       if (range && el.contains(range.commonAncestorContainer)) {
         sel.removeAllRanges();
         sel.addRange(range);
@@ -140,12 +163,23 @@ function insertHtmlAtTarget(html) {
     }
   }
   if (editor && range.commonAncestorContainer === editor) {
-    const lines = editor.querySelectorAll(".b-target-line");
-    const hostLine = lines[lines.length - 1];
-    if (hostLine) {
-      range = document.createRange();
-      range.selectNodeContents(hostLine);
-      range.collapse(false);
+    // A non-collapsed range whose common ancestor is the editor root spans
+    // several target lines (a real multi-line selection, or a root-level
+    // Ctrl+A range). Jumping to the end of the last line left the selected
+    // text in place and appended the fragment. Replace through the structural
+    // delete owner first (delete = merge), then insert at the junction caret.
+    if (!range.collapsed && deleteTargetRange && deleteTargetRange(range)) {
+      const selAfter = window.getSelection && window.getSelection();
+      range = selAfter && selAfter.rangeCount ? selAfter.getRangeAt(0).cloneRange() : null;
+    }
+    if (!range || range.commonAncestorContainer === editor) {
+      const lines = editor.querySelectorAll(".b-target-line");
+      const hostLine = lines[lines.length - 1];
+      if (hostLine) {
+        range = document.createRange();
+        range.selectNodeContents(hostLine);
+        range.collapse(false);
+      }
     }
   }
   const template = document.createElement("template");
@@ -223,9 +257,31 @@ function insertLineBreak(target, options) {
   // E306: a structural edit must not rebuild other lines from a stale model.
   // Flush any DOM-only user text (IME composition / last input) first.
   if (typeof commitPendingTarget === "function") commitPendingTarget(seg);
-  const lineIndex = Math.max(0, Number(row.dataset.line) || 0);
-  const sel = window.getSelection();
+  let lineIndex = Math.max(0, Number(row.dataset.line) || 0);
+  const editorHost = target.closest ? target.closest(".b-target-editor") : null;
+  let sel = window.getSelection();
   let range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+  // E416 family: a non-collapsed selection that spans target lines has the
+  // editor root as its common ancestor. Never ignore it / jump to a line end:
+  // replace it through target-edit's structural delete (delete = merge) and
+  // continue the line split at the merged caret.
+  if (range && !range.collapsed && editorHost
+      && range.commonAncestorContainer === editorHost
+      && deleteTargetRange && deleteTargetRange(range)) {
+    sel = window.getSelection();
+    range = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+    // A backwards selection's anchor line is removed by the merge; resolve the
+    // split host and its line index from the merged caret instead of the stale
+    // target argument.
+    if (range) {
+      const liveTarget = targetElementForRange(range);
+      if (liveTarget) {
+        target = liveTarget;
+        const liveRow = target.closest("#codePane .code-row") || target.closest(".b-target-line");
+        if (liveRow) lineIndex = Math.max(0, Number(liveRow.dataset.line) || 0);
+      }
+    }
+  }
   if (!range || !target.contains(range.commonAncestorContainer)) {
     range = document.createRange();
     range.selectNodeContents(target);

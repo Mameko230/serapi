@@ -231,6 +231,19 @@
 - 修复：hits-core `tmJumpMatchScore/tmJumpPick` 加可选 ignoreWhitespace（去全部空白的第二遍）；app `pickFrom` 每个 source 候选先 exact 再 ignoreWhitespace，仍先 hit.src→srcPlain、loaded→corpus、target/rowNo tie-break 保留。不改显示文本。
 - 守卫：`tests/test_hits_core.js`（换行空格 case）、`tests/test_filter_runtime.js`（可见源去空格后走真实 ensureSelected）；**live dev**：reload 后点同一 `.hit-jump[1]` → toast 已跳到 #222，当前段2→222，出现 `← 回到先前段 #2`，点击回2并隐藏。离线全量155/155、Electron12/12、check_arch PASS；待安装版复测。
 
+## 2026-12-26 单一语义路径与安全加固对 P0 的增补（E406–E442）
+
+- **P0-01 不写错行**：E412 锁定段零修改（`tests/test_audit_editor_locked_edit.js`）；E420 opaque rowId 全链（`tests/test_audit_bridge_rows.js`）；E438 workspace 不让任意页继承 `serapiHost`（`electron/tests/security-contract.js`）；E441 `sidecar:call` 仅 workspace + 方法白名单。全部离线通过，真实 memoQ/Windows 待真机。
+- **P0-02 不假保存**：E406/E407 写回/确认后切行与过期 ack（`tests/test_audit_write_path.js`）；E423/E424 术语 200 业务失败不再当成功（`tests/test_audit_bridge_terms.js`）；E433 安装包版本绑定；E439 更新下载官方三元组绑定。离线通过，待真机。
+- **P0-03 不丢译文**：E410 非当前脏行保存草稿 tokens（`tests/test_audit_write_draft_tokens.js`）；E411 按行 runs 保 Tag；E413/E414 光标/滚动归属；E415 reconcile 单一事务；E416 跨行选区替换（`tests/test_audit_editor_*.js`）。离线通过，物理 IME 与真实 memoQ 待真机。
+- **P0-04 确认不错行**：E406/E407 confirm token/编辑代次与切行；E442 TM 跳转显式 rowNo 全文匹配（`tests/test_filter_runtime.js`；`tests/test_hits_core.js`）。离线通过，待真机。
+- **P0-05 不无意改状态**：E408 降级放行一次性消费（bulk/targeted/virtual/status-only/app 快照）；E409 loaded-status 刷新真实 host + 代次门禁；E436 旧 injectId 不覆盖新健康；E440 Engine 事件只接受受信 mainFrame + 白名单（页面推送 bridge-ready/status 不再改健康）。离线通过，待真机。
+- **P0-06 换行 Tag 不丢不多**：E411 Tag identity 跨渲染；E412 locked 零修改；E415 reconcile 走 handle；E416 跨行选区结构删除合并行。离线通过，待真机。
+- **P0-07 不绕过权限**：E412 locked merge/delete/多行 TM insert；E438 workspace 导航/弹窗守卫；E441 sidecar 方法白名单与 legacy cookie 方法移除。离线通过，待真机。
+- **P0-08 不泄露隐私**：E437 `SERAPI_NET_LOG` #BODY 先脱敏后截断（`electron/tests/host-contract.js`）；E438/E440 关闭任意页面拿 host/伪造事件；E441 移除任意 JSON/DPAPI 读取。完整审计与剩余 P2 见 `docs/design/SECURITY_PRIVACY_AUDIT_2026-12-26.md`；离线通过，真实环境/安装版待真机。
+- **P0-09 失败不破坏内容**：E406/E410/E415/E416 失败/切行/收编路径保留草稿；E422 非数组/无 id 响应不猜；E425 缺 shape 不显示 0 成功。离线通过，待真机。
+- 本批次所有条目均遵循 `docs/GUARD_STANDARD.md` 的“行为优先、先红后绿”，未用新静态源码 pin 替代行为断言；旧 `tests/test_editor_input.js`/`test_f9_insert.js`/`test_document_switch.js` 的过时断言已迁移为正确契约（见 `docs/UNRELEASED.md`）。
+
 ## E377 虚拟列表周期 listRows 补丁状态单调（2026-12-24，已实现，离线通过，待真机）
 
 - 现象（P0-05 相邻，v2.5.1 用户报告）：确认当前行后，先前已确认行偶发变回“已编辑”/“确认不上”；长文档（虚拟列表）更明显。

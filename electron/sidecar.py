@@ -9,6 +9,7 @@ Request:  {"id": 1, "method": "ping", "params": {}}
 Response: {"id": 1, "ok": true, "result": {...}}
 """
 import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -233,16 +234,27 @@ def _workspace_snapshot(_params):
     return data
 
 
+# Canonical status vocabulary shared with bridge/row_status.js and
+# app.normalizeStatus; values are the canonical workspace statuses. Unknown raw
+# spellings are preserved explicitly below, never guessed as edited/draft.
 _STATUS_MAP = {
     "manuallyConfirmed": "confirmed",
-    "proofread": "reviewer1",
-    "reviewer1": "reviewer1",
-    "reviewer2": "reviewer2",
+    "trConfirmed": "confirmed",
+    "translated": "confirmed",
+    "translatedConfirmed": "confirmed",
     "confirmed": "confirmed",
+    "proofread": "reviewer2",
+    "reviewer2Confirmed": "reviewer2",
+    "r2Confirmed": "reviewer2",
+    "reviewer2": "reviewer2",
+    "reviewed": "reviewer1",
+    "reviewer1Confirmed": "reviewer1",
+    "r1Confirmed": "reviewer1",
+    "reviewer1": "reviewer1",
     "partiallyEdited": "edited",
     "edited": "edited",
-    "translated": "draft",
     "rejected": "rejected",
+    "notStarted": "untranslated",
     "untranslated": "untranslated",
     "draft": "draft",
 }
@@ -257,6 +269,7 @@ def _workspace_normalize(params):
     if not isinstance(raw_rows, list):
         return {"ok": False, "error": "rows-not-list"}
     rows = []
+    seen_row_ids = set()
     for item in raw_rows:
         if not isinstance(item, dict):
             continue
@@ -264,6 +277,21 @@ def _workspace_normalize(params):
             row_no = int(item.get("rowNo"))
         except (TypeError, ValueError):
             continue
+        raw_row_id = item.get("rowId")
+        if isinstance(raw_row_id, str):
+            row_id = raw_row_id
+        elif isinstance(raw_row_id, (int, float)) and not isinstance(raw_row_id, bool) and math.isfinite(raw_row_id):
+            row_id = str(raw_row_id)
+        else:
+            row_id = ""
+        # ADR-0022: a server-supplied rowId is the only valid identity. Do not
+        # fabricate "row-<no>" for rows that lack one, and fail closed on
+        # duplicate identities instead of letting a later row overwrite.
+        if not row_id:
+            continue
+        if row_id in seen_row_ids:
+            return {"ok": False, "error": "duplicate-row-id"}
+        seen_row_ids.add(row_id)
         src = str(item.get("src") or "")
         tgt = str(item.get("tgt") or "")
         src_lines = src.splitlines() or [""]
@@ -272,8 +300,14 @@ def _workspace_normalize(params):
         source = str(item.get("source") or "")
         if source == "new-api" and raw_status == "translated":
             status = "draft"
+        elif raw_status in _STATUS_MAP:
+            status = _STATUS_MAP[raw_status]
+        elif raw_status:
+            # Unknown/new memoQ status stays explicit; the workspace renders it
+            # as unknown rather than mislabeling it as edited.
+            status = raw_status
         else:
-            status = _STATUS_MAP.get(raw_status, "draft")
+            status = "draft"
         rate = item.get("tmRate")
         try:
             rate = int(rate) if rate is not None and rate != "" else None
@@ -344,7 +378,7 @@ def _workspace_normalize(params):
                 tgt_lines = projected
         rows.append({
             "no": row_no,
-            "key": str(item.get("rowId") or ("row-%s" % row_no)),
+            "key": row_id,
             "speaker": "",
             "status": status,
             "rate": rate,
@@ -812,34 +846,19 @@ def _config_update(params):
 
 
 def _cookie_save(params):
-    """Persist a cookie snapshot at a main-process-provided path.
+    """Legacy cookie snapshot writes are disabled.
 
-    Electron's main process is sandboxed away from the profile directory on this
-    machine; the sidecar is a normal process and can write it.
+    Chromium owns cookie persistence; this handler used to create/overwrite a
+    cookies.json anywhere on disk. Keep the name only so an old caller gets a
+    clean refusal instead of an exception.
     """
-    path = Path(str((params or {}).get("path") or ""))
-    cookies = (params or {}).get("cookies")
-    if not path.name == "cookies.json":
-        return {"ok": False, "error": "bad-cookie-path"}
-    if not isinstance(cookies, list):
-        return {"ok": False, "error": "bad-cookie-data"}
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(cookies, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(path)
-        return {"ok": True, "count": len(cookies)}
-    except Exception as exc:
-        return {"ok": False, "error": "save-failed", "detail": str(exc)[:160]}
+    return {"ok": False, "error": "method-not-allowed"}
 
 
 def _cookie_load(params):
-    path = Path(str((params or {}).get("path") or ""))
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return {"ok": True, "cookies": data if isinstance(data, list) else []}
-    except Exception as exc:
-        return {"ok": False, "error": "load-failed", "detail": str(exc)[:160]}
+    """Legacy cookie snapshot reads are disabled (used to read any JSON array
+    file on disk and return it to the caller)."""
+    return {"ok": False, "error": "method-not-allowed"}
 
 
 
@@ -885,38 +904,13 @@ def _dpapi_unprotect(data: bytes):
 
 
 def _cookie_save_secure(params):
-    cookies = (params or {}).get("cookies")
-    if not isinstance(cookies, list):
-        return {"ok": False, "error": "bad-cookie-data"}
-    try:
-        import winreg
-        raw = json.dumps(cookies, ensure_ascii=False).encode("utf-8")
-        blob = _dpapi_protect(raw)
-        key = winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Serapi")
-        try:
-            winreg.SetValueEx(key, "CookieSnapshot", 0, winreg.REG_BINARY, blob)
-        finally:
-            winreg.CloseKey(key)
-        return {"ok": True, "count": len(cookies)}
-    except Exception as exc:
-        return {"ok": False, "error": "secure-save-failed", "detail": str(exc)[:160]}
+    """Legacy DPAPI cookie snapshot writes are disabled."""
+    return {"ok": False, "error": "method-not-allowed"}
 
 
 def _cookie_load_secure(_params):
-    try:
-        import winreg
-        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Serapi")
-        try:
-            blob, _kind = winreg.QueryValueEx(key, "CookieSnapshot")
-        finally:
-            winreg.CloseKey(key)
-        raw = _dpapi_unprotect(bytes(blob))
-        cookies = json.loads(raw.decode("utf-8"))
-        return {"ok": True, "cookies": cookies if isinstance(cookies, list) else []}
-    except FileNotFoundError:
-        return {"ok": True, "cookies": []}
-    except Exception as exc:
-        return {"ok": False, "error": "secure-load-failed", "detail": str(exc)[:160]}
+    """Legacy DPAPI cookie snapshot reads are disabled."""
+    return {"ok": False, "error": "method-not-allowed"}
 
 METHODS = {
     "ping": _ping,
@@ -935,10 +929,10 @@ METHODS = {
     "dictionary.add": _dictionary_add,
     "dictionary.personal.export": _dictionary_personal_export,
     "dictionary.personal.replace": _dictionary_personal_replace,
-    "cookie.save": _cookie_save,
-    "cookie.save_secure": _cookie_save_secure,
-    "cookie.load_secure": _cookie_load_secure,
-    "cookie.load": _cookie_load,
+    # Legacy cookie JSON/DPAPI snapshot methods are gone: Chromium's native
+    # cookie store is the only persistence, and these handlers allowed arbitrary
+    # JSON array reads / cookies.json writes. They are not registered and the
+    # Electron renderer allowlist does not include them.
     "write.decide": _write_decide,
 }
 

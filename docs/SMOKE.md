@@ -1698,6 +1698,55 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 7. 守卫：`tests/test_dictionary_view.js`、`test_assets_core.js`、`test_asset_capture.js`、`test_assets_panel.js`、`test_assets.py`、`test_hit_order_config.py`、`test_ui_config.js`、`test_settings_view.js`、`test_settings_actions.js`、`test_dictionary_view.py`；离线全量 183/183、Electron 12/12、check_arch PASS。
 8. 结果：☐ 待真实安装版个人库写入/ACL/迁移与状态保存复测；本轮隔离 dev 仅做只读/前端合成词条验证（见 `SMOKE_RESULTS.md` E396）。
 
+## E406–E442 单一语义路径与安全加固批次（2026-12-26，离线行为通过，待真机）
+
+> 状态：全部 ☐ 待真机复测（离线行为守卫与 Electron 15/15 契约已通过；不得据此写“真机已修复”）。使用隔离 profile + 合成测试文档/合成服务器响应；不得读取真实账号、项目正文、URL/GUID 或写真实个人词典。清单按风险分组，可逐项补测。
+
+### 写回/状态权威（E406–E410）
+
+1. 在合成测试段编辑后 Ctrl+S（或 Ctrl+Enter 待核验期间）**立即点另一行**：原行写回/确认事务仍收尾，成功后草稿/待核验徽标按 E383 语义清除或结算；不得出现永久草稿或把新当前行的状态文案/错行提示改掉。
+2. 快速 confirm → 再编辑 → 再 confirm，或故障注入让旧 ack 晚到：旧/被取代的 ok/pending ack 不得把新状态改回旧等级、清掉新“待核验”、改写保护 pin。
+3. confirmed/R1/R2 行本机保存变 edited 后，在 memoQ 网页端重新确认/审校：观察滞后 listRows/status-only/虚拟补丁，不得直接降回 edited（须双源校验）；本机写回自身那次降级仍应正常投影。
+4. 小文档（≤30 段）rows-updated 后：dev 控制台无 `host is not defined`，每行 refreshRowCacheByRow 确实执行；切文档瞬间不继续用旧行号刷新新文档。
+5. 带 Tag 的非当前脏行 → “保存草稿并退出” → 重开文档恢复：显示草稿正文且 Tag pill/身份保留；无 tgtRuns 的旧草稿仍可回退恢复。
+
+### 编辑器一致性（E411–E416）
+
+6. 含行内 Tag 的段输入任意字符后触发保存刷新/详情/状态重绘：Tag pill 的 `#编号` 前缀、nativeRef、成对高亮保持，草稿崩溃恢复后 token 不丢 Tag；写回/状态刷新不重建编辑器。
+7. 锁定段：选区 Backspace/Delete、行首 Backspace 合并、跨行多行 TM 命中插入均应无任何 model/DOM/undo/草稿变化；解锁正例照常。
+8. 含 Tag pill 的行把光标放在 pill 后文本中，触发 detail/TM 往返重绘：光标仍在原字间；切到另一文档且 rowId 相同不应继承旧 scrollTop/光标；同文档强制重载仍保留。
+9. IME 组合中输入后点走（物理中文 IME）：草稿落盘、待核验/watchdog/pending 清除、状态文案回“草稿”；程序化重绘/DOM 相同不误标脏、不重复保存。
+10. 跨行选区（正向/反向）粘贴、Ctrl+V 片段、Enter 换行、纯文本插入：选中内容被替换并正确合并行，不追加末行/首行行尾、不残留空行；单行/折叠/locked 路径不回归。
+
+### Bridge/sidecar 适配（E417–E425）
+
+11. 用隔离 profile + 合成文档，分别注入/读取 raw 状态 `proofread/reviewer1Confirmed/reviewer2Confirmed/r1Confirmed/r2Confirmed/notStarted/translated` 与未知新状态：显示应与 canonical 词表一致，未知状态不猜成 confirmed/edited；缺/重 rowId 的响应不得伪造/覆盖。
+12. 真实 memoQ 若仍返回 dense numeric rowId，分页/取注释/逐行取数/过滤 key 仍正常；若用 opaque/前导零 rowId，不出现 `NaN`、`rowIds:[7]` 错行或“过滤结果无效”；响应非数组/混合 statuses 时应显式报错而非空成功/错行。
+13. 合成故障注入术语 entries/create 的 SessionExpired、`Value.Result!=0`、空 409/500、404 JSON、DELETE 200 业务失败/204：toast/错误分类正确、不打开空编辑表单、不把 raw body 拼进用户错误；正常术语添加/删除成功不变。
+14. 在线任务接口缺 ongoingTaskInfos/错误信封：显示显式错误，不显示“0 个任务”。
+
+### 剩余功能/资产（E426–E430）
+
+15. 过滤态在锁定命中段上下键/确认前进：与未过滤一致停住/跳过锁定段，不选中只读行。
+16. 过滤条件先清空前面未应用的输入，再点后面条件 ×：被点条件正确删除，非空行索引不串；应用/清除仍正常。
+17. 选择只含当前原文没有的 Tag/多余换行的 TM 片段插入：提示 Tag/换行不对应，不误报“请先点进译文行”，不回落整句；部分映射仍正常插入并报告跳过数量。
+18. inline assist V3 在真实 contenteditable 中把句尾终止标点拆到多个文本节点后 Tab 替换句尾：无残留/重复标点；Tag 在句尾后不越界。个人词条改名撞名：提示存在同名并保持浮窗/存储零修改；正常改名仍可用。
+
+### 宿主/构建/安全（E431–E441）
+
+19. 旧 profile 的 legacy `bg.png/jpg` 在清空/替换壁纸后不复活；清空删除失败返回 background-clear-failed。
+20. Windows 安装版检查更新：无可校验安装包→“打开下载页”；下载/校验/打开失败→warning；非 Windows 不下载 Setup；文件版本必须等于 release tag；正常升级与 Tomoshi 显式勾选不变；真实 `dist:zip` 产物 `PACKAGE_CLEAN`、含最新 bridge、无 profile。
+21. 安装版 sidecar exe 缺失/损坏/权限失败：宿主不崩、明确失败、后续可重启；真实登录/重新加载时旧 injectId 的 bridge 状态不覆盖新健康。
+22. `SERAPI_NET_LOG` 在合成 400/500 + base64 响应下：host/query/GUID/长 hex 不落盘，非敏感诊断保留；分享日志前仍人工检查普通文本。
+23. workspace 拖入外部链接、本地 HTML、`window.open`、重定向到第三方：不得导航；SSO 弹窗无 `window.serapiEngine`；真实 memoQ 配置/历史 origin（含端口）bridge 正常注入/ready，额外 tab 正常；非受信页面/workspace 发 `engine:bridge` 被拒、页面推 bridge-ready/status 不覆盖 main 握手。
+24. 更新下载用 attacker GitHub repo/伪造 digest/错版本 payload：拒绝且零网络；官方检查后正常安装成功；sidecar 实际产品方法（config/workspace normalize/qa/dictionary/write.decide 等）仍可调用，`cookie.*`/`workspace.snapshot` 从 renderer 不可达；真实个人库/配置不受影响。
+25. TM 跳转多同源相似段：已加载窗口命中非当前弱相似行、但 hit 明确指向窗口外 rowNo 时，必须全文匹配并跳到显式目标，不跳错相似段。
+
+### 结果与守卫
+
+26. 守卫清单与逐项先红后绿见 `docs/BUGS.md` 同批节、`docs/FEATURE_GUARD_INDEX.md` 2026-12-26 节、`docs/UNRELEASED.md` E406–E442 详细记录；安全审计与残余 P2 见 `docs/design/SECURITY_PRIVACY_AUDIT_2026-12-26.md`。
+27. 结果：☐ 以上均待真实 memoQ/安装版/物理 IME/真实更新链路复测；离线结果仅记“已实现，待真机验证”。
+
 ## E404 无登录态首次登录后打开带记忆段文档自动回工作区（2026-12-26，待安装版真机复测）
 
 > 状态：☐ 待真实 memoQ/安装版复测（宿主行为回归先红后绿；本轮未使用真实登录态或真实用户文档）。只用隔离 profile 与合成测试文档，不操作用户真实项目。

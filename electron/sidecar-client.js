@@ -27,21 +27,49 @@ class SidecarClient {
   start() {
     if (this.child) return;
     const argv = this.args ? this.args : ['-u', this.script];
-    this.child = spawn(this.python, argv, {
+    this.buffer = '';
+    const child = spawn(this.python, argv, {
       cwd: this.cwd,
       windowsHide: true,
       stdio: ['pipe', 'pipe', 'pipe'],
     });
-    this.child.stdout.setEncoding('utf8');
-    this.child.stderr.setEncoding('utf8');
-    this.child.stdout.on('data', (chunk) => this._onData(chunk));
-    this.child.stderr.on('data', (chunk) => this.onLog('[sidecar] ' + String(chunk).trim()));
-    this.child.on('exit', (code, signal) => {
-      this.onLog(`[sidecar] exited code=${code} signal=${signal}`);
-      for (const entry of this.pending.values()) entry.reject(new Error('sidecar-exited'));
+    this.child = child;
+    const failPending = (message) => {
+      for (const entry of this.pending.values()) entry.reject(new Error(message));
       this.pending.clear();
+    };
+    if (child.stdout) {
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', (chunk) => { if (this.child === child) this._onData(chunk); });
+    }
+    if (child.stderr) {
+      child.stderr.setEncoding('utf8');
+      child.stderr.on('data', (chunk) => this.onLog('[sidecar] ' + String(chunk).trim()));
+    }
+    // spawn failures (ENOENT/EACCES) and stream errors emit 'error' on the
+    // child/streams. Without listeners Node throws an uncaught exception and
+    // pending calls hang until timeout. Reject them at once and drop the dead
+    // child so the next call can start again (a replaced child's late exit must
+    // not reject calls belonging to its successor).
+    child.on('error', (err) => {
+      this.onLog('[sidecar] spawn failed: ' + String(err && err.message || err));
+      if (this.child !== child) return;
       this.child = null;
+      this.buffer = '';
+      failPending('sidecar-spawn-failed');
     });
+    child.on('exit', (code, signal) => {
+      this.onLog(`[sidecar] exited code=${code} signal=${signal}`);
+      if (this.child !== child) return;
+      this.child = null;
+      this.buffer = '';
+      failPending('sidecar-exited');
+    });
+    for (const stream of [child.stdin, child.stdout, child.stderr]) {
+      if (stream && typeof stream.on === 'function') {
+        stream.on('error', (err) => this.onLog('[sidecar] stream error: ' + String(err && err.code || err)));
+      }
+    }
     this.onLog(`[sidecar] started ${this.python}`);
   }
 

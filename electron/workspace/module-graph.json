@@ -322,7 +322,8 @@
     "target-edit.js": [],
     "autosave-manager.js": [],
     "document-switch.js": [
-      "autosave-manager.js"
+      "autosave-manager.js",
+      "local-edit-state.js"
     ],
     "workspace-splitter.js": [],
     "chrome-layout.js": [],

@@ -93,6 +93,7 @@ docs/P0_GUARD_INDEX.md
 - **禁止隐式全局依赖**：模块只许消费 `create(deps)` 形参显式传入的依赖；不许直接读其他模块的内部变量、不许依赖未传入的全局。app.js 任何 `Serapi*.create({...})` 实参改动必须过 `electron/tests/module-wiring-contract.js`（重复键 / 漏传非可选 deps 静态拦截）。
 - **新模块三登记**：`electron/workspace/module-graph.json`（所在 group + requires）、`electron/workspace/index.html`（script 标签，按 group 顺序）、`docs/FEATURE_GUARD_INDEX.md`（守卫入口）。漏登记 = 打包契约不过。
 - **不变式优先于调用点补丁**：破坏性操作（销毁 DOM、写回、状态迁移）前必须维持模块声明的不变式（如「销毁 DOM 前 model 必须是 DOM 的完整投影」，E297）；在守卫处一次闭环，禁止逐个调用点打创可贴。连续两个调用点踩同一坑 = 该抽不变式或写 ADR。
+- **单一语义路径（ADR-0032）**：同一语义只能有一个 owner、一个入口、一个提交点；不得为挂载/未挂载、虚拟/非虚拟、完整/增量、本地/镜像、安装/静默更新各写一套业务规则。缓存 key 必须覆盖全部输入版本，异步入口必须携带完整代次/身份；删除第二条路径优先于再加调用点判断。详见 `ARCHITECTURE.md` §2.1 与 ADR-0032。
 - **UI 新面板的 owner**：对话框/面板类新 UI 由调用域 owner 模块自持（DOM 注入或 index.html 片段 + 模块内样式段），样式用现有 token（`--font-ui` / `--ink` / `--muted` / `--jade` 等），禁止写死字体字号颜色。
 
 ## 交付格式

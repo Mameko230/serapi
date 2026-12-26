@@ -149,16 +149,25 @@ let pendingStatusEventGeneration = null;
 
 function applyEventStatus(seg, status, source = "status-event") {
   const nextStatus = status ? normalizeStatus(status) : "";
-  if (!seg || !nextStatus || seg.status === nextStatus) return false;
+  if (!seg || !nextStatus) return false;
   if (!statusAuthority.canProject({ key: seg.key, status: nextStatus, source })) return false;
+  const eventKey = String(seg.key);
+  if (seg.status === nextStatus) {
+    // E408: any authoritative observation consumes the one-shot local-write
+    // downgrade allowance. Leaving it set kept the monotonic guard disabled
+    // for every later stale observation of this row (E377/E344 class).
+    if (ctx.statusDowngradeAllowed.has(eventKey)) ctx.statusDowngradeAllowed.delete(eventKey);
+    return false;
+  }
   if (deps.statusRank(nextStatus) < deps.statusRank(seg.status)
-      && !ctx.statusDowngradeAllowed.has(String(seg.key))) {
+      && !ctx.statusDowngradeAllowed.has(eventKey)) {
     // Engine DOM status cells can be stale after a document switch. Route a
     // downgrade through the existing read-only verification instead of letting
     // targeted events flip the canonical server status back and forth.
     scheduleStatusVerification(seg);
     return false;
   }
+  ctx.statusDowngradeAllowed.delete(eventKey);
   seg.status = nextStatus;
   deps.noteFilterStatusChange(seg.no, nextStatus);
   patchStatusRow(seg);
@@ -342,12 +351,17 @@ async function refreshVisibleStatuses(force) {
       // Bulk observations cannot settle or overwrite an active save/confirm.
       if (!statusAuthority.canProject({ key, status, source: "rowStatuses" })) continue;
       if (seg.status !== status) {
-                seg.status = status;
+        seg.status = status;
         deps.noteFilterStatusChange(seg.no, status);
         patchStatusRow(seg);
         changed = true;
-        if (allowDowngrade && deps.statusRank(status) < deps.statusRank("confirmed")) ctx.statusDowngradeAllowed.delete(key);
       }
+      // E408: the local-write downgrade allowance is one-shot and is consumed
+      // by the first authoritative observation of the row, whether or not that
+      // observation changed the projection (the PUT response already projects
+      // the saved status in the common Ctrl+S flow, so the old "changed" branch
+      // never ran and the allowance stayed set for the whole session).
+      if (allowDowngrade) ctx.statusDowngradeAllowed.delete(key);
     }
     if (changed) {
       const current = ctx.segments[ctx.state.current];
@@ -388,14 +402,25 @@ function scheduleLoadedStatusRefresh(delay) {
   loadedStatusRefreshTimer = setTimeout(async () => {
     if (loadedStatusRefreshInFlight || ctx.workspaceSource !== "engine-listRows") return;
     if (!ctx.segments.length || ctx.segments.length > 30) return;
+    // E409: this callback used to call an undeclared host() (every invocation
+    // threw ReferenceError, so the loaded-row cache refresh never ran) and its
+    // loop had no document-generation gate (a mid-loop document switch kept
+    // refreshing old row numbers in the new document). Resolve the host from
+    // the same explicit window dependency every other reader uses, snapshot
+    // the row list and stop at the first generation change.
+    const host = window.serapiHost;
+    if (!host || !host.invokeEngineApi) return;
+    const generation = currentGeneration();
+    const rows = ctx.segments.slice();
     loadedStatusRefreshInFlight = true;
     try {
-      for (const seg of ctx.segments) {
-        await host().invokeEngineApi("refreshRowCacheByRow", [seg.no]).catch(() => {});
+      for (const seg of rows) {
+        if (generation !== currentGeneration()) return;
+        await host.invokeEngineApi("refreshRowCacheByRow", [seg.no]).catch(() => {});
       }
     } finally {
       loadedStatusRefreshInFlight = false;
-      deps.scheduleStatusSync(120);
+      if (generation === currentGeneration()) deps.scheduleStatusSync(120);
     }
   }, delay || 350);
 }

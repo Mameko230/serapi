@@ -16,13 +16,19 @@ assert.equal(build.asar, true, 'asar must stay enabled');
 assert.ok(pkg.scripts['build:sidecar'], 'sidecar build script is wired');
 for (const name of ['dist', 'dist:dir', 'dist:installer', 'dist:zip']) {
   assert.match(pkg.scripts[name] || '', /build:sidecar/, `${name} rebuilds the sidecar so packaged dictionary logic is current`);
-}
-for (const name of ['dist', 'dist:dir', 'dist:installer']) {
-  assert.match(pkg.scripts[name] || '', /prepare-app-build\.cjs/, `${name} cleans local Chromium profiles first`);
+  assert.match(pkg.scripts[name] || '', /prepare-app-build\.cjs/,
+    `${name} regenerates the bridge, stages optional dictionaries and cleans local Chromium profiles first`);
   assert.match(pkg.scripts[name] || '', /verify-clean-package\.cjs/, `${name} verifies no user data leaked`);
+  const steps = (pkg.scripts[name] || '').split(/\s*&&\s*/);
+  const prepareStep = steps.findIndex((step) => step.includes('prepare-app-build.cjs'));
+  const packStep = steps.findIndex((step) => step.startsWith('electron-builder'));
+  assert.ok(prepareStep >= 0 && packStep > prepareStep,
+    `${name} prepares the build (and its bridge bundle) before electron-builder runs`);
 }
 const prepareBuild = fs.readFileSync(path.join(root, 'scripts', 'prepare-app-build.cjs'), 'utf8');
 const verifyClean = fs.readFileSync(path.join(root, 'scripts', 'verify-clean-package.cjs'), 'utf8');
+assert.match(prepareBuild, /build-bridge-bundle\.cjs/,
+  'build prep regenerates ../bridge/bundle.js from the bridge sources before packaging');
 assert.match(prepareBuild, /SerapiSession/, 'build prep knows the dev profile name');
 assert.match(verifyClean, /PACKAGE_CLEAN/, 'package verifier emits a clear pass marker');
 assert.ok(!build.files.includes('SerapiSession'), 'user profile is not a packaged file');

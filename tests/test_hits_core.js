@@ -98,4 +98,8 @@ assert.strictEqual(H.tmJumpNeedsFullSearch({ no: 2 }, 2), true,
   'a loaded-window hit on the current row is not conclusive');
 assert.strictEqual(H.tmJumpNeedsFullSearch({ no: 1 }, 2), false,
   'a loaded-window hit on another row already identifies the jump target');
+assert.strictEqual(H.tmJumpNeedsFullSearch({ no: 5 }, 7, 1), true,
+  'an explicit target row outside the loaded window requires a full search');
+assert.strictEqual(H.tmJumpNeedsFullSearch({ no: 1 }, 7, 1), false,
+  'a loaded-window match on the explicit target row is conclusive');
 console.log('HITS_CORE_TEST: PASS');

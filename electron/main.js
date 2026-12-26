@@ -592,7 +592,7 @@ function createExtraEngineView(tab) {
       if (!['http:', 'https:'].includes(target.protocol)) return { action: 'deny' };
       const sameSite = target.host === current.host || target.host.endsWith('.' + current.host);
       if (sameSite) { view.webContents.loadURL(target.toString()); return { action: 'deny' }; }
-      return { action: 'allow', overrideBrowserWindowOptions: { parent: win, width: 560, height: 760, minWidth: 380, minHeight: 480, autoHideMenuBar: true, title: 'memoQ 登录', webPreferences: { partition: 'persist:serapi', contextIsolation: true, nodeIntegration: false, sandbox: true } } };
+      return { action: 'allow', overrideBrowserWindowOptions: { parent: win, width: 560, height: 760, minWidth: 380, minHeight: 480, autoHideMenuBar: true, title: 'memoQ 登录', webPreferences: { preload: '', partition: 'persist:serapi', contextIsolation: true, nodeIntegration: false, sandbox: true } } };
     } catch (_) {}
     return { action: 'deny' };
   });
@@ -691,6 +691,38 @@ function engineAreaBounds() {
   return { x: 0, y: TABSTRIP_HEIGHT, width: bounds.width, height: Math.max(1, bounds.height - TABSTRIP_HEIGHT) };
 }
 
+// The workspace is a local file:// page holding the full serapiHost preload.
+// It must never navigate to another document (remote page, local HTML drop,
+// redirect): a foreign page would inherit the preload and its IPC authority.
+// Only the exact workspace entry (same file path, any query/hash) is allowed.
+function isWorkspaceEntryUrl(raw) {
+  try {
+    const parsed = new URL(String(raw || ''));
+    if (parsed.protocol !== 'file:' || parsed.host) return false;
+    const actual = decodeURIComponent(parsed.pathname).replace(/^\/([A-Za-z]:)/, '$1');
+    const expected = path.resolve(WORKSPACE_ENTRY);
+    const normalize = (value) => {
+      const text = String(value || '').replace(/\\/g, '/');
+      return process.platform === 'win32' ? text.toLowerCase() : text;
+    };
+    return normalize(actual) === normalize(expected);
+  } catch (_) { return false; }
+}
+
+function installWorkspaceGuards(webContents) {
+  if (!webContents) return;
+  const blockForeign = (event, url) => {
+    if (isWorkspaceEntryUrl(url)) return;
+    try { event.preventDefault(); } catch (_) {}
+    if (process.env.SERAPI_DEBUG === '1') console.warn('[serapi] workspace navigation blocked');
+  };
+  webContents.on('will-navigate', blockForeign);
+  webContents.on('will-redirect', blockForeign);
+  if (typeof webContents.setWindowOpenHandler === 'function') {
+    webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  }
+}
+
 function createViews() {
   workspace = new BrowserView({
     webPreferences: {
@@ -698,9 +730,11 @@ function createViews() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      navigateOnDragDrop: false,
       partition: 'persist:serapi',
     },
   });
+  installWorkspaceGuards(workspace.webContents);
   if (process.env.SERAPI_DEBUG === '1') {
     workspace.webContents.on('console-message', (_event, level, message, line, source) => {
       console.log('[workspace console]', level, String(message).slice(0, 300), line || '', source || '');
@@ -807,6 +841,10 @@ function createViews() {
           autoHideMenuBar: true,
           title: 'memoQ 登录',
           webPreferences: {
+            // Never let an SSO popup inherit the engine preload (and with it
+            // window.serapiEngine.push). The popup only needs the shared
+            // session partition to complete the login flow.
+            preload: '',
             partition: 'persist:serapi',
             contextIsolation: true,
             nodeIntegration: false,
@@ -887,6 +925,9 @@ function createViews() {
     const tab = activeEngineTab();
     if (tab && /^https?:/.test(String(url || ''))) { tab.url = String(url); broadcastTabs(); }
     const routeKind = engineRouteKind(url);
+    // Only the configured memoQ origin may drive workspace route/document
+    // state. A third-party page that mimics /memoqweb/... paths is ignored.
+    if (routeKind && !isTrustedEngineUrl(url)) return;
     if (routeKind) {
       // Route only, never the URL: the workspace needs "login / server /
       // document" to drive the home/restore state machine.
@@ -968,6 +1009,24 @@ function redactRequestUrl(raw) {
   } catch (_) { return '<unparsable-url>'; }
 }
 
+// Error response bodies can echo the request URL, document GUIDs, ids and
+// query strings. The opt-in net log is documented as masked, so apply the same
+// redaction to the body before writing it (the text itself is still truncated).
+function redactResponseBody(raw) {
+  // Redact first, truncate last: slicing a long body first can cut a URL or
+  // GUID in half so that the patterns below no longer recognise it.
+  let text = String(raw || '').replace(/\s+/g, ' ');
+  text = text.replace(/https?:\/\/[^\s"'<>]+/gi, (match) => {
+    const trailing = (match.match(/[),.;]+$/) || [''])[0];
+    const clean = trailing ? match.slice(0, -trailing.length) : match;
+    return redactRequestUrl(clean) + trailing;
+  });
+  text = text.replace(/\?[^\s"'<>]+/g, '?<query>');
+  text = text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<guid>');
+  text = text.replace(/\b[0-9a-f]{16,}\b/gi, '<id>');
+  return text.slice(0, 400);
+}
+
 function attachNetLog(profile, target) {
   let warned = false;
   const write = (line) => {
@@ -1034,7 +1093,10 @@ function attachEngineBodyLog(webContents, target) {
         pending.delete(id);
         webContents.debugger.sendCommand('Network.getResponseBody', { requestId: id })
           .then((result) => {
-            const body = String((result && result.body) || '').replace(/\s+/g, ' ').slice(0, 400);
+            const rawBody = result && result.base64Encoded
+              ? Buffer.from(String(result.body || ''), 'base64').toString('utf8')
+              : ((result && result.body) || '');
+            const body = redactResponseBody(rawBody);
             write(`#BODY ${response.status} ${redactRequestUrl(response.url)} ${body}`);
           })
           .catch(() => write(`#BODY ${response.status} ${redactRequestUrl(response.url)} <unavailable>`));
@@ -1045,9 +1107,81 @@ function attachEngineBodyLog(webContents, target) {
   webContents.once('destroyed', () => { try { webContents.debugger.detach(); } catch (_) {} });
 }
 
+function engineOriginOf(raw) {
+  try {
+    const parsed = new URL(String(raw || ''));
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+    return parsed.origin;
+  } catch (_) { return ''; }
+}
+
+// Only the configured memoQ server origin(s) may receive the bridge. A link,
+// redirect or SSO hop to any third-party page must never get window.__md or
+// the engine preload helpers (P1-03).
+let trustedEngineOriginsCache = { at: 0, origins: new Set() };
+function trustedEngineOrigins() {
+  const now = Date.now();
+  if (now - trustedEngineOriginsCache.at >= 0 && now - trustedEngineOriginsCache.at < 1000) {
+    return trustedEngineOriginsCache.origins;
+  }
+  const origins = new Set();
+  const add = (raw) => { const origin = engineOriginOf(raw); if (origin) origins.add(origin); };
+  add(ENGINE_URL);
+  try {
+    const config = readAppConfig();
+    add(config.memoq_url);
+    if (Array.isArray(config.server_history)) for (const item of config.server_history) add(item);
+  } catch (_) {}
+  trustedEngineOriginsCache = { at: now, origins };
+  return origins;
+}
+
+function isTrustedEngineUrl(raw) {
+  const text = String(raw || '');
+  if (ENGINE_FIXTURE_MODE && text.startsWith('file:')) return true;
+  const origin = engineOriginOf(text);
+  return !!origin && trustedEngineOrigins().has(origin);
+}
+
 function shouldInject(url) {
-  if (ENGINE_FIXTURE_MODE && url.startsWith('file:')) return true;
-  return /^https?:\/\//.test(url);
+  return isTrustedEngineUrl(url);
+}
+
+// Event types the bridge itself pushes. Host-only routes (engine-route,
+// engine-document-opened, engine-nav-failed) are emitted by main and must not
+// be spoofable through engine:bridge.
+const ENGINE_BRIDGE_EVENT_TYPES = new Set([
+  'bridge-ready', 'bridge-status', 'concordance-error', 'concordance-results',
+  'filter-error', 'fingerprint-error', 'jump-error', 'jump-ready', 'preview-context',
+  'row-action-accepted', 'row-action-result', 'row-changed', 'row-content-updated',
+  'row-view-stale', 'row-write-result', 'rows-updated', 'segment-info',
+  'structural-result', 'term-add-result', 'term-context', 'term-delete',
+  'term-detail', 'term-edit-result', 'term-entry', 'term-pick-tb',
+  'term-quick-result', 'tm-err', 'tm-hits',
+]);
+
+// A bridge event must come from a registered Engine WebContents (the main view
+// or a controlled extra tab) and its frame URL must belong to a trusted Engine
+// origin. Workspace, SSO popups and third-party pages fail both checks.
+function isTrustedEngineEvent(event) {
+  if (!event || !event.sender) return false;
+  const sender = event.sender;
+  const tabs = (typeof engineTabs !== 'undefined' && Array.isArray(engineTabs)) ? engineTabs : [];
+  const activeEngine = typeof engine !== 'undefined' ? engine : null;
+  const registered = tabs.some((tab) => tab.view && tab.view.webContents === sender)
+    || !!(activeEngine && activeEngine.webContents === sender);
+  if (!registered) return false;
+  let frameUrl = '';
+  try {
+    const frame = event.senderFrame || null;
+    if (frame) {
+      const mainFrame = sender.mainFrame || null;
+      if (mainFrame && frame !== mainFrame) return false;
+      frameUrl = String(frame.url || '');
+    }
+    if (!frameUrl) frameUrl = String(sender.getURL() || '');
+  } catch (_) { return false; }
+  return isTrustedEngineUrl(frameUrl);
 }
 
 function loadBridgeBundle() {
@@ -1119,6 +1253,7 @@ async function injectBridge(targetView) {
     sendWorkspaceEvent({ type: 'bridge-status', data: { injectId, state: 'ready', errorCode: '', modules: ready.modules || {}, buildId, adapterSchema: ready.adapterSchema || 1, retryInMs: 0 } });
     sendWorkspaceEvent({ type: 'bridge-ready', data: { injectId, buildId, protocolVersion: 1, adapterSchema: ready.adapterSchema || 1, modules: ready.modules || {}, t: Date.now() } });
     console.log('[serapi] engine bridge ready (handshake)');
+    if (target === engine) maybeFinishSmoke();
     const smokeApi = process.env.SERAPI_ENGINE_INVOKE;
     if (smokeApi) {
       const result = await invokeEngineApi(smokeApi, []);
@@ -1721,25 +1856,26 @@ ipcMain.handle('tabs:close', (_event, id) => {
   return tabPayload();
 });
 ipcMain.handle('engine:auto-close', (_event, enabled) => { engineAutoClose = enabled !== false; return true; });
-ipcMain.on('engine:bridge', (_event, payload) => {
+ipcMain.on('engine:bridge', (event, payload) => {
+  if (!isTrustedEngineEvent(event)) return;
   try {
     const parsed = JSON.parse(String(payload));
-    lastEngineEvent = { type: parsed.type || '', time: Date.now() };
-    if (parsed.type === 'row-view-stale') {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+    const type = String(parsed.type || '');
+    if (!ENGINE_BRIDGE_EVENT_TYPES.has(type)) return;
+    lastEngineEvent = { type, time: Date.now() };
+    // The host owns bridge-ready/bridge-status: injectBridge verifies the
+    // handshake out of band and emits those itself. A page-pushed copy must not
+    // change workspace health or the smoke state.
+    if (type === 'bridge-ready' || type === 'bridge-status') {
+      if (process.env.SERAPI_DEBUG === '1') console.log('[serapi] engine bridge status push ignored');
+      return;
+    }
+    if (type === 'row-view-stale') {
       engineViewStale = true;
       if (engineVisible) { engineViewStale = false; reloadEngineNow(); }
     }
-    if (parsed.type === 'bridge-ready') {
-      const readyData = parsed.data || {};
-      if (!currentInjectExpectation
-          || String(readyData.injectId || '') !== String(currentInjectExpectation.injectId)
-          || String(readyData.buildId || '') !== String(currentInjectExpectation.buildId)) return;
-      engineBridgeReady = true;
-      if (engine) engine.__serapiBridgeReady = true;
-      console.log('[serapi] engine bridge ready');
-      maybeFinishSmoke();
-    }
-    if (process.env.SERAPI_DEBUG === '1') console.log('[serapi] engine event:', lastEngineEvent.type);
+    if (process.env.SERAPI_DEBUG === '1') console.log('[serapi] engine event:', type);
     if (workspace && !workspace.webContents.isDestroyed()) {
       workspace.webContents.send('engine:event', parsed);
     }
@@ -1758,6 +1894,9 @@ ipcMain.handle('engine:load', (_event, rawUrl, options) => {
   if (parsed.username || parsed.password) return { ok: false, error: 'credentials-in-url' };
   autoReturnArmed = true;
   engineViewStale = false;
+  // The configured server may have just changed (config.remember_server runs
+  // in the sidecar); recompute trusted Engine origins on the next injection.
+  trustedEngineOriginsCache = { at: 0, origins: new Set() };
   const active = activeEngineTab();
   if (active) active.url = url;
   engine.webContents.loadURL(url);
@@ -1872,8 +2011,28 @@ ipcMain.handle('engine:lint', (_event, payload) => invokeEngineLint(payload));
 ipcMain.on('i18n:catalog', (event) => {
   event.returnValue = getI18nPayload('electron');
 });
-ipcMain.handle('sidecar:call', async (_event, method, params) => {
+// Methods the local workspace actually uses. Everything else the sidecar can
+// do (legacy cookie file/DPAPI snapshots, dictionary mutation helpers, demo
+// snapshot, ping/version) is not part of the renderer contract and is refused
+// before it reaches the Python process (P1-04).
+const RENDERER_SIDECAR_METHODS = new Set([
+  'config.get', 'config.remember_server', 'config.forget_server', 'config.update',
+  'workspace.normalize', 'workspace.normalize_segment', 'workspace.normalize_hits',
+  'qa.config', 'dictionary.query', 'dictionary.personal.export',
+  'dictionary.personal.replace', 'write.decide',
+]);
+ipcMain.handle('sidecar:call', async (event, method, params) => {
   const name = String(method || '');
+  const owner = typeof workspace !== 'undefined' ? workspace : null;
+  const ownerWc = owner && owner.webContents ? owner.webContents : null;
+  const ownerDestroyed = ownerWc && typeof ownerWc.isDestroyed === 'function' ? ownerWc.isDestroyed() : false;
+  if (!ownerWc || ownerDestroyed || !event || event.sender !== ownerWc) {
+    return { ok: false, error: errorPayload('forbidden') };
+  }
+  if (!RENDERER_SIDECAR_METHODS.has(name)) {
+    if (process.env.SERAPI_DEBUG === '1') console.log('[serapi] sidecar method refused:', name.slice(0, 80));
+    return { ok: false, error: errorPayload('method-not-allowed') };
+  }
   if (!sidecar) return { ok: false, error: errorPayload('sidecar-not-started') };
   try {
     const result = await sidecar.call(name, params || {});
@@ -2115,9 +2274,23 @@ function latestRelease(releases) {
     .sort((a, b) => compareVersions(String(b.tag_name).replace(/^v/i, ''), String(a.tag_name).replace(/^v/i, '')))[0] || null;
 }
 
+// The exact installer triple resolved by main's most recent successful update
+// check. downloadAndInstallUpdate only accepts this package: renderer-supplied
+// URL/digest/version can no longer point at an arbitrary GitHub-hosted exe.
+let officialInstaller = null;
+
 function updateInstaller(release) {
   const assets = Array.isArray(release && release.assets) ? release.assets : [];
-  const asset = assets.find((item) => /^Serapi-Setup-[\d.]+\.exe$/i.test(String(item && item.name || '')));
+  const tagVersion = String(release && release.tag_name || '').replace(/^v/i, '');
+  const asset = assets.find((item) => {
+    const name = String(item && item.name || '');
+    if (!/^Serapi-Setup-[\d.]+\.exe$/i.test(name)) return false;
+    // The Setup filename carries its own version. A stale asset left on a
+    // newer release (or an old `installer:` line in the Atom body) must not be
+    // installed while the UI claims the newer version; only the Setup for this
+    // release tag is installable.
+    return !!tagVersion && name.slice('Serapi-Setup-'.length, -'.exe'.length) === tagVersion;
+  });
   if (!asset) return null;
   const digest = String(asset.digest || '').trim().toLowerCase();
   return {
@@ -2227,6 +2400,17 @@ async function downloadAndInstallUpdate(sender, payload) {
     return { ok: false, error: 'invalid-update' };
   }
   if (!/^[0-9a-f]{64}$/.test(expected)) return { ok: false, error: 'missing-digest' };
+  // Only a Windows Setup is available: do not download ~140 MB just to reject
+  // the platform afterwards. Non-Windows hosts open the Release page instead.
+  if (process.platform !== 'win32') return { ok: false, error: 'unsupported-platform' };
+  const official = officialInstaller;
+  const officialDigest = String(official && official.digest || '').toLowerCase().replace(/^sha256:/, '');
+  if (!official || !officialDigest
+      || version !== String(official.version || '')
+      || url !== String(official.url || '')
+      || expected !== officialDigest) {
+    return { ok: false, error: 'invalid-update' };
+  }
   const stamp = `${process.pid}-${Date.now()}`;
   const baseName = `Serapi-Setup-${version}-${stamp}`;
   const dirs = [
@@ -2260,7 +2444,6 @@ async function downloadAndInstallUpdate(sender, payload) {
         if (!hash || hash !== expected) throw new Error('checksum-mismatch');
         fs.renameSync(target, finalTarget);
         if (sender && !sender.isDestroyed()) sender.send('update:progress', { phase: 'verified', percent: 100 });
-        if (process.platform !== 'win32') return { ok: false, error: 'unsupported-platform' };
         // Tomoshi is opt-in only: forward /tomoshi only when the update UI
         // checkbox was selected. A plain /S never installs any dictionary.
         const installerArgs = withTomoshi ? ['/S', '/tomoshi'] : ['/S'];
@@ -2288,8 +2471,16 @@ async function checkForUpdates(showDialog, options) {
     const latest = String(release.tag_name).replace(/^v/i, '');
     const current = String(app.getVersion());
     const newer = compareVersions(latest, current) > 0;
-    const installer = updateInstaller(release);
+    // The downloadable Setup is Windows-only; other platforms (macOS is paused)
+    // fall back to opening the Release page rather than downloading an installer
+    // they cannot run.
+    const installer = process.platform === 'win32' ? updateInstaller(release) : null;
     const hasTomoshi = tomoshiInstalled();
+    // Bind renderer-initiated downloads to this exact official package. A
+    // later check that has no installable newer release clears the binding.
+    officialInstaller = newer && installer && installer.url && installer.digest
+      ? { version: latest, url: installer.url, digest: installer.digest }
+      : null;
     const result = {
       ok: true, current, latest, newer,
       url: String(release.html_url || 'https://github.com/Mameko230/serapi/releases/latest'),
@@ -2299,23 +2490,55 @@ async function checkForUpdates(showDialog, options) {
       tomoshiInstalled: hasTomoshi,
     };
     if (showDialog) {
-      const detail = newer
-        ? `当前版本 ${current}，最新版本 ${latest}。\n是否下载并安装？${installer && !hasTomoshi ? '\n\n可选：同时安装 Tomoshi 完整日中词典（约 19 MB）；勾选后会在更新时静默安装。' : ''}`
-        : `当前版本 ${current} 已是最新（远端 ${latest}）。`;
+      const canInstall = newer && !!(installer && installer.url && installer.digest);
+      const detail = !newer
+        ? `当前版本 ${current} 已是最新（远端 ${latest}）。`
+        : canInstall
+          ? `当前版本 ${current}，最新版本 ${latest}。\n是否下载并安装？${!hasTomoshi ? '\n\n可选：同时安装 Tomoshi 完整日中词典（约 19 MB）；勾选后会在更新时静默安装。' : ''}`
+          : `当前版本 ${current}，最新版本 ${latest}。\n此版本没有可校验的安装包，将打开 GitHub Release 页面。`;
       const dialogOptions = {
         type: 'info', title: 'Serapi 更新', message: newer ? '发现新版本' : '已是最新版本',
-        detail, buttons: newer ? ['下载并安装', '稍后'] : ['确定'], defaultId: 0, cancelId: 1,
+        detail, buttons: newer ? [canInstall ? '下载并安装' : '打开下载页', '稍后'] : ['确定'], defaultId: 0, cancelId: 1,
       };
-      if (newer && installer && !hasTomoshi) {
+      if (canInstall && !hasTomoshi) {
         dialogOptions.checkboxLabel = '同时安装 Tomoshi 完整日中词典（约 19 MB）';
         dialogOptions.checkboxChecked = false;
       }
       const answer = await dialog.showMessageBox(win, dialogOptions);
       if (newer && answer.response === 0) {
-        downloadAndInstallUpdate(win && win.webContents, {
-          version: latest, url: installer && installer.url, digest: installer && installer.digest,
-          tomoshi: !!(answer.checkboxChecked && installer && !hasTomoshi),
-        }).catch(() => {});
+        if (canInstall) {
+          // The tray dialog has no progress/toast surface of its own: wait for
+          // the result and report failures here instead of resolving silently
+          // (the renderer overlay handles its own error toast).
+          let outcome = null;
+          try {
+            outcome = await downloadAndInstallUpdate(win && win.webContents, {
+              version: latest, url: installer.url, digest: installer.digest,
+              tomoshi: !!(answer.checkboxChecked && !hasTomoshi),
+            });
+          } catch (err) {
+            outcome = { ok: false, error: String(err && err.message || err).slice(0, 160) };
+          }
+          if (!outcome || !outcome.ok) {
+            await dialog.showMessageBox(win, {
+              type: 'warning', title: 'Serapi 更新', message: '更新未启动',
+              detail: `下载或校验安装包失败：${String(outcome && outcome.error || '未知错误').slice(0, 160)}`,
+              buttons: ['确定'],
+            });
+          }
+        } else if (result.url) {
+          // Electron's shell.openExternal resolves undefined on success and
+          // rejects on failure, so only the rejection means it did not open.
+          let opened = true;
+          try { await shell.openExternal(result.url); } catch (_) { opened = false; }
+          if (!opened) {
+            await dialog.showMessageBox(win, {
+              type: 'warning', title: 'Serapi 更新', message: '无法打开下载页',
+              detail: '请稍后重试，或手动访问 GitHub Release 页面。',
+              buttons: ['确定'],
+            });
+          }
+        }
       }
     }
     return result;
@@ -2340,13 +2563,26 @@ ipcMain.handle('host:check-update', (_event, options) => checkForUpdates(false, 
 ipcMain.handle('host:download-update', (event, payload) => downloadAndInstallUpdate(event.sender, payload));
 const BACKGROUND_IMAGE_PATH = path.join(USER_DATA_DIR, 'background-image');
 const BACKGROUND_META_PATH = path.join(USER_DATA_DIR, 'background-meta.json');
+// Older builds stored the window background as bg.png/bg.jpg/bg.jpeg in the
+// same user-data dir. They are only an import source: once the user chooses a
+// new image or clears the background they must not resurface on the next start.
+const LEGACY_BACKGROUND_FILES = [['bg.png', 'image/png'], ['bg.jpg', 'image/jpeg'], ['bg.jpeg', 'image/jpeg']];
+
+function removeLegacyBackgroundFiles() {
+  let failed = false;
+  for (const [name] of LEGACY_BACKGROUND_FILES) {
+    try { fs.unlinkSync(path.join(USER_DATA_DIR, name)); }
+    catch (err) { if (err && err.code !== 'ENOENT') failed = true; }
+  }
+  return !failed;
+}
 
 function readPersistedBackground() {
   try {
     if (!fs.existsSync(BACKGROUND_IMAGE_PATH)) {
       // Older builds stored the image as bg.png/bg.jpg in the same user-data
       // dir. Import it once so upgrades from those builds keep their background.
-      for (const [name, mime] of [['bg.png', 'image/png'], ['bg.jpg', 'image/jpeg'], ['bg.jpeg', 'image/jpeg']]) {
+      for (const [name, mime] of LEGACY_BACKGROUND_FILES) {
         const legacy = path.join(USER_DATA_DIR, name);
         if (fs.existsSync(legacy) && fs.statSync(legacy).isFile()) {
           return { ok: true, dataUrl: `data:${mime};base64,${fs.readFileSync(legacy).toString('base64')}`, config: {} };
@@ -2370,9 +2606,13 @@ function readPersistedBackground() {
 function writePersistedBackground(dataUrl, config) {
   const text = String(dataUrl || '');
   if (!text) {
-    try { fs.unlinkSync(BACKGROUND_IMAGE_PATH); } catch (_) {}
-    try { fs.unlinkSync(BACKGROUND_META_PATH); } catch (_) {}
-    return { ok: true };
+    let failed = !removeLegacyBackgroundFiles();
+    for (const target of [BACKGROUND_IMAGE_PATH, BACKGROUND_META_PATH]) {
+      try { fs.unlinkSync(target); } catch (err) { if (err && err.code !== 'ENOENT') failed = true; }
+    }
+    // An explicit clear must be truthful: if a file could not be removed the
+    // old background would come back on the next launch.
+    return failed ? { ok: false, error: 'background-clear-failed' } : { ok: true };
   }
   const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=\r\n]+)$/.exec(text);
   if (!match) return { ok: false, error: 'bad-background-data' };
@@ -2386,6 +2626,9 @@ function writePersistedBackground(dataUrl, config) {
       config: config && typeof config === 'object' ? config : {},
       updatedAt: new Date().toISOString(),
     }, null, 1), 'utf8');
+    // The new image now owns the background; retire the legacy import files so
+    // they cannot reappear if the new image is later cleared/removed.
+    removeLegacyBackgroundFiles();
     return { ok: true };
   } catch (err) {
     return { ok: false, error: String(err && err.message || err) };

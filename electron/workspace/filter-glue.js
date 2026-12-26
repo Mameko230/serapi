@@ -229,13 +229,19 @@ document.querySelector("#filterChips")?.addEventListener("click", (event) => {
 document.querySelector("#filterConditionList")?.addEventListener("click", (event) => {
   const btn = event.target.closest("[data-filter-remove]");
   if (!btn) return;
-  applyFilterConditions();
   const row = btn.closest(".filter-condition");
-  const index = row ? Number(row.dataset.index) : -1;
-  if (index >= 0) state.filterConditions.splice(index, 1);
-  renderFilterChips();
-  renderFilterConditionEditor();
-  scheduleDocumentFilterRun(0, "condition-remove");
+  const list = document.querySelector("#filterConditionList");
+  const rows = list ? Array.from(list.querySelectorAll(".filter-condition")) : [];
+  const domIndex = row ? rows.indexOf(row) : -1;
+  if (domIndex >= 0) {
+    // Rebuild state from the current DOM values while dropping the clicked row
+    // in one pass. Splicing `state.filterConditions` after applyFilterConditions
+    // used the pre-rebuild DOM index, so an earlier row with an unapplied blank
+    // value shifted the index and the clicked condition stayed behind.
+    filterView.applyConditions({ removeIndex: domIndex });
+    return;
+  }
+  applyFilterConditions();
 });
 filterClear?.addEventListener("click", () => {
   // 清除 = 回到「全部」，同时清空搜索词与叠加条件；列表恢复全文骨架。

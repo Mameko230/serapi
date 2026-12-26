@@ -63,5 +63,5 @@
 - 本地 profile 在 `~/Library/Application Support/Serapi`（Chromium session 在其下 `session/`），**不要**放进 `.app` 包内，会破坏签名。
 - 升级 Electron 后如果登录返回 400 / 页面显示“服务器不可用”，先跑 `bash reset-login.command`：只清本地登录态，不动服务器地址与设置；然后重新登录一次。
 - 应用在 Chromium 主版本变化时会自动做同样的清理（日志：`[serapi] profile migration:`），并保留主题/Tag 规则等 localStorage 设置。
-- 需要抓证据时用 `SERAPI_NET_LOG=/tmp/serapi-net.log`：记录请求状态与 400 响应体，主机名打码、query/GUID 脱敏，可直接贴 issue。
+- 需要抓证据时用 `SERAPI_NET_LOG=/tmp/serapi-net.log`：记录请求状态与 400 响应体；主机名、query、URL、GUID 与长 hex 已脱敏，但响应体普通文本仍可能含账号、项目/文档名或正文片段，**分享前必须人工检查并再次脱敏，不要直接贴到 issue 或公开渠道**。
 - 相关流程见 [docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md) 第 10 节与 [docs/SMOKE.md](docs/SMOKE.md) E18。

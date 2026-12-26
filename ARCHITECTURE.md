@@ -34,6 +34,18 @@ tests/fixtures/*      ->  合成、脱敏数据
 - **Async**：QA、hits、detail、context 的迟到响应必须走 generation gate，旧响应不得覆盖新段。
 - **Persistence**：草稿、Tag rules、sidecar config 都有 schema 版本；迁移必须兼容旧版本并拒绝未来版本。
 
+## 2.1 单一语义路径与结构不变式（ADR-0032）
+
+同一语义只允许一个 owner、一个公开入口、一个提交点：不得让“挂载/未挂载”“虚拟/非虚拟”“完整/增量”“本地/镜像”“安装/静默更新”各走一套业务规则。新增第二条路径按 C 类处理，先更新 ADR。
+
+- 行操作是事务状态机：唯一 writer、明确 `rowId`/期望内容、幂等；`ack` 不是成功，服务端核验后的 settled 才是终态；后台任务只读。
+- 编辑器 model-first：DOM 是投影，输入（含 IME）先进入 model 或显式组合层；写回/草稿/QA 不从 DOM 取正文；纯状态变化不重建编辑器。
+- 异步事件/响应统一进入一个 reducer/gate，令牌含文档代次、rowId、行版本、请求代次；缓存是纯 memo，key 覆盖全部输入版本，不靠手写字段白名单/失效清单。
+- 外部边界（memoQ、IPC、磁盘、安装器）只归一一次为 canonical 模型；未知字段显式表示，不猜、不回退任意 active view；Tag/QA/高亮/剪贴板共用同一内核。
+- 一个概念一个持久化 owner；可选外部资源默认不装；构建产物由单一清单生成并做版本握手。低价值、高状态组合的功能优先删除而不是继续修。
+
+详情、后果与守卫见 [ADR-0032](docs/adr/0032-single-semantic-path-and-structural-invariants.md)。
+
 ## 3. P0 红线
 
 任何涉及写回、确认、状态、换行 Tag、权限、隐私的改动，必须先读 `docs/MUST_DO.md` 和 `docs/P0_GUARD_INDEX.md`。

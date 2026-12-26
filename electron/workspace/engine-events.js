@@ -9,10 +9,27 @@
 
   const host = window.serapiHost;
   if (!host || !host.onEngineEvent) return;
+  // ADR-0023: host injectIds are monotonic ("inj-<n>"; fixtures may use
+  // "inject-<n>"). A late status/ready from an older generation must never
+  // overwrite the health of the current one, otherwise a stale failure leaves
+  // writes blocked after a successful re-inject (or a stale ready unblocks a
+  // failed bridge). Events without a generation keep legacy behaviour.
+  let bridgeInjectSeq = -1;
+  function acceptBridgeGeneration(injectId) {
+    const text = String(injectId || "");
+    if (!text) return true;
+    const match = /(\d+)$/.exec(text);
+    if (!match) return true;
+    const seq = Number(match[1]);
+    if (!Number.isFinite(seq) || seq < bridgeInjectSeq) return false;
+    bridgeInjectSeq = seq;
+    return true;
+  }
   host.onEngineEvent((event) => {
     if (!event) return;
     if (event.type === "bridge-status") {
       const d = Object.assign({}, event.data || {});
+      if (!acceptBridgeGeneration(d.injectId)) return;
       if (String(d.state || "") === "ready" && Number(d.adapterSchema || 0) > 0 && Number(d.adapterSchema) !== 1) {
         d.state = "degraded"; d.errorCode = "adapter-schema-unsupported";
       }
@@ -22,6 +39,7 @@
       // toast every background handshake or inject a floating debug button.
       return;
     }
+    if (event.type === "bridge-ready" && !acceptBridgeGeneration(event.data && event.data.injectId)) return;
     if (event.type === "row-content-updated") {
       deps.queueRemoteContentRows(event.data && event.data.rows);
       return;

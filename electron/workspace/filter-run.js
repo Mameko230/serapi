@@ -378,7 +378,7 @@ function adjacentVisibleSegment(delta) {
     const pos = ctx.filterHits.indexOf(Number(current.no));
     if (pos < 0) return null;
     const nextNo = ctx.filterHits[pos + delta];
-    return nextNo ? (ctx.segments.find((item) => Number(item.no) === Number(nextNo)) || null) : null;
+    return nextNo ? (ctx.segments.find((item) => Number(item.no) === Number(nextNo) && !item.locked) || null) : null; // unfiltered locked rule
   }
   const next = ctx.segments[ctx.state.current + delta];
   return next && !next.locked ? next : null;
@@ -387,11 +387,11 @@ function adjacentVisibleSegment(delta) {
 function nextVisibleSegmentFrom(startIndex) {
   if (ctx.filterIsActive) {
     const currentNo = ctx.segments[startIndex] ? Number(ctx.segments[startIndex].no) : 0;
-    let nextNo = 0;
     for (const no of ctx.filterHits) {
-      if (Number(no) > currentNo) { nextNo = Number(no); break; }
+      const seg = Number(no) > currentNo ? ctx.segments[no - 1] : null;
+      if (seg && !seg.locked) return seg; // mirror unfiltered: skip locked rows
     }
-    return nextNo ? (ctx.segments[nextNo - 1] || null) : null;
+    return null;
   }
   const start = Number(startIndex);
   if (!Number.isFinite(start) || start < 0) return null;

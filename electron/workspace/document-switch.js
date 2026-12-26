@@ -29,12 +29,24 @@ function dirtySegmentsForSwitch() {
   return getSegments().filter((seg) => seg && !seg._virtual && (seg._dirty || seg._userEdited));
 }
 
+function draftTokensForRow(seg) {
+  // E410/P0-03: a non-current dirty row has no live editor DOM, so its draft
+  // must be saved with the target tokens rebuilt from seg.tgtRuns. Passing
+  // null tokens made the restored draft keep the old server tgtRuns, and the
+  // editor projection (runsFor) then showed the stale server text again. The
+  // canonical runs->tokens conversion is owned by local-edit-state.
+  const localEditState = window && window.SerapiLocalEditState;
+  if (!localEditState || typeof localEditState.tokensFromRuns !== "function") return null;
+  const tokens = localEditState.tokensFromRuns(seg && seg.tgtRuns);
+  return tokens && tokens.length ? tokens : null;
+}
+
 function saveDraftsForSwitch() {
   const current = getSegments()[getState().current];
   for (const seg of dirtySegmentsForSwitch()) {
     // saveNow cancels the old timer before persisting an explicit snapshot.
     if (seg === current) deps.saveDraftNow(seg);
-    else deps.saveDraftNow(seg, Array.isArray(seg.tgtLines) ? seg.tgtLines : [String(seg.tgt || "")], null);
+    else deps.saveDraftNow(seg, Array.isArray(seg.tgtLines) ? seg.tgtLines : [String(seg.tgt || "")], draftTokensForRow(seg));
   }
 }
 

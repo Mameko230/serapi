@@ -62,10 +62,23 @@ export function create(deps) {
         return r.text().then(function (txt) {
           var body = {};
           try { body = JSON.parse(txt || '{}') || {}; } catch (e) { body = {}; }
-          if (!r.ok || body.Success === false) {
-        try { console.error("[serapi:term-add] entries/create HTTP " + r.status + " url=" + String(r.url || "").split("?")[0]); } catch (_) {}
-            var err = String(body.ErrorMessage || body.ErrorDetails || '').trim();
-            if (!err) err = r.status === 409 ? '术语已存在' : ('HTTP ' + r.status + (txt ? '' : ' · 空响应体'));
+          var err = '';
+          if (!r.ok) {
+            err = String(body.ErrorMessage || body.ErrorDetails || '').trim()
+              || (r.status === 409 ? '术语已存在'
+                : ('HTTP ' + r.status + (String(txt || '').trim() ? '' : ' · 空响应体')));
+          } else if (body.SessionExpired) {
+            err = '会话过期，请重新登录 memoQ';
+          } else if (body.Success === false) {
+            err = String(body.ErrorMessage || body.ErrorDetails || '').trim() || '术语添加未成功';
+          } else {
+            var value = body.Value;
+            if (value && value.Result !== undefined && Number(value.Result) !== 0) {
+              err = String(value.ErrorMessage || '').trim() || 'memoQ 拒绝了这次术语添加';
+            }
+          }
+          if (err) {
+            try { console.error("[serapi:term-add] entries/create HTTP " + r.status + " url=" + String(r.url || "").split("?")[0]); } catch (_) {}
             if (/already\s+exists?|already\s+present|duplicate|exists?\s+already|term.*exist|已存在|既に存在|már\s+létezik/i.test(err)) {
               err = '术语已存在';
             }
@@ -212,8 +225,14 @@ export function create(deps) {
           Promise.all([
             deps.fetch(doc + '/resources/termbases/' + encodeURIComponent(tbGuid)
               + '/entries/' + encodeURIComponent(String(entryId)), { headers: hdr })
-              .then(function (r) { return r.json(); }),
-            deps.fetch(trans + '/info', { headers: hdr }).then(function (r) { return r.json(); }),
+              .then(function (r) {
+                if (!r || !r.ok) throw new Error('HTTP ' + (r && r.status ? r.status : '?'));
+                return r.json();
+              }),
+            deps.fetch(trans + '/info', { headers: hdr }).then(function (r) {
+              if (!r || !r.ok) throw new Error('HTTP ' + (r && r.status ? r.status : '?'));
+              return r.json();
+            }),
           ]).then(function (out) {
             var entry = out[0] || {};
             var info = out[1] || {};
@@ -328,6 +347,24 @@ export function create(deps) {
       return { ok: true };
     }
 
+    // E388 convention: never echo raw response body text into the surfaced
+    // error. Keep only explicit server messages or a bare HTTP status marker.
+    function termDeleteFailureText(status, text) {
+      var raw = String(text || '').trim();
+      var explicit = '';
+      if (raw) {
+        try {
+          var body = JSON.parse(raw);
+          if (body && typeof body === 'object') {
+            explicit = String(body.ErrorMessage || body.ErrorDetails || body.detail || body.title
+              || (body.Value && body.Value.ErrorMessage) || '').trim();
+          }
+        } catch (_) {}
+      }
+      if (explicit) return explicit;
+      return 'HTTP ' + status + (raw ? '' : ' · 空响应体');
+    }
+
     function termDeleteReq(req, params) {
       params = params || {};
       var tbGuid = String(params.tbGuid || '');
@@ -345,10 +382,29 @@ export function create(deps) {
           }).then(function (r) {
             if (r.status !== 200 && r.status !== 204) {
               return r.text().then(function (text) {
-                throw new Error('HTTP ' + r.status + ' ' + String(text || '').slice(0, 120));
+                throw new Error(termDeleteFailureText(r.status, text));
               });
             }
-            deps.push('term-delete', { req: req, tbGuid: tbGuid, entryId: String(entryId), ok: true });
+            if (r.status === 204) {
+              deps.push('term-delete', { req: req, tbGuid: tbGuid, entryId: String(entryId), ok: true });
+              return;
+            }
+            return r.text().then(function (text) {
+              var body = {};
+              try { body = JSON.parse(String(text || '').trim() || '{}') || {}; } catch (_) { body = {}; }
+              if (body && typeof body === 'object') {
+                if (body.SessionExpired) throw new Error('会话过期，请重新登录 memoQ');
+                if (body.Success === false) {
+                  throw new Error(String(body.ErrorMessage || body.ErrorDetails || body.detail || body.title
+                    || 'memoQ 拒绝了这次删除'));
+                }
+                var value = body.Value;
+                if (value && value.Result !== undefined && Number(value.Result) !== 0) {
+                  throw new Error(String(value.ErrorMessage || '').trim() || 'memoQ 拒绝了这次删除');
+                }
+              }
+              deps.push('term-delete', { req: req, tbGuid: tbGuid, entryId: String(entryId), ok: true });
+            });
           }).catch(function (e) { deps.fail('term-delete', req, e.message || e); });
       } catch (e) { deps.fail('term-delete', req, e.message || e); }
       return { ok: true };

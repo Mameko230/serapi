@@ -7,6 +7,13 @@
 ## 待发版摘要
 
 - E405 译文含原文不存在的 tag：复用 QA 的 tagForeign/canonical 判定，在编辑器目标 Tag pill 上显示红色 `!` 警示与“原文不存在”说明，随 QA 忽略/关闭/切段同步；不改 Tag 身份与写回。
+- E406–E410 写回/状态权威残余缺陷：写回/确认飞行中切行不再误判 stale；旧或已被取代的 confirm ack 不再覆盖新事务/清待核验/pin；`statusDowngradeAllowed` 一次性消费覆盖 bulk/targeted/virtual/status-only 与 app 快照；loaded-status 刷新修复未声明 `host()` 并加代次门禁；保存草稿退出时非当前脏行由 `tgtRuns` 重建 tokens，恢复不再被服务器旧 runs 遮蔽。
+- E411–E416 编辑器一致性：DOM→model 写按行 wrapped runs（Tag identity 不再丢）；锁定段 merge/delete/多行插入零修改；含 Tag pill 的光标 offset 空间对齐；跨文档同 dense rowId 不继承 scroll/caret；reconcile 走 handle 单一事务；跨行选区粘贴/插入/Enter/纯文本统一先结构删除再插入。
+- E417–E425 memoQ/sidecar 适配层：raw 状态词表对齐 canonical、未知显式保留；缺/重 rowId 不再伪造或 last-wins；rows 分页不再用 `parseInt(rowId)+1`；row_fetch/comments/filter 保留 opaque rowId；非数组/混合 statuses fail-closed；术语 entries/create、delete 与在线任务信封校验补齐，termDelete 不回显 raw body。
+- E426–E430 剩余功能与资产：过滤态导航不落锁定段；过滤条件删除按 DOM 行位置定位；TM 片段空映射不再误报失焦；inline assist 句尾终止标点跨文本节点完整覆盖；个人词条改名撞名显式失败且零修改。
+- E431–E437 宿主/构建：清空或替换壁纸后旧 legacy 背景不再回潮；原生更新对话框失败不再吞、非 Windows 不下载 Setup；安装包文件名版本必须等于 release tag；`dist:zip` 补 prepare/verify；SidecarClient spawn/stream error 不再崩溃且可重启；旧 injectId 的 bridge 状态不再覆盖新代次；`SERAPI_NET_LOG` 响应体按 README 脱敏。
+- E438–E441 安全 P1：workspace 禁止任意导航/window.open/拖放导航且 SSO 弹窗不带 engine preload；更新下载只接受 main 官方检查绑定的 version/URL/digest；Engine 只在受信 origin 注入并校验 sender/frame/事件白名单，页面推送 bridge-ready/status 不再覆盖健康；`sidecar:call` 只允许 workspace 必要的 12 个方法，遗留 cookie.load/save/load_secure/save_secure 从 sidecar 移除。
+- E442 同文档 TM 跳转残余：已加载窗口命中非当前弱相似行、但 TM hit 明确指向窗口外 rowNo 时也必须全文搜索，避免跳到错误相似段。
 - E404 冷启动登录后打开带记忆段的文档不自动回工作区：E385 的 jumpToRows 取行绕过了只监听 listRows 的自动收起；两种取行 API 统一触发一次性自动返回，并真正遵守“引擎自动关闭”开关。
 - E403 同文档 TM 两段相似结果往返跳转：已加载窗口先匹配到当前段后不再查全文，误报“TM 结果就是当前段”；当前段命中后继续查全文并选真正的原段。
 - E402 切段肉眼卡顿：相似句抽屉隐藏时每次选择仍同步全量计算候选；改用签名/相似度缓存与预计算相似表，相邻段切换不重算全量。
@@ -17,6 +24,43 @@
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
 | 待发版 | ui | E405 译文含原文不存在的 tag 时只在 QA 列表提示：编辑器目标 Tag pill 增加红色 `!` 警示和“原文不存在”说明，随 QA 同步清除/保留 | 本 PR | agent | 194/194 + Electron 12/12 + check_arch；行为回归先红后绿；待真机复测 |
+| 待发版 | fix | E406 写回/确认成功后立即切行不再误判 stale：事务仍收尾、草稿/待核验清除、异步 statusNote 不写新当前行 | 本 PR | agent | tests/test_audit_write_path.js 先红后绿；待真机 |
+| 待发版 | fix | E407 过期/被取代 confirm ack（含 pending）不得覆盖新状态、清待核验或改 pin | 本 PR | agent | tests/test_audit_write_path.js 先红后绿；待真机 |
+| 待发版 | fix | E408 写回降级放行一次性消费：bulk/targeted/virtual/status-only/app 快照首次权威观测后删除，滞后 listRows 重新走双源校验 | 本 PR | agent | tests/test_audit_write_status.js、test_audit_write_virtual_status.js、test_auto_advance_focus.js；待真机 |
+| 待发版 | fix | E409 loaded-status 刷新 `host()` ReferenceError 与切文档无代次门禁 | 本 PR | agent | tests/test_audit_write_status.js；待真机 |
+| 待发版 | fix | E410 保存草稿退出时非当前脏行 tokens=null，恢复被服务器旧 tgtRuns 遮蔽丢 Tag；改由 tgtRuns 重建 tokens | 本 PR | agent | tests/test_audit_write_draft_tokens.js、test_document_switch.js 先红后绿；待真机 |
+| 待发版 | fix | E411 编辑器 DOM→model 写扁平 tgtRuns 丢 Tag 身份；改按行 wrapped runs（tokensToRuns） | 本 PR | agent | tests/test_audit_editor_runs.js + 既有 editor_input/f9_insert 契约迁移；待真机 |
+| 待发版 | fix | E412 锁定段可被 merge/delete 多行 TM 插入改写 model/DOM（P0-07） | 本 PR | agent | tests/test_audit_editor_locked_edit.js 先红后绿；待真机 |
+| 待发版 | fix | E413 含 Tag pill 行重绘后光标右移/跳行尾；placeCaretInTarget 对齐完整文本 offset 空间 | 本 PR | agent | tests/test_audit_editor_caret_offset.js；待真机 |
+| 待发版 | fix | E414 跨文档同 dense rowId 继承旧 scrollTop/caret；DOM 归属加 generation+文档 URL | 本 PR | agent | tests/test_audit_editor_generation_scroll.js；待真机 |
+| 待发版 | fix | E415 focusout/reconcile 绕过 handle 事务（草稿、watchdog、待核验、状态文案）；统一委托 handle | 本 PR | agent | tests/test_audit_editor_reconcile.js；待真机 |
+| 待发版 | fix | E416 跨行选区粘贴/插入/Enter/纯文本不替换选区；统一先结构删除再插入 | 本 PR | agent | tests/test_audit_editor_multiline_paste.js、test_audit_editor_linebreak.js；待真机 |
+| 待发版 | fix | E417 sidecar raw 状态词表对齐 canonical（proofread→R2 等），未知状态显式保留 | 本 PR | agent | tests/test_audit_bridge_sidecar.py；待真机 |
+| 待发版 | fix | E418 sidecar 缺 rowId 伪造/重复 rowId last-wins；缺 id 跳过、重复 fail-closed | 本 PR | agent | tests/test_audit_bridge_sidecar.py；待真机 |
+| 待发版 | fix | E419 rows_api.start 用 parseInt(rowId)+1 推分页游标，opaque catalog 得 NaN/跳页；改按位置窗推进 | 本 PR | agent | tests/test_audit_bridge_rows.js；待真机 |
+| 待发版 | fix | E420 row_fetch/segment_info/filter_api 对 opaque rowId 做 parseInt/Number 导致发错 id/过滤拒绝 | 本 PR | agent | tests/test_audit_bridge_rows.js；待真机 |
+| 待发版 | fix | E421 rows_api 非数组响应当空成功、windowRows 先改窗口；改显式失败且校验前不改状态 | 本 PR | agent | tests/test_audit_bridge_rows.js；待真机 |
+| 待发版 | fix | E422 rows_api.statuses 对无 id 行按位置回填可能错行；仅整份无 id 且等长才位置兜底 | 本 PR | agent | tests/test_audit_bridge_rows.js；待真机 |
+| 待发版 | fix | E423 术语 entries/create 200 信封 SessionExpired/Value.Result!=0 当成功；termEntryReq 不查 HTTP 状态 | 本 PR | agent | tests/test_audit_bridge_terms.js；待真机 |
+| 待发版 | fix | E424 termDelete 把 raw body 拼进错误、200 业务失败当成功 | 本 PR | agent | tests/test_audit_bridge_terms.js；待真机 |
+| 待发版 | fix | E425 在线任务缺 ongoingTaskInfos 当 0 成功；改显式失败、空数组仍成功 | 本 PR | agent | tests/test_audit_bridge_tasks.js；待真机 |
+| 待发版 | fix | E426 过滤态上下键/确认前进落到锁定段；与未过滤语义一致停住/跳过 | 本 PR | agent | tests/test_audit_feature_filter.js；待真机 |
+| 待发版 | fix | E427 过滤条件删除用重建前旧 DOM 索引导致删错/删不掉 | 本 PR | agent | tests/test_audit_feature_filter.js；待真机 |
+| 待发版 | fix | E428 选定 TM 片段空映射误报“请先点进译文行”；改提示 Tag/换行不对应且不回落整句 | 本 PR | agent | tests/test_audit_feature_hit_insert.js；待真机 |
+| 待发版 | fix | E429 inline assist V3 句尾终止标点跨文本节点导致 tail 只覆盖首节点/替换残留 | 本 PR | agent | tests/test_audit_feature_inline_assist.js；待真机 |
+| 待发版 | fix | E430 个人词条改名撞名产生重复 term；改显式失败零修改、编辑浮窗保留并提示 | 本 PR | agent | tests/test_audit_feature_assets_rename.js；待真机 |
+| 待发版 | fix | E431 清空/替换窗口背景后 legacy bg 回潮；清空与替换均移除旧导入文件，失败如实返回 | 本 PR | agent | electron/tests/host-contract.js testBackgroundPersistence；待真机 |
+| 待发版 | fix | E432 原生检查更新无安装包仍给安装、失败被吞、非 Windows 先下载；改按 canInstall 分支与 warning | 本 PR | agent | host-contract testUpdateDialog/testUpdateDownloadTargets；待真机 |
+| 待发版 | fix | E433 安装包文件名版本必须等于 release tag；陈旧资产/Atom 旧行回退 API 或 Release 页 | 本 PR | agent | host-contract testUpdateFeedAndCache；待真机 |
+| 待发版 | fix | E434 dist:zip 未重建 bridge/清 profile/校验包；补 prepare-app-build 与 verify-clean-package | 本 PR | agent | electron/tests/packaging-contract.js；真实 zip 构建待复测 |
+| 待发版 | fix | E435 SidecarClient spawn/stream error 未捕获、pending 等超时、不能重启、半行 buffer 残留 | 本 PR | agent | electron/tests/sidecar-client-contract.js；待真机 |
+| 待发版 | fix | E436 旧 injectId 的 bridge-status/ready 覆盖新代次；按数字后缀代次丢弃旧事件，无 id 兼容 | 本 PR | agent | electron/tests/engine-event-order-contract.js；待真机 |
+| 待发版 | fix | E437 SERAPI_NET_LOG 的 #BODY 未脱敏且先截断；先脱敏后截断、base64 先解码，CONTRIBUTING 更正承诺 | 本 PR | agent | host-contract testEngineBodyLogRedaction；待真机 |
+| 待发版 | fix | E438 workspace 任意导航/window.open/拖放导航仍持 serapiHost；限入口 URL、禁止外弹、SSO 弹窗不带引擎 preload | 本 PR | agent | electron/tests/security-contract.js testWorkspaceNavigationGuard；待真机 |
+| 待发版 | fix | E439 更新下载信任渲染端 URL+digest；只接受 main 官方检查绑定的 version/URL/digest | 本 PR | agent | security-contract + host-contract testUpdateDownloadTrustBinding；待真机 |
+| 待发版 | fix | E440 Engine 任意 http(s) 注入、engine:bridge 不校验 sender/origin/type；改受信 origin + mainFrame + 事件白名单 | 本 PR | agent | security-contract testEngineInjectionOrigins/testEngineBridgeEventValidation；待真机 |
+| 待发版 | fix | E441 sidecar:call 无方法白名单、遗留 cookie.* 可读任意 JSON/DPAPI；限定 workspace 与 12 个方法，移除 cookie 方法 | 本 PR | agent | security-contract testSidecarCallAllowlist/testSidecarCookieMethodsRemoved；待真机 |
+| 待发版 | fix | E442 同文档 TM 跳转：已加载窗口命中非当前弱相似行但 hit 明确指向窗口外 rowNo 时必须全文搜索 | 本 PR | agent | tests/test_filter_runtime.js + test_hits_core.js 先红后绿；待真机 |
 | 待发版 | fix | E404 无登录态冷启动后打开带记忆段文档不自动回工作区：jumpToRows 取行绕过只监听 listRows 的 auto-return；两种取行 API 统一触发并遵守引擎自动关闭开关 | 本 PR | agent | host-contract 行为回归先红后绿 + 全量门禁；待真机复测 |
 | 待发版 | fix | E403 同文档 TM 相似段返回跳转：已加载窗口先命中当前段就提前返回，错误提示“TM 结果就是当前段”；改为继续查全文取非当前原段 | #390 | agent | 193/193 + Electron 12/12 + check_arch；行为回归先红后绿 |
 | 待发版 | perf | E402 切段卡顿：隐藏的相似句徽标每次选择都全量重算；缓存签名与相似度表，保留自动计数 | #389 | agent | 193/193 + Electron 12/12 + check_arch；纯函数 benchmark |
@@ -42,6 +86,25 @@
 - **修复**：lint 的目标多出 Tag warning 补 `tagForeign`/`tagCanonical`；QA issue 原样携带；`qa-view.render()` 每次（包括 QA 列表 signature 相同的跳过重绘路径）调用同一个 `tag-projection.applyQaIssues`，只匹配译文 target pill 的 canonicalKey 并设 `data-tag-warning=foreign`；`tag-projection.refresh()` 统一输出 `tag-foreign` 类、说明 `title`/`aria-label`，改 Tag 规则后保留警示。`editor-render.renderEditor()` 替换 DOM 后重新投影当前 QA issues；忽略规则/关闭检查/切段清空 QA 时同一投影清除标记。目标 Tag pill 显示红色 `!` 徽标、红色高亮/下划线和中文说明；不改 Tag token、canonicalKey、nativeRef、写回计划、公开 API、存储或网络。
 - **守卫与先红后绿**：新增 `tests/test_foreign_tag_hint.js`，以真实 `lint.js → qa-intelligence → renderQA → tag-projection` 链路和合成 pill 跑回归；修复前在 `tagForeign` 丢失处失败，修复后验证仅 foreign target pill 标记、匹配原文的 target/source pill 不标记、非 foreign 的多出副本不标记、同结果重复不重写 pill DOM、Tag 风格投影保留警示、清除/切换可逆。另扩充 `tests/test_lint.js`（foreign 字段/身份与非 foreign 副本）、`tests/test_qa_view.js`（QA 列表重绘跳过仍同步编辑器提示）、`tests/test_editor_render_guard.js`（重渲染后重新应用）。全量 **194/194**、Electron contracts **12/12**、`check_arch` PASS、`git diff --check` clean。
 - **边界/数据**：只复用既有 QA 结果中的 canonical Tag 身份，在本地 DOM 的 pill 上加临时视觉属性/class/title，不新增持久化、网络目的地或日志，不写回。真实 memoQ 安装版提示外观/忽略与切段清理由用户目检确认（`docs/SMOKE.md` E405，尚未真机通过）。
+
+### E406–E442 单一语义路径与安全加固批次（2026-12-26）
+
+- **分类/决策（B+C；ADR-0032 accepted）**：先补 ADR-0032（单一语义路径、行事务单写者、model-first、版本化缓存、边界一次归一、单一持久化 owner、产品减法）并写入 `ARCHITECTURE.md` §2.1 与 `AGENTS.md` 模块硬规则；本批次是第一批按该 ADR 做行为加固的存量修复。没有新增网络目的地/遥测/存储字段；唯一新增持久化内容是草稿既有 `tokens` 字段对非当前行也带真实值。
+- **写回/状态权威（E406–E410，owner write-back/status-sync/engine-sync/document-switch）**：
+  - E406 `snapshotStillCurrent` 改为「仍在 segments + `_localEditSeq` 相同」，不再把用户切行当 superseded；写成功/确认事务在后台继续收尾，statusNote 只写当前行。
+  - E407 confirm ack 增加当前 confirm token 与编辑代次校验；被取代/过期 ok/pending ack 不投影旧状态、不清 `_confirmSettling`、不改 pin；当前 tx 仍正常 arm settlement。
+  - E408 `statusDowngradeAllowed` 在 bulk、targeted、virtual、status-only 以及 `app.applySnapshot`/legacy 状态的首次权威观测后消费（含同状态）；被 pin 阻塞不消费；本机写回自身降级仍放行。
+  - E409 `scheduleLoadedStatusRefresh` 改用 `window.serapiHost`（旧代码每次 `ReferenceError: host is not defined`），按快照行列表迭代并每步检查文档代次，finally 仅同代次排 status sync。
+  - E410 `document-switch.saveDraftsForSwitch` 对非当前脏行用 `local-edit-state.tokensFromRuns(seg.tgtRuns)` 重建 tokens（无 runs 才保留 null 回退）；`module-graph.json` document-switch 增加 local-edit-state requires，恢复后草稿正文与 Tag 不被服务器旧 runs 遮蔽。
+- **编辑器一致性（E411–E416，owner editor-input/render/insert、target-edit/selection/caret）**：DOM→model 的 `tgtRuns` 改为按行 wrapped runs（E411）；merge/deleteRange/多行 TM 插入补 locked 门且零副作用（E412）；`placeCaretInTarget` 按含 pill 的完整文本 offset 落点，与 preserveCaret/tmReturn 对齐（E413）；`editor-render` 用 generation+文档 URL 判定同一 DOM，跨文档同 rowId 不继承 scroll/caret，同文档强制重载仍保留（E414）；reconcile 收编委托 `handle`，统一走草稿/watchdog/待核验/状态/高亮事务（E415）；`insertHtmlAtTarget`/`insertLineBreak`/`insertText` 对跨行非折叠选区统一先 `deleteTargetRange` 结构删除再插入，正反向锚点/单行/折叠/locked 均有行为断言（E416）。`app.js` 仅新增 3 行 deps 接线。
+- **Bridge/sidecar 适配层（E417–E425，owner bridge/electron/sidecar.py）**：canonical 状态词表对齐（`proofread→reviewer2`、reviewerNConfirmed/rNConfirmed/notStarted 等；未知非空状态原样保留）（E417）；缺 rowId 跳过、重复 rowId fail-closed（E418）；rows 分页改按请求位置窗、不再 `parseInt(rowId)+1`（E419）；row_fetch/comments/filter 按字符串身份保留 opaque rowId（dense 旧 wire 形状在注释/过滤处保留）（E420）；rows 非数组显式失败、windowRows 校验前不改状态（E421）；statuses 仅整份无 id 且等长才位置兜底（E422）；entries/create 两路径补 SessionExpired/Success:false/Value.Result 校验、termEntryReq 查 HTTP（E423）；termDelete 不回显 raw body、空 body 标记、200 信封校验（E424）；在线任务缺 ongoingTaskInfos 显式失败（E425）。生成物 `bridge/bundle.js` 用项目脚本重建（被 .gitignore 忽略，CI 打包时仍会重建）。
+- **剩余功能/资产（E426–E430）**：过滤态导航遇 locked 命中停住、确认前进跳过（E426）；过滤条件删除按 DOM 行位置一次性重建剔除，前面未应用空白行不再导致删错（E427）；选定 TM 片段映射后为空时提示 Tag/换行不对应、不调用空插入、不回落整句（E428）；inline assist V3 `sentenceTail` 连续消费相邻文本节点前导终止符并返回完整 Range（E429）；`assets-core.update` 改名撞名时在任何修改前返回 false，`asset-capture` 先提示并保留浮窗、仅 legacy-only 缺失才回落 save（E430）。
+- **宿主/构建（E431–E437，owner electron/main、sidecar-client、engine-events、package.json/build）**：清空/替换背景移除 legacy 导入文件并如实报错（E431）；原生更新对话框按 canInstall 分支、失败 warning、非 Windows 不下载安装包（E432）；安装包文件名版本必须等于 release tag（E433）；`dist:zip` 走 build:sidecar+prepare-app-build+verify-clean-package（E434）；SidecarClient 监听 child/stream error、立即 reject、释放死 child、旧 child 事件隔离、buffer 重置（E435）；workspace bridge-status/ready 按 injectId 数字后缀代次丢弃旧事件（E436）；`SERAPI_NET_LOG` #BODY 先脱敏（URL/query/GUID/长 hex；base64 先解码）后截断，CONTRIBUTING 更正“可直接贴 issue”（E437）。
+- **安全 P1（E438–E441，owner host + sidecar，基于 `docs/design/SECURITY_PRIVACY_AUDIT_2026-12-26.md`）**：workspace 只允许加载入口 URL，禁止外部 will-navigate/will-redirect/window.open/drag-drop 导航，SSO 弹窗不继承 engine preload（E438）；更新下载绑定 main 最近一次官方 feed 检查的 `{version,url,digest}`，拒绝其他 GitHub repo/伪造 digest/错版本且零请求（E439）；Engine 仅在配置/历史的受信 origin 注入，`engine:bridge` 校验 sender 必须是主/额外 Engine 且 mainFrame origin 受信、事件类型白名单；页面推送 bridge-ready/status 不再改健康（E440）；`sidecar:call` 限 workspace sender 与 12 个必要方法，sidecar 移除 cookie.load/save/load_secure/save_secure 且保留函数返回 method-not-allowed（E441）。
+- **TM 跳转残余（E442，lead 修复）**：`tmJumpNeedsFullSearch(picked,currentNo,explicitNo)` 在已加载命中非当前行、但 hit 的 explicit rowNo 指向窗口外时也返回 true；`jumpToTmHit` 传 explicitNo，全文搜索后再选目标，避免多同源相似段跳错。
+- **守卫与最小验证**：新增行为测试 20+ 个（`tests/test_audit_*`、`tests/test_audit_bridge_*`、`tests/test_audit_editor_*`、`electron/tests/security-contract.js`、`sidecar-client-contract.js`、`engine-event-order-contract.js`），均先红后绿；既有 `test_editor_input.js`/`test_f9_insert.js`/`test_document_switch.js` 的旧断言迁移为更正确的按行 runs/带 tokens 契约；`tests/test_auto_advance_focus.js`/`test_filter_runtime.js`/`test_hits_core.js` 增补 E408/E442 回归。全量门禁结果见下（最终在集成后重跑）。
+- **待真机**：本批次全部先写“已实现，待真机验证”，重点见 `docs/SMOKE.md` 的 E406–E442 批次节；真实 memoQ 下受信 origin/SSO、真实更新下载/安装、真实 Windows 打包 zip、真实 memoQ 响应信封与 opaque rowId wire 兼容、物理 IME 与跨行粘贴、带 Tag 行光标/滚动、写回/确认飞行中切行、确认后状态轮询都需复测。
+- **回滚**：各 E 组可独立回滚对应 owner 文件与新增测试；E410 不影响旧草稿读取（旧 tokens:null 仍按旧语义，只是不再生成）；E438–E441 为高安全收益，不建议回滚；如真实 memoQ 需要额外 origin，应扩展可信来源白名单而非恢复任意 http(s) 注入。
 
 ### E404 冷启动登录后打开带记忆段文档不自动回工作区（2026-12-26，A 类缺陷修复）
 

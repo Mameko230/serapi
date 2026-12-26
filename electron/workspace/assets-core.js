@@ -101,11 +101,28 @@ function sanitizeAssetEntries() {
       return next;
     }
 
+    // True when renaming/adopting `newTerm` would land on a different existing
+    // entry, using the same exact term lookup as localPersonalLookup/save/remove.
+    function renameConflict(term, newTerm) {
+      const from = String(term == null ? "" : term);
+      const to = String(newTerm == null ? "" : newTerm);
+      if (!to || to === from) return false;
+      return localPersonalEntries().some((entry) => String((entry && entry.term) || "") === to);
+    }
+
     function update(term, patch) {
       const entries = localPersonalEntries();
       const item = entries.find((entry) => String(entry.term || "") === String(term || ""));
       if (!item) return false;
-      if (patch.newTerm && patch.newTerm !== item.term) item.term = patch.newTerm;
+      if (patch.newTerm && patch.newTerm !== item.term) {
+        // Renaming onto another existing term would create two entries with
+        // the same primary key (lookup/remove use the exact term). Fail
+        // explicitly before mutating anything in the stored library.
+        if (entries.some((entry) => entry !== item && String(entry.term || "") === String(patch.newTerm))) {
+          return false;
+        }
+        item.term = patch.newTerm;
+      }
       if (patch.reading !== undefined) item.reading = String(patch.reading || "");
       if (patch.tags !== undefined) item.tags = String(patch.tags || "");
       if (patch.status !== undefined) item.status = String(patch.status || "验证中");
@@ -193,6 +210,7 @@ function sanitizeAssetEntries() {
       replaceAll,
       remove,
       update,
+      renameConflict,
       mergeImported,
       ensureLegacyMerged,
       syncHost,

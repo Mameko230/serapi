@@ -6,8 +6,10 @@ export function fetchRow(rowId, deps) {
       if (!deps || typeof XMLHttpRequest !== 'function') return null;
       var base = deps.docBase && deps.docBase();
       if (!base) return null;
-      var rid = parseInt(rowId, 10);
-      if (!isFinite(rid) || rid < 0) return null;
+      // rowId is an opaque string identity (ADR-0022): never parseInt/Number it.
+      var rid = typeof rowId === 'string' ? rowId
+        : (typeof rowId === 'number' && isFinite(rowId) ? String(rowId) : '');
+      if (!rid) return null;
       var xhr = new XMLHttpRequest();
       xhr.open('POST', base + '/rows', false);
       xhr.setRequestHeader('Content-Type', 'application/json');
@@ -24,7 +26,10 @@ export function fetchRow(rowId, deps) {
       var rows = Array.isArray(payload) ? payload : (payload && Array.isArray(payload.rows) ? payload.rows : []);
       for (var i = 0; i < rows.length; i += 1) {
         var row = rows[i] || {};
-        if (Number(row.id) === rid && deps.rowEntry) return deps.rowEntry(row);
+        var serverId = (row.id !== undefined && row.id !== null && row.id !== '')
+          ? String(row.id)
+          : (row.rowId !== undefined && row.rowId !== null ? String(row.rowId) : '');
+        if (serverId === rid && deps.rowEntry) return deps.rowEntry(row);
       }
     } catch (e) {}
     return null;

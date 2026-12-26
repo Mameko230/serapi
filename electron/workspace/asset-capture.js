@@ -63,6 +63,13 @@ async function saveAssetCapture() {
   const status = String((document.querySelector("#assetStatus") || {}).value || "验证中").trim();
   const example = String((document.querySelector("#assetExample") || {}).value || "").trim();
   if (assetEditTerm) {
+    const core = getAssetsCore();
+    // Renaming onto another existing term is a conflict: keep the dialog open
+    // and change nothing (no silent merge, no duplicate primary key).
+    if (typeof core.renameConflict === "function" && core.renameConflict(assetEditTerm, term)) {
+      toast("已存在同名词条，未做修改");
+      return;
+    }
     let saved = updateLocalPersonal(assetEditTerm, {
       newTerm: term, reading, tags, status, example, translation, note,
     });
@@ -70,7 +77,12 @@ async function saveAssetCapture() {
     // in the workspace library yet. Saving it creates the local editable copy
     // (same dialog + save path) instead of failing the edit.
     if (!saved) {
-      saved = getAssetsCore().save({ term, translation, reading, note, tags, status, example });
+      const entries = typeof core.entries === "function" ? (core.entries() || []) : [];
+      const localExists = entries.some((item) => String((item && item.term) || "") === assetEditTerm);
+      // A local entry that failed to update (write error) must not be turned
+      // into a second save: only a missing legacy-only target may be created.
+      if (localExists) { toast("个人词库更新失败"); return; }
+      saved = core.save({ term, translation, reading, note, tags, status, example });
     }
     if (!saved) { toast("个人词库更新失败"); return; }
     assetEditTerm = null;

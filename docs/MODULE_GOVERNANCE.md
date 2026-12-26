@@ -4,7 +4,7 @@
 > 关系：本文件是 `ARCHITECTURE.md` / `AGENTS.md` / `docs/PR_COLLABORATION.md` 的模块维度补充；冲突时以架构红线、P0 和 `AGENTS.md` 为准。  
 > 当前事实由 `scripts/sync_docs.py` 维护生成块；不要手改标记之间的计数。修改事实来源后运行 `python scripts/sync_docs.py --write`。
 <!-- BEGIN GENERATED:workspace-facts -->
-- `electron/workspace/module-graph.json` 登记 **92** 个 scripts；`app.js` **4,200** 行（预算 **4,318**）；bridge **39/39** 个 ESM 源；高风险 owner **21** 个。
+- `electron/workspace/module-graph.json` 登记 **92** 个 scripts；`app.js` **4,205** 行（预算 **4,318**）；bridge **39/39** 个 ESM 源；高风险 owner **21** 个。
 <!-- END GENERATED:workspace-facts -->
 
 ## 1. 什么是“模块”

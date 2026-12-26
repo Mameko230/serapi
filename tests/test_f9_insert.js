@@ -713,6 +713,9 @@ function testClearTargetLineRemovesRootBrAndRefreshesNumbers() {
     normalizeTargetEditorDom: () => editorRender.normalizeTargetEditorDom(),
     buildTargetTokensFromDom: () => context.window.SerapiEditorDom.buildTokens(() => null),
     canonicalizeTagTokens: (tokens) => tokens,
+    // Audit (editor-state-auditor): handle() now writes per-line wrapped runs;
+    // this harness only has single-line text DOM, so one line of tokens.
+    tokensToRuns: (tokens) => [tokens],
     cleanTargetLines: () => context.window.SerapiEditorDom.cleanLines(),
     syncTargetEditorLayout: () => editorRender.syncTargetEditorLayout(),
     stabilizeCaretViewport: noop,
@@ -752,7 +755,8 @@ function testClearTargetLineRemovesRootBrAndRefreshesNumbers() {
   assert.strictEqual(seg._localEditSeq, 1);
   assert.deepStrictEqual(seg.tgtLines, ['kept', ''], 'the cleared line is projected as an empty target line');
   assert.strictEqual(seg.tgt, 'kept ');
-  assert.ok(seg.tgtRuns.some((token) => token && token.t === 'text' && token.v === 'kept'),
+  assert.ok(seg.tgtRuns.some((line) => Array.isArray(line)
+      && line.some((run) => run && run.t === 'text' && run.v === 'kept')),
     'the model runs keep the remaining text');
   assert.strictEqual(saveDraftCalls.length, 1, 'the cleared-line input persists the draft');
   assert.ok(statusNote.textContent.includes('草稿'), statusNote.textContent);
