@@ -282,4 +282,17 @@ $env:SERAPI_NODE = "C:\path\to\node.exe"
 - 当前状态、日期、计数、版本、ADR 数、测试数必须刷新，或改为链接/可复现命令，禁止多处手抄漂移。
 - 单一权威源：同一规则只留一份正文，其它摘要+链接；历史审计、旧流程、旧窗口必须标注归档/暂停/仅追溯及替代入口。
 - 无对应文档时允许例外，但 commit message 与 PR 必须写 `Docs: no-impact — 理由`；不能省略。
-- 提交前运行文档守卫（taxonomy/governance/release/link）；PR 填写 Docs impact。无法自动检查的语义同步由作者和 reviewer 负责。
+- 提交前运行文档守卫（taxonomy/governance/release/link）；PR 填写 Docs impact 并说明验证方式（运行了哪些文档守卫或人工核对）。无法自动检查的语义同步由作者和 reviewer 负责。
+
+## 12. 数据流向
+
+每个新功能/修复必须在 PR 中声明：
+
+- 是否读取项目正文、注释、账号、URL、GUID；
+- 数据是否离开本机受控环境；
+- 是否有新的网络目的地；
+- 是否写入本地文件 / localStorage / profile；
+- 日志是否可能包含正文或敏感字段；
+- 默认禁止新增遥测、第三方 API、自动上传。
+
+如果数据离开本机，按 **C 类**处理，先写 ADR。PR 模板中的“数据流向”必须填写，不能留空。
