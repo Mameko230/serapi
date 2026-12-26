@@ -446,5 +446,6 @@
   - **2.5.7 已安装修复后（profile 副本，正常可见入口）：确认清理 29→24 keys、5 草稿清零、段记忆移除、`personal`/engineAutoClose/global Tag 保留、toast「已清除本机文档痕迹」。**
 - **安装版 Ctrl+R（2.5.7 已安装 exe，真实 profile 29 keys/5 草稿；Page.reload 等价 Ctrl+R）**：第 3 段保存临时 `P2SAVE` 标记→reload→重选第 3 段：model/DOM 保留标记，`listRows` 的 tgt/tgtRuns 含标记；`readSegment` 先为 `row-not-mounted` pending（未返回旧 baseline；Engine 停留在记忆的 row2497），无旧内容覆盖。随后清理标记+保存、`reloadEngine` 后第 3 段 68 字/edited、listRows 无 P2 标记，真实 profile 仍 29 keys/5 草稿/personal 未损。安装版 E454/E455/E456 主路径见 2.5.6 打包版/安装版记录。
 - **已知边界**：真实 Release 资产下载在本机网络下卡住未完成，故实际升级使用本地同源码最终构建（checksum 与 CI 不同）；最终 Release 资产以 GitHub API digest 核对。profile 与安装目录备份保留在忽略目录，未提交。
+- **发布结果（2026-12-27）**：`v2.5.7` 已由 tag workflow 发布为 **latest**（非 prerelease），Release <https://github.com/Mameko230/serapi/releases/tag/v2.5.7>；最终 CI 资产 `Serapi-Setup-2.5.7.exe`：**143,000,917 bytes**，SHA256 `a3e9600040e87f6ab9e648f83efb3328992d755c3d7de4ae6f9325336c3bf639`（API digest 一致；Run 51985217033）；Release body 含 `## 更新摘要`、`## P0 证据`、`installer:` checksum 行。
 
 历史窗口（v2.4.1 及更早、2026-12-18 前证据）见 [archive/smoke/SMOKE_RESULTS_2026-12-18.md](archive/smoke/SMOKE_RESULTS_2026-12-18.md)。
