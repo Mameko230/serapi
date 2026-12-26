@@ -27,8 +27,16 @@ DATA_IMPACT_RE = re.compile(
 DOCS_IMPACT_RE = re.compile(
     r"^[ \t]*[-*][ \t]*Docs impact[ \t]*[：:][ \t]*(.*?)[ \t]*$", re.M | re.I
 )
+ARTIFACT_FORM_RE = re.compile(
+    r"^[ \t]*[-*][ \t]*产物形态[ \t]*[：:][ \t]*(.*?)[ \t]*$", re.M
+)
+EXTERNAL_ENV_RE = re.compile(
+    r"^[ \t]*[-*][ \t]*外部环境[ \t]*[：:][ \t]*(.*?)[ \t]*$", re.M
+)
 HEADING_RE = re.compile(r"^##\s+(.+?)\s*$", re.M)
 IMPACT_CATEGORIES = ("无持久副作用", "本地可逆", "真实外部写入", "不可逆")
+ARTIFACT_FORMS = ("OFFLINE", "DEV", "PACKAGED", "INSTALLED")
+EXTERNAL_ENVS = ("SYNTHETIC", "REAL_EXTERNAL")
 
 
 def _remove_comments_and_fences(markdown: str) -> str:
@@ -61,6 +69,17 @@ def _section(markdown: str, prefix: str) -> str | None:
 def read_event_body(path: Path) -> str:
     event = json.loads(path.read_text(encoding="utf-8"))
     return ((event.get("pull_request") or {}).get("body")) or ""
+
+
+def _leading_code(value: str, allowed: tuple[str, ...]) -> str | None:
+    """Parse one exact leading CODE, tolerating a backtick and a note after it."""
+    text = value.strip()
+    token = re.match(r"^`?([A-Za-z_]+)`?(?=$|[\s（(—–\-:：,，])", text)
+    if token and token.group(1).upper() in allowed:
+        rest = text[token.end():].lstrip()
+        if not rest.startswith(("/", "／")):
+            return token.group(1).upper()
+    return None
 
 
 def _valid_docs_impact(value: str) -> bool:
@@ -135,6 +154,21 @@ def validate_pr_body(markdown: str | None) -> list[str]:
         errors.append(
             "Docs impact must say '已更新 <what>' or 'Docs: no-impact — 原因：<reason>'"
         )
+
+    verification_section = _section(text, "最小验证")
+    if verification_section is None:
+        errors.append("missing '## 最小验证' section")
+    else:
+        for field, regex, allowed in (
+            ("产物形态", ARTIFACT_FORM_RE, ARTIFACT_FORMS),
+            ("外部环境", EXTERNAL_ENV_RE, EXTERNAL_ENVS),
+        ):
+            values = regex.findall(verification_section)
+            if len(values) != 1 or _leading_code(values[0], allowed) is None:
+                errors.append(
+                    f"'最小验证' needs exactly one '- {field}：<CODE>' with CODE in "
+                    f"{', '.join(allowed)}; got: {values[0][:100] if values else '(missing)'}"
+                )
 
     return errors
 

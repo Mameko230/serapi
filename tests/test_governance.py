@@ -84,11 +84,13 @@ pr_meta_spec.loader.exec_module(pr_metadata)
 
 def pr_body(tier="- [x] A 类：示例", impact="- 操作影响：本地可逆（文档修改）",
             docs="- Docs impact：已更新 `docs/README.md`", with_impact_section=True,
-            task_section="", extra_section=""):
+            task_section="", extra_section="", artifact="- 产物形态：OFFLINE（示例）",
+            external="- 外部环境：SYNTHETIC（示例）"):
     impact_block = f"## 操作影响（独立于 A/B/C）\n\n{impact}\n\n" if with_impact_section else ""
     task_block = f"## 任务卡\n\n{task_section}\n\n" if task_section else ""
     return (
         task_block + "## 变更分级\n\n" + tier + "\n\n" + impact_block + extra_section +
+        "## 最小验证\n\n" + artifact + "\n" + external + "\n\n" +
         "## Docs impact（文档同步闭环）\n\n" + docs + "\n"
     )
 
@@ -107,6 +109,27 @@ assert pr_metadata.validate_pr_body(pr_body(docs="- Docs impact：no-impact — 
 assert pr_metadata.validate_pr_body(pr_body(
     docs="- Docs impact：已更新 `docs/a.md`\n- Docs impact：已更新（列出权威文档/账本/守卫索引） / Docs: no-impact — 原因："
 ))
+assert pr_metadata.validate_pr_body(
+    pr_body(artifact="- 产物形态：OFFLINE / DEV / PACKAGED / INSTALLED")
+)
+assert pr_metadata.validate_pr_body(pr_body(artifact="- 产物形态：OFFLINE_FAKE"))
+assert pr_metadata.validate_pr_body(pr_body(external="- 外部环境：SYNTHETIC / REAL_EXTERNAL"))
+assert pr_metadata.validate_pr_body(pr_body(external="- 外部环境：NOT_SYNTHETIC"))
+assert pr_metadata.validate_pr_body(pr_body(artifact="- 产物形态：只跑了单元测试"))
+assert pr_metadata.validate_pr_body(pr_body(artifact="", external=""))
+assert pr_metadata.validate_pr_body(pr_body(
+    artifact="- 产物形态：OFFLINE（尚未触达 REAL_EXTERNAL）",
+    external="- 外部环境：SYNTHETIC（mock）",
+)) == []
+assert pr_metadata.validate_pr_body(pr_body(
+    artifact="- 产物形态：DEV 仅源码运行", external="- 外部环境：SYNTHETIC，仅mock"
+)) == []
+assert pr_metadata.validate_pr_body(
+    pr_body(artifact="- 产物形态：DEV\n- 产物形态：PACKAGED")
+)
+assert pr_metadata.validate_pr_body(
+    pr_body(artifact="- 产物形态：DEV（未安装）", external="- 外部环境：REAL_EXTERNAL（合成文档）")
+) == []
 
 valid_task_card = (
     pr_body(
