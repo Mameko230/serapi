@@ -35,6 +35,12 @@
 
    `compose.py` 只加纸色渐变背景、圆角和阴影，再按固定比例裁出首图、编辑器细节和 QA 细节三张。
 
+## 功能预览视频
+
+`assets/serapi-preview.mp4`（1 分 38 秒，1920×1080，带旁白）和封面 `assets/serapi-preview-cover.png` 用同一套演示状态生成：拍下参考 / QA / QA 定位 / 雾青 / 石墨五个界面状态，加上编辑器和词典裁切图，用 Pillow 逐帧渲染成 30fps，再由 ffmpeg 编码为 H.264 + AAC。旁白由 Windows 中文 TTS 合成，配乐和点击音也是程序合成的。
+
+视频的生成脚本和时间轴在 [`video/`](video/README.md)。
+
 ## 注意
 
 - 参考截图是 1600×912 工作区、1.5 倍缩放（2400×1368）。换窗口大小或缩放后要同步修改 `compose.py` 的裁切框。
