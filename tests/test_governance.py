@@ -13,6 +13,7 @@ REQUIRED = [
     "docs/adr/0002-workspace-store-and-gates.md",
     "docs/adr/0003-retire-legacy-editor.md",
     "docs/adr/0004-persistence-schema-versions.md",
+    "docs/AGENT_PROTOCOL.md",
     ".github/CODEOWNERS",
     ".github/pull_request_template.md",
     "scripts/check_arch.py",
@@ -33,10 +34,27 @@ for marker in ("P0-01", "P0-09", "Canonical", "ADR", "check_arch"):
 agents = read("AGENTS.md")
 for marker in ("A 类", "B 类", "C 类", "scripts/check_arch.py"):
     assert marker in agents, f"AGENTS.md missing {marker}"
+for marker in ("docs/AGENT_PROTOCOL.md", "docs/AGENT_CHECKLIST.md", "docs/adr/template.md"):
+    assert marker in agents, f"AGENTS.md must route to {marker}"
+protocol = read("docs/AGENT_PROTOCOL.md")
+for marker in (
+    "## 1. 任务卡（开工前）",
+    "## 2. 默认单写者与条件分工",
+    "## 3. 预算、停止与升级",
+    "## 4. 操作影响与批准（独立于 A/B/C）",
+    "独占运行时资源",
+    "不能代替人类授权",
+    "worktree",
+):
+    assert marker in protocol, f"AGENT_PROTOCOL.md missing {marker}"
+assert "AGENT_PROTOCOL.md" in read("docs/README.md"), "docs/README.md must route to AGENT_PROTOCOL.md"
 
 pr = read(".github/pull_request_template.md")
-for marker in ("变更分级", "跨边界", "ADR", "check_arch"):
+for marker in ("变更分级", "操作影响（独立于 A/B/C）", "跨边界", "ADR", "check_arch"):
     assert marker in pr, f"PR template missing {marker}"
+pr_collab = read("docs/PR_COLLABORATION.md")
+for marker in ("五个维度", "操作影响"):
+    assert marker in pr_collab, f"PR_COLLABORATION.md missing {marker}"
 
 adrs = sorted((ROOT / "docs" / "adr").glob("[0-9][0-9][0-9][0-9]-*.md"))
 assert adrs, "no ADR files"

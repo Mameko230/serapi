@@ -1,6 +1,6 @@
 # 贡献指南与红线
 
-> 开发 agent 必须遵守 [AGENTS.md](AGENTS.md)、[docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md) 与 [docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md)；以下为面向人的补充说明。
+> 开发 agent 必须遵守 [AGENTS.md](AGENTS.md)、[docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md) 与 [docs/AGENT_PROTOCOL.md](docs/AGENT_PROTOCOL.md)；[docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md) 是执行辅助清单，不替代权威规范。以下为面向人的补充说明。
 
 ## PR-only 与范围
 

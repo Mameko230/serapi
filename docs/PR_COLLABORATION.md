@@ -13,16 +13,18 @@
 - 分支落后超过 10 个提交，先 rebase 再请求合并；review 后不要 force-push 重写历史（仓库主按发布流程移动 tag 除外）。
 - 当前仓库保护：required PR、required checks（`offline / Windows`）、strict up-to-date branch、required conversation resolution、`enforce_admins=false`；保留 PR-only、禁止直接 push/force-push 的政策约定。规则以 GitHub 实际 branch protection 为准。
 
-## 2. A/B/C、Module、Scope、Verification 是四个维度
+## 2. A/B/C、Module、Scope、Verification、操作影响是五个维度
 
 | 维度 | 回答的问题 | 是否可省略 |
 |---|---|---|
-| A/B/C | 边界风险、审批级别 | 否 |
+| A/B/C | 变更边界风险、ADR/仓库内部评审级别 | 否 |
 | Module | owner module、公开面、状态所有权、跨模块依赖 | 否 |
 | Scope lock | 本次允许改哪些文件/模块 | 否 |
 | Verification | 最小验证证据 + 全量门禁 | 否 |
+| 操作影响 | 会触达真实数据/外部状态/不可逆资源到什么程度；决定批准与隔离/恢复要求，与 A/B/C 分开 | 否 |
 
 不要把 A/B/C 改成“按行数分级”，也不要用“改动很小”跳过 C 类 ADR。模块定义和 owner 规则见 `docs/MODULE_GOVERNANCE.md`。
+操作影响按 [AGENT_PROTOCOL.md](AGENT_PROTOCOL.md) §4；任务含多个动作时取最高；A/B/C 小不能降低操作影响。
 
 ## 3. Scope lock
 
@@ -98,6 +100,7 @@ Writable modules / Read-only modules
 app.js 行数变化
 Scope / Out of scope
 触及边界 / P0
+操作影响：无持久副作用 / 本地可逆 / 真实外部写入 / 不可逆（真实/不可逆含批准、不可逆性与必要性、隔离或备份/恢复证据）
 最小验证命令 + 结果
 全量门禁结果
 真机：需要/不需要；已跑/待跑
@@ -173,6 +176,7 @@ Dependencies：阻塞 issue/PR
 - [ ] Module(s)/Source-of-truth module 已声明
 - [ ] Scope/Out of scope 已声明，未超范围
 - [ ] A/B/C 与受影响 P0 已声明
+- [ ] 操作影响已声明；真实外部写入/不可逆已写用户批准及隔离或备份/恢复证据；不可逆写明不可逆性与必要性
 - [ ] 公开 API/event/跨模块依赖变化已单列
 - [ ] 模块测试存在，或 smoke 原因/编号已写
 - [ ] `app.js` 未新增业务逻辑；行数变化已说明
@@ -184,7 +188,7 @@ Dependencies：阻塞 issue/PR
 
 ## 10. 测试分层与改动→测试映射（由原 TESTING.md 合并）
 
-> 权威验证分层见 `AGENT_CHECKLIST` 的 L0 离线/L1 打包/L2 真机；本节是时间与成本分层（快速自检/提交前/发版前），不是同名门禁。
+> 验证分层详见 `AGENT_CHECKLIST` 的 L0 离线/L1 打包/L2 真机（执行辅助，冲突以权威规范为准）；本节是时间与成本分层（快速自检/提交前/发版前），不是同名门禁。
 
 目标：兼顾稳定性和开发速度。**不要求每次保存都跑全部测试**；按改动风险分层。
 
