@@ -399,4 +399,16 @@
 - **已知非 P2 限制**：`fixture-api.html` 只实现 `listRows`（README 说明），所以 dev fixture 右栏 TM/TB 显示「记忆与术语读取失败 读取超时」是 fixture 能力边界，不是 P2 回归；源码启动 stderr 仍有 `[serapi] fixture lint injection failed`（`main.js` 以 classic executeJavaScript 注入含 `export` 的 `bridge/lint.js`，在上一版 `858a9d1` 已相同），本轮未修，离线 lint/QA 测试仍全绿；真实 memoQ 页面 QA 不受影响（bundle 走正常 bridge）。
 - **未覆盖/待真机**：未验证真实 SSO/Cookie 续期、CSP 下安装版真实登录、真实证书错误日志、真实 400 body opt-in、物理 IME、真实 Tomoshi 大词典/压缩炸弹、Windows 安装版升级 localStorage 迁移与 `forget_server`/清理入口真实确认流程；这些仍按 `docs/SMOKE.md` E443–E453 节待真机。dev 冒烟结束后已终止 9225 实例与另一个 `SERAPI_SMOKE_EXIT` 实例（无残留 electron 进程）。
 
+## 2026-12-26 P2 后真实 smoke 测试文档 dev 验证（main `bf83a5f`）
+
+- **环境**：默认 dev profile（未使用 fixture / workspace-only / 隔离 data/session；用户已在 dev 登录并打开合成 2500 段 smoke 测试文档），Electron dev + CDP 9225；连接状态「memoQ 已连接」。未写真实个人词典、未改登录/服务器配置。操作仅限测试文档第 3 段（原有 `edited` 测试段）并恢复 baseline。
+- **真实文档交互（通过）**：2500 段文档加载；第 1 段锁定、状态显示正常；选中第 3 段后原文/译文与状态切换，段列表 `seg[data-no=3]` 激活。选择第 3 段后 `localStorage` 无 `serapi:lastDocumentUrl`、无 `serapi:lastSegmentByDocument`；`serapi:rememberLastDocument` 为 null，`#rememberDocument.checked=false`；`#clearLocalDocumentData` 可见；真实文档 CSP violation 数组始终为空。
+- **P2-06 真实事件（通过）**：从选段/编辑/保存/TM 跳转全过程捕获 26 个 engine 事件（`tm-hits` 10、`preview-context` 12、`row-write-result` 2、`row-view-stale` 2）——所有事件 `url` 属性=false，`doc` 无 pathname/绝对 URL 型；`row-write-result`/`row-view-stale` 仅含 row/editor/status 等预期字段，不含真实项目/文档路径。
+- **Cookie/allowlist（dev 通过，非完整登录矩阵）**：登录后 engine target cookie jar 仅 memoQ 目标 host 的 3 个持久 Cookie（无第三方 SSO/OAuth 域；未打印 value）；`config.get` ok、`cookie.load` 返回 `method-not-allowed`、真实 dev sidecar `dictionary.query('プレイヤー')` ok（1 hit，约 456ms，无 error）——说明 P2-01/P2-07 的正常路径与白名单未破坏真实词典查询。
+- **锁定段（E411）**：第 1 段 `locked=true`、`contenteditable=false`；程序化选区 + Backspace keydown 后 model `tgt`、DOM 文本、`_dirty/_userEdited`、`_localEditSeq` 全部不变（无 error），随后切回第 3 段。
+- **保存往返（E405–E409 相关，部分）**：记录第 3 段 baseline 后通过 contenteditable `execCommand('insertText')` 追加一次性标记（`dirty=true`、`_userEdited=true`、`_localEditSeq=1`、targetState「草稿」、statusNote「草稿 · 有未保存修改」）；派发 Ctrl+S 后 `dirty=false`、`_userEdited=false`、`_serverTgt` 与 `_localWrittenTgt` 含标记、statusNote「已保存」、targetState「编辑」。随后删除标记并再次 Ctrl+S，model 与 `_serverTgt` 均与进入前 baseline **完全相等**、dirty=false、toast「已保存当前段」；再切到第 1 段再回第 3 段触发服务端 detail 重读后仍与 baseline 完全相等且无 dirty。**观察项**：第一次保存后瞬时出现一次 toast「远端副本与本地写回不一致，已保留本地」，但检查时 `_serverTgt===_localWrittenTgt` 且后续无残留，第二次保存/恢复无该 toast；未把它当 P2 回归，若复现需按 E283 写回权威窗口单独排查。
+- **TM 跳转（E403/E441 相关真实路径，通过）**：当前第 3 段点击 TM 命中跳转后经历全文搜索，最终 active=203、状态「第 203 段 · R2」、toast「已跳到 TM 对应段 #203；点“回到先前段”可返回」、`#tmReturn` 显示「← 回到先前段 #3」；点击返回后 active 回到 3、target 回到原第 3 段且 `tmReturn` 隐藏。
+- **未直接验证（仍待专项/真机）**：Ctrl+Enter 确认真实事务（待核验→已核验、过期 ack、切行时 confirm、服务端降级）；
+IME 输入、跨行选区粘贴/Enter、含 Tag pill 光标、跨文档同 rowId、真实 SSO Cookie 续期与真实证书错误/400 NET_LOG body、perf/CAPTURE env；未在安装版复跑。真实测试文档只做第 3 段追加标记→保存→删标记→保存恢复，未留下内容或状态差异；dev profile 仅因只读 `dictionary.query` 新增 `serapi:assetHistory`/`serapi:personal:legacyMerged` 本地键（非项目正文/URL）。
+
 历史窗口（v2.4.1 及更早、2026-12-18 前证据）见 [archive/smoke/SMOKE_RESULTS_2026-12-18.md](archive/smoke/SMOKE_RESULTS_2026-12-18.md)。
