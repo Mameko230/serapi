@@ -16,6 +16,7 @@
 - E442 同文档 TM 跳转残余：已加载窗口命中非当前弱相似行、但 TM hit 明确指向窗口外 rowNo 时也必须全文搜索，避免跳到错误相似段。
 - E443–E453 P2 隐私加固（11 项全收口，ADR-0033）：Cookie 只提升受信 memoQ host；日志结构脱敏并按默认不写 body、perf 白名单、证书主机名 hash、删除 host:capture；workspace 加 CSP；诊断 env 限 dev/loopback/安全 shape；bridge 事件默认不带 pathname；词典读取有界；localStorage 文档/项目键 hash 化、记住上次文档改显式 opt-in、设置新增“清除本机文档痕迹”危险确认入口。
 - E454 跨行选区粘贴后的 Ctrl+Z 被渲染期 DOM custody reconcile 覆盖：target-edit 撤销恢复模型后调用 renderEditor 时，模型又等于上次渲染文本而 DOM 仍是粘贴后内容，editor-render 的 DOM custody reconcile 把旧 DOM 收编回模型，撤销看似无效。修复为 `renderEditor(seg,{skipReconcile:true})`（app wrapper 透传 options），撤销恢复后的 render 明确 model 权威、跳过这次 DOM custody；dev 真机复测 Ctrl+Z 后文本/DOM 恢复为 baseline，dirty=true 待保存。
+- E455 保存后重载 workspace 显示 Engine 旧视图：直接写行后 `row-view-stale` 只置 stale、等下次显示 Engine 才 reload；workspace 重载（Ctrl+R/页面重载）时 Engine 仍隐藏，`readSegment` 从挂载中的旧 Engine DOM 返回旧译文，覆盖新 `listRows` 快照。修复为 workspace 每次 `did-finish-load` 时若 `engineViewStale` 即走既有 `reloadEngineNow` 刷新 offscreen Engine（新视图不动）；不改写回、存储或 IPC。
 - E404 冷启动登录后打开带记忆段的文档不自动回工作区：E385 的 jumpToRows 取行绕过了只监听 listRows 的自动收起；两种取行 API 统一触发一次性自动返回，并真正遵守“引擎自动关闭”开关。
 - E403 同文档 TM 两段相似结果往返跳转：已加载窗口先匹配到当前段后不再查全文，误报“TM 结果就是当前段”；当前段命中后继续查全文并选真正的原段。
 - E402 切段肉眼卡顿：相似句抽屉隐藏时每次选择仍同步全量计算候选；改用签名/相似度缓存与预计算相似表，相邻段切换不重算全量。
@@ -26,6 +27,7 @@
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
 | 待发版 | fix | E454 跨行粘贴后 Ctrl+Z 被 render 的 DOM custody reconcile 覆盖：撤销恢复模型后 render 跳过 reconcile（`renderEditor(seg,{skipReconcile:true})`） | 本 PR | agent | tests/test_editor_render_guard.js、test_target_edit.js 行为回归；真实 dev 测试文档复测通过；安装版待复测 |
+| 待发版 | fix | E455 保存后重载 workspace 显示 Engine 旧视图：workspace `did-finish-load` 时若 Engine 视图 stale 即刷新 offscreen 视图，readSegment 与 listRows 恢复一致 | 本 PR | agent | electron/tests/security-contract.js 行为回归（先红后绿）；真实 dev 主进程重启后复测通过；安装版待复测 |
 | 待发版 | fix | E443 P2-01 会话 Cookie 只提升受信 memoQ host（配置/历史 origin 派生 allowlist，未知 fail-closed），第三方 SSO/OAuth Cookie 不续期 | 本 PR | agent | electron/tests/session-cookies-contract.js 先红后绿；待真机 |
 | 待发版 | fix | E444 P2-02 URL/body 结构脱敏：projects/docs 路径段任意值→`<project>`/`<doc>`，GUID/hex/query/userinfo 遮蔽；纯函数 electron/log-redact.js | 本 PR | agent | electron/tests/log-redact-contract.js + host-contract；待真机 |
 | 待发版 | fix | E445 P2-03 本地持久化隐私：row memory/tag profile/quick-term map key hash 化（旧明文读迁移）；remember 默认 opt-out；forget/off 清 URL+记忆+项目规则不删草稿；设置新增清除本机文档痕迹（确认后含草稿） | 本 PR | agent | tests/test_audit_privacy_workspace.js、test_audit_privacy_clear.js + 回归；待真机 |
@@ -92,6 +94,14 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E455 保存后重载 workspace 显示 Engine 旧视图（2026-12-26，B 类缺陷修复）
+
+- **现象（真实 dev 测试文档发现）**：第 3 段追加临时标记并 Ctrl+S 后，workspace model/DOM 与 `listRows` 均为带标记的新文本；执行 workspace 页面重载（Page.reload，等价用户刷新）后重新选第 3 段，`readSegment` 返回旧译文（baseline），workspace model/DOM 也回到旧文本，而 `listRows` 仍显示已保存的新标记。先显式 `reloadEngine()` 再重载 workspace 后，`readSegment`、`listRows` 与 workspace model 一致恢复为新标记；数据未丢失，属于显示/读取一致性缺陷。
+- **根因**：直接写行后 main 收到受信 `row-view-stale`，只置 `engineViewStale=true`（E381：等下次 Engine 显示才 reload）；Engine 隐藏期间 workspace 重载只做窗口 chrome/显示状态，没有刷新已挂载的旧 Engine 视图。workspace 重载后选段，详情的 `readSegment` 从 stale Engine DOM 读取，旧译文覆盖了新 `listRows` 快照。
+- **修复**：在 `reloadEngineNow` 之后新增 `reviveStaleEngineAfterWorkspaceReload()`：仅在 `engineViewStale` 为真时清标记并调用既有 `reloadEngineNow()`（重置注入握手并 reload Engine）；在 workspace 创建处注册 `workspace.webContents.on('did-finish-load', reviveStaleEngineAfterWorkspaceReload)`，让每次 workspace 重载都处理 stale，而首次加载/视图新鲜时为 no-op。不改变写回路径、缓存内容、存储/IPC/网络或 E381 的“Engine 显示时 reload”行为。
+- **守卫**：`electron/tests/security-contract.js::testWorkspaceReloadRevivesStaleEngineView`，以真实 main.js 切片行为验证：视图新鲜时不 reload；stale 时清标记、经 `reloadEngineNow` reload 恰好一次、重置 injection/bridge 状态；并静态断言 workspace `did-finish-load` 接线。**先红后绿**：对修复前 main.js 运行新测试在 helper 缺失处失败，恢复修复后 `SECURITY_CONTRACT: PASS`；Electron contracts 与全量结果见 PR。**真实 dev 主进程重启后复测通过**：第 3 段追加标记并 Ctrl+S（`listRows` 新内容）→ 重载 workspace → 重选第 3 段，model/DOM 保留已保存标记，`readSegment`/`listRows` 随后均为新内容，不再回退 baseline；清理标记后同流程回到 68 字 baseline。重载瞬间 Engine 正在 reload，详情先为 `row-not-mounted` pending（workspace 用 listRows provisional 可编辑正文，未见旧文本），显示 Engine 让行挂载后 `readSegment` 正常载入，无数据丢失。详见 `SMOKE_RESULTS.md`。
+- **边界/数据**：仅宿主视图生命周期与既有 reload 入口；不读取/新增项目正文或敏感数据，无新增存储/日志/网络目的地/IPC；stale 时刷新隐藏 Engine 是页面重载后重新注入既有 bridge 的正常路径，可能带来一次 Engine 页面重载；重载后挂载行/详情恢复沿用现有 provisional/`row-not-mounted` 机制（显示 Engine 可重新挂载），本修复不强制 focus Engine 行、不改变写回。回滚 = revert 两处 main.js 改动与对应守卫/文档。
 
 ### E454 跨行选区粘贴后 Ctrl+Z 被 render 的 DOM custody reconcile 覆盖（2026-12-26，B 类缺陷修复）
 

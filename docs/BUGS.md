@@ -181,6 +181,12 @@
 | E452 | `certificate-error` 日志写真实客户 origin 主机名与证书 subject | 直接 console.warn 原始 origin/subject；审计设计原为诊断方便 | `electron/tests/net-trust-contract.js`、`privacy-hardening-contract.js::testCertificateLogTags`（8-hex hash，无明文 host/subject）；离线通过，待真机 |
 | E453 | `SERAPI_NET_LOG` body 默认写 4xx/5xx 自由文本，可能含账号/项目名/正文；文档称可直接贴 issue | body 默认附加 CDP debugger/写 `#BODY`，只做标识符脱敏；文档过度承诺 | `host-contract.js::testEngineBodyLogRedaction`（默认零 body + `SERAPI_NET_LOG_BODY=1` opt-in 仍脱敏）、`privacy-hardening-contract.js::testBodyOptInDocs`；离线通过，待真机 |
 
+## 2026-12-26 真机发现并修复 E455：保存后重载 workspace 显示 Engine 旧视图
+
+| ID | 现象 | 根因 | 守卫 / 状态 |
+|---|---|---|---|
+| E455 | 真实 dev 测试文档第 3 段追加标记并 Ctrl+S；`listRows` 与 workspace 均含新标记。workspace 重载后重选第 3 段，`readSegment` 返回旧译文，model/DOM 被旧内容覆盖，而 `listRows` 仍为已保存的新标记；显式 `reloadEngine()` 再重载则三处一致 | 直接写行后 `row-view-stale` 仅置 `engineViewStale=true`，遵循 E381 等下次显示 Engine 才 reload；workspace 重载时 Engine 仍隐藏，旧挂载视图的 DOM 被 `readSegment` 读取，覆盖新 `listRows` 快照。数据未丢，属显示/读取一致性问题 | **E455（已实现；真实 dev 主进程重启后复测通过，安装版待复测）**：`workspace.webContents.on('did-finish-load', reviveStaleEngineAfterWorkspaceReload)`；stale 时清标记并调用既有 `reloadEngineNow()`，新鲜时 no-op。守卫 `electron/tests/security-contract.js::testWorkspaceReloadRevivesStaleEngineView`（先红后绿）。真机：标记保存→重载 workspace→重选第 3 段，model/DOM 保留新标记，之后 `readSegment`/`listRows` 均为新内容；清理标记后回 68 字 baseline。重载瞬间详情可为 `row-not-mounted` pending，provisional 正文保持正确，显示 Engine 挂载行后正常载入。 |
+
 ## 2026-12-26 真机发现并修复 E454：跨行粘贴后 Ctrl+Z 被 custody reconcile 覆盖
 
 | ID | 现象 | 根因 | 守卫 / 状态 |

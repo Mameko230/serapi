@@ -231,6 +231,10 @@
 - 修复：hits-core `tmJumpMatchScore/tmJumpPick` 加可选 ignoreWhitespace（去全部空白的第二遍）；app `pickFrom` 每个 source 候选先 exact 再 ignoreWhitespace，仍先 hit.src→srcPlain、loaded→corpus、target/rowNo tie-break 保留。不改显示文本。
 - 守卫：`tests/test_hits_core.js`（换行空格 case）、`tests/test_filter_runtime.js`（可见源去空格后走真实 ensureSelected）；**live dev**：reload 后点同一 `.hit-jump[1]` → toast 已跳到 #222，当前段2→222，出现 `← 回到先前段 #2`，点击回2并隐藏。离线全量155/155、Electron12/12、check_arch PASS；待安装版复测。
 
+## 2026-12-26 E455 保存后 workspace 重载显示 stale Engine 与 P0-03 内容一致性
+
+- **P0-03 不丢译文/显示一致**：E455 修复保存后 Engine 旧视图未随 workspace 重载刷新、`readSegment` 返回旧译文覆盖新 `listRows` 的问题。workspace `did-finish-load` 时对 `engineViewStale` 调用既有 `reloadEngineNow`；不改变写回/确认/状态权威，也不丢弃数据。守卫 `electron/tests/security-contract.js::testWorkspaceReloadRevivesStaleEngineView`（先红后绿）；真实 dev 主进程重启后复测通过（保存→重载保留新标记、清理后 baseline，重载瞬间 pending 详情可由显示 Engine 挂载恢复），安装版待复测。
+
 ## 2026-12-26 E454 跨行粘贴 Ctrl+Z 与 P0-03 内容恢复
 
 - **P0-03 不丢译文**：E454 修复 `target-edit.restoreTargetUndo` 恢复模型后调用 renderEditor 被 DOM custody reconcile 覆盖的问题。undo render 传 `{skipReconcile:true}`，明确程序化模型恢复时 model 权威、跳过本次 DOM 收编；常规 input/focusout reconcile 与 E297/E299 守卫不变。守卫 `tests/test_editor_render_guard.js`、`tests/test_target_edit.js`、`tests/test_audit_editor_multiline_paste.js`、`tests/test_audit_editor_reconcile.js`；离线通过，真实 dev 测试文档复测通过，安装版/物理输入待复测。无持久化/网络/写回语义变化。
