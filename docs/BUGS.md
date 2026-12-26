@@ -16,8 +16,8 @@
 
 | 现象 | 根因类别 | 守卫 / 状态 |
 |---|---|---|
-| E401 语境卡片整体删除（2026-12-26，用户决定） | 实际翻译中用不到；含语境栏、角色既往译法、设置开关、旧 sidecar 规范化入口与相关测试/冒烟/守卫 | **已删除：** 见 E401 / PR #387；受影响的测试与断言已删除，`workspace-contract`/`test_ui_config` 等只保留“功能/字段已不存在”的删除回归；最终门禁与重建包回归见 `docs/SMOKE_RESULTS.md` |
-| E400 N7 过滤清除后未恢复原选段（2026-12-26，N1–N24 未通过项补测发现） | 进入过滤只记滚动未记原段号；清除回退到最近可见行 | **已修复并离线通过，最终重建包待复验：** 见 E400 / PR #386；`tests/test_filter_runtime.js`；初测与边界见 `docs/SMOKE_RESULTS.md` |
+| E401 语境卡片整体删除（2026-12-26，用户决定） | 实际翻译中用不到；含语境栏、角色既往译法、设置开关、旧 sidecar 规范化入口与相关测试/冒烟/守卫 | **已删除并真机复验：** 见 E401 / PR #387；受影响的测试与断言已删除，`workspace-contract`/`test_ui_config` 等只保留“功能/字段已不存在”的删除回归；最终 main `ccb27f1` 重建包（Setup SHA256 `12B5A8BF…DBC9C`）确认语境 DOM、设置项、全局函数和旧配置字段均不存在，详见 `docs/SMOKE_RESULTS.md` |
+| E400 N7 过滤清除后未恢复原选段（2026-12-26，N1–N24 未通过项补测发现） | 进入过滤只记滚动未记原段号；清除回退到最近可见行 | **已修复并真机复验：** 见 E400 / PR #386；`tests/test_filter_runtime.js`；最终 main `ccb27f1` 重建包中原文 125、译文 499、Tag+R2 13 命中后三次清除均回原选段 2497 且可见，详见 `docs/SMOKE_RESULTS.md` |
 | E399 切文档后当前段被改/视口漂至约200段、fresh boot 当前记忆段在顶部不可见；跳转看似失效；相似句 count 不点击不更新；术语写入误报 Bridge 未就绪（2026-12-26，用户报告） | docChanged 中旧 `loadMoreSegments(300)` 回复覆盖已恢复虚拟脚手架；boot 首次滚动在布局就绪前丢失；similar hidden 提前 return 未计候选；dev stale `bridge/bundle.js` 缺握手对象使健康状态 failed | **已修复：** 见 E399 / PR #385；`tests/test_segment_window_race.js`、`test_segment_memory.js`、`test_similar_view.js`、`test_bridge_build.js`；dev 合成文档实际保存/确认、添加测试术语、深段切换与跳转通过 |
 | E397 Ctrl+R 重载后数据与记忆段已恢复，但连接标签仍显示 memoQ 未连接（2026-12-26，用户报告） | `updateDataSource` 因已移除的 `#dataSource` 节点不存在而提前 return，跳过 `setConnectionState(true)`；新启动由稍后的 bridge-ready 事件掩盖，重载的 renderer 收不到该事件 | **已修复：** 先按 `workspaceSource` 更新连接状态，再处理兼容旧外壳的可选节点；`tests/test_workspace_connection_state.js`；PR #383；dev 真机 Ctrl+R 通过 |
 | E398 底部浮窗过频：后台 bridge handshake 未就绪、自动更新当前版本、文档就绪/确认成功等提示（2026-12-26，用户决定收敛） | 后台技术状态与重复成功回执也调用全局 toast；bridge 非就绪还在右下角动态插英文调试按钮 | **已修复：** `tests/test_engine_events.js`、`tests/test_update_center.js`、`tests/test_engine_generation_guards.js`、`tests/test_quiet_notifications.js`；PR #384；失败/冲突/需处理提示保留 |
