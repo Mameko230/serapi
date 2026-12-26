@@ -48,6 +48,7 @@ function ackHarness(initialStatus, pinStatus) {
   const seg = { no: 7, key: 'row-7', status: initialStatus };
   const begun = [];
   const cleared = [];
+  const toasts = [];
   const authority = {
     begin: (key, status, delay, source) => { begun.push([status, delay, source]); return {}; },
     clear: noop,
@@ -58,9 +59,10 @@ function ackHarness(initialStatus, pinStatus) {
     statusAuthority: authority,
     statusRank: (s) => RANK[s] || 0,
     clearDraft: (target) => cleared.push(target.key),
+    toast: (message) => toasts.push(String(message)),
   }));
   api2.init();
-  return { seg, begun, cleared, fire: (mappedStatus, extra) => context.handler({ type: 'row-action-result', data: Object.assign({ ok: true, rowNo: 7, mappedStatus }, extra || {}) }) };
+  return { seg, begun, cleared, toasts, fire: (mappedStatus, extra) => context.handler({ type: 'row-action-result', data: Object.assign({ ok: true, rowNo: 7, mappedStatus }, extra || {}) }) };
 }
 // pin=confirmed 时，低等级迟到 ack（edited）必须被拒。
 let h = ackHarness('confirmed', 'confirmed');
@@ -71,6 +73,7 @@ assert.deepStrictEqual(h.begun, [], 'rejected ack must not touch the protection 
 h.fire('reviewer2');
 assert.strictEqual(h.seg.status, 'reviewer2', 'rank-advancing ack must apply');
 assert.deepStrictEqual(h.begun, [['reviewer2', 5000, 'row-action-ack']]);
+assert.deepStrictEqual(h.toasts, [], 'successful row status uses the visible row state without a bottom toast');
 // pin=reviewer2 时，低等级 ack 同样被拒。
 h = ackHarness('reviewer2', 'reviewer2');
 h.fire('edited');
@@ -217,43 +220,32 @@ assert.strictEqual(bridgeH.statuses.length, 1, 'failed bridge-status reaches set
 assert.strictEqual(bridgeH.lastStatus().state, 'failed', 'the workspace health owner records failed');
 assert.strictEqual(bridgeH.health.getBridgeStatus().state, 'failed');
 assert.strictEqual(bridgeH.health.bridgeWriteBlocked(), true, 'a failed bridge blocks writes in the health owner');
-assert.strictEqual(bridgeH.toasts.length, 1, 'a failed bridge warns once');
-assert.ok(bridgeH.toasts[0].includes('module-init-failed') && bridgeH.toasts[0].includes('已禁用写操作'),
-  'the warning names the bridge error and the disabled writes: ' + bridgeH.toasts[0]);
-assert.strictEqual(bridgeH.buttons.get('bridgeReloadBtn').textContent,
-  'Reload Engine (bridge not ready: module-init-failed)', 'the reload button names the bounded error code');
-assert.strictEqual(bridgeH.appended.length, 1, 'the reload button is created once');
+assert.deepStrictEqual(bridgeH.toasts, [], 'a background bridge failure must not interrupt with a toast');
+assert.strictEqual(bridgeH.appended.length, 0, 'no floating debug reload button is injected');
+assert.strictEqual(bridgeH.buttons.has('bridgeReloadBtn'), false);
+assert.strictEqual(bridgeH.reloadCalls.length, 0);
 assert.strictEqual(bridgeH.otherCalls(), 0, 'bridge-status must not fall through to route/refresh handlers');
 assert.notStrictEqual(bridgeH.statuses[0], failedBridge, 'the handler passes a copy of the event data');
 assert.strictEqual(failedBridge.state, 'failed', 'handling bridge-status must not mutate the incoming payload');
 
-bridgeH.buttons.get('bridgeReloadBtn').click();
-assert.deepStrictEqual(bridgeH.reloadCalls, [true], 'the reload button asks the host to reload the Engine tab');
-
-const longBridgeCode = 'synthetic-' + 'x'.repeat(80);
-bridgeH.fire({ state: 'timeout', errorCode: longBridgeCode });
+bridgeH.fire({ state: 'timeout', errorCode: 'handshake-timeout' });
 assert.strictEqual(bridgeH.lastStatus().state, 'timeout', 'timeout is recorded as not ready');
 assert.strictEqual(bridgeH.health.bridgeWriteBlocked(), true, 'timeout still blocks writes');
-assert.strictEqual(bridgeH.toasts.length, 2, 'timeout warns');
-assert.ok(bridgeH.toasts[1].includes(longBridgeCode.slice(0, 48)), 'the warning keeps the bounded error code');
-assert.ok(!bridgeH.toasts[1].includes(longBridgeCode), 'the warning does not echo the unbounded error text');
-assert.strictEqual(bridgeH.appended.length, 1, 'a second failure reuses the existing reload button');
-assert.ok(bridgeH.buttons.get('bridgeReloadBtn').textContent.includes(longBridgeCode.slice(0, 48)),
-  'the reload button shows the bounded code');
+assert.deepStrictEqual(bridgeH.toasts, [], 'timeout is internal state, not a toast');
+assert.strictEqual(bridgeH.appended.length, 0, 'timeout does not add floating controls');
 
 bridgeH.fire({ state: 'degraded', errorCode: 'engine-reload-required' });
 assert.strictEqual(bridgeH.lastStatus().state, 'degraded', 'degraded is recorded as not ready');
 assert.strictEqual(bridgeH.health.bridgeWriteBlocked(), true, 'degraded blocks writes');
-assert.strictEqual(bridgeH.buttons.has('bridgeReloadBtn'), true, 'degraded keeps the reload action');
+assert.deepStrictEqual(bridgeH.toasts, [], 'degraded is internal state, not a toast');
+assert.strictEqual(bridgeH.appended.length, 0, 'degraded does not add floating controls');
 
-const toastsBeforeReady = bridgeH.toasts.length;
 bridgeH.fire({ state: 'ready', adapterSchema: 1, injectId: 'inject-2', buildId: 'build-2' });
 assert.strictEqual(bridgeH.lastStatus().state, 'ready', 'a ready handshake is recorded');
 assert.strictEqual(bridgeH.health.getBridgeStatus().state, 'ready');
 assert.strictEqual(bridgeH.health.bridgeWriteBlocked(), false, 'a ready bridge re-enables writes');
-assert.strictEqual(bridgeH.toasts.length, toastsBeforeReady, 'a ready bridge must not toast a failure');
-assert.strictEqual(bridgeH.buttons.has('bridgeReloadBtn'), false, 'ready removes the reload button');
-assert.ok(bridgeH.appended[0].removed, 'the existing button is removed rather than replaced');
+assert.deepStrictEqual(bridgeH.toasts, [], 'ready handshake is silent');
+assert.strictEqual(bridgeH.appended.length, 0, 'ready handshake does not add floating controls');
 
 const schemaMismatch = { state: 'ready', adapterSchema: 2, errorCode: '' };
 bridgeH.fire(schemaMismatch);
@@ -261,8 +253,8 @@ assert.strictEqual(bridgeH.lastStatus().state, 'degraded',
   'ready with an unsupported adapter schema is normalized to degraded');
 assert.strictEqual(bridgeH.lastStatus().errorCode, 'adapter-schema-unsupported');
 assert.strictEqual(bridgeH.health.bridgeWriteBlocked(), true, 'an unsupported schema blocks writes');
-assert.strictEqual(bridgeH.buttons.has('bridgeReloadBtn'), true, 'schema mismatch brings the reload action back');
-assert.ok(bridgeH.toasts[bridgeH.toasts.length - 1].includes('adapter-schema-unsupported'));
+assert.deepStrictEqual(bridgeH.toasts, [], 'schema mismatch remains a silent internal health state');
+assert.strictEqual(bridgeH.appended.length, 0, 'schema mismatch does not inject a floating control');
 assert.strictEqual(schemaMismatch.state, 'ready', 'normalization must not mutate the incoming event payload');
 
 // Slow partiallyEdited confirm jobs: the bridge accepts the action but the
@@ -326,11 +318,8 @@ try {
   assert.deepStrictEqual(pending.cleared, [], 'pending confirm never clears the row draft/protection');
   assert.strictEqual(pending.events.includes('renderList'), false,
     'pending confirm does not repaint/flap the segment list');
-  assert.strictEqual(pending.toasts.length, 1, 'pending confirm emits exactly one toast');
-  assert.ok(pending.toasts[0].includes('已受理') && pending.toasts[0].includes('仍在处理'),
-    'the toast says the request was accepted and is still processing: ' + pending.toasts[0]);
-  assert.ok(!pending.toasts.some((message) => message.includes('未生效') || message.includes('失败')),
-    'a slow confirm never shows a failure toast: ' + JSON.stringify(pending.toasts));
+  assert.deepStrictEqual(pending.toasts, [],
+    'pending confirm stays silent: the status note already marks it as processing');
   assert.ok(pending.statusNote.textContent.includes('确认处理中'),
     'the status note shows the pending-confirm state: ' + pending.statusNote.textContent);
   assert.strictEqual(pending.targetState.textContent, '',

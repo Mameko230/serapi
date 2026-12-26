@@ -11,7 +11,6 @@ window.SerapiTagProfileUi = (() => {
     host,
     loadSegmentDetail,
     refreshTagRuleProjection,
-    renderContext,
     renderEditor,
     renderHits,
     renderSegmentList,
@@ -474,7 +473,6 @@ async function refreshTagProfile(force) {
         !== window.SerapiTagProfile.structureSignature(tagProfileResolved);
       if (projectChanged || structureChanged) {
         renderSegmentList();
-        renderContext();
         renderEditor(segments[state.current]);
       } else {
         refreshTagRuleProjection();
