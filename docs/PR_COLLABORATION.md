@@ -130,6 +130,18 @@ Scope / Out of scope
 - 披露不转移责任：人类提交者仍要核对范围、运行最小验证和全量门禁，并对合入负责；不得伪造人类 co-author、签名或 approval。
 - 本规则当前是人工填写规范，不新增 commit hook、CI 强制或作者身份推断。
 
+## 5.2 PR 元数据机器校验
+
+PR 描述中的以下字段由既有 PR CI 的 `tests/test_governance.py` 读取 GitHub 事件里的 PR 正文并校验；不新增工作流或必需检查。GitHub Actions 的 `pull_request` 事件提供 `GITHUB_EVENT_PATH`，本地普通运行没有该事件时只跑结构校验器自身的用例。
+
+- `## 变更分级`：恰好勾选一个 `- [x] A/B/C 类`。
+- 操作影响：从 `## 操作影响（独立于 A/B/C）` 中的 `- 操作影响：…` 和 `## 任务卡` 中的 `- 数据与操作影响：…` 两处读取声明（至少一处）；合计必须只命中 `无持久副作用 / 本地可逆 / 真实外部写入 / 不可逆` 之一，多处声明必须一致。模板未改的多选值会被拒绝。
+- `Docs impact`：只在 `## Docs impact` 节读取，必须恰有一个 `- Docs impact：…`；值必须是 `已更新 <受影响文档>` 或 `Docs: no-impact — 原因：<实际原因>`，模板占位值、无原因或多条声明会被拒绝。
+
+本检查只解析结构，不判断分类/影响是否选得对，也不证明 Docs impact 真实充分；这些仍由作者和 reviewer 负责。它只防遗漏，不是防篡改边界（同一 PR 可以修改校验器），最终仍靠 reviewer/CODEOWNERS 和受保护分支。本地可运行 `python scripts/check_pr_metadata.py --body-file <PR 正文文件>`。CI 入口是现有 `check_arch`/`test_governance`，没有额外检查名。
+
+只修改 PR 正文不会触发新一次 Actions 运行；改完正文后需 push 一个提交或关闭重开 PR（或等下一次触发），新事件里的正文才会重新校验。不会因为编辑正文自动重跑完整 CI。
+
 ## 6. Issue 可执行性
 
 issue 至少要补：

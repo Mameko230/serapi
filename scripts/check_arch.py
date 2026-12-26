@@ -33,6 +33,7 @@ REQUIRED = [
     "docs/AGENT_PROTOCOL.md",
     "docs/module-owners.json",
     "docs/FONT_AUDIT.md",
+    "scripts/check_pr_metadata.py",
     ".github/CODEOWNERS",
     ".github/pull_request_template.md",
     "scripts/check_arch.py",

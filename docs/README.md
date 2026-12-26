@@ -78,7 +78,7 @@ docs/
 - 版本：`2.5.7`（latest）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
 - 分支：`main`（以 `git branch --show-current` 与 `git log -1` 为准）；v2.5.7 发布准备已包含 E397–E457 与 ADR-0032/0033
-- 门禁（2026-12-27）：`check_arch PASS`、`full 218/218`、Electron contracts `17/17`
+- 门禁（2026-12-27）：`check_arch PASS`、`full 218/218`、Electron contracts `17/17`；PR 元数据由既有 PR CI 的 governance 检查读取事件正文校验
 - ADR：33 份（含 ADR-0032 单一语义路径与结构性不变式、ADR-0033 本地数据最小化/隐私默认值/诊断边界）；P0/写回语义见 2026-12-27 v2.5.6 打包版 + v2.5.6/2.5.7 安装版真机 + 2.5.5 安装版 + 2.5.4/2.5.3 历史 + 离线守卫；见 SMOKE_RESULTS 与 release-evidence
 - 已发版：v2.5.7（2026-12-27，latest）；2.5.7 条目已清空（[UNRELEASED.md](UNRELEASED.md)）；2.5.6 见 [archive/releases/RELEASE_2.5.6.md](archive/releases/RELEASE_2.5.6.md)
 - 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md)；当前待发版以 [UNRELEASED.md](UNRELEASED.md) 为准
