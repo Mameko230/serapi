@@ -72,20 +72,18 @@ liveView.render();
 assert.strictEqual(liveFont.textContent, '24', 'font size follows replaced config');
 assert.ok(liveOuter[1].classes.has('active'), 'theme follows replaced config');
 
-// --- Line-count mode + context/dictionary card toggles reflect the config --
+// --- Line-count mode + dictionary card toggles reflect the config ---------
 const countButtons = [button({ linecount: 'all' }, false), button({ linecount: 'over' }, false)];
-const showContextToggle = { checked: true };
 const showDictToggle = { checked: false };
 const dictPersonalToggle = { checked: false };
 let cardConfig = {
   editor_font_size: 16, outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow',
   text_tone: 'standard', ui_font_size: 'standard', tag_display: 'label',
   line_count_mode: 'over', editor_line_style: 'line', hit_order: 'tm', hit_insert_mode: 'caret',
-  show_context_card: false, show_dict_card: true,
+  show_dict_card: true,
 };
 const cardDoc = {
   querySelector(sel) {
-    if (sel === '#showContextCard') return showContextToggle;
     if (sel === '#showDictCard') return showDictToggle;
     if (sel === '#dictPersonalFirst') return dictPersonalToggle;
     if (sel === '#fontValue') return { textContent: '' };
@@ -109,22 +107,20 @@ const cardView = context.window.SerapiSettingsView.create({
 cardView.render();
 assert.ok(countButtons[1].classes.has('active') && !countButtons[0].classes.has('active'),
   'the over-only line-count button is active for line_count_mode=over');
-assert.strictEqual(showContextToggle.checked, false, 'the hidden context card renders unchecked');
 assert.strictEqual(showDictToggle.checked, true, 'the visible dictionary card renders checked');
 assert.strictEqual(dictPersonalToggle.checked, true,
   'a missing dict_personal_first defaults to personal-first ordering');
 
-cardConfig = { ...cardConfig, line_count_mode: 'all', show_context_card: true, show_dict_card: false, dict_personal_first: false };
+cardConfig = { ...cardConfig, line_count_mode: 'all', show_dict_card: false, dict_personal_first: false };
 cardView.render();
 assert.ok(countButtons[0].classes.has('active') && !countButtons[1].classes.has('active'),
   'the all-rows line-count button is active for line_count_mode=all');
-assert.strictEqual(showContextToggle.checked, true, 'the context card toggle reflects the saved on state');
 assert.strictEqual(showDictToggle.checked, false, 'the dictionary card toggle reflects the saved off state');
 assert.strictEqual(dictPersonalToggle.checked, false,
   'the dictionary personal-first toggle reflects the saved off state');
 
-// Missing config keys keep the documented defaults: all rows, context on,
-// dictionary off (the dictionary card is opt-in).
+// Missing config keys keep the documented defaults: all rows, dictionary off
+// (the dictionary card is opt-in).
 cardConfig = {
   editor_font_size: 16, outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow',
   text_tone: 'standard', ui_font_size: 'standard', tag_display: 'label',
@@ -133,7 +129,6 @@ cardConfig = {
 cardView.render();
 assert.ok(countButtons[0].classes.has('active') && !countButtons[1].classes.has('active'),
   'a missing line_count_mode defaults to showing all rows');
-assert.strictEqual(showContextToggle.checked, true, 'a missing show_context_card defaults on');
 assert.strictEqual(showDictToggle.checked, false, 'a missing show_dict_card defaults the dictionary card off');
 assert.strictEqual(dictPersonalToggle.checked, true,
   'a missing dict_personal_first defaults the dictionary to personal-first');

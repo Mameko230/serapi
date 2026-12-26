@@ -1077,7 +1077,7 @@ const TEST_CODE = `
   stats().hitsSlots[beforeReplacement.key] = { status: "done", ok: true, rowId: beforeReplacement.key,
     hits: [] };
   await waitFor("same-row normalize", () => stats().normalizeHits.length === 1);
-  applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0, contextLines: [], qa: [], project: {},
+  applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0, qa: [], project: {},
     segments: segments.map((seg, idx) => idx === 0 ? ({ ...seg }) : seg) });
   if (segments[0] === beforeReplacement) fail("snapshot must replace the row object for this regression");
   const replacementReply = stats().normalizeHits.shift();
@@ -1135,7 +1135,7 @@ const TEST_CODE = `
   hits = keepHits;
   const snapshotSegments = () => segments.map((seg) => ({ ...seg }));
   const implicitRefresh = applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0,
-    contextLines: [], qa: [], project: {}, segments: snapshotSegments() });
+    qa: [], project: {}, segments: snapshotSegments() });
   if (!implicitRefresh) fail("snapshot without hits was not applied");
   if (hits !== keepHits)
     fail("applySnapshot without a hits field must preserve the visible hits: " + JSON.stringify(hits));
@@ -1149,7 +1149,7 @@ const TEST_CODE = `
   if (String(snapshotHitList.innerHTML).includes("没有记忆或术语命中"))
     fail("applySnapshot without hits must not render the empty-hits message");
   const explicitHits = [{ type: "TB", res: "tb", doc: "synthetic.docx", rowNo: 1, src: "SNAPSHOT-EXPLICIT", tgt: "explicit" }];
-  applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0, contextLines: [], qa: [],
+  applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0, qa: [],
     project: {}, segments: snapshotSegments(), hits: explicitHits });
   if (hits !== explicitHits)
     fail("applySnapshot with an explicit hits array must install those hits: " + JSON.stringify(hits));
@@ -1170,12 +1170,12 @@ const TEST_CODE = `
   dictSection.hidden = false;
   dictTermEl.textContent = "USER-LOOKUP";
   dictMeaningEl.textContent = "user meaning";
-  applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0, contextLines: [], qa: [], project: {},
+  applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0, qa: [], project: {},
     segments: snapshotSegments(), dictionary: null });
   if (dictSection.hidden !== false) fail("applySnapshot with dictionary:null must not hide a user dictionary result");
   if (dictTermEl.textContent !== "USER-LOOKUP")
     fail("a snapshot without a dictionary must not clear the user's dictionary card");
-  applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0, contextLines: [], qa: [], project: {},
+  applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0, qa: [], project: {},
     segments: snapshotSegments(), dictionary: { term: "SNAPSHOT-WORD", reading: "reading", meaning: "meaning", source: "Synthetic" } });
   if (dictSection.hidden !== false) fail("a snapshot dictionary keeps the dictionary card visible");
   if (dictTermEl.textContent !== "SNAPSHOT-WORD" || dictMeaningEl.textContent !== "meaning")
@@ -1594,22 +1594,16 @@ const TEST_CODE = `
   }
   localStorage.removeItem("serapi:assetHistory");
 
-  // Context/dictionary card visibility: the real app owner applies both flags.
+  // Dictionary card visibility: the real app owner applies the flag.
   const dictSectionEl = document.querySelector("#dictSection");
-  const contextPanelEl = document.querySelector("#contextPanel");
   const prevDictCard = uiConfig.show_dict_card;
-  const prevContextCard = uiConfig.show_context_card;
   uiConfig.show_dict_card = true;
-  uiConfig.show_context_card = false;
   applyWorkspaceCardVisibility();
   if (dictSectionEl.hidden) fail("show_dict_card=true must reveal #dictSection");
-  if (!contextPanelEl.hidden) fail("show_context_card=false must hide #contextPanel");
   uiConfig.show_dict_card = false;
-  uiConfig.show_context_card = true;
   applyWorkspaceCardVisibility();
   if (!dictSectionEl.hidden) fail("show_dict_card=false must hide #dictSection");
   uiConfig.show_dict_card = prevDictCard;
-  uiConfig.show_context_card = prevContextCard;
   applyWorkspaceCardVisibility();
 
   console.log("FILTER_RUNTIME_TEST: PASS (offline only)");
@@ -1658,7 +1652,7 @@ function buildHost(hostStats) {
       status: String(row.status || 'untranslated'), rate: null, qa: 0,
       speaker: '', locked: false, comments: 0, contextId: '', maxLen: 0,
     })),
-    contextLines: [], qa: [], hits: [], dictionary: null,
+    qa: [], hits: [], dictionary: null,
   });
   const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const host = {
@@ -1884,7 +1878,6 @@ function makeWindowHitsHarness() {
     perfOn: false, perfAdd: () => {}, uiConfig: {}, segRowEstimate: () => 20,
     segWindowThreshold: 500, segWindowOverscan: 100, segRowHeights: {},
     statusClassOf: () => '', statusLabel: (value) => String(value || ''), normalizeStatus: (value) => value,
-    renderContext: () => {},
     applySnapshot: (snapshot) => {
       events.push(['applySnapshot', Number(snapshot.current) || 0]);
       segments = snapshot.segments;

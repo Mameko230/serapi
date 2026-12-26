@@ -118,7 +118,6 @@ const lineCountButtons = ['all', 'over'].map((mode) => {
   return el;
 });
 groups.set('#lineCountMode button', lineCountButtons);
-const showContextToggle = autoEl('#showContextCard');
 const showDictToggle = autoEl('#showDictCard');
 const qaOpenMemoq = autoEl('#qaOpenMemoq');
 api.showSection('quality');
@@ -242,15 +241,7 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
   assert.deepStrictEqual(plain(saveCalls.pop()), { line_count_mode: 'all' },
     'the all-rows line-count button saves line_count_mode=all');
 
-  // --- Context / dictionary card visibility toggles --------------------------
-  showContextToggle.checked = false;
-  showContextToggle.fire('change');
-  assert.deepStrictEqual(plain(saveCalls.pop()), { show_context_card: false },
-    'unchecking the context card saves an explicit false flag');
-  showContextToggle.checked = true;
-  showContextToggle.fire('change');
-  assert.deepStrictEqual(plain(saveCalls.pop()), { show_context_card: true },
-    'checking the context card saves an explicit true flag');
+  // --- Dictionary card visibility toggle -------------------------------------
   showDictToggle.checked = true;
   showDictToggle.fire('change');
   assert.deepStrictEqual(plain(saveCalls.pop()), { show_dict_card: true },

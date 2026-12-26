@@ -78,7 +78,7 @@ function makeHiddenEngineHarness() {
   const normalize = (rows) => ({
     source: 'engine-listRows', current: 0, currentLine: 0,
     project: { name: 'memoQ', file: '', languages: '', progress: null },
-    contextLines: [], qa: [], hits: [], dictionary: null,
+    qa: [], hits: [], dictionary: null,
     segments: (rows || []).map((row) => ({
       ...row, key: String(row.rowId), srcLines: [String(row.src || '')], tgtLines: [String(row.tgt || '')],
       srcTags: [], tgtTags: [],

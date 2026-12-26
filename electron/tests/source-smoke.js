@@ -67,7 +67,6 @@ function evaluate(wsUrl, expression) {
       ]);
       out.ar = !!(h && h.type === 'AR' && h.tgt.indexOf('3月5日') >= 0);
       out.assetHistory = typeof rememberAssetQuery === 'function';
-      out.speakers = segments.map((s) => contextSpeaker(s)).filter(Boolean).length;
     } catch (err) { out.error = String(err && err.message || err); }
     return JSON.stringify(out);
   })()`));
