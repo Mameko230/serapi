@@ -424,7 +424,6 @@ function ambientIdleBehavior() {
     PERF_ON: false, perfAdd: () => {}, performance: { now: () => 0 },
     hitsLoading: false,
     renderHits: () => log.push('hits'),
-    renderContext: () => log.push('context'),
     renderQA: () => log.push('qa'),
     renderSegmentInfoExtras: () => log.push('extras'),
     requestIdleCallback: (fn, opts) => {
@@ -473,8 +472,8 @@ function ambientIdleBehavior() {
   assert.strictEqual(idleCalls.length, 1, 'ambient work is handed to requestIdleCallback');
   assert.strictEqual(idleCalls[0].opts.timeout, 200, 'idle work carries a bounded timeout');
   runIdle(idleCalls[0]);
-  assert.deepStrictEqual(log, ['hits', 'context', 'qa', 'extras'],
-    'one idle pass repaints hits, context, QA and segment extras in order');
+  assert.deepStrictEqual(log, ['hits', 'qa', 'extras'],
+    'one idle pass repaints hits, QA and segment extras in order');
 
   // 2) Row switch cancels the pending idle callback; a stale callback is inert.
   reset();
@@ -488,7 +487,7 @@ function ambientIdleBehavior() {
   runIdle(staleIdle);
   assert.deepStrictEqual(log, [], 'a cancelled/stale idle callback must not paint the old row');
   runIdle(idleCalls[1]);
-  assert.deepStrictEqual(log, ['hits', 'context', 'qa', 'extras']);
+  assert.deepStrictEqual(log, ['hits', 'qa', 'extras']);
 
   // 3) Delayed work goes through a timeout first and only then requests idle time.
   reset();
@@ -500,7 +499,7 @@ function ambientIdleBehavior() {
   delayed.fn();
   assert.strictEqual(idleCalls.length, 1, 'the delayed timer hands work to requestIdleCallback');
   runIdle(idleCalls[0]);
-  assert.strictEqual(log.length, 4);
+  assert.strictEqual(log.length, 3);
 
   // 4) cancelAmbientWork cancels both a pending timer and its eventual idle work.
   reset();
@@ -525,7 +524,7 @@ function ambientIdleBehavior() {
   context.hitsLoading = true;
   context.scheduleAmbientWork(segA, 0, 0);
   runIdle(idleCalls[0]);
-  assert.deepStrictEqual(log, ['context', 'qa', 'extras'],
+  assert.deepStrictEqual(log, ['qa', 'extras'],
     'hits loading keeps the single in-flight hit paint; other ambient panels still update');
 
   // 6) The live row must still be the scheduled row when the idle callback runs.
@@ -545,7 +544,7 @@ function ambientIdleBehavior() {
   const fallbackTimer = [...timers.values()][0];
   timers.clear();
   fallbackTimer.fn();
-  assert.deepStrictEqual(log, ['hits', 'context', 'qa', 'extras'],
+  assert.deepStrictEqual(log, ['hits', 'qa', 'extras'],
     'the fallback timeout still runs the same ambient pass');
   context.requestIdleCallback = savedIdle;
 }

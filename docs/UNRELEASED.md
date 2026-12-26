@@ -1,17 +1,23 @@
 # 未发版变更
 
 > 基线：`v2.5.5`
-> 最后更新：2026-12-25
+> 最后更新：2026-12-26
 > 维护规则：**每个合入 `main` 的功能或修复，作者在同一个 PR 里加一条**。`CHANGELOG.md` 只收已发布版本；`docs/release-evidence.json` 的 `notes` 是 Release body 摘要的来源，最终正文由 `scripts/release_notes.py` 生成，不在这里写发布历史。
 
 ## 待发版摘要
 
+- E403 同文档 TM 两段相似结果往返跳转：已加载窗口先匹配到当前段后不再查全文，误报“TM 结果就是当前段”；当前段命中后继续查全文并选真正的原段。
+- E402 切段肉眼卡顿：相似句抽屉隐藏时每次选择仍同步全量计算候选；改用签名/相似度缓存与预计算相似表，相邻段切换不重算全量。
 （暂无。2.5.5 的 E385–E396 条目已折入 `CHANGELOG.md` 与 `docs/release/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | E403 同文档 TM 相似段返回跳转：已加载窗口先命中当前段就提前返回，错误提示“TM 结果就是当前段”；改为继续查全文取非当前原段 | #390 | agent | 193/193 + Electron 12/12 + check_arch；行为回归先红后绿 |
+| 待发版 | perf | E402 切段卡顿：隐藏的相似句徽标每次选择都全量重算；缓存签名与相似度表，保留自动计数 | #389 | agent | 193/193 + Electron 12/12 + check_arch；纯函数 benchmark |
+| 待发版 | removal | E401 整体删除语境卡片：UI、设置、聚合逻辑、测试、冒烟与守卫 | #387 | Mameko230 | 193/193 + Electron 12/12 + 最终 main `ccb27f1` 重建包真机回归 |
+| 待发版 | fix | E400 N7 清除过滤恢复原选段 | #386 | Mameko230 | 193/193 + Electron 12/12 + 最终 main `ccb27f1` 重建包复验 |
 | 待发版 | fix | E399 恢复记忆段视口/跳转、相似句自动计数、dev 桥接握手与全功能冒烟 | #385 | Mameko230 | 193/193 + Electron 12/12 + source smoke + dev 实测 |
 | 待发版 | fix | E397 Ctrl+R 重载后连接标签误显示未连接 | #383 | Mameko230 | 行为测试 + dev 真机 Ctrl+R |
 | 待发版 | ui | E398 底部浮窗收敛：静默后台状态与重复成功提示 | #384 | Mameko230 | 行为测试 + dev 真机（见详细记录） |
@@ -24,6 +30,36 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E403 同文档 TM 两段相似结果往返跳转误判当前段（2026-12-26，A 类缺陷修复）
+
+- **现象**：当前段有当前段和另一个相似段的 TM 结果；跳转去相似段后，在该段点跳转想回最开始的段，提示「TM 结果就是当前段」。
+- **根因**：`jumpToTmHit` 先在已加载 `segments` 窗口 `pickFrom`。两段的 source 归一化相同，当原段不在已加载窗口时，该窗口只有当前段可匹配；它被当成最终命中，随后 `targetNo === current.no` 提前 toast，不再执行已经设计好的 `loadFullTextCorpus` 全文匹配。不是 TM 结果错误，也不是跳转按钮没绑定。
+- **修复**：`hits-core.tmJumpNeedsFullSearch(picked,currentNo)` 判定已加载命中是否仍需全文搜索；`jumpToTmHit` 在已加载窗口命中当前段时也不提前结束，继续 `loadFullTextCorpus` 并按同一 `tmJumpPick` 选全文命中；若全文仍只有当前段才保留原来的「TM 结果就是当前段」。原目标不存在的旧提示路径保持。
+- **守卫**：`tests/test_filter_runtime.js` 增加同 source 两行回归——已加载窗口含当前段（no=2）与另一无关 row（no=3），原段 no=1 只在全文语料中返回；旧代码对 `loadFullTextCorpus` 零调用并停在当前段（先红），修复后调用全文、选择 no=1、保留 origin no=2（后绿）。全套 193/193、Electron 12/12、check_arch PASS。
+- **边界/数据**：只改内存里同一文档 TM 跳转候选选择，不涉及写回/状态/持久化/网络；仍需用户安装版或 dev 现场复测确认同场景。
+
+### E402 切段卡顿：隐藏的相似句徽标每次选择都全量重算（2026-12-26，A 类性能修复）
+
+- **现象/根因**：E399 为解决“相似句数字不点击不更新”，去掉了 `similar-view.render()` 在抽屉隐藏时的提前返回，于是每次选段（`selectSegment` → `scheduleSimilarRefresh(100)`）都会同步对 `similarSeen` 全量执行 `buildCandidates`。该算法逐个窗口反复调用 `signature()`（`Intl.Segmenter`）与 `signatureSimilarity`（DP）；实测合成 800 行约 1.44s、2500 行约 4.72s（Node 24.22.3，当前机器），每次切段都会冻结主线程。
+- **修复**：`similar-patterns.js` 在一次计算内预计算每行 signature 和每个当前窗口行与全表相似度，避免重复分词/DP；`similar-view.js` 在实例内复用可选 `options.cache`，按当前行 signature 缓存与所有候选的相似度行，缓存仅在行对象/原文变化时重建，相邻切段复用。仍保留隐藏时更新徽标/计数与不触碰抽屉 DOM 的行为；候选排序/筛选语义不变。
+- **最小验证**：`tests/test_similar_patterns.js` 增加缓存复用（相邻段只新增至多 1 个当前签名表且 2500 行 <500ms）、修改原文后缓存失效且结果与无缓存一致；`tests/test_similar_view.js` 断言隐藏路径仍计算并传入可复用 cache。对同一合成数据，修复前每次全量约 1.44s/800 行、4.72s/2500 行；修复后冷启动 2500 行约 0.2s，相邻切换中位约 20ms（Node 24.22.3 本机）。全量 193/193、Electron 12/12、check_arch PASS。
+- **边界**：只改内存中相似句候选计算缓存，不改持久化/网络/正文读取范围，不修改 `similar.js` 或旧行为；仍需真实安装版长文档切段目测（见 `docs/SMOKE.md` E402）。
+
+### E401 整体删除语境卡片及关联设置/逻辑/测试/冒烟/守卫（2026-12-26）
+
+- **用户决定/范围（B，跨 workspace 多个既有模块与 sidecar）**：语境卡片在实际翻译中用不到，不保留隐藏开关，整体删除右栏 `#contextPanel`（语境前文、角色 chip、角色既往译法、收起/展开）；删除 `app.js` 的 `formatContextText`、`contextSpeaker`、`speakerTranslations`、`renderSpeakerTranslations`、`renderContext` 及 ambient/list/tag/boot/click 调用与依赖；删除 `state.contextCollapsed`、`contextLines` 快照字段、`#ctxToggle` 事件、`design/promo` 语境展示；删除全部 `.context-*`/`.ctx-*`/`.speaker-chip` 与相关响应式/布局样式；引导“资料区”改为直接指向 `#infoSection` 并去掉语境文案。
+- **设置/数据/边界**：删除设置行 `#settingContextCard` / `#showContextCard`、`settings-actions` 监听与 `settings-view` 同步；从 `app.js` 默认 `uiConfig`、`ui-config.js` 归一化和 sidecar 公开配置/`config.update` 删除 `show_context_card`。旧保存值被忽略且不进入新公开配置；不新增存储迁移/网络/IPC/遥测。删除 sidecar 仅剩测试调用的 `workspace.normalize_context`、`contextLines` 快照/示例 fixture；保留通用 `speaker` 字段用于角色筛选与预览元数据（与语境卡片无关）。未改真实 profile。
+- **关联测试/守卫清理**：删除 `tests/test_preview_context.js` 的整段语境卡片渲染/空态/设置断言与 `renderContext` 依赖，保留预览元数据/段信息/重试测试；删除 `test_filter_runtime.js` 语境显隐断言、`test_ui_config` / `test_settings_view` / `test_settings_actions` / `test_hit_order_config.py` 的语境设置往返断言、`test_qa_view` / `test_tag_profile` / `test_segment_memory` / `test_workspace_perf_guards` 等的 `renderContext` 回调期待与桩；删除 `electron/tests/sidecar-contract.js` 的 `workspace.normalize_context` 契约、`source-smoke` 的 `contextSpeaker` 输出。`workspace-contract` 改为断言语境 DOM 已不存在且词典卡片开关仍在；`test_ui_config` / `test_hit_order_config.py` 仅保留“旧设置字段被忽略/不暴露”的删除回归。SMOKE 矩阵删除 N19/N20 两行，`test_smoke_matrix.py` 改守剩余 22 项；当前文档/功能守卫索引/字体审计同步删除。
+- **验证**：删除后 `run_all --full` **193/193 PASS**、Electron contracts **12/12 PASS**、`check_arch` PASS、脱敏扫描 PASS、`git diff --check` 干净；`app.js` 从 4300 降至 4200 行并已运行 `scripts/sync_docs.py --write` / `font_audit.py --write` 同步生成事实（预算内）。最终 `main ccb27f1` 重建的 Setup（142,111,483B，SHA256 `12B5A8BF66AD2E2D5FAE70732FEFA568A417A52CF916BAF31D19545E8A5DBC9C`）同构建 `win-unpacked` + 隔离 profile：语境栏/角色 chip/收起/既往译法区 DOM、`#settingContextCard/#showContextCard`、5 个全局函数均不存在；设置页可见无“语境卡片”，词典卡片开关仍在；向 packaged sidecar `config.update` 发旧字段不入公开配置/uiConfig；切测试文档再回 smoke 不复现语境 UI。N15/N21/N22/N24 最终包复核通过，详见 `SMOKE_RESULTS.md` 最终重建包复验。
+
+### E400 N7 清除过滤恢复原选段（2026-12-26）
+
+- **问题/根因（A，owner `filter-run.js`；从旧版 N1–N24 失败项复测发现）**：N7 的原文/译文/Tag/状态及叠加命中都正确，但过滤会把当前段移到首个命中；`clearAppliedFilter` 只保存并恢复滚动位置，没有保存过滤前选段，清除后停在此前的命中段而不是原段。
+- **修复**：首次进入过滤时保存当前段号 `filterOriginNo`；清除时消费此值，恢复完整列表/网格、清掉命中且关闭摘要后，若原段仍存在则调用既有 `selectSegment(originNo, "filter-clear")` 回到原选段；无有效原段时保留原最近可见行回退。未改数据模型、公开 API、写回、存储或网络。PR #386 最初附带的语境空态改动已按用户决定随 E401 整体删除，不进入最终版本。
+- **数据流向/边界**：只读既有内存段模型并更新本地 DOM/选择；不新增存储、IPC、遥测或外发。复测只用合成测试文档；N23/N24 的合成词条只写仓库内独立隔离 profile 的 localStorage、镜像 `assets/personal.*` 与手工拷入的 Tomoshi，未写真实用户 profile。
+- **守卫**：`tests/test_filter_runtime.js` 在首次状态过滤前记录原选段，清除后断言当前段回到它；定向测试与 `run_all --full` **193/193 PASS**、Electron contracts **12/12 PASS**、`check_arch` PASS、脱敏扫描 PASS。最终 `ccb27f1` 重建包真机复验：原文 125、译文 499、Tag+R2 13 命中后三次清除均回原段 2497 且可见，完整 2500 骨架/筛选状态清空。
+- **真机证据与边界**：见 [SMOKE_RESULTS.md](SMOKE_RESULTS.md) 的 2026-12-26 v2.5.5 补测与最终重建包复验节。修复前 `7a29f69` 新构建的 `win-unpacked` 上复现 N7 清除后停在 20/19 而非原 2497；N15/N21/N22/N23/N24 在新构建/最终 E401 包通过，原语境卡片相关记录随 E401 从当前文档移除。
 
 ### E397 Ctrl+R 重载后连接标签误显示未连接（2026-12-26）
 

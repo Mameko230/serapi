@@ -2,6 +2,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { performance } = require('node:perf_hooks');
 
 const root = path.join(__dirname, '..');
 const src = fs.readFileSync(path.join(root, 'electron', 'workspace', 'similar-patterns.js'), 'utf8');
@@ -36,5 +37,33 @@ console.log('CANDIDATES', JSON.stringify(candidates.map((c) => ({ no: c.candidat
 assert.ok(candidates.length > 0, 'pattern candidates found');
 assert.ok(candidates.some((c) => Number(c.candidateNo) === 2 || Number(c.candidateNo) === 3), 'second/third sample is found');
 assert.ok(candidates.every((c) => c.score >= 0.5), 'no low-confidence broad matches');
+
+// E402: the hidden-drawer badge still updates, but repeated selection changes
+// must reuse signatures and pairwise comparisons instead of running the full
+// O(rows * window-lengths) computation on every switch.
+{
+  const words = ['設定画面を開きます', '変更を保存します', 'エラーが発生しました',
+    '翻訳を確認してください', 'ファイルを選択します', '次へ進みます', '別の文です', '確認が完了しました'];
+  const corpusLarge = Array.from({ length: 2500 }, (_, i) => ({
+    no: i + 1,
+    src: `${words[i % words.length]} ${words[(i * 3 + 1) % words.length]} ${words[(i * 7 + 2) % words.length]}。`,
+    tgt: `synthetic-${i}`,
+  }));
+  const cache = {};
+  const first = P.buildCandidates(corpusLarge, 1250, { limit: 6, maxLength: 6, threshold: 0.68, cache });
+  const firstTableCount = cache.tables.size;
+  const started = performance.now();
+  const next = P.buildCandidates(corpusLarge, 1251, { limit: 6, maxLength: 6, threshold: 0.68, cache });
+  const elapsed = performance.now() - started;
+  assert.ok(first.length > 0 && next.length > 0, 'the cached path still finds candidates');
+  assert.ok(cache.tables.size - firstTableCount <= 1,
+    'switching to the adjacent row should compute at most its one new signature table');
+  assert.ok(elapsed < 500,
+    `adjacent-row cached pattern search must stay sub-second; got ${elapsed.toFixed(1)}ms`);
+  const changed = corpusLarge.map((seg, i) => i === 1251 ? { ...seg, src: '全く別の文です。' } : seg);
+  const fresh = P.buildCandidates(changed, 1250, { limit: 6, maxLength: 6, threshold: 0.68 });
+  const reused = P.buildCandidates(changed, 1250, { limit: 6, maxLength: 6, threshold: 0.68, cache });
+  assert.deepStrictEqual(reused, fresh, 'a source-text change invalidates the signature cache');
+}
 
 console.log('SIMILAR_PATTERNS_TEST: PASS');

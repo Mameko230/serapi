@@ -257,11 +257,6 @@ $$("#hitFilters .mini-filter").forEach((btn) => btn.addEventListener("click", ()
   $$("#hitFilters .mini-filter").forEach((b) => b.classList.toggle("active", b === btn));
   state.hitFilter = btn.dataset.type; renderHits();
 }));
-$("#ctxToggle").addEventListener("click", () => {
-  state.contextCollapsed = !state.contextCollapsed;
-  $("#contextPanel").classList.toggle("collapsed", state.contextCollapsed);
-  $("#ctxToggle").textContent = state.contextCollapsed ? "展开" : "收起";
-});
 $("#themeToggle")?.addEventListener("click", () => {
   const next = getUiConfig().outer_theme === "graphite" ? "paper" : "graphite";
   saveUiConfig({ outer_theme: next, editor_theme: "follow" });

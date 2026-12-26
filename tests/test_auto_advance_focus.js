@@ -103,7 +103,6 @@ const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 
       statusDowngradeAllowed: new Set(),
       freshStatusAvailable: true,
       statusRank: (value) => RANKS[String(value || '')] || 0,
-      contextLines: [],
       qaIssues: [],
       hits: [],
       projectInfo: { name: 'synthetic' },
@@ -141,7 +140,7 @@ const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 
     const h = makeHarness(oldSegments);
     assert.strictEqual(h.apply({
       segments: newSameKeySegments.map((seg) => Object.assign({}, seg)),
-      current: 0, currentLine: 0, contextLines: [], qa: [],
+      current: 0, currentLine: 0, qa: [],
     }, { documentChanged: true }), true, 'a document-changed snapshot installs');
     const segs = h.getSegments();
     assert.strictEqual(segs[0].status, 'edited',
@@ -162,7 +161,7 @@ const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 
     const h = makeHarness(oldSegments);
     assert.strictEqual(h.apply({
       segments: newSameKeySegments.map((seg) => Object.assign({}, seg)),
-      current: 0, currentLine: 0, contextLines: [], qa: [],
+      current: 0, currentLine: 0, qa: [],
     }, { documentChanged: false }), true, 'a same-document snapshot installs');
     const segs = h.getSegments();
     assert.strictEqual(segs[0].status, 'confirmed',
@@ -183,7 +182,7 @@ const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 
         { no: 1, key: 'shared-key-1', status: 'reviewer2', tgt: 'new-1' },
         { no: 2, key: 'shared-key-2', status: 'reviewer2', tgt: 'new-2' },
       ],
-      current: 1, currentLine: 0, contextLines: [], qa: [],
+      current: 1, currentLine: 0, qa: [],
     }, { documentChanged: false });
     assert.strictEqual(h.getSegments()[0].status, 'reviewer2',
       'same-document status upgrade is still projected');

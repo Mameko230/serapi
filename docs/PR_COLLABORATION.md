@@ -9,9 +9,9 @@
 - 任何人、任何 agent **禁止直接 commit/push 到 `main`**。
 - 所有改动必须开 PR；`main` 只由仓库主合并。
 - PR 必须关联 issue：`Closes #N` 或 `Refs #N`；纯 docs/chore 且仓库主同意的例外，写 `No issue: <理由>`。
-- 合入前必须通过 CI、CODEOWNERS 和仓库要求的 review。
-- 分支落后超过 10 个提交，先 rebase 再请求 review；review 后不要 force-push 重写历史。
-- 建议仓库设置：required PR、至少 1 个 approval、required checks、up-to-date branch、dismiss stale approvals、禁止 direct push/force push。
+- 合入前必须通过 CI 和仓库要求的 review/checks。当前 `main` 的 required approving review 数为 0、`require_last_push_approval=false`，仓库主可直接合并 PR，不需要第二个 collaborator approval；作者仍需按本文件完成 Scope lock、验证与文档同步。
+- 分支落后超过 10 个提交，先 rebase 再请求合并；review 后不要 force-push 重写历史（仓库主按发布流程移动 tag 除外）。
+- 当前仓库保护：required PR、required checks（`offline / Windows`）、strict up-to-date branch、required conversation resolution、`enforce_admins=false`；保留 PR-only、禁止直接 push/force-push 的政策约定。规则以 GitHub 实际 branch protection 为准。
 
 ## 2. A/B/C、Module、Scope、Verification 是四个维度
 
