@@ -20,7 +20,6 @@
     const statusClassOf = deps.statusClassOf;
     const statusLabel = deps.statusLabel;
     const normalizeStatus = deps.normalizeStatus;
-    const renderContext = deps.renderContext;
     const applySnapshot = deps.applySnapshot;
     const localEditState = deps.localEditState;
     const saveDraft = deps.saveDraft;
@@ -48,6 +47,7 @@
     const getDocumentRowTotal = deps.getDocumentRowTotal; const setDocumentRowTotal = deps.setDocumentRowTotal;
     const getDocumentGeneration = typeof deps.getDocumentGeneration === "function" ? deps.getDocumentGeneration : null;
     const getCurrentDocumentUrl = typeof deps.getCurrentDocumentUrl === "function" ? deps.getCurrentDocumentUrl : null;
+    const getDocumentSwitching = typeof deps.getDocumentSwitching === "function" ? deps.getDocumentSwitching : null;
     function windowRequestGuard() {
       if (!getDocumentGeneration) return null;
       return { generation: getDocumentGeneration(), docUrl: getCurrentDocumentUrl ? String(getCurrentDocumentUrl() || "") : "" };
@@ -56,6 +56,10 @@
       if (!guard) return false;
       return getDocumentGeneration() !== guard.generation
         || (getCurrentDocumentUrl && String(getCurrentDocumentUrl() || "") !== guard.docUrl);
+    }
+    function windowLoadCancelled(guard) {
+      return windowRequestStale(guard) || getVirtualRowsEnabled()
+        || !!(getDocumentSwitching && getDocumentSwitching());
     }
 
 function segTagsHtml(seg) {
@@ -110,17 +114,18 @@ const SEGMENT_WINDOW_OVERLAP = 100;
 
 async function applySegmentWindow(startNo, motionAnchorNo) {
   const host = window.serapiHost;
-  if (!host || !host.invokeEngineApi || !host.sidecar) return false;
+  if (!host || !host.invokeEngineApi || !host.sidecar || getVirtualRowsEnabled()
+      || (getDocumentSwitching && getDocumentSwitching())) return false;
   const requestGuard = windowRequestGuard();
   const reply = await host.invokeEngineApi("windowRows", [Math.max(0, Number(startNo) || 0), SEGMENT_WINDOW_SIZE]);
-  if (windowRequestStale(requestGuard)) return false;
+  if (windowLoadCancelled(requestGuard)) return false;
   if (!reply || !reply.ok || !reply.value || !reply.value.ok || !Array.isArray(reply.value.rows)
       || !reply.value.rows.length) return false;
   const normalized = await host.sidecar.call("workspace.normalize", {
     rows: reply.value.rows,
     project: { name: "memoQ", file: "", languages: "", progress: null },
   });
-  if (windowRequestStale(requestGuard)) return false;
+  if (windowLoadCancelled(requestGuard)) return false;
   if (!normalized || !normalized.ok || !normalized.result) return false;
   const anchorNo = Number(motionAnchorNo) || Number(reply.value.rows[0].rowNo) || 1;
   setDocumentRowTotal(Math.max(Number(getDocumentRowTotal()) || 0, Number(reply.value.total) || 0));
@@ -136,7 +141,6 @@ async function applySegmentWindow(startNo, motionAnchorNo) {
   setHitsLoadingKey("");
   loadHitsForSegment(getSegments()[state.current], state.current).catch(() => {});
   renderSegmentList();
-  renderContext();
   renderEditor(getSegments()[state.current]);
   loadSegmentDetail(state.current);
   return true;
@@ -145,6 +149,7 @@ async function applySegmentWindow(startNo, motionAnchorNo) {
 async function loadMoreSegments(direction = "down") {
   if (getVirtualRowsEnabled()) return false;
   if (segLoadMoreInFlight || getWorkspaceSource() !== "engine-listRows") return false;
+  if ((getDocumentSwitching && getDocumentSwitching()) || getFilterIsActive()) return false;
   if (Date.now() < segLoadMoreCooldownUntil) return false;
   const list = document.querySelector("#segList");
   const host = window.serapiHost;
@@ -168,14 +173,14 @@ async function loadMoreSegments(direction = "down") {
   try {
     const motionAnchorNo = direction === "up" ? firstNo : lastNo;
     const reply = await host.invokeEngineApi("windowRows", [startNo, SEGMENT_WINDOW_SIZE]);
-    if (windowRequestStale(requestGuard)) return false;
+    if (windowLoadCancelled(requestGuard)) return false;
     if (!reply || !reply.ok || !reply.value || !reply.value.ok
         || !Array.isArray(reply.value.rows) || !reply.value.rows.length) return false;
     const normalized = await host.sidecar.call("workspace.normalize", {
       rows: reply.value.rows,
       project: { name: "memoQ", file: "", languages: "", progress: null },
     });
-    if (windowRequestStale(requestGuard)) return false;
+    if (windowLoadCancelled(requestGuard)) return false;
     if (!normalized || !normalized.ok || !normalized.result) return false;
     setDocumentRowTotal(Math.max(Number(getDocumentRowTotal()) || 0, Number(reply.value.total) || 0));
     const localEditStates = localEditState.capture(getSegments(), saveDraft, textProjection);
@@ -189,7 +194,6 @@ async function loadMoreSegments(direction = "down") {
     setHitsLoadingKey("");
     loadHitsForSegment(getSegments()[state.current], state.current).catch(() => {});
     renderSegmentList();
-    renderContext();
     renderEditor(getSegments()[state.current]);
     loadSegmentDetail(state.current);
     requestAnimationFrame(() => {

@@ -580,6 +580,8 @@ async function documentOpenStartsAtRememberedRowWindow() {
   assert.ok(h.events.some((event) => event[0] === 'apply' && event[1] === true),
     'E385: the snapshot is still installed as a document change');
   assert.strictEqual(h.getDocumentUrl(), NEW_DOC);
+  assert.strictEqual(h.toasts.some((message) => message.includes('文档已就绪')), false,
+    'background document readiness relies on the visible workspace state without a toast');
 }
 
 async function rememberedWindowFailureFallsBackToFirstSnapshot() {

@@ -233,7 +233,6 @@ async function runUpdateCheck(manual) {
     }
     setUpdateState("检查失败：" + reason);
     if (manual) showUpdateCheckResult("检查失败", reason);
-    else toast(reason);
     return;
   }
   lastUpdateInfo = update;
@@ -242,7 +241,6 @@ async function runUpdateCheck(manual) {
     try { storage.removeItem(UPDATE_DEFER_KEY); } catch (_) {}
     setUpdateState(`已是最新版本 ${update.current}`);
     if (manual) showUpdateCheckResult("已是最新版本", update.current);
-    else toast(`已是最新版本 ${update.current}`);
     return;
   }
   let skipped = "";

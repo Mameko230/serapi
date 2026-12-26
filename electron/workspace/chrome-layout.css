@@ -249,7 +249,6 @@ body.resizing-cols .ProseMirror { pointer-events: none; }
 
 .rail .qa-section[hidden] { display: none !important; }
 .rail[data-rail-tab="qa"] .hits-section,
-.rail[data-rail-tab="qa"] .context-rail,
 .rail[data-rail-tab="qa"] .dict-section {
   display: none !important;
 }

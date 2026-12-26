@@ -41,7 +41,7 @@ const document = {
     : sel === '.editor-body' ? editorBody
       : sel === '#startupSplash' ? splash : null),
 };
-const initialConfig = { outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow', editor_font_size: 16, editor_line_style: 'zebra', tag_display: 'long', hit_order: 'tm', hit_insert_mode: 'caret', line_count_mode: 'all', text_tone: 'standard', ui_font_size: 'comfortable', show_context_card: true, show_dict_card: false };
+const initialConfig = { outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow', editor_font_size: 16, editor_line_style: 'zebra', tag_display: 'long', hit_order: 'tm', hit_insert_mode: 'caret', line_count_mode: 'all', text_tone: 'standard', ui_font_size: 'comfortable', show_dict_card: false };
 let current = initialConfig;
 // E343: app mutates the shared object in place; owner closures keep this ref.
 const captured = initialConfig;
@@ -128,22 +128,23 @@ assert.strictEqual(current.line_count_mode, 'all', 'a config update without the 
 api.apply({ outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow', editor_font_size: 16, line_count_mode: 'bogus' });
 assert.strictEqual(current.line_count_mode, 'all', 'unknown line-count modes fall back to all rows');
 
-// --- Context/dictionary workspace card visibility ---------------------------
+// --- Dictionary workspace card visibility ----------------------------------
 cardVisibilityCalls = 0;
 api.apply({ outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow', editor_font_size: 16 });
-assert.strictEqual(current.show_context_card, true, 'context card defaults on when the config omits it');
 assert.strictEqual(current.show_dict_card, false, 'dictionary card defaults off when the config omits it');
 assert.strictEqual(cardVisibilityCalls, 1, 'each applied config re-applies card visibility');
 
 api.apply({ outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow', editor_font_size: 16, show_context_card: false, show_dict_card: true });
-assert.strictEqual(current.show_context_card, false, 'hiding the context card is stored');
+assert.ok(!Object.prototype.hasOwnProperty.call(current, 'show_context_card'),
+  'the removed context-card setting is ignored even in an old saved config');
 assert.strictEqual(current.show_dict_card, true, 'showing the dictionary card is stored');
 assert.strictEqual(current.dict_personal_first, true,
   'dictionary personal-first defaults on when the config omits it');
 assert.strictEqual(cardVisibilityCalls, 2, 'toggled card visibility is applied immediately');
 
 api.apply({ outer_theme: 'graphite', editor_theme: 'follow', tag_palette: 'follow', editor_font_size: 16 });
-assert.strictEqual(current.show_context_card, false, 'unrelated config updates preserve the hidden context card');
+assert.ok(!Object.prototype.hasOwnProperty.call(current, 'show_context_card'),
+  'unrelated config updates never restore the removed context-card setting');
 assert.strictEqual(current.show_dict_card, true, 'unrelated config updates preserve the visible dictionary card');
 assert.strictEqual(current.dict_personal_first, true,
   'unrelated config updates preserve the default dictionary personal-first order');
@@ -212,20 +213,21 @@ async function saveUiConfigBehavior() {
         h.events.push('sidecar');
         return { ok: true, result: { ok: true, config: {
           outer_theme: 'graphite', editor_theme: 'follow', line_count_mode: 'over',
-          show_dict_card: true, show_context_card: false,
+          show_dict_card: true,
         } } };
       },
     },
     updateUiConfig: async () => { h.events.push('fallback'); return { ok: true, config: { outer_theme: 'mist' } }; },
     applyWindowChrome: chrome('sidecar'),
   };
-  await h.run(successHost, { outer_theme: 'graphite', line_count_mode: 'over', show_dict_card: true, show_context_card: false });
+  await h.run(successHost, { outer_theme: 'graphite', line_count_mode: 'over', show_dict_card: true });
   assert.deepStrictEqual(sidecarCalls, [['config.update', {
-    outer_theme: 'graphite', line_count_mode: 'over', show_dict_card: true, show_context_card: false,
+    outer_theme: 'graphite', line_count_mode: 'over', show_dict_card: true,
   }]], 'the exact UI patch is persisted through the sidecar config owner');
   assert.strictEqual(h.applied.length, 2, 'the canonical sidecar config is applied after the optimistic patch');
   assert.strictEqual(h.applied[1].show_dict_card, true, 'the returned config preserves the card toggle');
-  assert.strictEqual(h.applied[1].show_context_card, false);
+  assert.ok(!Object.prototype.hasOwnProperty.call(h.applied[1], 'show_context_card'),
+    'the removed context-card setting is not part of the applied UI config');
   assert.deepStrictEqual(h.events, ['apply', 'sidecar', 'apply', 'chrome'],
     'the caption is repainted only after the sidecar config write resolves');
 

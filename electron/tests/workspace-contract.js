@@ -371,10 +371,11 @@ assert.ok(onboardingTour.includes('const DETAILED_TOUR_STEPS') && onboardingTour
   && onboardingTour.includes('switchTourMode') && html.includes('id="tourSwitch"')
   && html.includes('id="tourFeatures"') && html.includes('id="tourChapter"'),
   'detailed/simple onboarding mode and its switches are wired');
-// Static markup anchors (B): card visibility toggles; defaults, persistence and
-// applyWorkspaceCardVisibility are covered by tests/test_ui_config.js and tests/test_settings_view.js.
-assert.ok(html.includes('id="showContextCard"') && html.includes('id="showDictCard"'),
-  'context and dictionary card visibility toggles are present');
+// Static markup anchors (B): only the dictionary card toggle remains; defaults,
+// persistence and applyWorkspaceCardVisibility are covered by tests/test_ui_config.js.
+assert.ok(html.includes('id="showDictCard"') && !html.includes('showContextCard')
+  && !html.includes('contextPanel') && !html.includes('id="ctxToggle"'),
+  'removed context-card UI stays absent while the dictionary card toggle remains');
 // Static IPC wiring (B): update download/progress channels + progress element; pipeline behavior
 // (download/verify/install, permission fallback) is covered by electron/tests/host-contract.js
 // and tests/test_update_overlay.js.
