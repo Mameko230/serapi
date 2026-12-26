@@ -1174,8 +1174,8 @@ function syncTargetEditorGeometry() { return editorRender.syncTargetEditorGeomet
 function syncTargetEditorLayout() { return editorRender.syncTargetEditorLayout(); }
 function renderVirtualEditor(seg) { return editorRender.renderVirtualEditor(seg); }
 function repairTargetTagIdentities(seg) { return editorRender.repairTargetTagIdentities(seg); }
-function renderEditor(seg) {
-  const result = editorRender.renderEditor(seg);
+function renderEditor(seg, options) {
+  const result = editorRender.renderEditor(seg, options);
   if (inlineAssist) inlineAssist.afterEditorRender();
   return result;
 }

@@ -181,6 +181,12 @@
 | E452 | `certificate-error` 日志写真实客户 origin 主机名与证书 subject | 直接 console.warn 原始 origin/subject；审计设计原为诊断方便 | `electron/tests/net-trust-contract.js`、`privacy-hardening-contract.js::testCertificateLogTags`（8-hex hash，无明文 host/subject）；离线通过，待真机 |
 | E453 | `SERAPI_NET_LOG` body 默认写 4xx/5xx 自由文本，可能含账号/项目名/正文；文档称可直接贴 issue | body 默认附加 CDP debugger/写 `#BODY`，只做标识符脱敏；文档过度承诺 | `host-contract.js::testEngineBodyLogRedaction`（默认零 body + `SERAPI_NET_LOG_BODY=1` opt-in 仍脱敏）、`privacy-hardening-contract.js::testBodyOptInDocs`；离线通过，待真机 |
 
+## 2026-12-26 真机发现并修复 E454：跨行粘贴后 Ctrl+Z 被 custody reconcile 覆盖
+
+| ID | 现象 | 根因 | 守卫 / 状态 |
+|---|---|---|---|
+| E454 | 真实 dev 测试文档第 239 段跨行选区粘贴后，Ctrl+Z 提示「已撤销上一步删除」但 model/DOM 仍是粘贴后的 1 行文本，不能恢复 baseline | `target-edit.restoreTargetUndo` 恢复模型后调用 renderEditor；此时 model 又等于上次渲染文本、DOM 仍是粘贴后内容，E297/E290 DOM custody reconcile 调 `editorInput.reconcile`→`handle`，把旧 DOM 收编回模型覆盖撤销（普通结构删除的 undo 也可能同路径） | **E454（已实现；dev 真机修复后复测通过，安装版待复测）**：`renderEditor(seg,{skipReconcile:true})`（app wrapper 透传）；target-edit undo 恢复后的 render 声明 model 权威、跳过 custody reconcile。守卫 `tests/test_editor_render_guard.js`（skipReconcile 行为）、`tests/test_target_edit.js`（undo route 传 flag），既有 editor tests 全 PASS。真机复测：undo 后 model/DOM 回到 baseline 2 行，dirty=true；reload 后无 P2PASTE、status=edited。 |
+
 ## 2.3.1 相关修复
 
 | 修复 | 守卫 |

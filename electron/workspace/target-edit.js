@@ -70,7 +70,10 @@ function restoreTargetUndo() {
   seg._dirty = true;
   seg._userEdited = true;
   seg._localEditSeq = (seg._localEditSeq || 0) + 1;
-  deps.renderEditor(seg);
+  // The DOM still shows the post-delete/post-paste content. The restored model
+  // is authoritative here; skip the render-time DOM custody reconcile or it
+  // would immediately adopt the stale DOM and undo this undo.
+  deps.renderEditor(seg, { skipReconcile: true });
   deps.saveDraftSoon(seg);
   deps.$("#statusNote").textContent = `第 ${seg.no} 段 · 已撤销上一步删除`;
   return true;

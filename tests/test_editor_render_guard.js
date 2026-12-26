@@ -217,6 +217,19 @@ setCustody(inside);
 api.renderEditor(segA);
 assert.deepStrictEqual(calls, ['reconcile:K1'], 'DOM-only edits still reconcile');
 
+// Programmatic model restore (target undo) can put the model back to the last
+// rendered text while the DOM still shows a later edit. The owner must be able
+// to say "this render is authoritative"; otherwise reconcile adopts the stale
+// DOM and undo appears to do nothing.
+reset();
+setEditorKey('K1');
+setCustody(inside);
+api.renderEditor(segA);
+calls.length = 0;
+api.renderEditor(segA, { skipReconcile: true });
+assert.deepStrictEqual(calls, [],
+  'skipReconcile keeps a programmatic model restore from adopting stale DOM');
+
 // Programmatic model change since the last render (e.g. Enter line split) is
 // authoritative; stale DOM must not roll the model back.
 segA.tgt = 'A B';
