@@ -16,6 +16,7 @@
 
 | 现象 | 根因类别 | 守卫 / 状态 |
 |---|---|---|
+| 译文包含原文不存在的 tag 时，编辑器里的目标 Tag 仍像普通 Tag 一样，用户只能在右侧 QA 列表发现 | QA lint 已判 `foreignOnly`，但 QA issue 映射丢弃 `tagForeign` 与目标 Tag canonical 身份；Tag 视觉投影无警告状态 | E405（已实现，待真机复测）：warning 携带 `tagForeign`/`tagCanonical` → QA issue → `tag-projection.applyQaIssues` 给目标 pill 红色 `!`、高亮与中文说明，随 QA 忽略/关闭/切段/重渲染同步清除或保留；`tests/test_foreign_tag_hint.js`（先红后绿）、`tests/test_lint.js`、`tests/test_qa_view.js`、`tests/test_editor_render_guard.js` |
 | 无可用登录态冷启动：输入账号密码并选择带记忆段的文档后，Engine 页面留在前面，不自动回工作区（默认开启“引擎自动关闭”） | E385 用 jumpToRows 取得记忆段窗口后跳过 listRows；主进程 auto-return 只监听 listRows。另 engineAutoClose 只被保存、从未被读取 | E404（已实现，待真机登录复测）：`electron/main.js` 对 listRows/jumpToRows 两种取行都触发一次性自动返回，并遵守设置；`electron/tests/host-contract.js` testEngineAutoReturn（先红后绿） |
 | 当前段与另一相似段只有两条同源 TM 结果：跳到相似段后，再点跳转想回原段却提示「TM 结果就是当前段」 | `jumpToTmHit` 在已加载窗口 `pickFrom` 命中当前段后立即按「当前段」结束，未继续调用 `loadFullTextCorpus` 找不在加载窗口里的原段 | E403（已实现，待真机复测）：当前段命中后继续全文匹配；`tests/test_filter_runtime.js` 同源两行回归（修复前 zero corpus call 失败，修复后选 no=1） |
 | 选段时肉眼可见卡顿（主要发生在浏览过一段文档后）| E399 让关闭抽屉时的相似句徽标每选段同步重算全量候选；`buildCandidates` 逐窗口重复分词/DP，800 行≈1.44s、2500 行≈4.72s | E402（已实现，待真机长文档目测）：预计算 signature/相似度并复用 `options.cache`；`tests/test_similar_patterns.js`、`tests/test_similar_view.js` |

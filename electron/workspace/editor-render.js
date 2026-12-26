@@ -38,6 +38,8 @@ window.SerapiEditorRender = (() => {
     getDocumentRowTotal,
     getDocumentGeneration,
     } = deps;
+const getQaIssues = typeof deps.getQaIssues === "function" ? deps.getQaIssues : () => [];
+const applyQaTagWarnings = typeof deps.applyQaTagWarnings === "function" ? deps.applyQaTagWarnings : null;
 function limitNumber(value) {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
@@ -435,6 +437,7 @@ function renderEditor(seg) {
   } finally {
     editorRendering = false;
   }
+  if (applyQaTagWarnings) applyQaTagWarnings(getQaIssues());
   renderedModelText.set(seg, String(seg.tgt || ""));
   if (keepScrollTop) pane.scrollTop = scrollBefore;
   syncTargetEditorLayout();

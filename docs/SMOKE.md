@@ -1708,3 +1708,14 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 4. 对照：没有历史记忆段的合成文档仍走 listRows，也应自动返回；普通手动打开 Engine 查词后不得被后台轮询强行收起。
 5. 守卫：`electron/tests/host-contract.js` 的 testEngineAutoReturn（jumpToRows/listRows 开启收起、关闭不收起、重开不追溯）；`python tests/run_all.py --full`、Electron contracts、check_arch 结果见 PR。
 6. 结果：☐ 待真机复测；本轮仅宿主离线行为验证，不能记真机通过。
+
+## E405 译文 Tag 不符合原文时编辑器内警示（2026-12-26，待安装版真机复测）
+
+> 状态：☐ 待真实 memoQ/安装版复测（离线 194/194 + Electron 12/12 + check_arch PASS；本轮未使用真实用户 profile/项目，仅以合成 pill 与真实 lint/QA/投影代码验证）。只用隔离 profile 与合成测试文档。
+
+1. 在隔离安装版打开合成测试文档中含“原文没有、译文多出”的 Tag 的段（如 E405 的源/译文对照样例）；等实时 QA 返回。译文里的该 Tag 应保留原文字和 Tag 身份，但显示红色 `!` 徽标、红色下划线/高亮；悬停/聚焦时 `title`/辅助技术标签应明确说明“原文不存在的 tag：<label>。此 Tag 不符合原文，请检查译文”。
+2. 对照：原文与译文都有的 Tag 不出现警示；原文里的 Tag pill 不被目标警示染色；原文有一种 Tag、译文仅多副本时不算 foreign 内联警示（由既有 QA 多出提示处理）。
+3. 修改 Tag 规则触发局部投影后，同一缺陷 pill 的警示仍在且不改变 Tag 文本/物理内容；保存/确认/拒绝/跳转的实际行为与未警示时相同（警示不阻塞写回）。
+4. 设置里关闭 Tag QA 规则或点 QA 的“忽略此规则”后警示应随 QA 结果消失；重新启用或编辑后再次出现。切到别的段/自动前进后不得把上一段的警示留在新段；清空或修好该 Tag 并重新 lint 后警示消失。
+5. 守卫：`tests/test_foreign_tag_hint.js`（修复前 `tagForeign` 丢失先红；修复后 foreign-only 标记/清除/DOM 幂等）、`tests/test_lint.js`、`tests/test_qa_view.js`、`tests/test_editor_render_guard.js`、`tests/test_tag_projection.js`。
+6. 结果：☐ 待真机复测；离线回归通过不等于真机通过，本轮不记真机证据。

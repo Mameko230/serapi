@@ -60,6 +60,9 @@ const placements = [];
 const rafQueue = [];
 let targetElementOfImpl = () => null;
 let caretOffsetImpl = () => 0;
+let qaIssuesForRender = [{ ruleKey: 'tags', tagForeign: true, tagCanonical: 'tag:"foreign"' }];
+let lastAppliedQaIssues = null;
+let qaTagWarningCalls = 0;
 const caretTarget = { dataset: { line: '0' }, closest: (selector) => (selector === '#codePane' ? caretTarget : null) };
 
 const deps = {
@@ -103,6 +106,8 @@ const deps = {
   statusLabel: () => 'edited',
   getSegments: () => segments,
   getQaFocus: () => null,
+  getQaIssues: () => qaIssuesForRender,
+  applyQaTagWarnings: (issues) => { qaTagWarningCalls += 1; lastAppliedQaIssues = issues; },
   getDocumentRowTotal: () => segments.length,
 };
 
@@ -171,6 +176,9 @@ function reset() {
 reset();
 setEditorKey('');
 api.renderEditor(segA);
+assert.strictEqual(lastAppliedQaIssues, qaIssuesForRender,
+  'renderEditor re-projects current QA Tag warnings after replacing the pane DOM');
+assert.strictEqual(qaTagWarningCalls, 1);
 assert.deepStrictEqual(calls, [], 'first render cannot adopt a DOM from nowhere');
 assert.strictEqual(elements['#editorKey'].textContent, 'K1');
 

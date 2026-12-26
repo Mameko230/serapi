@@ -86,6 +86,7 @@
 
     function render() {
       const qaIssues = selectQaIssues();
+      if (typeof deps.applyQaTagWarnings === "function") deps.applyQaTagWarnings(qaIssues);
       const seg = getSegments()[state.current];
       setQuoteIssues(seg ? quoteIssuesFromLines(seg.tgtLines || []) : []);
       const quoteIssues = getQuoteIssues();

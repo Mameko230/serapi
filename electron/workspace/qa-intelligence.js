@@ -91,6 +91,8 @@
         tagLabel: w.tagLabel || w.tagValue || "",
         tagNo: w.tagNo || "",
         tagMissing: !!w.tagMissing,
+        tagForeign: w.tagForeign === true,
+        tagCanonical: String(w.tagCanonical || ""),
         confidence: ["high", "medium", "low"].includes(w.confidence) ? w.confidence : "high",
         group: String(w.group || w.rule || ""),
       }));

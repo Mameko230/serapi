@@ -1401,7 +1401,7 @@ const qaView = window.SerapiQaView.create({
   focusQA,
   findQuoteOtherSide,
   openQaSettings,
-  ignoreQaRule: ignoreQaRuleAt,
+  ignoreQaRule: ignoreQaRuleAt, applyQaTagWarnings: (issues) => tagProjection.applyQaIssues(issues),
 });
 
 function renderQA() { return qaView.render(); }
@@ -3826,7 +3826,7 @@ const editorRender = window.SerapiEditorRender.create({
   statusLabel,
   getSegments: () => segments,
   getQaFocus: () => qaFocus,
-  getDocumentRowTotal: () => documentRowTotal, getDocumentGeneration: () => engineSync.getDocumentGeneration(),
+  getDocumentRowTotal: () => documentRowTotal, getDocumentGeneration: () => engineSync.getDocumentGeneration(), getQaIssues: selectQaIssues, applyQaTagWarnings: (issues) => tagProjection.applyQaIssues(issues),
 });
 const writeBack = window.SerapiWriteBack.create({
   document: window.document,

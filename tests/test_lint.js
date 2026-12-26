@@ -292,3 +292,38 @@ ret = L.analyze({
 const foreignWarn = ret.warnings.filter((w) => /原文不存在/.test(w.message || ''));
 assert.strictEqual(foreignWarn.length, 2, JSON.stringify(ret.warnings));
 assert.ok(ret.warnings.every((w) => w.rule === 'tags'), 'foreign Tag kinds stay in the tags rule');
+
+// E405: the QA warning carries the canonical Tag identity and an explicit
+// foreign flag so the editor can mark only a kind absent from the source.
+// Merely having an extra copy of a source Tag kind is not a foreign hint.
+{
+  const sourceTag = {
+    t: 'tag', name: 'mq:rxt', tagKind: 'inline-self-closed',
+    canonicalKey: 'tag:["mq:rxt","inline-self-closed","source item",[["val","source item"]]]',
+  };
+  const foreignTag = {
+    t: 'tag', name: 'mq:rxt', tagKind: 'inline-self-closed',
+    canonicalKey: 'tag:["mq:rxt","inline-self-closed","tag 警告",[["val","警告"]]]',
+  };
+  ret = L.analyze({
+    source: [sourceTag, txt('abc')],
+    target: [foreignTag, txt('abc'), sourceTag],
+    rules: { tags: true },
+  });
+  const warning = ret.warnings.find((w) => w.tagForeign === true);
+  assert.ok(warning, JSON.stringify(ret.warnings));
+  assert.strictEqual(warning.tagCanonical, foreignTag.canonicalKey,
+    'foreign warning must carry the target canonical identity');
+  assert.match(warning.message, /原文不存在的 tag/);
+
+  ret = L.analyze({
+    source: [sourceTag, txt('abc')],
+    target: [sourceTag, sourceTag, txt('abc')],
+    rules: { tags: true },
+  });
+  const extraCopy = ret.warnings.find((w) => /多出 tag/.test(w.message));
+  assert.ok(extraCopy, JSON.stringify(ret.warnings));
+  assert.strictEqual(extraCopy.tagForeign, false,
+    'an extra copy of a Tag kind present in the source is not flagged foreign');
+  assert.strictEqual(extraCopy.tagCanonical, sourceTag.canonicalKey);
+}
