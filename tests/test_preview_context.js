@@ -248,7 +248,7 @@ const api = context.window.__mdPreviewContext.create({
   assert.deepStrictEqual(put.symbols[0].attributes, rawTag.attributes);
 
   // -------------------------------------------------------------------------
-  // Context card + preview-row map + first-preview single retry.
+  // Preview-row map + first-preview single retry.
   // Execute the real app.js functions (sliced from source, never copied).
   // -------------------------------------------------------------------------
   {
@@ -260,7 +260,6 @@ const api = context.window.__mdPreviewContext.create({
       assert.ok(start >= 0 && end > start, 'app.js slice missing: ' + startMarker);
       return appSrc.slice(start, end);
     }
-    const contextSlice = sliceBetween('function formatContextText(text) {', 'function applyWorkspaceCardVisibility() {');
     const previewInfoSlice = sliceBetween('function previewInfoLines(seg) {', 'function renderSegmentInfoExtras() {');
     const applyPreviewSlice = sliceBetween('function applyPreviewContext(rows, sourceMeta) {', 'const contextGate');
     const loadContextSlice = sliceBetween('async function loadContextForSegment(seg, index) {', 'function applySegmentInfo(data) {');
@@ -288,7 +287,7 @@ const api = context.window.__mdPreviewContext.create({
       console, JSON, Array, String, Object, Number, Map, Set, Math, Promise, Date,
       esc: (value) => String(value == null ? '' : value)
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
-      segments: [], state: { current: 0 }, uiConfig: { show_context_card: true },
+      segments: [], state: { current: 0 },
       previewRows: {}, previewContextDoc: '',
       currentDocumentUrl: 'https://example.test/memoqweb/editor/projects/p/docs/d',
       workspaceSource: 'engine-listRows',
@@ -307,78 +306,10 @@ const api = context.window.__mdPreviewContext.create({
     vm.createContext(vmContext);
     vm.runInContext(workspaceSource('async-core.js'), vmContext);
     vmContext.contextGate = vmContext.window.SerapiAsyncCore.createGate();
-    vm.runInContext(contextSlice + '\n' + previewInfoSlice + '\n' + applyPreviewSlice + '\n' + loadContextSlice, vmContext);
+    vm.runInContext(previewInfoSlice + '\n' + applyPreviewSlice + '\n' + loadContextSlice, vmContext);
     const flush = async () => { for (let i = 0; i < 12; i += 1) await Promise.resolve(); };
 
-    // --- Same-speaker previous-row context --------------------------------
-    const contextSegments = [
-      { no: 1, key: '1', speaker: 'Alice', src: 'oldest-src', tgt: 'oldest-tgt', maxLen: 0, previewTextLines: [] },
-      { no: 2, key: '2', speaker: 'Bob', src: 'bob-src', tgt: 'bob-tgt', maxLen: 0, previewTextLines: [] },
-      { no: 3, key: '3', speaker: 'Alice', src: 'prev2-src', tgt: 'prev2-tgt', maxLen: 0, previewTextLines: [] },
-      { no: 4, key: '4', speaker: 'Alice', src: 'prev1-src', tgt: 'prev1-tgt', maxLen: 0, previewTextLines: [] },
-      { no: 5, key: '5', speaker: 'Alice', src: 'current-src', tgt: '', maxLen: 0, previewTextLines: [] },
-      { no: 6, key: '6', speaker: 'Alice', src: 'after-src', tgt: 'after-tgt', maxLen: 0, previewTextLines: [] },
-      { no: 7, key: '7', speaker: '', src: 'no-speaker-src', tgt: '', maxLen: 0, previewTextLines: [] },
-    ];
-    vmContext.segments = contextSegments;
-    vmContext.state.current = 4;
-    vmContext.uiConfig.show_context_card = true;
-    vmContext.renderContext();
-    const speakerChip = pick('#ctxSpeaker');
-    const contextTrack = pick('#contextTrack');
-    const contextPanel = pick('#contextPanel');
-    assert.strictEqual(speakerChip.textContent, 'Alice');
-    assert.strictEqual(speakerChip.title, '同角色前文');
-    assert.strictEqual(contextPanel.hidden, false, 'context is visible when same-speaker rows exist');
-    assert.strictEqual((contextTrack.innerHTML.match(/data-no=/g) || []).length, 2,
-      'context shows at most two previous rows');
-    assert.ok(contextTrack.innerHTML.includes('data-no="4"') && contextTrack.innerHTML.includes('data-no="3"'),
-      'nearest previous same-speaker rows are shown');
-    assert.ok(contextTrack.innerHTML.indexOf('data-no="4"') < contextTrack.innerHTML.indexOf('data-no="3"'),
-      'the previous sentence comes before the one before it');
-    assert.ok(!contextTrack.innerHTML.includes('data-no="1"'),
-      'a third earlier same-speaker row is cut off by the two-row cap');
-    assert.ok(!contextTrack.innerHTML.includes('data-no="2"'), 'a different speaker is never context');
-    assert.ok(!contextTrack.innerHTML.includes('after-src') && !contextTrack.innerHTML.includes('data-no="6"'),
-      'rows after the current segment are never shown as context');
-    assert.ok(contextTrack.innerHTML.includes('上一句') && contextTrack.innerHTML.includes('上上句'));
-    assert.ok(contextTrack.innerHTML.includes('prev1-src') && contextTrack.innerHTML.includes('prev1-tgt'),
-      'context shows the previous source and translation');
-
-    // Speaker translations list the same-speaker rows with a non-empty target.
-    assert.strictEqual(pick('#ctxSpeakerTm').hidden, false);
-    assert.strictEqual(pick('#ctxTmCount').textContent, '3 条');
-    assert.ok(pick('#ctxTmList').innerHTML.includes('data-no="1"')
-      && pick('#ctxTmList').innerHTML.includes('data-no="4"'));
-
-    // A row without a speaker hides the card.
-    vmContext.state.current = 6;
-    vmContext.renderContext();
-    assert.strictEqual(pick('#ctxSpeaker').textContent, '—');
-    assert.strictEqual(pick('#ctxSpeaker').title, 'memoQ 没有返回该段角色');
-    assert.strictEqual(contextPanel.hidden, true, 'no speaker means no context card');
-    assert.strictEqual(contextTrack.innerHTML, '');
-
-    // Disabling the card prevents computing/showing any previous rows.
-    vmContext.state.current = 4;
-    vmContext.uiConfig.show_context_card = false;
-    vmContext.renderContext();
-    assert.strictEqual(contextPanel.hidden, true, 'disabled context card stays hidden');
-    assert.strictEqual(contextTrack.innerHTML, '', 'disabled context card renders no previous rows');
-    assert.strictEqual(pick('#ctxSpeaker').textContent, 'Alice', 'the speaker chip still reflects the row');
-    vmContext.uiConfig.show_context_card = true;
-
-    // Virtual scaffold rows cannot be used as previous context (they have no text).
-    contextSegments[3]._virtual = true;
-    vmContext.renderContext();
-    assert.strictEqual((contextTrack.innerHTML.match(/data-no=/g) || []).length, 2,
-      'a virtual previous row is skipped and the next real same-speaker row fills the slot');
-    assert.ok(contextTrack.innerHTML.includes('data-no="3"') && contextTrack.innerHTML.includes('data-no="1"'),
-      'skipping the virtual row falls back to earlier real rows');
-    assert.ok(!contextTrack.innerHTML.includes('data-no="4"'));
-    delete contextSegments[3]._virtual;
-
-    // --- applyPreviewContext -> speaker propagation -> context render -------
+    // --- applyPreviewContext -> speaker propagation -> segment info --------
     const newSegments = [
       { no: 1, key: '10', speaker: '', src: 'a', tgt: '', maxLen: 0, previewTextLines: [] },
       { no: 2, key: '11', speaker: '', src: 'b', tgt: '', maxLen: 0, previewTextLines: [] },
@@ -395,8 +326,6 @@ const api = context.window.__mdPreviewContext.create({
     assert.strictEqual(newSegments[0].speaker, 'Carol', 'previous rows also receive their preview speaker');
     assert.ok(infoExtrasCalls >= 1, 'preview rows refresh the segment info extras');
     assert.strictEqual(vmContext.previewRows[1].maxLen, 12);
-    assert.ok(contextTrack.innerHTML.includes('data-no="1"'),
-      'applying the preview speaker re-renders the context card with newly-known rows');
 
     // --- Segment info reads the latest preview-row map after virtual replacement.
     const replaced = { no: 1, key: '1-replaced', speaker: 'Carol', maxLen: 0, previewTextLines: [] };

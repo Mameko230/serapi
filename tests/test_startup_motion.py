@@ -273,8 +273,7 @@ function themeToneBehavior() {
   let current = {
     outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow', editor_font_size: 16,
     editor_line_style: 'zebra', tag_display: 'long', hit_order: 'tm', hit_insert_mode: 'caret',
-    line_count_mode: 'all', text_tone: 'standard', ui_font_size: 'comfortable',
-    show_context_card: true, show_dict_card: false,
+    line_count_mode: 'all', text_tone: 'standard', ui_font_size: 'comfortable', show_dict_card: false,
   };
   const localStorage = {
     getItem: (key) => (stored.has(key) ? stored.get(key) : null),
@@ -436,7 +435,6 @@ function snapshotHandoffBehavior() {
     'var state = { current: 0, currentLine: 0 };',
     'var statusDowngradeAllowed = new Set();',
     'var freshStatusAvailable = null;',
-    'var contextLines = [];',
     'var qaIssues = [];',
     'var hits = [];',
     'var projectInfo = {};',
@@ -576,7 +574,8 @@ function makeBootHarness(segments) {
     initHome: () => { events.push(['initHome', bodyClasses.contains('startup-booting'), !splashEl.hidden]); },
     scheduleEngineRefresh: log('scheduleEngineRefresh'), pollEngineForRealRows: log('pollEngineForRealRows'),
     maybeRestoreSession: log('maybeRestoreSession'),
-    renderSegmentList: log('renderSegmentList'), renderContext: log('renderContext'),
+    renderSegmentList: log('renderSegmentList'),
+    revealSegmentInList: log('revealSegmentInList'),
     renderEditor: (seg) => {
       events.push(['renderEditor', seg && seg.no, bodyClasses.contains('startup-booting'), !splashEl.hidden]);
     },

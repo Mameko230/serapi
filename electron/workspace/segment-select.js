@@ -501,6 +501,14 @@ async function restoreRememberedRow(options = {}) {
   }
   clearPendingRestore();
   selectSegment(no, "restore");
+  // Boot's first layout can still be measured while the startup veil/DOM is
+  // settling. Re-center once after the first paint as well; otherwise a fresh
+  // process (no browser scroll restoration) keeps the right active row but
+  // leaves the virtual list at scrollTop=0.
+  setTimeout(() => {
+    const live = getSegments()[state.current];
+    if (live && Number(live.no) === no) scrollSegmentListTo(no, "center");
+  }, 120);
   return true;
 }
 

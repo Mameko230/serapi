@@ -36,7 +36,6 @@
 
   state.current = 2;
   renderSegmentList();
-  renderContext();
   renderEditor(segments[2]);
   renderQA();
   renderHits();
@@ -44,13 +43,6 @@
   // Deterministic column split for the promo capture (even source/target).
   try { localStorage.setItem('serapi:split', '50'); } catch (_) {}
   applySplit(50);
-
-  // The current context card carries source and target; collapse the ribbon for
-  // the wide hero shot so the editor gets the room instead.
-  const context = document.querySelector('#contextPanel');
-  if (context) context.classList.add('collapsed');
-  const toggle = document.querySelector('#ctxToggle');
-  if (toggle) toggle.textContent = '展开';
 
   document.querySelector('#statusNote').textContent = 'QA · 点击检查项定位';
   const autosave = document.querySelector('#autosaveNote');
