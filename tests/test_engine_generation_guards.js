@@ -580,6 +580,8 @@ async function documentOpenStartsAtRememberedRowWindow() {
   assert.ok(h.events.some((event) => event[0] === 'apply' && event[1] === true),
     'E385: the snapshot is still installed as a document change');
   assert.strictEqual(h.getDocumentUrl(), NEW_DOC);
+  assert.strictEqual(h.toasts.some((message) => message.includes('文档已就绪')), false,
+    'background document readiness relies on the visible workspace state without a toast');
 }
 
 async function rememberedWindowFailureFallsBackToFirstSnapshot() {
@@ -613,6 +615,8 @@ async function bootInitialRowsUsesRememberedWindow() {
   assert.strictEqual(h.counters.listRows(), 0, 'E385: boot does not fetch the default first-100 window when memory exists');
   assert.strictEqual(Number(listed.value.rows[0].rowNo), 42);
   assert.strictEqual(Number(listed.value.total), 100);
+  assert.strictEqual(listed.docUrl, NEW_DOC,
+    'E385 boot: initial remembered-row read returns the document URL atomically for virtual block seeding');
 }
 
 async function periodicStatusOnlyRefreshKeepsLiveEditor() {

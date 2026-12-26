@@ -320,6 +320,7 @@ const TEST_CODE = `
   const rowStatusesAfterBoot = stats().rowStatuses;
   const scansAfterBoot = stats().scanRows;
 
+  const preFilterSelectionNo = Number(segments[state.current].no);
   // 1) 点击「确认」：只发一条原生状态过滤请求 + filterState 轮询，不做全文 rowStatuses 扫描。
   const filterReqBefore = stats().filterReq;
   stats().filterEvents.length = 0;
@@ -587,6 +588,9 @@ const TEST_CODE = `
   if (filterHits.length) fail("clear must drop filter hits");
   if (segList.scrollTop === 777) fail("clear must recenter the focused row, not restore the old pixel offset");
   if (!/class="seg active"/.test(segList.innerHTML)) fail("clear must keep the focused row active and visible");
+  if (Number(segments[state.current].no) !== preFilterSelectionNo) {
+    fail("clear must restore the selection from before filtering, got " + Number(segments[state.current].no));
+  }
   if (listNumbers().length !== 250) fail("clear must restore the full skeleton list");
   if (!filterInfo.hidden) fail("clear must hide the filter summary");
   if (state.statusFilter !== "all") fail("clear must reset the category");
@@ -883,6 +887,52 @@ const TEST_CODE = `
     clearTmReturn();
   }
 
+  // E403: two same-source rows. After jumping to the other row, the hit for
+  // the original row may only match the *current* row inside the loaded
+  // window. Do not stop and claim "TM 结果就是当前段": search the full corpus
+  // for the non-current target before concluding that.
+  {
+    const oldSegments = segments;
+    const oldProjectFile = projectInfo.file;
+    const oldCurrent = state.current;
+    const oldCurrentLine = state.currentLine;
+    const oldLoadCorpus = loadFullTextCorpus;
+    const oldEnsure = ensureSegmentSelected;
+    let corpusCalls = 0;
+    let selectedNo = 0;
+    try {
+      projectInfo.file = "synthetic.docx";
+      state.current = 0;
+      state.currentLine = 0;
+      setSegments([
+        { key: "similar-current", no: 2, src: "Alpha beta", tgt: "Current translation" },
+        { key: "similar-other", no: 3, src: "Gamma delta", tgt: "Other translation" },
+      ]);
+      loadFullTextCorpus = async () => {
+        corpusCalls += 1;
+        return { rows: [
+          { no: 1, key: "similar-origin", src: "Alpha beta", tgt: "Original translation" },
+          { no: 2, key: "similar-current", src: "Alpha beta", tgt: "Current translation" },
+        ] };
+      };
+      ensureSegmentSelected = async (no) => { selectedNo = no; return true; };
+      await jumpToTmHit({ type: "TM", doc: "synthetic.docx",
+        src: "Alpha beta", tgt: "Original translation", rowNo: null });
+      if (corpusCalls !== 1) fail("a loaded-window match on the current row must still search the full corpus");
+      if (selectedNo !== 1) fail("TM return jump picked the current similar row instead of the original row: " + selectedNo);
+      if (!tmReturnState || tmReturnState.origin.no !== 2)
+        fail("return jump must keep the current similar row as its origin");
+    } finally {
+      loadFullTextCorpus = oldLoadCorpus;
+      ensureSegmentSelected = oldEnsure;
+      projectInfo.file = oldProjectFile;
+      state.current = oldCurrent;
+      state.currentLine = oldCurrentLine;
+      setSegments(oldSegments);
+      clearTmReturn();
+    }
+  }
+
   // E315/E316: a global remote invalidation abandons the current foreground
   // request; it must open a fresh-epoch request and settle the loading UI
   // without requiring the user to re-select the row.
@@ -1073,7 +1123,7 @@ const TEST_CODE = `
   stats().hitsSlots[beforeReplacement.key] = { status: "done", ok: true, rowId: beforeReplacement.key,
     hits: [] };
   await waitFor("same-row normalize", () => stats().normalizeHits.length === 1);
-  applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0, contextLines: [], qa: [], project: {},
+  applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0, qa: [], project: {},
     segments: segments.map((seg, idx) => idx === 0 ? ({ ...seg }) : seg) });
   if (segments[0] === beforeReplacement) fail("snapshot must replace the row object for this regression");
   const replacementReply = stats().normalizeHits.shift();
@@ -1131,7 +1181,7 @@ const TEST_CODE = `
   hits = keepHits;
   const snapshotSegments = () => segments.map((seg) => ({ ...seg }));
   const implicitRefresh = applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0,
-    contextLines: [], qa: [], project: {}, segments: snapshotSegments() });
+    qa: [], project: {}, segments: snapshotSegments() });
   if (!implicitRefresh) fail("snapshot without hits was not applied");
   if (hits !== keepHits)
     fail("applySnapshot without a hits field must preserve the visible hits: " + JSON.stringify(hits));
@@ -1145,7 +1195,7 @@ const TEST_CODE = `
   if (String(snapshotHitList.innerHTML).includes("没有记忆或术语命中"))
     fail("applySnapshot without hits must not render the empty-hits message");
   const explicitHits = [{ type: "TB", res: "tb", doc: "synthetic.docx", rowNo: 1, src: "SNAPSHOT-EXPLICIT", tgt: "explicit" }];
-  applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0, contextLines: [], qa: [],
+  applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0, qa: [],
     project: {}, segments: snapshotSegments(), hits: explicitHits });
   if (hits !== explicitHits)
     fail("applySnapshot with an explicit hits array must install those hits: " + JSON.stringify(hits));
@@ -1166,12 +1216,12 @@ const TEST_CODE = `
   dictSection.hidden = false;
   dictTermEl.textContent = "USER-LOOKUP";
   dictMeaningEl.textContent = "user meaning";
-  applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0, contextLines: [], qa: [], project: {},
+  applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0, qa: [], project: {},
     segments: snapshotSegments(), dictionary: null });
   if (dictSection.hidden !== false) fail("applySnapshot with dictionary:null must not hide a user dictionary result");
   if (dictTermEl.textContent !== "USER-LOOKUP")
     fail("a snapshot without a dictionary must not clear the user's dictionary card");
-  applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0, contextLines: [], qa: [], project: {},
+  applySnapshot({ source: "engine-listRows", current: 0, currentLine: 0, qa: [], project: {},
     segments: snapshotSegments(), dictionary: { term: "SNAPSHOT-WORD", reading: "reading", meaning: "meaning", source: "Synthetic" } });
   if (dictSection.hidden !== false) fail("a snapshot dictionary keeps the dictionary card visible");
   if (dictTermEl.textContent !== "SNAPSHOT-WORD" || dictMeaningEl.textContent !== "meaning")
@@ -1590,22 +1640,16 @@ const TEST_CODE = `
   }
   localStorage.removeItem("serapi:assetHistory");
 
-  // Context/dictionary card visibility: the real app owner applies both flags.
+  // Dictionary card visibility: the real app owner applies the flag.
   const dictSectionEl = document.querySelector("#dictSection");
-  const contextPanelEl = document.querySelector("#contextPanel");
   const prevDictCard = uiConfig.show_dict_card;
-  const prevContextCard = uiConfig.show_context_card;
   uiConfig.show_dict_card = true;
-  uiConfig.show_context_card = false;
   applyWorkspaceCardVisibility();
   if (dictSectionEl.hidden) fail("show_dict_card=true must reveal #dictSection");
-  if (!contextPanelEl.hidden) fail("show_context_card=false must hide #contextPanel");
   uiConfig.show_dict_card = false;
-  uiConfig.show_context_card = true;
   applyWorkspaceCardVisibility();
   if (!dictSectionEl.hidden) fail("show_dict_card=false must hide #dictSection");
   uiConfig.show_dict_card = prevDictCard;
-  uiConfig.show_context_card = prevContextCard;
   applyWorkspaceCardVisibility();
 
   console.log("FILTER_RUNTIME_TEST: PASS (offline only)");
@@ -1654,7 +1698,7 @@ function buildHost(hostStats) {
       status: String(row.status || 'untranslated'), rate: null, qa: 0,
       speaker: '', locked: false, comments: 0, contextId: '', maxLen: 0,
     })),
-    contextLines: [], qa: [], hits: [], dictionary: null,
+    qa: [], hits: [], dictionary: null,
   });
   const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const host = {
@@ -1880,7 +1924,6 @@ function makeWindowHitsHarness() {
     perfOn: false, perfAdd: () => {}, uiConfig: {}, segRowEstimate: () => 20,
     segWindowThreshold: 500, segWindowOverscan: 100, segRowHeights: {},
     statusClassOf: () => '', statusLabel: (value) => String(value || ''), normalizeStatus: (value) => value,
-    renderContext: () => {},
     applySnapshot: (snapshot) => {
       events.push(['applySnapshot', Number(snapshot.current) || 0]);
       segments = snapshot.segments;

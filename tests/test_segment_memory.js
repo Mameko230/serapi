@@ -102,7 +102,9 @@ function makeHarness(options) {
     focusTargetLine: (line, atStart) => calls.push(['focus', line, atStart]),
     loadHitsForSegment: () => Promise.resolve(), renderEditor: (seg) => calls.push(['render', seg.no]),
     renderQA: noop, scheduleLiveQaLint: noop, scheduleAmbientWork: noop,
-    scheduleSegmentListRender: noop, scrollSegmentListTo: noop, updateSegReturn: noop,
+    scheduleSegmentListRender: noop, scrollSegmentListTo: (no, block) => {
+      if (opts.captureScroll) calls.push(['scroll', Number(no), block]);
+    }, updateSegReturn: noop,
     ensureSegmentVisible: noop, loadSegmentDetail: (index) => calls.push(['detail', index]),
     loadContextForSegment: noop, scheduleSimilarRefresh: noop, clearPaneSelections: noop,
     getSegments: () => segments,
@@ -281,7 +283,7 @@ function makeBootContext(restoreResult, bootSource, options) {
     pollEngineForRealRows: log('pollEngineForRealRows'),
     maybeRestoreSession: log('maybeRestoreSession'),
     renderSegmentList: () => { events.push('renderList'); },
-    renderContext: () => { events.push('renderContext'); },
+    revealSegmentInList: (no, block) => { events.push('reveal:' + no + ':' + block); },
     renderEditor: (seg) => { events.push('renderEditor:' + (seg && seg.no)); },
     renderQA: log('renderQA'),
     renderHits: log('renderHits'),
@@ -339,6 +341,11 @@ async function bootWorkspaceOrderBehavior() {
     'the remembered row restore runs after the preload settles');
   assert.ok(restoreIdx > h1.events.indexOf('renderList'),
     'the first list paint happens before the restored selection is applied');
+  const bootRevealIdx = h1.events.indexOf('reveal:1:center');
+  assert.ok(bootRevealIdx > h1.events.indexOf('enterWorkspace')
+    && bootRevealIdx > h1.events.indexOf('class-remove:workspace-booting')
+    && bootRevealIdx < h1.events.indexOf('finishStartupVeil'),
+    'boot re-centers the restored remembered row after layout is visible and before finishing the veil');
   assert.ok(restoreIdx < h1.events.indexOf('enterWorkspace'),
     'the workspace view is entered only after the restore attempt');
   const removeIdx = h1.events.indexOf('class-remove:workspace-booting');
@@ -409,6 +416,26 @@ async function bootWorkspaceOrderBehavior() {
 }
 
 async function main() {
+  {
+    // Boot can finish restoring the model before the virtual list has its
+    // final geometry. The restore path must re-center after the first paint,
+    // not rely only on the synchronous nearest-scroll or browser reload state.
+    const savedSetTimeout = context.setTimeout;
+    const timers = [];
+    context.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
+    try {
+      const h = makeHarness({ memory: { [DOC_URL]: { no: 2, key: 'k2' } }, captureScroll: true });
+      assert.strictEqual(await h.api.restoreRememberedRow(), true);
+      assert.ok(h.calls.some((call) => Array.isArray(call) && call[0] === 'scroll'
+        && call[1] === 2 && call[2] === 'nearest'), 'restore still performs its immediate nearest scroll');
+      for (const timer of timers.filter((entry) => entry.ms === 120)) timer.fn();
+      assert.ok(h.calls.some((call) => Array.isArray(call) && call[0] === 'scroll'
+        && call[1] === 2 && call[2] === 'center'),
+        'a restore re-centers the remembered row after the first paint settle');
+    } finally {
+      context.setTimeout = savedSetTimeout;
+    }
+  }
   {
     const h = makeHarness();
     h.api.selectSegment(2);

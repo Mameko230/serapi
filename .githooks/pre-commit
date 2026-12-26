@@ -14,4 +14,5 @@ PY=".venv314/Scripts/python.exe"
 [ -x "$PY" ] || PY="python3"
 [ -x "$PY" ] || PY="python"
 
+"$PY" scripts/check_secrets.py --staged || exit 1
 exec "$PY" tests/test_process_guards.py --staged

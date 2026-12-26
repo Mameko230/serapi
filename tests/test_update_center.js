@@ -11,6 +11,7 @@ const elements = {
 let checked = 0;
 let lastOptions = null;
 let progressBound = false;
+const toasts = [];
 const host = {
   checkUpdate: async (options) => {
     checked += 1;
@@ -38,7 +39,7 @@ const api = context.window.SerapiUpdateCenter.create({
   document: { querySelector: (sel) => elements[sel] || null },
   window: { serapiHost: host, addEventListener() {} },
   storage,
-  toast: () => {},
+  toast: (message) => toasts.push(String(message)),
   i18nText: (key, params, fallback) => fallback || key,
 });
 
@@ -82,6 +83,7 @@ return (async () => {
   await api.run(false);
   assert.strictEqual(elements['#updateState'].textContent, '检查失败：HTTP 503',
     'plain HTTP failures show the status code');
+  assert.deepStrictEqual(toasts, [], 'automatic update-check failures update settings state without a bottom toast');
 
   // Launch auto-check: one delayed (2.5 s) unforced check, not a synchronous one.
   host.checkUpdate = async (options) => {
@@ -100,5 +102,6 @@ return (async () => {
   assert.strictEqual(checked, beforeAuto + 1, 'the launch timer runs one automatic check');
   assert.strictEqual(lastOptions.force, false, 'the launch auto-check is not forced');
   assert.match(elements['#updateState'].textContent, /已是最新版本/);
+  assert.deepStrictEqual(toasts, [], 'an automatic up-to-date result must not toast the current version');
   console.log('UPDATE_CENTER_TEST: PASS');
 })().catch((err) => { console.error(err); process.exitCode = 1; });

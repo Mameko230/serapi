@@ -115,15 +115,15 @@ function makeDictionaryHarness(options = {}) {
     return el;
   };
   const elements = {};
-  for (const id of ['dictOverlay', 'dictModal', 'dictEntries', 'dictReadingRow', 'dictReading',
-    'dictForms', 'dictTitle', 'dictSourceLabel', 'dictSourceNav', 'dictCount', 'dictSummary', 'dictMeaning',
+  for (const id of ['dictOverlay', 'dictModal', 'dictEntries', 'dictvReadingRow', 'dictvReading',
+    'dictvForms', 'dictReading', 'dictTitle', 'dictSourceLabel', 'dictSourceNav', 'dictCount', 'dictSummary', 'dictMeaning',
     'dictClose', 'dictSearchForm', 'dictSearchInput', 'dictSearchSubmit', 'dictTerm',
     'dictSection', 'dictSectionNote', 'openDict']) {
     elements[id] = makeElement(id);
   }
   elements.dictSource = makeElement('dictSource');
   elements.dictOverlay.hidden = true;
-  elements.dictReadingRow.hidden = true;
+  elements.dictvReadingRow.hidden = true;
   elements.dictTerm.textContent = options.dictTerm || '—';
   const app = makeElement('app');
   const codePane = makeElement('codePane');
