@@ -137,6 +137,7 @@ PR 描述中的以下字段由既有 PR CI 的 `tests/test_governance.py` 读取
 - `## 变更分级`：恰好勾选一个 `- [x] A/B/C 类`。
 - 操作影响：从 `## 操作影响（独立于 A/B/C）` 中的 `- 操作影响：…` 和 `## 任务卡` 中的 `- 数据与操作影响：…` 两处读取声明（至少一处）；合计必须只命中 `无持久副作用 / 本地可逆 / 真实外部写入 / 不可逆` 之一，多处声明必须一致。模板未改的多选值会被拒绝。
 - `Docs impact`：只在 `## Docs impact` 节读取，必须恰有一个 `- Docs impact：…`；值必须是 `已更新 <受影响文档>` 或 `Docs: no-impact — 原因：<实际原因>`，模板占位值、无原因或多条声明会被拒绝。
+- `## 最小验证`：必须恰有一条 `- 产物形态：<CODE>`（`OFFLINE / DEV / PACKAGED / INSTALLED`）和一条 `- 外部环境：<CODE>`（`SYNTHETIC / REAL_EXTERNAL`）。两轴独立声明、不是取最高；词表与声明用语见 `docs/GUARD_STANDARD.md` 第 11 节，校验器只查格式、不证明真实性。
 
 本检查只解析结构，不判断分类/影响是否选得对，也不证明 Docs impact 真实充分；这些仍由作者和 reviewer 负责。它只防遗漏，不是防篡改边界（同一 PR 可以修改校验器），最终仍靠 reviewer/CODEOWNERS 和受保护分支。本地可运行 `python scripts/check_pr_metadata.py --body-file <PR 正文文件>`。CI 入口是现有 `check_arch`/`test_governance`，没有额外检查名。
 

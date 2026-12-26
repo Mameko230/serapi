@@ -98,6 +98,8 @@
 
 ## 最小验证
 
+- 产物形态：OFFLINE / DEV / PACKAGED / INSTALLED（见 `docs/GUARD_STANDARD.md` 第 11 节）
+- 外部环境：SYNTHETIC / REAL_EXTERNAL（同上）
 - 命令：
 - 修复前失败证据：
 - 修复后通过证据：
