@@ -17,6 +17,7 @@
 - E443–E453 P2 隐私加固（11 项全收口，ADR-0033）：Cookie 只提升受信 memoQ host；日志结构脱敏并按默认不写 body、perf 白名单、证书主机名 hash、删除 host:capture；workspace 加 CSP；诊断 env 限 dev/loopback/安全 shape；bridge 事件默认不带 pathname；词典读取有界；localStorage 文档/项目键 hash 化、记住上次文档改显式 opt-in、设置新增“清除本机文档痕迹”危险确认入口。
 - E454 跨行选区粘贴后的 Ctrl+Z 被渲染期 DOM custody reconcile 覆盖：target-edit 撤销恢复模型后调用 renderEditor 时，模型又等于上次渲染文本而 DOM 仍是粘贴后内容，editor-render 的 DOM custody reconcile 把旧 DOM 收编回模型，撤销看似无效。修复为 `renderEditor(seg,{skipReconcile:true})`（app wrapper 透传 options），撤销恢复后的 render 明确 model 权威、跳过这次 DOM custody；dev 真机复测 Ctrl+Z 后文本/DOM 恢复为 baseline，dirty=true 待保存。
 - E455 保存后重载 workspace 显示 Engine 旧视图：直接写行后 `row-view-stale` 只置 stale、等下次显示 Engine 才 reload；workspace 重载（Ctrl+R/页面重载）时 Engine 仍隐藏，`readSegment` 从挂载中的旧 Engine DOM 返回旧译文，覆盖新 `listRows` 快照。修复为 workspace 每次 `did-finish-load` 时若 `engineViewStale` 即走既有 `reloadEngineNow` 刷新 offscreen Engine（新视图不动）；不改写回、存储或 IPC。
+- E456 E455 残余盲区：Engine 在后台重载后目标行未挂载时，workspace 经 provisional 正文保存成功不会发 `row-view-stale`（bridge 仅在 `view` 存在时发），之后 `readSegment` 仍读到 Engine 页旧标记内容，而 workspace/model/listRows 已是新内容。修复为直接写成功后无论是否挂载 view 都发 stale 请求，让既有 E455 重载/显示刷新覆盖这条路径；不改写回、存储或 IPC。
 - E404 冷启动登录后打开带记忆段的文档不自动回工作区：E385 的 jumpToRows 取行绕过了只监听 listRows 的自动收起；两种取行 API 统一触发一次性自动返回，并真正遵守“引擎自动关闭”开关。
 - E403 同文档 TM 两段相似结果往返跳转：已加载窗口先匹配到当前段后不再查全文，误报“TM 结果就是当前段”；当前段命中后继续查全文并选真正的原段。
 - E402 切段肉眼卡顿：相似句抽屉隐藏时每次选择仍同步全量计算候选；改用签名/相似度缓存与预计算相似表，相邻段切换不重算全量。
@@ -28,6 +29,7 @@
 |---|---|---|---|---|---|
 | 待发版 | fix | E454 跨行粘贴后 Ctrl+Z 被 render 的 DOM custody reconcile 覆盖：撤销恢复模型后 render 跳过 reconcile（`renderEditor(seg,{skipReconcile:true})`） | 本 PR | agent | tests/test_editor_render_guard.js、test_target_edit.js 行为回归；真实 dev 测试文档复测通过；安装版待复测 |
 | 待发版 | fix | E455 保存后重载 workspace 显示 Engine 旧视图：workspace `did-finish-load` 时若 Engine 视图 stale 即刷新 offscreen 视图，readSegment 与 listRows 恢复一致 | 本 PR | agent | electron/tests/security-contract.js 行为回归（先红后绿）；真实 dev 主进程重启后复测通过；安装版待复测 |
+| 待发版 | fix | E456 未挂载 Engine view 时保存不发 stale 导致 readSegment 读到旧内容：直接写成功后无条件发 `row-view-stale`，复用 E455 重载/显示刷新 | 本 PR | agent | tests/test_direct_write.js 先红后绿；打包版 2.5.6 修复前复现，修复后重建包复测见 release PR/SMOKE_RESULTS |
 | 待发版 | fix | E443 P2-01 会话 Cookie 只提升受信 memoQ host（配置/历史 origin 派生 allowlist，未知 fail-closed），第三方 SSO/OAuth Cookie 不续期 | 本 PR | agent | electron/tests/session-cookies-contract.js 先红后绿；待真机 |
 | 待发版 | fix | E444 P2-02 URL/body 结构脱敏：projects/docs 路径段任意值→`<project>`/`<doc>`，GUID/hex/query/userinfo 遮蔽；纯函数 electron/log-redact.js | 本 PR | agent | electron/tests/log-redact-contract.js + host-contract；待真机 |
 | 待发版 | fix | E445 P2-03 本地持久化隐私：row memory/tag profile/quick-term map key hash 化（旧明文读迁移）；remember 默认 opt-out；forget/off 清 URL+记忆+项目规则不删草稿；设置新增清除本机文档痕迹（确认后含草稿） | 本 PR | agent | tests/test_audit_privacy_workspace.js、test_audit_privacy_clear.js + 回归；待真机 |
@@ -94,6 +96,14 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E456 未挂载 Engine view 时保存未发 stale，readSegment 读到旧内容（2026-12-27，B 类缺陷修复）
+
+- **现象（真实 2.5.6 打包版 win-unpacked 冒烟发现，隔离 smoke profile）**：Engine 在后台 reload 后目标行未挂载（隐藏态），workspace 用 `listRows`/provisional 正文编辑第 3 段并 Ctrl+S。保存后 workspace model/DOM 与 `listRows` 均为 baseline（68 字、无临时标记），但 `readSegment` 仍返回 Engine 页中的旧 `P2CONFIRM` 标记；workspace 重载后 `readSegment` 仍旧，`showEngine` 后也仍旧，与 E455 同类但发生在“写时没有挂载 view”的路径。
+- **根因**：`bridge/segment_api.js` 的 `writeSegment` 仅在 `if (view)`（`findViewByRow`/activeView 命中）时 push `row-view-stale`。Engine 后台 reload 后目标行未挂载时 `view=null`，workspace 保存成功也不会置 `engineViewStale`；E455 的 workspace `did-finish-load` helper 与“下次显示 Engine reload”因此都不触发，Engine 页面继续保留旧行/缓存快照，`readSegment` 读旧内容。
+- **修复**：直接写成功（`putRow` 成功）后**无论是否找到挂载 view** 都 `deps.push('row-view-stale', {rowNo,rowId})`；main/E455 的刷新语义不变（隐藏态记录 stale，下次 workspace load 或 Engine 显示时只读 reload；可见时按既有路径立即 reload）。不改变单次 PUT、不向活 ProseMirror dispatch、不改写回/确认/状态/存储/IPC。
+- **守卫**：`tests/test_direct_write.js` 首段改为断言未挂载写入也发 `row-view-stale`（修复前断言失败，先红）；挂载 view 段仍断言单 PUT、零 dispatch、stale 请求存在（后绿）；`test_audit_bridge_privacy.js`、`test_audit_write_path.js`、`electron/tests/security-contract.js` 通过。真实 2.5.6 打包版 pre-fix 已复现上述旧标记；修复后的 2.5.6 重建包复测结果见 `SMOKE_RESULTS.md` / release PR。
+- **边界/数据**：只多一个既有 stale 事件，使未挂载写入后下一次 Engine 显示/workspace reload 走既有只读 reload；无新存储/网络/日志/API；不丢弃草稿；回滚 = revert `bridge/segment_api.js` 与该测试断言/文档。
 
 ### E455 保存后重载 workspace 显示 Engine 旧视图（2026-12-26，B 类缺陷修复）
 

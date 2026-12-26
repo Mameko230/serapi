@@ -166,6 +166,12 @@
 | E452 certificate-error 日志只写 origin/subject 8 位稳定 hash（issuer/error/trusted 保留），无真实客户主机名 | `electron/tests/net-trust-contract.js`、`privacy-hardening-contract.js::testCertificateLogTags` | 离线通过，待真机 |
 | E453 SERAPI_NET_LOG 默认无 body/#BODY；仅 `SERAPI_NET_LOG_BODY=1` opt-in 并结构脱敏+截断；文档不再承诺可直接贴 issue | `electron/tests/host-contract.js::testEngineBodyLogRedaction`、`privacy-hardening-contract.js::testBodyOptInDocs`、CONTRIBUTING/AGENT_CHECKLIST 断言 | 离线通过，待真机 |
 
+## 2026-12-27 E456 未挂载 Engine view 的保存也必须标记 stale（E455 残余盲区）
+
+| 不变量 | 守卫 | 状态 |
+|---|---|---|
+| E456 `writeSegment` 直接写成功后无论 view 是否挂载都发 `row-view-stale`；未挂载/后台重载写入后，下一次 workspace 重载或 Engine 显示会只读刷新，`readSegment` 不再返回旧标记；单 PUT/不 dispatch/不改变写回协议仍成立 | `tests/test_direct_write.js`（未挂载与挂载 stale 断言，先红后绿）、`tests/test_audit_bridge_privacy.js`、`tests/test_audit_write_path.js`、`electron/tests/security-contract.js::testWorkspaceReloadRevivesStaleEngineView` | 离线通过；2.5.6 打包版 pre-fix 复现，重建包复测见 release PR/SMOKE_RESULTS；安装版待复测 |
+
 ## 2026-12-26 E455 workspace 重载与 stale Engine 视图一致性（E381 边界）
 
 | 不变量 | 守卫 | 状态 |

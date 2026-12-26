@@ -231,6 +231,10 @@
 - 修复：hits-core `tmJumpMatchScore/tmJumpPick` 加可选 ignoreWhitespace（去全部空白的第二遍）；app `pickFrom` 每个 source 候选先 exact 再 ignoreWhitespace，仍先 hit.src→srcPlain、loaded→corpus、target/rowNo tie-break 保留。不改显示文本。
 - 守卫：`tests/test_hits_core.js`（换行空格 case）、`tests/test_filter_runtime.js`（可见源去空格后走真实 ensureSelected）；**live dev**：reload 后点同一 `.hit-jump[1]` → toast 已跳到 #222，当前段2→222，出现 `← 回到先前段 #2`，点击回2并隐藏。离线全量155/155、Electron12/12、check_arch PASS；待安装版复测。
 
+## 2026-12-27 E456 未挂载 Engine view 保存与 P0-03 内容一致性
+
+- **P0-03 不丢译文/显示一致（E456）**：Engine 后台 reload 后目标行未挂载时，workspace 保存成功也必须发 `row-view-stale`（bridge `writeSegment` 无条件 push），让既有 E455 workspace 重载 helper/下次显示只读 reload 刷新 Engine，避免 `readSegment` 返回旧标记。守卫 `tests/test_direct_write.js` 未挂载 stale 断言（先红后绿）、`test_audit_bridge_privacy.js`、`test_audit_write_path.js`、`electron/tests/security-contract.js`；2.5.6 打包版 pre-fix 复现，修复后重建包复测见 release PR/SMOKE_RESULTS。无新存储/网络/日志，写回仍单 PUT、不 dispatch 活编辑器。
+
 ## 2026-12-26 E455 保存后 workspace 重载显示 stale Engine 与 P0-03 内容一致性
 
 - **P0-03 不丢译文/显示一致**：E455 修复保存后 Engine 旧视图未随 workspace 重载刷新、`readSegment` 返回旧译文覆盖新 `listRows` 的问题。workspace `did-finish-load` 时对 `engineViewStale` 调用既有 `reloadEngineNow`；不改变写回/确认/状态权威，也不丢弃数据。守卫 `electron/tests/security-contract.js::testWorkspaceReloadRevivesStaleEngineView`（先红后绿）；真实 dev 主进程重启后复测通过（保存→重载保留新标记、清理后 baseline，重载瞬间 pending 详情可由显示 Engine 挂载恢复），安装版待复测。

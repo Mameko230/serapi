@@ -181,6 +181,12 @@
 | E452 | `certificate-error` 日志写真实客户 origin 主机名与证书 subject | 直接 console.warn 原始 origin/subject；审计设计原为诊断方便 | `electron/tests/net-trust-contract.js`、`privacy-hardening-contract.js::testCertificateLogTags`（8-hex hash，无明文 host/subject）；离线通过，待真机 |
 | E453 | `SERAPI_NET_LOG` body 默认写 4xx/5xx 自由文本，可能含账号/项目名/正文；文档称可直接贴 issue | body 默认附加 CDP debugger/写 `#BODY`，只做标识符脱敏；文档过度承诺 | `host-contract.js::testEngineBodyLogRedaction`（默认零 body + `SERAPI_NET_LOG_BODY=1` opt-in 仍脱敏）、`privacy-hardening-contract.js::testBodyOptInDocs`；离线通过，待真机 |
 
+## 2026-12-27 打包版冒烟发现并修复 E456：未挂载 Engine view 时保存不发 stale
+
+| ID | 现象 | 根因 | 守卫 / 状态 |
+|---|---|---|---|
+| E456 | 2.5.6 打包版隔离 smoke：Engine 后台重载后目标行未挂载（隐藏态），workspace provisional 编辑第 3 段并 Ctrl+S；model/DOM、`listRows` 均 baseline 无标记，但 `readSegment` 仍返回旧 `P2CONFIRM` 标记，workspace 重载与 showEngine 后仍旧 | `segment_api.writeSegment` 仅在 `if (view)` 时 push `row-view-stale`；未挂载 view 时保存成功不置 `engineViewStale`，E455 的 workspace 重载 helper 与下次显示 reload 均不触发，Engine 页保留旧快照 | **E456（已实现；修复前在 2.5.6 打包版复现，重建包复测见 release PR/SMOKE_RESULTS）**：直接写成功后无条件 `deps.push('row-view-stale', {rowNo,rowId})`，复用 E455/main 既有刷新；单 PUT/不 dispatch 活编辑器不变。守卫 `tests/test_direct_write.js` 未挂载 stale 断言先红后绿；audit bridge privacy/write path + security-contract PASS。 |
+
 ## 2026-12-26 真机发现并修复 E455：保存后重载 workspace 显示 Engine 旧视图
 
 | ID | 现象 | 根因 | 守卫 / 状态 |
