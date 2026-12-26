@@ -284,7 +284,6 @@ function makeBootContext(restoreResult, bootSource, options) {
     maybeRestoreSession: log('maybeRestoreSession'),
     renderSegmentList: () => { events.push('renderList'); },
     revealSegmentInList: (no, block) => { events.push('reveal:' + no + ':' + block); },
-    renderContext: () => { events.push('renderContext'); },
     renderEditor: (seg) => { events.push('renderEditor:' + (seg && seg.no)); },
     renderQA: log('renderQA'),
     renderHits: log('renderHits'),

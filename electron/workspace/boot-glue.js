@@ -55,7 +55,6 @@ window.SerapiBootGlue = (() => {
     refreshTagProfile,
     refreshWorkspaceFromEngine,
     rejectCurrentSegment,
-    renderContext,
     renderEditor,
     preloadRememberedRowForBoot,
     restoreRememberedRow,
@@ -748,7 +747,6 @@ async function bootWorkspace() {
     return;
   }
   renderSegmentList();
-  renderContext();
   renderEditor(segments[state.current]);
   renderQA();
   renderHits();

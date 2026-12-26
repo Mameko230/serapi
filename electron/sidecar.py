@@ -159,7 +159,6 @@ def _public_config(cfg):
         "hit_insert_mode": cfg.get("hit_insert_mode") or "caret",
         "line_count_mode": cfg.get("line_count_mode") or "all",
         "ui_font_size": cfg.get("ui_font_size") if cfg.get("ui_font_size") in ("standard", "comfortable") else "comfortable",
-        "show_context_card": cfg.get("show_context_card") is not False,
         "show_dict_card": cfg.get("show_dict_card") is True,
         "dict_personal_first": cfg.get("dict_personal_first") is not False,
     }
@@ -364,8 +363,6 @@ def _workspace_normalize(params):
         return {"ok": False, "error": "no-rows"}
     rows.sort(key=lambda r: r["no"])
     current = 0
-    # Context is intentionally omitted for the real path until segment info is
-    # available; the UI handles an empty context list.
     project = (params or {}).get("project") or {}
     snapshot = {
         "synthetic": False,
@@ -383,7 +380,6 @@ def _workspace_normalize(params):
         "current": current,
         "currentLine": 0,
         "segments": rows,
-        "contextLines": [],
         "qa": [],
         "dictionary": None,
     }
@@ -564,42 +560,6 @@ def _workspace_normalize_hits(params):
             "readOnly": bool(hit.get("readOnly") or hit.get("ReadOnlyTb")),
         })
     return {"ok": True, "hits": out[:60]}
-
-
-def _workspace_normalize_context(params):
-    """Normalize memoQ preview-context rows into the five-line ribbon."""
-    raw_rows = (params or {}).get("rows") or []
-    if not isinstance(raw_rows, list):
-        return {"ok": False, "error": "context-rows-not-list"}
-    try:
-        current = int((params or {}).get("currentNo") or 0)
-    except (TypeError, ValueError):
-        current = 0
-    by_no = {}
-    for row in raw_rows:
-        if not isinstance(row, dict):
-            continue
-        try:
-            no = int(row.get("rowNo"))
-        except (TypeError, ValueError):
-            continue
-        by_no[no] = row
-    slots = [("前 · 2", -2), ("前 · 1", -1), ("当前", 0), ("后 · 1", 1), ("后 · 2", 2)]
-    lines = []
-    for label, offset in slots:
-        row = by_no.get(current + offset) or {}
-        text = str(row.get("sourcecell") or "").strip()
-        if not text and offset == 0:
-            text = str((params or {}).get("currentText") or "").strip()
-        if not text:
-            speaker = str(row.get("speaker") or "").strip()
-            max_len = row.get("maxLen")
-            if speaker:
-                text = speaker
-            elif max_len:
-                text = "%s 字上限" % max_len
-        lines.append([label, text[:160]])
-    return {"ok": True, "contextLines": lines}
 
 
 _DICT_SERVICE = None
@@ -840,8 +800,6 @@ def _config_update(params):
         if value not in ("standard", "comfortable"):
             return {"ok": False, "error": "bad-ui-font-size"}
         cfg["ui_font_size"] = value
-    if "show_context_card" in data:
-        cfg["show_context_card"] = bool(data.get("show_context_card"))
     if "show_dict_card" in data:
         cfg["show_dict_card"] = bool(data.get("show_dict_card"))
     if "dict_personal_first" in data:
@@ -972,7 +930,6 @@ METHODS = {
     "workspace.normalize_segment": _workspace_normalize_segment,
     "qa.config": _qa_config,
     "workspace.normalize_hits": _workspace_normalize_hits,
-    "workspace.normalize_context": _workspace_normalize_context,
     "dictionary.query": _dictionary_query,
     "dictionary.info": _dictionary_info,
     "dictionary.add": _dictionary_add,

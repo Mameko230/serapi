@@ -32,12 +32,10 @@ const EDITOR = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace
   segments.find = () => { throw new Error('O(N^2) segments.find must not be called'); };
   const previewRows = {};
   let infoCalls = 0;
-  let contextCalls = 0;
   const context = {
     segments, previewRows, state: { current: 0 }, Number, Array, Map, console,
     engineSync: { getDocumentGeneration: () => 7 },
     renderSegmentInfoExtras: () => { infoCalls += 1; },
-    renderContext: () => { contextCalls += 1; },
   };
   vm.createContext(context);
   vm.runInContext(source + '\ncontextApply = applyPreviewContext;', context);
@@ -49,7 +47,6 @@ const EDITOR = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace
   rows.push({ rowNo: 999, maxLen: 1 }, { rowNo: 'bad', maxLen: 2 }, null);
   context.contextApply(rows);
   assert.strictEqual(infoCalls, 1);
-  assert.strictEqual(contextCalls, 1);
   assert.strictEqual(Object.keys(previewRows).length, 80);
   assert.strictEqual(previewRows[1].maxLen, 40);
   assert.strictEqual(previewRows[1].speaker, undefined, 'speaker is applied to seg, not retained twice');
