@@ -407,6 +407,8 @@ function applyDocumentFilterResult(result, meta, options) {
   if (!ctx.filterIsActive && !opts.keepScroll) {
     const list = document.querySelector("#segList");
     ctx.filterSavedScrollTop = list ? list.scrollTop : 0;
+    const origin = ctx.segments[ctx.state.current];
+    ctx.filterOriginNo = origin ? Number(origin.no) : 0;
   }
   const statusSource = String((result && result.statusSource) || "");
   ctx.filterIsActive = true;
@@ -456,12 +458,21 @@ function clearAppliedFilter(options) {
   ctx.filterIsActive = false;
   ctx.filterHits = [];
   ctx.filterMeta = null;
+  const originNo = Number(ctx.filterOriginNo) || 0;
+  ctx.filterOriginNo = 0;
   clearTimeout(ctx.filterRecomputeTimer);
   setFilterBusy(false);
   deps.renderSegmentList();
   deps.renderFilterSummary();
   const list = document.querySelector("#segList");
   const current = ctx.segments[ctx.state.current];
+  // Filtering may have moved the editor to the first hit. Clearing returns to
+  // the row the user was on before filtering, not that temporary hit.
+  if (wasActive && originNo > 0 && ctx.segments[originNo - 1] && !opts.keepScroll) {
+    deps.selectSegment(originNo, "filter-clear");
+    if (!opts.silent) setFilterInfo("");
+    return;
+  }
   // Clearing a filter must bring the list back to the row that is still
   // focused. Restoring the pre-filter pixel offset puts a deep row (e.g. 1200)
   // off-screen even though the editor stayed there.

@@ -92,4 +92,10 @@ assert.strictEqual(H.tmJumpMatchScore(lineBreakRow, '第一行第二行第三行
 assert.strictEqual(H.tmJumpMatchScore(lineBreakRow, '第一行第二行第三行', [], true), 2,
   'the compact pass ignores whitespace differences from memoQ hit display line breaks');
 assert.strictEqual(H.tmJumpPick([lineBreakRow], '第一行第二行第三行', [], 0, true).no, 4);
+assert.strictEqual(H.tmJumpNeedsFullSearch(null, 2), true,
+  'no loaded-window candidate requires the full-document search');
+assert.strictEqual(H.tmJumpNeedsFullSearch({ no: 2 }, 2), true,
+  'a loaded-window hit on the current row is not conclusive');
+assert.strictEqual(H.tmJumpNeedsFullSearch({ no: 1 }, 2), false,
+  'a loaded-window hit on another row already identifies the jump target');
 console.log('HITS_CORE_TEST: PASS');

@@ -62,15 +62,6 @@ const requests = [
         user: 'rev', time: '2026-11-12', srcDisp: '原文', tgtDecorated: '译文' }],
       tb: [{ s: '术语', t: '术语', res: 'DEMO_TB' }] } },
   },
-  {
-    id: 10,
-    method: 'workspace.normalize_context',
-    params: { currentNo: 3, currentText: '当前原文', rows: [
-      { rowNo: 1, sourcecell: '前二' }, { rowNo: 2, sourcecell: '前一' },
-      { rowNo: 3, sourcecell: '当前原文' }, { rowNo: 4, sourcecell: '后一' },
-      { rowNo: 5, sourcecell: '后二' },
-    ] },
-  },
   { id: 11, method: 'dictionary.query', params: { word: '攻撃力' } },
   { id: 12, method: 'write.decide', params: { intent: 'save', state: { locked: false, has_row_id: true } } },
   { id: 13, method: 'write.decide', params: { intent: 'save', state: { tracking: true } } },
@@ -86,7 +77,7 @@ const result = spawnSync(python, ['-u', sidecar], {
 });
 assert.equal(result.status, 0, result.stderr || 'sidecar exited non-zero');
 const lines = result.stdout.trim().split(/\r?\n/).filter(Boolean);
-assert.equal(lines.length, 14, 'expected fourteen sidecar responses');
+assert.equal(lines.length, 13, 'expected thirteen sidecar responses');
 const ping = JSON.parse(lines[0]);
 const version = JSON.parse(lines[1]);
 const config = JSON.parse(lines[2]);
@@ -96,11 +87,10 @@ const normalized = JSON.parse(lines[5]);
 const segment = JSON.parse(lines[6]);
 const qa = JSON.parse(lines[7]);
 const hits = JSON.parse(lines[8]);
-const context = JSON.parse(lines[9]);
-const dictionary = JSON.parse(lines[10]);
-const allowed = JSON.parse(lines[11]);
-const blocked = JSON.parse(lines[12]);
-const updated = JSON.parse(lines[13]);
+const dictionary = JSON.parse(lines[9]);
+const allowed = JSON.parse(lines[10]);
+const blocked = JSON.parse(lines[11]);
+const updated = JSON.parse(lines[12]);
 assert.equal(ping.ok, true);
 assert.equal(ping.result.ok, true);
 assert.equal(version.ok, true);
@@ -136,10 +126,6 @@ assert.equal(hits.result.hits[0].doc, 'demo.docx');
 assert.equal(hits.result.hits[0].rowNo, 4);
 assert.equal(hits.result.hits[0].detail.languages[0].terms[0], '原文');
 assert.equal(hits.result.hits[1].type, 'TB');
-assert.equal(context.ok, true);
-assert.equal(context.result.contextLines.length, 5);
-assert.equal(context.result.contextLines[1][1], '前一');
-assert.equal(context.result.contextLines[2][1], '当前原文');
 assert.equal(dictionary.ok, true);
 assert.ok(dictionary.result.hits.length >= 1);
 assert.ok(dictionary.result.hits[0].entries.length >= 1);

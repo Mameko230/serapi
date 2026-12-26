@@ -20,7 +20,6 @@
     const statusClassOf = deps.statusClassOf;
     const statusLabel = deps.statusLabel;
     const normalizeStatus = deps.normalizeStatus;
-    const renderContext = deps.renderContext;
     const applySnapshot = deps.applySnapshot;
     const localEditState = deps.localEditState;
     const saveDraft = deps.saveDraft;
@@ -142,7 +141,6 @@ async function applySegmentWindow(startNo, motionAnchorNo) {
   setHitsLoadingKey("");
   loadHitsForSegment(getSegments()[state.current], state.current).catch(() => {});
   renderSegmentList();
-  renderContext();
   renderEditor(getSegments()[state.current]);
   loadSegmentDetail(state.current);
   return true;
@@ -196,7 +194,6 @@ async function loadMoreSegments(direction = "down") {
     setHitsLoadingKey("");
     loadHitsForSegment(getSegments()[state.current], state.current).catch(() => {});
     renderSegmentList();
-    renderContext();
     renderEditor(getSegments()[state.current]);
     loadSegmentDetail(state.current);
     requestAnimationFrame(() => {

@@ -56,6 +56,7 @@ assert.ok(detailTracks && /^\S+\s+minmax\(0,\s*1fr\)$/.test(detailTracks[1].trim
   const countEl = { textContent: '7' };
   const scopeEl = { textContent: 'old-scope' };
   let candidateBuilds = 0;
+  let candidateCache = null;
   let corpusReads = 0;
   let candidatesSet = 0;
   let detailOpens = 0;
@@ -81,8 +82,9 @@ assert.ok(detailTracks && /^\S+\s+minmax\(0,\s*1fr\)$/.test(detailTracks[1].trim
     getSelected: () => 0, setSelected() { selectedSet += 1; },
     getDetailOpen: () => false, setDetailOpen() { detailOpens += 1; },
   });
-  context.window.SerapiPatterns.buildCandidates = () => {
+  context.window.SerapiPatterns.buildCandidates = (segments, currentNo, options) => {
     candidateBuilds += 1;
+    candidateCache = options && options.cache;
     return [{ id: 'synthetic-one' }, { id: 'synthetic-two' }];
   };
   hiddenView.render();
@@ -96,5 +98,11 @@ assert.ok(detailTracks && /^\S+\s+minmax\(0,\s*1fr\)$/.test(detailTracks[1].trim
   assert.strictEqual(detailEl.innerHTML, 'untouched-detail');
   assert.strictEqual(countEl.textContent, '2', 'the compact count updates without a click');
   assert.strictEqual(scopeEl.textContent, '已看 1 段');
+  assert.ok(candidateCache && typeof candidateCache === 'object',
+    'closed drawer passes a reusable pattern cache to the pure builder');
+  const firstCache = candidateCache;
+  hiddenView.render();
+  assert.strictEqual(candidateCache, firstCache,
+    'the same pattern cache is reused across closed-drawer selection refreshes');
 }
 console.log('SIMILAR_VIEW_TEST: PASS');
