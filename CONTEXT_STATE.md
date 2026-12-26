@@ -3,25 +3,25 @@
 > 换 agent / 压缩上下文时先读这里，再看 `ARCHITECTURE.md`、`AGENTS.md` 和 `docs/README.md`。
 > 这是当前事实快照，不是路线图；逐次变更只查 `docs/UNRELEASED.md`、`docs/SMOKE.md` 和 `docs/adr/`，不在本文件堆历史流水账。
 
-- 更新时间：2026-12-26
-- 分支：`arch/p2-hardening`（以 `git branch --show-current` 为准；待 PR/合并，v2.5.5 仍是已发版基线）
-- 发布：`v2.5.5`（latest；2026-12-25，发布准备 PR #357 + E393 测试断言时间基准修复 PR #358；Release https://github.com/Mameko230/serapi/releases/tag/v2.5.5；资产 `Serapi-Setup-2.5.5.exe` **142,951,107 bytes**，SHA256 `F834DF2D2CCDEDDEE1E25EDA74462F292651FF4FB4DA14FAF97B62185ECE2F8A`，CI Run 51770497574）。范围 E385–E396：记忆段首窗、确认/状态刷新不重建编辑器+原文拖选、完整词典搜索、TM 更新历史、命中面板保留、实时 QA 0ms、TM 相似度、个人词典状态 pill/编辑/迁移/优先设置、清晰壁纸预设、段列表滚动条，以及 Ctrl+Q 诊断/旧注册表清理。离线 183/183、Electron 12/12、check_arch PASS（30 ADR）；2.5.5 打包版 win-unpacked 真实 memoQ 合成测试文档真机（2026-12-25）：E385 row1040 首窗 1029–1043/active1040；E386 row3 编辑/确认 R2/自动前进、settle 后 2.6s 0 次编辑 DOM 变更、原文拖选 21 字、恢复 68 字/编辑；E387 搜索；E391 更新+创建历史；E392 QA 一次更新后静置 3s 零抖动；E394 相似度 0%→99%；E396 已验证 pill→编辑废弃刷新、真实个人库 hash 未变。未重跑 N1–N24 全量；已知边界见 `docs/release/RELEASE_2.5.5.md`。
+- 更新时间：2026-12-27
+- 分支：`main`（以 `git branch --show-current` 与 `git log -1` 为准；v2.5.6 发布准备）
+- 发布：`v2.5.6`（latest；2026-12-27，发布准备 PR；Release https://github.com/Mameko230/serapi/releases/tag/v2.5.6；资产 `Serapi-Setup-2.5.6.exe` 最终 checksum 见 Release 页与 `docs/release/RELEASE_2.5.6.md`）。范围 E397–E456：删除语境卡片与冗余提示、Ctrl+R 连接标签、过滤清除/TM 跳转/相似句缓存；写回/确认/状态权威加固、编辑器/Tag/跨行粘贴一致性、E405 Tag 警示、E454 撤销、E455/E456 stale Engine 视图刷新、E404 自动返回；bridge/sidecar 状态/rowId/信封校验；安全 P1 与 P2 隐私收口（ADR-0033，ADR-0032）；宿主/构建加固。离线 218/218、Electron 17/17、check_arch PASS（33 ADR）；真实 memoQ 合成 2500 段测试文档 dev（2026-12-26）与 2.5.6 打包版 win-unpacked 隔离 smoke（2026-12-27）：E405/E454/E455/E456、保存/确认 R2/自动前进、ack 注入/21s 延迟/外部重新确认、诊断 env/证书 tag 等真机通过；清理后测试文档恢复 baseline。未重跑 N1–N24 全量；已知边界见 `docs/release/RELEASE_2.5.6.md`。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`。
-- 待发版：E406–E442 架构与安全加固批次 + E443–E453 P2 隐私/诊断/资源上限收口（详见 `docs/UNRELEASED.md`；含 ADR-0032 单一语义路径、ADR-0033 隐私最小化）；以上均为离线行为通过，真实 memoQ 与安装版待真机，未宣称已发布。
+- 待发版：暂无（2.5.6 的 E397–E456 已折入 `CHANGELOG.md` 与 `docs/release/RELEASE_2.5.6.md`；详细记录保留在 `docs/UNRELEASED.md`）。
 
-## 验证状态（2026-12-26，架构加固分支，待真机）
+## 验证状态（2026-12-27，v2.5.6 发布准备）
 
 ```text
-python tests/run_all.py --full    218/218 passed（E385–E453 存量与新增行为守卫）
+python tests/run_all.py --full    218/218 passed（E397–E456 存量与新增行为守卫）
 Electron contracts                17/17 passed（electron/package.json 的 npm test）
 python scripts/check_arch.py      PASS（33 ADR；governance/arch limits/workspace graph/bridge/platform/packaging）
 ```
 
-> 2026-12-26 E406–E442 批次和 E443–E453 P2 收口：先红后绿新增/迁移大量离线行为测试，详见 `docs/UNRELEASED.md`、`docs/BUGS.md` 同批节和 `docs/FEATURE_GUARD_INDEX.md`；安全审计 P1 与 P2 均已收口（`docs/design/SECURITY_PRIVACY_AUDIT_2026-12-26.md`）。本批未使用真实 profile/memoQ/安装版，真实环境复测按 `docs/SMOKE.md` 的 E406–E442 与 E443–E453 节；`N1–N24` 全量矩阵未重跑，旧证据不当作本轮通过。草稿正文仍按 P0-03 本机 localStorage 明文驻留，仅显式“清除本机文档痕迹”危险确认后删除（ADR-0033 已记录边界）。
+> 2026-12-27 发布准备：离线 218/218、Electron 17/17、check_arch PASS（33 ADR）；真实 dev（2026-12-26）与 2.5.6 打包版 win-unpacked（隔离 smoke profile，2026-12-27）完成真实 memoQ 合成 2500 段文档冒烟（E405/E454/E455/E456、保存/确认 R2/自动前进、ack 注入/外部重新确认、诊断 env/证书 tag 等，见 `docs/SMOKE_RESULTS.md`），清理后测试文档恢复 baseline。未重跑完整 N1–N24；未在安装目录覆盖安装（使用同构建 win-unpacked）；物理系统 IME、跨文档同 rowId、真实 SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、安装版升级 localStorage hash 迁移/清理入口及 CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态未覆盖，详见 `docs/release/RELEASE_2.5.6.md`。草稿正文仍按 P0-03 本机 localStorage 明文驻留，仅显式“清除本机文档痕迹”危险确认后删除（ADR-0033 已记录边界）。
 > 本轮 E376–E380 的 dev 合成 fixture 冒烟与离线门禁通过；真实 memoQ 长文档/安装版未逐项复跑（SMOKE_RESULTS 2026-12-24；P0 既有真机证据沿用）。
 > E381（A+C，ADR-0028）与 E382（B，ADR-0029）的证据保留在 `docs/SMOKE_RESULTS.md` E381/E382 真机节（2.5.3 安装版）。
 > E383（ADR-0030，修订 ADR-0028 §B）：离线通过；真实 memoQ 合成测试文档（隔离 dev + 2.5.4 打包版 win-unpacked）确认回执后立即单次只读核验，旧 9.115s → 1.31s/1.343s（约 7.0×/6.8×），徽标显示 `待核验` 后清；仍 1 次 PUT + 1 次确认、无第二次 PUT。E384：row9 单 target Tag `Ctrl+X→Ctrl+V` 恢复 1 pill/1 行/34 字、无额外换行；source-only/mixed 不删除。NSIS 静默安装本次未完成，未覆盖 `D:\软件\Serapi`；详见 `docs/SMOKE_RESULTS.md` 2026-12-24 E383/E384 节。
-> E385–E396 真机：见 `docs/SMOKE_RESULTS.md`「2026-12-25 v2.5.5 打包版真机冒烟」；E392/E394/E386/E387/E391/E396 均通过；已知基线问题（工作区重载后手动深跳初始窗口外行停在加载）与未覆盖项见 `docs/release/RELEASE_2.5.5.md`。
+> E385–E396 真机：见 `docs/SMOKE_RESULTS.md`「2026-12-25 v2.5.5 打包版真机冒烟」；E392/E394/E386/E387/E391/E396 均通过；已知基线问题（工作区重载后手动深跳初始窗口外行停在加载）与未覆盖项见 `docs/archive/releases/RELEASE_2.5.5.md`。
 
 ## 当前架构事实
 
@@ -90,7 +90,7 @@ scripts/check_arch.py
 
 ## 当前未完成 / 后续
 
-- N1–N24 的现行矩阵入口已恢复到 `docs/SMOKE.md`；v2.5.5 全量仍未重跑，旧版归档通过不能当成本轮通过；E307 的 accepted 已按 E385 收口（`docs/BUGS.md` 的 accepted/revisit 表）。
+- N1–N24 的现行矩阵入口已恢复到 `docs/SMOKE.md`；v2.5.6 全量仍未重跑，旧版归档通过不能当成本轮通过；E307 的 accepted 已按 E385 收口（`docs/BUGS.md` 的 accepted/revisit 表）。
 - E332 反向切回深段仍有约 0.3s 最大间隔（>250ms 目标），GC 后常驻内存也没有明显低于初始；用户已接受当前改善并合入 PR #256，残余作为后续专项，不在本轮继续堆未验证补丁。
 - E329–E332 的真机结果目前仍是 dev/离线证据；安装版复测清单见 `docs/SMOKE.md` E329–E332，未完成项不得写成已修复。
 - v2.5.3 已发布；E381/E382 已通过 2026-12-24 安装版 2.5.3 真机关键路径（真实 memoQ 合成测试文档）；启动重文档仍有少量长帧、Engine 旧视图需显示一次 Engine 后只读 reload，RDP/VM/多屏/高 DPI/录屏/其他显卡与 N1–N24 全量仍待后续观察。

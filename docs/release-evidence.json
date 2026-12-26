@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.5.5",
+  "version": "2.5.6",
   "channel": "latest",
   "p0_touched": true,
   "p0_latest_ready": true,
@@ -8,48 +8,48 @@
     {
       "id": "P0-01",
       "status": "pass",
-      "smoke": "2026-12-25 2.5.5 打包版 win-unpacked 真机（真实 memoQ 合成测试文档 serapi_smoke_2500_zh-ja_tags.xlsx，独立 smoke profile）：row3 原生输入合成标记→保存（80 字/编辑），确认 R2/自动前进 row4；移除标记保存并重载，服务端回读 row3 68 字/编辑、无标记；写回只针对当前 row。沿用 2.5.4 真机单次 PUT 证据；本轮未改 write-back 协议。"
+      "smoke": "2026-12-26/27 真实 memoQ 合成 2500 段测试文档（dev + 2.5.6 打包版 win-unpacked 隔离 smoke profile）：第 3 段编辑并 Ctrl+S 后 listRows 的 tgt/tgtRuns 与 workspace model 一致，重载后保留；第 4 段外部确认、第 3 段 Ctrl+Enter 确认均只作用于当前目标 rowId 并自动前进；清理后第 3 段 68 字/edited、第 4 段 reviewer2 原 baseline。写回协议未变，沿用 2.5.4/2.5.5 真实单次 PUT /rows/{rowId} 证据。"
     },
     {
       "id": "P0-02",
       "status": "pass",
-      "smoke": "2.5.5 真机 row3 编辑→确认：草稿→R2/已核验约 152–206ms 内完成，自动前进 row4；核验前后正文不变（row3 原 68 字，合成标记在确认后保存）；沿用 2.5.4 连续 confirmed 读回 + E383 ack 后立即单次结算证据（本轮未改 confirm-coordinator/row_ops）。"
+      "smoke": "真实 dev/2.5.6 打包版：第 3 段追加标记 Ctrl+Enter → 约 1.3–2.2s R2 已核验、自动前进 row4；5s/10s 稳定，dirty/userEdited/settling/failed 清、_confirmRequestId=null、server/model 含标记；旧 ok/pending ack 暂扣注入和 21s 延迟 ack 均未伪成功/未覆盖新事务；沿用连续 confirmed 读回 + E383 单次只读结算守卫。"
     },
     {
       "id": "P0-03",
       "status": "pass",
-      "smoke": "2.5.5 真机 remembered row=1040 工作区重载：首帧可见窗口 1029–1043、active=1040、编辑器 36 字/编辑、hits 7，未先显示 1–100；row3 保存/重载回读 68 字/编辑。smoke profile/session 完全隔离；真实个人库/app.json/背景文件 hash 未变。"
+      "smoke": "真实 dev/打包版：E454 跨行粘贴→Ctrl+Z 恢复 baseline（model/lines 2 行、fresh DOM 2 行、tag/newline 语义等价、dirty=true）；E455 保存后 workspace 重载保留新标记；E456 未挂载 Engine view 的保存后重载不再回旧标记，Engine 重新挂载后 readSegment 返回新内容；清理后第 3 段 edited/68 字 baseline，无 P2 标记、无数据丢失。"
     },
     {
       "id": "P0-04",
       "status": "pass",
-      "smoke": "2.5.5 真机 row3 确认 toast「第 3 段 · R2 · 已核验」、row badge/状态 R2；沿用 2.5.4 同 rowId PUT + 确认真机证据；E394 只增加 rate-only 刷新，不改变写回/确认 rowId 语义。"
+      "smoke": "真实 dev/打包版：第 3/4 段 Ctrl+Enter 保存并确认到 reviewer2 R2，toast「第 N 段 · R2 · 已核验」，rowId 校验/请求 token 匹配；本机 R2 保存降 edited 后 Engine 外部重新确认，workspace/listRows t+2/6/11s 回 R2 且不再降回 edited；沿用同 rowId PUT + 确认证据与离线 write/confirm 守卫。"
     },
     {
       "id": "P0-05",
       "status": "pass",
-      "smoke": "2.5.5 真机仅对 unlocked row3 操作（locked row1 未编辑/未写回）；确认后状态 R2、未出现多余写入；离线 direct_write/write_flow/engine_generation/confirm_settlement/row_status 守卫 183/183 全通过；沿用 2.5.4 真机无编辑不改状态证据。"
+      "smoke": "真实 dev/打包版：只对 unlocked row3/row4/row239 做标记并恢复；locked row1 未被编辑/写回，row3 保持 edited、row4 保持 reviewer2 原 baseline；本机写回自降、外部重新确认/状态收敛符合预期，未出现无编辑改状态；离线 write_flow/row_status/status_authority/reject 守卫通过。"
     },
     {
       "id": "P0-06",
       "status": "pass",
-      "smoke": "本轮未改 Tag canonical/newline 写回；沿用 2.5.4 真机 row9 单 target Tag Ctrl+X→Ctrl+V（1 pill/1 行/34 字/无额外换行）证据；离线 newline_write_attrs/clipboard_e378/bridge contract 通过。"
+      "smoke": "本轮 Tag/newline 写入协议未改；真实 dev/打包版第 239 段跨行选区粘贴→Ctrl+Z 后文本/tag/newline token 语义与 baseline 相等（DOM 2 行），第 3 段含 Tag 行保存后 listRows tgtRuns 与 workspace 一致；沿用 2.5.5 row9 单 Tag Ctrl+X/Ctrl+V 真机与离线 newline_write_attrs/bridge contract。"
     },
     {
       "id": "P0-07",
       "status": "pass",
-      "smoke": "本轮未改权限/锁定/只读/跟踪/WritePolicy；沿用 2.5.4 真机与离线 write_policy/write_flow 守卫；2.5.5 真机 locked row1 未被编辑写回。"
+      "smoke": "本轮未改权限/锁定/只读/WritePolicy 语义；2026-12-26 真机第 1 段 locked=true 内容/编辑状态未变，E411 锁定段 Backspace 零修改；打包版 row1 原样；离线 write_policy/write_flow/audit editor guards 通过。"
     },
     {
       "id": "P0-08",
       "status": "pass",
-      "smoke": "无新增外部目的地/遥测/自动上传；E396 新增本地 localStorage 迁移标记与本地个人库镜像调用。真机前后真实 ~/.serapi/assets/personal.json hash 96dc9ae7 未变（1136B/mtime 未变）、app.json/background-meta.json 未变；测试只记录行号/状态/计数/时序，截图未入库。"
+      "smoke": "无新增外部目的地/遥测/自动上传；只读 dictionary.query/config.get，未写个人词典/配置，真实个人库未做写操作。日志只写忽略目录；SERAPI_NET_LOG 默认 0 #BODY，opt-in body 结构脱敏+截断但自由文本需人工检查；perf 白名单/perf-bad-payload、DEBUG/ENGINE_INVOKE 无正文、证书错误结构化日志 8-hex tag 真机通过（Electron 自带 stderr 警告可能含 URL，不属产品结构化日志）。E443–E453 离线安全行为 + CSP/Cookie/权限守卫通过。"
     },
     {
       "id": "P0-09",
       "status": "pass",
-      "smoke": "本轮未改失败/回退/取消/零重确认语义；离线 write_flow/reject/status/confirm_settlement 全通过；2.5.5 真机未人为注入写失败（沿用 2.5.4 真机失败/回退证据）。"
+      "smoke": "旧/被取代 ok/pending ack、21s 延迟 ack 真实注入均未清草稿或假成功；本地 R2 保存降 edited 后外部确认收敛；无真实写失败注入，沿用 2.5.4/2.5.5 真机失败/回退证据；离线 write_flow/reject/status/confirm_settlement 218/218 全通过；失败保留草稿/不假成功语义未改。"
     }
   ],
-  "notes": "2.5.5 latest（2026-12-25）。范围 v2.5.4..v2.5.5：E385 记忆段首窗、E386 确认/状态刷新不重建编辑器 + 原文拖选、E387 完整词典搜索、E388 quick-add 空响应诊断、E389 normalize 快照省略空 hits、E390 HKCU CookieSnapshot 清理键名、E391 TM 更新历史、E392 实时 QA 0ms/稳定高亮、E393 段列表滚动条、E394 TM 插入后相似度、E395 清晰壁纸预设/清晰模式、E396 个人词典状态 pill/编辑/迁移/优先设置；以及守卫迁移批次 6–11（测试层）与 ADR-0030 收口。离线 183/183、Electron contracts 12/12、check_arch PASS（30 ADR）；app.js 4300/4318 行。2.5.5 打包版 win-unpacked 真机（真实 memoQ 合成文档 serapi_smoke_2500_zh-ja_tags.xlsx、独立 smoke profile）：E385 记忆 row1040 首窗 1029–1043/active1040/编辑器 36 字；E386 row3 原生输入+确认 R2/自动前进、settle 后 2.6s 0 次编辑 DOM 变更、原文拖选 21 字、row3 恢复 68 字/编辑；E387 搜索；E391 TM 更新+创建历史；E392 QA 一次更新（+347ms）后静置 3s QA/编辑器 0 变更、CSS.highlights 稳定；E394 TM 99% 插入 rate 0%→99%、重载恢复 68/编辑/0%；E396 合成词条已验证 pill/编辑浮窗→废弃保存后自动刷新 is-deprecated、真实个人库 hash 96dc9ae7 未变；E393/E395 在打包 fixture 核对计算样式。已知边界：工作区重载后手动深跳初始窗口外行停在加载中（2.5.4 基线已存在，本轮未修复；E385 记忆段重开已通过）；未重跑完整 N1–N24；未在安装版目录覆盖安装，真机使用同一构建 win-unpacked；E388 自然空响应/409 未复现；E389 同文档全量快照仅离线；E390 真实注册表未写；E396 sidecar 镜像受 ACL 拒绝、工作区本地库为权威；未做真实失败注入（沿用离线/2.5.4 证据）；RDP/VM/多屏/高 DPI 未覆盖。最终 Setup checksum 由 CI tag workflow 生成并回填。"
+  "notes": "2.5.6 latest（2026-12-27）。范围 v2.5.5..v2.5.6（E397–E456）：整体删除语境卡片与冗余底部提示（E401/E398），修复 Ctrl+R 连接标签（E397）、过滤清除回原选段（E400）、TM 往返跳转与相似句计数/卡顿（E403/E442/E399/E402）；写回/确认/状态权威加固（E406–E410）、编辑器与 Tag/跨行粘贴一致性（E411–E416）、原文不存在 Tag 的编辑器 pill 警示（E405）、跨行粘贴 Ctrl+Z 撤销（E454）、保存后 workspace 重载/未挂载 Engine 写入的 stale 视图一致性（E455/E456）、冷启动登录后自动回工作区（E404）；bridge/sidecar 状态词表、opaque rowId、术语与在线任务信封校验（E417–E425）；Windows 宿主更新/背景/打包与 SidecarClient 加固（E431–E437）；安全 P1（受信 origin/导航/更新下载/事件与 sidecar 白名单 E438–E441）与 P2 隐私收口（Cookie 范围、日志结构脱敏与 body opt-in、CSP、本地 hash 化/显式记住文档/清除痕迹、词典读取上限、perf 白名单、证书 tag，E443–E453，ADR-0033）；新增 ADR-0032 单一语义路径与 20+ 行为守卫。离线 218/218、Electron 17/17、check_arch PASS（33 ADR）。真机 dev（2026-12-26）与 2.5.6 打包版 win-unpacked（隔离 smoke profile，2026-12-27，本地 Setup 2.5.6 142,131,654 bytes SHA256 A8CC60BC…）：真实 memoQ 合成 2500 段文档、真实 packaged sidecar config/词典、E405 tag 警示、保存/E455 重载、Ctrl+Enter R2 已核验+自动前进+10s 稳定、E454 撤销、E456 未挂载写入后重载/重挂恢复、清理后第 3 段 68 字/edited、第 4 段 reviewer2、第 239 段 25 字/edited baseline；ack 被取代 ok/pending、21s 延迟 ack、外部重新确认、E443–E453 诊断 env/证书日志等专项真机通过。已知边界：未重跑完整 N1–N24（沿用 2.5.5 矩阵与本次补测）；未在安装目录覆盖安装（本地 Setup 构建成功、win-unpacked 冒烟）；物理系统 IME、跨文档同 rowId、真实 SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态与安装版升级/清理入口迁移未覆盖；SERAPI_NET_LOG_BODY opt-in 自由文本仍需人工检查；Electron 自带失败导航 stderr 可能含 URL。"
 }
