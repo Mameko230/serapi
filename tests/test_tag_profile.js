@@ -316,7 +316,6 @@ assert.equal(T.loadProjectProfile(cstore, 'https://host|p3').rules.length, 1,
     host: { info: async () => ({ engineUrl }) },
     loadSegmentDetail: async () => {},
     refreshTagRuleProjection: () => calls.push('projection'),
-    renderContext: () => calls.push('context'),
     renderEditor: () => calls.push('editor'),
     renderHits: () => calls.push('hits'),
     renderSegmentList: () => calls.push('list'),
@@ -342,8 +341,8 @@ assert.equal(T.loadProjectProfile(cstore, 'https://host|p3').rules.length, 1,
   assert.strictEqual(ui.getTagProfileProjectKey(), P1, 'refresh derives the project key from the engine URL');
   assert.ok(ui.getTagProfileResolved().some((rule) => rule.id === 'project:rxt-color'),
     'refresh resolves the project profile into the active rule set');
-  assert.deepStrictEqual(calls, ['list', 'context', 'editor', 'hits'],
-    'a project/structure change re-renders the list, context, editor and hits');
+  assert.deepStrictEqual(calls, ['list', 'editor', 'hits'],
+    'a project/structure change re-renders the list, editor and hits');
   const classified = ui.tagRuleFor({ t: 'tag', name: 'mq:rxt', display: '${x}' });
   assert.strictEqual(classified.kind, 'color', 'the resolved project rule is what tagRuleFor classifies with');
   assert.strictEqual(classified.color, '#e11d48');
@@ -364,7 +363,7 @@ assert.equal(T.loadProjectProfile(cstore, 'https://host|p3').rules.length, 1,
     'a style-only rule change refreshes the pill projection and hits without re-rendering the editor');
   assert.strictEqual(ui.tagRuleFor({ t: 'tag', name: 'mq:rxt', display: '${x}' }).color, '#654321');
 
-  // 4) Structure change (new newline rule): rebuild list/context/editor/hits.
+  // 4) Structure change (new newline rule): rebuild list/editor/hits.
   saveProject(P1, [
     { id: 'project:rxt-color', category: 'color', pattern: 'mq:rxt', display: '${x}',
       color: '#654321', label: '变量' },
@@ -372,7 +371,7 @@ assert.equal(T.loadProjectProfile(cstore, 'https://host|p3').rules.length, 1,
   ]);
   calls.length = 0;
   await ui.refreshTagProfile(true);
-  assert.deepStrictEqual(calls, ['list', 'context', 'editor', 'hits'],
+  assert.deepStrictEqual(calls, ['list', 'editor', 'hits'],
     'a newline/structure change re-renders the editor and segment list');
   assert.strictEqual(ui.tagRuleFor({ name: 'br', display: '<br>' }).kind, 'newline',
     'the new project newline rule takes effect after refresh');
@@ -388,8 +387,8 @@ assert.equal(T.loadProjectProfile(cstore, 'https://host|p3').rules.length, 1,
   assert.ok(ui.getTagProfileResolved().some((rule) => rule.id === 'project:p2-color'));
   assert.ok(!ui.getTagProfileResolved().some((rule) => rule.id === 'project:rxt-color'),
     'the previous project rules no longer resolve in the new project');
-  assert.deepStrictEqual(calls, ['list', 'context', 'editor', 'hits'],
-    'a project switch rebuilds list/context/editor/hits');
+  assert.deepStrictEqual(calls, ['list', 'editor', 'hits'],
+    'a project switch rebuilds list/editor/hits');
 
   // Back to P1 for the click scenarios.
   engineUrl = 'https://example.test/memoqweb/editor/projects/p1/docs/d1';
