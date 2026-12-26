@@ -1837,15 +1837,21 @@ ipcMain.handle('engine:api', async (_event, name, args) => {
     if (engineDocumentRestore) await engineDocumentRestore;
   }
   const result = await invokeEngineApi(name, args);
-  if (autoReturnArmed && name === 'listRows' && result && result.ok && result.value
-      && result.value.ok && Array.isArray(result.value.rows) && result.value.rows.length) {
+  const autoReturnRows = (name === 'listRows' || name === 'jumpToRows')
+    && result && result.ok && result.value && result.value.ok
+    && Array.isArray(result.value.rows) && result.value.rows.length;
+  if (autoReturnArmed && autoReturnRows) {
     // Auto-return only once, when the first real document becomes available.
-    // A later listRows (status refresh, user browsing Engine) must not yank the
-    // user out of the Engine view.
+    // E385's remembered-row bootstrap uses jumpToRows instead of listRows, so
+    // both row-bearing entry points must arm the same one-shot return.
+    // A later refresh (status refresh, user browsing Engine) must not yank the
+    // user out of the Engine view, and the setting is honored when it is off.
     autoReturnArmed = false;
-    setTimeout(() => {
-      try { if (engineVisible) setEngineVisible(false); } catch (_) {}
-    }, 350);
+    if (engineAutoClose) {
+      setTimeout(() => {
+        try { if (engineVisible) setEngineVisible(false); } catch (_) {}
+      }, 350);
+    }
   }
   if (process.env.SERAPI_DEBUG === '1') {
     const r = result && result.value;
