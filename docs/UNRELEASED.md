@@ -6,12 +6,14 @@
 
 ## 待发版摘要
 
+- E402 切段肉眼卡顿：相似句抽屉隐藏时每次选择仍同步全量计算候选；改用签名/相似度缓存与预计算相似表，相邻段切换不重算全量。
 （暂无。2.5.5 的 E385–E396 条目已折入 `CHANGELOG.md` 与 `docs/release/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | perf | E402 切段卡顿：隐藏的相似句徽标每次选择都全量重算；缓存签名与相似度表，保留自动计数 | 本 PR | agent | 193/193 + Electron 12/12 + check_arch；纯函数 benchmark |
 | 待发版 | removal | E401 整体删除语境卡片：UI、设置、聚合逻辑、测试、冒烟与守卫 | #387 | Mameko230 | 193/193 + Electron 12/12 + 最终 main `ccb27f1` 重建包真机回归 |
 | 待发版 | fix | E400 N7 清除过滤恢复原选段 | #386 | Mameko230 | 193/193 + Electron 12/12 + 最终 main `ccb27f1` 重建包复验 |
 | 待发版 | fix | E399 恢复记忆段视口/跳转、相似句自动计数、dev 桥接握手与全功能冒烟 | #385 | Mameko230 | 193/193 + Electron 12/12 + source smoke + dev 实测 |
@@ -26,6 +28,13 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E402 切段卡顿：隐藏的相似句徽标每次选择都全量重算（2026-12-26，A 类性能修复）
+
+- **现象/根因**：E399 为解决“相似句数字不点击不更新”，去掉了 `similar-view.render()` 在抽屉隐藏时的提前返回，于是每次选段（`selectSegment` → `scheduleSimilarRefresh(100)`）都会同步对 `similarSeen` 全量执行 `buildCandidates`。该算法逐个窗口反复调用 `signature()`（`Intl.Segmenter`）与 `signatureSimilarity`（DP）；实测合成 800 行约 1.44s、2500 行约 4.72s（Node 24.22.3，当前机器），每次切段都会冻结主线程。
+- **修复**：`similar-patterns.js` 在一次计算内预计算每行 signature 和每个当前窗口行与全表相似度，避免重复分词/DP；`similar-view.js` 在实例内复用可选 `options.cache`，按当前行 signature 缓存与所有候选的相似度行，缓存仅在行对象/原文变化时重建，相邻切段复用。仍保留隐藏时更新徽标/计数与不触碰抽屉 DOM 的行为；候选排序/筛选语义不变。
+- **最小验证**：`tests/test_similar_patterns.js` 增加缓存复用（相邻段只新增至多 1 个当前签名表且 2500 行 <500ms）、修改原文后缓存失效且结果与无缓存一致；`tests/test_similar_view.js` 断隐藏路径仍计算并传入可复用 cache。对同一合成数据，修复前每次全量约 1.44s/800 行、4.72s/2500 行；修复后冷启动 2500 行约 0.2s，相邻切换中位约 20ms（Node 24.22.3 本机）。全量 193/193、Electron 12/12、check_arch PASS。
+- **边界**：只改内存中相似句候选计算缓存，不改持久化/网络/正文读取范围，不修改 `similar.js` 或旧行为；仍需真实安装版长文档切段目测（见 `docs/SMOKE.md` E402）。
 
 ### E401 整体删除语境卡片及关联设置/逻辑/测试/冒烟/守卫（2026-12-26）
 

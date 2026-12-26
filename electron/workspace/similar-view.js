@@ -17,6 +17,7 @@
     const getDetailOpen = deps.getDetailOpen;
     const setDetailOpen = deps.setDetailOpen;
     let refreshTimer = null;
+    let patternCache = null;
 
     function rememberSegments() {
       const seen = getSeen();
@@ -77,6 +78,7 @@
       const candidates = window.SerapiPatterns
         ? window.SerapiPatterns.buildCandidates(corpus, current.no, {
           limit: 6, maxLength: 6, threshold: 0.68,
+          cache: patternCache || (patternCache = {}),
         })
         : window.SerapiSimilar.buildCandidates(corpus, current.no, { limit: 6 });
       setCandidates(candidates);
