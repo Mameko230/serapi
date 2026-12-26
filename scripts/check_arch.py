@@ -30,6 +30,7 @@ REQUIRED = [
     "docs/adr/0004-persistence-schema-versions.md",
     "docs/MODULE_GOVERNANCE.md",
     "docs/MODULE_OWNERSHIP.md",
+    "docs/AGENT_PROTOCOL.md",
     "docs/module-owners.json",
     "docs/FONT_AUDIT.md",
     ".github/CODEOWNERS",

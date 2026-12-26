@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 ROOT_ALLOW = {
-    "AGENT_CHECKLIST.md", "BACKLOG.md", "BUGS.md",
+    "AGENT_CHECKLIST.md", "AGENT_PROTOCOL.md", "BACKLOG.md", "BUGS.md",
     "FEATURE_GUARD_INDEX.md", "FONT_AUDIT.md", "GUARD_STANDARD.md",
     "LIMITATIONS.md", "MODULE_GOVERNANCE.md", "MODULE_OWNERSHIP.md",
     "MUST_DO.md", "P0_GUARD_INDEX.md", "PR_COLLABORATION.md",

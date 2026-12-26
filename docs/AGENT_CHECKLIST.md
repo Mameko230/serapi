@@ -1,7 +1,7 @@
 # Serapi 开发操作清单（agent 执行版）
 
 > 目的：在最少 token 消耗下保持质量。核心思想一句话：**让失败发生在便宜的位置——离线测试 < 打包自检 < 真机冒烟 < 用户手上，越靠右越贵。**
-> 适用：Serapi 所有开发 session。冲突时以 `AGENTS.md`、`ARCHITECTURE.md`、P0/MUST_DO 与 `MODULE_GOVERNANCE.md` 为准；本清单用于执行核对。
+> 适用：按需用于 Serapi 开发 session 的执行核对。冲突时以 `AGENTS.md`、`ARCHITECTURE.md`、P0/MUST_DO 与 `MODULE_GOVERNANCE.md` 为准；本清单不替代权威规范。
 > 仓库固化版本：2026-11-27；最近更新：2026-12-27（文档治理真值修复：规则冲突、合成 fixture、事实来源）；来源：维护者提供的 `serapi-agent-checklist.md`。
 
 ---
@@ -11,12 +11,13 @@
 
 ## 0. Session 开场（输入纪律）
 
-- [ ] 只读固定简报：交接文档 + `docs/UNRELEASED.md` + `docs/LIMITATIONS.md` + `docs/SMOKE.md` + `docs/BUGS.md`，按需展开，不全仓重读
+- [ ] 先按 `AGENTS.md` 读取其指定文档；需要执行核对时再用本清单；`UNRELEASED`、`LIMITATIONS`、`SMOKE`、`BUGS` 按任务查，不默认读整本历史账本
 - [ ] 任务分类：A / B / C（C 类先写 ADR，等批准）
 - [ ] 先确定 owner module / Source-of-truth module；功能不默认写进 `app.js`
+- [ ] 非平凡任务的开工卡、分工、预算/停止和操作影响按 [docs/AGENT_PROTOCOL.md](AGENT_PROTOCOL.md)；本清单不重复其正文
 - [ ] 当前主线是 Electron 2.5.7；先读 `docs/README.md` 入口，不读取已归档的 HANDOFF；1.x/PyQt 历史仅保留在 `docs/archive/1.x-pyqt/`，不要从旧代码继续开发
 - [ ] 接收任务时只要三样：最小复现步骤、期望行为、实际行为（+相关日志片段，不要整份日志）
-- [ ] 读 [docs/PR_COLLABORATION.md](PR_COLLABORATION.md) 和 [docs/MODULE_GOVERNANCE.md](MODULE_GOVERNANCE.md)：PR-only、模块 owner、Scope lock、最小验证
+- [ ] 改代码/提交 PR 时读 [docs/PR_COLLABORATION.md](PR_COLLABORATION.md)；新建或修改模块、公开面或跨模块时读 [docs/MODULE_GOVERNANCE.md](MODULE_GOVERNANCE.md)
 
 ## 1. 提交纪律（小 diff 即省 token）
 

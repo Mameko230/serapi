@@ -2,7 +2,9 @@
 
 > 这个文件回答：**现在该读哪份文档？** 只做入口、当前事实和归档策略，不重复具体规则。
 
-## 先看这四份
+## 文档总览
+
+> 不必一次全读；按 `AGENTS.md` 的任务触发路由取用。详细触发条件以 `AGENTS.md` 为准。
 
 | 想知道 | 读 |
 |---|---|
@@ -16,6 +18,7 @@
 | 任务 | 文档 |
 |---|---|
 | 新建/修改 workspace 模块 | [MODULE_GOVERNANCE.md](MODULE_GOVERNANCE.md)、[MODULE_OWNERSHIP.md](MODULE_OWNERSHIP.md)、[module-owners.json](module-owners.json) |
+| 多 agent 分工、任务卡、预算/停止、操作影响审批 | [AGENT_PROTOCOL.md](AGENT_PROTOCOL.md) |
 | 接触 P0 写回/确认/状态/TM/TB 行关联 | [MUST_DO.md](MUST_DO.md)、[P0_GUARD_INDEX.md](P0_GUARD_INDEX.md)、[SMOKE.md](SMOKE.md) |
 | 接 memoQ API | [BRIDGE_CONTRACT.md](design/BRIDGE_CONTRACT.md)、`tests/fixtures/api/`、[SMOKE.md](SMOKE.md) |
 | 查当前 bug / 已知限制 | [BUGS.md](BUGS.md)、[LIMITATIONS.md](LIMITATIONS.md)、[SMOKE_RESULTS.md](SMOKE_RESULTS.md) |

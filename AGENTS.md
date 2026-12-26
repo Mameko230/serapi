@@ -1,25 +1,30 @@
 # AGENTS.md
 
-所有 agent 必须遵守 `ARCHITECTURE.md`、`CONTEXT_STATE.md`、[docs/README.md](docs/README.md)、[docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md)、[docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md)、[docs/MODULE_GOVERNANCE.md](docs/MODULE_GOVERNANCE.md) 和 [docs/GUARD_STANDARD.md](docs/GUARD_STANDARD.md)。
+所有 agent 必须遵守本文件、`ARCHITECTURE.md`、`CONTEXT_STATE.md`，以及 [docs/README.md](docs/README.md) 按任务路由到的规则；触发后必须遵守对应权威文档，未触发的文档不必开工时预加载。
 
-## 任务开始
+## 任务开始（触发路由）
 
-先读：
+始终先读本文件、`ARCHITECTURE.md`、`CONTEXT_STATE.md` 和 [docs/README.md](docs/README.md)（文档路由）；随后按任务读取：
 
-```text
-ARCHITECTURE.md
-CONTEXT_STATE.md
-AGENTS.md
-docs/README.md（文档入口，按任务跳转）
-docs/MODULE_GOVERNANCE.md
-docs/PR_COLLABORATION.md
-docs/GUARD_STANDARD.md（新增/修改/迁移守卫时）
-docs/adr/README.md + 相关 ADR
-docs/MUST_DO.md / docs/P0_GUARD_INDEX.md（涉及 P0 时）
-docs/UNRELEASED.md
-```
+| 触发 | 再读 |
+|---|---|
+| 修改代码、提交 PR | [docs/PR_COLLABORATION.md](docs/PR_COLLABORATION.md)（Scope lock / 最小验证 / 交接）；新建或修改模块、公开面或跨模块时读 [docs/MODULE_GOVERNANCE.md](docs/MODULE_GOVERNANCE.md) |
+| 新增、修改或迁移守卫 | [docs/GUARD_STANDARD.md](docs/GUARD_STANDARD.md)、[docs/P0_GUARD_INDEX.md](docs/P0_GUARD_INDEX.md)、[docs/FEATURE_GUARD_INDEX.md](docs/FEATURE_GUARD_INDEX.md)、[docs/BUGS.md](docs/BUGS.md) |
+| 触碰 P0 写回/确认/状态/换行 Tag/权限/隐私 | [docs/MUST_DO.md](docs/MUST_DO.md)、[docs/P0_GUARD_INDEX.md](docs/P0_GUARD_INDEX.md)、[docs/adr/README.md](docs/adr/README.md) 与相关 ADR |
+| 写或改 ADR / C 类方案 | [docs/adr/README.md](docs/adr/README.md)、[docs/adr/template.md](docs/adr/template.md) |
+| 多 agent、并行写入、任务卡、预算/停止、操作影响 | [docs/AGENT_PROTOCOL.md](docs/AGENT_PROTOCOL.md) |
+| 需要固定执行核对清单 | [docs/AGENT_CHECKLIST.md](docs/AGENT_CHECKLIST.md)（执行辅助，不替代对应权威文档） |
+| 发版、更新、签名 | [README.md](README.md#开发环境)、[electron/README.md](electron/README.md)、[docs/RELEASE_WINDOWS_PRERELEASE.md](docs/RELEASE_WINDOWS_PRERELEASE.md)、[docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) 及当前版本说明 |
+| 待发版变化或当前缺陷/限制 | [docs/UNRELEASED.md](docs/UNRELEASED.md)、[docs/BUGS.md](docs/BUGS.md)、[docs/LIMITATIONS.md](docs/LIMITATIONS.md)；历史证据只作追溯，不当现状 |
 
 不要整篇加载 `HANDOFF.md`，不要全仓重读。
+
+## Agent 任务协议（默认单写者）
+
+- 非平凡改动先写清任务卡（见 [docs/AGENT_PROTOCOL.md](docs/AGENT_PROTOCOL.md)）；可由 agent 起草，放进 issue/PR 或任务说明，不要在多处复制。
+- **默认单写者**：主 agent 负责计划、集成和最终验证。仅当互不依赖的只读调查、独立复核、或接口已冻结且写集互不重叠的实现切片成立时才派子 agent；子 agent 不自合入、不扩范围、不改验收。详见 `docs/AGENT_PROTOCOL.md`。
+- 同一失败门禁最多修 2 次，仍红就停；独立复核最多 3 轮；需要改验收、缺环境权限或范围升档时停手交回。达到验收即停，停手是合法交付。
+- A/B/C 只描述变更边界，不代表操作安全；涉及真实数据、凭据、不可逆操作或外部写入时，先按 `docs/AGENT_PROTOCOL.md` 判断操作影响并取得所需批准、隔离/恢复证据。
 
 ## 先分级，再动手
 
