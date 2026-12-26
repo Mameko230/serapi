@@ -1697,3 +1697,14 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 6. 个人资产面板与失败兜底：面板详情状态为独立 pill；删除合成词条后完整词典不再命中；导入/合并后完整词典可见；sidecar 不可用或 `dictionary.personal.replace` 失败时，完整词典/卡片仍显示工作区个人条目，不显示错误态；原词典多来源/多词条/长释义展开/候选词/搜索/焦点行为不回归。
 7. 守卫：`tests/test_dictionary_view.js`、`test_assets_core.js`、`test_asset_capture.js`、`test_assets_panel.js`、`test_assets.py`、`test_hit_order_config.py`、`test_ui_config.js`、`test_settings_view.js`、`test_settings_actions.js`、`test_dictionary_view.py`；离线全量 183/183、Electron 12/12、check_arch PASS。
 8. 结果：☐ 待真实安装版个人库写入/ACL/迁移与状态保存复测；本轮隔离 dev 仅做只读/前端合成词条验证（见 `SMOKE_RESULTS.md` E396）。
+
+## E404 无登录态首次登录后打开带记忆段文档自动回工作区（2026-12-26，待安装版真机复测）
+
+> 状态：☐ 待真实 memoQ/安装版复测（宿主行为回归先红后绿；本轮未使用真实登录态或真实用户文档）。只用隔离 profile 与合成测试文档，不操作用户真实项目。
+
+1. 用隔离安装版 profile：让登录态失效但保留一条合成文档的段记忆（`serapi:lastSegmentByDocument`）；打开该合成文档，确认首窗定位到记忆段。
+2. 启动无可用登录态 → 进入官方 memoQ 登录页，用授权测试账号登录并选择该文档；Engine 页出现真实行后应在约 350ms 自动收起并显示工作区中的同一文档与记忆段，无需手动点回。
+3. 设置 → “引擎自动关闭”默认应为开启。关闭它后再次从 Engine 打开文档（或重载同文档）时 Engine 应保持可见；重新开启不会立刻把当前正在看的 Engine 收起，下一次文档打开才按设置自动返回。
+4. 对照：没有历史记忆段的合成文档仍走 listRows，也应自动返回；普通手动打开 Engine 查词后不得被后台轮询强行收起。
+5. 守卫：`electron/tests/host-contract.js` 的 testEngineAutoReturn（jumpToRows/listRows 开启收起、关闭不收起、重开不追溯）；`python tests/run_all.py --full`、Electron contracts、check_arch 结果见 PR。
+6. 结果：☐ 待真机复测；本轮仅宿主离线行为验证，不能记真机通过。
