@@ -66,7 +66,7 @@ bridge             bridge registry 与页面读/写契约
 4. 跨模块功能写清消费者模块和失败归属；不允许把失败吞在最后一个 UI 模块。
 5. 同一 owner module 同时只允许一个主要写入 PR；冲突时由仓库主排序。
 6. CODEOWNERS 对高风险文件做路径保护；所有 review 仍按本表和 `docs/MODULE_GOVERNANCE.md` 执行。
-7. 模块拆分/合并、公开 API 变更、状态迁移按 C 类先写 ADR。
+7. 模块拆分/合并、破坏性公开 API 变更、状态迁移按 C 类先写 ADR；只新增兼容公开面按 B 类并同步模块契约。
 
 ## 4. 后续扩展
 

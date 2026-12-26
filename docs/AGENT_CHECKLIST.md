@@ -2,7 +2,7 @@
 
 > 目的：在最少 token 消耗下保持质量。核心思想一句话：**让失败发生在便宜的位置——离线测试 < 打包自检 < 真机冒烟 < 用户手上，越靠右越贵。**
 > 适用：Serapi 所有开发 session。冲突时以 `AGENTS.md`、`ARCHITECTURE.md`、P0/MUST_DO 与 `MODULE_GOVERNANCE.md` 为准；本清单用于执行核对。
-> 仓库固化版本：2026-11-27；最近更新：2026-12-07（PR 范围 / 最小验证 / 协作规范）；来源：维护者提供的 `serapi-agent-checklist.md`。
+> 仓库固化版本：2026-11-27；最近更新：2026-12-27（文档治理真值修复：规则冲突、合成 fixture、事实来源）；来源：维护者提供的 `serapi-agent-checklist.md`。
 
 ---
 
@@ -36,10 +36,10 @@
 
 ## 3. API 接线纪律（不猜语义）
 
-- [ ] 接 memoQ 任何接口前，先查 `tests/fixtures/api/` 有无该接口的真实响应样本或已批准的合成夹具
-- [ ] 有夹具：按夹具验证字段语义（枚举值、状态映射、错误格式），不凭命名臆测
+- [ ] 接 memoQ 任何接口前，先查 `tests/fixtures/api/` 有无该接口的已批准合成夹具；按夹具验证字段语义（枚举值、状态映射、错误格式），不凭命名臆测
 - [ ] 无夹具：在代码和 PR 中显式标注 `待真机验证`，并给 `SMOKE.md` 增加对应冒烟步骤；**禁止静默假设**
-- [ ] 真机上捕获到新的响应样本（脱敏后）及时回填 fixture 库；合成夹具必须带 `synthetic: true`
+- [ ] 真机响应只做本地只读比对或脱敏记录，**不提交为 fixture**；需要真实派生样本时先按 C 类写 ADR，设计来源标记、审批与脱敏守卫，不能把它标成 `synthetic` 或直接回填
+- [ ] 所有提交的 API fixture 必须是 `synthetic: true`；只保留字段结构、枚举、错误格式，不写真实 URL/GUID/项目名/账号/正文/注释
 
 ## 4. Bug 处理纪律（攒批 + 留守卫）
 
@@ -81,7 +81,7 @@
 - [ ] **例外**：确实抽不动的平台分支，在 PR 里标 `待真机验证` 并加 `docs/SMOKE.md` 条目（规则 3 的精神）
 - [ ] **守卫本身不许只在某一个平台成立**：`fs.statSync().mode`、执行位、`iconutil` 之类 POSIX-only 判定必须 `process.platform` 门控，Windows 侧改断言 shebang / 文件存在
 - [ ] 自动校验：`python tests/test_platform_guards.py`（已进 L0）。已知存量欠账登记在 `tests/platform_guard_allowlist.json`，按最大出现次数登记，只减不增
-- [ ] 契约测试统一 `<name>-contract.js` + `<NAME>_CONTRACT: PASS`，`electron/package.json` 的 `test` 必须列全当前 contracts（当前 12 个：host / platform / sidecar / workspace / packaging / net-trust / session-cookies / bridge / error-codes / i18n / module-wiring / syntax），由同一脚本校验
+- [ ] 契约测试统一 `<name>-contract.js` + `<NAME>_CONTRACT: PASS`；`electron/package.json` 的 `test` 必须列全当前 contracts（清单以该脚本为准，不在本文手抄），由同一脚本校验
 
 **理由**：`main.js` 依赖 `electron`，离线跑不起来；平台逻辑写在里面就永远进不了 L0，只能靠真机。抽出来之后，mac 的「判定」在 Windows 上也能回归，真机只管「行为」——后者本来就只有 mac 能验，前者不是。
 
@@ -144,7 +144,7 @@
 - [ ] 涉及状态：无编辑操作不得改状态；自动跳转/普通点选不得激活并改写已确认行。
 - [ ] 涉及换行 Tag：源-only 对齐行不得进入目标 tokens；写前后对比行数/tag 数。
 - [ ] 涉及隐私：不得提交或打印真实 URL/GUID/项目名/正文；fixture 必须 `synthetic: true`。
-- [ ] 完成前跑全量 L0 和全部 Electron contracts（当前 12 个）；涉及真实行为必须做 L2 冒烟。
+- [ ] 完成前跑全量 L0 和全部 Electron contracts（清单以 `electron/package.json` 的 `test` 为准）；涉及真实行为必须做 L2 冒烟。
 - [ ] 在 `docs/P0_GUARD_INDEX.md` 更新状态，不能把“待真机”写成“已通过”。
 
 ## 12. 评估、预览与 Tag 交互纪律（2026-12-04 起）

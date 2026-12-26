@@ -6,7 +6,7 @@
 
 ## 待发版摘要
 
-（暂无。2.5.7 的 E457 与 2.5.6 的 E397–E456 已折入 `CHANGELOG.md`、`docs/release/RELEASE_2.5.7.md` 与 `docs/release/RELEASE_2.5.6.md`（已归档）；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
+（暂无。2.5.7 的 E457 与 2.5.6 的 E397–E456 已折入 `CHANGELOG.md`、`docs/release/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`（已归档）；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 

@@ -39,6 +39,8 @@ REQUIRED = [
 
 FAST_CHECKS = [
     "tests/test_governance.py",
+    "tests/test_docs_taxonomy.py",
+    "tests/test_documentation_closure.py",
     "tests/test_architecture_limits.py",
     "tests/test_workspace_graph.py",
     "tests/test_module_contract.py",

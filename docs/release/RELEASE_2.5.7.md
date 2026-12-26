@@ -26,7 +26,7 @@ Windows x64 稳定版（2026-12-27）。本版是 2.5.6 的安装版修复补丁
   - **2.5.7 修复后（profile 副本，已安装 2.5.7）**：确认清理 29→24 keys、5 草稿清零、段记忆清除、personal/settings/global Tag 保留、toast「已清除本机文档痕迹」。
   - 2.5.6→2.5.7 静默升级 exit 0，EXE 2.5.7.0、注册表「Serapi 2.5.7」；安装版 Ctrl+R（Page.reload）后保存标记保留、`readSegment` 不返回旧 baseline；清理后第 3 段 68 字/edited、29 keys/5 草稿/personal 未损、listRows 无 P2 标记。
   - 备份：升级前安装目录（398,879,867 bytes）与 profile（70,072,652 bytes）保存在忽略目录，未提交。
-- **2.5.6 已验证项继续有效**：真实 dev 与 2.5.6 打包版 win-unpacked 冒烟通过（sidecar/词典、E405 Tag 警示、E454 跨行粘贴 Ctrl+Z、E455/E456 stale 视图刷新、Ctrl+Enter R2/自动前进/10s 稳定、ack 暂扣/21s 延迟/外部重新确认、E443–E453 诊断 env/证书 tag）；详见 `docs/release/RELEASE_2.5.6.md` 与 `docs/SMOKE_RESULTS.md`。
+- **2.5.6 已验证项继续有效**：真实 dev 与 2.5.6 打包版 win-unpacked 冒烟通过（sidecar/词典、E405 Tag 警示、E454 跨行粘贴 Ctrl+Z、E455/E456 stale 视图刷新、Ctrl+Enter R2/自动前进/10s 稳定、ack 暂扣/21s 延迟/外部重新确认、E443–E453 诊断 env/证书 tag）；详见 `docs/archive/releases/RELEASE_2.5.6.md` 与 `docs/SMOKE_RESULTS.md`。
 - **未覆盖/边界**：未重跑完整 N1–N24；物理系统 IME、跨文档同 rowId、真实 SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态未直接验证；`SERAPI_NET_LOG_BODY=1` 自由文本仍需人工检查；E452 的 Electron 自带失败导航 stderr 可能含 URL。真实 Release 资产下载在本机网络卡住，最终资产以 GitHub API digest 核对。
 
 ## 数据流向

@@ -82,13 +82,7 @@ ADR 状态：`proposed` / `accepted` / `deprecated` / `superseded`，必须有 o
 ## 6. 文件膨胀与豁免
 
 - **新文件**原则上不超过 600 行；超过必须在 `CONTEXT_STATE.md` 或 ADR 里说明拆分计划。
-- 现有超限文件只降不升，硬上限以 `tests/architecture_budget.py` 为唯一预算源（守卫见 `tests/test_architecture_limits.py` / `tests/test_module_contract.py`）：
-
-```text
-bridge/bridge.js                 650
-electron/workspace/app.js        4500
-electron/tests/workspace-contract.js 1200
-```
+- 现有超限文件只降不升，硬上限的唯一预算源是 [tests/architecture_budget.py](tests/architecture_budget.py)（守卫见 `tests/test_architecture_limits.py` / `tests/test_module_contract.py`）；本文不手抄数字，避免与预算源漂移。
 
 - 生成文件、CSS、fixture、归档文档不套 600 行规则；
 - 连续两次同类补丁必须评估模式化/ADT，而不是继续加分支。

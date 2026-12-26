@@ -25,9 +25,9 @@ docs/UNRELEASED.md
 
 - **A 类**：只改一个 owner module，不改模块公开面，不新增跨模块依赖，不碰公共模型/IPC/存储/写回语义，不在 `app.js` 加业务逻辑。
   直接做；结尾短 note：owner module、改动文件、触碰边界、P0、风险、测试。
-- **B 类**：跨两个及以上模块，或新增/修改模块公开 API、event、跨模块依赖，或新增模块接线，但不违反红线。
+- **B 类**：跨两个及以上模块，或新增/兼容扩展模块公开 API、event、跨模块依赖，或新增模块接线，但不违反红线。
   先给 2 个方案，默认推荐改动最小者；说明依赖方向、Source-of-truth module、失败归属和回滚方式。
-- **C 类**：触碰 P0、canonical 模型、IPC、存储迁移、自动更新/外发数据、移除兼容层，或新增/删除模块边界、移动状态所有权。
+- **C 类**：触碰 P0、canonical 模型、IPC、存储迁移、自动更新/外发数据、移除兼容层，破坏性修改既有公开 API/event 契约，或新增/删除模块边界、移动状态所有权。
   禁止直接改；先写 `docs/adr/NNNN-*.md`（proposed），等批准后再实现。
 
 每次回答必须明确：**本次属于 A/B/C 哪一类**。
@@ -50,7 +50,7 @@ A/B/C 只定边界风险；所有 PR 还必须执行 **Scope lock** 与 **最小
 12. Scope lock：一个 PR 一个主题；声明 Scope / Out of scope，禁止超范围改动；大 PR 必须说明为什么不能拆。
 13. 最小验证：bug 修复必须有“修复前失败 / 修复后通过”的最小证据；全量门禁仍必须全跑。
 
-14. **文档同步闭环（Documentation Closure）**：每个 commit/PR 必须主动检查并更新受影响的权威文档。行为/修复/P0 更新账本与守卫索引；API/架构/模块/数据流更新对应规范；测试/协作/发布策略更新权威流程；移动/重命名/删除文档必须同步全部引用、索引、taxonomy/allowlist 与归档映射，禁止留下只指向别处的皮套文件；当前状态、日期、计数、版本、ADR 数、测试数等必须刷新或改为链接/命令来源；历史材料必须标注归档/暂停/仅追溯和现役替代入口。同一规则只保留一份权威正文，其它文档只摘要+链接。有对应文档就必须实质更新；确实无文档受影响时，commit/PR 必须明确写 `Docs: no-impact — 原因`，不得静默跳过。PR 必须填写 `Docs impact` 并说明验证方式。
+14. **文档同步闭环（Documentation Closure）**：每个 commit/PR 必须主动检查并更新受影响的权威文档。行为/修复/P0 更新账本与守卫索引；API/架构/模块/数据流更新对应规范；测试/协作/发布策略更新权威流程；移动/重命名/删除文档必须同步全部引用、索引、taxonomy/allowlist 与归档映射，禁止留下只指向别处的皮套文件；**现役规则/流程/状态文档**中的日期、计数、版本、ADR 数、测试数等必须刷新或改为链接/命令来源；历史账本（如 `CHANGELOG`、`SMOKE_RESULTS`、归档发布档案）记录的是当时结果，不随现状回写，只同步归档路径/索引。历史材料必须标注归档/暂停/仅追溯和现役替代入口。同一规则只保留一份权威正文，其它文档只摘要+链接。有对应文档就必须实质更新；确实无文档受影响时，commit/PR 必须明确写 `Docs: no-impact — 原因`，不得静默跳过。PR 必须填写 `Docs impact` 并说明验证方式。
 
 15. **守卫准则**：所有守卫的新增、修改、迁移按 [docs/GUARD_STANDARD.md](docs/GUARD_STANDARD.md)：能行为测试的必须行为测试；静态守卫只守接线/边界/策略/构建且保持最小、可辨红；bug 修复先红后绿；迁移不得净损失覆盖，不得把源码 pin 当模块行为测试。
 
@@ -81,7 +81,7 @@ docs/P0_GUARD_INDEX.md
 ## 修改边界
 
 - 新功能按 `docs/MODULE_GOVERNANCE.md` 选择 owner module；`app.js` 只做组合根/wiring，不承载新业务逻辑。
-- 新文件原则上 ≤ 600 行；现有超限文件只降不升，硬上限见 `tests/test_architecture_limits.py`。
+- 新文件原则上 ≤ 600 行；现有超限文件只降不升，硬上限的唯一预算源是 `tests/architecture_budget.py`，守卫见 `tests/test_architecture_limits.py`。
 - 不新增第二套 Tag、Segment、store 或状态模型。
 - 不绕过 `window.serapiHost` / `engine-api-allowlist.json`。
 - 不引入未在 ADR 中说明的跨层依赖；新增/删除模块边界、移动状态所有权按 C 类写 ADR。
