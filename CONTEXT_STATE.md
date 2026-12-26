@@ -5,7 +5,7 @@
 
 - 更新时间：2026-12-27
 - 分支：`main`（以 `git branch --show-current` 与 `git log -1` 为准；v2.5.6 发布准备）
-- 发布：`v2.5.6`（latest；2026-12-27，发布准备 PR；Release https://github.com/Mameko230/serapi/releases/tag/v2.5.6；资产 `Serapi-Setup-2.5.6.exe` 最终 checksum 见 Release 页与 `docs/release/RELEASE_2.5.6.md`）。范围 E397–E456：删除语境卡片与冗余提示、Ctrl+R 连接标签、过滤清除/TM 跳转/相似句缓存；写回/确认/状态权威加固、编辑器/Tag/跨行粘贴一致性、E405 Tag 警示、E454 撤销、E455/E456 stale Engine 视图刷新、E404 自动返回；bridge/sidecar 状态/rowId/信封校验；安全 P1 与 P2 隐私收口（ADR-0033，ADR-0032）；宿主/构建加固。离线 218/218、Electron 17/17、check_arch PASS（33 ADR）；真实 memoQ 合成 2500 段测试文档 dev（2026-12-26）与 2.5.6 打包版 win-unpacked 隔离 smoke（2026-12-27）：E405/E454/E455/E456、保存/确认 R2/自动前进、ack 注入/21s 延迟/外部重新确认、诊断 env/证书 tag 等真机通过；清理后测试文档恢复 baseline。未重跑 N1–N24 全量；已知边界见 `docs/release/RELEASE_2.5.6.md`。
+- 发布：`v2.5.6`（latest；2026-12-27，发布准备 PR #405、E456 修复 PR #404；Release https://github.com/Mameko230/serapi/releases/tag/v2.5.6；资产 `Serapi-Setup-2.5.6.exe` **143,000,206 bytes**，SHA256 `c9c0be6b79bb9d34af7b726f6268215d8651fc9cea9535219ccc53f3a84ef934`，CI Run 51976906021）。范围 E397–E456：删除语境卡片与冗余提示、Ctrl+R 连接标签、过滤清除/TM 跳转/相似句缓存；写回/确认/状态权威加固、编辑器/Tag/跨行粘贴一致性、E405 Tag 警示、E454 撤销、E455/E456 stale Engine 视图刷新、E404 自动返回；bridge/sidecar 状态/rowId/信封校验；安全 P1 与 P2 隐私收口（ADR-0033，ADR-0032）；宿主/构建加固。离线 218/218、Electron 17/17、check_arch PASS（33 ADR）；真实 memoQ 合成 2500 段测试文档 dev（2026-12-26）与 2.5.6 打包版 win-unpacked 隔离 smoke（2026-12-27）：E405/E454/E455/E456、保存/确认 R2/自动前进、ack 注入/21s 延迟/外部重新确认、诊断 env/证书 tag 等真机通过；清理后测试文档恢复 baseline。未重跑 N1–N24 全量；已知边界见 `docs/release/RELEASE_2.5.6.md`。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`。
 - 待发版：暂无（2.5.6 的 E397–E456 已折入 `CHANGELOG.md` 与 `docs/release/RELEASE_2.5.6.md`；详细记录保留在 `docs/UNRELEASED.md`）。
 

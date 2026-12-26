@@ -433,5 +433,6 @@
   - 最终重建包（含 E456）：同样隐藏、后台 reload、未挂载 view 的状态下 provisional 保存 `P2SAVE` 标记（直接写成功后无条件发 `row-view-stale`）→ workspace 重载 → model/DOM/`listRows` 保留新标记；`readSegment` 先为 `row-not-mounted` pending（不再返回旧 baseline/marker），显示 Engine 重挂目标行并重选后 `readSegment` 返回新 `P2SAVE` 标记、detailLoaded=true；清理后第 3 段 68 字/edited、无 P2 标记，read/listRows/model 一致。
 - **最终 baseline**：第 3 段 `edited`/68 字、第 4 段 `reviewer2`/23 字、第 239 段 `edited`/25 字、第 1 段锁定原样；无 P2 标记、dirty=false、详情已载入；隔离 smoke profile 的日志/脚本均在忽略目录、未提交。
 - **已知边界**：未在安装目录覆盖安装（使用同构建 win-unpacked）；未重跑 N1–N24；物理系统 IME、跨文档同 rowId、SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态、安装版升级迁移未覆盖；详见 `docs/release/RELEASE_2.5.6.md`。
+- **发布结果（2026-12-27）**：`v2.5.6` 已由 tag workflow 发布为 **latest**（非 prerelease），Release <https://github.com/Mameko230/serapi/releases/tag/v2.5.6>；最终 CI 资产 `Serapi-Setup-2.5.6.exe`：**143,000,206 bytes**，SHA256 `c9c0be6b79bb9d34af7b726f6268215d8651fc9cea9535219ccc53f3a84ef934`（API digest 一致；Run 51976906021）；Release body 含 `## 更新摘要`、`P0 证据`、`installer:` 行；本地 `A8CC60BC…` 包仅用于冒烟。
 
 历史窗口（v2.4.1 及更早、2026-12-18 前证据）见 [archive/smoke/SMOKE_RESULTS_2026-12-18.md](archive/smoke/SMOKE_RESULTS_2026-12-18.md)。

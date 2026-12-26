@@ -79,4 +79,4 @@ Windows x64 稳定版（2026-12-27）。本版集中收口写回/确认/状态�
 
 - Windows Setup 由 `v2.5.6` tag 触发的 Windows release workflow 构建并附加资产；Release body 由 `docs/release-evidence.json`（`channel: latest`，9 条 P0 evidence 全 pass）与 `scripts/release_notes.py` 生成。macOS 本轮不打。
 - 本地最终构建（含 E456 修复）：`electron/dist/Serapi-Setup-2.5.6.exe`，**142,131,654 bytes**，SHA256 `A8CC60BCA2DED9BCE3495490BB6C009229B56CEEC8515CCC76EB11983C3E4895`；用于 win-unpacked 打包版冒烟。CI 将重新构建并生成最终资产 checksum。
-- **最终发布资产**：由 `v2.5.6` tag workflow 回填到本说明与 Release 页（发布后补记），以 Release 页 `installer:` 行为准。
+- **最终发布资产（2026-12-27 CI 构建，Run 51976906021）**：`Serapi-Setup-2.5.6.exe`，**143,000,206 bytes**，SHA256 `c9c0be6b79bb9d34af7b726f6268215d8651fc9cea9535219ccc53f3a84ef934`；Release：<https://github.com/Mameko230/serapi/releases/tag/v2.5.6>（latest，非 prerelease；`release-channel: latest`；API asset digest 与 SHA256 一致）。本地构建的 `A8CC60BC…` 包（142,131,654 bytes）仅用于同构建 win-unpacked 冒烟；最终发布使用 CI 构建资产。
