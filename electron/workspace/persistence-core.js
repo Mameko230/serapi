@@ -1,4 +1,5 @@
-/* Draft persistence schema. Pure validation/migration, no localStorage. */
+/* Draft + local-document privacy persistence schema. Pure validation/migration
+ * helpers; the caller supplies the Storage object (no direct localStorage). */
 (function () {
   if (window.SerapiPersistenceCore) return;
 
@@ -50,8 +51,12 @@
     } catch (_) { return ""; }
   }
 
-  function documentKeyHash(canonical) {
-    const text = String(canonical || "");
+  // P2-03: stable 64-bit hash used for every persisted document/project
+  // identity. Draft keys keep the exact same output as before (E334); row
+  // memory and saved server profiles reuse it so the real URL / project GUID
+  // never becomes a localStorage key or a stored field.
+  function stableKeyHash(value) {
+    const text = String(value == null ? "" : value);
     let a = 0x811c9dc5, b = 0x9e3779b9;
     for (let i = 0; i < text.length; i += 1) {
       const c = text.charCodeAt(i);
@@ -59,6 +64,242 @@
       b = Math.imul(b ^ c, 0x85ebca6b);
     }
     return (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0");
+  }
+
+  function documentKeyHash(canonical) {
+    return stableKeyHash(canonical);
+  }
+
+  function documentKeyHashForUrl(value) {
+    const canonical = canonicalDocumentKey(value);
+    return canonical ? documentKeyHash(canonical) : "";
+  }
+
+  const HASHED_ALIAS_PATTERN = /^h:[0-9a-f]{16}$/;
+  const ROW_HASH_PATTERN = /^[0-9a-f]{16}$/;
+  const LAST_DOCUMENT_KEY = "serapi:lastDocumentUrl";
+  const ROW_MEMORY_KEY = "serapi:lastSegmentByDocument";
+  const TAG_PROFILE_PREFIX = "serapi:tagProfile:";
+  const GLOBAL_TAG_PROFILE_KEY = "serapi:tagProfile:global";
+  const QUICK_TERM_MAP_KEY = "serapi:quickTermMemoryByProject";
+  const DRAFT_KEY_PREFIX = "serapi:draft:";
+
+  function isHashedKeyAlias(value) {
+    return HASHED_ALIAS_PATTERN.test(String(value || ""));
+  }
+
+  // Project identity (origin|projectGuid) never reaches localStorage. The
+  // alias is idempotent so already-aliased rows stay unchanged when rewritten.
+  function hashedKeyAlias(value) {
+    const text = String(value || "");
+    if (!text) return "";
+    if (isHashedKeyAlias(text)) return text;
+    return "h:" + stableKeyHash(text);
+  }
+
+  // Old row memory was a map keyed by the full document URL. Rewrite every
+  // canonical URL key to its hash; a pre-existing hashed entry wins over a
+  // duplicate legacy entry. Non-URL keys are left as-is (they cannot carry a
+  // real memoQ document URL and are not matched by the restore path).
+  function normalizeRowMemoryMap(raw) {
+    const source = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    const next = {};
+    let changed = false;
+    for (const key of Object.keys(source)) {
+      if (ROW_HASH_PATTERN.test(key)) next[key] = source[key];
+    }
+    for (const key of Object.keys(source)) {
+      if (ROW_HASH_PATTERN.test(key)) continue;
+      const target = documentKeyHashForUrl(key);
+      if (!target) {
+        if (!Object.prototype.hasOwnProperty.call(next, key)) next[key] = source[key];
+        continue;
+      }
+      changed = true;
+      if (!Object.prototype.hasOwnProperty.call(next, target)) next[target] = source[key];
+    }
+    return { map: next, changed };
+  }
+
+  function normalizeQuickTermMap(raw) {
+    const source = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    const next = {};
+    let changed = false;
+    for (const key of Object.keys(source)) {
+      if (isHashedKeyAlias(key)) next[key] = source[key];
+    }
+    for (const key of Object.keys(source)) {
+      if (isHashedKeyAlias(key)) continue;
+      const target = hashedKeyAlias(key);
+      if (!target) continue;
+      changed = true;
+      if (!Object.prototype.hasOwnProperty.call(next, target)) next[target] = source[key];
+    }
+    return { map: next, changed };
+  }
+
+  function isProjectTagProfileKey(key) {
+    const text = String(key || "");
+    if (!text.startsWith(TAG_PROFILE_PREFIX)) return false;
+    if (text === GLOBAL_TAG_PROFILE_KEY || text.startsWith(GLOBAL_TAG_PROFILE_KEY + ":")) return false;
+    return true;
+  }
+
+  function storageKeys(storage) {
+    const keys = [];
+    try {
+      if (typeof storage.length === "number" && typeof storage.key === "function") {
+        for (let i = 0; i < storage.length; i += 1) {
+          const key = storage.key(i);
+          if (key) keys.push(String(key));
+        }
+        return keys;
+      }
+      if (storage && typeof storage === "object") {
+        for (const key of Object.keys(storage)) {
+          if (typeof storage.getItem === "function" && storage.getItem(key) === null) continue;
+          keys.push(String(key));
+        }
+      }
+    } catch (_) {}
+    return keys;
+  }
+
+  function writeVerified(storage, key, serialized) {
+    try {
+      storage.setItem(key, serialized);
+      return storage.getItem(key) === serialized;
+    } catch (_) { return false; }
+  }
+
+  // Migrate legacy `serapi:tagProfile:<origin>|<projectGuid>` entries to
+  // `serapi:tagProfile:h:<hash>` with an alias projectKey in the body. The
+  // plaintext key is removed only after the hashed copy (existing or newly
+  // written) is verified. A failed write leaves the legacy profile readable.
+  function migrateTagProfiles(storage) {
+    const result = { migrated: 0, removed: 0, errors: 0 };
+    if (!storage) return result;
+    for (const key of storageKeys(storage)) {
+      if (!isProjectTagProfileKey(key)) continue;
+      const suffix = key.slice(TAG_PROFILE_PREFIX.length);
+      if (isHashedKeyAlias(suffix)) continue;
+      let raw = null;
+      try { raw = JSON.parse(storage.getItem(key) || "null"); } catch (_) { raw = null; }
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+      const alias = hashedKeyAlias(suffix);
+      const targetKey = TAG_PROFILE_PREFIX + alias;
+      try {
+        let targetValid = false;
+        try {
+          const target = JSON.parse(storage.getItem(targetKey) || "null");
+          targetValid = !!(target && typeof target === "object" && !Array.isArray(target));
+        } catch (_) { targetValid = false; }
+        if (!targetValid) {
+          const body = Object.assign({}, raw, { projectKey: alias });
+          if (!writeVerified(storage, targetKey, JSON.stringify(body))) {
+            result.errors += 1;
+            continue;
+          }
+          result.migrated += 1;
+        }
+        if (storage.getItem(targetKey) !== null) {
+          storage.removeItem(key);
+          if (storage.getItem(key) === null) result.removed += 1;
+          else result.errors += 1;
+        }
+      } catch (_) { result.errors += 1; }
+    }
+    return result;
+  }
+
+  // Boot-time read-through migration run by home-view before the home screen
+  // reads any preference. Row memory / tag profiles / quick-term map are
+  // rewritten without plaintext keys. `dropLastDocument` removes the full URL
+  // left by the old default-on behavior when no explicit opt-in is stored.
+  // Drafts are never touched here.
+  function migrateLocalPrivacyStorage(storage, options) {
+    const opts = options || {};
+    const result = {
+      rowMemory: false, tagProfiles: 0, quickTermMap: false,
+      lastDocumentRemoved: false, errors: 0,
+    };
+    if (!storage) return result;
+    try {
+      const raw = storage.getItem(ROW_MEMORY_KEY);
+      if (raw) {
+        let parsed = null;
+        try { parsed = JSON.parse(raw); } catch (_) { parsed = null; }
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          const normalized = normalizeRowMemoryMap(parsed);
+          if (normalized.changed) {
+            if (writeVerified(storage, ROW_MEMORY_KEY, JSON.stringify(normalized.map))) result.rowMemory = true;
+            else result.errors += 1;
+          }
+        }
+      }
+    } catch (_) { result.errors += 1; }
+    try {
+      const migrated = migrateTagProfiles(storage);
+      result.tagProfiles = migrated.migrated;
+      result.errors += migrated.errors;
+    } catch (_) { result.errors += 1; }
+    try {
+      const raw = storage.getItem(QUICK_TERM_MAP_KEY);
+      if (raw) {
+        let parsed = null;
+        try { parsed = JSON.parse(raw); } catch (_) { parsed = null; }
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          const normalized = normalizeQuickTermMap(parsed);
+          if (normalized.changed) {
+            if (writeVerified(storage, QUICK_TERM_MAP_KEY, JSON.stringify(normalized.map))) result.quickTermMap = true;
+            else result.errors += 1;
+          }
+        }
+      }
+    } catch (_) { result.errors += 1; }
+    if (opts.dropLastDocument) {
+      try {
+        if (storage.getItem(LAST_DOCUMENT_KEY) !== null) {
+          storage.removeItem(LAST_DOCUMENT_KEY);
+          result.lastDocumentRemoved = storage.getItem(LAST_DOCUMENT_KEY) === null;
+          if (!result.lastDocumentRemoved) result.errors += 1;
+        }
+      } catch (_) { result.errors += 1; }
+    }
+    return result;
+  }
+
+  // Explicit cleanup owned by the "clear local document traces" entry and by
+  // the remember-off / forget-server paths. Drafts are deleted only when the
+  // caller explicitly passes `{ drafts: true }`; the global tag layer, login
+  // state, dictionaries and unrelated settings are never touched.
+  function clearLocalDocumentData(storage, options) {
+    const opts = options || {};
+    const includeDrafts = opts.drafts === true;
+    const removed = { lastDocument: 0, rowMemory: 0, tagProfiles: 0, drafts: 0 };
+    if (!storage) return { ok: false, removed, errors: 1 };
+    let errors = 0;
+    const removeKey = (key) => {
+      try {
+        if (storage.getItem(key) === null) return false;
+        storage.removeItem(key);
+        if (storage.getItem(key) === null) return true;
+        errors += 1;
+        return false;
+      } catch (_) { errors += 1; return false; }
+    };
+    if (removeKey(LAST_DOCUMENT_KEY)) removed.lastDocument += 1;
+    if (removeKey(ROW_MEMORY_KEY)) removed.rowMemory += 1;
+    const enumerable = typeof storage.length === "number" && typeof storage.key === "function";
+    if (!enumerable) errors += 1;
+    for (const key of (enumerable ? storageKeys(storage) : [])) {
+      if (isProjectTagProfileKey(key)) {
+        if (removeKey(key)) removed.tagProfiles += 1;
+      } else if (includeDrafts && key.startsWith(DRAFT_KEY_PREFIX)) {
+        if (removeKey(key)) removed.drafts += 1;
+      }
+    }
+    return { ok: errors === 0, removed, errors };
   }
 
   function legacyDraftKeyMatches(key, seg, canonical) {
@@ -176,6 +417,14 @@
     draftStorageKey,
     canonicalDocumentKey,
     documentKeyHash,
+    documentKeyHashForUrl,
+    stableKeyHash,
+    hashedKeyAlias,
+    isHashedKeyAlias,
+    normalizeRowMemoryMap,
+    normalizeQuickTermMap,
+    migrateLocalPrivacyStorage,
+    clearLocalDocumentData,
     resolveDraftStorageKey,
     normalizeTagRules,
     serializeTagRules,

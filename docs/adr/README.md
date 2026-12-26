@@ -50,5 +50,6 @@ superseded   被更新的 ADR 取代
 | 0030 | 确认核验提速、待核验徽标与剪切接入剪贴板协议（E383/E384） | accepted |
 | 0031 | Release notes 由 evidence 生成 | accepted |
 | 0032 | 单一语义路径与结构性不变式（历史 bug 复盘） | accepted |
+| 0033 | 本地数据最小化、隐私默认值与诊断边界（P2-01…P2-11） | accepted |
 
 > 部分早期 ADR 与本次补齐的 0026（#307 chrome-layout）、0027（#314 dictionary-view）为追溯记录（retro-ADR），用于固定已经落地但此前只存在于 commit/roadmap 的决定；模块边界审计见 2026-12-23 release 记录。

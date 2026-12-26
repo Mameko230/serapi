@@ -4,10 +4,11 @@
 // memoQ server with a self-signed or private-CA certificate therefore fails
 // before the login form is drawn (ERR_CERT_AUTHORITY_INVALID / -202) unless the
 // host answers `certificate-error`. The policy is deny-by-default: only an
-// origin listed in the app config's `trusted_origins` is accepted, and every
-// decision names the origin, the error, and the certificate's issuer/subject so
-// the log alone explains why a page did or did not load.
+// origin listed in the app config's `trusted_origins` is accepted. Every
+// decision logs the error, trusted flag, issuer and stable 8-char tags for the
+// origin/subject — never the customer host name itself.
 
+const crypto = require('node:crypto');
 const DEFAULT_MAC_OS = '10_15_7';
 
 function normalizeOrigin(value) {
@@ -51,6 +52,20 @@ function certLabel(certificate) {
   };
 }
 
+// Stable 8-hex tag for a certificate origin/subject (sha256 prefix). The same
+// host always yields the same tag, so diagnostics can still tell "same server"
+// apart without writing the customer host name into logs.
+function textTag(value) {
+  const text = String(value || '').trim();
+  if (!text) return '';
+  return crypto.createHash('sha256').update(text).digest('hex').slice(0, 8);
+}
+
+function originTag(value) {
+  const origin = normalizeOrigin(value);
+  return origin ? textTag(origin) : '';
+}
+
 // memoQ picks its editor from the User-Agent, so the Chrome token has to match
 // the real Chromium build. The OS part has to be truthful as well: claiming
 // Windows on macOS is both wrong and a debugging trap.
@@ -74,5 +89,7 @@ module.exports = {
   normalizeOrigin,
   isTrustedOrigin,
   certLabel,
+  textTag,
+  originTag,
   buildUserAgent,
 };

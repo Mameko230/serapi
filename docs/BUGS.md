@@ -165,6 +165,22 @@
 | E441 | sidecar:call 任意方法：遗留 cookie.load/save/load_secure/save_secure 可读任意 JSON/DPAPI 快照 | renderer 方法无白名单；sidecar 仍注册 legacy cookie 方法 | `electron/tests/security-contract.js` testSidecarCallAllowlist/testSidecarCookieMethodsRemoved；离线通过，待真机 |
 | E442 | 多同源相似段时，已加载窗口命中非当前弱相似行就提前放弃全文，可能跳到错误段 | tmJumpNeedsFullSearch 只比较 currentNo，忽略 hit 的 explicit rowNo | `tests/test_filter_runtime.js` + `tests/test_hits_core.js`；离线通过，待真机 |
 
+## 2026-12-26 隐私/诊断/资源上限 P2-01…P2-11 收口（E443–E453，已实现，离线行为通过，待真机）
+
+| ID | 现象 | 根因 | 守卫 / 状态 |
+|---|---|---|---|
+| E443 | 第三方 SSO/OAuth Cookie 被续期 30 天，提升范围是全 `persist:serapi` cookie jar | `sessionCookiesToPromote` 无 host allowlist；`main` 未传可信 memoQ host | `electron/tests/session-cookies-contract.js`（第三方不提升、memoQ/.memoqworld 保留、无 allowlist fail-closed）；离线通过，待真机 |
+| E444 | `SERAPI_NET_LOG` URL/body 只脱敏 GUID/长 hex，可读项目名/短 id 原样落日志 | 脱敏按形状识别，未按路径位置；main 内重复实现 | `electron/tests/log-redact-contract.js`、`host-contract.js`；离线通过，待真机 |
+| E445 | localStorage 明文存真实文档 URL/GUID、rowId、tag profile 项目 key；remember 默认开；清理登录态/profile 迁移不清且无清理入口 | row memory key/完整 URL、tag profile key/body、quick-term map 用明文项目键；`lastDocumentUrl` 默认自动保存；无用户清除入口/文案 | `tests/test_audit_privacy_workspace.js`、`test_audit_privacy_clear.js` + home/segment/tag/persistence/settings 回归；离线通过，待真机 |
+| E446 | workspace 无 CSP：未来任一 XSS 直接获得 `serapiHost` 全权限 | `index.html` 无 CSP meta/header | `electron/tests/privacy-hardening-contract.js::testWorkspaceCsp`（脚本/样式/图片能力扫描）；离线通过，待真实 Electron |
+| E447 | 诊断 env 可被滥用：打包版可开 CDP 且任意 origin；ENGINE_INVOKE 打印含正文结果；DEBUG 打未脱敏 URL；CAPTURE_WRITE 可写真实文档 | 诊断开关未按打包态/loopback 收窄，结果 `JSON.stringify` 截断打印，文档缺警告 | `privacy-hardening-contract.js::testDiagnosticEnv` + README；离线通过，待真机 |
+| E448 | bridge 几乎所有事件自动附 `location.pathname`（项目/文档 GUID）；preview-context 顶层 doc 也带 pathname；filterState.doc 返回真实路径 | `__md.push` 默认 `d.url=location.pathname`；filter_workflow/filterState 返回真实 pathname；main 原样转发 | `tests/test_audit_bridge_privacy.js`（全桥推送无 pathname；显式 null/ready/status 保留）；离线通过，待真机 |
+| E449 | 超大/压缩炸弹/畸形词典或 JSON 可让 sidecar 全量读取/解压 OOM；畸形个人库 add 可能覆盖原文件 | `assets.py` `read_bytes` + `gzip.decompress` 无上限，idx 无条目/offset 校验，JSON 全量 load，无清晰错误 | `tests/test_audit_bridge_dictionary_limits.py`（Tomoshi 限内、bomb/超大小/超条目/截断/越界/坏 JSON/错误透传）；离线通过，待真机 |
+| E450 | `perf:log` 接收任意 ≤64KB JSON 原样写本地 perf 日志，可能含正文/URL | main handler 只判 stringify 长度，无 schema/字段白名单 | `privacy-hardening-contract.js::testPerfLogSchema`；离线通过，待真机 |
+| E451 | `host:capture` 接受任意 target 路径写 PNG（当前 preload 未暴露，死代码） | 未使用的无路径校验 IPC handler | `privacy-hardening-contract.js::testCaptureHandlerRemoved`；已删除，无需真机 |
+| E452 | `certificate-error` 日志写真实客户 origin 主机名与证书 subject | 直接 console.warn 原始 origin/subject；审计设计原为诊断方便 | `electron/tests/net-trust-contract.js`、`privacy-hardening-contract.js::testCertificateLogTags`（8-hex hash，无明文 host/subject）；离线通过，待真机 |
+| E453 | `SERAPI_NET_LOG` body 默认写 4xx/5xx 自由文本，可能含账号/项目名/正文；文档称可直接贴 issue | body 默认附加 CDP debugger/写 `#BODY`，只做标识符脱敏；文档过度承诺 | `host-contract.js::testEngineBodyLogRedaction`（默认零 body + `SERAPI_NET_LOG_BODY=1` opt-in 仍脱敏）、`privacy-hardening-contract.js::testBodyOptInDocs`；离线通过，待真机 |
+
 ## 2.3.1 相关修复
 
 | 修复 | 守卫 |

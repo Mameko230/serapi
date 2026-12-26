@@ -177,8 +177,10 @@ const PENDING_RESTORE_DELAYS = [150, 300, 600, 1000, 1500, 2200, 3000, 4000];
 function rememberDocumentEnabled() {
   try {
     const raw = storage.getItem(REMEMBER_DOC_KEY);
-    return raw === null ? true : raw === "1";
-  } catch (_) { return true; }
+    // P2-03: explicit opt-in only. A missing preference (fresh profile or a
+    // legacy implicit default) must never persist the real document URL.
+    return raw === "1";
+  } catch (_) { return false; }
 }
 
 function rowIdentity(seg) {
@@ -186,12 +188,35 @@ function rowIdentity(seg) {
   return String(seg.key).trim();
 }
 
+// Canonical document URL -> 16-hex hash (persistence-core owns the algorithm
+// so drafts and row memory stay in sync). Empty means "do not persist".
+function memoryKeyForDocument(doc) {
+  const core = window.SerapiPersistenceCore;
+  if (!core || typeof core.documentKeyHashForUrl !== "function") return "";
+  try { return String(core.documentKeyHashForUrl(String(doc || "").trim()) || ""); } catch (_) { return ""; }
+}
+
 function readRememberedRows() {
   try {
     const raw = storage.getItem(ROW_MEMORY_KEY) || "";
     if (!raw) return {};
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const core = window.SerapiPersistenceCore;
+    if (core && typeof core.normalizeRowMemoryMap === "function") {
+      const normalized = core.normalizeRowMemoryMap(parsed);
+      if (normalized.changed) {
+        // Migration is read-through: write the hashed map, but keep serving the
+        // normalized result even if the write fails (legacy data stays on disk
+        // and the remembered row is never lost).
+        try {
+          const serialized = JSON.stringify(normalized.map);
+          storage.setItem(ROW_MEMORY_KEY, serialized);
+        } catch (_) {}
+      }
+      return normalized.map;
+    }
+    return parsed;
   } catch (_) { return {}; }
 }
 
@@ -202,7 +227,9 @@ function rememberedRowForDocument(docUrl) {
   if (!rememberDocumentEnabled()) return null;
   const doc = String(docUrl || "").trim();
   if (!doc) return null;
-  const entry = readRememberedRows()[doc];
+  const docKey = memoryKeyForDocument(doc);
+  if (!docKey) return null;
+  const entry = readRememberedRows()[docKey];
   if (!entry || typeof entry !== "object") return null;
   const no = Number(entry.no);
   const key = String(entry.key || "").trim();
@@ -221,9 +248,22 @@ function writeRememberedRows(map) {
 }
 
 function removeRememberedRow(doc) {
+  const docKey = memoryKeyForDocument(doc);
+  if (!docKey) return;
   const map = readRememberedRows();
-  if (!Object.prototype.hasOwnProperty.call(map, doc)) return;
-  delete map[doc];
+  let changed = false;
+  if (Object.prototype.hasOwnProperty.call(map, docKey)) {
+    delete map[docKey];
+    changed = true;
+  }
+  // If the legacy read-through migration could not be written, the plaintext
+  // entry is still in the raw map; remove it together with the hashed key.
+  const legacyKey = String(doc || "").trim();
+  if (legacyKey && Object.prototype.hasOwnProperty.call(map, legacyKey)) {
+    delete map[legacyKey];
+    changed = true;
+  }
+  if (!changed) return;
   writeRememberedRows(map);
 }
 
@@ -236,6 +276,9 @@ function clearPendingRestore() {
 function clearRememberedRows() {
   clearTimeout(rememberRetryTimer);
   rememberRetryTimer = 0;
+  // Invalidate any restore already awaiting a block preload/load so it cannot
+  // select (and therefore re-remember) a row after the explicit cleanup.
+  restoreGeneration += 1;
   clearPendingRestore();
   try { storage.removeItem(ROW_MEMORY_KEY); } catch (_) {}
 }
@@ -266,17 +309,19 @@ function rememberRowValue(seg) {
   if (!rememberDocumentEnabled()) return false;
   const doc = String(getCurrentDocumentUrl() || "").trim();
   if (!doc) return false;
+  const docKey = memoryKeyForDocument(doc);
+  if (!docKey) return false;
   const key = rowIdentity(seg);
   if (!key) return false;
   const no = Number(seg.no);
   if (!Number.isFinite(no) || no < 1) return false;
   const map = readRememberedRows();
-  const previous = map[doc];
+  const previous = map[docKey];
   if (previous && typeof previous === "object"
       && Number(previous.no) === no && String(previous.key || "").trim() === key) {
     return true;
   }
-  map[doc] = { no, key };
+  map[docKey] = { no, key };
   writeRememberedRows(map);
   return true;
 }
@@ -329,7 +374,9 @@ function pendingRestoreStillValid(pending) {
   if (String(getCurrentDocumentUrl() || "").trim() !== pending.doc) return false;
   if (selectionGeneration !== pending.selectionAtStart) return false;
   if (getDocumentGeneration() !== pending.generation) return false;
-  const entry = readRememberedRows()[pending.doc];
+  const docKey = memoryKeyForDocument(pending.doc);
+  if (!docKey) return false;
+  const entry = readRememberedRows()[docKey];
   return !!(entry
     && Number(entry.no) === pending.no
     && String(entry.key || "").trim() === pending.key);
@@ -381,7 +428,9 @@ async function preloadRememberedRowForBoot() {
   if (!rememberDocumentEnabled()) return false;
   const doc = String(getCurrentDocumentUrl() || "").trim();
   if (!doc) return false;
-  const entry = readRememberedRows()[doc];
+  const docKey = memoryKeyForDocument(doc);
+  if (!docKey) return false;
+  const entry = readRememberedRows()[docKey];
   if (!entry || typeof entry !== "object") return false;
   const no = Number(entry.no);
   const key = String(entry.key || "").trim();
@@ -416,8 +465,10 @@ async function restoreRememberedRow(options = {}) {
   }
   const doc = String(getCurrentDocumentUrl() || "").trim();
   if (!doc) return false;
+  const docKey = memoryKeyForDocument(doc);
+  if (!docKey) return false;
   const map = readRememberedRows();
-  if (!Object.prototype.hasOwnProperty.call(map, doc)) {
+  if (!Object.prototype.hasOwnProperty.call(map, docKey)) {
     clearPendingRestore();
     return false;
   }
@@ -425,7 +476,7 @@ async function restoreRememberedRow(options = {}) {
   const selectionAtStart = selectionGeneration;
   const generation = getDocumentGeneration();
   const total = currentRowTotal();
-  const entry = map[doc];
+  const entry = map[docKey];
   if (!entry || typeof entry !== "object") {
     clearPendingRestore();
     removeRememberedRow(doc);

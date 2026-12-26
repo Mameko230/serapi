@@ -231,6 +231,15 @@
 - 修复：hits-core `tmJumpMatchScore/tmJumpPick` 加可选 ignoreWhitespace（去全部空白的第二遍）；app `pickFrom` 每个 source 候选先 exact 再 ignoreWhitespace，仍先 hit.src→srcPlain、loaded→corpus、target/rowNo tie-break 保留。不改显示文本。
 - 守卫：`tests/test_hits_core.js`（换行空格 case）、`tests/test_filter_runtime.js`（可见源去空格后走真实 ensureSelected）；**live dev**：reload 后点同一 `.hit-jump[1]` → toast 已跳到 #222，当前段2→222，出现 `← 回到先前段 #2`，点击回2并隐藏。离线全量155/155、Electron12/12、check_arch PASS；待安装版复测。
 
+## 2026-12-26 P2-01…P2-11 隐私/诊断/资源上限对 P0 的增补（E443–E453，ADR-0033）
+
+- **P0-03 不丢译文/本地驻留**：E445 本地记忆/Tag 规则 key hash 迁移（写失败不丢）；“清除本机文档痕迹”危险确认后删除草稿且明示不可撤销，登录态清理/profile 迁移不清 localStorage 的文案已说明；草稿 key/schema/恢复语义不变（`tests/test_audit_privacy_workspace.js`、`test_audit_privacy_clear.js`、`test_persistence_core.js`、`test_document_switch.js`）。
+- **P0-08 不泄露隐私**：E443 Cookie 范围、E444 结构脱敏、E446 CSP、E447 诊断 env、E448 bridge pathname、E450 perf schema、E452 证书 hash、E453 默认无 body，以及 E440/previous 的 sidecar 白名单。守卫：`session-cookies-contract.js`、`log-redact-contract.js`、`privacy-hardening-contract.js`、`host-contract.js`、`net-trust-contract.js`、`test_audit_bridge_privacy.js`；全部离线通过，真实 memoQ/安装版/SSO/真实证书/真实 400 待按 SMOKE P2 节复测。
+- **P0-09 失败不破坏内容**：E449 词典超限/畸形返回明确错误（`dictionary-*`/`personal-*`），`add` 不覆盖原文件、`replace_entries` 是显式修复入口；`tests/test_audit_bridge_dictionary_limits.py`。
+- **P0-07 不绕过权限**：E451 `host:capture` 任意路径写文件 handler 删除；E446 CSP + 既有 workspace 导航守卫限制渲染端权限面。
+- **P0-02 不假保存**：E449 词典查询仅坏词典时 `{ok:false,error,detail}` 而不再“空命中成功”；E453 默认日志无 body 不影响写回路径。
+- 本批未改 canonical Tag/Segment/写回/确认/Wire 协议；未新增遥测/网络目的地/草稿 schema。真机步骤见 `docs/SMOKE.md` 的 P2 节；离线通过不写成真机通过。
+
 ## 2026-12-26 单一语义路径与安全加固对 P0 的增补（E406–E442）
 
 - **P0-01 不写错行**：E412 锁定段零修改（`tests/test_audit_editor_locked_edit.js`）；E420 opaque rowId 全链（`tests/test_audit_bridge_rows.js`）；E438 workspace 不让任意页继承 `serapiHost`（`electron/tests/security-contract.js`）；E441 `sidecar:call` 仅 workspace + 方法白名单。全部离线通过，真实 memoQ/Windows 待真机。

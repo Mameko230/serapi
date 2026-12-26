@@ -38,11 +38,42 @@ const jar = [
 const jarWithDeletion = jar.concat([
   { name: 'gone', value: 'x', domain: '.memoq.example.com', path: '/', expirationDate: 1795999900 },
 ]);
-const picked = sc.sessionCookiesToPromote(jarWithDeletion);
+const allowedHosts = sc.cookieHostsFromUrls(['https://memoq.example.com/memoqweb']);
+const picked = sc.sessionCookiesToPromote(jarWithDeletion, allowedHosts);
 assert.equal(picked.length, 2, 'empty values, expired cookies and persistent cookies are skipped');
 assert.deepEqual(picked.map((item) => item.cookie.name), ['CSRF-TOKEN', '.mQWeb.AspNetCore.Cookies']);
 assert.ok(picked.every((item) => item.url === 'https://memoq.example.com/'));
 assert.deepEqual(sc.sessionCookiesToPromote(null), []);
+assert.deepEqual(sc.sessionCookiesToPromote(jarWithDeletion), [],
+  'no allowed-host list fails closed (legacy call cannot promote everything)');
+
+// --- trusted-host scoping (P2-01) ------------------------------------------
+const mixedJar = jarWithDeletion.concat([
+  { name: 'SSO_SESSION', value: 'sso', domain: 'login.microsoftonline.com', path: '/', secure: true },
+  { name: 'other', value: 'o', domain: '.example.org', path: '/' },
+  { name: 'sub', value: 's', domain: 'evil.memoq.example.com', path: '/' },
+]);
+const trustedPicked = sc.sessionCookiesToPromote(mixedJar, allowedHosts);
+assert.deepEqual(trustedPicked.map((item) => item.cookie.name), ['CSRF-TOKEN', '.mQWeb.AspNetCore.Cookies'],
+  'third-party SSO/OAuth cookies and untrusted subdomains are never promoted');
+assert.equal(trustedPicked.some((item) => item.cookie.domain !== '.memoq.example.com'), false);
+assert.equal(sc.sessionCookiesToPromote(
+  [{ name: 'SSO_SESSION', value: 'sso', domain: 'login.microsoftonline.com', path: '/', secure: true }],
+  allowedHosts).length, 0, 'an SSO host outside the memoQ allowlist is left session-scoped');
+assert.deepEqual(sc.cookieHostsFromUrls(['https://Tenant.MemoqWorld.com/memoqweb']).slice().sort(),
+  ['memoqworld.com', 'tenant.memoqworld.com'],
+  'memoQ hosted tenants also allow the shared .memoqworld.com parent cookie domain');
+assert.equal(sc.sessionCookiesToPromote(
+  [{ name: '.mQWeb.AspNetCore.Cookies', value: 'v', domain: '.memoqworld.com', path: '/', secure: true }],
+  sc.cookieHostsFromUrls(['https://tenant.memoqworld.com/memoqweb'])).length, 1,
+  'a memoQ hosted tenant keeps its parent-domain login cookie');
+assert.deepEqual(sc.cookieHostsFromUrls(['https://memoq.example.com/memoqweb', 'not-a-url', 'file:///x']),
+  ['memoq.example.com'], 'only http(s) origins contribute cookie hosts');
+assert.equal(sc.isTrustedCookieHost('.memoq.example.com', allowedHosts), true);
+assert.equal(sc.isTrustedCookieHost('memoq.example.com', allowedHosts), true);
+assert.equal(sc.isTrustedCookieHost('example.com', allowedHosts), false,
+  'a broader parent domain is not implicitly trusted');
+assert.equal(sc.isTrustedCookieHost('memoq.example.com.evil.test', allowedHosts), false);
 
 // --- payload ---------------------------------------------------------------
 const now = 1796000000;
@@ -83,5 +114,9 @@ assert.match(main, /if \(!pending\.length\) return;/, 'no write happens when not
 assert.match(main, /ttlDaysFromEnv\(process\.env\[sessionCookies\.TTL_ENV\]\)/,
   'the TTL comes from SERAPI_COOKIE_TTL_DAYS');
 assert.match(main, /cookiePromotePending/, 'a change that lands mid-pass is run again instead of dropped');
+assert.match(main, /sessionCookiesToPromote\(all, trustedCookieHosts\(\)\)/,
+  'the host passes the trusted memoQ cookie-host allowlist into the promoter');
+assert.match(main, /function trustedCookieHosts\(\)/, 'trusted cookie hosts are derived on the host');
+assert.match(main, /cookieHostsFromUrls\(urls\)/, 'hosts come from the configured server URLs');
 
 console.log('SESSION_COOKIES_CONTRACT: PASS');

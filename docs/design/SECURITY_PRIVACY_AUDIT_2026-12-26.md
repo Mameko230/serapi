@@ -5,7 +5,7 @@
 > Owner：security-privacy-auditor（团队 task-7）；日期：2026-12-26。
 > 约束遵守：未连接真实网络、未启动真实 memoQ 会话、未运行任何写回/确认、未读取真实用户 profile / cookie / 草稿；全部证据来自只读源码、现有离线测试与合成静态探针。
 
-> **后续处置（2026-12-26 集成时更新）**：P1-01→E438、P1-02→E439、P1-03→E440、P1-04→E441 已在同一分支落地并补行为/负向测试（`electron/tests/security-contract.js`、`host-contract.js` 等），离线通过、待真机；下文 P1 行与行号保留审计当时表述。P2-01…P2-11 除 P2-11 的 CONTRIBUTING 文案与 #BODY 标识符脱敏（E437）外仍未修复，属于后续加固/产品决策清单，不代表已关闭。真实 memoQ、安装版、SSO 弹窗继承语义与更新下载链路仍需真机复测。
+> **后续处置（2026-12-26 集成时更新）**：P1-01→E438、P1-02→E439、P1-03→E440、P1-04→E441 已在 PR #394 落地并补行为/负向测试（`electron/tests/security-contract.js`、`host-contract.js` 等），离线通过、待真机；下文 P1 行与行号保留审计当时表述。**P2-01…P2-11 已在随后的 E443–E453 全部收口**（ADR-0033：Cookie 范围、结构脱敏、CSP、诊断 env、perf schema、删除 host:capture、证书 hash、默认无 body、bridge pathname、词典上限、localStorage 隐私/清理）；离线行为通过、待真实环境复测。真实 memoQ、安装版、SSO 弹窗继承语义与更新下载链路仍需真机复测。
 
 **审计期间并行改动（已复核并吸收到本报告）**：审计进行中其他 task 并发修改了 `electron/main.js`、`sidecar.py`、`sidecar-client.js`、`engine-events.js`、`host-contract.js` 等（工作树还新增了多份 audit/editor 文档与测试，与本报告无关，未触碰）。本报告行号已按 15:47 左右的当前工作树重核；其中与本审计直接相关的已有改动：
 - `main.js:971-987,1033-1066` 新增 `redactResponseBody` + `host-contract.js:2070-2147` 新增 `testEngineBodyLogRedaction` → 原 P1-05 降级为 **P2-11**（非 URL/GUID 的自由文本仍原样记录）。

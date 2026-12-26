@@ -6,7 +6,7 @@ const vm = require('vm');
 
 const context = {
   window: {}, console, JSON, Number, String, Object, Array, Math, Date, Promise,
-  setTimeout: () => 0, clearTimeout: () => {},
+  setTimeout: () => 0, clearTimeout: () => {}, URL,
 };
 context.window = context;
 const rafQueue = [];
@@ -18,6 +18,8 @@ function flushRaf() {
   }
 }
 vm.createContext(context);
+vm.runInContext(fs.readFileSync(
+  path.join(__dirname, '..', 'electron', 'workspace', 'persistence-core.js'), 'utf8'), context);
 const segmentSelectSource = fs.readFileSync(
   path.join(__dirname, '..', 'electron', 'workspace', 'segment-select.js'), 'utf8');
 vm.runInContext(segmentSelectSource, context);
@@ -25,6 +27,8 @@ vm.runInContext(segmentSelectSource, context);
 const STORE_KEY = 'serapi:lastSegmentByDocument';
 const REMEMBER_KEY = 'serapi:rememberLastDocument';
 const DOC_URL = 'https://example.test/doc/1';
+const DOC_HASH = context.window.SerapiPersistenceCore.documentKeyHashForUrl(DOC_URL);
+const docHash = (url) => context.window.SerapiPersistenceCore.documentKeyHashForUrl(url);
 
 function makeSegment(no, overrides) {
   return Object.assign({
@@ -44,7 +48,10 @@ function makeHarness(options) {
     setItem: (key, value) => { data.set(key, String(value)); },
     removeItem: (key) => { data.delete(key); },
   };
+  // These cases exercise the remember feature; P2-03 made it opt-in, so the
+  // harness opts in unless a case explicitly checks the disabled switch.
   if (opts.remember === false) storage.setItem(REMEMBER_KEY, '0');
+  else storage.setItem(REMEMBER_KEY, '1');
   if (opts.memory) storage.setItem(STORE_KEY, JSON.stringify(opts.memory));
   let filterActive = !!opts.filterActive;
   let filterHits = opts.filterHits || [];
@@ -159,6 +166,8 @@ async function rememberLastDocumentToggleBehavior() {
     removeItem: (key) => { storageData.delete(key); },
   };
   vm.createContext(homeContext);
+  vm.runInContext(fs.readFileSync(
+    path.join(__dirname, '..', 'electron', 'workspace', 'persistence-core.js'), 'utf8'), homeContext);
   vm.runInContext(fs.readFileSync(
     path.join(__dirname, '..', 'electron', 'workspace', 'home-view.js'), 'utf8'), homeContext);
   const remember = {
@@ -439,7 +448,7 @@ async function main() {
   {
     const h = makeHarness();
     h.api.selectSegment(2);
-    assert.deepStrictEqual(h.memory()[DOC_URL], { no: 2, key: 'k2' },
+    assert.deepStrictEqual(h.memory()[DOC_HASH], { no: 2, key: 'k2' },
       'selecting a row records its document-scoped row number and stable key');
     assert.ok(!h.segments[1]._focusOnRender, 'ordinary selection must not auto-focus the editor');
     h.state.current = 0;
@@ -458,8 +467,8 @@ async function main() {
     h.state.current = 0;
     h.api.selectSegment(3);
     const memory = h.memory();
-    assert.deepStrictEqual(memory[DOC_URL], { no: 2, key: 'k2' });
-    assert.deepStrictEqual(memory['https://example.test/doc/2'], { no: 3, key: 'k3' },
+    assert.deepStrictEqual(memory[DOC_HASH], { no: 2, key: 'k2' });
+    assert.deepStrictEqual(memory[docHash('https://example.test/doc/2')], { no: 3, key: 'k3' },
       'row memory is kept separately for each document');
     h.setDocUrl(DOC_URL);
     h.state.current = 0;
@@ -485,7 +494,7 @@ async function main() {
     assert.strictEqual(await h.api.restoreRememberedRow(), true);
     assert.strictEqual(h.state.current, 2, 'a filtered-out remembered row falls back to the first visible row');
     assert.ok(!h.segments[2]._focusOnRender, 'fallback does not auto-focus');
-    assert.deepStrictEqual(h.memory()['https://example.test/doc/1'], { no: 2, key: 'k2' },
+    assert.deepStrictEqual(h.memory()[DOC_HASH], { no: 2, key: 'k2' },
       'filter fallback preserves the remembered row');
   }
 
@@ -521,7 +530,7 @@ async function main() {
     try {
       assert.strictEqual(await h.api.restoreRememberedRow({ totalAuthoritative: false }), false,
         'a provisional total must not restore a deep remembered row yet');
-      assert.deepStrictEqual(h.memory()['https://example.test/doc/1'], { no: 3, key: 'k3' },
+      assert.deepStrictEqual(h.memory()[DOC_HASH], { no: 3, key: 'k3' },
         'a provisional total must not delete the remembered deep row');
       h.segments.push(makeSegment(2), makeSegment(3));
       h.setTotal(3);

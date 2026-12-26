@@ -65,6 +65,10 @@ assert.ok(calls.some((c) => c[0] === 'data'));
 api.enterWorkspaceView();
 assert.ok(!classes.has('home-mode'));
 assert.strictEqual(api.isEngineAuthRequired(), false);
+// P2-03: remembering the last document is explicit opt-in now; this scenario
+// covers the opt-in path (the default-off path is covered by
+// tests/test_audit_privacy_clear.js).
+storageData.set('serapi:rememberLastDocument', '1');
 context.window.serapiHost = { info: async () => ({ engineUrl: DOC_URL }) };
 api.handleEngineDocumentOpened();
 assert.ok(calls.some((c) => c[0] === 'connection' && c[1] === true),

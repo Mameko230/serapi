@@ -124,8 +124,8 @@
 - [ ] **自愈机制不许退化**：`electron/main.js` 用 `userData/profile-version.json` 记录写 profile 的 Chromium 主版本；主版本变化、或“首次运行但已有旧 profile”时，只清 `cookies/cachestorage/serviceworkers` + HTTP 缓存 + cookie 快照，**保留 localStorage（主题/Tag 规则/TB 偏好）**。改动这段必须保留 host-contract 里的迁移断言。
 - [ ] **手动逃生口**：Windows 关闭 Serapi 后清理 `%LOCALAPPDATA%\Serapi` 下的登录态；macOS `bash reset-login.command`。只删本地登录态，不动服务器地址、设置和账号。
 - [ ] **macOS 路径不同**：profile 在 `~/Library/Application Support/Serapi`（session 在其下 `session/`），cookie 快照在 userData / `~/Documents/Serapi` / `~/.serapi`；脚本里禁止写死 Windows 路径。
-- [ ] **升级后真机登录两次**：干净环境一次 + 正常环境一次；`SERAPI_NET_LOG` 导出的脱敏日志里 `POST .../login/api/account/login` 必须是 200。
-- [ ] 仍失败时按顺序看：`SERAPI_NET_LOG` 的 `#REQ`/`#BODY` → `docs/BUGS.md` 同日条目 → `docs/SMOKE.md` E18。
+- [ ] **升级后真机登录两次**：干净环境一次 + 正常环境一次；`SERAPI_NET_LOG` 导出的脱敏请求日志里 `POST .../login/api/account/login` 必须是 200（默认只记状态与结构脱敏 URL，不写响应体）。
+- [ ] 仍失败时按顺序看：`SERAPI_NET_LOG` 的 `#REQ`（默认无 `#BODY`）→ 需要看 4xx/5xx 响应体时显式设置 `SERAPI_NET_LOG_BODY=1`（已脱敏标识，但自由文本仍可能含账号/项目/正文，仅本地诊断，分享前必须人工检查/脱敏）→ `docs/BUGS.md` 同日条目 → `docs/SMOKE.md` E18。
 
 **理由**：二进制升级是显式的，profile 升级是隐式的——它不会出现在 diff 里，却能让服务器对所有请求回 400。把它写进流程，比下次再花一晚便宜。
 

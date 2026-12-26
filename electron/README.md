@@ -29,7 +29,9 @@ npm start
 
 Sidecar development uses the repository `.venv314` Python. Override it with
 `SERAPI_PYTHON`; set `SERAPI_REMOTE_DEBUG=<port>` to expose the CDP endpoint
-for real-machine diagnostics.
+for real-machine diagnostics. It is honored only in an unpacked/dev run
+(`!app.isPackaged`; packaged builds ignore it) and allows only loopback
+origins (`http://127.0.0.1:<port>`, `http://localhost:<port>`) — never `*`.
 
 GPU compositing (E382 / [ADR-0029](../docs/adr/0029-windows-gpu-compositing.md)):
 Windows follows Electron/Chromium's default — hardware acceleration when it is
@@ -73,12 +75,19 @@ the page loads, the login POST fails, and nothing in the app code is wrong.
   HTTP cache and the JSON cookie snapshot. `localStorage` (theme, tag rules, TB
   prefs) is kept.
 - Manual escape hatch: Windows: close Serapi and remove the login state under `%LOCALAPPDATA%\Serapi`; macOS: `bash reset-login.command`.
-- Diagnosis without DevTools: `SERAPI_NET_LOG=<file>` writes method/status and,
-  for 4xx/5xx, the response body. Hosts are masked, query strings and GUIDs are
-  redacted. `SERAPI_ISOLATED_PROFILE=1` plus a separate `SERAPI_SESSION_DIR`
-  gives a clean-room login test that neither reads nor overwrites the snapshot.
-- Both are off unless the env var is set; `electron/tests/host-contract.js`
-  asserts the redaction and the “keep localStorage” behaviour.
+- Diagnosis without DevTools: `SERAPI_NET_LOG=<file>` writes method/status and
+  redacted request URLs. Hosts/ports/userinfo/query strings/fragments are
+  dropped; `/projects/<x>/docs/<y>` becomes `/projects/<project>/docs/<doc>`
+  for any value (readable names and short ids included), and other GUIDs/long
+  hex ids become `<guid>`/`<id>`. **Response bodies are not logged by default**;
+  set `SERAPI_NET_LOG_BODY=1` to add structurally-redacted 4xx/5xx bodies. The
+  body may still contain free text (account, project/document names, translation
+  fragments) even after redaction — inspect and re-redact before sharing.
+  `SERAPI_ISOLATED_PROFILE=1` plus a separate `SERAPI_SESSION_DIR` gives a
+  clean-room login test that neither reads nor overwrites the snapshot.
+- All of these are off unless the env var is set; `electron/tests/host-contract.js`
+  and `electron/tests/log-redact-contract.js` assert the structural redaction,
+  the no-body default and the “keep localStorage” behaviour.
 
 ## Certificates and the engine User-Agent
 
@@ -95,8 +104,11 @@ prompt there; Electron denies by default, so the host has to answer it.
   ```
 
   Matching is exact: scheme, host and non-default port must match; an entry does
-  not cover a subdomain. Every decision logs origin, error, issuer and subject
-  under `[serapi] net: certificate-error`; no certificate is accepted silently.
+  not cover a subdomain. Every decision logs `origin`/`originTag` and
+  `subject`/`subjectTag` (stable 8-char sha256 prefixes), error, trusted and
+  issuer under `[serapi] net: certificate-error`; the raw customer
+  hostname/subject is never written to the log. No certificate is accepted
+  silently.
 - The engine UA is built from the real platform and the real Chromium version,
   because memoQ picks its editor from it. `SERAPI_UA=<string>` overrides it for
   one run (A/B a memoQ change without rebuilding).
@@ -111,6 +123,23 @@ npm start -- --no-sandbox
 ```
 
 Captures the workspace View, then exits.
+
+`SERAPI_CAPTURE_WRITE=1` appends `X` to the current target segment and saves it
+for real (and `SERAPI_CAPTURE_ENGINE`/`SERAPI_CAPTURE_CONNECT_URL`/
+`SERAPI_CAPTURE_SETTINGS`/`SERAPI_CAPTURE_SELECT` can drive a live page).
+Use capture only on an **isolated profile with a synthetic test document**:
+it can really write back, and screenshots/logs can contain real user data.
+Never point it at a real profile or real document without a verified backup.
+
+## Diagnostic env safety
+
+`SERAPI_REMOTE_DEBUG`, `SERAPI_DEBUG`, `SERAPI_NET_LOG`,
+`SERAPI_NET_LOG_BODY`, `SERAPI_ENGINE_INVOKE` and `SERAPI_CAPTURE*` are local
+diagnostics, off by default. They can log or modify real data, so use them only
+in a controlled/isolated run and review/redact any file before sharing.
+`SERAPI_ENGINE_INVOKE` prints only a safe shape (ok/error code, value type/keys,
+serialized size) and never the API result content. `SERAPI_DEBUG` console
+messages and source URLs go through structural redaction.
 
 ## Current state
 

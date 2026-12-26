@@ -1698,6 +1698,23 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 7. 守卫：`tests/test_dictionary_view.js`、`test_assets_core.js`、`test_asset_capture.js`、`test_assets_panel.js`、`test_assets.py`、`test_hit_order_config.py`、`test_ui_config.js`、`test_settings_view.js`、`test_settings_actions.js`、`test_dictionary_view.py`；离线全量 183/183、Electron 12/12、check_arch PASS。
 8. 结果：☐ 待真实安装版个人库写入/ACL/迁移与状态保存复测；本轮隔离 dev 仅做只读/前端合成词条验证（见 `SMOKE_RESULTS.md` E396）。
 
+## E443–E453 P2-01…P2-11 隐私/诊断/资源上限（2026-12-26，离线行为通过，待真机）
+
+> 状态：全部 ☐ 待真实 memoQ/安装版/真实 Electron/真实 SSO/真实证书/真实词典 复测。使用隔离 profile + 合成测试文档/合成响应/临时词典；不得读取或上传真实用户数据。离线守卫与红绿证据见 `docs/BUGS.md` E443–E453、`docs/FEATURE_GUARD_INDEX.md` 同节；本批不改变写回/确认协议。
+
+1. **E443 Cookie 范围**：隔离 profile + 合成/测试 memoQ 登录走 SSO，确认关闭重启后 memoQ 登录保持；检查 profile Cookie 中第三方 SSO 域没有因 Serapi 被续期（或只保留浏览器原生命周期）；若反向代理/自托管域不同，确认配置 `memoq_url`/历史 origin 已进入 allowlist，未误杀必须登录的 memoQ 域。
+2. **E444 日志结构脱敏**：`SERAPI_NET_LOG=1` 下触发合成 400（路径含可读项目名/短 id，而非 GUID），确认日志 host/query/GUID/hex 及 `<project>`/`<doc>` 占位正确；非敏感诊断仍可读。
+3. **E445 本地持久化**：全新隔离 profile 连接页“记住上次打开的文档及所在段”默认未勾选；不勾选打开文档重开不自动恢复且 localStorage 无 `serapi:lastDocumentUrl`。勾选后记住/重开恢复；Application 中 row memory key 为文档 hash、tagProfile key/body 与 quick-term map key 为 `h:<hash>`，无真实 URL/origin|GUID/projectKey。取消勾选/移除服务器成功清 lastDocumentUrl+段记忆+项目 Tag 规则但不删草稿。设置→术语与记忆“清除本机文档痕迹”：取消无变化；确认后上述数据+全部 `serapi:draft:*` 清除，登录态/global Tag/词典/其他设置保留，确认文案明示未保存草稿且不可撤销。旧数据升级：预置旧 plaintext key 后启动/恢复仍成功并迁移，写失败不丢旧数据。
+4. **E446 CSP**：真实 Electron 启动 workspace，确认 92 个外链脚本、动态样式、背景 data/blob 图与字体全正常；DevTools console 无 CSP violation；页面无 inline script/eval。若 file:// 下 `'self'` 行为异常，只按实际本地资源调整，不得放开 `*`/unsafe-eval/远程脚本。
+5. **E447 诊断 env**：打包版设置 `SERAPI_REMOTE_DEBUG` 不开放 CDP；dev 用 loopback CDP 客户端可连；`SERAPI_ENGINE_INVOKE=listRows` 只打印安全 shape，不含行正文；`SERAPI_DEBUG=1` 的日志无真实 URL/GUID/正文；`SERAPI_CAPTURE_WRITE` 只在隔离 profile+合成文档使用（真实写回/截图警告）。确认正常未设 env 时无行为变化。
+6. **E448 bridge pathname**：打开合成文档，抓 `engine:event` / bridge 推送，确认事件 data 无 `url` 或 pathname 型 `doc`、无真实项目/文档 GUID；ready/status 字段与 `url:null` 不变；preview-context/TM 展示 doc 名仍可读；filterState 不返回真实路径。
+7. **E449 词典上限**：用隔离数据目录放合成正常 StarDict/JSON；核对 Tomoshi（idx 约 11.9MB/495,646 条、dict 解压约 23.1MB）可查询；放合成 gzip 炸弹/超大 idx/坏 JSON/越界 offset，查询/info 应报 `dictionary-*`/`personal-*` 错误而非 OOM/空成功；超限/畸形个人库 `add` 不覆盖原文件，`replace_entries` 可显式修复。
+8. **E450 perf**：`SERAPI_PERF=1` 正常 workspace 一轮交互，确认允许的数值/布尔 perf 字段仍写入；故障注入含字符串/正文/账号/未知键的 `perf:log` 不入日志或返回 `perf-bad-payload`；分享 perf 日志前仍人工检查。
+9. **E451 host:capture**：确认 preload 不暴露 capture，main 无 `host:capture` handler；无 UI 回归（截图走既有 capture env/应用功能）。
+10. **E452 证书错误**：触发合成/自签证书错误，日志只有 origin/subject 8 位稳定 hash 与 issuer/error/trusted，无客户真实主机名/subject；同主机两次 tag 一致，可据此关联。
+11. **E453 NET_LOG body**：`SERAPI_NET_LOG=1` 默认触发合成 400，日志无 `#BODY`、无账号/项目名/正文标记；显式 `SERAPI_NET_LOG_BODY=1` 后 body 仍先结构脱敏+截断（GUID/hex/query/URL→占位符）；确认 CONTRIBUTING/AGENT_CHECKLIST/README 说明已改为“opt-in 且仍需人工检查”。
+12. **结果**：☐ 以上均待真实环境复测；离线行为通过不得写成真机已修复。真实测试后把结果写 `docs/SMOKE_RESULTS.md`。
+
 ## E406–E442 单一语义路径与安全加固批次（2026-12-26，离线行为通过，待真机）
 
 > 状态：全部 ☐ 待真机复测（离线行为守卫与 Electron 15/15 契约已通过；不得据此写“真机已修复”）。使用隔离 profile + 合成测试文档/合成服务器响应；不得读取真实账号、项目正文、URL/GUID 或写真实个人词典。清单按风险分组，可逐项补测。

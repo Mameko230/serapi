@@ -427,6 +427,7 @@ function makeHomeHarness(options) {
   context.window.serapiHost = host;
   context.window.matchMedia = () => ({ matches: false });
   vm.createContext(context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'persistence-core.js'), 'utf8'), context);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'home-view.js'), 'utf8'), context);
   const api = context.window.SerapiHomeView.create({
     document, window: context, storage,
@@ -456,6 +457,7 @@ async function accountAndRememberTests() {
     server_history: [URL_A, URL_B],
   };
   const env = makeHomeHarness({ config: initialConfig });
+  env.storage.setItem('serapi:rememberLastDocument', '1');
   env.storage.setItem('serapi:lastDocumentUrl', URL_A);
   env.el('#serverRemember').checked = true;
 
@@ -464,7 +466,7 @@ async function accountAndRememberTests() {
   assert.strictEqual(env.el('#serverName').value, 'Main Server',
     'a saved server name/ID prefills the account form');
   assert.strictEqual(env.el('#rememberDocument').checked, true,
-    'remember-last-document defaults on');
+    'an explicit saved opt-in keeps remember-last-document checked');
   assert.ok(env.el('#serverHistory').innerHTML.includes('Main Server'),
     'the saved-server list shows the custom name');
   assert.strictEqual(env.el('#serverHistory').querySelectorAll('.quick-server-remove').length, 2,
@@ -554,7 +556,7 @@ async function accountAndRememberTests() {
 
   // Remember-last-document: same-origin auto-restore, cross-origin fallback.
   env.api.setHomeConfig(initialConfig);
-  env.storage.removeItem('serapi:rememberLastDocument');
+  env.storage.setItem('serapi:rememberLastDocument', '1');
   env.storage.setItem('serapi:lastDocumentUrl', URL_A);
   env.el('#rememberDocument').checked = true;
   env.api.initHome(initialConfig);
@@ -580,13 +582,14 @@ async function accountAndRememberTests() {
 
   // Turning the remember toggle off clears the stored doc and segment memory.
   env.storage.setItem('serapi:lastDocumentUrl', URL_B);
+  const clearCallsBeforeToggle = env.clearMemoryCalls.length;
   env.el('#rememberDocument').checked = false;
   env.el('#rememberDocument').fire('change');
   assert.strictEqual(env.storage.getItem('serapi:rememberLastDocument'), '0',
     'unchecking remember-last-document persists the opt-out');
   assert.strictEqual(env.storage.getItem('serapi:lastDocumentUrl'), null,
     'unchecking remember-last-document clears the saved URL');
-  assert.strictEqual(env.clearMemoryCalls.length, 1,
+  assert.strictEqual(env.clearMemoryCalls.length, clearCallsBeforeToggle + 1,
     'unchecking remember-last-document clears remembered segment memory');
   assert.strictEqual(env.el('#homeOpenLast').hidden, true,
     'with remember off the open-last action is hidden');

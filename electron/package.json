@@ -7,7 +7,7 @@
   "scripts": {
     "prestart": "npm run build:bridge",
     "start": "electron .",
-    "test": "node tests/host-contract.js && node tests/platform-contract.js && node tests/sidecar-contract.js && node tests/workspace-contract.js && node tests/packaging-contract.js && node tests/net-trust-contract.js && node tests/session-cookies-contract.js && node tests/bridge-contract.js && node tests/error-codes-contract.js && node tests/i18n-contract.js && node tests/module-wiring-contract.js && node tests/syntax-contract.js && node tests/sidecar-client-contract.js && node tests/engine-event-order-contract.js && node tests/security-contract.js",
+    "test": "node tests/host-contract.js && node tests/platform-contract.js && node tests/sidecar-contract.js && node tests/workspace-contract.js && node tests/packaging-contract.js && node tests/net-trust-contract.js && node tests/session-cookies-contract.js && node tests/bridge-contract.js && node tests/error-codes-contract.js && node tests/i18n-contract.js && node tests/module-wiring-contract.js && node tests/syntax-contract.js && node tests/sidecar-client-contract.js && node tests/engine-event-order-contract.js && node tests/security-contract.js && node tests/log-redact-contract.js && node tests/privacy-hardening-contract.js",
     "capture": "electron .",
     "build:sidecar": "node scripts/build-sidecar.cjs",
     "dist:dir": "npm run build:sidecar && node scripts/prepare-app-build.cjs && electron-builder --dir && node scripts/verify-clean-package.cjs",
@@ -40,6 +40,7 @@
       "preload.js",
       "i18n.js",
       "error-codes.js",
+      "log-redact.js",
       "engine-preload.js",
       "bridge-inject.js",
       "bridge-esm.js",

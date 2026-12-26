@@ -133,6 +133,37 @@ function initSettings() {
   bindTbPref("#tbShowDefinitions", "definitions");
   bindTbPref("#tbShowExamples", "examples");
   document.querySelector("#quickTermClear")?.addEventListener("click", deps.clearQuickTermMemory);
+  document.querySelector("#clearLocalDocumentData")?.addEventListener("click", async () => {
+    if (typeof deps.appConfirm !== "function") return;
+    const ok = await deps.appConfirm({
+      title: "清除本机文档痕迹？",
+      body: "将删除本机保存的上次文档地址、全部文档的段记忆、全部项目 Tag 规则和全部本地草稿（包括未保存的译文）。\n此操作不可撤销；不会退出登录，也不会删除词典、服务器列表和其他设置。\n若“记住上次文档”仍开启，继续使用时会重新记录。",
+      okText: "清除本机文档痕迹",
+    });
+    if (!ok) return;
+    const core = window.SerapiPersistenceCore;
+    if (!core || typeof core.clearLocalDocumentData !== "function") {
+      deps.toast("清除失败，请稍后再试");
+      return;
+    }
+    try {
+      // Clear in-memory restore timers first so a pending retry cannot rewrite
+      // row memory after the confirmed cleanup.
+      if (typeof deps.clearSegmentMemory === "function") deps.clearSegmentMemory();
+      const result = core.clearLocalDocumentData(storage, { drafts: true });
+      if (!result || !result.ok) {
+        deps.toast("部分本机文档数据未能清除，请重试");
+        return;
+      }
+      if (typeof deps.refreshTagProfile === "function") {
+        try { await deps.refreshTagProfile(true); } catch (_) {}
+      }
+      deps.toast("已清除本机文档痕迹");
+      if (typeof deps.renderSettingsState === "function") deps.renderSettingsState();
+    } catch (_) {
+      deps.toast("清除失败，请稍后再试");
+    }
+  });
   document.querySelector("#updateCheck")?.addEventListener("click", () => deps.runUpdateCheck(true));
   const bgFileInput = document.querySelector("#bgFileInput");
   document.querySelector("#backgroundPick")?.addEventListener("click", async () => {

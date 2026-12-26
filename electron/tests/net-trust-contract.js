@@ -50,6 +50,20 @@ assert.deepEqual(
 );
 assert.deepEqual(netTrust.certLabel(null), { issuer: '', subject: '' });
 
+// --- certificate log tags (P2-10) -------------------------------------------
+const tagA = netTrust.originTag('https://MemoQ.Example.com/memoqweb?x=1');
+assert.match(tagA, /^[0-9a-f]{8}$/, 'originTag is a stable 8-char hex tag');
+assert.equal(tagA, netTrust.originTag('https://memoq.example.com/other'), 'scheme/host case and path do not change the tag');
+assert.notEqual(tagA, netTrust.originTag('https://memoq.example.com:8443/memoqweb'), 'another port gets another tag');
+assert.notEqual(tagA, netTrust.originTag('http://memoq.example.com/memoqweb'), 'another scheme gets another tag');
+assert.notEqual(tagA, netTrust.originTag('https://other.example.com/memoqweb'), 'another host gets another tag');
+assert.equal(netTrust.originTag('file:///tmp/x'), '', 'non-http(s) has no origin tag');
+assert.equal(netTrust.originTag('nonsense'), '');
+assert.equal(netTrust.textTag('CN=Demo'), netTrust.textTag('CN=Demo'), 'textTag is stable');
+assert.match(netTrust.textTag('CN=Demo'), /^[0-9a-f]{8}$/);
+assert.notEqual(netTrust.textTag('CN=Demo'), netTrust.textTag('CN=Other'));
+assert.equal(netTrust.textTag(''), '');
+
 // --- User-Agent ------------------------------------------------------------
 const macUa = netTrust.buildUserAgent({ platform: 'darwin', chromeVersion: '138.0.7204.251' });
 assert.match(macUa, /Macintosh; Intel Mac OS X/);
@@ -83,7 +97,14 @@ assert.match(certBody, /netTrust\.isTrustedOrigin\(readAppConfig\(\)\.trusted_or
   'acceptance reads the origin whitelist from the app config');
 assert.match(certBody, /contents\.session !== profile/, 'only the engine profile is subject to this policy');
 assert.match(certBody, /issuer/, 'the log names the certificate issuer');
-assert.match(certBody, /subject/, 'the log names the certificate subject');
+assert.match(certBody, /const originTag = netTrust\.originTag\(url\)/,
+  'the log carries only a stable origin tag, never the customer host');
+assert.match(certBody, /const subjectTag = netTrust\.textTag\(label\.subject\)/,
+  'the certificate subject (often the host name) is also logged as a hash tag');
+assert.match(certBody, /origin: originTag, originTag/, 'origin/originTag both carry the hash, not the host');
+assert.match(certBody, /subject: subjectTag, subjectTag/, 'subject/subjectTag both carry the hash, not the host');
+assert.doesNotMatch(certBody, /\borigin\s*[,:]\s*origin\b/, 'no raw normalized origin is logged');
+assert.doesNotMatch(certBody, /\bsubject\s*:\s*label\.subject\b/, 'no raw certificate subject is logged');
 assert.match(certBody, /callback\(trusted\)/, 'the decision is a single explicit boolean');
 assert.doesNotMatch(certBody, /callback\(true\)/, 'no unconditional accept path');
 assert.match(main, /installNetworkTrust\(profile\)/, 'the handler is installed for the shared profile');
