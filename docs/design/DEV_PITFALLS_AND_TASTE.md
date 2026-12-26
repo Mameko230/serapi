@@ -319,7 +319,7 @@ Serapi 的难点通常不在“功能能不能写出来”，而在：
 python tests/run_all.py --full
 ```
 
-并在 `electron/` 跑全部 contracts。当前主线是 10 个 contract，具体以 `package.json` / workflow 为准。
+并在 `electron/` 跑全部 contracts。清单以 `electron/package.json` 的 `test` / workflow 为准，不在本文手抄数量。
 
 ### 5.3 交接文档的记录方式
 

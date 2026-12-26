@@ -29,8 +29,16 @@ def main() -> int:
     assert current.returncode == 0, current.stderr or current.stdout
     assert "SYNC_DOCS: PASS" in current.stdout
     facts = sync_docs.collect_facts(ROOT)
-    assert facts["workspace_modules"] == 92
-    assert facts["app_lines"] == 4205
+    for key in (
+        "workspace_modules",
+        "app_lines",
+        "app_budget",
+        "bridge_modules",
+        "bridge_esm",
+        "owner_modules",
+    ):
+        assert isinstance(facts[key], int) and facts[key] > 0, (key, facts[key])
+    assert facts["bridge_esm"] <= facts["bridge_modules"]
     block = sync_docs.render_block(facts)
     TMP_ROOT.mkdir(parents=True, exist_ok=True)
     docs = (TMP_ROOT / "a.md", TMP_ROOT / "b.md")

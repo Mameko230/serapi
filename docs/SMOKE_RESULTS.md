@@ -332,7 +332,7 @@
 
 - 发布范围：v2.5.0..v2.5.1（E326–E374）；离线 **177/177**、Electron contracts **12/12**、`check_arch PASS`（ADR 27）；用户确认 2026-12-23 真机冒烟证据齐全；安装版 18:11 构建已安装。
 - 安装版核验：`D:\软件\Serapi\Serapi.exe` 时间 2026-12-23 18:11；`resources/dictionaries` 不存在；`app.asar` 含 `dictionary-view.js`、`--source-ink` 与三列网格；sidecar `dictionary.info` 无 `ja-zh-thesaurus`、`tomoshi` ready；`かける` 1 hit/5 entries、`見る` 1 hit/1 entry、`食べる` 1 hit/1 entry。
-- P0：`docs/release-evidence.json` 记 `channel=latest`、`p0_touched=true`、`p0_latest_ready=true`、9 项 evidence 全 pass；依据为既有安装版 P0 证据沿用 + 2026-12-22 dev P0 矩阵 + 2026-12-23 UI 后关键回归 + 用户确认；未重跑 N1–N24，已知边界见 `docs/release/RELEASE_2.5.1.md`。
+- P0：`docs/release-evidence.json` 记 `channel=latest`、`p0_touched=true`、`p0_latest_ready=true`、9 项 evidence 全 pass；依据为既有安装版 P0 证据沿用 + 2026-12-22 dev P0 矩阵 + 2026-12-23 UI 后关键回归 + 用户确认；未重跑 N1–N24，已知边界见 `docs/archive/releases/RELEASE_2.5.1.md`。
 - 未覆盖：全新安装 GUI 可选页三路径与旧版缺失 Tomoshi 的 `/S` 更新未逐项手测（E370/E371 历史安装包记录 + E373 静态/脚本守卫覆盖）；E370 源码目录误报、E307 启动首屏短前窗仍为已知问题；macOS 暂停。
 
 ## 上一版 v2.5.0（latest）发布证据（历史）
@@ -432,7 +432,7 @@
   - 修复前（首个 2.5.6 构建：142,131,179 bytes，SHA256 `7B219DD5…`）：Engine 后台 reload 后目标行未挂载（隐藏态），workspace provisional 保存 baseline 后，model/DOM 与 `listRows` 均 baseline，但 `readSegment` 仍返回旧 `P2CONFIRM` 标记；重载 workspace / `showEngine` 后仍旧。根因：`segment_api.writeSegment` 仅在 `view` 挂载时发 `row-view-stale`，未挂载写入不触发 E455 重载。
   - 最终重建包（含 E456）：同样隐藏、后台 reload、未挂载 view 的状态下 provisional 保存 `P2SAVE` 标记（直接写成功后无条件发 `row-view-stale`）→ workspace 重载 → model/DOM/`listRows` 保留新标记；`readSegment` 先为 `row-not-mounted` pending（不再返回旧 baseline/marker），显示 Engine 重挂目标行并重选后 `readSegment` 返回新 `P2SAVE` 标记、detailLoaded=true；清理后第 3 段 68 字/edited、无 P2 标记，read/listRows/model 一致。
 - **最终 baseline**：第 3 段 `edited`/68 字、第 4 段 `reviewer2`/23 字、第 239 段 `edited`/25 字、第 1 段锁定原样；无 P2 标记、dirty=false、详情已载入；隔离 smoke profile 的日志/脚本均在忽略目录、未提交。
-- **已知边界**：未在安装目录覆盖安装（使用同构建 win-unpacked）；未重跑 N1–N24；物理系统 IME、跨文档同 rowId、SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态、安装版升级迁移未覆盖；详见 `docs/release/RELEASE_2.5.6.md`。
+- **已知边界**：未在安装目录覆盖安装（使用同构建 win-unpacked）；未重跑 N1–N24；物理系统 IME、跨文档同 rowId、SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态、安装版升级迁移未覆盖；详见 `docs/archive/releases/RELEASE_2.5.6.md`。
 - **发布结果（2026-12-27）**：`v2.5.6` 已由 tag workflow 发布为 **latest**（非 prerelease），Release <https://github.com/Mameko230/serapi/releases/tag/v2.5.6>；最终 CI 资产 `Serapi-Setup-2.5.6.exe`：**143,000,206 bytes**，SHA256 `c9c0be6b79bb9d34af7b726f6268215d8651fc9cea9535219ccc53f3a84ef934`（API digest 一致；Run 51976906021）；Release body 含 `## 更新摘要`、`P0 证据`、`installer:` 行；本地 `A8CC60BC…` 包仅用于冒烟。
 
 ## 2026-12-27 安装版真实升级、localStorage hash 迁移、E457 清理修复与 Ctrl+R（2.5.5→2.5.6→2.5.7）

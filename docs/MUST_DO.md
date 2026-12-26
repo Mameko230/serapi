@@ -103,17 +103,7 @@
 ## 8. 项目流程约束（来自 AGENTS.md，必须遵守）
 
 - [ ] 每次提交前跑全量离线测试 `tests/run_all.py --full`。 
-- [ ] 全部 Electron contracts 全 PASS（当前 11 个，以 `electron/package.json` 的 `test` 为准）：
-  - host
-  - platform
-  - sidecar
-  - workspace
-  - packaging
-  - net-trust
-  - session-cookies
-  - error-codes
-  - i18n
-  - syntax
+- [ ] 全部 Electron contracts 全 PASS（清单以 `electron/package.json` 的 `test` 为准，不在本文手抄；运行 `cd electron && npm test`）
 - [ ] 真实 bug 必须留下守卫：离线回归测试，或 `docs/SMOKE.md` 冒烟步骤 + `docs/BUGS.md` 登记。
 - [ ] 接 memoQ API 前先查 `tests/fixtures/api/`；没有夹具要标注“待真机验证”。
 - [ ] 合成夹具必须显式标注 `synthetic: true`。
@@ -134,7 +124,7 @@
 7. 语词检索高亮/Tag/作者/双栏布局。
 8. 原文/译文双选区 + Ctrl+E。
 9. 背景透明度和升级持久化。
-10. 全量离线测试 + 全部 Electron contracts（当前 11 个）。
+10. 全量离线测试 + 全部 Electron contracts（清单以 `electron/package.json` 的 `test` 为准）。
 
 ---
 

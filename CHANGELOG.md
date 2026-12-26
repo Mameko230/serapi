@@ -15,7 +15,7 @@
 - 界面与导航：整体删除语境卡片及关联设置/逻辑/测试（E401，N19/N20 移除）；底部冗余 toast 收敛（E398）；Ctrl+R 重载后连接标签正确（E397）；过滤清除回原选段（E400）；TM 两段相似往返全文跳转（E403/E442）；相似句计数与缓存预计算（E399/E402）。
 - 隐私与安全（ADR-0033）：Cookie 只提升受信 memoQ host；日志结构脱敏且默认不写 body（`SERAPI_NET_LOG_BODY=1` 才 opt-in 并截断，仍需人工检查）；perf 白名单与坏 payload 拒绝；证书错误只写 origin/subject 8 位 hash；workspace CSP；诊断 env 收窄；bridge 事件默认不带 pathname；本地文档/Tag/记忆 key hash 化、记住上次文档默认 opt-out、设置新增“清除本机文档痕迹”危险确认；词典读取上限；删除 `host:capture`；workspace 禁用任意导航、更新下载绑定官方 feed 的 version/URL/digest、Engine 仅受信 origin 注入并校验 sender/frame/事件、`sidecar:call` 12 方法白名单（E438–E453）。
 - Bridge/sidecar/构建：状态词表对齐 canonical、未知保留、opaque rowId/分页/混合状态 fail-closed（E417–E425）；术语/在线任务信封校验；背景 legacy 清理、更新对话框失败分支、包文件名版本=tag、`dist:zip`、SidecarClient 错误恢复、旧 injectId 隔离（E431–E437）；过滤态导航、TM 片段空映射、inline assist 句尾标点、个人词条改名撞名零修改（E426–E430）。
-- 守卫与真机：ADR-0032/0033 落地；离线 **218/218**、Electron contracts **17/17**、check_arch PASS（33 ADR）。真实 memoQ 合成 2500 段测试文档 dev（2026-12-26）与 2.5.6 打包版 win-unpacked（隔离 smoke profile，2026-12-27）冒烟：E405 Tag 警示、E454 跨行粘贴撤销、E455/E456 旧视图刷新、保存/Ctrl+Enter R2 已核验+自动前进+10s 稳定、ack 暂扣注入/21s 延迟/外部重新确认、诊断 env/证书 tag 等通过；清理后第 3 段 68 字/edited、第 4 段 `reviewer2`、第 239 段 25 字/edited baseline。已知边界：未重跑完整 N1–N24，未在安装目录覆盖安装（同构建 win-unpacked 冒烟），物理 IME/跨文档同 rowId/真实 SSO/服务端主动降级/安装版升级迁移等未覆盖；详见 `docs/release/RELEASE_2.5.6.md`。
+- 守卫与真机：ADR-0032/0033 落地；离线 **218/218**、Electron contracts **17/17**、check_arch PASS（33 ADR）。真实 memoQ 合成 2500 段测试文档 dev（2026-12-26）与 2.5.6 打包版 win-unpacked（隔离 smoke profile，2026-12-27）冒烟：E405 Tag 警示、E454 跨行粘贴撤销、E455/E456 旧视图刷新、保存/Ctrl+Enter R2 已核验+自动前进+10s 稳定、ack 暂扣注入/21s 延迟/外部重新确认、诊断 env/证书 tag 等通过；清理后第 3 段 68 字/edited、第 4 段 `reviewer2`、第 239 段 25 字/edited baseline。已知边界：未重跑完整 N1–N24，未在安装目录覆盖安装（同构建 win-unpacked 冒烟），物理 IME/跨文档同 rowId/真实 SSO/服务端主动降级/安装版升级迁移等未覆盖；详见 `docs/archive/releases/RELEASE_2.5.6.md`。
 
 ## 2.5.5（2026-12-25，latest）
 
@@ -27,7 +27,7 @@
 - 完整词典搜索栏（默认带入选区、Enter 复用查询、IME Enter 不查询、焦点留在输入框）；TM 命中详情转发并显示「更新 + 创建」历史；sidecar normalize 快照省略空 `hits`，同文档刷新不再清空命中面板。E387 / E391 / E389。
 - 界面：段列表滚动条在 0% 玻璃/任意壁纸下保持可见（主题胶囊轨道+分级 thumb）；窗口背景新增「清晰壁纸 / 柔和毛玻璃」预设与清晰模式（去模糊/满饱和/取消放大），保留默认柔和风格。E393 / E395。
 - 修复 Ctrl+Q quick-add 空响应体诊断（空 500 → `HTTP 500 · 空响应体`，空 409 → 术语已存在）；修正旧版 HKCU `CookieSnapshot` 清理键名。E388 / E390。守卫迁移批次 6–11 收口，离线 183/183、Electron contracts 12/12、check_arch PASS（30 ADR）。
-- 本版为 latest；2.5.5 打包版真实 memoQ 合成测试文档 `serapi_smoke_2500_zh-ja_tags.xlsx` 真机冒烟：E385 记忆 row1040 首窗 1029–1043/active1040；E386 确认后自动前进新行渲染、settle 后 2.6s 0 次编辑 DOM 重建，原文拖选 21 字成功，row3 恢复 68 字/编辑；E387 搜索、E391 更新历史、E392 QA 一次更新（+347ms）后静置 3s 零抖动、E394 相似度 0%→99%、E396 状态 pill/编辑/废弃刷新与真实个人库 hash 未变。已知边界：工作区重载后手动深跳初始窗口外行停在加载（2.5.4 基线已存在）、未重跑 N1–N24、E396 sidecar 镜像受 ACL 阻塞以本地库为准；详见 `docs/release/RELEASE_2.5.5.md`。
+- 本版为 latest；2.5.5 打包版真实 memoQ 合成测试文档 `serapi_smoke_2500_zh-ja_tags.xlsx` 真机冒烟：E385 记忆 row1040 首窗 1029–1043/active1040；E386 确认后自动前进新行渲染、settle 后 2.6s 0 次编辑 DOM 重建，原文拖选 21 字成功，row3 恢复 68 字/编辑；E387 搜索、E391 更新历史、E392 QA 一次更新（+347ms）后静置 3s 零抖动、E394 相似度 0%→99%、E396 状态 pill/编辑/废弃刷新与真实个人库 hash 未变。已知边界：工作区重载后手动深跳初始窗口外行停在加载（2.5.4 基线已存在）、未重跑 N1–N24、E396 sidecar 镜像受 ACL 阻塞以本地库为准；详见 `docs/archive/releases/RELEASE_2.5.5.md`。
 
 ## 2.5.4（2026-12-24，latest）
 
@@ -50,7 +50,7 @@
 - 单字中文术语高亮：单字汉字 TB 术语进入高亮（单 ASCII 字母/数字/标点等仍排除）；切段后标点高亮自动出现，不必先输入（详情失败/本地编辑路径在 loading 结束后补发一次共享刷新）。
 - 将 2.5.1 之后待发的启动幕布与短动效带入正式版：纸幕/墨玉首帧、主页→工作区 280/360ms 转场、右栏参考/QA 页签指示条与面板淡入；仅动 opacity/transform（启动幕布 mask-image 为规范唯一例外），reduced-motion / perf-lite 降级。
 - 渲染所有权核对：编辑 DOM 仍由 editor-render 单一渲染；术语 ranges 归 term-highlight，标点/引号/空格绘制归 punctuation-view，scheduleHighlightView 为唯一合并 rAF 入口；无新增独立绘制通道。
-- 本版为 latest；离线 180/180、Electron contracts 12/12、check_arch PASS（27 ADR）。2026-12-24 按用户指示在隔离 dev（临时 profile + 合成 fixture）完成本日改动冒烟；未重跑真实 memoQ N1–N24 全量矩阵，P0 既有真机证据沿用；详情见 `docs/release/RELEASE_2.5.2.md`。
+- 本版为 latest；离线 180/180、Electron contracts 12/12、check_arch PASS（27 ADR）。2026-12-24 按用户指示在隔离 dev（临时 profile + 合成 fixture）完成本日改动冒烟；未重跑真实 memoQ N1–N24 全量矩阵，P0 既有真机证据沿用；详情见 `docs/archive/releases/RELEASE_2.5.2.md`。
 
 ## 2.5.1（2026-12-23，latest）
 
@@ -62,7 +62,7 @@
 - 文档切换与长文档：canonical 文档身份与草稿 v3 迁移、opaque rowId、文档切换内存/性能优化、跳转 stale total、preview 超时/重试/缓存、同文档 TM 跳转/返回与 loading 收尾。
 - inline assist V3-lite：同文档句级对齐、字面相似与替换式续写（只读建议；Tab 才形成本地草稿），全文快照分页加载/逐页释放，避免切文档内存峰值；失败即关闭/失配不插入。
 - 适配器与契约：Bridge ready 握手/有界重试、version/schema 契约、memoQ 私有 DOM/React/ProseMirror 适配器隔离；新增 chrome-layout（ADR-0026）与 dictionary-view（ADR-0027）模块边界。
-- 本版为 latest；用户确认 2026-12-23 真机冒烟证据齐全。离线 177/177、Electron contracts 12/12、check_arch PASS、ADR 27；安装版 18:11 构建已验证 Tomoshi-only 资源与 sidecar。未重跑 N1–N24 全量安装版矩阵，已知边界见 `docs/release/RELEASE_2.5.1.md`。
+- 本版为 latest；用户确认 2026-12-23 真机冒烟证据齐全。离线 177/177、Electron contracts 12/12、check_arch PASS、ADR 27；安装版 18:11 构建已验证 Tomoshi-only 资源与 sidecar。未重跑 N1–N24 全量安装版矩阵，已知边界见 `docs/archive/releases/RELEASE_2.5.1.md`。
 
 ## 2.5.0（2026-12-18，latest）
 
