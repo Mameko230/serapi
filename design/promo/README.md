@@ -1,6 +1,6 @@
 # Serapi 宣传图
 
-`assets/serapi-demo.png`、`assets/serapi-editor.png`、`assets/serapi-rail.png` 来自 Serapi 2.5.7 工作区的真实截图（纸白主题、无背景图），演示状态由 `state.js` 在页面里临时生成。
+`assets/serapi-demo-2.5.7.png`、`assets/serapi-editor-2.5.7.png`、`assets/serapi-rail-2.5.7.png` 来自 Serapi 2.5.7 工作区的真实截图（纸白主题、无背景图），演示状态由 `state.js` 在页面里临时生成。
 
 - 画面是应用自己渲染的 UI；没有手绘、拼贴或修图。
 - 段文本取自 memoQ 测试文档的句子，去掉测试编号和测试残留后拼成 10 段演示数据。
@@ -46,3 +46,4 @@
 - 参考截图是 1600×912 工作区、1.5 倍缩放（2400×1368）。换窗口大小或缩放后要同步修改 `compose.py` 的裁切框。
 - 演示状态会清掉页面的定时器来避免同步把数据改回去（`state.js`）。只用于截图，不要把这套脚本接到日常使用流程里。
 - 改演示文案就编辑 `state.js` 里的 `rows`、`qa`、`demoHits`，重新跑第 2、3 步。
+- README 里的三张截图用带版本号的文件名。重新生成截图或发版时，另存为新文件名并更新 README 引用；GitHub raw 对同一路径缓存 300 秒，换文件名才能让读者立即拿到新图（文档链接守卫不接受 `?v=` 参数）。

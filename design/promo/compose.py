@@ -7,8 +7,8 @@ Inputs (from capture.js, 2400x1368 for a 1600x912 window at 1.5 device scale):
   hero-raw.png  reference tab, demo state applied
   qa-raw.png    same state, QA tab active
 
-Outputs: assets/serapi-demo.png (hero), assets/serapi-editor.png (editor
-detail), assets/serapi-rail.png (QA detail).
+Outputs: assets/serapi-demo-2.5.7.png (hero), assets/serapi-editor-2.5.7.png
+(editor detail), assets/serapi-rail-2.5.7.png (QA detail).
 
 The script only adds the paper-to-jade backdrop, rounded corners and a drop
 shadow. Every pixel inside the frame comes from Serapi's own UI.
@@ -88,13 +88,13 @@ def main():
     hero = Image.open(src / "hero-raw.png").convert("RGB")
     qa = Image.open(src / "qa-raw.png").convert("RGB")
 
-    compose(hero, ASSETS / "serapi-demo.png", pad=96, radius=26)
+    compose(hero, ASSETS / "serapi-demo-2.5.7.png", pad=96, radius=26)
     compose(
-        hero.crop(EDITOR_BOX), ASSETS / "serapi-editor.png", pad=56, radius=16,
+        hero.crop(EDITOR_BOX), ASSETS / "serapi-editor-2.5.7.png", pad=56, radius=16,
         bg=((250, 246, 239), (230, 239, 232)), glow=(0.35, 0.16, 0.55, 0.32),
     )
     compose(
-        qa.crop(QA_BOX), ASSETS / "serapi-rail.png", pad=48, radius=14,
+        qa.crop(QA_BOX), ASSETS / "serapi-rail-2.5.7.png", pad=48, radius=14,
         bg=((250, 246, 239), (230, 239, 232)), glow=(0.5, 0.1, 0.62, 0.32),
     )
 
