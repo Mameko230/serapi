@@ -6,6 +6,7 @@
 
 ## 待发版摘要
 
+- E404 冷启动登录后打开带记忆段的文档不自动回工作区：E385 的 jumpToRows 取行绕过了只监听 listRows 的自动收起；两种取行 API 统一触发一次性自动返回，并真正遵守“引擎自动关闭”开关。
 - E403 同文档 TM 两段相似结果往返跳转：已加载窗口先匹配到当前段后不再查全文，误报“TM 结果就是当前段”；当前段命中后继续查全文并选真正的原段。
 - E402 切段肉眼卡顿：相似句抽屉隐藏时每次选择仍同步全量计算候选；改用签名/相似度缓存与预计算相似表，相邻段切换不重算全量。
 （暂无。2.5.5 的 E385–E396 条目已折入 `CHANGELOG.md` 与 `docs/release/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
@@ -14,6 +15,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | E404 无登录态冷启动后打开带记忆段文档不自动回工作区：jumpToRows 取行绕过只监听 listRows 的 auto-return；两种取行 API 统一触发并遵守引擎自动关闭开关 | 本 PR | agent | host-contract 行为回归先红后绿 + 全量门禁；待真机复测 |
 | 待发版 | fix | E403 同文档 TM 相似段返回跳转：已加载窗口先命中当前段就提前返回，错误提示“TM 结果就是当前段”；改为继续查全文取非当前原段 | #390 | agent | 193/193 + Electron 12/12 + check_arch；行为回归先红后绿 |
 | 待发版 | perf | E402 切段卡顿：隐藏的相似句徽标每次选择都全量重算；缓存签名与相似度表，保留自动计数 | #389 | agent | 193/193 + Electron 12/12 + check_arch；纯函数 benchmark |
 | 待发版 | removal | E401 整体删除语境卡片：UI、设置、聚合逻辑、测试、冒烟与守卫 | #387 | Mameko230 | 193/193 + Electron 12/12 + 最终 main `ccb27f1` 重建包真机回归 |
@@ -30,6 +32,14 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E404 冷启动登录后打开带记忆段文档不自动回工作区（2026-12-26，A 类缺陷修复）
+
+- **现象**：启动时没有可用登录态，用户进入 memoQ 登录、输入账号密码并选择文档后，即使默认开启“引擎自动关闭”，Engine 页面仍留在前面，不会自动回到工作区。
+- **根因**：E385 在 `docChanged` 时优先调用 `jumpToRememberedRows` → bridge `jumpToRows` 取得记忆段所在窗口；目标行存在时直接安装该窗口，不再调用 `listRows`。`electron/main.js` 的自动收起只监听 `listRows` 成功并带回非空 rows，因此首次登录后打开一个有历史记忆段的文档时这个一次性返回根本不会触发。另：`engineAutoClose` 偏好由设置页保存到主进程，但原实现从未读取它，关闭自动关闭时 `listRows` 仍会收起 Engine。
+- **修复**：宿主把 `listRows` 与 `jumpToRows` 两种带回真实行的一次性取行结果都纳入同一 auto-return；首次成功后清除本次 armed，仅在 `engineAutoClose` 为 true 时延迟 350ms 收起可见 Engine，关闭时保持 Engine 可见。渲染层记忆段恢复、桥接 API 返回结构、文档/草稿/写回与持久化均未改动。
+- **守卫**：`electron/tests/host-contract.js` 新增 `testEngineAutoReturn`，用真实 `main.js` 的 engine API/auto-close 片段与假定时器验证：默认开启时 `jumpToRows` 成功返回行后收起（旧代码不调度，先红）；`listRows` 原路径仍收起；关闭设置后两个 API 都不收起（旧代码 `listRows` 仍收起，先红）；重新开启不会追溯收起已查看的 Engine。全量门禁 193/193、Electron 12/12、check_arch PASS。
+- **边界/数据**：只改主进程可见性一次性状态；不新增登录凭据处理、网络、存储、抓取或日志；本轮未使用真实登录态，待隔离或安装版真机登录场景复测（见 `docs/SMOKE.md` E404）。
 
 ### E403 同文档 TM 两段相似结果往返跳转误判当前段（2026-12-26，A 类缺陷修复）
 
