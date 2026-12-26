@@ -298,6 +298,10 @@ function makeBootContext(restoreResult, bootSource, options) {
     enterWorkspaceView: () => { events.push('enterWorkspace'); },
     loadSegmentDetail: (index) => { events.push('loadDetail:' + index); },
   });
+  if (opts.perf) {
+    bootContext.PERF_ON = true;
+    bootContext.perfAdd = (name, ms) => events.push('perf:' + name + ':' + (Number(ms) >= 0));
+  }
   vm.createContext(bootContext);
   vm.runInContext(bootSource + '\ncontextBootWorkspace = bootWorkspace;', bootContext);
   return { events, classes, preloadResolve, boot: bootContext.contextBootWorkspace };
@@ -394,6 +398,21 @@ async function bootWorkspaceOrderBehavior() {
       `${listener} is already bound when the empty state takes over`);
   }
   h3.preloadResolve();
+
+  // Opt-in performance markers are duration-only, ordered around the same real
+  // boot work, and stay silent when PERF_ON is false (h1-h3 above).
+  const hp = makeBootContext(true, bootSource, { perf: true });
+  const measured = hp.boot();
+  for (let i = 0; i < 100 && !hp.events.includes('renderList'); i += 1) await Promise.resolve();
+  hp.preloadResolve();
+  await measured;
+  const markers = hp.events.filter((event) => event.startsWith('perf:'));
+  assert.ok(markers.includes('perf:bootStart:true'));
+  assert.ok(markers.includes('perf:bootSnapshotReady:true'));
+  assert.ok(markers.includes('perf:bootFirstRenderDone:true'));
+  assert.ok(markers.includes('perf:bootRestoreDone:true'));
+  assert.ok(hp.events.indexOf('perf:bootStart:true') < hp.events.indexOf('perf:bootSnapshotReady:true'));
+  assert.ok(hp.events.indexOf('perf:bootSnapshotReady:true') < hp.events.indexOf('perf:bootFirstRenderDone:true'));
 }
 
 async function main() {
