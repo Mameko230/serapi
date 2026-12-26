@@ -176,3 +176,11 @@ PR 模板要求写“模块测试文件”，没有直接测试时必须解释�
 5. 新功能从下一单开始按本规范走，不对 67 个模块做一次性回填。
 
 当前守卫：`tests/test_module_contract.py`（owner/文件/测试/冒烟/依赖路径）和 `tests/test_architecture_limits.py`（app.js 4,318 行组合根预算；只降不升）。
+
+## 12. 模块接线硬规则（新功能 / 新模块必读）
+
+- **显式依赖**：模块只消费 `create(deps)` 传入的依赖，不直接读其他模块闭包状态或未传入全局；`app.js` 任意 `Serapi*.create({...})` 实参改动必须过 `electron/tests/module-wiring-contract.js`（重复键 / 漏传非可选 deps 静态拦截）。`app.js` 只允许 deps 接线 + 一行壳函数；owner module 不反向依赖 `app.js` 状态，一切经 deps 显式传入。
+- **新模块三登记**：`electron/workspace/module-graph.json`（所在 group + requires）、`electron/workspace/index.html`（script 标签，按 group 顺序）、`docs/FEATURE_GUARD_INDEX.md`（守卫入口）；漏登记 = 打包契约不过。
+- **不变式优先于调用点补丁**：破坏性操作（销毁 DOM、写回、状态迁移）前必须维持模块声明的不变式（如销毁 DOM 前 model 必须是 DOM 的完整投影，E297）；在守卫处闭环，不在逐调用点贴创可贴。连续两个调用点踩同一坑 = 抽不变式或写 ADR。
+- **单一语义路径**：见 `ARCHITECTURE.md` §2.1 与 ADR-0032；不得为挂载/未挂载、虚拟/非虚拟、完整/增量等各写一套业务规则。
+- **UI 新面板的 owner**：对话框/面板类新 UI 由调用域 owner 模块自持（DOM 注入或 index.html 片段 + 模块内样式段），样式用现有 token，禁止写死字体/字号/颜色。
