@@ -231,6 +231,10 @@
 - 修复：hits-core `tmJumpMatchScore/tmJumpPick` 加可选 ignoreWhitespace（去全部空白的第二遍）；app `pickFrom` 每个 source 候选先 exact 再 ignoreWhitespace，仍先 hit.src→srcPlain、loaded→corpus、target/rowNo tie-break 保留。不改显示文本。
 - 守卫：`tests/test_hits_core.js`（换行空格 case）、`tests/test_filter_runtime.js`（可见源去空格后走真实 ensureSelected）；**live dev**：reload 后点同一 `.hit-jump[1]` → toast 已跳到 #222，当前段2→222，出现 `← 回到先前段 #2`，点击回2并隐藏。离线全量155/155、Electron12/12、check_arch PASS；待安装版复测。
 
+## 2026-12-27 E457 清理入口与 settings-actions storage 注入（P0-03 本地数据）
+
+- **P0-03 本地数据清理**：E457 修复 `boot-glue.js` 创建 settings-actions 时漏传 `storage`，导致确认“清除本机文档痕迹”只清段记忆、未清全部草稿/项目 Tag 且报部分失败，settings 分区/TB 偏好持久化静默失效。修复为工厂实参注入 `storage: localStorage`，不改清理核心/存储格式。守卫 `tests/test_audit_privacy_clear.js` 接线断言先红后绿；真实已安装 2.5.6 pre-fix 复现，2.5.7 重建安装复测见 release PR/SMOKE_RESULTS；无新存储/网络/日志。
+
 ## 2026-12-27 E456 未挂载 Engine view 保存与 P0-03 内容一致性
 
 - **P0-03 不丢译文/显示一致（E456）**：Engine 后台 reload 后目标行未挂载时，workspace 保存成功也必须发 `row-view-stale`（bridge `writeSegment` 无条件 push），让既有 E455 workspace 重载 helper/下次显示只读 reload 刷新 Engine，避免 `readSegment` 返回旧标记。守卫 `tests/test_direct_write.js` 未挂载 stale 断言（先红后绿）、`test_audit_bridge_privacy.js`、`test_audit_write_path.js`、`electron/tests/security-contract.js`；2.5.6 打包版 pre-fix 复现，修复后重建包复测见 release PR/SMOKE_RESULTS。无新存储/网络/日志，写回仍单 PUT、不 dispatch 活编辑器。

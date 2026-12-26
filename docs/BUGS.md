@@ -181,6 +181,12 @@
 | E452 | `certificate-error` 日志写真实客户 origin 主机名与证书 subject | 直接 console.warn 原始 origin/subject；审计设计原为诊断方便 | `electron/tests/net-trust-contract.js`、`privacy-hardening-contract.js::testCertificateLogTags`（8-hex hash，无明文 host/subject）；离线通过，待真机 |
 | E453 | `SERAPI_NET_LOG` body 默认写 4xx/5xx 自由文本，可能含账号/项目名/正文；文档称可直接贴 issue | body 默认附加 CDP debugger/写 `#BODY`，只做标识符脱敏；文档过度承诺 | `host-contract.js::testEngineBodyLogRedaction`（默认零 body + `SERAPI_NET_LOG_BODY=1` opt-in 仍脱敏）、`privacy-hardening-contract.js::testBodyOptInDocs`；离线通过，待真机 |
 
+## 2026-12-27 安装版升级测试发现并修复 E457：settings-actions 漏传 storage，清理入口不完整
+
+| ID | 现象 | 根因 | 守卫 / 状态 |
+|---|---|---|---|
+| E457 | 真实已安装 2.5.6 profile 副本：设置→术语与记忆→清除本机文档痕迹→确认后 `lastSegmentByDocument` 被清，但 5 个 `serapi:draft:*` 与项目 Tag 规则仍在，toast「部分本机文档数据未能清除，请重试」；直接调用清理 core 可正常删除。取消弹窗则 29 keys/5 草稿不变 | `settings-actions.js` 用 `const storage = deps.storage`，但 `boot-glue.js::getSettingsActionsController()` 的 factory.create 未传 `storage`；handler 先 `clearSegmentMemory()` 删掉段记忆，随后 `clearLocalDocumentData(undefined,{drafts:true})` 必然 `ok:false`；settings 分区/TB 偏好写也静默失败 | **E457（已实现；已安装 2.5.6 复现，2.5.7 重建安装复测见 release PR/SMOKE_RESULTS）**：boot-glue factory.create 注入 `storage: localStorage`。守卫 `tests/test_audit_privacy_clear.js` boot-glue 接线断言先红（E457 报错）后绿；audit privacy workspace/module wiring/workspace/syntax PASS。 |
+
 ## 2026-12-27 打包版冒烟发现并修复 E456：未挂载 Engine view 时保存不发 stale
 
 | ID | 现象 | 根因 | 守卫 / 状态 |

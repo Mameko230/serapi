@@ -6,17 +6,26 @@
 
 ## 待发版摘要
 
-（暂无。2.5.6 的 E397–E456 条目已折入 `CHANGELOG.md` 与 `docs/release/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
+- E457 安装版“清除本机文档痕迹”清理不完整：settings-actions 的 `const storage = deps.storage`，但 `boot-glue.js` 创建 settings-actions controller 时漏传 `storage`；确认清理时 `clearSegmentMemory()` 先删了段记忆，随后 `clearLocalDocumentData(undefined,{drafts:true})` 必然 `ok:false`，草稿/项目 Tag 规则未删并 toast「部分本机文档数据未能清除，请重试」，settings 分区/TB 偏好持久化也静默失效。修复为 factory.create 注入 `storage: localStorage`；补 boot-glue 接线守卫。
+- 2.5.6 已发布（E397–E456 已折入 `CHANGELOG.md` 与 `docs/release/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
-| — | — | （2.5.6 已发布，待发版条目已清空） | — | — | — |
+| 待发版 | fix | E457 settings-actions 漏传 storage：安装版“清除本机文档痕迹”只删段记忆、草稿/项目 Tag 未清并提示失败；settings 持久化也失效。boot-glue factory.create 注入 `storage: localStorage` | 本 PR | agent | tests/test_audit_privacy_clear.js 接线守卫先红后绿；真实已安装 2.5.6 复现；2.5.7 重建安装复测见 release PR/SMOKE_RESULTS |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E457 settings-actions 漏传 storage：安装版清理入口只删段记忆、草稿/项目 Tag 未清（2026-12-27，B 类缺陷修复）
+
+- **现象（真实已安装 2.5.6 profile 副本复现）**：主页/设置 → 术语与记忆 →「清除本机文档痕迹」→ 确认危险弹窗；删除后 `lastSegmentByDocument` 被清，但 5 个 `serapi:draft:*` 仍在（项目 Tag 规则也没清），toast「部分本机文档数据未能清除，请重试」。直接对同一 Storage 调用 `SerapiPersistenceCore.clearLocalDocumentData(localStorage,{drafts:true})` 可 `ok:true` 删 5 草稿，说明核心逻辑正常、接线丢参。取消弹窗则 29 keys/5 草稿保持不变（取消路径正常）；首次在已加载文档里点隐藏按钮也复现，属真实入口问题。
+- **根因**：`settings-actions.js` 定义 `const storage = deps.storage`（用于清理、settings 分区、TB detail 偏好）；`boot-glue.js::getSettingsActionsController()` 的 `factory.create({...})` 未传 `storage`。清理 handler 先调 `clearSegmentMemory()`（直接操作真实 `localStorage`，所以段记忆被删），随后 `clearLocalDocumentData(undefined,{drafts:true})` 返回 `{ok:false,errors:1}`；toast 部分失败。settings 分区/TB detail 的 `storage.setItem` 因 undefined 在 try/catch 中静默失败。
+- **修复**：`boot-glue.js` 的 settings-actions factory.create 实参加 `storage: localStorage,`（其余已传依赖不变）；不改清理核心/弹窗文案/存储格式。
+- **守卫**：`tests/test_audit_privacy_clear.js` 增加 E457 boot-glue 接线断言（settings-actions factory 必须收到 `storage`）；修复前运行失败（E457 断言），修复后 `AUDIT_PRIVACY_CLEAR_TEST: PASS`；`AUDIT_PRIVACY_WORKSPACE_TEST`、`module-wiring-contract`、`workspace-contract`、`syntax-contract` 通过。真实已安装 2.5.6 pre-fix 已复现；2.5.7 重建安装包复测见 release PR/SMOKE_RESULTS。
+- **边界/数据**：只补回原本应注入的 localStorage 依赖；使确认清理按文案删除草稿/项目 Tag 规则，并恢复 settings 分区/TB 偏好的正常持久化；无新存储/网络/日志；回滚 = 移除这一行依赖并回退守卫/文档。
 
 ### E456 未挂载 Engine view 时保存未发 stale，readSegment 读到旧内容（2026-12-27，B 类缺陷修复）
 
