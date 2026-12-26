@@ -152,9 +152,22 @@ export function create(deps) {
         return r.text().then(function (txt) {
           var body = {};
           try { body = JSON.parse(txt || '{}') || {}; } catch (e) { body = {}; }
-          if (!r.ok || body.Success === false) {
-            var err = String(body.ErrorMessage || body.ErrorDetails || '').trim();
-            if (!err) err = r.status === 409 ? '术语已存在' : ('HTTP ' + r.status);
+          var err = '';
+          if (!r.ok) {
+            err = String(body.ErrorMessage || body.ErrorDetails || '').trim()
+              || (r.status === 409 ? '术语已存在'
+                : ('HTTP ' + r.status + (String(txt || '').trim() ? '' : ' · 空响应体')));
+          } else if (body.SessionExpired) {
+            err = '会话过期，请重新登录 memoQ';
+          } else if (body.Success === false) {
+            err = String(body.ErrorMessage || body.ErrorDetails || '').trim() || '术语添加未成功';
+          } else {
+            var value = body.Value;
+            if (value && value.Result !== undefined && Number(value.Result) !== 0) {
+              err = String(value.ErrorMessage || '').trim() || 'memoQ 拒绝了这次术语添加';
+            }
+          }
+          if (err) {
             if (/already\s+exists?|already\s+present|duplicate|exists?\s+already|term.*exist|已存在|既に存在|már\s+létezik/i.test(err)) {
               err = '术语已存在';
             }

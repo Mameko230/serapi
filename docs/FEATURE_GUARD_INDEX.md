@@ -120,6 +120,34 @@
 | E404 首次无登录态后打开带记忆段文档自动回工作区：jumpToRows/listRows 两种真实取行成功都触发宿主一次性收起；关闭“引擎自动关闭”设置时保持 Engine 可见，重新开启不追溯收起 | `electron/tests/host-contract.js`（testEngineAutoReturn，真实 main 片段 + 假定时器） | E404（待真机登录复测） |
 | E405 译文含原文不存在的 tag：复用 QA 的 `tagForeign`/canonical 身份，仅给目标 Tag pill 加红色 `!` 警示、高亮与“原文不存在”的中文 title/aria；匹配原文的 target/source pill、仅多一份的非 foreign Tag 不标记；忽略/关闭/切段清除，Tag 规则重投影保留 | `tests/test_foreign_tag_hint.js`（真实 lint→QA→render→projection）、`tests/test_lint.js`、`tests/test_qa_view.js`、`tests/test_editor_render_guard.js` | E405（待真机复测） |
 
+## 2026-12-26 单一语义路径与安全加固批次（E406–E442）
+
+> 详细根因/红绿证据见 `docs/BUGS.md` 同批节、`docs/UNRELEASED.md` 的 E406–E442 详细记录、`docs/design/SECURITY_PRIVACY_AUDIT_2026-12-26.md`。全部为离线行为守卫通过；真机步骤见 `docs/SMOKE.md` 批次节。
+
+| 不变量 | 守卫 | 状态 |
+|---|---|---|
+| E406 写回/确认成功与切行解耦：按 `_localEditSeq` 判 superseded，仍收尾事务；statusNote 只写当前行 | `tests/test_audit_write_path.js` | 离线通过，待真机 |
+| E407 confirm ack 只接受当前 token/编辑代次；旧 ok/pending ack 不改状态、不清待核验、不动 pin | `tests/test_audit_write_path.js`；`tests/test_write_flow_guards.js`；`tests/test_confirm_settlement.js` | 离线通过，待真机 |
+| E408 降级放行只消费一次（bulk/event/virtual/status-only/app 快照）；被 pin 阻塞不消费；本机写回自身降级仍放行 | `tests/test_audit_write_status.js`；`tests/test_audit_write_virtual_status.js`；`tests/test_auto_advance_focus.js`；`tests/test_engine_generation_guards.js` | 离线通过，待真机 |
+| E409 loaded-status 刷新走真实 host、按快照行与文档代次停止，旧代次不排 status sync | `tests/test_audit_write_status.js` | 离线通过，待真机 |
+| E410 保存草稿退出：非当前脏行由 tgtRuns 重建 tokens，恢复后 Tag/正文保留；无 runs 行仍可 null 回退 | `tests/test_audit_write_draft_tokens.js`；`tests/test_document_switch.js`；`tests/test_local_edit_state.js` | 离线通过，待真机 |
+| E411 editor-input 写按行 wrapped runs；Tag nativeRef/#output/配对与草稿 token 跨渲染保留 | `tests/test_audit_editor_runs.js`；`tests/test_editor_input.js`；`tests/test_f9_insert.js` | 离线通过，待真机 |
+| E412 锁定段 merge/delete/多行 TM insert 零修改 | `tests/test_audit_editor_locked_edit.js`；`tests/test_target_edit.js`；`tests/test_clipboard_e378.js` | 离线通过，待真机 |
+| E413 含 Tag pill 行光标按完整文本 offset 往返/边界吸附 | `tests/test_audit_editor_caret_offset.js`；`tests/test_target_caret.js` | 离线通过，待真机 |
+| E414 DOM 归属=generation+文档 URL：跨文档同 rowId 不继承 scroll/caret，同文档重绘/强制重载保留 | `tests/test_audit_editor_generation_scroll.js` | 离线通过，待真机 |
+| E415 DOM-only 收编走 handle 单一事务（草稿/watchdog/待核验/状态/高亮/布局）；DOM 相同不误脏 | `tests/test_audit_editor_reconcile.js`；`tests/test_editor_input.js` | 离线通过，待真机 |
+| E416 跨行选区插入（HTML/片段/Enter/纯文本）统一结构删除再插入；正反向/单行/折叠/locked 均覆盖 | `tests/test_audit_editor_multiline_paste.js`；`tests/test_audit_editor_linebreak.js`；`tests/test_clipboard_e378.js` | 离线通过，待真机 |
+| E417–E418 sidecar 状态归一 canonical + 未知保留；缺/重 rowId fail-closed | `tests/test_audit_bridge_sidecar.py` | 离线通过，待真机 |
+| E419–E422 rows/opaque 身份：分页按位置窗、字符串 rowId 保留、非数组失败不改状态、statuses 只允许全无 id 且等长位置兜底 | `tests/test_audit_bridge_rows.js` | 离线通过，待真机 |
+| E423–E425 术语 entries/create/delete 信封与 HTTP/raw body 分类；在线任务缺 shape 显式失败 | `tests/test_audit_bridge_terms.js`；`tests/test_audit_bridge_tasks.js`；`tests/test_term_add_diagnostics.js` | 离线通过，待真机 |
+| E426–E427 过滤态 locked 导航与过滤条件按 DOM 行删除 | `tests/test_audit_feature_filter.js` | 离线通过，待真机 |
+| E428–E429 TM 空片段不误报失焦/不回落整句；inline assist 跨节点句尾标点 Range 完整 | `tests/test_audit_feature_hit_insert.js`；`tests/test_audit_feature_inline_assist.js` | 离线通过，待真机 |
+| E430 个人词条改名撞名显式失败零修改，编辑浮窗保留提示；正常改名/同 term/legacy-only 保留 | `tests/test_audit_feature_assets_rename.js`；`tests/test_assets_core.js`；`tests/test_asset_capture.js` | 离线通过，待真机 |
+| E402 相似句缓存等价性补充：tgt-only、就地源、对象替换、增删行、重排、缩语料后 cached==uncached | `tests/test_audit_feature_similar_cache.js` | 离线通过 |
+| E431–E437 宿主/构建：告警背景清理、更新对话框/版本绑定/zip 准备与校验、SidecarClient error、injectId 代次、NET_LOG #BODY 脱敏 | `electron/tests/host-contract.js`；`packaging-contract.js`；`sidecar-client-contract.js`；`engine-event-order-contract.js` | Electron 15/15 PASS；待真机 |
+| E438–E441 安全 P1：workspace 导航/弹窗、更新官方三元组绑定、Engine 受信 origin+sender/frame/type、sidecar 方法白名单与 cookie 方法移除 | `electron/tests/security-contract.js`；`electron/tests/host-contract.js` | Electron 15/15 PASS；待真机 |
+| E442 TM 跳转：已加载窗口非当前弱匹配但 hit 有窗口外 explicit rowNo 时必须全文搜索 | `tests/test_filter_runtime.js`；`tests/test_hits_core.js` | 离线通过，待真机 |
+
 ## 历史
 
 - [完整功能守卫索引归档](archive/feature-guard/FEATURE_GUARD_INDEX_2026-12-08.md)

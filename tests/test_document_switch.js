@@ -7,7 +7,9 @@ const vm = require('vm');
 const context = { window: {}, console, Date, JSON, Array, String, Object, Number, Math, setTimeout, clearTimeout, URL, Promise, Set };
 context.window = context;
 vm.createContext(context);
-vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'document-switch.js'), 'utf8'), context);
+for (const file of ['local-edit-state.js', 'document-switch.js']) {
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', file), 'utf8'), context, { filename: file });
+}
 
 const storage = { data: {}, getItem(k) { return this.data[k] || null; }, setItem(k, v) { this.data[k] = String(v); } };
 const noop = () => {};
@@ -184,12 +186,14 @@ async function testPickerStaysOpenOnFailure() {
 }
 
 async function testDirtyDraftModes() {
+  const tagToken = { t: 'tag', name: 'x-tag', display: '1', attrs: { name: 'x-tag', output: '1', NumID: '2' } };
   const segs = [
     { no: 1, key: 'a', _dirty: true, _userEdited: false, _draftRestored: true, _draftConflict: true, tgt: 'A1', tgtLines: ['A1', 'A2'] },
     { no: 2, key: 'b', _dirty: false, _userEdited: true, _draftRestored: false, _draftConflict: false, tgt: 'B', tgtLines: ['B'] },
     { no: 3, key: 'c', _dirty: true, _userEdited: true, _virtual: true, tgt: 'C', tgtLines: ['C'] },
     { no: 4, key: 'd', _dirty: false, _userEdited: false, tgt: 'D', tgtLines: ['D'] },
-    { no: 5, key: 'e', _dirty: true, _userEdited: true, _draftRestored: false, _draftConflict: false, tgt: 'E', tgtLines: ['E1', 'E2'] },
+    { no: 5, key: 'e', _dirty: true, _userEdited: true, _draftRestored: false, _draftConflict: false, tgt: 'E', tgtLines: ['E1', 'E2'],
+      tgtRuns: [[{ t: 'text', v: 'E1' }, { t: 'tag', label: '1', name: 'x-tag', token: tagToken }], [{ t: 'text', v: 'E2' }]] },
   ];
   const cleared = [];
   const saved = [];
@@ -249,11 +253,16 @@ async function testDirtyDraftModes() {
   assert.strictEqual(saved.length, 3, 'save mode flushes exactly the dirty non-virtual rows');
   assert.strictEqual(saved[0].length, 1, 'the current row uses saveDraftNow(seg) (cancels its timer + snapshots)');
   assert.strictEqual(saved[0][0], segs[0]);
-  assert.strictEqual(saved[1].length, 3, 'non-current rows pass explicit target lines + null');
+  assert.strictEqual(saved[1].length, 3, 'non-current rows pass explicit target lines + tokens');
   assert.strictEqual(saved[1][0], segs[1]);
   assert.deepStrictEqual(Array.from(saved[1][1]), ['B']);
-  assert.strictEqual(saved[1][2], null);
+  assert.strictEqual(saved[1][2], null, 'a row with no runs keeps the null-token fallback (lines still restore as plain text)');
   assert.deepStrictEqual(Array.from(saved[2][1]), ['E1', 'E2']);
+  const expectedTokens = JSON.parse(JSON.stringify(context.window.SerapiLocalEditState.tokensFromRuns(segs[4].tgtRuns)));
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(saved[2][2])), expectedTokens,
+    'a non-current dirty row passes target tokens rebuilt from tgtRuns instead of null');
+  assert.ok(saved[2][2].some((token) => token && token.t === 'tag' && token.name === 'x-tag'),
+    'the rebuilt draft tokens keep the Tag identity (so the restored draft is not shadowed by stale server runs)');
   assert.strictEqual(cleared.length, 0, 'save mode never clears the local drafts');
   assert.strictEqual(segs[0]._dirty, true, 'save mode keeps the dirty flags for the following task-picker switch');
   assert.strictEqual(segs[4]._userEdited, true);

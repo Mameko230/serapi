@@ -94,8 +94,14 @@ export function post(deps, filterSet, onDone) {
       if (!Array.isArray(rows)) throw new Error('过滤返回缺少 rangesByRowIds');
       var ids = [];
       for (var i = 0; i < rows.length; i++) {
-        var id = Number(rows[i] && rows[i].key);
-        if (!isFinite(id) || id < 0) throw new Error('过滤返回无效 rowId，结果不可信');
+        var rawKey = rows[i] && rows[i].key;
+        // ADR-0022: rangesByRowIds keys are opaque rowIds; keep them as strings
+        // and never Number() them. Dense numeric keys become their decimal string.
+        var id = typeof rawKey === 'string' ? rawKey
+          : (typeof rawKey === 'number' && isFinite(rawKey) ? String(rawKey) : '');
+        if (!id || (typeof rawKey === 'number' && rawKey < 0)) {
+          throw new Error('过滤返回无效 rowId，结果不可信');
+        }
         if (ids.indexOf(id) < 0) ids.push(id);
       }
       onDone(null, ids);

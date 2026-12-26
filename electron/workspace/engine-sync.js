@@ -220,17 +220,25 @@ function create(deps) {
           changed = true;
         }
         const nextStatus = normalizeStatus ? normalizeStatus(next.status) : String(next.status || "");
-        if (!nextStatus || nextStatus === seg.status) continue;
+        if (!nextStatus) continue;
         const key = String(seg.key || "");
         if (!statusAuthority.canProject({ key, status: nextStatus, source: "listRows" })) continue;
+        // E408: an authoritative listRows observation consumes the one-shot
+        // local-write downgrade allowance, even when the status is unchanged.
+        const allowDowngrade = statusDowngradeAllowed.has(key);
+        if (nextStatus === seg.status) {
+          if (allowDowngrade) statusDowngradeAllowed.delete(key);
+          continue;
+        }
         const currentRank = statusRank(seg.status);
         const incomingRank = statusRank(nextStatus);
         const protectedDowngrade = currentRank >= statusRank("confirmed")
-          && incomingRank < currentRank && !statusDowngradeAllowed.has(key);
+          && incomingRank < currentRank && !allowDowngrade;
         if (protectedDowngrade && getFreshStatusAvailable() !== false) {
           if (typeof scheduleStatusVerification === "function") scheduleStatusVerification(seg);
           continue;
         }
+        if (allowDowngrade) statusDowngradeAllowed.delete(key);
         const wasConfirmed = isConfirmedStatusValue(seg.status);
         seg.status = nextStatus;
         noteFilterStatusChange(seg.no, nextStatus, false);
@@ -800,15 +808,19 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
             // 规则——滞后的行缓存不得把已确认/已审校行降回已编辑。真实降级交给
             // 只读双源校验；本机写回放行的 key 与无 rowStatuses 的旧适配器保持原语义。
             const key = String(seg.key || "");
+            const allowDowngrade = statusDowngradeAllowed.has(key);
             const currentRank = statusRank(seg.status);
             const incomingRank = statusRank(row.status);
             const protectedRow = currentRank >= statusRank("confirmed") && incomingRank < currentRank;
-            if (protectedRow && !statusDowngradeAllowed.has(key)) {
+            if (protectedRow && !allowDowngrade) {
               if (getFreshStatusAvailable() === false) seg.status = row.status;
               else if (typeof scheduleStatusVerification === "function") scheduleStatusVerification(seg);
             } else {
               seg.status = row.status;
             }
+            // E408: consume the one-shot local-write downgrade allowance once
+            // this row's authoritative listRows status has been observed.
+            if (allowDowngrade) statusDowngradeAllowed.delete(key);
           }
           // ADR-0013：listRows 的 src/tgt 只是 plainText 摘要，不能直接覆盖
           // 模型基线。以 raw runs 为权威更新并重新走同一行投影；旧版

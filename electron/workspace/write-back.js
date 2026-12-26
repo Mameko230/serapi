@@ -56,8 +56,15 @@ function writeGeneration() {
   return typeof getDocumentGeneration === "function" ? Number(getDocumentGeneration()) || 0 : 0;
 }
 function snapshotStillCurrent(seg, generation, editSeq) {
+  // E406: "still current" is about the saved content version, not about which
+  // row is on screen. Leaving the row while a PUT/confirm is in flight is not a
+  // superseding edit: the server accepted this snapshot, so the row must still
+  // close its transaction (dirty/draft/_confirmSettling/tx token). Requiring
+  // getSegments()[state.current] === seg here made every Ctrl+S / Ctrl+Enter
+  // followed by a quick row click return "stale", leaving the saved row stuck
+  // dirty with an un-settled confirm ack.
   return generation === writeGeneration()
-    && getSegments()[state.current] === seg
+    && getSegments().indexOf(seg) >= 0
     && (Number(seg._localEditSeq) || 0) === editSeq;
 }
 // page_api.editorState returns {ok,rowNo,flags:{tracking,readOnly,author}}.
@@ -123,6 +130,13 @@ async function saveCurrentSegmentInner(confirm, options) {
   const generation = writeGeneration();
   const editSeqAtStart = Number(seg._localEditSeq) || 0;
   const statusBeforeConfirm = String(seg.status || "");
+  // E406: async feedback belongs to this row. If the user already moved to
+  // another row while the PUT/confirm was in flight, the row still closes its
+  // transaction (dirty/draft/list patch/confirm marker) but must not overwrite
+  // the status note of the row that is active now.
+  const noteForRow = (text) => {
+    if (getSegments()[state.current] === seg) $("#statusNote").textContent = text;
+  };
   if (seg._rejecting && !opts.fromReject) {
     toast("该段正在保存并拒绝，请稍候");
     return { ok: false, wrote: false, stage: "busy", reason: "reject-pending" };
@@ -150,7 +164,7 @@ async function saveCurrentSegmentInner(confirm, options) {
   const shouldWrite = userEdited || changed;
   if (!confirm && !shouldWrite) {
     statusAuthority.clear(seg.key);
-    $("#statusNote").textContent = `第 ${seg.no} 段 · 无修改，未写回`;
+    noteForRow(`第 ${seg.no} 段 · 无修改，未写回`);
     toast("无修改，未写回");
     refreshVisibleStatuses().catch(() => {});
     return { ok: true, wrote: false, unchanged: true, rowId: String(seg.key), status: String(seg.status || "") };
@@ -192,7 +206,7 @@ async function saveCurrentSegmentInner(confirm, options) {
       if (invalidTag) {
         const reason = invalidTag.nativeError || "Tag 缺少可写回的原生引用，请等段详情加载后重试";
         toast(`写回译文失败：${reason}（草稿已保留）`);
-        $("#statusNote").textContent = `写回未发送 · ${reason} · 草稿已保留`;
+        noteForRow(`写回未发送 · ${reason} · 草稿已保留`);
         return { ok: false, wrote: false, stage: "tag-precheck", reason };
       }
       // P0-01: write by the selected rowId. If the Engine view is stale or
@@ -212,7 +226,7 @@ async function saveCurrentSegmentInner(confirm, options) {
         const failure = write && (write.value && write.value.err || write.error);
         const reason = writeFailureText(failure);
         toast(i18nText("workspace.toast.write_failed", { reason }, reason));
-        $("#statusNote").textContent = `写回译文失败：${reason} · 草稿已保留`;
+        noteForRow(`写回译文失败：${reason} · 草稿已保留`);
         return { ok: false, wrote: false, stage: "write", reason };
       }
       savedStatus = String(write.value.status || "");
@@ -224,7 +238,7 @@ async function saveCurrentSegmentInner(confirm, options) {
         });
         if (!verification.ok) {
           toast(`写回后的 Tag 校验失败：${verification.err}（草稿已保留，请重试）`);
-          $("#statusNote").textContent = `写回后 Tag 校验失败 · ${verification.err} · 草稿已保留`;
+          noteForRow(`写回后 Tag 校验失败 · ${verification.err} · 草稿已保留`);
           return { ok: false, wrote: true, stage: "verify", reason: String(verification.err || "tag-verification-failed") };
         }
       }
@@ -249,7 +263,7 @@ async function saveCurrentSegmentInner(confirm, options) {
         const failure = confirmed && (confirmed.value && confirmed.value.err || confirmed.error);
         const reason = writeFailureText(failure);
         toast(`译文已保存，但确认句段失败：${reason}（草稿已保留）`);
-        $("#statusNote").textContent = "译文已保存 · 确认句段失败 · 草稿已保留";
+        noteForRow("译文已保存 · 确认句段失败 · 草稿已保留");
         return { ok: false, wrote: true, stage: "confirm", reason };
       }
       const confirmedRowId = String(confirmed.value.rowId || "");
@@ -322,9 +336,9 @@ async function saveCurrentSegmentInner(confirm, options) {
     // editor; only update the editor if it still belongs to this row.
     const live = getSegments()[state.current];
     if (!confirm && live && String(live.key) === String(seg.key)) renderEditor(seg);
-    $("#statusNote").textContent = confirm
+    noteForRow(confirm
       ? `第 ${seg.no} 段 · 已提交确认，处理中（草稿保留）`
-      : `第 ${seg.no} 段 · 已保存`;
+      : `第 ${seg.no} 段 · 已保存`);
     toast(confirm ? "确认请求已提交，处理中；草稿暂时保留" : "已保存当前段");
     refreshNativeProgress(true).catch(() => {});
     if (!confirm) {
@@ -431,6 +445,19 @@ function handleRowActionResult(data) {
     if (writeGeneration() !== tx.generation) { confirmTransactions.delete(tx.requestId); return true; }
     const seg = getSegments().find((item) => String(item.key) === String(tx.rowId));
     if (!seg) return true;
+    // E407: only the confirm attempt that still owns the row may project its
+    // result. A late ack from an older attempt (its token was replaced by a
+    // newer confirm, or its saved snapshot is no longer the row's edit
+    // version) used to overwrite the newer status, clear the newer 待核验
+    // marker and pin the row for 5–30 s. Drop it here; the current attempt's
+    // own ack/settlement still converges.
+    const activeToken = String(seg._confirmRequestId || "");
+    const newerEdit = (Number(seg._localEditSeq) || 0) !== Number(tx.savedSeq);
+    if (newerEdit || (activeToken && activeToken !== String(tx.requestId))) {
+      confirmTransactions.delete(tx.requestId);
+      if (activeToken === String(tx.requestId)) delete seg._confirmRequestId;
+      return true;
+    }
     if (d.pending) {
       statusAuthority.begin(seg.key, "confirmed", 30000, "confirm");
       delete seg._confirmSettling;
@@ -446,10 +473,9 @@ function handleRowActionResult(data) {
     if (d.ok) {
       const mapped = String(d.mappedStatus || d.status || tx.originalStatus || seg.status || "confirmed");
       seg.status = mapped;
-      const newer = (Number(seg._localEditSeq) || 0) !== Number(tx.savedSeq);
       statusAuthority.begin(seg.key, mapped, 5000, "row-action-ack");
       let settling = false;
-      if (!newer && typeof armConfirmSettlement === "function") {
+      if (typeof armConfirmSettlement === "function") {
         settling = !!armConfirmSettlement(seg, String(seg.tgt || ""), Number(tx.savedSeq) || 0, mapped, String(d.status || ""));
       }
       if (settling) {
@@ -459,10 +485,8 @@ function handleRowActionResult(data) {
         delete seg._confirmFailed;
       } else {
         delete seg._confirmSettling;
-        if (!newer) {
-          seg._dirty = false; seg._userEdited = false; delete seg._confirmFailed;
-          clearDraft(seg);
-        }
+        seg._dirty = false; seg._userEdited = false; delete seg._confirmFailed;
+        clearDraft(seg);
       }
       noteFilterStatusChange(seg.no, mapped, true);
       patchSegmentListRow(seg);
@@ -472,9 +496,8 @@ function handleRowActionResult(data) {
           ? `第 ${seg.no} 段 · ${mapped} · 确认待核验`
           : `第 ${seg.no} 段 · ${mapped}`;
       }
-      toast(newer ? `第 ${seg.no} 段旧版本已确认，新编辑仍保留`
-        : settling ? `第 ${seg.no} 段 · ${mapped}（待核验）`
-          : `第 ${seg.no} 段 · ${mapped}`);
+      toast(settling ? `第 ${seg.no} 段 · ${mapped}（待核验）`
+        : `第 ${seg.no} 段 · ${mapped}`);
       return true;
     }
     if ((Number(seg._localEditSeq) || 0) === Number(tx.savedSeq)) {

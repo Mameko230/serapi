@@ -95,11 +95,21 @@
       }).join("");
     }
 
-    function applyConditions() {
+    // Read the current DOM rows into state. `options.removeIndex` is the DOM
+    // row position of a condition whose × was clicked: it is dropped in the
+    // same rebuild so an unapplied blank row earlier in the list cannot shift
+    // the index and make the splice remove a different condition.
+    function applyConditions(options) {
+      const opts = options || {};
+      const removeIndex = Number.isInteger(opts.removeIndex) && opts.removeIndex >= 0
+        ? opts.removeIndex : -1;
       const list = document.querySelector("#filterConditionList");
       const next = [];
+      let domIndex = -1;
       if (list) {
         list.querySelectorAll(".filter-condition").forEach((row) => {
+          domIndex += 1;
+          if (domIndex === removeIndex) return;
           const field = row.querySelector("[data-filter-field]")?.value;
           const op = row.querySelector("[data-filter-op]")?.value;
           const value = String(row.querySelector("[data-filter-value]")?.value || "").trim();

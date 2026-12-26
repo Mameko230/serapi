@@ -122,6 +122,7 @@ const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 
       apply: context.contextApplySnapshot,
       getSegments: () => segments,
       getWorkspaceSource: () => context.workspaceSource,
+      getDowngradeAllowed: () => context.statusDowngradeAllowed,
     };
   }
 
@@ -186,6 +187,32 @@ const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 
     }, { documentChanged: false });
     assert.strictEqual(h.getSegments()[0].status, 'reviewer2',
       'same-document status upgrade is still projected');
+  }
+
+  // A local-write downgrade allowance is consumed by the first authoritative
+  // snapshot observation (even when the incoming status equals the projection),
+  // so a later stale snapshot cannot downgrade a re-confirmed row.
+  {
+    const h = makeHarness(oldSegments);
+    h.getDowngradeAllowed().add('shared-key-1');
+    h.apply({
+      segments: [{ no: 1, key: 'shared-key-1', status: 'edited', tgt: 'new-1' }],
+      current: 0, currentLine: 0, qa: [],
+    }, { documentChanged: false });
+    assert.strictEqual(h.getSegments()[0].status, 'edited',
+      'the local-write downgrade itself is still projected');
+    assert.strictEqual(h.getDowngradeAllowed().has('shared-key-1'), false,
+      'the first snapshot observation consumes the one-shot downgrade allowance');
+    h.apply({
+      segments: [{ no: 1, key: 'shared-key-1', status: 'confirmed', tgt: 'new-1' }],
+      current: 0, currentLine: 0, qa: [],
+    }, { documentChanged: false });
+    h.apply({
+      segments: [{ no: 1, key: 'shared-key-1', status: 'edited', tgt: 'new-1' }],
+      current: 0, currentLine: 0, qa: [],
+    }, { documentChanged: false });
+    assert.strictEqual(h.getSegments()[0].status, 'confirmed',
+      'after consumption, a stale snapshot cannot downgrade a re-confirmed row');
   }
 })();
 

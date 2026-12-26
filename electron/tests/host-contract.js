@@ -233,7 +233,7 @@ function createUpdateHarness(options = {}) {
   const clock = { now: 1700000000000 };
   const log = {
     requests: [], progress: [], spawns: [], renames: [], unlinks: [],
-    writeStreams: [], writes: [], mkdirs: [], timers: [], dialogs: [], quits: [],
+    writeStreams: [], writes: [], mkdirs: [], timers: [], dialogs: [], quits: [], opened: [],
   };
   const failMkdir = new Set();
   const fsx = {
@@ -338,6 +338,10 @@ function createUpdateHarness(options = {}) {
       return dialog.answers.length ? dialog.answers.shift() : { response: 1 };
     },
   };
+  const shell = {
+    // Electron's shell.openExternal resolves undefined on success.
+    async openExternal(url) { log.opened.push(String(url)); return undefined; },
+  };
   let timerSeq = 0;
   class FakeDate extends Date {
     static now() { return clock.now; }
@@ -347,6 +351,7 @@ function createUpdateHarness(options = {}) {
     process: proc,
     app,
     dialog,
+    shell,
     fs: fsx,
     path,
     URL,
@@ -376,6 +381,7 @@ function createUpdateHarness(options = {}) {
   harness.api = sandbox;
   harness.sandbox = sandbox;
   harness.dialog = dialog;
+  harness.shell = shell;
   harness.sender = sender;
   harness.app = app;
   return harness;
@@ -434,6 +440,20 @@ function syntheticAtomFeed(version, digestHex) {
   ].join('\n');
 }
 
+// Run the official check (Atom feed) so main binds its trusted installer
+// descriptor, then return the payload a legitimate renderer would send back.
+// Network requests made by the check itself are removed from the log so each
+// download test still counts only its own requests.
+async function authorizeUpdate(h, version, digestHex, extra = {}) {
+  h.onRequest = updateRouter(updateRespondOk(syntheticAtomFeed(version, digestHex)), null);
+  const checked = await h.api.checkForUpdates(false, {});
+  assert.equal(checked.ok, true, 'authorize helper: official check succeeds');
+  assert.ok(checked.installer && checked.installer.url && checked.installer.digest,
+    'authorize helper: official installer resolved');
+  h.log.requests.length = 0;
+  return Object.assign({ version, url: checked.installer.url, digest: checked.installer.digest }, extra);
+}
+
 async function testUpdateDownloadIntegrity() {
   // A download whose SHA-256 matches the expected digest proceeds to the silent
   // installer; progress, rename and spawn order are observable.
@@ -442,10 +462,9 @@ async function testUpdateDownloadIntegrity() {
     try {
       const bytes = Buffer.from('synthetic-installer-bytes-' + tomoshi);
       const digest = sha256Hex(bytes);
+      const payload = await authorizeUpdate(h, '1.2.0', digest, { tomoshi });
       h.onRequest = () => ({ statusCode: 200, headers: { 'content-length': String(bytes.length) }, chunks: [bytes] });
-      const result = await h.api.downloadAndInstallUpdate(
-        h.sender, updatePayload('1.2.0', digest, { tomoshi })
-      );
+      const result = await h.api.downloadAndInstallUpdate(h.sender, payload);
       assert.deepEqual(result, { ok: true, installing: true }, 'a verified download installs');
       assert.equal(h.log.requests.length, 1, 'a verified primary download must not try mirrors');
       assert.equal(h.log.writeStreams.length, 1);
@@ -482,12 +501,13 @@ async function testUpdateDownloadIntegrity() {
     try {
       const bytes = Buffer.from('synthetic-installer');
       const digest = sha256Hex(bytes);
+      const payload = await authorizeUpdate(h, '1.2.0', digest);
       h.onRequest = () => ({ statusCode: 200, headers: {}, chunks: [bytes] });
       h.clock.now = 1700000000000;
-      assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender, updatePayload('1.2.0', digest)),
+      assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender, payload),
         { ok: true, installing: true });
       h.clock.now = 1700000000001;
-      assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender, updatePayload('1.2.0', digest)),
+      assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender, payload),
         { ok: true, installing: true });
       assert.equal(h.log.writeStreams.length, 2);
       assert.notEqual(h.log.writeStreams[0], h.log.writeStreams[1],
@@ -503,8 +523,9 @@ async function testUpdateDownloadIntegrity() {
     try {
       const tampered = Buffer.from('tampered-installer');
       const expected = sha256Hex('expected-installer');
+      const payload = await authorizeUpdate(h, '1.2.0', expected);
       h.onRequest = () => ({ statusCode: 200, headers: {}, chunks: [tampered] });
-      const result = await h.api.downloadAndInstallUpdate(h.sender, updatePayload('1.2.0', expected));
+      const result = await h.api.downloadAndInstallUpdate(h.sender, payload);
       assert.deepEqual(result, { ok: false, error: 'checksum-mismatch' },
         'a SHA-256 mismatch fails the install and is not reported as a permission fallback');
       assert.equal(h.log.spawns.length, 0, 'a checksum mismatch must never spawn the installer');
@@ -529,7 +550,7 @@ async function testUpdateDownloadIntegrity() {
     try {
       const bytes = Buffer.from('authentic-installer');
       const digest = sha256Hex(bytes);
-      const payload = updatePayload('1.2.0', digest);
+      const payload = await authorizeUpdate(h, '1.2.0', digest);
       h.onRequest = (req) => (req.url === payload.url
         ? { statusCode: 200, headers: {}, body: 'tampered' }
         : { statusCode: 200, headers: {}, chunks: [bytes] });
@@ -547,7 +568,7 @@ async function testUpdateDownloadIntegrity() {
   {
     const h = createUpdateHarness();
     try {
-      const valid = updatePayload('1.2.0', sha256Hex('x'));
+      const valid = await authorizeUpdate(h, '1.2.0', sha256Hex('x'));
       assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender, { ...valid, digest: '' }),
         { ok: false, error: 'missing-digest' });
       assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender, { ...valid, digest: 'sha256:xyz' }),
@@ -556,6 +577,16 @@ async function testUpdateDownloadIntegrity() {
         { ...valid, url: 'https://evil.invalid/Serapi-Setup-1.2.0.exe' }), { ok: false, error: 'invalid-update' });
       assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender,
         { ...valid, url: 'http://github.com/example/Serapi-Setup-1.2.0.exe' }), { ok: false, error: 'invalid-update' });
+      assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender,
+        { ...valid, url: 'https://github.com/attacker/serapi/releases/download/v1.2.0/Serapi-Setup-1.2.0.exe' }),
+        { ok: false, error: 'invalid-update' },
+        'a different GitHub repo is not an installable update even on the allowed host');
+      assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender,
+        { ...valid, digest: 'sha256:' + sha256Hex('forged-installer') }),
+        { ok: false, error: 'invalid-update' },
+        'a renderer-supplied digest must match the official feed digest');
+      assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender, { ...valid, version: '9.9.9' }),
+        { ok: false, error: 'invalid-update' }, 'a version other than the checked release is rejected');
       assert.equal(h.log.requests.length, 0, 'rejected update payloads never touch the network');
       assert.equal(h.log.spawns.length, 0);
     } finally { h.dispose(); }
@@ -572,11 +603,12 @@ async function testUpdateDownloadTargets() {
     try {
       const bytes = Buffer.from('synthetic-installer');
       const digest = sha256Hex(bytes);
+      const payload = await authorizeUpdate(h, '1.2.0', digest);
       h.onRequest = () => ({ statusCode: 200, headers: {}, chunks: [bytes] });
       for (const rel of fail) {
         h.failMkdir.add(path.resolve(rel === 'dataUpdates' ? path.join(h.dirs.data, 'updates') : h.dirs[rel]));
       }
-      const result = await h.api.downloadAndInstallUpdate(h.sender, updatePayload('1.2.0', digest));
+      const result = await h.api.downloadAndInstallUpdate(h.sender, payload);
       assert.deepEqual(result, { ok: true, installing: true }, 'fallback directory ' + label + ' is usable');
       const targetDir = expectedDir === 'updates' ? path.join(h.dirs.data, 'updates') : h.dirs.downloads;
       assert.equal(h.log.writeStreams[0], path.join(targetDir, 'Serapi-Setup-1.2.0-4242-1700000000000.part'),
@@ -590,9 +622,10 @@ async function testUpdateDownloadTargets() {
   {
     const h = createUpdateHarness();
     try {
+      const payload = await authorizeUpdate(h, '1.2.0', sha256Hex('x'));
       for (const rel of ['temp', 'downloads']) h.failMkdir.add(path.resolve(h.dirs[rel]));
       h.failMkdir.add(path.resolve(h.dirs.data, 'updates'));
-      const result = await h.api.downloadAndInstallUpdate(h.sender, updatePayload('1.2.0', sha256Hex('x')));
+      const result = await h.api.downloadAndInstallUpdate(h.sender, payload);
       assert.deepEqual(result, { ok: false, error: 'download-path-unavailable', code: 'permission' });
       assert.equal(h.log.requests.length, 0, 'no directory means no download is attempted');
       assert.equal(h.log.spawns.length, 0);
@@ -604,10 +637,11 @@ async function testUpdateDownloadTargets() {
   {
     const h = createUpdateHarness();
     try {
+      const payload = await authorizeUpdate(h, '1.2.0', sha256Hex('x'));
       h.onRequest = () => ({
         error: Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }),
       });
-      const result = await h.api.downloadAndInstallUpdate(h.sender, updatePayload('1.2.0', sha256Hex('x')));
+      const result = await h.api.downloadAndInstallUpdate(h.sender, payload);
       assert.deepEqual(result, { ok: false, error: 'EACCES: permission denied', code: 'permission' },
         'permission-only failures are flagged so the renderer opens the Release page');
       assert.equal(h.log.spawns.length, 0);
@@ -616,10 +650,95 @@ async function testUpdateDownloadTargets() {
   {
     const h = createUpdateHarness();
     try {
+      const payload = await authorizeUpdate(h, '1.2.0', sha256Hex('x'));
       h.onRequest = () => updateRespondStatus(500);
-      const result = await h.api.downloadAndInstallUpdate(h.sender, updatePayload('1.2.0', sha256Hex('x')));
+      const result = await h.api.downloadAndInstallUpdate(h.sender, payload);
       assert.deepEqual(result, { ok: false, error: 'HTTP 500' },
         'a plain HTTP download failure is retryable, not a permission fallback');
+      assert.equal(h.log.spawns.length, 0);
+    } finally { h.dispose(); }
+  }
+
+  // A non-Windows host must not download the Windows Setup just to reject the
+  // platform after the transfer (the old check ran only after a 100+ MB
+  // download). The platform gate runs before any network request.
+  {
+    const h = createUpdateHarness({ platform: 'darwin' });
+    try {
+      h.onRequest = () => { throw new Error('no download may start on a non-Windows host'); };
+      const result = await h.api.downloadAndInstallUpdate(h.sender, updatePayload('1.2.0', sha256Hex('x')));
+      assert.deepEqual(result, { ok: false, error: 'unsupported-platform' });
+      assert.equal(h.log.requests.length, 0, 'no network request is made before the platform gate');
+      assert.equal(h.log.writeStreams.length, 0, 'no installer file is written');
+      assert.equal(h.log.spawns.length, 0, 'no installer is spawned');
+    } finally { h.dispose(); }
+  }
+}
+
+async function testUpdateDownloadTrustBinding() {
+  // Before any official check there is no trusted installer: even a
+  // self-consistent attacker URL + digest on github.com must be rejected with
+  // zero network activity (P1-02).
+  {
+    const h = createUpdateHarness();
+    try {
+      h.onRequest = () => { throw new Error('an unauthorized update must not touch the network'); };
+      const attacker = updatePayload('1.2.0', sha256Hex('attacker-installer'));
+      attacker.url = 'https://github.com/attacker/serapi/releases/download/v1.2.0/Serapi-Setup-1.2.0.exe';
+      assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender, attacker),
+        { ok: false, error: 'invalid-update' });
+      assert.equal(h.log.requests.length, 0, 'no request is made for an unbound payload');
+      assert.equal(h.log.spawns.length, 0);
+    } finally { h.dispose(); }
+  }
+
+  // After the official check, only its exact {version,url,digest} triple is
+  // installable. An attacker repo, a forged digest and a different version are
+  // all refused before any download; the genuine triple still installs.
+  {
+    const h = createUpdateHarness();
+    try {
+      const officialBytes = Buffer.from('official-installer-bytes');
+      const digest = sha256Hex(officialBytes);
+      const official = await authorizeUpdate(h, '1.2.0', digest);
+      h.onRequest = () => { throw new Error('a forged update must not touch the network'); };
+      const attacker = {
+        version: '1.2.0',
+        url: 'https://github.com/attacker/serapi/releases/download/v1.2.0/Serapi-Setup-1.2.0.exe',
+        digest: 'sha256:' + sha256Hex('attacker-installer'),
+      };
+      assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender, attacker),
+        { ok: false, error: 'invalid-update' },
+        'an attacker repo with a self-consistent digest is not the official feed package');
+      assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender,
+        { ...official, digest: 'sha256:' + sha256Hex('forged-installer') }),
+        { ok: false, error: 'invalid-update' }, 'a forged digest for the official URL is rejected');
+      assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender, { ...official, version: '9.9.9' }),
+        { ok: false, error: 'invalid-update' }, 'a different version for the official package is rejected');
+      assert.equal(h.log.requests.length, 0, 'forged payloads never reach the network');
+      assert.equal(h.log.spawns.length, 0);
+
+      h.onRequest = () => ({ statusCode: 200, headers: {}, chunks: [officialBytes] });
+      assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender, official),
+        { ok: true, installing: true }, 'the official installer resolved by checkForUpdates still installs');
+      assert.equal(h.log.spawns.length, 1);
+      assert.deepEqual(h.log.spawns[0].args, ['/S']);
+    } finally { h.dispose(); }
+  }
+
+  // A later official check that resolves no installable newer release clears
+  // the previous binding (no stale installer stays executable).
+  {
+    const h = createUpdateHarness();
+    try {
+      const official = await authorizeUpdate(h, '1.2.0', sha256Hex('official-installer'));
+      h.onRequest = updateRouter(updateRespondOk(syntheticAtomFeed('1.2.0', '')), updateRespondStatus(500));
+      const later = await h.api.checkForUpdates(false, {});
+      assert.equal(later.ok, true);
+      assert.equal(later.installer, null);
+      assert.deepEqual(await h.api.downloadAndInstallUpdate(h.sender, official),
+        { ok: false, error: 'invalid-update' },
+        'the previous installer is no longer installable after a check without an installer');
       assert.equal(h.log.spawns.length, 0);
     } finally { h.dispose(); }
   }
@@ -831,6 +950,37 @@ async function testUpdateFeedAndCache() {
         'draft releases are ignored and 1.10.0 sorts above 1.9.0');
     } finally { h.dispose(); }
   }
+
+  // The installer asset must belong to the release it is offered for. A stale
+  // Setup left on a newer release (or an old `installer:` line in the Atom
+  // body) must never be installed while the app reports the newer version.
+  {
+    const h = createUpdateHarness();
+    try {
+      const hex = 'a'.repeat(64);
+      const release = syntheticRelease('1.2.0', hex);
+      const correct = release.assets[0];
+      const stale = {
+        ...correct,
+        name: 'Serapi-Setup-1.1.0.exe',
+        browser_download_url: correct.browser_download_url.replace('Serapi-Setup-1.2.0.exe', 'Serapi-Setup-1.1.0.exe'),
+      };
+      assert.equal(h.api.updateInstaller({ ...release, assets: [stale, correct] }).name,
+        'Serapi-Setup-1.2.0.exe', 'a stale older asset listed first is skipped in favour of the tag version');
+      assert.equal(h.api.updateInstaller({ ...release, assets: [stale] }), null,
+        'an asset for another version is not an installable update');
+
+      // End to end: the Atom body names a stale Setup file; it cannot be used,
+      // so the API asset list is consulted and the tag-version Setup is chosen.
+      const wrongFeed = updateRespondOk(syntheticAtomFeed('1.2.0', hex)
+        .replace('installer: Serapi-Setup-1.2.0.exe', 'installer: Serapi-Setup-1.1.0.exe'));
+      h.onRequest = updateRouter(wrongFeed, updateRespondOk(JSON.stringify([release])));
+      const result = await h.api.fetchLatestRelease(false);
+      assert.equal(result.source, 'api', 'a mismatched feed installer falls back to the API asset list');
+      assert.equal(h.api.updateInstaller(result.release).name, 'Serapi-Setup-1.2.0.exe',
+        'the API asset matching the release tag is the one offered');
+    } finally { h.dispose(); }
+  }
 }
 
 async function testUpdateDialog() {
@@ -884,6 +1034,167 @@ async function testUpdateDialog() {
       assert.equal(h.log.dialogs[0].message, '已是最新版本');
       assert.deepEqual(h.log.dialogs[0].buttons, ['确定']);
       assert.equal(h.log.requests.length, 1);
+    } finally { h.dispose(); }
+  }
+
+  // A newer release without a verifiable installer must not offer the silent
+  // installer (clicking it used to do nothing because downloadAndInstallUpdate
+  // resolved {ok:false,error:'invalid-update'} which was discarded). The native
+  // dialog opens the Release page instead.
+  {
+    const h = createUpdateHarness();
+    try {
+      h.onRequest = updateRouter(updateRespondOk(syntheticAtomFeed('1.2.0', '')), updateRespondStatus(500));
+      h.dialog.answers.push({ response: 0 });
+      const result = await h.api.checkForUpdates(true, {});
+      assert.equal(result.ok, true);
+      assert.equal(result.newer, true);
+      assert.equal(result.installer, null, 'no installer can be verified for this release');
+      assert.equal(h.log.dialogs.length, 1, 'opening the Release page needs no extra dialog');
+      const shown = h.log.dialogs[0];
+      assert.deepEqual(shown.buttons, ['打开下载页', '稍后'],
+        'the primary action matches what can actually happen without an installer');
+      assert.match(shown.detail, /没有可校验的安装包/);
+      assert.doesNotMatch(shown.detail, /是否下载并安装/);
+      assert.equal(shown.checkboxLabel, undefined, 'no Tomoshi install offer without an installable package');
+      assert.deepEqual(h.log.opened, [result.url], 'the native dialog opens the Release page in the browser');
+      assert.equal(h.log.spawns.length, 0, 'no installer is spawned');
+      assert.equal(h.log.writeStreams.length, 0, 'no download is attempted without an installer');
+    } finally { h.dispose(); }
+  }
+
+  // A failing download from the native dialog is reported, not swallowed.
+  {
+    const h = createUpdateHarness();
+    try {
+      const hex = '9'.repeat(64);
+      h.onRequest = (req) => (req.url.includes('releases.atom')
+        ? updateRespondOk(syntheticAtomFeed('1.2.0', hex))
+        : updateRespondStatus(500));
+      h.dialog.answers.push({ response: 0 });
+      const result = await h.api.checkForUpdates(true, {});
+      assert.equal(result.ok, true);
+      assert.equal(h.log.spawns.length, 0, 'a failed download never spawns the installer');
+      assert.equal(h.log.dialogs.length, 2,
+        'the install outcome is awaited and a failure opens a visible warning dialog');
+      const failure = h.log.dialogs[1];
+      assert.equal(failure.type, 'warning');
+      assert.equal(failure.message, '更新未启动');
+      assert.match(failure.detail, /HTTP 500/, 'the failure reason is shown to the user');
+      assert.deepEqual(failure.buttons, ['确定']);
+    } finally { h.dispose(); }
+  }
+
+  // An unopenable Release page is also reported instead of failing silently.
+  {
+    const h = createUpdateHarness();
+    try {
+      h.onRequest = updateRouter(updateRespondOk(syntheticAtomFeed('1.2.0', '')), updateRespondStatus(500));
+      h.shell.openExternal = async () => { throw new Error('synthetic open failed'); };
+      h.dialog.answers.push({ response: 0 });
+      await h.api.checkForUpdates(true, {});
+      assert.equal(h.log.dialogs.length, 2, 'a failed openExternal surfaces a warning dialog');
+      assert.equal(h.log.dialogs[1].message, '无法打开下载页');
+    } finally { h.dispose(); }
+  }
+
+  // The happy path still downloads, verifies and spawns the silent installer
+  // with the opt-in Tomoshi flag, and no failure dialog is shown.
+  {
+    const h = createUpdateHarness();
+    try {
+      const bytes = Buffer.from('synthetic-installer-dialog');
+      const digest = sha256Hex(bytes);
+      h.onRequest = (req) => (req.url.includes('releases.atom')
+        ? updateRespondOk(syntheticAtomFeed('1.2.0', digest))
+        : { statusCode: 200, headers: { 'content-length': String(bytes.length) }, chunks: [bytes] });
+      h.dialog.answers.push({ response: 0, checkboxChecked: true });
+      const result = await h.api.checkForUpdates(true, {});
+      assert.equal(result.ok, true);
+      assert.equal(h.log.dialogs.length, 1, 'a successful install adds no failure dialog');
+      assert.equal(h.log.spawns.length, 1, 'the verified installer is spawned');
+      assert.deepEqual(h.log.spawns[0].args, ['/S', '/tomoshi'], 'the checked Tomoshi option is honored');
+    } finally { h.dispose(); }
+  }
+
+  // The Setup is Windows-only: a non-Windows host is not offered "download and
+  // install" (which would fail with unsupported-platform); it opens the Release
+  // page instead.
+  {
+    const h = createUpdateHarness({ platform: 'darwin' });
+    try {
+      h.onRequest = updateRouter(updateRespondOk(syntheticAtomFeed('1.2.0', '7'.repeat(64))), null);
+      h.dialog.answers.push({ response: 0 });
+      const result = await h.api.checkForUpdates(true, {});
+      assert.equal(result.ok, true);
+      assert.equal(result.newer, true);
+      assert.equal(result.installer, null, 'the Windows Setup is not offered on another platform');
+      assert.deepEqual(h.log.dialogs[0].buttons, ['打开下载页', '稍后']);
+      assert.equal(h.log.dialogs[0].checkboxLabel, undefined, 'no Windows-only Tomoshi install offer');
+      assert.deepEqual(h.log.opened, [result.url], 'the Release page is opened instead');
+      assert.equal(h.log.writeStreams.length, 0, 'no Windows installer is downloaded');
+    } finally { h.dispose(); }
+  }
+}
+
+// ----- persisted window background ------------------------------------------
+
+function createBackgroundHarness() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'serapi-background-main-'));
+  const sandbox = {
+    console: silentConsole(),
+    fs, path, Buffer,
+    USER_DATA_DIR: dir,
+    ipcMain: { handle() {} },
+  };
+  const context = vm.createContext(sandbox);
+  vm.runInContext(mainSlice('const BACKGROUND_IMAGE_PATH =', 'let engineProjectInfoCache'),
+    context, { filename: 'main.js#persisted-background' });
+  return {
+    dir, sandbox,
+    dispose() { fs.rmSync(dir, { recursive: true, force: true }); },
+  };
+}
+
+function testBackgroundPersistence() {
+  // A legacy bg.png is imported while no new background has been chosen, but an
+  // explicit clear must remove it too: otherwise it reappears on the next boot.
+  {
+    const h = createBackgroundHarness();
+    try {
+      fs.writeFileSync(path.join(h.dir, 'bg.png'), 'legacy-png');
+      const legacy = h.sandbox.readPersistedBackground();
+      assert.equal(legacy.dataUrl, 'data:image/png;base64,' + Buffer.from('legacy-png').toString('base64'),
+        'an old bg.png is still imported for upgrades');
+      assert.deepEqual(h.sandbox.writePersistedBackground('', {}), { ok: true });
+      assert.equal(h.sandbox.readPersistedBackground().dataUrl, '',
+        'clearing the background must not resurrect the legacy bg.png');
+      assert.ok(!fs.existsSync(path.join(h.dir, 'bg.png')), 'clearing retires the legacy bg.png');
+    } finally { h.dispose(); }
+  }
+
+  // A new image supersedes the legacy files, and clearing the new image leaves
+  // no stale background behind (neither the new file nor the legacy one).
+  {
+    const h = createBackgroundHarness();
+    try {
+      fs.writeFileSync(path.join(h.dir, 'bg.jpg'), 'legacy-jpg');
+      fs.writeFileSync(path.join(h.dir, 'bg.jpeg'), 'legacy-jpeg');
+      const pending = path.join(h.dir, 'unrelated.png');
+      fs.writeFileSync(pending, 'keep-me');
+      const dataUrl = 'data:image/png;base64,' + Buffer.from('new-image').toString('base64');
+      assert.deepEqual(h.sandbox.writePersistedBackground(dataUrl, { intensity: 30, clearMode: true }), { ok: true });
+      assert.ok(!fs.existsSync(path.join(h.dir, 'bg.jpg')), 'saving a new background retires legacy bg.jpg');
+      assert.ok(!fs.existsSync(path.join(h.dir, 'bg.jpeg')), 'saving a new background retires legacy bg.jpeg');
+      assert.ok(fs.existsSync(pending), 'unrelated user files are untouched');
+      const loaded = h.sandbox.readPersistedBackground();
+      assert.equal(loaded.dataUrl, dataUrl, 'the new background is what loads');
+      assert.deepEqual(loaded.config, { intensity: 30, clearMode: true }, 'the new background config round-trips');
+      assert.deepEqual(h.sandbox.writePersistedBackground('', {}), { ok: true });
+      assert.equal(h.sandbox.readPersistedBackground().dataUrl, '',
+        'after clearing the new image no old background comes back');
+      assert.ok(!fs.existsSync(path.join(h.dir, 'background-image')), 'the persisted image is deleted');
+      assert.ok(!fs.existsSync(path.join(h.dir, 'background-meta.json')), 'the persisted meta is deleted');
     } finally { h.dispose(); }
   }
 }
@@ -1854,11 +2165,92 @@ async function testStaleLoginPageCookies() {
   }
 }
 
+// The opt-in SERAPI_NET_LOG body log is documented as masked: a 4xx/5xx body
+// that echoes the request URL / document GUID / query string must not write
+// those identifiers verbatim.
+async function testEngineBodyLogRedaction() {
+  const lines = [];
+  const sandbox = {
+    console: silentConsole(),
+    URL, JSON, String, RegExp, Object, Promise, Error, Buffer,
+    fs: { appendFileSync: (_target, line) => lines.push(String(line)) },
+  };
+  const context = vm.createContext(sandbox);
+  vm.runInContext(mainSlice('function redactRequestUrl(raw) {', 'function shouldInject(url) {'),
+    context, { filename: 'main.js#net-log-redaction' });
+
+  const guid = '11111111-2222-3333-4444-555555555555';
+  const docGuid = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+  const hexId = '0123456789abcdef0123456789abcdef';
+  const requestUrl = `https://memoq.invalid/memoqweb/editor/projects/${guid}/docs/${docGuid}?token=secret-token`;
+  const body = JSON.stringify({
+    error: 'bad request',
+    request: requestUrl,
+    related: `https://memoq.invalid/admin/projects/${guid}?tab=1`,
+    documentId: guid,
+    hash: hexId,
+  });
+  let debugMessage = null;
+  const webContents = {
+    debugger: {
+      attach() {},
+      detach() {},
+      on(_event, cb) { debugMessage = cb; },
+      sendCommand(command, params) {
+        if (command === 'Network.getResponseBody') {
+          if (params && params.requestId === 'r2') {
+            return Promise.resolve({ base64Encoded: true, body: Buffer.from(body, 'utf8').toString('base64') });
+          }
+          return Promise.resolve({ body });
+        }
+        return Promise.resolve();
+      },
+    },
+    once() {},
+  };
+  sandbox.attachEngineBodyLog(webContents, 'synthetic-net.log');
+  assert.equal(typeof debugMessage, 'function', 'the debugger message listener is attached');
+  debugMessage(null, 'Network.responseReceived', { requestId: 'r1', response: { status: 400, url: requestUrl } });
+  debugMessage(null, 'Network.loadingFinished', { requestId: 'r1' });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  const bodyLine = lines.find((line) => line.startsWith('#BODY '));
+  assert.ok(bodyLine, 'the 4xx body is still logged');
+  assert.match(bodyLine, /^#BODY 400 https:\/\/<host>\/memoqweb\/editor\/projects\/<guid>\/docs\/<guid>\?<query> /,
+    'the request URL keeps only its redacted shape');
+  assert.ok(!bodyLine.includes('memoq.invalid'), 'the real host never enters the log');
+  assert.ok(!bodyLine.includes('secret-token'), 'query values in the body are removed');
+  assert.ok(!bodyLine.includes(guid), 'document GUIDs echoed in the body are masked');
+  assert.ok(!bodyLine.includes(docGuid), 'all GUIDs echoed in the body are masked');
+  assert.ok(!bodyLine.includes(hexId), 'long hex ids echoed in the body are masked');
+  assert.ok(bodyLine.includes('<guid>'), 'GUID placeholders are written');
+  assert.ok(bodyLine.includes('<id>'), 'id placeholders are written');
+  assert.ok(bodyLine.includes('https://<host>/admin/projects/<guid>?<query>'),
+    'absolute URLs embedded in the body are redacted the same way');
+  assert.ok(bodyLine.includes('bad request'), 'non-identifying diagnostic text remains usable');
+  assert.ok(bodyLine.length < 700, 'the body stays truncated');
+
+  // CDP may return the body base64-encoded. Decode before redacting; otherwise
+  // the raw encoded request URL/GUIDs would be written untouched.
+  debugMessage(null, 'Network.responseReceived', { requestId: 'r2', response: { status: 500, url: requestUrl } });
+  debugMessage(null, 'Network.loadingFinished', { requestId: 'r2' });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const encodedLine = lines.find((line) => line.startsWith('#BODY 500 '));
+  assert.ok(encodedLine, 'the base64 body is decoded and logged');
+  assert.ok(!encodedLine.includes('memoq.invalid'), 'a base64 body does not leak the host');
+  assert.ok(!encodedLine.includes(guid) && !encodedLine.includes(docGuid), 'a base64 body does not leak GUIDs');
+  assert.ok(!encodedLine.includes('secret-token'), 'a base64 body does not leak query values');
+  assert.ok(encodedLine.includes('<guid>') && encodedLine.includes('<id>'),
+    'identifiers in a base64 body are replaced with placeholders');
+}
+
 async function runHostBehavior() {
   await testUpdateDownloadIntegrity();
   await testUpdateDownloadTargets();
+  await testUpdateDownloadTrustBinding();
   await testUpdateFeedAndCache();
   await testUpdateDialog();
+  testBackgroundPersistence();
   await testEngineRouteRestore();
   await testEngineAutoReturn();
   await testLifecycleHandlers();
@@ -1867,6 +2259,7 @@ async function runHostBehavior() {
   testProfileMarkerMigration();
   await testLegacyCookieCleanup();
   await testStaleLoginPageCookies();
+  await testEngineBodyLogRedaction();
 }
 
 runHostBehavior().then(() => {

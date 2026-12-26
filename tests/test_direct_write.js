@@ -112,17 +112,27 @@ function makeEngineViewHarness() {
   const setVisibleSrc = slice('function setEngineVisible(visible) {', 'async function captureAndQuit(target) {');
   const reloadSrc = slice('function reloadEngineNow() {', "ipcMain.handle('engine:reload'");
   const reloadHandlerSrc = slice("ipcMain.handle('engine:reload', () => {", "ipcMain.handle('tabs:list'");
-  const bridgeHandlerSrc = slice("ipcMain.on('engine:bridge', (_event, payload) => {",
+  const bridgeHandlerSrc = slice("ipcMain.on('engine:bridge',",
     "ipcMain.handle('engine:hide'");
+  // P1-03: engine:bridge now validates the sender WebContents + frame URL and
+  // the event type. The harness must present a registered Engine sender on a
+  // configured memoQ origin rather than a null event.
+  const trustedOriginHelpers = slice('function engineOriginOf(raw) {', 'function loadBridgeBundle() {');
 
   const listeners = {};
   const handlers = {};
   const reloads = [];
   const sent = [];
+  const engineUrl = 'https://memoq.example.com/memoqweb/editor/projects/p/docs/d';
+  const engineFrame = { url: engineUrl };
   const context = {
     window: {}, console: { log() {}, info() {}, warn() {}, error() {}, debug() {} },
-    JSON, Date, String, Boolean, Number, Array, Object, Promise,
+    JSON, Date, String, Boolean, Number, Array, Object, Promise, URL,
     process: { env: {} },
+    ENGINE_URL: '',
+    ENGINE_FIXTURE_MODE: false,
+    readAppConfig: () => ({ memoq_url: 'https://memoq.example.com/memoqweb' }),
+    engineTabs: [],
     ipcMain: {
       on(channel, fn) { listeners[channel] = fn; },
       handle(channel, fn) { handlers[channel] = fn; },
@@ -135,6 +145,8 @@ function makeEngineViewHarness() {
         isDestroyed: () => false,
         reload() { reloads.push(reloads.length + 1); },
         focus() {},
+        mainFrame: engineFrame,
+        getURL: () => engineUrl,
       },
     },
     tabStrip: { setBounds() {} },
@@ -155,14 +167,18 @@ function makeEngineViewHarness() {
   context.window = context;
   vm.createContext(context);
   vm.runInContext([
-    decls, setVisibleSrc, reloadSrc, reloadHandlerSrc, bridgeHandlerSrc,
+    decls, setVisibleSrc, reloadSrc, reloadHandlerSrc, trustedOriginHelpers, bridgeHandlerSrc,
   ].join('\n'), context, { filename: 'main.js#engine-view-stale' });
   return {
     reloads, sent,
     read: (expr) => vm.runInContext(expr, context),
     show() { vm.runInContext('setEngineVisible(true)', context); },
     hide() { vm.runInContext('setEngineVisible(false)', context); },
-    fire(type, data) { listeners['engine:bridge'](null, JSON.stringify({ type, data })); },
+    fire(type, data) {
+      listeners['engine:bridge'](
+        { sender: context.engine.webContents, senderFrame: engineFrame },
+        JSON.stringify({ type, data }));
+    },
     explicitReload() { return handlers['engine:reload'](); },
   };
 }

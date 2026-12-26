@@ -11,6 +11,7 @@
     const normalizeTargetEditorDom = deps.normalizeTargetEditorDom;
     const buildTargetTokensFromDom = deps.buildTargetTokensFromDom;
     const canonicalizeTagTokens = deps.canonicalizeTagTokens;
+    const tokensToRuns = deps.tokensToRuns;
     const cleanTargetLines = deps.cleanTargetLines;
     const syncTargetEditorLayout = deps.syncTargetEditorLayout;
     const stabilizeCaretViewport = deps.stabilizeCaretViewport;
@@ -126,7 +127,12 @@
       seg._userEdited = true;
       seg._localEditSeq = (seg._localEditSeq || 0) + 1;
       const targetRows = targetEditorLines();
-      seg.tgtRuns = canonicalizeTagTokens(buildTargetTokensFromDom());
+      // Keep the same per-line wrapped run shape every other editor writer
+      // produces ({t:"tag", token}): a flat canonical token array has no
+      // `run.token`, so the next renderRepair/renderRuns lost the Tag's native
+      // identity, output prefix, pairing, and draft token capture dropped it.
+      const domTokens = canonicalizeTagTokens(buildTargetTokensFromDom());
+      seg.tgtRuns = tokensToRuns(domTokens);
       // E293: pill badges are decoration, not content — model text must be the
       // clean text runs only (same basis as the server baseline / drafts).
       seg.tgtLines = cleanTargetLines();
@@ -161,12 +167,13 @@
       // was adopted as a dirty draft on focusout/switch-away.
       const lines = cleanTargetLines();
       if (lines.join(" ") === String(seg.tgt || "")) return false;
-      seg.tgtRuns = canonicalizeTagTokens(buildTargetTokensFromDom());
-      seg.tgtLines = lines;
-      seg.tgt = lines.join(" ");
-      seg._dirty = true;
-      seg._userEdited = true;
-      seg._localEditSeq = (seg._localEditSeq || 0) + 1;
+      // A real DOM-only edit (IME preedit captured on focusout, or a missed
+      // input event about to be destroyed by a repaint) must go through the
+      // single local-edit transaction in handle(): draft schedule, confirm
+      // watchdog/badge invalidation, pending-status clear, UI status text,
+      // highlights and layout all belong to that one path. Assigning the model
+      // fields here skipped all of it (E383 "new local edit clears 待核验").
+      handle(null, null, seg);
       return true;
     }
 

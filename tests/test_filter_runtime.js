@@ -933,6 +933,50 @@ const TEST_CODE = `
     }
   }
 
+  // E403 residual: a loaded-window match on a *different* similar row is also
+  // inconclusive when the TM hit names an explicit target outside the window.
+  // Multiple same-source rows must not jump to the first weak match.
+  {
+    const oldSegments = segments;
+    const oldProjectFile = projectInfo.file;
+    const oldCurrent = state.current;
+    const oldCurrentLine = state.currentLine;
+    const oldLoadCorpus = loadFullTextCorpus;
+    const oldEnsure = ensureSegmentSelected;
+    let corpusCalls = 0;
+    let selectedNo = 0;
+    try {
+      projectInfo.file = "synthetic.docx";
+      state.current = 0;
+      state.currentLine = 0;
+      setSegments([
+        { key: "similar-near", no: 5, src: "Alpha beta", tgt: "Different translation" },
+        { key: "similar-current", no: 7, src: "Alpha beta", tgt: "Current translation" },
+      ]);
+      loadFullTextCorpus = async () => {
+        corpusCalls += 1;
+        return { rows: [
+          { no: 1, key: "similar-origin", src: "Alpha beta", tgt: "Original translation" },
+          { no: 5, key: "similar-near", src: "Alpha beta", tgt: "Different translation" },
+          { no: 7, key: "similar-current", src: "Alpha beta", tgt: "Current translation" },
+        ] };
+      };
+      ensureSegmentSelected = async (no) => { selectedNo = no; return true; };
+      await jumpToTmHit({ type: "TM", doc: "synthetic.docx",
+        src: "Alpha beta", tgt: "Original translation", rowNo: 1 });
+      if (corpusCalls !== 1) fail("an explicit target outside the loaded window must trigger full-corpus search");
+      if (selectedNo !== 1) fail("TM jump must use the explicit target row, not a weak loaded-window match: " + selectedNo);
+    } finally {
+      loadFullTextCorpus = oldLoadCorpus;
+      ensureSegmentSelected = oldEnsure;
+      projectInfo.file = oldProjectFile;
+      state.current = oldCurrent;
+      state.currentLine = oldCurrentLine;
+      setSegments(oldSegments);
+      clearTmReturn();
+    }
+  }
+
   // E315/E316: a global remote invalidation abandons the current foreground
   // request; it must open a fresh-epoch request and settle the loading UI
   // without requiring the user to re-select the row.

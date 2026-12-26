@@ -121,6 +121,50 @@
 | 写回 `write ERR Cannot read properties of null (reading 'nodeType')` | 浏览器默认分段产生的畸形 DOM（行内 `<br>`、元素级光标、模型-DOM 分歧）经 buildTokens 进入写回 token 流，触发 memoQ 页内空指针 | `tests/test_editor_actions.js`；E276 dev 复测 nodeType 错误消除，写回推进到 token 绑定层；剩余绑定拒绝见上一行 |
 | 点原文 Tag pill 新建规则时显示名称填了 `<br>` | 自动填充直接用原始 displayText，未做装饰剥离 | `tests/test_tag_core.js`；E276 单测覆盖；定位仍由规则 pattern（内部名）决定 |
 
+## 2026-12-26 单一语义路径与安全加固批次（E406–E442，已实现，离线行为通过，待真机）
+
+> 本批是 ADR-0032 首次按复盘结论对存量高风险路径的加固；全部修复均先红后绿，仅在合成数据/离线 harness 上验证，不写“真机已修复”。真实 memoQ、安装版与物理 IME 复测见 `docs/SMOKE.md` 的 E406–E442 批次节。
+
+| ID | 现象 | 根因 | 守卫 / 状态 |
+|---|---|---|---|
+| E406 | Ctrl+S / Ctrl+Enter 后立即点另一行，已成功写回却永久草稿/不清脏、确认 ack 悬空 | `snapshotStillCurrent` 把“当前行变了”当“有更新编辑”；stale 提前返回跳过事务收尾；异步 statusNote 可能写到新当前行 | `tests/test_audit_write_path.js`（save/confirm 切行）；离线通过，待真机 |
+| E407 | 被取代/过期 confirm 的 ok/pending ack 覆盖新状态、清待核验徽标、替换保护 pin | `write-back.handleRowActionResult` 未校验当前 confirm token 与编辑代次；旧 tx 仍在 map；绕过 E285/E334 规则 | `tests/test_audit_write_path.js`（旧 ok/pending ack、newer-edit ack）；离线通过，待真机 |
+| E408 | 本机保存后放行集合永久生效，滞后 listRows 可把重新 confirmed/R1/R2 直接降级并跳过双源校验 | `statusDowngradeAllowed` 只在 bulk 的 changed 分支删除，PUT 已投影/event/virtual/status-only/app 快照不消费 | `tests/test_audit_write_status.js`、`test_audit_write_virtual_status.js`、`test_auto_advance_focus.js`（含 app 快照消费）；离线通过，待真机 |
+| E409 | 小文档 rows-updated 的 loaded-status 刷新每次 ReferenceError，`refreshRowCacheByRow` 从未执行；切文档后旧行循环继续 | 未声明 `host()`；`ctx.segments` await 循环无代次检查、finally 无条件排旧代次 status sync | `tests/test_audit_write_status.js`（loaded-status-refresh）；离线通过，待真机 |
+| E410 | 保存草稿退出后，非当前脏行含 Tag 草稿恢复时被服务器旧 runs 遮蔽 | 非当前行传 `tokens:null`；恢复时 `applyDraftPayload` 不重建 tgtRuns，runsFor/cleanText 仍用旧 runs | `tests/test_audit_write_draft_tokens.js`、`test_document_switch.js`；离线通过，待真机 |
+| E411 | 含行内 Tag 的行输入后再渲染，Tag pill 丢 #output/nativeRef/配对；草稿 token 丢 Tag | `editor-input.handle/reconcile` 写扁平 canonical token 数组，其他写者是按行 wrapped runs | `tests/test_audit_editor_runs.js`；`test_editor_input.js`/`test_f9_insert.js` 契约迁移；离线通过，待真机 |
+| E412 | 锁定段可被 Backspace 合并/跨行删除、多行 TM 插入改写 model/DOM | `target-edit.merge/deleteRange` 与 `target-selection.insertTokensAtTarget` 多行分支缺 locked 门 | `tests/test_audit_editor_locked_edit.js`；离线通过，待真机 |
+| E413 | 含 Tag pill 行重绘/TM 往返后光标被推到行尾或右移 pill 文本长度 | `placeCaretInTarget` 只走非 pill 文本节点，preserveCaret/tmReturn 用 Range.toString 长度 | `tests/test_audit_editor_caret_offset.js`；离线通过，待真机 |
+| E414 | 切到另一文档且当前 rowId 相同（dense）时继承旧文档 scrollTop/caret | `editor-render` 的 sameSegmentDom/keepScrollTop/preserveCaret 只看 `#editorKey` | `tests/test_audit_editor_generation_scroll.js`；跨文档隔离+同文档重载保留；离线通过，待真机 |
+| E415 | IME preedit focusout 收编后不排草稿、不清待核验/watchdog/pending、状态文案旧值 | `editor-input.reconcile` 自行改 model 字段，绕过 handle 的本地编辑事务 | `tests/test_audit_editor_reconcile.js`；离线通过，待真机 |
+| E416 | 跨行选区粘贴/插入片段/Enter/纯文本不替换选区（追加末行/首行行尾，残留选中文本） | `insertHtmlAtTarget`/`insertLineBreak`/`insertText` 把跨行 commonAncestor===editor 当折叠光标兜底，未走结构删除 | `tests/test_audit_editor_multiline_paste.js`、`test_audit_editor_linebreak.js`；离线通过，待真机 |
+| E417 | sidecar raw `proofread` 归 R1、reviewerNConfirmed/notStarted 缺失、translated→draft、未知状态猜 draft | `_STATUS_MAP` 未跟上 canonical 词表（bridge/row_status、app.normalizeStatus） | `tests/test_audit_bridge_sidecar.py`；离线通过，待真机 |
+| E418 | sidecar 对缺 rowId 伪造 `row-<no>`，重复 rowId 后者覆盖 | `_workspace_normalize` 无 rowId 校验 | `tests/test_audit_bridge_sidecar.py`；离线通过，待真机 |
+| E419 | opaque rowId 下 rows 分页 `st.next=NaN` 或跳页 | `rows_api.start` 用 `parseInt(rowId)+1` 当游标 | `tests/test_audit_bridge_rows.js`；离线通过，待真机 |
+| E420 | opaque rowId 被 parseInt/Number：row_fetch 发 [7] 返回错行、comments 发 [7]/[null]、filter 拒绝 key | ADR-0022 残留：row_fetch/segment_info/filter_api 仍数值化 rowId | `tests/test_audit_bridge_rows.js`；dense 旧 wire 保留；离线通过，待真机 |
+| E421 | `/rows` 非数组响应被当 `ok:true` 空成功，windowRows 先把可见窗口改空 | scan/scanPage/windowRows 未像 start/jump 一样数组校验 | `tests/test_audit_bridge_rows.js`；离线通过，待真机 |
+| E422 | statuses 对无 id 行按位置回填，混合响应可把状态加到请求首行 | 位置兜底无“全无 id 且等长”前提 | `tests/test_audit_bridge_rows.js`；离线通过，待真机 |
+| E423 | 术语 entries/create 的 SessionExpired/Value.Result!=0 被当成功（Ctrl+E/Ctrl+Q 两路径）；termEntryReq 404 JSON 成空表单 | 信封校验不完整/重复实现分叉；REST GET 未查 HTTP 状态 | `tests/test_audit_bridge_terms.js`；离线通过，待真机信封 |
+| E424 | termDelete 把 raw body 拼进错误，200 业务失败当成功 | 错误分类拼 raw body；未检查 Success/Value.Result | `tests/test_audit_bridge_terms.js`；离线通过，待真机 |
+| E425 | 在线任务缺 ongoingTaskInfos 被当 0 成功 | task_list_api 未校验 shape | `tests/test_audit_bridge_tasks.js`；离线通过，待真机 |
+| E426 | 过滤态上下键/确认前进落到锁定段（只读） | filter-run 过滤分支未套未过滤路径的 locked 规则 | `tests/test_audit_feature_filter.js`；离线通过，待真机 |
+| E427 | 清空前面未应用过滤条件后点后面 ×，被点条件删不掉/删错 | click 先 applyFilterConditions 重建 state/DOM 再用旧 dataset.index | `tests/test_audit_feature_filter.js`；离线通过，待真机 |
+| E428 | 选定 TM 片段全部 Tag/换行无法映射时误报“请先点进译文行” | 映射后 tokens 为空，insertTokenFragmentAtTarget([]) 返回 false 被当失焦 | `tests/test_audit_feature_hit_insert.js`；离线通过，待真机 |
+| E429 | inline assist V3 句尾终止标点跨文本节点时 Tab 替换句尾残留/重复标点或漏建议 | sentenceTail 在首节点遇到终止符即结束，不消费后续相邻节点 | `tests/test_audit_feature_inline_assist.js`；离线通过，待真机 |
+| E430 | 个人词条改名撞名出现两条同 term，词典只显示一条、删除会删两条 | update 未检查与既有 term 冲突；编辑浮窗把 false 当 legacy-only 回落 save | `tests/test_audit_feature_assets_rename.js`；离线通过，待真机 |
+| E431 | 清空/替换窗口背景后旧 legacy bg.png/jpg 回潮；清空失败被吞 | readPersistedBackground 回退 legacy，写入/清空不删旧文件 | `electron/tests/host-contract.js` testBackgroundPersistence；离线通过，待真机 |
+| E432 | 原生检查更新无安装包仍给安装、下载/校验失败无提示、非 Windows 先下载 | checkForUpdates 不判 installer；downloadAndInstallUpdate 的 {ok:false} 被忽略；平台闸在下载后 | `electron/tests/host-contract.js` testUpdateDialog/testUpdateDownloadTargets；离线通过，待真机 |
+| E433 | 陈旧 Setup 资产/Atom 旧 installer 行可能被当新版本安装 | updateInstaller 只按文件名正则，不比较 tag 版本 | `electron/tests/host-contract.js` testUpdateFeedAndCache；离线通过，待真机 |
+| E434 | dist:zip 可能缺 bridge、夹带 dev profile、跳过包校验 | dist:zip 未跑 prepare-app-build/verify-clean-package | `electron/tests/packaging-contract.js`；离线通过，真实 zip 构建待复测 |
+| E435 | sidecar 启动失败导致宿主未捕获异常/挂起/无法重启 | SidecarClient 无 child/stream error 监听、pending 等 timeout、child 不清空、buffer 残留 | `electron/tests/sidecar-client-contract.js`；离线通过，待真机 |
+| E436 | 旧 injectId 的 bridge-status/ready 覆盖新健康代次，写门被旧失败/旧 ready 翻转 | engine-events 不校验 injectId，bridge-ready 直接跑副作用 | `electron/tests/engine-event-order-contract.js`；离线通过，待真机 |
+| E437 | SERAPI_NET_LOG 的 #BODY 原样写 host/query/GUID/长 hex，base64 未解码 | attachEngineBodyLog 只脱敏 URL，body 先截断后原样写 | `electron/tests/host-contract.js` testEngineBodyLogRedaction；离线通过，待真机 |
+| E438 | workspace 任意导航/window.open/拖放导航后仍持完整 serapiHost；SSO 弹窗可能继承 engine-preload | workspace WebContents 无导航/弹窗/拖放守卫；preload 全权限 | `electron/tests/security-contract.js` testWorkspaceNavigationGuard；离线通过，待真机 |
+| E439 | 渲端被控可给 host:download-update 任意 GitHub URL+自洽 digest 下载并执行 | official feed 检查结果未绑定到 download 调用 | `electron/tests/security-contract.js` + host-contract testUpdateDownloadTrustBinding；离线通过，待真机 |
+| E440 | 任意 http(s) Engine 页可注入 bridge；engine:bridge 不校验 sender/origin/type，第三方页可伪造 row-action-result/bridge-ready | shouldInject 任意 http(s)；IPC handler 无 sender/frame/type 校验；页面推送 ready/status 直接改健康 | `electron/tests/security-contract.js` testEngineInjectionOrigins/testEngineBridgeEventValidation；离线通过，待真机 |
+| E441 | sidecar:call 任意方法：遗留 cookie.load/save/load_secure/save_secure 可读任意 JSON/DPAPI 快照 | renderer 方法无白名单；sidecar 仍注册 legacy cookie 方法 | `electron/tests/security-contract.js` testSidecarCallAllowlist/testSidecarCookieMethodsRemoved；离线通过，待真机 |
+| E442 | 多同源相似段时，已加载窗口命中非当前弱相似行就提前放弃全文，可能跳到错误段 | tmJumpNeedsFullSearch 只比较 currentNo，忽略 hit 的 explicit rowNo | `tests/test_filter_runtime.js` + `tests/test_hits_core.js`；离线通过，待真机 |
+
 ## 2.3.1 相关修复
 
 | 修复 | 守卫 |

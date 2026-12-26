@@ -30,7 +30,7 @@ def main() -> int:
     assert "SYNC_DOCS: PASS" in current.stdout
     facts = sync_docs.collect_facts(ROOT)
     assert facts["workspace_modules"] == 92
-    assert facts["app_lines"] == 4200
+    assert facts["app_lines"] == 4205
     block = sync_docs.render_block(facts)
     TMP_ROOT.mkdir(parents=True, exist_ok=True)
     docs = (TMP_ROOT / "a.md", TMP_ROOT / "b.md")

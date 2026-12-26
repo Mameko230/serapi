@@ -139,8 +139,72 @@ function caretTextOffset(el) {
   } catch (_) { return 0; }
 }
 
+// Callers measure caret offsets with Range.toString().length (editor-render's
+// preserveCaret via caretTextOffset, and app.js tmReturnCaretState) — that
+// string includes the text of non-editable Tag pills. placeCaretInTarget used
+// to walk only non-pill text nodes, so a line with an inline Tag pill before
+// the caret restored the caret too far right (usually the line end) after any
+// legitimate repaint. Walk the line's full text (pill labels included) so the
+// measured offset maps back to the same visual position, snapping a point that
+// falls inside a pill label onto the nearest pill boundary.
+function locateFullTextOffset(el, offset) {
+  if (!el || !el.childNodes) return null;
+  let remaining = Math.max(0, Number(offset) || 0);
+  let lastText = null;
+  let boundary = null;
+  let result = null;
+  const walk = (parent) => {
+    const children = Array.from(parent.childNodes || []);
+    for (let i = 0; i < children.length && !result; i += 1) {
+      const child = children[i];
+      if (child.nodeType === 3) {
+        const len = String(child.nodeValue || "").length;
+        if (remaining <= len) { result = { node: child, offset: remaining }; return; }
+        remaining -= len;
+        lastText = { node: child, offset: len };
+        boundary = null;
+        continue;
+      }
+      if (child.nodeType !== 1) continue;
+      if (child.classList && child.classList.contains("tag-pill")) {
+        if (remaining <= 0) { result = boundary || lastText || { node: parent, offset: i }; return; }
+        const pillLen = String(child.textContent || "").length;
+        if (remaining < pillLen) {
+          if (remaining < pillLen / 2) { result = boundary || lastText || { node: parent, offset: i }; return; }
+          // Snap to the far side of the pill; the following node (or the
+          // pending boundary when the pill is last) receives offset 0.
+          remaining = 0;
+          boundary = { node: parent, offset: i + 1 };
+          lastText = null;
+          continue;
+        }
+        remaining -= pillLen;
+        // We are past this pill now: the text before it is no longer adjacent.
+        lastText = null;
+        if (remaining === 0) boundary = { node: parent, offset: i + 1 };
+        continue;
+      }
+      walk(child);
+    }
+  };
+  walk(el);
+  if (result) return result;
+  if (remaining === 0 && boundary) return boundary;
+  return lastText;
+}
+
 function placeCaretInTarget(el, offset) {
   if (!el) return;
+  const located = locateFullTextOffset(el, offset);
+  if (located) {
+    const range = document.createRange();
+    try {
+      range.setStart(located.node, located.offset);
+      range.collapse(true);
+      installTargetCaret(el, range);
+      return;
+    } catch (_) {}
+  }
   const nodes = caretTextNodes(el);
   let left = Math.max(0, Number(offset) || 0);
   let node = nodes[nodes.length - 1] || null;
@@ -155,8 +219,8 @@ function placeCaretInTarget(el, offset) {
     range.collapse(true);
   } else {
     range.selectNodeContents(el);
-    // A pill-only line has no text nodes: offset 0 means before the first
-    // child (visual line start), not after the pill (line end).
+    // A pill-only line with no resolvable text nodes: offset 0 means before the
+    // first child (visual line start), not after the pill (line end).
     range.collapse(left <= 0);
   }
   installTargetCaret(el, range);

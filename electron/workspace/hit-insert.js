@@ -38,6 +38,16 @@ function insertHit(index) {
     );
     if (selected && selected.length) {
       const mappedFragment = mapFragmentTokensToSource(seg, selected);
+      // Every selected token can be unmappable (for example a Tag the current
+      // source does not have, or an extra line break). Report the mapping
+      // failure instead of sending an empty fragment to the insert path, which
+      // returns false and used to be misreported as "click into the target".
+      if (!mappedFragment.tokens.length) {
+        toast(mappedFragment.dropped
+          ? "所选 TM 片段的 Tag/换行与当前原文不对应，没有可插入内容"
+          : "所选 TM 片段没有可插入内容");
+        return;
+      }
       if (!insertTokenFragmentAtTarget(mappedFragment.tokens)) {
         toast("请先点进译文行");
         return;

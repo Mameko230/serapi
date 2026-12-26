@@ -275,6 +275,10 @@ function insertWholeTokensAtTarget(tokens) {
 function insertTokensAtTarget(tokens) {
   const seg = getSegments()[state.current];
   if (!seg) return false;
+  // P0-07: the single-line branch delegates to insertHtmlAtTarget (which
+  // rejects locked rows), but the multi-line branch writes seg.tgtRuns/
+  // tgtLines/tgt directly and bypassed that gate. Reject locked rows here.
+  if (seg.locked) return false;
   const lines = tokensToRuns(tokens);
   const hasNewline = lines.length > 1;
   if (!hasNewline) {

@@ -37,6 +37,7 @@ window.SerapiEditorRender = (() => {
     getQaFocus,
     getDocumentRowTotal,
     getDocumentGeneration,
+    getCurrentDocumentUrl = typeof deps.getCurrentDocumentUrl === "function" ? deps.getCurrentDocumentUrl : null,
     } = deps;
 const getQaIssues = typeof deps.getQaIssues === "function" ? deps.getQaIssues : () => [];
 const applyQaTagWarnings = typeof deps.applyQaTagWarnings === "function" ? deps.applyQaTagWarnings : null;
@@ -364,8 +365,28 @@ const renderedModelText = new WeakMap();
 function renderEditor(seg) {
   if (!seg) return;
   if (seg._virtual || seg._loading) { renderVirtualEditor(seg); return; }
+  const pane = $("#codePane");
   const previousEditorKey = document.querySelector("#editorKey")?.textContent || "";
-  const sameSegmentDom = !!previousEditorKey && previousEditorKey === String(seg.key);
+  // E385 follow-up (editor audit): #editorKey alone is not DOM ownership —
+  // dense memoQ rowIds can repeat across documents. Every "same DOM" decision
+  // below (reconcile custody, scrollTop restore, caret restore) must also match
+  // the document generation recorded on the pane by the last render; otherwise
+  // switching to another document whose current row shares the old rowId
+  // carries the previous document's scrollTop/caret into the fresh editor.
+  // Legacy harnesses without a generation provider keep the key-only behavior.
+  const hasDocumentGeneration = typeof getDocumentGeneration === "function";
+  const currentGeneration = hasDocumentGeneration ? String(Number(getDocumentGeneration()) || 0) : "";
+  const currentDocUrl = typeof getCurrentDocumentUrl === "function" ? String(getCurrentDocumentUrl() || "") : "";
+  const mountedGeneration = pane && pane.dataset ? String(pane.dataset.editorDocumentGeneration || "") : "";
+  const mountedDocUrl = pane && pane.dataset ? String(pane.dataset.editorDocumentUrl || "") : "";
+  // A same-document forced reload (e.g. re-selecting the current task document)
+  // bumps the generation but keeps the URL. It is still the same document DOM,
+  // so its scrollTop/caret restore must not be killed by the generation change;
+  // a real document switch changes the URL even when a dense rowId repeats.
+  const sameDocumentDom = !hasDocumentGeneration
+    || (mountedGeneration !== "" && mountedGeneration === currentGeneration)
+    || (!!currentDocUrl && currentDocUrl === mountedDocUrl);
+  const sameSegmentDom = sameDocumentDom && !!previousEditorKey && previousEditorKey === String(seg.key);
   // E297（P0-03 不丢译文）：渲染会销毁整幅编辑 DOM，执行前先保证 model 是
   // DOM 的完整投影。DOM 有字而 model 没有（IME preedit 未上屏、input 事件
   // 被跳过等）时，任何一次重渲染都会把 DOM-only 文本顶掉——"同段往下编辑后
@@ -410,7 +431,7 @@ function renderEditor(seg) {
     if (focusInsidePane) activeBefore = targetElementOf(selectionBefore.anchorNode);
   }
   const preserveCaret = !!(activeBefore && activeBefore.closest("#codePane")
-    && getSegments()[state.current] === seg && previousEditorKey === String(seg.key)
+    && getSegments()[state.current] === seg && sameSegmentDom
     && selectionBefore && selectionBefore.isCollapsed);
   const preserveLine = preserveCaret
     ? Math.max(0, Number(activeBefore.dataset.line) || 0) : 0;
@@ -421,15 +442,16 @@ function renderEditor(seg) {
   const qaLine = getQaFocus() && Number(getQaFocus().no) === Number(seg.no) ? Number(getQaFocus().line) : -1;
   // E281: 替换滚动容器内容会把 scrollTop 归零；同段重渲染（合并/切段、轮询
   // 刷新）必须保持视口，否则退格合并会让窗格不断上爬直到光标行钉在顶部。
-  const pane = $("#codePane");
   // E385 regression guard: the DOM may flow back into a model only when it was
   // rendered by the current document generation. Dense memoQ rowIds can repeat
   // across documents, so #editorKey alone is not ownership.
   if (pane.dataset) {
     pane.dataset.editorDocumentGeneration = typeof getDocumentGeneration === "function"
       ? String(Number(getDocumentGeneration()) || 0) : "";
+    pane.dataset.editorDocumentUrl = typeof getCurrentDocumentUrl === "function"
+      ? String(getCurrentDocumentUrl() || "") : "";
   }
-  const keepScrollTop = previousEditorKey === String(seg.key);
+  const keepScrollTop = sameSegmentDom;
   const scrollBefore = pane.scrollTop;
   editorRendering = true;
   try {

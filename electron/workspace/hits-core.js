@@ -112,8 +112,11 @@
   // E403: a loaded-window match on the current row is not conclusive when
   // another same-source row may sit outside that window. Search the full
   // corpus before saying the TM result is the current row.
-  function tmJumpNeedsFullSearch(picked, currentNo) {
-    return !picked || Number(picked.no) === Number(currentNo);
+  function tmJumpNeedsFullSearch(picked, currentNo, explicitNo) {
+    if (!picked || Number(picked.no) === Number(currentNo)) return true;
+    // A best-scoring loaded-window row can still be the wrong one when the
+    // server supplied an explicit target row outside the loaded window.
+    return !!(explicitNo && Number(picked.no) !== Number(explicitNo));
   }
 
   window.SerapiHitsCore = {

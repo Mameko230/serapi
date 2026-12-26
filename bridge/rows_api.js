@@ -58,17 +58,17 @@ export function start(deps, count) {
       }).then(function (rows) {
         if (st.doc !== docKey) return;
         if (!Array.isArray(rows)) throw new Error('行数据返回不是数组');
-        var maxId = st.next;
         for (var i = 0; i < rows.length; i++) {
           var entry = entryOf(deps, rows[i]);
           if (!entry) continue;
           st.rows[entry.rowNo] = entry;
-          maxId = Math.max(maxId, parseInt(entry.rowId, 10) + 1);
         }
-        st.next = filtered ? startAt + ids.length : maxId;
+        // Advance by the requested position window. rowId is opaque
+        // (ADR-0022): parseInt/Number(rowId) must never be a pagination cursor.
+        st.next = startAt + ids.length;
         st.fetching = false;
         st.status = 'done';
-        st.total = filtered ? total : (deps.rowTotal() || Math.max(st.total, maxId));
+        st.total = filtered ? total : (deps.rowTotal() || Math.max(st.total, st.next));
         if (rows.length < ids.length) st.done = true;
         deps.push('rows-updated', {
           source: 'rows-api', cached: Object.keys(st.rows).length,
@@ -235,11 +235,24 @@ export function statuses(deps, rowIds) {
     }).then(function (rows) {
       if (st.doc !== docKey || !Array.isArray(rows)) throw new Error('行状态返回异常');
       var out = [];
+      // An id-less response row can only be attributed positionally when the
+      // whole answer mirrors the request one-to-one. Mixed/partial answers are
+      // ambiguous: skip the id-less rows instead of guessing a requested id.
+      var explicitIds = 0;
+      for (var c = 0; c < rows.length; c++) {
+        var probe = rows[c] || {};
+        var probeId = typeof probe.id === 'string'
+          ? probe.id
+          : (typeof probe.id === 'number' && Number.isFinite(probe.id) ? String(probe.id)
+            : (typeof probe.rowId === 'string' ? probe.rowId : ''));
+        if (probeId) explicitIds += 1;
+      }
+      var allowPositional = explicitIds === 0 && rows.length === ids.length;
       for (var j = 0; j < rows.length; j++) {
         var row = rows[j] || {};
         var id = typeof row.id === 'string' ? row.id : (typeof row.id === 'number' && Number.isFinite(row.id) ? String(row.id) : '');
         if (!id && typeof row.rowId === 'string') id = row.rowId;
-        if (!id) id = String(ids[j] == null ? '' : ids[j]);
+        if (!id && allowPositional) id = String(ids[j] == null ? '' : ids[j]);
         if (!id) continue;
         // metaOnly 缺 status 时绝不能猜成 edited；跳过并保留当前状态。
         if (!String((row.meta && row.meta.status) || '')) continue;
@@ -381,7 +394,8 @@ export function refresh(deps, rowId) {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.json();
         }).then(function (rows) {
-          if (!Array.isArray(rows) || !rows.length) {
+          if (!Array.isArray(rows)) throw new Error('行数据返回不是数组');
+          if (!rows.length) {
             resolve({ ok: true, rows: out, total: total || out.length });
             return;
           }
@@ -432,17 +446,16 @@ export function scanPage(deps, count, start) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
       }).then(function (rows) {
+        if (!Array.isArray(rows)) throw new Error('行数据返回不是数组');
         var out = [];
-        if (Array.isArray(rows)) {
-          for (var j = 0; j < rows.length; j += 1) {
-            var entry = entryOf(deps, rows[j]);
-            if (entry) out.push(entry);
-          }
+        for (var j = 0; j < rows.length; j += 1) {
+          var entry = entryOf(deps, rows[j]);
+          if (entry) out.push(entry);
         }
         resolve({
           ok: true, rows: out, start: pageStart, next: end,
-          total: total || (Array.isArray(rows) ? rows.length : 0),
-          done: total ? end >= total : (!Array.isArray(rows) || rows.length < ids.length),
+          total: total || rows.length,
+          done: total ? end >= total : (rows.length < ids.length),
         });
       }).catch(function (e) {
         resolve({ ok: false, err: String(e && e.message || e).slice(0, 160), rows: [], start: pageStart });
@@ -477,6 +490,7 @@ export function windowRows(deps, startNo, count) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
       }).then(function (rows) {
+        if (!Array.isArray(rows)) throw new Error('行数据返回不是数组');
         var out = [];
         var st = deps.state();
         // Keep rows from previously loaded blocks as well: the write path
@@ -484,11 +498,9 @@ export function windowRows(deps, startNo, count) {
         // windowRows call made save/confirm fail after adjacent prefetch
         // replaced the selected row's block.
         if (st) { st.mode = 'window'; st.windowStart = startAt; st.windowEnd = end - 1; st.next = end; }
-        if (Array.isArray(rows)) {
-          for (var j = 0; j < rows.length; j += 1) {
-            var entry = entryOf(deps, rows[j]);
-            if (entry) { out.push(entry); if (st) st.rows[entry.rowNo] = entry; }
-          }
+        for (var j = 0; j < rows.length; j += 1) {
+          var entry = entryOf(deps, rows[j]);
+          if (entry) { out.push(entry); if (st) st.rows[entry.rowNo] = entry; }
         }
         // Bound the bridge cache as the user scrolls through a very long doc.
         if (st) {

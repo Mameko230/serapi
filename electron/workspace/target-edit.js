@@ -12,7 +12,10 @@ function mergeTargetLineIntoPrevious(target) {
   const seg = deps.getSegments()[deps.getState().current];
   const row = target && (target.closest("#codePane .code-row") || target.closest(".b-target-line"));
   const rowIndex = row ? Number(row.dataset.line) : -1;
-  if (!seg || rowIndex <= 0) return false;
+  // P0-07: locked rows are read-only. Backspace-at-line-start reaches this
+  // path from the selection (not from the contenteditable attribute), so the
+  // owner must reject locked rows itself instead of rebuilding their model.
+  if (!seg || seg.locked || rowIndex <= 0) return false;
   // E306: merging rebuilds lines from model; flush DOM-only input first.
   if (typeof deps.commitPendingTarget === "function") deps.commitPendingTarget(seg);
   let lineRuns = deps.runsFor(seg, "tgt");
@@ -81,8 +84,14 @@ function restoreTargetUndo() {
 function deleteTargetRangePreservingLines(range) {
   if (isComposing()) return false;
   const current = deps.getSegments()[deps.getState().current];
+  // P0-07: selection deletion is reachable on locked rows too (the DOM has
+  // contenteditable=false, but Backspace/Delete on a selection is intercepted
+  // by our keydown/beforeinput handlers before the browser sees it). Without
+  // this guard the DOM was mutated while handle() ignored the locked row, so
+  // DOM and model diverged and the locked text vanished until the next render.
+  if (!current || current.locked) return false;
   // E306: include any DOM-only text in the undo snapshot before deleting.
-  if (current && typeof deps.commitPendingTarget === "function") deps.commitPendingTarget(current);
+  if (typeof deps.commitPendingTarget === "function") deps.commitPendingTarget(current);
   captureTargetUndo();
   const target = deps.targetElementOf(range.startContainer);
   // E279: the browser-default Ctrl+A range has the contenteditable ROOT as

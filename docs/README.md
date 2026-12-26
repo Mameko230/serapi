@@ -27,6 +27,7 @@
 | 发 Windows 版 | [RELEASE_2.5.5.md](release/RELEASE_2.5.5.md)、[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[RELEASE_WINDOWS_PRERELEASE.md](RELEASE_WINDOWS_PRERELEASE.md)、[RELEASE_EVIDENCE.example.json](RELEASE_EVIDENCE.example.json)、[历史 Release](archive/releases/README.md) |
 | 待发版变更 | [UNRELEASED.md](UNRELEASED.md) |
 | 更新策略/隐私 | [UPDATE_POLICY.md](release/UPDATE_POLICY.md) |
+| 安全与隐私审计、残余风险 | [SECURITY_PRIVACY_AUDIT_2026-12-26.md](design/SECURITY_PRIVACY_AUDIT_2026-12-26.md) |
 | 跨平台路径/打包/签名 | [ELECTRON_PARITY.md](design/ELECTRON_PARITY.md)、[SIGNING_SIGNPATH.md](release/SIGNING_SIGNPATH.md) |
 | 查历史 bug / 老的冒烟结果 / 旧设计计划 | [archive/bugs/README.md](archive/bugs/README.md)、[archive/smoke/README.md](archive/smoke/README.md)、`archive/` 下方各子目录 |
 
@@ -68,12 +69,12 @@ docs/
 
 2026-12-21（Q1–Q4 确认后的保守整理）：20 个无代码/测试硬引用的根文档移入 `design/`、`release/`、`archive/inline-assist/`、`archive/performance/`；旧设计原型目录与预览 HTML 移入 `archive/design-iterations/`；`CTRL_ENTER_PERFORMANCE.md` 有效结论并入 [PERFORMANCE.md](design/PERFORMANCE.md)；本入口与 `CONTEXT_STATE.md` 刷新为当前事实。只移动文档并修内链，不改代码/测试路径契约。
 
-## 当前事实（2026-12-25）
+## 当前事实（2026-12-26）
 
 - 版本：`2.5.5`（latest）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
-- `main`：以 `git log -1` 为准；包含 2.5.4（E383/E384，ADR-0030）与 2.5.5（E385–E396）发布提交
-- 门禁：`check_arch PASS`、`full 183/183`、Electron contracts `12/12`
-- ADR：31 份；P0/写回语义见 2026-12-25 2.5.5 真机（row3 编辑/确认 R2/自动前进、记忆 row1040、QA/相似度/个人词典）+ 2026-12-24 2.5.4 真机（E383/E384）+ 2.5.3 安装版真机（E381）+ 既有真机证据 + 离线守卫；见 SMOKE_RESULTS 与 release-evidence
+- 分支：`arch/invariant-hardening`（待 PR/合并，以 `git branch --show-current` 为准）；已发版基线仍为 v2.5.5（E385–E396），本分支含 E406–E442 架构与安全加固批次
+- 门禁（2026-12-26 本分支）：`check_arch PASS`、`full 214/214`、Electron contracts `15/15`；离线行为通过，真实 memoQ/安装版待真机
+- ADR：32 份（含 ADR-0032 单一语义路径与结构性不变式）；P0/写回语义见 2026-12-25 2.5.5 真机（row3 编辑/确认 R2/自动前进、记忆 row1040、QA/相似度/个人词典）+ 2026-12-24 2.5.4 真机（E383/E384）+ 2.5.3 安装版真机（E381）+ 既有真机证据 + 离线守卫；见 SMOKE_RESULTS 与 release-evidence
 - 已发版：v2.5.5（2026-12-25，latest）；2.5.5 条目已清空（[UNRELEASED.md](UNRELEASED.md)）；2.5.4 见 [archive/releases/RELEASE_2.5.4.md](archive/releases/RELEASE_2.5.4.md)
 - 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md) E383–E396；当前待发版以 [UNRELEASED.md](UNRELEASED.md) 为准

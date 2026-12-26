@@ -387,18 +387,20 @@ function applySnapshot(snapshot, options) {
   for (const seg of segments) {
     const prev = previousStatus.get(String(seg.key));
     if (!prev) continue;
+    const statusKey = String(seg.key), allowDowngrade = statusDowngradeAllowed.has(statusKey);
     if (seg.status && !statusAuthority.canProject({ key: seg.key, status: seg.status, source: "listRows" })) {
       const pending = statusAuthority.get(seg.key);
       if (pending) seg.status = pending.status;
       continue;
     }
-    if (!statusDowngradeAllowed.has(String(seg.key))
+    if (!allowDowngrade
         && freshStatusAvailable !== false
         && statusRank(prev) >= statusRank("confirmed") && statusRank(seg.status) < statusRank(prev)) {
             seg.status = prev;
     } else if (prev !== seg.status && snapshotChanges < 20) {
       snapshotChanges += 1;
           }
+    if (allowDowngrade) statusDowngradeAllowed.delete(statusKey);
   }
   qaIssues = Array.isArray(snapshot.qa) ? snapshot.qa : [];
   // E282: 快照只在显式携带 hits 时覆盖命中面板。同文档的周期刷新与窗口
@@ -1586,7 +1588,7 @@ async function jumpToTmHit(hit) {
     return null;
   };
   let target = pickFrom(segments);
-  if (hitsCore.tmJumpNeedsFullSearch(target, current.no)) {
+  if (hitsCore.tmJumpNeedsFullSearch(target, current.no, explicitNo)) {
     const status = document.querySelector("#statusNote");
     if (status) status.textContent = "正在同一文档中查找 TM 对应段…";
     let corpus = null;
@@ -1916,6 +1918,7 @@ const editorInsert = window.SerapiEditorInsert.create({
   clearAllTargetText,
   commitPendingTarget: (seg) => editorInput.commit(seg),
   isComposing: () => editorInput.isComposing(),
+  deleteTargetRange: deleteTargetRangePreservingLines,
   renderTagPill,
   esc,
 });
@@ -1931,6 +1934,7 @@ const editorInput = window.SerapiEditorInput.create({
   normalizeTargetEditorDom,
   buildTargetTokensFromDom,
   canonicalizeTagTokens,
+  tokensToRuns,
   cleanTargetLines: () => window.SerapiEditorDom.cleanLines(),
   syncTargetEditorLayout,
   stabilizeCaretViewport,
@@ -3188,7 +3192,7 @@ async function legacySyncRowStatuses(host) {
         continue;
       }
       if (!statusAuthority.canProject({ key, status, source: "listRows" })) continue;
-      seg.status = status;
+      seg.status = status; statusDowngradeAllowed.delete(key);
       noteFilterStatusChange(seg.no, status);
       changed = true;
     }
@@ -3827,6 +3831,7 @@ const editorRender = window.SerapiEditorRender.create({
   getSegments: () => segments,
   getQaFocus: () => qaFocus,
   getDocumentRowTotal: () => documentRowTotal, getDocumentGeneration: () => engineSync.getDocumentGeneration(), getQaIssues: selectQaIssues, applyQaTagWarnings: (issues) => tagProjection.applyQaIssues(issues),
+  getCurrentDocumentUrl: () => currentDocumentUrl,
 });
 const writeBack = window.SerapiWriteBack.create({
   document: window.document,

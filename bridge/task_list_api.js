@@ -57,6 +57,12 @@ export function fetchTasks() {
       if (!response.ok) throw new Error('online-tasks HTTP ' + response.status);
       return response.json();
     }).then(function (body) {
+      // Known response envelope (docs/design/TASK_LIST_API.md): an empty list
+      // is an explicit array. A missing/unexpected field is a failed read, not
+      // "zero online tasks", so the picker can surface the error honestly.
+      if (!body || typeof body !== 'object' || !Array.isArray(body.ongoingTaskInfos)) {
+        throw new Error('online-tasks response missing ongoingTaskInfos');
+      }
       return { ok: true, tasks: sanitize(body) };
     }).catch(function (error) {
       return { ok: false, error: String(error && error.message || error).slice(0, 160) };

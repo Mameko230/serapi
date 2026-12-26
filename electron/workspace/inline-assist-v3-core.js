@@ -399,24 +399,44 @@
       for (const child of Array.from(node.childNodes || [])) collect(child);
     })(root);
     let started = false;
-    let ended = false;
+    let done = false;
     let pure = true;
     let text = "";
     let endNode = null;
     let endOffset = 0;
+    let inTerminalRun = false;
     for (const item of items) {
-      if (ended) break;
+      if (done) break;
       if (!item.text) {
-        if (started && item.unsafe) pure = false;
+        if (!started) continue;
+        if (inTerminalRun) { done = true; break; }
+        pure = false;
         continue;
       }
+      const value = item.value;
       let from = 0;
       if (!started) {
         if (item.text !== range.startContainer) continue;
-        from = Math.max(0, Number(range.startOffset) || 0);
+        from = Math.max(0, Math.min(Number(range.startOffset) || 0, value.length));
         started = true;
+      } else if (inTerminalRun) {
+        // A terminal-punctuation run can be split across adjacent text nodes
+        // (DOM normalisation, IME commits or programmatic edits). Keep
+        // consuming terminal characters from the following node so the tail
+        // text and replace range cover the whole sentence-ending run instead
+        // of only the first node's share.
+        let i = 0;
+        while (i < value.length && TERMINAL.has(value[i])) {
+          text += value[i];
+          i += 1;
+        }
+        if (!i) { done = true; break; }
+        endNode = item.text;
+        endOffset = i;
+        if (i < value.length) done = true;
+        continue;
       }
-      const value = item.value;
+      let found = false;
       for (let i = from; i < value.length; i += 1) {
         const ch = value[i];
         text += ch;
@@ -428,10 +448,11 @@
         }
         endNode = item.text;
         endOffset = end + 1;
-        ended = true;
+        if (end + 1 === value.length) inTerminalRun = true; else done = true;
+        found = true;
         break;
       }
-      if (!ended) {
+      if (!found) {
         endNode = item.text;
         endOffset = value.length;
       }

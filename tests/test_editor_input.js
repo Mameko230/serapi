@@ -37,8 +37,12 @@ const inputDeps = {
   // synthetic rows have no pills, so it mirrors textContent.
   cleanTargetLines: () => targetRows.map((el) => String(el.textContent || "")),
   normalizeTargetEditorDom() { touched.push('normalize'); },
-  buildTargetTokensFromDom: () => [{ type: 'text', value: 'synthetic draft text' }],
+  buildTargetTokensFromDom: () => [{ t: 'text', v: 'synthetic draft text' }],
   canonicalizeTagTokens: (t) => t,
+  // Audit (editor-state-auditor): handle() now writes the per-line wrapped run
+  // shape all other editor writers produce. Single-line synthetic data maps to
+  // one line; real RowCore.tokensToRuns is exercised in test_audit_editor_runs.js.
+  tokensToRuns: (tokens) => [tokens],
   syncTargetEditorLayout() { calls.layouts += 1; },
   // E281: after the layout sync the input handler must stabilize the caret
   // viewport (restore scrollTop / minimal reveal) exactly once per real edit.
@@ -76,7 +80,7 @@ assert.strictEqual(seg._userEdited, true);
 assert.strictEqual(seg._localEditSeq, 3);
 assert.deepStrictEqual(seg.tgtLines, ['synthetic draft text']);
 assert.strictEqual(seg.tgt, 'synthetic draft text');
-assert.deepStrictEqual(seg.tgtRuns, [{ type: 'text', value: 'synthetic draft text' }]);
+assert.deepStrictEqual(seg.tgtRuns, [[{ t: 'text', v: 'synthetic draft text' }]]);
 assert.deepStrictEqual(touched, ['class', 'qa', 'normalize']);
 assert.deepStrictEqual(calls.confirmClears, ['synthetic-row']);
 assert.deepStrictEqual(calls.pendingDeletes, ['synthetic-row']);

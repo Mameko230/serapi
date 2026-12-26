@@ -3,17 +3,29 @@ export function create(deps) {
     function fetchNew(rowNo) {
       var base = deps.space('translation');
       var rowId = deps.rowId(rowNo);
+      var rid = rowId === null || rowId === undefined ? '' : String(rowId);
       if (!base) {
         deps.push('segment-info', { ok: true, rowNo: Number(rowNo), contextId: '',
                                     originalId: '', comments: [], commentsLoading: false,
                                     err: '新版注释 API 路径未找到' });
         return;
       }
+      if (!rid) {
+        var missing = { ok: false, rowNo: Number(rowNo), contextId: '', originalId: '',
+                        comments: [], commentsLoading: false, newEditor: true,
+                        err: 'rowId 未找到，无法读取注释' };
+        window.__md._info = missing;
+        deps.push('segment-info', missing);
+        return;
+      }
       var headers = deps.headers();
       headers['Content-Type'] = 'application/json';
       deps.fetch(base + '/comments', {
         method: 'POST', credentials: 'same-origin', headers: headers,
-        body: JSON.stringify({ rowIds: [parseInt(rowId, 10)] }),
+        // ADR-0022: rowId is opaque. Only the legacy dense decimal form keeps
+        // the numeric wire shape this endpoint has always accepted; leading
+        // zeros/opaque ids are sent verbatim, never parseInt-ed.
+        body: JSON.stringify({ rowIds: [/^(0|[1-9][0-9]*)$/.test(rid) ? Number(rid) : rid] }),
       }).then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
