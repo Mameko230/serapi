@@ -660,6 +660,10 @@ function endStartupVeil() {
   startupHidden = true;
   startupExitFrame = 0;
   window.clearTimeout(startupExitTimer);
+  if (typeof PERF_ON !== "undefined" && PERF_ON && typeof perfAdd === "function") {
+    const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    perfAdd("bootVeilComplete", Math.max(0, now - startupStartedAt));
+  }
 }
 function finishStartupVeil(options) {
   const el = startupEl();
@@ -700,6 +704,13 @@ function finishStartupVeil(options) {
 
 async function bootWorkspace() {
   beginStartupVeil();
+  const bootPerfStart = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+  const bootMark = (name, extra) => {
+    if (typeof PERF_ON !== "undefined" && PERF_ON && typeof perfAdd === "function") {
+      perfAdd(name, Math.max(0, ((typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now()) - bootPerfStart), extra);
+    }
+  };
+  bootMark("bootStart", { rows: segments.length });
   if (window.serapiHost && window.serapiHost.platform === "win32") {
     document.body.classList.add("platform-win");
   }
@@ -721,12 +732,15 @@ async function bootWorkspace() {
   document.body.classList.add("workspace-empty");
   document.body.classList.add("workspace-booting");
   await loadWorkspaceSnapshot();
+  bootMark("bootSnapshotReady", { rows: segments.length });
   let bootMemoryPreload = null;
   if (typeof preloadRememberedRowForBoot === "function") {
     try { bootMemoryPreload = preloadRememberedRowForBoot(); } catch (_) {}
   }
   await refreshTagProfile(true);
+  bootMark("bootTagProfileReady");
   const config = await initWelcome(false);
+  bootMark("bootConfigReady", { rows: segments.length });
   // initWelcome already read the persisted config. Keep it available in the
   // workspace branch too, so "切换文档" uses the configured memoQ root instead
   // of guessing a /memoqweb/editor/ route.
@@ -750,6 +764,7 @@ async function bootWorkspace() {
   renderEditor(segments[state.current]);
   renderQA();
   renderHits();
+  bootMark("bootFirstRenderDone", { rows: segments.length });
   initSplitter();
   initSegmentScrollLoader();
   resetHeaderPlaceholder();
@@ -766,6 +781,7 @@ async function bootWorkspace() {
   scheduleEngineRefresh(2500);
   pollEngineForRealRows();
   if (!restoredRememberedRow) loadSegmentDetail(state.current);
+  bootMark("bootRestoreDone", { restored: restoredRememberedRow });
 }
     return {
       engineAutoCloseEnabled,
