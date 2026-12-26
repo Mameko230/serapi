@@ -351,6 +351,19 @@ const api = context.window.__mdPreviewContext.create({
     assert.ok(pick('#ctxTmList').innerHTML.includes('data-no="1"')
       && pick('#ctxTmList').innerHTML.includes('data-no="4"'));
 
+    // A speaker with no same-speaker previous rows gets explicit empty states
+    // rather than a silently vanishing context card.
+    vmContext.state.current = 1; // Bob: no earlier Bob rows.
+    vmContext.renderContext();
+    assert.strictEqual(pick('#ctxSpeaker').textContent, 'Bob');
+    assert.strictEqual(contextPanel.hidden, false, 'a known speaker keeps the context card visible');
+    assert.ok(contextTrack.innerHTML.includes('暂无同角色前文'), 'missing previous context has an explicit empty state');
+    assert.strictEqual(pick('#ctxSpeakerTm').hidden, false, 'speaker translation section stays visible');
+    assert.strictEqual(pick('#ctxTmCount').textContent, '0 条');
+    assert.ok(pick('#ctxTmList').innerHTML.includes('暂无该角色的既往译法'),
+      'missing prior translations has an explicit empty state');
+    vmContext.state.current = 4;
+
     // A row without a speaker hides the card.
     vmContext.state.current = 6;
     vmContext.renderContext();

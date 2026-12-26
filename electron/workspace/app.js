@@ -1021,11 +1021,11 @@ function renderSpeakerTranslations(seg) {
   const list = document.querySelector("#ctxTmList");
   const count = document.querySelector("#ctxTmCount");
   if (!box || !list || !count) return;
-  const entries = speakerTranslations(seg);
-  if (!entries.length) { box.hidden = true; return; }
+  const speaker = contextSpeaker(seg), entries = speakerTranslations(seg);
+  if (!speaker) { box.hidden = true; return; }
   box.hidden = false;
   count.textContent = entries.length + " 条";
-  list.innerHTML = entries.map((entry) => `<button class="ctx-tm" data-no="${entry.no}" title="${esc(entry.source)}">${esc(entry.target)}<small>行 ${entry.no}</small></button>`).join("");
+  list.innerHTML = entries.length ? entries.map((entry) => `<button class="ctx-tm" data-no="${entry.no}" title="${esc(entry.source)}">${esc(entry.target)}<small>行 ${entry.no}</small></button>`).join("") : '<span class="status-note">暂无该角色的既往译法</span>';
 }
 
 function renderContext() {
@@ -1050,7 +1050,7 @@ function renderContext() {
   }
   const track = $("#contextTrack");
   if (track) {
-    track.innerHTML = previous.map((item, index) => {
+    track.innerHTML = !previous.length ? (enabled && speaker ? '<div><span>暂无同角色前文</span></div>' : '') : previous.map((item, index) => {
       const label = index === 0 ? "上一句" : "上上句";
       const src = String(item.src || "").trim();
       const tgt = String(item.tgt || "").trim();
@@ -1060,7 +1060,7 @@ function renderContext() {
       </div>`;
     }).join("");
   }
-  $("#contextPanel").hidden = !enabled || !speaker || previous.length === 0;
+  $("#contextPanel").hidden = !enabled || !speaker;
   renderSpeakerTranslations(seg);
 }
 

@@ -113,6 +113,8 @@
 
 | E399 深段记忆视图/跳转回归 + 相似句自动计数 + dev bridge 新鲜度：切文档旧300行窗口不覆盖虚拟脚手架；boot/切换后目标段可见；相似句隐藏时仍更新徽标/候选；npm start prestart 重建握手 bundle，术语健康 ready | `tests/test_segment_window_race.js`、`tests/test_segment_memory.js`、`tests/test_similar_view.js`、`tests/test_bridge_build.js`、`tests/test_startup_motion.py`、`electron/tests/source-smoke.js` | PR #385；dev 合成文档深段切换/跳转、实际保存确认、实际添加测试术语；fresh boot 可见性 |
 
+| E400 N7 过滤清除恢复过滤前选段（保留无有效原段时的回退）；N19/N20 开启语境且当前段有 speaker 时保持显示，无同角色前文/既往译法显示明确空态，无 speaker 仍隐藏 | `tests/test_filter_runtime.js`、`tests/test_preview_context.js` | PR #386；隔离 packaged 复测：命中与旧失败先复现，空态待最终重建包复验 |
+
 ## 历史
 
 - [完整功能守卫索引归档](archive/feature-guard/FEATURE_GUARD_INDEX_2026-12-08.md)
