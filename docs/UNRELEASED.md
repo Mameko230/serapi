@@ -6,6 +6,7 @@
 
 ## 待发版摘要
 
+- E403 同文档 TM 两段相似结果往返跳转：已加载窗口先匹配到当前段后不再查全文，误报“TM 结果就是当前段”；当前段命中后继续查全文并选真正的原段。
 - E402 切段肉眼卡顿：相似句抽屉隐藏时每次选择仍同步全量计算候选；改用签名/相似度缓存与预计算相似表，相邻段切换不重算全量。
 （暂无。2.5.5 的 E385–E396 条目已折入 `CHANGELOG.md` 与 `docs/release/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
@@ -13,7 +14,8 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
-| 待发版 | perf | E402 切段卡顿：隐藏的相似句徽标每次选择都全量重算；缓存签名与相似度表，保留自动计数 | 本 PR | agent | 193/193 + Electron 12/12 + check_arch；纯函数 benchmark |
+| 待发版 | fix | E403 同文档 TM 相似段返回跳转：已加载窗口先命中当前段就提前返回，错误提示“TM 结果就是当前段”；改为继续查全文取非当前原段 | #390 | agent | 193/193 + Electron 12/12 + check_arch；行为回归先红后绿 |
+| 待发版 | perf | E402 切段卡顿：隐藏的相似句徽标每次选择都全量重算；缓存签名与相似度表，保留自动计数 | #389 | agent | 193/193 + Electron 12/12 + check_arch；纯函数 benchmark |
 | 待发版 | removal | E401 整体删除语境卡片：UI、设置、聚合逻辑、测试、冒烟与守卫 | #387 | Mameko230 | 193/193 + Electron 12/12 + 最终 main `ccb27f1` 重建包真机回归 |
 | 待发版 | fix | E400 N7 清除过滤恢复原选段 | #386 | Mameko230 | 193/193 + Electron 12/12 + 最终 main `ccb27f1` 重建包复验 |
 | 待发版 | fix | E399 恢复记忆段视口/跳转、相似句自动计数、dev 桥接握手与全功能冒烟 | #385 | Mameko230 | 193/193 + Electron 12/12 + source smoke + dev 实测 |
@@ -29,11 +31,19 @@
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
 
+### E403 同文档 TM 两段相似结果往返跳转误判当前段（2026-12-26，A 类缺陷修复）
+
+- **现象**：当前段有当前段和另一个相似段的 TM 结果；跳转去相似段后，在该段点跳转想回最开始的段，提示「TM 结果就是当前段」。
+- **根因**：`jumpToTmHit` 先在已加载 `segments` 窗口 `pickFrom`。两段的 source 归一化相同，当原段不在已加载窗口时，该窗口只有当前段可匹配；它被当成最终命中，随后 `targetNo === current.no` 提前 toast，不再执行已经设计好的 `loadFullTextCorpus` 全文匹配。不是 TM 结果错误，也不是跳转按钮没绑定。
+- **修复**：`hits-core.tmJumpNeedsFullSearch(picked,currentNo)` 判定已加载命中是否仍需全文搜索；`jumpToTmHit` 在已加载窗口命中当前段时也不提前结束，继续 `loadFullTextCorpus` 并按同一 `tmJumpPick` 选全文命中；若全文仍只有当前段才保留原来的「TM 结果就是当前段」。原目标不存在的旧提示路径保持。
+- **守卫**：`tests/test_filter_runtime.js` 增加同 source 两行回归——已加载窗口含当前段（no=2）与另一无关 row（no=3），原段 no=1 只在全文语料中返回；旧代码对 `loadFullTextCorpus` 零调用并停在当前段（先红），修复后调用全文、选择 no=1、保留 origin no=2（后绿）。全套 193/193、Electron 12/12、check_arch PASS。
+- **边界/数据**：只改内存里同一文档 TM 跳转候选选择，不涉及写回/状态/持久化/网络；仍需用户安装版或 dev 现场复测确认同场景。
+
 ### E402 切段卡顿：隐藏的相似句徽标每次选择都全量重算（2026-12-26，A 类性能修复）
 
 - **现象/根因**：E399 为解决“相似句数字不点击不更新”，去掉了 `similar-view.render()` 在抽屉隐藏时的提前返回，于是每次选段（`selectSegment` → `scheduleSimilarRefresh(100)`）都会同步对 `similarSeen` 全量执行 `buildCandidates`。该算法逐个窗口反复调用 `signature()`（`Intl.Segmenter`）与 `signatureSimilarity`（DP）；实测合成 800 行约 1.44s、2500 行约 4.72s（Node 24.22.3，当前机器），每次切段都会冻结主线程。
 - **修复**：`similar-patterns.js` 在一次计算内预计算每行 signature 和每个当前窗口行与全表相似度，避免重复分词/DP；`similar-view.js` 在实例内复用可选 `options.cache`，按当前行 signature 缓存与所有候选的相似度行，缓存仅在行对象/原文变化时重建，相邻切段复用。仍保留隐藏时更新徽标/计数与不触碰抽屉 DOM 的行为；候选排序/筛选语义不变。
-- **最小验证**：`tests/test_similar_patterns.js` 增加缓存复用（相邻段只新增至多 1 个当前签名表且 2500 行 <500ms）、修改原文后缓存失效且结果与无缓存一致；`tests/test_similar_view.js` 断隐藏路径仍计算并传入可复用 cache。对同一合成数据，修复前每次全量约 1.44s/800 行、4.72s/2500 行；修复后冷启动 2500 行约 0.2s，相邻切换中位约 20ms（Node 24.22.3 本机）。全量 193/193、Electron 12/12、check_arch PASS。
+- **最小验证**：`tests/test_similar_patterns.js` 增加缓存复用（相邻段只新增至多 1 个当前签名表且 2500 行 <500ms）、修改原文后缓存失效且结果与无缓存一致；`tests/test_similar_view.js` 断言隐藏路径仍计算并传入可复用 cache。对同一合成数据，修复前每次全量约 1.44s/800 行、4.72s/2500 行；修复后冷启动 2500 行约 0.2s，相邻切换中位约 20ms（Node 24.22.3 本机）。全量 193/193、Electron 12/12、check_arch PASS。
 - **边界**：只改内存中相似句候选计算缓存，不改持久化/网络/正文读取范围，不修改 `similar.js` 或旧行为；仍需真实安装版长文档切段目测（见 `docs/SMOKE.md` E402）。
 
 ### E401 整体删除语境卡片及关联设置/逻辑/测试/冒烟/守卫（2026-12-26）

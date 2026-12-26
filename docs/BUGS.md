@@ -16,6 +16,7 @@
 
 | 现象 | 根因类别 | 守卫 / 状态 |
 |---|---|---|
+| 当前段与另一相似段只有两条同源 TM 结果：跳到相似段后，再点跳转想回原段却提示「TM 结果就是当前段」 | `jumpToTmHit` 在已加载窗口 `pickFrom` 命中当前段后立即按「当前段」结束，未继续调用 `loadFullTextCorpus` 找不在加载窗口里的原段 | E403（已实现，待真机复测）：当前段命中后继续全文匹配；`tests/test_filter_runtime.js` 同源两行回归（修复前 zero corpus call 失败，修复后选 no=1） |
 | 选段时肉眼可见卡顿（主要发生在浏览过一段文档后）| E399 让关闭抽屉时的相似句徽标每选段同步重算全量候选；`buildCandidates` 逐窗口重复分词/DP，800 行≈1.44s、2500 行≈4.72s | E402（已实现，待真机长文档目测）：预计算 signature/相似度并复用 `options.cache`；`tests/test_similar_patterns.js`、`tests/test_similar_view.js` |
 | E401 语境卡片整体删除（2026-12-26，用户决定） | 实际翻译中用不到；含语境栏、角色既往译法、设置开关、旧 sidecar 规范化入口与相关测试/冒烟/守卫 | **已删除并真机复验：** 见 E401 / PR #387；受影响的测试与断言已删除，`workspace-contract`/`test_ui_config` 等只保留“功能/字段已不存在”的删除回归；最终 main `ccb27f1` 重建包（Setup SHA256 `12B5A8BF…DBC9C`）确认语境 DOM、设置项、全局函数和旧配置字段均不存在，详见 `docs/SMOKE_RESULTS.md` |
 | E400 N7 过滤清除后未恢复原选段（2026-12-26，N1–N24 未通过项补测发现） | 进入过滤只记滚动未记原段号；清除回退到最近可见行 | **已修复并真机复验：** 见 E400 / PR #386；`tests/test_filter_runtime.js`；最终 main `ccb27f1` 重建包中原文 125、译文 499、Tag+R2 13 命中后三次清除均回原选段 2497 且可见，详见 `docs/SMOKE_RESULTS.md` |

@@ -10,6 +10,7 @@
 
 | 功能/不变量 | 守卫 | 冒烟 |
 |---|---|---|
+| 同文档 TM 当前段/另一同源段两跳：已加载窗口命中当前段时不得提前断言“TM 结果就是当前段”，必须继续全文匹配取非当前原段；原段不存在时仍保留旧提示 | `tests/test_filter_runtime.js`（同源两行、已加载窗口仅当前段可匹配） | E403（待真机复测） |
 | 相似句隐藏徽标自动计数不得在每次切段同步全量重算：签名/相似度表缓存、相邻切换仅新增当前行相似度；隐藏抽屉不清空候选（保留徽标） | `tests/test_similar_patterns.js`、`tests/test_similar_view.js` | E402（待真机长文档目测） |
 | 写回只作用于当前 rowId | `tests/test_direct_write.js`；workspace-contract | E65/E68 |
 | 不假保存/失败保留内容 | `tests/test_direct_write.js`；`tests/test_row_statuses_api.js`；`tests/test_write_flow_guards.js`；workspace-contract | E65/E168 |

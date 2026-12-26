@@ -887,6 +887,52 @@ const TEST_CODE = `
     clearTmReturn();
   }
 
+  // E403: two same-source rows. After jumping to the other row, the hit for
+  // the original row may only match the *current* row inside the loaded
+  // window. Do not stop and claim "TM 结果就是当前段": search the full corpus
+  // for the non-current target before concluding that.
+  {
+    const oldSegments = segments;
+    const oldProjectFile = projectInfo.file;
+    const oldCurrent = state.current;
+    const oldCurrentLine = state.currentLine;
+    const oldLoadCorpus = loadFullTextCorpus;
+    const oldEnsure = ensureSegmentSelected;
+    let corpusCalls = 0;
+    let selectedNo = 0;
+    try {
+      projectInfo.file = "synthetic.docx";
+      state.current = 0;
+      state.currentLine = 0;
+      setSegments([
+        { key: "similar-current", no: 2, src: "Alpha beta", tgt: "Current translation" },
+        { key: "similar-other", no: 3, src: "Gamma delta", tgt: "Other translation" },
+      ]);
+      loadFullTextCorpus = async () => {
+        corpusCalls += 1;
+        return { rows: [
+          { no: 1, key: "similar-origin", src: "Alpha beta", tgt: "Original translation" },
+          { no: 2, key: "similar-current", src: "Alpha beta", tgt: "Current translation" },
+        ] };
+      };
+      ensureSegmentSelected = async (no) => { selectedNo = no; return true; };
+      await jumpToTmHit({ type: "TM", doc: "synthetic.docx",
+        src: "Alpha beta", tgt: "Original translation", rowNo: null });
+      if (corpusCalls !== 1) fail("a loaded-window match on the current row must still search the full corpus");
+      if (selectedNo !== 1) fail("TM return jump picked the current similar row instead of the original row: " + selectedNo);
+      if (!tmReturnState || tmReturnState.origin.no !== 2)
+        fail("return jump must keep the current similar row as its origin");
+    } finally {
+      loadFullTextCorpus = oldLoadCorpus;
+      ensureSegmentSelected = oldEnsure;
+      projectInfo.file = oldProjectFile;
+      state.current = oldCurrent;
+      state.currentLine = oldCurrentLine;
+      setSegments(oldSegments);
+      clearTmReturn();
+    }
+  }
+
   // E315/E316: a global remote invalidation abandons the current foreground
   // request; it must open a fresh-epoch request and settle the loading UI
   // without requiring the user to re-select the row.
