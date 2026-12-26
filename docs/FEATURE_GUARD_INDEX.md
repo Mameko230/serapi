@@ -118,6 +118,7 @@
 | E401 已删除语境卡片（UI、设置、既往译法聚合、样式、sidecar 旧规范化入口）；删除回归断言仅确认旧 DOM/字段不存在，不保留功能行为测试 | `electron/tests/workspace-contract.js`、`tests/test_ui_config.js`、`tests/test_hit_order_config.py`（均为删除回归）；`docs/SMOKE.md` 移除 N19/N20，`tests/test_smoke_matrix.py` 守剩余 22 项 | PR #387；最终 main `ccb27f1` 重建包隔离复验：语境 DOM/设置/函数/旧字段均不存在，设置/词典卡片与切文档正常 |
 | E400 N7 过滤清除恢复过滤前选段（保留无有效原段时的回退） | `tests/test_filter_runtime.js` | PR #386；最终 main `ccb27f1` 重建包隔离复验：原文/译文/Tag+R2 命中正确，三次清除均回原段 2497 且可见 |
 | E404 首次无登录态后打开带记忆段文档自动回工作区：jumpToRows/listRows 两种真实取行成功都触发宿主一次性收起；关闭“引擎自动关闭”设置时保持 Engine 可见，重新开启不追溯收起 | `electron/tests/host-contract.js`（testEngineAutoReturn，真实 main 片段 + 假定时器） | E404（待真机登录复测） |
+| E405 译文含原文不存在的 tag：复用 QA 的 `tagForeign`/canonical 身份，仅给目标 Tag pill 加红色 `!` 警示、高亮与“原文不存在”的中文 title/aria；匹配原文的 target/source pill、仅多一份的非 foreign Tag 不标记；忽略/关闭/切段清除，Tag 规则重投影保留 | `tests/test_foreign_tag_hint.js`（真实 lint→QA→render→projection）、`tests/test_lint.js`、`tests/test_qa_view.js`、`tests/test_editor_render_guard.js` | E405（待真机复测） |
 
 ## 历史
 

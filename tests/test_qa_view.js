@@ -17,6 +17,7 @@ const els = {
 context.document.querySelector = (selector) => els[selector] || null;
 let qaIssues = [];
 let quoteIssues = [];
+const appliedWarnings = [];
 const Q = context.window.SerapiQaView.create({
   document: { querySelector() { return null; } },
   $(selector) { return els[selector] || { textContent: '', innerHTML: '' }; },
@@ -30,6 +31,7 @@ const Q = context.window.SerapiQaView.create({
   quoteIssuesFromLines: () => quoteIssues,
   activeRuleCount: () => 1,
   focusQA() {}, findQuoteOtherSide() {}, openQaSettings() {}, ignoreQaRule() {},
+  applyQaTagWarnings: (issues) => appliedWarnings.push(issues),
 });
 
 const row = Q.rowHtml({ severity: 'error', line: 2, rule: 'tags', msg: 'bad <tag>', quoteFind: 1 }, 0);
@@ -62,6 +64,8 @@ assert.ok(cards.includes('第 3 行') && cards.includes('第 4 行') && cards.in
 // Render: badge, header, and list all derive from the same flat issue array.
 qaIssues = issues;
 Q.render();
+assert.deepStrictEqual(appliedWarnings.at(-1), qaIssues,
+  'QA rendering projects its current Tag warnings into the editor');
 assert.strictEqual(els['#qaCount'].textContent, '5', 'tab badge counts every visible lint issue');
 assert.strictEqual(els['#railQualityCount'].textContent, '5');
 assert.ok(els['#qaSeverity'].innerHTML.includes('3 错误') && els['#qaSeverity'].innerHTML.includes('2 提醒'),
@@ -82,6 +86,10 @@ quoteIssues = [];
 Q.render();
 assert.strictEqual(els['#qaCount'].textContent, '0');
 assert.ok(els['#qaSeverity'].textContent.includes('无问题'));
+const projectsBefore = appliedWarnings.length;
+Q.render();
+assert.strictEqual(appliedWarnings.length, projectsBefore + 1,
+  'the inline warning projection still syncs when the QA rail skips an identical repaint');
 
 // E392: identical QA results must not rewrite the rail DOM (the same lint
 // result can arrive from cached hits and a background refresh). QA rail

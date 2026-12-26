@@ -330,7 +330,8 @@ export function analyze(input) {
                   + tagHuman(info2, t2) + '（' + (b - a) + ' 个）',
               { tag: t2.name || '', tagId: t2.id, tagNo: info2.no, tagValue: info2.value,
                 tagLabel: tagHuman(info2, t2), tagMissing: false, tagCount: b - a,
-                tagNewline: isNewline2, side: 'target', group: isNewline2 ? 'tags-newline' : 'tags-extra' });
+                tagNewline: isNewline2, side: 'target', group: isNewline2 ? 'tags-newline' : 'tags-extra',
+                tagCanonical: t2.canonicalKey || '', tagForeign: foreignOnly });
         }
       });
     }

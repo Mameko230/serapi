@@ -6,6 +6,7 @@
 
 ## 待发版摘要
 
+- E405 译文含原文不存在的 tag：复用 QA 的 tagForeign/canonical 判定，在编辑器目标 Tag pill 上显示红色 `!` 警示与“原文不存在”说明，随 QA 忽略/关闭/切段同步；不改 Tag 身份与写回。
 - E404 冷启动登录后打开带记忆段的文档不自动回工作区：E385 的 jumpToRows 取行绕过了只监听 listRows 的自动收起；两种取行 API 统一触发一次性自动返回，并真正遵守“引擎自动关闭”开关。
 - E403 同文档 TM 两段相似结果往返跳转：已加载窗口先匹配到当前段后不再查全文，误报“TM 结果就是当前段”；当前段命中后继续查全文并选真正的原段。
 - E402 切段肉眼卡顿：相似句抽屉隐藏时每次选择仍同步全量计算候选；改用签名/相似度缓存与预计算相似表，相邻段切换不重算全量。
@@ -15,6 +16,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | ui | E405 译文含原文不存在的 tag 时只在 QA 列表提示：编辑器目标 Tag pill 增加红色 `!` 警示和“原文不存在”说明，随 QA 同步清除/保留 | 本 PR | agent | 194/194 + Electron 12/12 + check_arch；行为回归先红后绿；待真机复测 |
 | 待发版 | fix | E404 无登录态冷启动后打开带记忆段文档不自动回工作区：jumpToRows 取行绕过只监听 listRows 的 auto-return；两种取行 API 统一触发并遵守引擎自动关闭开关 | 本 PR | agent | host-contract 行为回归先红后绿 + 全量门禁；待真机复测 |
 | 待发版 | fix | E403 同文档 TM 相似段返回跳转：已加载窗口先命中当前段就提前返回，错误提示“TM 结果就是当前段”；改为继续查全文取非当前原段 | #390 | agent | 193/193 + Electron 12/12 + check_arch；行为回归先红后绿 |
 | 待发版 | perf | E402 切段卡顿：隐藏的相似句徽标每次选择都全量重算；缓存签名与相似度表，保留自动计数 | #389 | agent | 193/193 + Electron 12/12 + check_arch；纯函数 benchmark |
@@ -32,6 +34,14 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E405 译文含原文不存在的 tag 时在编辑器内直接警示（2026-12-26，A 类 UI 修复）
+
+- **现象**：测试文档第 10 段的译文含 `tag 警告`；网页端把它显示为错误 Tag，右侧 QA 也报了“译文包含原文不存在的 tag”，但编辑器里的目标 Tag pill 和普通 Tag 外观一致，用户看不出这一枚 Tag 原文没有。
+- **根因**：`bridge/lint.js` 已按 canonical Tag 身份计算 `foreignOnly`（原文完全没有该 Tag 种类）并生成提示，但 `qa-intelligence.js` 的 `qaIssuesFromLint` 丢弃了 foreign 标志和目标 Tag 的 canonical 身份；`tag-projection.js` 也只按 Tag 样式规则投影，没有可匹配编辑器 pill 的警告状态。
+- **修复**：lint 的目标多出 Tag warning 补 `tagForeign`/`tagCanonical`；QA issue 原样携带；`qa-view.render()` 每次（包括 QA 列表 signature 相同的跳过重绘路径）调用同一个 `tag-projection.applyQaIssues`，只匹配译文 target pill 的 canonicalKey 并设 `data-tag-warning=foreign`；`tag-projection.refresh()` 统一输出 `tag-foreign` 类、说明 `title`/`aria-label`，改 Tag 规则后保留警示。`editor-render.renderEditor()` 替换 DOM 后重新投影当前 QA issues；忽略规则/关闭检查/切段清空 QA 时同一投影清除标记。目标 Tag pill 显示红色 `!` 徽标、红色高亮/下划线和中文说明；不改 Tag token、canonicalKey、nativeRef、写回计划、公开 API、存储或网络。
+- **守卫与先红后绿**：新增 `tests/test_foreign_tag_hint.js`，以真实 `lint.js → qa-intelligence → renderQA → tag-projection` 链路和合成 pill 跑回归；修复前在 `tagForeign` 丢失处失败，修复后验证仅 foreign target pill 标记、匹配原文的 target/source pill 不标记、非 foreign 的多出副本不标记、同结果重复不重写 pill DOM、Tag 风格投影保留警示、清除/切换可逆。另扩充 `tests/test_lint.js`（foreign 字段/身份与非 foreign 副本）、`tests/test_qa_view.js`（QA 列表重绘跳过仍同步编辑器提示）、`tests/test_editor_render_guard.js`（重渲染后重新应用）。全量 **194/194**、Electron contracts **12/12**、`check_arch` PASS、`git diff --check` clean。
+- **边界/数据**：只复用既有 QA 结果中的 canonical Tag 身份，在本地 DOM 的 pill 上加临时视觉属性/class/title，不新增持久化、网络目的地或日志，不写回。真实 memoQ 安装版提示外观/忽略与切段清理由用户目检确认（`docs/SMOKE.md` E405，尚未真机通过）。
 
 ### E404 冷启动登录后打开带记忆段文档不自动回工作区（2026-12-26，A 类缺陷修复）
 
