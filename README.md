@@ -10,7 +10,9 @@ Serapi 是 Windows 上的桌面程序，配合 memoQ WebTrans 使用。它是独
 
 ![Serapi 工作区（演示数据）](assets/serapi-demo.png)
 
-> Serapi 是非官方第三方工具，与 memoQ Zrt. 没有关联，也未获其授权。memoQ 是其所有者的商标。Serapi 不绕过 memoQ，保存和确认都通过 memoQ 页面自己的接口完成。
+▶ [功能预览视频（1 分 38 秒，1080p，带旁白）](assets/serapi-preview.mp4)
+
+> Serapi 是非官方第三方工具，与 memoQ Zrt. 没有关联，也未获其授权。memoQ 是其所有者的商标。Serapi 不绕过 memoQ，保存、确认和拒绝仍走 memoQ 的流程。
 
 ## 它解决什么问题
 
@@ -30,47 +32,50 @@ Serapi 把它们放进同一个窗口：段列表在左边，原文和译文在�
 左中右三栏，正在翻的这一段始终在中间一栏。
 
 - 长文档可以按段号直接跳过去，也可以按状态或原文、译文筛选，几个条件还能一起用。
-- 当前段前后几段会一起显示，换段时上下文也跟着换。
 - 点开一段就能改，保存、确认、拒绝都在同一个地方。
+- 按 `Ctrl+Enter` 保存并确认，受理后跳到下一段；界面会先显示「待核验」，读回状态后才算确认，没成功会告诉你。
 - 需要回到 memoQ 网页时，按 `Ctrl+Shift+W` 切过去；在连接页或 memoQ 网页按 `Esc` 返回工作区。
 
 ## Tag 不用再猜
 
-Tag 会显示成看得懂的样子：换行直接换行，粗体、颜色标记、占位符会变成带颜色的小标签。
+Tag 会显示成看得懂的样子：换行直接换行，颜色、粗体、占位符等 Tag 会按项目规则显示成行内小标签。
 
-- 按 `F9` 插入原文里还缺的下一个 Tag，同样的 Tag 不会重复插入。
+- 按 `F9` 插入原文里还缺的下一个 Tag；已经补够的不会多插。
 - 每个项目可以设置哪些 Tag 当作换行、哪些当作占位符、哪些不用显示。
-- 标色 Tag 会按项目里设定的颜色显示，不同颜色的 Tag 一眼就能分开。
+- 设了颜色的 Tag 会按项目里设定的颜色显示。
+- 译文里出现了原文没有的 Tag，会直接标红提醒。
 
-![Tag 在编辑器里显示成小标签，检查结果直接标在行内（演示数据）](assets/serapi-editor.png)
+![Tag 在编辑器里显示成行内小标签，部分检查提示直接标在行内（演示数据）](assets/serapi-editor.png)
 
 ## 边翻边检查，不用等到最后
 
-写完一段，Serapi 会顺手看一眼容易漏的地方：
+每写完一段，Serapi 会检查当前段里容易漏的地方：
 
 - 字数、行数有没有超过限制；
 - Tag 数量和原文对不对得上；
 - 原文里的数字，译文里有没有漏掉或多出来；
 - 该用的术语，译文里有没有用上。
 
-检查只提醒，不会自动改你的译文。用不上的规则可以逐条关掉。
+检查只提醒，不会自动改你的译文。用不上的规则可以逐条关掉。检查只针对当前段，不检查 Tag 位置，也不跨段核对术语。
 
-![右边同时显示检查结果、翻译记忆和术语（演示数据）](assets/serapi-rail.png)
+![右侧的「QA」页签列出当前段的两个数字问题（演示数据）](assets/serapi-rail.png)
 
 ## 查词、查翻译记忆、查术语，不用离开这一段
 
 - 翻译记忆和术语就在右边，双击或按 `Ctrl+1…9` 插入。
 - 按 `Ctrl+K`，看看这个词以前在哪些句子里出现过；可以只插一部分，也可以插入整条。
-- 词典可选安装 Tomoshi 全量日中词典（CC BY-SA 4.0），选中一个词，右边就会显示简体中文释义。查日语词时，会先把常见变形还原成原形；安装时不强制，也不需要额外词典才能正常翻译。
+- 安装可选的日中词典后，选中一个日语词，右边会显示中文释义；常见变形会先还原成原形。
 - 按 `Ctrl+D` 打开收藏窗口，把选中的词存进本机的个人词库；以后查这个词，会先显示你存的内容。
+- 右上角的「相似句」会列出同一份文档里句式相近的句子，可以直接跳过去对照。
 
-本地词典、草稿和个人词库只存在这台电脑上。Tomoshi 可选词典的署名与许可见 [`docs/release/THIRD_PARTY_DICTIONARIES.md`](docs/release/THIRD_PARTY_DICTIONARIES.md)。翻译记忆和术语的查询会发给你自己的 memoQ 服务器，和网页版一样。
+本地词典、草稿和个人词库只存在这台电脑上。翻译记忆和术语的查询会发给你自己的 memoQ 服务器，和网页版一样。
 
 ## 按你的习惯来
 
 - 界面有纸白、雾青、石墨三种配色；编辑器可以跟随界面配色，也可以单独选一种。
-- 字号 12–28、背景图片、面板透明度，都在设置里调。
+- 字号 12–28、界面字号、文字对比度、标点显示、背景图片、面板透明度，都在设置里调。
 - 切换段落自动保存草稿；`Ctrl+S` 只保存，`Ctrl+Enter` 保存并确认。
+- 勾选「记住上次打开的文档及所在段」后，重开会回到上次那一段；不勾选就不记。
 - 第一次打开填自己的 memoQ 地址，之后可以随时换；地址只存在本机。
 
 ## 适合谁
@@ -87,7 +92,7 @@ Tag 会显示成看得懂的样子：换行直接换行，粗体、颜色标记�
 2. **连接你的 memoQ**：第一次打开时，填入你的 memoQ WebTrans 地址（形如 `https://your-server/memoqweb`），然后登录。
 3. **打开文档，开始翻译**：点开一段，就可以开始翻。
 
-> 目前只分发 Windows Setup 安装包，不再提供便携版。Setup 不内置词典；全新安装时可勾选安装 Tomoshi 全量日中词典，应用内更新时也会在版本弹层里提供默认不勾选的选项（本机已有该词典时不再提示）。旧版或静默更新不会自动安装 Tomoshi。仍可把自己的 StarDict 词典放到 `%USERPROFILE%\.serapi\dictionaries\<词典名>\<词典名>.ifo/.idx/.dict`。没有外部词典也可以正常翻译。
+> 目前只提供 Windows 安装版（Setup）。词典是可选的：安装时可以勾选日中词典，不勾选也能正常翻译。想用自己的 StarDict 词典（进阶用法，可跳过）：把同名的 `.ifo`、`.idx`、`.dict` 文件放进 `%USERPROFILE%\.serapi\dictionaries\<词典名>\`。
 
 ## 你可能会问
 
@@ -95,7 +100,7 @@ Tag 会显示成看得懂的样子：换行直接换行，粗体、颜色标记�
 免费、开源，以 MIT 许可证发布。
 
 **会把我的译文或项目内容传到别处吗？**
-不会。本地词典、草稿和个人词库只存在这台电脑上；翻译记忆和术语的查询会发给你自己的 memoQ 服务器，和网页版一样。Serapi 没有中转服务器，也不做统计；每天一次更新检查只访问 GitHub 的公开接口，不携带任何项目内容。
+不会经过 Serapi 的服务器，也不会传给第三方。本地词典、草稿和个人词库只存在这台电脑上；翻译记忆和术语的查询会发给你自己的 memoQ 服务器，和网页版一样。Serapi 没有中转服务器，也不做统计；Serapi 每次启动时会自动检查一次更新，只访问 GitHub 的公开接口，不携带任何项目内容。
 
 **会替代 memoQ 吗？**
 不会。Serapi 不绕过 memoQ，也不另外保存一套项目。保存、确认和拒绝仍然走 memoQ 的流程。
@@ -104,14 +109,17 @@ Tag 会显示成看得懂的样子：换行直接换行，粗体、颜色标记�
 用安装包不需要。只有从源码运行才需要。
 
 **支持哪些 memoQ 编辑器？**
-只支持新版 WebTrans 编辑器。旧版编辑器适配已退役。
+只支持新版的 memoQ WebTrans 编辑器。旧版编辑器不再支持。
+
+**词典要另外装吗？**
+词典是可选的。安装时可以勾选日中词典；不装也不影响翻译、术语和翻译记忆。
 
 **支持哪些系统？**
 目前提供 Windows 10/11 的安装包。macOS 版还在测试，没有正式下载。
 
 ## English summary
 
-Serapi is a Windows desktop app for memoQ WebTrans. The segment list, source and target, translation memories, terms and checks live in one window, so you can finish a segment without switching back and forth. It uses your own memoQ server and account and does not replace memoQ. Free and open source (MIT).
+Serapi is a Windows desktop app for memoQ WebTrans. The segment list, source and target text, translation memories, terminology, and quality checks all live in one window, so you can work on a segment without switching back and forth. It uses your own memoQ server and account and does not replace memoQ. Free and open source (MIT).
 
 [Download for Windows](https://github.com/Mameko230/serapi/releases/latest)
 
