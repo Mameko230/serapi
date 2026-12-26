@@ -18,7 +18,9 @@ export function startBridge() {
       try {
         var d = data || {};
         if (!d.editor) d.editor = detectEditor();          // 页面身份（Qt 定位编辑器页用）
-        if (!Object.prototype.hasOwnProperty.call(d, "url")) d.url = location.pathname;
+        // P2-06: never auto-attach location.pathname; keep explicit url:null, strip url/pathname doc.
+        if (typeof d.url === "string") d.url = null;
+        if (typeof d.doc === "string" && /^(\/|[a-z][a-z0-9+.-]*:\/\/)/i.test(d.doc)) delete d.doc;
         qt.push(JSON.stringify({ type: type, data: d }));
       } catch (e) { log('push ERR ' + e.message); }
     };

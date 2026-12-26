@@ -21,6 +21,52 @@ PERSONAL_JSON = ASSET_DIR / "personal.json"
 PERSONAL_STARDICT = ASSET_DIR / "personal"
 CONFIG_PATH = ASSET_DIR / "config.json"
 
+# P2-07 local dictionary resource limits. Reference measurement (2026-12-26):
+# Tomoshi installer asset has .ifo 231 B, .idx 11,867,009 B / 495,646 entries,
+# .dict.dz 7,472,683 B -> 23,092,698 B decompressed (ratio 3.09). The limits
+# leave headroom for legitimate dictionaries while bounding memory/CPU use.
+MAX_IFO_BYTES = 1 * 1024 * 1024            # 1 MiB
+MAX_IDX_BYTES = 64 * 1024 * 1024           # 64 MiB
+MAX_IDX_ENTRIES = 1_000_000                # ~2x Tomoshi 495,646
+MAX_DICT_BYTES = 64 * 1024 * 1024          # 64 MiB plain or decompressed (.dz)
+MAX_DICT_COMPRESSED_BYTES = 64 * 1024 * 1024  # 64 MiB .dict.dz on disk
+MAX_DICT_RATIO = 64                        # decompressed / compressed cap
+MAX_JSON_DICT_BYTES = 16 * 1024 * 1024     # JSON glossary / thesaurus file
+MAX_JSON_DICT_ENTRIES = 200_000
+MAX_PERSONAL_JSON_BYTES = 16 * 1024 * 1024
+MAX_PERSONAL_ENTRIES = 200_000
+_GZIP_CHUNK_BYTES = 256 * 1024
+
+
+class DictionaryReadError(ValueError):
+    """Path-free error code for a rejected local dictionary."""
+
+
+def _read_gzip_limited(path, compressed_size):
+    """Stream a .dict.dz into memory with decompressed-size and ratio caps.
+
+    Uses gzip.GzipFile chunked reads instead of gzip.decompress() so a gzip
+    bomb is rejected before it is materialized in memory.
+    """
+    limit = min(MAX_DICT_BYTES, max(1024 * 1024, max(1, int(compressed_size)) * MAX_DICT_RATIO))
+    out = bytearray()
+    try:
+        with open(path, "rb") as raw, gzip.GzipFile(fileobj=raw, mode="rb") as gz:
+            while True:
+                chunk = gz.read(_GZIP_CHUNK_BYTES)
+                if not chunk:
+                    break
+                if len(out) + len(chunk) > limit:
+                    if limit < MAX_DICT_BYTES and len(out) + len(chunk) <= MAX_DICT_BYTES:
+                        raise DictionaryReadError("dictionary-compression-ratio")
+                    raise DictionaryReadError("dictionary-too-large")
+                out += chunk
+    except DictionaryReadError:
+        raise
+    except Exception:
+        raise DictionaryReadError("dictionary-compressed-corrupt")
+    return out
+
 
 def _bundled_dict_roots():
     """词典目录：用户数据目录优先，其次安装目录/源码仓库。"""
@@ -166,12 +212,22 @@ class StarDict:
         self.entries = {}
         self.words = []
         self.ok = False
-        if self.ifo and self.idx and self.dict:
-            try:
-                self._load()
-                self.ok = True
-            except Exception:
-                self.ok = False
+        self.error = ""
+        if not (self.ifo and self.idx and self.dict):
+            # A missing base path is simply "not installed" (silent, no error).
+            # A partially present dictionary is malformed and reports why.
+            if self.base.exists() or self.ifo or self.idx or self.dict:
+                self.error = "dictionary-missing-files"
+            return
+        try:
+            self._load()
+            self.ok = True
+        except DictionaryReadError as exc:
+            self.ok = False
+            self.error = str(exc)
+        except Exception:
+            self.ok = False
+            self.error = "dictionary-corrupt"
 
     def _find(self, suffix):
         direct = Path(str(self.base) + suffix)
@@ -181,25 +237,69 @@ class StarDict:
 
     def _load(self):
         meta = {}
-        for line in self.ifo.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            ifo_size = self.ifo.stat().st_size
+        except OSError:
+            raise DictionaryReadError("dictionary-missing-files")
+        if ifo_size > MAX_IFO_BYTES:
+            raise DictionaryReadError("dictionary-ifo-too-large")
+        try:
+            ifo_text = self.ifo.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            raise DictionaryReadError("dictionary-corrupt")
+        for line in ifo_text.splitlines():
             if "=" in line:
                 k, v = line.split("=", 1)
                 meta[k.strip()] = v.strip()
+        if not meta:
+            raise DictionaryReadError("dictionary-ifo-malformed")
         self.name = meta.get("bookname") or self.base.name
-        data = self.idx.read_bytes()
+        try:
+            idx_size = self.idx.stat().st_size
+        except OSError:
+            raise DictionaryReadError("dictionary-missing-files")
+        if idx_size > MAX_IDX_BYTES:
+            raise DictionaryReadError("dictionary-idx-too-large")
+        try:
+            data = self.idx.read_bytes()
+        except OSError:
+            raise DictionaryReadError("dictionary-corrupt")
         i = 0
         while i < len(data):
             end = data.find(b"\x00", i)
             if end < 0 or end + 9 > len(data):
-                break
+                raise DictionaryReadError("dictionary-idx-malformed")
+            if len(self.words) >= MAX_IDX_ENTRIES:
+                raise DictionaryReadError("dictionary-too-many-entries")
             word = data[i:end].decode("utf-8", "replace")
             offset, size = struct.unpack(">II", data[end + 1:end + 9])
             self.words.append(word)
             self.entries.setdefault(word, []).append((offset, size))
             i = end + 9
-        self._dict = (gzip.decompress(self.dict.read_bytes())
-                      if self.dict.suffix.lower() == ".dz"
-                      else self.dict.read_bytes())
+        if self.dict.suffix.lower() == ".dz":
+            try:
+                compressed_size = self.dict.stat().st_size
+            except OSError:
+                raise DictionaryReadError("dictionary-missing-files")
+            if compressed_size > MAX_DICT_COMPRESSED_BYTES:
+                raise DictionaryReadError("dictionary-compressed-too-large")
+            self._dict = _read_gzip_limited(self.dict, compressed_size)
+        else:
+            try:
+                plain_size = self.dict.stat().st_size
+            except OSError:
+                raise DictionaryReadError("dictionary-missing-files")
+            if plain_size > MAX_DICT_BYTES:
+                raise DictionaryReadError("dictionary-too-large")
+            try:
+                self._dict = self.dict.read_bytes()
+            except OSError:
+                raise DictionaryReadError("dictionary-corrupt")
+        dict_len = len(self._dict)
+        for refs in self.entries.values():
+            for offset, size in refs:
+                if offset + size > dict_len:
+                    raise DictionaryReadError("dictionary-corrupt")
         self._seq = meta.get("sametypesequence") or ""
         self.preserve_script = "simplified" in (
             str(meta.get("description") or "") + " " + str(meta.get("bookname") or "")
@@ -218,7 +318,7 @@ class StarDict:
                     break
         out = []
         for offset, size in refs or []:
-            raw = self._dict[offset:offset + size]
+            raw = bytes(self._dict[offset:offset + size])
             if not self._seq and raw and raw[:1] in b"mhgxt":
                 raw = raw[1:]
             text = raw.decode("utf-8", "replace")
@@ -235,17 +335,35 @@ class ThesaurusDictionary:
         self.entries: dict[str, str] = {}
         self.ok = False
         self.preserve_script = True
+        self.error = ""
+        if not self.path.exists():
+            return
+        try:
+            size = self.path.stat().st_size
+        except Exception:
+            self.error = "dictionary-read-failed"
+            return
+        if size > MAX_JSON_DICT_BYTES:
+            self.error = "dictionary-too-large"
+            return
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
-            if isinstance(data, dict):
-                self.entries = {
-                    str(term): str(meaning)
-                    for term, meaning in data.items()
-                    if str(term).strip() and isinstance(meaning, str) and meaning.strip()
-                }
-                self.ok = bool(self.entries)
         except Exception:
-            self.ok = False
+            self.error = "dictionary-invalid-json"
+            return
+        if not isinstance(data, dict):
+            self.error = "dictionary-invalid-json"
+            return
+        entries = {
+            str(term): str(meaning)
+            for term, meaning in data.items()
+            if str(term).strip() and isinstance(meaning, str) and meaning.strip()
+        }
+        if len(entries) > MAX_JSON_DICT_ENTRIES:
+            self.error = "dictionary-too-many-entries"
+            return
+        self.entries = entries
+        self.ok = bool(self.entries)
 
     def lookup(self, word: str) -> list[str]:
         word = str(word or "")
@@ -354,6 +472,10 @@ class DictionaryService:
             return {"word": "", "hits": [], "candidates": []}
         candidates = deinflect(word)[:max_candidates]
         hits = []
+        errors = []
+        personal_error = str(getattr(self.personal, "load_error", "") or "")
+        if personal_error:
+            errors.append({"name": "personal", "error": personal_error})
         personal_hits = []
         for entry in self.personal.search(word) + self.personal.search_candidates(candidates):
             if entry not in personal_hits:
@@ -364,21 +486,34 @@ class DictionaryService:
         for spec in self.paths:
             if spec["name"] == "personal" or not spec["path"]:
                 continue
-            d = self._dict(spec["path"])
-            if d is None or not d.ok:
+            try:
+                d = self._dict(spec["path"])
+            except Exception:
+                errors.append({"name": str(spec.get("name") or "词典"), "error": "dictionary-load-failed"})
+                continue
+            if d is None:
+                continue
+            if not d.ok:
+                err = str(getattr(d, "error", "") or "")
+                if err:
+                    errors.append({"name": str(spec.get("name") or d.name), "error": err})
                 continue
             found = []
             simplify = not bool(getattr(d, "preserve_script", False))
-            for cand in candidates:
-                for text in d.lookup(cand):
-                    found.append(_clean_definition(text, simplify=simplify))
-                if found:
-                    break
+            try:
+                for cand in candidates:
+                    for text in d.lookup(cand):
+                        found.append(_clean_definition(text, simplify=simplify))
+                    if found:
+                        break
+            except Exception:
+                errors.append({"name": str(spec.get("name") or d.name), "error": "dictionary-query-failed"})
+                continue
             if found:
                 label = DICT_LABELS.get(spec["name"], spec["name"] or d.name)
                 hits.append({"name": label, "priority": len(hits),
                              "entries": found[:5]})
-        return {"word": word, "hits": hits, "candidates": candidates}
+        return {"word": word, "hits": hits, "candidates": candidates, "errors": errors}
 
 
 def _clean_definition(text: str, simplify: bool = True) -> str:
@@ -398,17 +533,40 @@ class PersonalLibrary:
     def __init__(self, path=None, stardict_base=None):
         self.path = Path(path or PERSONAL_JSON)
         self.stardict_base = Path(stardict_base or PERSONAL_STARDICT)
+        self.load_error = ""
         self.entries = self._load()
 
     def _load(self):
+        if not self.path.exists():
+            return []
+        try:
+            size = self.path.stat().st_size
+        except Exception:
+            self.load_error = "personal-json-invalid"
+            return []
+        if size > MAX_PERSONAL_JSON_BYTES:
+            self.load_error = "personal-json-too-large"
+            return []
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
-            entries = data.get("entries") if isinstance(data, dict) else data
-            return [e for e in (entries or []) if isinstance(e, dict)]
         except Exception:
+            self.load_error = "personal-json-invalid"
             return []
+        entries = data.get("entries") if isinstance(data, dict) else data
+        if entries is None:
+            entries = []
+        if not isinstance(entries, list):
+            self.load_error = "personal-json-invalid"
+            return []
+        items = [e for e in entries if isinstance(e, dict)]
+        if len(items) > MAX_PERSONAL_ENTRIES:
+            self.load_error = "personal-too-many-entries"
+            return []
+        return items
 
     def save(self):
+        if self.load_error:
+            raise DictionaryReadError(self.load_error)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(json.dumps(
             {"version": 1, "entries": self.entries},
@@ -417,6 +575,8 @@ class PersonalLibrary:
 
     def add(self, term, translation, *, reading="", note="", tags=None,
             example="", status="验证中", source="") -> dict:
+        if self.load_error:
+            raise DictionaryReadError(self.load_error)
         term = str(term or "").strip()
         translation = str(translation or "").strip()
         if not term:
@@ -517,11 +677,14 @@ class PersonalLibrary:
                 "created": entry.get("created") or time.strftime("%Y-%m-%d %H:%M:%S"),
             })
         previous = self.entries
+        previous_error = self.load_error
         self.entries = normalized
+        self.load_error = ""
         try:
             self.save()
         except Exception:
             self.entries = previous
+            self.load_error = previous_error
             raise
         return self.entries
 

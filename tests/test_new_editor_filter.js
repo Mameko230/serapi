@@ -254,6 +254,8 @@ pushes.length = 0;
   let snapshot = api.filterState();
   assert.strictEqual(snapshot.ok, true);
   assert.strictEqual(snapshot.editor, 'new');
+  assert.strictEqual(snapshot.doc, '',
+    'filterState must not expose the real project/document pathname to the workspace');
   assert.strictEqual(snapshot.status, 'done');
   assert.strictEqual(snapshot.active, true);
   assert.strictEqual(snapshot.req, ret.req);

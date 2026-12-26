@@ -53,15 +53,20 @@ let welcomeRefreshHistory = null;
 function readRememberLastDocument() {
   try {
     const raw = storage.getItem(REMEMBER_DOC_KEY);
-    return raw === null ? true : raw === "1";
-  } catch (_) { return true; }
+    // P2-03: explicit opt-in only. The old default-on behavior wrote the real
+    // document URL without asking; an absent flag now means "off".
+    return raw === "1";
+  } catch (_) { return false; }
 }
 
 function writeRememberLastDocument(enabled) {
+  const wasEnabled = readRememberLastDocument();
   try { storage.setItem(REMEMBER_DOC_KEY, enabled ? "1" : "0"); } catch (_) {}
-  if (!enabled) {
-    try { if (typeof deps.clearSegmentMemory === "function") deps.clearSegmentMemory(); } catch (_) {}
-    clearLastDocument();
+  // Clear project Tag rules / row memory only on the explicit on -> off
+  // transition. A connect while the switch is already off must not erase tag
+  // profiles the user configured in the meantime.
+  if (!enabled && wasEnabled) {
+    clearLocalDocumentTraces({ drafts: false });
   }
   syncRememberDocumentControl();
 }
@@ -82,6 +87,42 @@ function writeLastDocument(url) {
 function clearLastDocument() {
   try { storage.removeItem(LAST_DOC_KEY); } catch (_) {}
   updateHomeActions();
+}
+
+// P2-03: one owner for local document traces. Row memory gets its in-memory
+// restore state cleared through segment-select; persistence-core removes the
+// on-disk keys (last URL, row memory map, project tag profiles) and never
+// touches drafts unless the explicit "clear local document traces" entry asks
+// for `{ drafts: true }`.
+function clearLocalDocumentTraces(options) {
+  const opts = options || {};
+  try { if (typeof deps.clearSegmentMemory === "function") deps.clearSegmentMemory(); } catch (_) {}
+  const core = window.SerapiPersistenceCore;
+  let result = null;
+  if (core && typeof core.clearLocalDocumentData === "function") {
+    try { result = core.clearLocalDocumentData(storage, { drafts: opts.drafts === true }); } catch (_) { result = null; }
+  } else {
+    try { storage.removeItem(LAST_DOC_KEY); } catch (_) {}
+  }
+  if (result && result.ok === false && typeof deps.toast === "function") {
+    try { deps.toast("本机文档数据未能全部清除，请在“设置 → 术语与记忆”中重试"); } catch (_) {}
+  }
+  updateHomeActions();
+  if (typeof deps.refreshTagProfile === "function") {
+    try { Promise.resolve(deps.refreshTagProfile(true)).catch(() => {}); } catch (_) {}
+  }
+  return result;
+}
+
+// Read-through migration at boot: hash legacy row-memory/tag-profile/quick-term
+// keys and drop a leftover full document URL when no explicit opt-in is saved.
+// Drafts are intentionally untouched (P0-03).
+function migrateLocalPrivacyOnBoot() {
+  const core = window.SerapiPersistenceCore;
+  if (!core || typeof core.migrateLocalPrivacyStorage !== "function") return;
+  try {
+    core.migrateLocalPrivacyStorage(storage, { dropLastDocument: !readRememberLastDocument() });
+  } catch (_) {}
 }
 
 function sameOrigin(a, b) {
@@ -225,6 +266,7 @@ function handleEngineRoute(data) {
 }
 
 async function maybeRestoreSession(config) {
+  migrateLocalPrivacyOnBoot();
   const host = window.serapiHost;
   if (!host || !host.loadEngine || !config || !config.memoq_url) {
     setHomeStatus("还没有连接 memoQ。连接后就可以开始翻译。", "");
@@ -257,6 +299,7 @@ async function maybeRestoreSession(config) {
 }
 
 function initHome(config) {
+  migrateLocalPrivacyOnBoot();
   homeConfig = config || {};
   showHomeView();
   updateHomeActions();
@@ -324,6 +367,7 @@ function initHomeBindings() {
 }
 
 async function initWelcome(forceShow) {
+  migrateLocalPrivacyOnBoot();
   const el = document.querySelector("#welcome");
   const host = window.serapiHost;
   if (!el) return;
@@ -380,7 +424,7 @@ async function initWelcome(forceShow) {
         const url = btn.dataset.url;
         const ok = await appConfirm({
           title: "移除这台服务器？",
-          body: `${serverLabel(url, names)}\n只会删除本机历史，不会退出当前账号。`,
+          body: `${serverLabel(url, names)}\n会从本机历史移除这台服务器，不会退出当前账号。\n同时清除本机记住的上次文档、全部段记忆和项目 Tag 规则（未保存的草稿会保留，可在“设置 → 术语与记忆 → 清除本机文档痕迹”中单独清除）。`,
           okText: "移除",
         });
         if (!ok) return;
@@ -390,6 +434,8 @@ async function initWelcome(forceShow) {
             toast("移除失败，请稍后再试");
             return;
           }
+          // Only after the server forget succeeded do we drop document traces.
+          clearLocalDocumentTraces({ drafts: false });
           config = reply.result.config || config;
           renderHistory(config);
           if (input.value.trim() === url) {
@@ -437,7 +483,8 @@ async function initWelcome(forceShow) {
     const name = String((nameInput && nameInput.value) || "").trim().slice(0, 120);
     const shouldSave = !remember || !!remember.checked;
     const rememberDoc = document.querySelector("#rememberDocument");
-    writeRememberLastDocument(!rememberDoc || !!rememberDoc.checked);
+    // Default opt-out must hold even if the checkbox is unavailable.
+    writeRememberLastDocument(!!(rememberDoc && rememberDoc.checked));
     const previousLast = readLastDocument();
     if (previousLast && !sameOrigin(previousLast, raw)) clearLastDocument();
     homeConfig = Object.assign({}, homeConfig || {}, { memoq_url: raw });

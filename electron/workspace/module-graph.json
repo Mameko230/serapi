@@ -219,7 +219,9 @@
       "local-edit-state.js",
       "tag-render.js"
     ],
-    "segment-select.js": [],
+    "segment-select.js": [
+      "persistence-core.js"
+    ],
     "tag-profile-ui.js": [],
     "editor-render.js": [],
     "write-back.js": [],
@@ -301,7 +303,8 @@
     "jump-dialog.js": [],
     "settings-actions.js": [
       "settings-view.js",
-      "settings-word-limits.js"
+      "settings-word-limits.js",
+      "persistence-core.js"
     ],
     "tag-projection.js": [
       "tag-core.js"
@@ -311,7 +314,9 @@
     ],
     "similar-overlay.js": [],
     "overlay-bindings.js": [],
-    "home-view.js": [],
+    "home-view.js": [
+      "persistence-core.js"
+    ],
     "concordance-view.js": [],
     "punctuation-core.js": [],
     "punctuation-view.js": [
@@ -331,7 +336,9 @@
       "status-authority.js"
     ],
     "ui-config.js": [],
-    "workspace-preferences.js": [],
+    "workspace-preferences.js": [
+      "persistence-core.js"
+    ],
     "filter-native.js": [
       "full-filter.js"
     ],
@@ -356,6 +363,9 @@
       "status-authority.js"
     ],
     "page-meta.js": [],
+    "tag-profile.js": [
+      "persistence-core.js"
+    ],
     "virtual-block.js": []
   }
 }

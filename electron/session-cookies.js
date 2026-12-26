@@ -37,15 +37,55 @@ function ttlDaysFromEnv(value) {
   return Number.isFinite(days) && days > 0 ? days : DEFAULT_TTL_DAYS;
 }
 
+function normalizeCookieHost(domain) {
+  return String(domain || '').trim().replace(/^\./, '').replace(/^\[|\]$/g, '').toLowerCase();
+}
+
+// Allowed cookie domains come from the user's configured memoQ server URLs.
+// Exact hosts are accepted (Electron reports `.host` for domain cookies, which
+// normalizes to the same value). For memoQ's hosted `*.memoqworld.com` tenants
+// the shared parent domain is also accepted, because memoQ may set its login
+// cookie on `.memoqworld.com`.
+function cookieHostsFromUrls(urls) {
+  const hosts = new Set();
+  for (const raw of (Array.isArray(urls) ? urls : [])) {
+    try {
+      const parsed = new URL(String(raw || ''));
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') continue;
+      const host = normalizeCookieHost(parsed.hostname);
+      if (!host) continue;
+      hosts.add(host);
+      if (host === 'memoqworld.com' || host.endsWith('.memoqworld.com')) hosts.add('memoqworld.com');
+    } catch (_) {}
+  }
+  return Array.from(hosts);
+}
+
+function isTrustedCookieHost(domain, allowedHosts) {
+  const host = normalizeCookieHost(domain);
+  if (!host) return false;
+  const list = allowedHosts instanceof Set
+    ? Array.from(allowedHosts)
+    : (Array.isArray(allowedHosts) ? allowedHosts : []);
+  for (const allowed of list) {
+    if (normalizeCookieHost(allowed) === host) return true;
+  }
+  return false;
+}
+
 // Returns the cookies that must be written back with an expiry. Values stay
 // untouched; only the lifetime changes. Empty values are deletions and are
-// skipped so a logout is not resurrected as a persistent cookie.
-function sessionCookiesToPromote(cookies) {
+// skipped so a logout is not resurrected as a persistent cookie. Only cookies
+// for memoQ's trusted hosts are promoted; third-party SSO/OAuth session
+// cookies (login.microsoftonline.com, ...) are left session-scoped. Passing no
+// allowlist fails closed.
+function sessionCookiesToPromote(cookies, allowedHosts) {
   if (!Array.isArray(cookies)) return [];
   const out = [];
   for (const cookie of cookies) {
     if (!cookie || !cookie.name || !cookie.value) continue;
     if (!isSessionCookie(cookie)) continue;
+    if (!isTrustedCookieHost(cookie.domain, allowedHosts)) continue;
     const url = cookieUrl(cookie);
     if (!url) continue;
     out.push({ cookie, url });
@@ -80,6 +120,9 @@ module.exports = {
   ttlDaysFromEnv,
   isSessionCookie,
   cookieUrl,
+  normalizeCookieHost,
+  cookieHostsFromUrls,
+  isTrustedCookieHost,
   sessionCookiesToPromote,
   persistentPayload,
 };

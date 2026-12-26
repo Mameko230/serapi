@@ -304,29 +304,88 @@
     }
   }
 
+  // P2-03: the logical project key (origin|projectGuid) stays in memory for
+  // UI display and matching, but the persisted key/body only ever contain the
+  // stable hashed alias from persistence-core.
+  function projectProfileAlias(projectKey) {
+    const core = window.SerapiPersistenceCore;
+    if (!core || typeof core.hashedKeyAlias !== 'function') return '';
+    try { return String(core.hashedKeyAlias(String(projectKey || '')) || ''); } catch (_) { return ''; }
+  }
+
+  function readStoredProfile(storage, key) {
+    if (!storage || !key) return null;
+    try {
+      const raw = JSON.parse(storage.getItem(key) || 'null');
+      return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+    } catch (_) { return null; }
+  }
+
   function loadProjectProfile(storage, projectKey) {
     if (!storage || !projectKey) return emptyProfile(projectKey);
-    try {
-      const raw = JSON.parse(storage.getItem('serapi:tagProfile:' + projectKey) || 'null');
-      return normalizeProfile(raw, projectKey);
-    } catch (_) {
-      return emptyProfile(projectKey);
+    const alias = projectProfileAlias(projectKey);
+    if (!alias) return emptyProfile(projectKey);
+    const hashedKey = 'serapi:tagProfile:' + alias;
+    const stored = readStoredProfile(storage, hashedKey);
+    if (stored) {
+      const profile = normalizeProfile(stored, projectKey);
+      profile.projectKey = String(projectKey);
+      // A verified hashed profile wins; drop a leftover plaintext duplicate so
+      // no real project identity stays behind.
+      const duplicateKey = 'serapi:tagProfile:' + String(projectKey);
+      if (duplicateKey !== hashedKey) {
+        try { if (storage.getItem(duplicateKey) !== null) storage.removeItem(duplicateKey); } catch (_) {}
+      }
+      return profile;
     }
+    const legacyKey = 'serapi:tagProfile:' + String(projectKey);
+    if (legacyKey === hashedKey) return emptyProfile(projectKey);
+    const legacy = readStoredProfile(storage, legacyKey);
+    if (!legacy) return emptyProfile(projectKey);
+    const profile = normalizeProfile(legacy, projectKey);
+    profile.projectKey = String(projectKey);
+    // Read-through migration: write the hashed profile with an alias body
+    // projectKey. The plaintext key is removed only after the hashed copy is
+    // verified; a failed write leaves the legacy profile readable in place.
+    try {
+      const body = normalizeProfile(legacy, projectKey);
+      body.projectKey = alias;
+      const serialized = JSON.stringify(body);
+      storage.setItem(hashedKey, serialized);
+      if (storage.getItem(hashedKey) === serialized) storage.removeItem(legacyKey);
+    } catch (_) {}
+    return profile;
   }
 
   function saveProjectProfile(storage, profile) {
     if (!storage || !profile || !profile.projectKey) return false;
+    const alias = projectProfileAlias(profile.projectKey);
+    if (!alias) return false;
     try {
       const body = normalizeProfile(profile, profile.projectKey);
+      body.projectKey = alias;
       body.updatedAt = Date.now();
-      storage.setItem('serapi:tagProfile:' + body.projectKey, JSON.stringify(body));
+      const hashedKey = 'serapi:tagProfile:' + alias;
+      const serialized = JSON.stringify(body);
+      storage.setItem(hashedKey, serialized);
+      if (storage.getItem(hashedKey) !== serialized) return false;
+      const legacyKey = 'serapi:tagProfile:' + String(profile.projectKey);
+      if (legacyKey !== hashedKey) {
+        try { if (storage.getItem(legacyKey) !== null) storage.removeItem(legacyKey); } catch (_) {}
+      }
       return true;
     } catch (_) { return false; }
   }
 
   function removeProjectProfile(storage, projectKey) {
     if (!storage || !projectKey) return false;
-    try { storage.removeItem('serapi:tagProfile:' + projectKey); return true; } catch (_) { return false; }
+    try {
+      const alias = projectProfileAlias(projectKey);
+      if (alias) storage.removeItem('serapi:tagProfile:' + alias);
+      const legacyKey = 'serapi:tagProfile:' + String(projectKey);
+      if (legacyKey !== 'serapi:tagProfile:' + alias) storage.removeItem(legacyKey);
+      return true;
+    } catch (_) { return false; }
   }
 
   function factoryGlobalProfile() {
@@ -399,7 +458,10 @@
         let raw = null;
         try { raw = JSON.parse(storage.getItem(key) || 'null'); } catch (_) { raw = null; }
         if (!raw || typeof raw !== 'object') continue;
-        out.push({ key, profile: normalizeProfile(raw, String(key).slice('serapi:tagProfile:'.length)) });
+        const suffix = String(key).slice('serapi:tagProfile:'.length);
+        const profile = normalizeProfile(raw, suffix);
+        profile.projectKey = suffix;
+        out.push({ key, profile });
       }
     } catch (_) {}
     return out;
@@ -472,6 +534,7 @@
     legacyCustomCount,
     mergeLegacyRules,
     projectKeyFromUrl,
+    projectProfileAlias,
     loadProjectProfile,
     saveProjectProfile,
     removeProjectProfile,

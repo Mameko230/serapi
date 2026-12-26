@@ -278,6 +278,22 @@ function testEngineBridgeEventValidation() {
   h.fire({ type: 'row-view-stale', data: {} });
   assert.equal(h.sandbox.engineViewStale, true, 'a trusted row-view-stale still requests a reload');
   assert.equal(h.sent.length, 3, 'row-view-stale is still forwarded for the workspace');
+
+  // P2-06: main strips real pathnames again as defense in depth, even if an
+  // older bridge bundle still attaches them. Display-only doc names survive.
+  h.fire({ type: 'row-changed', data: {
+    editor: 'new', key: 'row-7',
+    url: '/memoqweb/editor/projects/secret-project/docs/secret-doc',
+    doc: '/memoqweb/editor/projects/secret-project/docs/secret-doc',
+  } });
+  assert.equal(h.sent.length, 4, 'the P2-06 row-changed event is forwarded');
+  assert.equal(Object.prototype.hasOwnProperty.call(h.sent[3].payload.data, 'url'), false,
+    'main strips data.url before forwarding to the workspace');
+  assert.equal(Object.prototype.hasOwnProperty.call(h.sent[3].payload.data, 'doc'), false,
+    'main strips pathname/URL data.doc before forwarding to the workspace');
+  h.fire({ type: 'row-changed', data: { editor: 'new', key: 'row-7', doc: 'synthetic.docx' } });
+  assert.equal(h.sent[4].payload.data.doc, 'synthetic.docx',
+    'a display-only document name is not a pathname and remains readable');
 }
 
 // ---------------------------------------------------------------------------

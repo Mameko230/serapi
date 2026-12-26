@@ -43,6 +43,7 @@ const NET_LOG_PATH = String(process.env.SERAPI_NET_LOG || '').trim();
 const ISOLATED_PROFILE = process.env.SERAPI_ISOLATED_PROFILE === '1';
 const { buildPayload } = require('./i18n');
 const { normalize: normalizeError } = require('./error-codes');
+const { redactRequestUrl, redactResponseBody, redactSourceUrl } = require('./log-redact');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -56,6 +57,75 @@ const { spawn } = require('node:child_process');
 const PERF_ENABLED = process.env.SERAPI_PERF === '1';
 const PERF_LOG_PATH = String(process.env.SERAPI_PERF_LOG || '').trim()
   || path.join(os.tmpdir(), 'serapi-perf.log');
+
+// perf:log accepts only the exact numeric/boolean protocol the workspace perf
+// aggregator produces. Unknown keys and every string value are dropped, so a
+// compromised/future caller cannot write document text or URLs into the log.
+const PERF_NAME_RE = /^[A-Za-z][A-Za-z0-9_.:-]{0,47}$/;
+const PERF_META_KEY_RE = /^[A-Za-z][A-Za-z0-9_.-]{0,31}$/;
+function perfFiniteNumber(value, min = 0) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min) return null;
+  return Math.min(Number.MAX_SAFE_INTEGER, value);
+}
+function sanitizePerfBucket(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const bucket = {};
+  for (const key of ['count', 'avg', 'max', 'slow']) {
+    const value = perfFiniteNumber(raw[key]);
+    if (value !== null) bucket[key] = value;
+  }
+  if (raw.meta && typeof raw.meta === 'object' && !Array.isArray(raw.meta)) {
+    const meta = {};
+    let keys = 0;
+    for (const key of Object.keys(raw.meta)) {
+      if (keys >= 20) break;
+      if (!PERF_META_KEY_RE.test(key)) continue;
+      const value = raw.meta[key];
+      if (typeof value === 'boolean') { meta[key] = value; keys += 1; continue; }
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        meta[key] = Math.max(-Number.MAX_SAFE_INTEGER, Math.min(Number.MAX_SAFE_INTEGER, value));
+        keys += 1;
+      }
+    }
+    if (keys) bucket.meta = meta;
+  }
+  return bucket;
+}
+function sanitizePerfPayload(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  const clean = {};
+  if (typeof payload.hidden === 'boolean') clean.hidden = payload.hidden;
+  if (typeof payload.focused === 'boolean') clean.focused = payload.focused;
+  const at = perfFiniteNumber(payload.at);
+  if (at !== null) clean.at = at;
+  if (payload.buckets && typeof payload.buckets === 'object' && !Array.isArray(payload.buckets)) {
+    const buckets = {};
+    let count = 0;
+    for (const name of Object.keys(payload.buckets)) {
+      if (count >= 64) break;
+      if (!PERF_NAME_RE.test(name)) continue;
+      const bucket = sanitizePerfBucket(payload.buckets[name]);
+      if (!bucket) continue;
+      buckets[name] = bucket;
+      count += 1;
+    }
+    if (count) clean.buckets = buckets;
+  }
+  for (const key of ['longTasks', 'longFrames']) {
+    const list = payload[key];
+    if (!Array.isArray(list)) continue;
+    const out = [];
+    for (const entry of list.slice(0, 50)) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+      const start = perfFiniteNumber(entry.start);
+      const ms = perfFiniteNumber(entry.ms);
+      if (start === null || ms === null) continue;
+      out.push({ start, ms });
+    }
+    if (out.length) clean[key] = out;
+  }
+  return clean;
+}
 
 let perfWriteWarned = false;
 function perfWrite(payload) {
@@ -201,9 +271,12 @@ function writeProfileMarker() {
 }
 
 const remoteDebugPort = String(process.env.SERAPI_REMOTE_DEBUG || '').trim();
-if (/^\d+$/.test(remoteDebugPort)) {
+// Diagnostics only: packaged builds never open a CDP endpoint. When enabled in
+// an unpacked/dev run, allow only loopback origins (never the old `*`).
+if (!app.isPackaged && /^\d+$/.test(remoteDebugPort)) {
   app.commandLine.appendSwitch('remote-debugging-port', remoteDebugPort);
-  app.commandLine.appendSwitch('remote-allow-origins', '*');
+  app.commandLine.appendSwitch('remote-allow-origins',
+    `http://127.0.0.1:${remoteDebugPort},http://localhost:${remoteDebugPort}`);
 }
 if (process.platform === 'win32') {
   app.commandLine.appendSwitch('disable-features', 'NetworkServiceSandbox,CalculateNativeWinOcclusion');
@@ -456,12 +529,13 @@ function installNetworkTrust(profile) {
       callback(false);
       return;
     }
-    const origin = netTrust.normalizeOrigin(url);
     const trusted = netTrust.isTrustedOrigin(readAppConfig().trusted_origins, url);
     const label = netTrust.certLabel(certificate);
+    const originTag = netTrust.originTag(url);
+    const subjectTag = netTrust.textTag(label.subject);
     console.warn('[serapi] net: certificate-error', JSON.stringify({
-      origin, error: String(error || ''), trusted,
-      issuer: label.issuer, subject: label.subject,
+      origin: originTag, originTag, error: String(error || ''), trusted,
+      issuer: label.issuer, subject: subjectTag, subjectTag,
     }));
     callback(trusted);
   });
@@ -737,7 +811,7 @@ function createViews() {
   installWorkspaceGuards(workspace.webContents);
   if (process.env.SERAPI_DEBUG === '1') {
     workspace.webContents.on('console-message', (_event, level, message, line, source) => {
-      console.log('[workspace console]', level, String(message).slice(0, 300), line || '', source || '');
+      console.log('[workspace console]', level, redactResponseBody(String(message || '')).slice(0, 300), line || '', redactSourceUrl(source));
     });
   }
   const loadWorkspaceEntry = () => {
@@ -994,39 +1068,6 @@ async function clearStaleLoginCookiesOnView(view, url) {
 }
 
 
-// Keep request paths usable but drop the identifying parts: host names, query
-// strings and GUID/hex identifiers. The Engine page lives on a customer server,
-// so a diagnostic log must never carry a real URL or document id.
-function redactRequestUrl(raw) {
-  try {
-    const parsed = new URL(String(raw || ''));
-    const path = parsed.pathname.split('/').map((segment) => {
-      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(segment)) return '<guid>';
-      if (/^[0-9a-f]{16,}$/i.test(segment)) return '<id>';
-      return segment;
-    }).join('/');
-    return `${parsed.protocol}//<host>${path}${parsed.search ? '?<query>' : ''}`;
-  } catch (_) { return '<unparsable-url>'; }
-}
-
-// Error response bodies can echo the request URL, document GUIDs, ids and
-// query strings. The opt-in net log is documented as masked, so apply the same
-// redaction to the body before writing it (the text itself is still truncated).
-function redactResponseBody(raw) {
-  // Redact first, truncate last: slicing a long body first can cut a URL or
-  // GUID in half so that the patterns below no longer recognise it.
-  let text = String(raw || '').replace(/\s+/g, ' ');
-  text = text.replace(/https?:\/\/[^\s"'<>]+/gi, (match) => {
-    const trailing = (match.match(/[),.;]+$/) || [''])[0];
-    const clean = trailing ? match.slice(0, -trailing.length) : match;
-    return redactRequestUrl(clean) + trailing;
-  });
-  text = text.replace(/\?[^\s"'<>]+/g, '?<query>');
-  text = text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<guid>');
-  text = text.replace(/\b[0-9a-f]{16,}\b/gi, '<id>');
-  return text.slice(0, 400);
-}
-
 function attachNetLog(profile, target) {
   let warned = false;
   const write = (line) => {
@@ -1070,8 +1111,13 @@ function attachNetLog(profile, target) {
 
 // A 400 body is the server telling us which rule we broke. CDP is the only way
 // to read a response body from the main process, so attach the debugger (passive,
-// no DevTools window) and log error bodies, redacted and truncated.
+// no DevTools window) and log error bodies when SERAPI_NET_LOG_BODY=1 is set.
+// They are structurally redacted and truncated, but may still contain free text.
 function attachEngineBodyLog(webContents, target) {
+  // Response bodies can still contain account names, project/document names or
+  // translation text after identifier redaction. They are off by default; only
+  // an explicit SERAPI_NET_LOG_BODY=1 adds them to the local net log.
+  if (String(process.env.SERAPI_NET_LOG_BODY || '') !== '1') return;
   try {
     webContents.debugger.attach('1.3');
   } catch (err) {
@@ -1208,6 +1254,26 @@ function injectTimeout(promise, ms, code) {
     Promise.resolve(promise).then((value) => { clearTimeout(timer); resolve(value); }, (err) => { clearTimeout(timer); reject(err); });
   });
 }
+// SERAPI_ENGINE_INVOKE is a smoke hook: report only a safe shape (ok/error
+// code, value type/keys, serialized size). Never print the result content — an
+// API such as listRows would otherwise put memoQ text directly into console.
+function engineInvokeShape(result) {
+  const value = result && result.value;
+  let size = -1;
+  try { size = JSON.stringify(result === undefined ? null : result).length; } catch (_) {}
+  const rawError = result && result.error ? String(result.error) : '';
+  const safeError = /^[a-z][a-z0-9-]{0,40}$/.test(rawError) ? rawError : (rawError ? 'error' : '');
+  const keys = value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.keys(value).filter((key) => /^[A-Za-z][A-Za-z0-9_.-]{0,31}$/.test(key)).slice(0, 12)
+    : [];
+  return {
+    ok: !!(result && result.ok),
+    error: safeError,
+    valueType: value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value,
+    valueKeys: keys,
+    size,
+  };
+}
 async function injectBridge(targetView) {
   const target = targetView || engine;
   if (!target || target.__serapiInjected || target.__serapiInjecting) return;
@@ -1257,7 +1323,7 @@ async function injectBridge(targetView) {
     const smokeApi = process.env.SERAPI_ENGINE_INVOKE;
     if (smokeApi) {
       const result = await invokeEngineApi(smokeApi, []);
-      console.log('[serapi] engine invoke', smokeApi, JSON.stringify(result).slice(0, 300));
+      console.log('[serapi] engine invoke', smokeApi, JSON.stringify(engineInvokeShape(result)));
     }
   } catch (err) {
     await fail(String(err && err.message || 'inject-failed').replace(/[^a-z0-9-]/gi, '').slice(0, 48) || 'inject-failed');
@@ -1709,6 +1775,14 @@ let cookiePromoteTimer = null;
 let cookiePromoteBusy = false;
 let cookiePromotePending = false;
 
+function trustedCookieHosts() {
+  const urls = Array.from(trustedEngineOrigins());
+  try {
+    if (lastEngineDocumentUrl && isTrustedEngineUrl(lastEngineDocumentUrl)) urls.push(lastEngineDocumentUrl);
+  } catch (_) {}
+  return sessionCookies.cookieHostsFromUrls(urls);
+}
+
 function scheduleSessionCookiePromotion(profile, delayMs) {
   if (!profile || cookiePromoteTimer) return;
   const wait = Number.isFinite(delayMs) ? delayMs : 1200;
@@ -1718,7 +1792,7 @@ function scheduleSessionCookiePromotion(profile, delayMs) {
     cookiePromoteBusy = true;
     try {
       const all = await profile.cookies.get({});
-      const pending = sessionCookies.sessionCookiesToPromote(all);
+      const pending = sessionCookies.sessionCookiesToPromote(all, trustedCookieHosts());
       if (!pending.length) return;
       const now = Math.floor(Date.now() / 1000);
       for (const item of pending) {
@@ -1876,6 +1950,13 @@ ipcMain.on('engine:bridge', (event, payload) => {
       if (engineVisible) { engineViewStale = false; reloadEngineNow(); }
     }
     if (process.env.SERAPI_DEBUG === '1') console.log('[serapi] engine event:', type);
+    // P2-06 defense in depth: never forward a real project/document pathname
+    // to the workspace, even if an older bridge bundle still attaches it.
+    if (parsed.data && typeof parsed.data === 'object') {
+      delete parsed.data.url;
+      if (typeof parsed.data.doc === 'string'
+          && /^(\/|[a-z][a-z0-9+.-]*:\/\/)/i.test(parsed.data.doc)) delete parsed.data.doc;
+    }
     if (workspace && !workspace.webContents.isDestroyed()) {
       workspace.webContents.send('engine:event', parsed);
     }
@@ -1998,10 +2079,10 @@ ipcMain.handle('engine:api', async (_event, name, args) => {
       ok: !!(result && result.ok),
       valueOk: !!(r && r.ok),
       rows: r && Array.isArray(r.rows) ? r.rows.length : -1,
-      error: result && result.error ? String(result.error).slice(0, 80) : '',
+      error: result && result.error ? redactResponseBody(String(result.error)).slice(0, 80) : '',
       valueType: typeof r,
       valueKeys: r && typeof r === 'object' ? Object.keys(r).slice(0, 8) : [],
-      valueErr: r && r.err ? String(r.err).slice(0, 80) : '',
+      valueErr: r && r.err ? redactResponseBody(String(r.err)).slice(0, 80) : '',
     };
     console.log('[serapi] engine api', String(name || ''), JSON.stringify(shape));
   }
@@ -2046,8 +2127,10 @@ ipcMain.handle('sidecar:call', async (event, method, params) => {
 ipcMain.on('perf:enabled', (event) => { event.returnValue = PERF_ENABLED ? 1 : 0; });
 ipcMain.handle('perf:log', (_event, payload) => {
   if (!PERF_ENABLED) return { ok: false, error: 'perf-off' };
-  const data = payload && typeof payload === 'object' ? payload : {};
+  let data;
   try {
+    data = sanitizePerfPayload(payload);
+    if (!data) return { ok: false, error: 'perf-bad-payload' };
     const size = JSON.stringify(data).length;
     if (size > 64 * 1024) return { ok: false, error: 'perf-too-large' };
     perfWrite({ type: 'workspace-perf', ...data });
@@ -2712,13 +2795,6 @@ ipcMain.handle('host:open-external', async (_event, url) => {
   const text = String(url || '');
   if (!/^https?:\/\//i.test(text)) return false;
   try { await shell.openExternal(text); return true; } catch (_) { return false; }
-});
-
-ipcMain.handle('host:capture', async (_event, target) => {
-  if (!target) return false;
-  const image = await win.capturePage();
-  fs.writeFileSync(target, image.toPNG());
-  return true;
 });
 
 let perfMetricsTimer = null;

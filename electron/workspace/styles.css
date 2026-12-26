@@ -1085,6 +1085,7 @@ body.ui-font-comfortable .tm-detail-label { font-size: 12px; }
 .welcome-kicker { color: var(--jade); font-size: 9px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
 .welcome-card h1 { margin: 5px 0 8px; color: var(--ink); font-family: var(--font-brand); font-size: 30px; font-weight: 400; letter-spacing: -.6px; }
 .welcome-sub { margin: 0 0 14px; max-width: 36em; color: var(--muted); font-size: 12px; line-height: 1.65; }
+.welcome-privacy { margin: 10px 0 0; color: var(--muted); font-size: 10px; line-height: 1.6; }
 .welcome-hint { display: grid; gap: 4px; margin: 0 0 16px; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: 9px; background: var(--panel-soft); color: var(--muted); font-size: 10px; line-height: 1.6; }
 .welcome-hint b { color: var(--body); font-weight: 600; }
 .welcome-hint code { color: var(--jade); font: 10px var(--font-mono); }
@@ -1573,6 +1574,7 @@ p.filter-info { margin: 0; padding: 0 11px 8px; white-space: normal; line-height
 .settings-check { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
 .settings-check input { accent-color: var(--jade); width: 15px; height: 15px; }
 .settings-inline { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 11px; }
+.settings-inline .ghost-btn.is-danger { color: var(--red); border-color: var(--red); }
 .settings-version { color: var(--muted); font: 10.5px var(--font-mono); white-space: nowrap; }
 .settings-select { border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--body); padding: 5px 8px; font: 11px var(--font-ui); }
 .settings-text { width: min(250px, 38vw); border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--body); padding: 5px 8px; font: 11px var(--font-ui); outline: none; }

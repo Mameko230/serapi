@@ -73,7 +73,9 @@ export function create(deps) {
       try {
         var f = deps.filterState();
         return {
-          ok: true, editor: 'new', doc: String(f.doc || ''),
+          // P2-06: filterState's helper doc pathname is never consumed by the
+          // workspace; do not expose a real project/document path over IPC.
+          ok: true, editor: 'new', doc: '',
           active: !!f.active,
           rowIds: Array.isArray(f.rowIds) ? f.rowIds.slice() : [],
           rowNos: Array.isArray(f.rowNos) ? f.rowNos.slice() : [],

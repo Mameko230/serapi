@@ -702,8 +702,11 @@ assert.ok(app.includes('function initHome') && app.includes('function maybeResto
 // Static markup default (B): remember-last-document is checked by default; behavior (default on,
 // same-origin restore, cross-origin refusal, opt-out clears memory) is covered by
 // tests/test_settings_actions.js.
-assert.ok(/id="rememberDocument"[^>]*checked/.test(html),
-  'remember-last-document markup defaults to checked');
+// P2-03: remember-last-document is now opt-in; the markup must not ship a
+// default `checked` attribute (the user has to turn it on explicitly).
+assert.ok(html.includes('id="rememberDocument"'), 'remember-last-document control exists');
+assert.ok(!/id="rememberDocument"[^>]*\bchecked\b/.test(html),
+'remember-last-document markup is opt-in and not checked by default');
 // Static privacy policy (B): background restore classifies Engine routes without sending the
 // document URL in the event payload; no host-contract behavior case covers this payload yet.
 assert.ok(main.includes('engine-route')

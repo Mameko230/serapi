@@ -644,12 +644,31 @@ def _dictionary_query(params):
         entries = [str(e).strip()[:1200] for e in hit.get("entries") or [] if str(e).strip()]
         if entries:
             hits.append({"name": str(hit.get("name") or "词典"), "entries": entries})
-    return {
+    errors = []
+    for item in result.get("errors") or []:
+        if not isinstance(item, dict):
+            continue
+        errors.append({
+            "name": str(item.get("name") or "词典")[:80],
+            "error": str(item.get("error") or "dictionary-invalid")[:80],
+        })
+    if not hits and errors:
+        # P2-07: reuse the clear query error channel; the workspace renders
+        # result.error/detail as "词典查询失败：…", never as a silent empty list.
+        return {
+            "ok": False,
+            "error": errors[0]["error"],
+            "detail": "; ".join("%s: %s" % (e["name"], e["error"]) for e in errors)[:200],
+        }
+    response = {
         "ok": True,
         "word": result.get("word") or word,
         "hits": hits,
         "candidates": [str(c) for c in result.get("candidates") or []][:3],
     }
+    if errors:
+        response["errors"] = errors[:10]
+    return response
 
 
 def _dictionary_info(_params):
@@ -661,13 +680,17 @@ def _dictionary_info(_params):
         name = str(spec.get("name") or "")
         path = str(spec.get("path") or "")
         ready = False
+        error = ""
         if name != "personal" and path:
             try:
                 dictionary = service._dict(path)
                 ready = bool(dictionary and dictionary.ok)
+                if dictionary is not None and not ready:
+                    error = str(getattr(dictionary, "error", "") or "")[:80]
             except Exception:
                 ready = False
-        paths.append({
+                error = "dictionary-load-failed"
+        entry = {
             "name": name,
             "path": path,
             "exists": bool(path) and (
@@ -675,13 +698,20 @@ def _dictionary_info(_params):
                 else Path(str(path) + ".ifo").exists() or Path(str(path) + ".dict.dz").exists()
             ),
             "ready": ready,
-        })
-    return {
+        }
+        if error:
+            entry["error"] = error
+        paths.append(entry)
+    response = {
         "ok": True,
         "personal": str(service.personal.path),
         "personal_exists": bool(service.personal.path.exists()),
         "paths": paths,
     }
+    personal_error = str(getattr(service.personal, "load_error", "") or "")
+    if personal_error:
+        response["personal_error"] = personal_error[:80]
+    return response
 
 
 _WRITE_INTENTS = {"save", "confirm", "reject", "structural", "comment"}
@@ -695,6 +725,9 @@ def _dictionary_add(params):
     service = _dictionary_service()
     if service is None:
         return {"ok": False, "error": "dictionary-unavailable"}
+    personal_error = str(getattr(service.personal, "load_error", "") or "")
+    if personal_error:
+        return {"ok": False, "error": personal_error}
     try:
         entry = service.personal.add(
             term, translation,
@@ -716,6 +749,12 @@ def _dictionary_personal_export(_params):
     service = _dictionary_service()
     if service is None:
         return {"ok": False, "error": "dictionary-unavailable", "detail": _DICT_ERROR}
+    personal_error = str(getattr(service.personal, "load_error", "") or "")
+    if personal_error:
+        # P2-07: do not pretend a rejected/oversized personal library is empty
+        # (the migration consumer treats ok:false as "no import", preserving
+        # both the file and any workspace-local entries).
+        return {"ok": False, "error": personal_error}
     try:
         entries = service.personal.export_entries()
     except Exception as exc:

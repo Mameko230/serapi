@@ -8,6 +8,8 @@ const vm = require('vm');
 const context = { window: null, URL, JSON, Object, Array, String, Number, Boolean, Map, Set, RegExp };
 context.window = context;
 vm.createContext(context);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'persistence-core.js'), 'utf8'),
+  context, { filename: 'persistence-core.js' });
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'tag-profile.js'), 'utf8'),
   context, { filename: 'tag-profile.js' });
 const T = context.SerapiTagProfile;
@@ -198,7 +200,8 @@ T.saveProjectProfile(cstore, T.normalizeProfile({ projectKey: 'https://host|p3',
 ], deleted: ['global:br-later'] }, 'https://host|p3'));
 let conflicts = T.findGlobalRuleConflicts(cstore, newGlobalRule);
 assert.equal(conflicts.length, 1, 'only the unbound same-semantic project rule is a conflict');
-assert.equal(conflicts[0].profileKey, 'https://host|p1');
+assert.equal(conflicts[0].profileKey, T.projectProfileAlias('https://host|p1'),
+  'conflict metadata reports the hashed project alias, never the real project key');
 let beforeCleanup = T.loadProjectProfile(cstore, 'https://host|p1');
 let hitBefore = T.classifyToken({ name: 'mq:rxt', display: '<br>' },
   T.resolveProfile(beforeCleanup, cglobal));
@@ -288,7 +291,7 @@ assert.equal(T.loadProjectProfile(cstore, 'https://host|p3').rules.length, 1,
   };
   uiContext.window = uiContext;
   vm.createContext(uiContext);
-  for (const file of ['tag-core.js', 'tag-profile.js', 'tag-render.js', 'tag-profile-ui.js']) {
+  for (const file of ['persistence-core.js', 'tag-core.js', 'tag-profile.js', 'tag-render.js', 'tag-profile-ui.js']) {
     vm.runInContext(fs.readFileSync(path.join(WS, file), 'utf8'), uiContext, { filename: file });
   }
   uiContext.canonicalTagToken = uiContext.window.SerapiTagCore.canonicalToken;

@@ -55,6 +55,7 @@
 
 - 随包不再内置常用词库；仅 Tomoshi 全量日中词典（StarDict，CC BY-SA 4.0）作为安装器可选组件安装到用户词典目录，是否安装由用户明确勾选决定；其他 StarDict 词典仍由用户自行放置。旧 `.memodesk` 个人库配置路径会自动改写为 `.serapi` 并回退到实际路径。
 - 个人资产查询默认优先个人库，可在 设置 → 术语与记忆 关闭「词典个人库优先」改为普通词典优先；查询不包含 TB；个人词条保存在本机工作区（`localStorage`，旧 `personal.json` 首次查词时合并迁入；sidecar 个人库/StarDict 仅作兼容镜像，写入失败不阻塞本地编辑），不外发。
+- 本地词典读取有界（P2-07）：StarDict `.ifo` ≤1MiB、`.idx` ≤64MiB 且 ≤1,000,000 条、`.dict` 或解压后 `.dz` ≤64MiB、`.dict.dz` 压缩文件 ≤64MiB、解压/压缩比 ≤64；JSON 词典与个人库 ≤16MiB（各 ≤200,000 条）。`.dict.dz` 用 `gzip.GzipFile` 流式计数，不调用全量 `gzip.decompress`；超限/压缩炸弹/截断 idx/越界 offset/畸形 JSON 以 `dictionary-*`/`personal-*` 清晰错误返回，不静默成功、不覆盖原文件；`replace_entries` 是个人库显式修复入口。实测 Tomoshi（idx 11,867,009B/495,646 条；dict.dz 7,472,683B→解压 23,092,698B，ratio 3.09）在限内。
 - Jitendex（`.mdx/.mdd`）未内置；需要 MDict 支持时另行实现。
 - 日语活用还原覆盖常见形，不保证与 Yomitan 全规则一致；繁简转换只用于释义展示。
 - 本地 StarDict 读取器只支持 `.ifo/.idx/.dict(.dz)`，不支持压缩 `.idx.gz`；不支持 MDict。
@@ -89,6 +90,7 @@
 - 用户数据目录是 `~/.serapi/`；旧 `~/.memodesk/` 首次启动迁移配置、草稿和个人资产。
 - Chromium profile/session 独立于用户数据；升级前会清理本地 profile 的打包副本，避免登录态/Cookie 进入发布包。
 - 发布包不得包含开发机 memoQ URL、Cookie、项目名/正文、个人词典或账号信息。
+- workspace 带 CSP（无 inline script、无 unsafe-eval、`connect-src 'none'`；内联 style 属性为受控例外）；`SERAPI_NET_LOG` 默认不写响应体，只有显式 `SERAPI_NET_LOG_BODY=1` 才写经结构脱敏的 400 字 body（仍需人工检查）；perf 日志字段白名单、证书错误日志只写 origin/subject hash；打包版不开放 remote debugging、debug/invoke 只输出安全 shape；`host:capture` 已移除。
 - 真实 URL、项目/文档/术语库 GUID、原文/译文、抓包样例、截图中的真实内容一律脱敏；测试只用合成 fixture，且标 `synthetic: true`。
 
 ## 当前未闭环
@@ -113,7 +115,8 @@
 
 ## 2026-12-03 首页/自动恢复边界
 
-- “记住上次打开的文档及所在段”默认勾选，只保存在本机 localStorage（文档 URL 与按文档的段号/行身份映射）；包含文档 URL 的 GUID，只在本机使用，不进入日志/Release；取消勾选会同时清除两者。
+- “记住上次打开的文档及所在段”默认**不勾选**；显式勾选后才在本机 localStorage 保存完整上次文档 URL（含 origin、项目/文档 GUID）和按 canonical 文档 hash 保存的段号/行身份映射。项目 Tag 规则与快捷术语库记忆的 map key 使用 hash 项目 alias，落盘不含真实 `origin|projectGUID`。只在本机使用，不进入日志/Release。取消勾选或移除已保存服务器会清除上次文档地址、段记忆与项目 Tag 规则（不删未保存草稿）。
+- 设置 → 术语与记忆 → 「清除本机文档痕迹」经危险确认后会同时删除上述 URL/段记忆/项目 Tag 规则与全部本地草稿（含未保存译文，不可撤销）；不会退出登录、删除词典、服务器列表或其他设置。清理登录态、退出登录或 Chromium profile 迁移不会清除 localStorage 中的文档/Tag/草稿数据，需要时使用该设置入口。
 - 自动恢复依赖已保存服务器和本机 Chromium cookie；cookie 失效时回首页提示登录，不自动弹连接页。
 - 没有上次文档时只能恢复到 memoQ 任务列表，需要用户打开文档后进入工作区。
 - 首页空态不加载段列表；连接页是唯一连接入口。

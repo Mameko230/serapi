@@ -7,8 +7,17 @@ const vm = require('vm');
 
 const SOURCE = fs.readFileSync(
   path.join(__dirname, '..', 'electron', 'workspace', 'workspace-preferences.js'), 'utf8');
+const CORE_SOURCE = fs.readFileSync(
+  path.join(__dirname, '..', 'electron', 'workspace', 'persistence-core.js'), 'utf8');
 const MAP_KEY = 'serapi:quickTermMemoryByProject';
 const LEGACY_KEY = 'serapi:quickTermMemory';
+
+const coreContext = { window: {}, console, JSON, Object, Array, String, Number, Boolean, Math, URL };
+coreContext.window = coreContext;
+vm.createContext(coreContext);
+vm.runInContext(CORE_SOURCE, coreContext);
+const P = coreContext.window.SerapiPersistenceCore;
+const alias = (projectKey) => P.hashedKeyAlias(projectKey);
 
 function makeStorage(initial) {
   const data = Object.assign({}, initial || {});
@@ -23,10 +32,11 @@ function makeStorage(initial) {
 }
 
 function makeApi(storage, projectKey) {
-  const context = { window: {}, console, Date, JSON, Array, String, Object, Number, Math };
+  const context = { window: {}, console, Date, JSON, Array, String, Object, Number, Math, URL };
   context.window = context;
   context.window.serapiHost = { setEngineAutoClose: async () => {} };
   vm.createContext(context);
+  vm.runInContext(CORE_SOURCE, context);
   vm.runInContext(SOURCE, context);
   const api = context.window.SerapiWorkspacePreferences.create({
     document: { querySelector: () => null }, window: context.window, storage,
@@ -52,7 +62,9 @@ const assertNoLegacyWrite = (storage, label) => {
   assert.deepStrictEqual(JSON.parse(JSON.stringify(api.readQuickTermMemory())), { guid: 'tb1', name: 'A' },
     'the current project entry wins over the legacy global selection');
   api.rememberQuickTerm('tb2', 'B');
-  assert.strictEqual(JSON.parse(storage.getItem(MAP_KEY)).p1.guid, 'tb2');
+  assert.strictEqual(JSON.parse(storage.getItem(MAP_KEY))[alias('p1')].guid, 'tb2');
+  assert.ok(!storage.getItem(MAP_KEY).includes('"p1"'),
+    'the project map key is hashed instead of persisting the plaintext project key');
   assert.strictEqual(storage.getItem(LEGACY_KEY), null,
     'remembering removes the legacy global selection');
   assertNoLegacyWrite(storage, 'remember');
@@ -70,8 +82,9 @@ const assertNoLegacyWrite = (storage, label) => {
   const api = makeApi(storage, 'p1');
   assert.deepStrictEqual(JSON.parse(JSON.stringify(api.readQuickTermMemory())), legacy,
     'a known project adopts the legacy global selection on first read');
-  assert.deepStrictEqual(JSON.parse(storage.getItem(MAP_KEY)).p1, legacy,
-    'the migrated selection is stored under the current project key');
+  assert.deepStrictEqual(JSON.parse(storage.getItem(MAP_KEY))[alias('p1')], legacy,
+    'the migrated selection is stored under the hashed current-project alias');
+  assert.ok(!storage.getItem(MAP_KEY).includes('"p1"'), 'the quick-term map key is hashed');
   assert.strictEqual(storage.getItem(LEGACY_KEY), null,
     'the legacy global key is removed after the migration');
   assertNoLegacyWrite(storage, 'migration');
@@ -91,7 +104,7 @@ const assertNoLegacyWrite = (storage, label) => {
     'another project does not inherit the migrated termbase');
   assert.strictEqual(storage.getItem(LEGACY_KEY), null,
     'reading another project never resurrects the legacy global key');
-  assert.strictEqual(JSON.parse(storage.getItem(MAP_KEY)).p2, undefined,
+  assert.strictEqual(JSON.parse(storage.getItem(MAP_KEY))[alias('p2')], undefined,
     'reading another project does not seed a p2 entry');
 
   // Remembering a project termbase removes a re-appeared legacy key and never
@@ -104,8 +117,8 @@ const assertNoLegacyWrite = (storage, label) => {
   assert.ok(!storage.writes.slice(writesBeforeRemember).some(([key]) => key === LEGACY_KEY),
     'remember never writes the legacy global key');
   const map = JSON.parse(storage.getItem(MAP_KEY));
-  assert.strictEqual(map.p1.guid, 'tb3');
-  assert.strictEqual(map.p2, undefined, 'remembering p1 does not leak its termbase into p2');
+  assert.strictEqual(map[alias('p1')].guid, 'tb3');
+  assert.strictEqual(map[alias('p2')], undefined, 'remembering p1 does not leak its termbase into p2');
 }
 
 // --- Unknown project key: the legacy global entry must not leak into default -

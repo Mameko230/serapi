@@ -33,6 +33,7 @@ tests/fixtures/*      ->  合成、脱敏数据
 - **Store** 是 workspace 可观察状态的单一入口；读取用 selector，写回通过明确 action/setter。
 - **Async**：QA、hits、detail、context 的迟到响应必须走 generation gate，旧响应不得覆盖新段。
 - **Persistence**：草稿、Tag rules、sidecar config 都有 schema 版本；迁移必须兼容旧版本并拒绝未来版本。
+- **Privacy by default（ADR-0033）**：本地文档/项目标识落盘必须用 hash key；记住上次文档默认 opt-in；清除入口必须显式危险确认并说明是否含草稿；日志默认不含正文/真实项目名/主机名，诊断开关只记录安全 shape；外部词典/JSON 资源必须有大小/解压/条目上限。
 
 ## 2.1 单一语义路径与结构不变式（ADR-0032）
 

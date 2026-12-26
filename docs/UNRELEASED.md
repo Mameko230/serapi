@@ -14,6 +14,7 @@
 - E431–E437 宿主/构建：清空或替换壁纸后旧 legacy 背景不再回潮；原生更新对话框失败不再吞、非 Windows 不下载 Setup；安装包文件名版本必须等于 release tag；`dist:zip` 补 prepare/verify；SidecarClient spawn/stream error 不再崩溃且可重启；旧 injectId 的 bridge 状态不再覆盖新代次；`SERAPI_NET_LOG` 响应体按 README 脱敏。
 - E438–E441 安全 P1：workspace 禁止任意导航/window.open/拖放导航且 SSO 弹窗不带 engine preload；更新下载只接受 main 官方检查绑定的 version/URL/digest；Engine 只在受信 origin 注入并校验 sender/frame/事件白名单，页面推送 bridge-ready/status 不再覆盖健康；`sidecar:call` 只允许 workspace 必要的 12 个方法，遗留 cookie.load/save/load_secure/save_secure 从 sidecar 移除。
 - E442 同文档 TM 跳转残余：已加载窗口命中非当前弱相似行、但 TM hit 明确指向窗口外 rowNo 时也必须全文搜索，避免跳到错误相似段。
+- E443–E453 P2 隐私加固（11 项全收口，ADR-0033）：Cookie 只提升受信 memoQ host；日志结构脱敏并按默认不写 body、perf 白名单、证书主机名 hash、删除 host:capture；workspace 加 CSP；诊断 env 限 dev/loopback/安全 shape；bridge 事件默认不带 pathname；词典读取有界；localStorage 文档/项目键 hash 化、记住上次文档改显式 opt-in、设置新增“清除本机文档痕迹”危险确认入口。
 - E404 冷启动登录后打开带记忆段的文档不自动回工作区：E385 的 jumpToRows 取行绕过了只监听 listRows 的自动收起；两种取行 API 统一触发一次性自动返回，并真正遵守“引擎自动关闭”开关。
 - E403 同文档 TM 两段相似结果往返跳转：已加载窗口先匹配到当前段后不再查全文，误报“TM 结果就是当前段”；当前段命中后继续查全文并选真正的原段。
 - E402 切段肉眼卡顿：相似句抽屉隐藏时每次选择仍同步全量计算候选；改用签名/相似度缓存与预计算相似表，相邻段切换不重算全量。
@@ -23,6 +24,17 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | E443 P2-01 会话 Cookie 只提升受信 memoQ host（配置/历史 origin 派生 allowlist，未知 fail-closed），第三方 SSO/OAuth Cookie 不续期 | 本 PR | agent | electron/tests/session-cookies-contract.js 先红后绿；待真机 |
+| 待发版 | fix | E444 P2-02 URL/body 结构脱敏：projects/docs 路径段任意值→`<project>`/`<doc>`，GUID/hex/query/userinfo 遮蔽；纯函数 electron/log-redact.js | 本 PR | agent | electron/tests/log-redact-contract.js + host-contract；待真机 |
+| 待发版 | fix | E445 P2-03 本地持久化隐私：row memory/tag profile/quick-term map key hash 化（旧明文读迁移）；remember 默认 opt-out；forget/off 清 URL+记忆+项目规则不删草稿；设置新增清除本机文档痕迹（确认后含草稿） | 本 PR | agent | tests/test_audit_privacy_workspace.js、test_audit_privacy_clear.js + 回归；待真机 |
+| 待发版 | fix | E446 P2-04 workspace 新增 CSP meta（default-src none、script-src self、无 unsafe-eval；style inline 受控例外） | 本 PR | agent | electron/tests/privacy-hardening-contract.js testWorkspaceCsp；待真机 |
+| 待发版 | fix | E447 P2-05 诊断 env 收窄：REMOTE_DEBUG 仅未打包+loopback；ENGINE_INVOKE 只打安全 shape；DEBUG 文本/URL 脱敏；CAPTURE_WRITE 警告仅隔离/合成 | 本 PR | agent | privacy-hardening-contract testDiagnosticEnv；待真机 |
+| 待发版 | fix | E448 P2-06 bridge 事件默认不附 pathname，main 转发剥离 url/pathname doc，filterState.doc 不再返回真实路径 | 本 PR | agent | tests/test_audit_bridge_privacy.js；待真机 |
+| 待发版 | fix | E449 P2-07 本地词典/JSON 读取上限：StarDict ifo/idx/dict/dz/JSON 大小、解压上限、压缩比、条目数；流式 GzipFile 拒炸弹；清晰错误通道 | 本 PR | agent | tests/test_audit_bridge_dictionary_limits.py；待真机 |
+| 待发版 | fix | E450 P2-08 perf:log 结构白名单：只允许固定键/有限数/布尔/安全短标识，字符串正文与未知 payload 丢弃；坏 payload 返回 perf-bad-payload | 本 PR | agent | privacy-hardening-contract testPerfLogSchema；待真机 |
+| 待发版 | fix | E451 P2-09 删除不可达的 host:capture 任意路径写 PNG handler | 本 PR | agent | privacy-hardening-contract testCaptureHandlerRemoved；无需真机 |
+| 待发版 | fix | E452 P2-10 certificate-error 日志只写 origin/subject 稳定 8 位 hash（issuer/error/trusted 保留），不写真实客户主机名 | 本 PR | agent | net-trust-contract + privacy-hardening-contract；待真机 |
+| 待发版 | fix | E453 P2-11 SERAPI_NET_LOG 默认不写 body/#BODY；仅 SERAPI_NET_LOG_BODY=1 opt-in，仍结构脱敏+截断；文档改为需人工检查 | 本 PR | agent | host-contract testEngineBodyLogRedaction（默认零 body）+ privacy-hardening-contract；待真机 |
 | 待发版 | ui | E405 译文含原文不存在的 tag 时只在 QA 列表提示：编辑器目标 Tag pill 增加红色 `!` 警示和“原文不存在”说明，随 QA 同步清除/保留 | 本 PR | agent | 194/194 + Electron 12/12 + check_arch；行为回归先红后绿；待真机复测 |
 | 待发版 | fix | E406 写回/确认成功后立即切行不再误判 stale：事务仍收尾、草稿/待核验清除、异步 statusNote 不写新当前行 | 本 PR | agent | tests/test_audit_write_path.js 先红后绿；待真机 |
 | 待发版 | fix | E407 过期/被取代 confirm ack（含 pending）不得覆盖新状态、清待核验或改 pin | 本 PR | agent | tests/test_audit_write_path.js 先红后绿；待真机 |
@@ -105,6 +117,23 @@
 - **守卫与最小验证**：新增行为测试 20+ 个（`tests/test_audit_*`、`tests/test_audit_bridge_*`、`tests/test_audit_editor_*`、`electron/tests/security-contract.js`、`sidecar-client-contract.js`、`engine-event-order-contract.js`），均先红后绿；既有 `test_editor_input.js`/`test_f9_insert.js`/`test_document_switch.js` 的旧断言迁移为更正确的按行 runs/带 tokens 契约；`tests/test_auto_advance_focus.js`/`test_filter_runtime.js`/`test_hits_core.js` 增补 E408/E442 回归。全量门禁结果见下（最终在集成后重跑）。
 - **待真机**：本批次全部先写“已实现，待真机验证”，重点见 `docs/SMOKE.md` 的 E406–E442 批次节；真实 memoQ 下受信 origin/SSO、真实更新下载/安装、真实 Windows 打包 zip、真实 memoQ 响应信封与 opaque rowId wire 兼容、物理 IME 与跨行粘贴、带 Tag 行光标/滚动、写回/确认飞行中切行、确认后状态轮询都需复测。
 - **回滚**：各 E 组可独立回滚对应 owner 文件与新增测试；E410 不影响旧草稿读取（旧 tokens:null 仍按旧语义，只是不再生成）；E438–E441 为高安全收益，不建议回滚；如真实 memoQ 需要额外 origin，应扩展可信来源白名单而非恢复任意 http(s) 注入。
+
+### E443–E453 P2-01…P2-11 隐私/诊断/资源上限收口（2026-12-26）
+
+- **分类/决策（C；[ADR-0033](adr/0033-privacy-minimization-and-diagnostic-boundaries.md) accepted，修订 ADR-0023/0031/0032）**：本轮只收窄本地数据、日志、诊断与资源边界，不新增网络目的地/遥测，不改草稿 schema/wire 协议。
+- **E443 P2-01**：`sessionCookiesToPromote(cookies, allowedHosts)` 只提升 host 精确匹配当前 memoQ 受信 origin（`memoq_url`/`SERAPI_ENGINE_URL`/`server_history`/受信 `lastEngineDocumentUrl` 派生）或 `.memoqworld.com` 租户父域的 Cookie；未传 allowlist 返回空（fail-closed）；第三方 SSO/OAuth Cookie 不再被续期 30 天。守卫 `electron/tests/session-cookies-contract.js`。
+- **E444 P2-02**：新增 `electron/log-redact.js` 纯模块：把 `/memoqweb/editor/projects/<任意>/docs/<任意>` 结构替换为 `<project>`/`<doc>`（非 GUID 名称/短 id 也脱敏），处理绝对/相对 URL、GUID、长 hex、query/userinfo/fragment；`redactSourceUrl` 只留 basename/脱敏 URL；main 复用该模块并加入打包 files。守卫 `electron/tests/log-redact-contract.js` + `host-contract.js`。
+- **E445 P2-03**：`persistence-core` 新增 canonical URL hash/alias/migrate/clear 纯函数；`lastSegmentByDocument` key 改文档 hash（读写/恢复/删除/清除统一，旧 URL key 读时迁移，写失败不丢）；`tagProfile` 落盘 key 与 body `projectKey`、`quickTermMemoryByProject` map key 改 `h:<hash>` alias，旧明文迁移（先验证新写成功再删旧）；remember 默认 opt-out（无 key=关闭，HTML 不默认 checked，仅显式 `'1'` 才写/恢复 `lastDocumentUrl`）；toggle off 与 `forget_server` 成功清 lastDocumentUrl+row memory+全部项目 tag profile（不碰草稿）；设置→术语与记忆新增“清除本机文档痕迹”危险确认，确认后同时清全部 `serapi:draft:*`（明示未保存译文，取消/失败不谎报）；不改草稿 key/schema，`app.js` 0 行变化；README/页面文案说明登录态清理/profile 迁移不清 localStorage。守卫 `tests/test_audit_privacy_workspace.js`、`tests/test_audit_privacy_clear.js` + 相关回归。
+- **E446 P2-04**：`electron/workspace/index.html` 首个脚本前加 CSP meta（`default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`）；扫描 92 个外链脚本/0 inline script/0 on* 事件/4 inline style/data+blob 图后确认兼容依据。守卫 `electron/tests/privacy-hardening-contract.js::testWorkspaceCsp`；待真实 Electron 启动复测。
+- **E447 P2-05**：`SERAPI_REMOTE_DEBUG` 仅 `!app.isPackaged` 生效，`remote-allow-origins` 仅 `http://127.0.0.1:<port>`/`http://localhost:<port>`；`SERAPI_ENGINE_INVOKE` 只打印安全 shape（ok/error 码/valueType/白名单 keys/size），不打印结果内容；`SERAPI_DEBUG` 的文本/源 URL 结构脱敏；`SERAPI_CAPTURE_WRITE`/CAPTURE 文档警告必须隔离 profile + 合成文档（会真实写回/截图）。守卫 `privacy-hardening-contract.js::testDiagnosticEnv`；electron/README 同步。
+- **E448 P2-06**：`bridge.__md.push` 默认不附 `location.pathname`（显式 `url:null` 保留、字符串 url→null、pathname/URL 型 `doc` 剥离）；main `engine:bridge` 转发到 workspace 前再 `delete data.url` 与 pathname 型 `data.doc`；`filterState().doc` 不再返回真实 pathname。守卫 `tests/test_audit_bridge_privacy.js`（全桥真实推送：无 project/doc GUID/pathname；ready/status 不变）；main defense-in-depth 由 `security-contract`/`test_audit_bridge_privacy` 覆盖静态+行为。
+- **E449 P2-07**：`serapi_shared/assets.py` 设置 StarDict `.ifo` ≤1MiB、`.idx` ≤64MiB 且 ≤1,000,000 条、`.dict`/`.dz` 解压后 ≤64MiB、`.dz` 压缩 ≤64MiB、压缩比 ≤64、JSON 词典/个人库 ≤16MiB 且 ≤200,000 条；`.dz` 用 `gzip.GzipFile` 流式计数（禁止全量 `gzip.decompress`），idx offset/size 校验；超限/畸形给出 `dictionary-*`/`personal-*` 清晰错误，`add` 不覆盖坏文件；Tomoshi 实测 idx 11.9MB/495,646 条、dict 解压 23.1MB/ratio 3.09 在限内。sidecar `dictionary.query/info/personal.export/add` 透传错误。守卫 `tests/test_audit_bridge_dictionary_limits.py`；docs/LIMITATIONS.md 写明上限。
+- **E450 P2-08**：main `sanitizePerfPayload` 只允许固定顶层键 `at/hidden/focused/buckets/longTasks/longFrames`、有限数值/布尔/安全短 key；未知字符串/对象/数组/长文本丢弃，坏 payload 返回 `perf-bad-payload`；`perf:log` 先 sanitize 后写。守卫 `privacy-hardening-contract.js::testPerfLogSchema`。
+- **E451 P2-09**：删除 main 未使用的 `host:capture`（任意 target 写 PNG）handler；preload 仍不暴露 capture。守卫 `privacy-hardening-contract.js::testCaptureHandlerRemoved`（preload 无 capture 仍暴露 serapiHost 断言）。
+- **E452 P2-10**：`net-trust.originTag/textTag` 提供稳定 8 位 sha256；`certificate-error` 日志写 `origin`/`originTag`、`subject`/`subjectTag` hash（issuer/error/trusted 保留），不再写真实客户主机名/subject；README/net-trust 测试更新。守卫 `electron/tests/net-trust-contract.js` + `privacy-hardening-contract.js::testCertificateLogTags`。
+- **E453 P2-11**：`SERAPI_NET_LOG` 默认不 attach CDP body debugger、不写 `#BODY`（所有账号/项目名/正文都不落盘）；只有 `SERAPI_NET_LOG_BODY=1` 才用原结构脱敏+400 字符截断写 body（仍警告需人工检查）；CONTRIBUTING/AGENT_CHECKLIST/electron/README 删“可直接贴 issue”，明确 opt-in 与人工检查。守卫 `host-contract.js::testEngineBodyLogRedaction` 分默认零 body 与 opt-in 脱敏两段 + `privacy-hardening-contract.js::testBodyOptInDocs`。
+- **待真机**：全部离线行为通过，真实 memoQ/Windows 安装版下的 SSO Cookie/登录续期、CSP 下 92 脚本与动态样式/背景、dev CDP loopback 客户端、真实证书错误日志 hash、真实 400 默认无 body/opt-in 脱敏、真实升级迁移 hash 的 localStorage 与清理入口、Tomoshi 大词典加载与错误 UI 均待见 `docs/SMOKE.md` 的 P2 节。
+- **回滚/兼容**：安全默认变更不建议回滚；本地 key hash 迁移是单向的，降级旧版本会看不到记忆/Tag 规则（草稿 key 不变、服务端不受影响），回滚前应导出/备份 profile；draft 正文按 P0-03 仍是本机 localStorage 明文，仅显式“清除本机文档痕迹”会删除，不做伪加密。词典超限会明确拒绝而非静默成功。
 
 ### E404 冷启动登录后打开带记忆段文档不自动回工作区（2026-12-26，A 类缺陷修复）
 

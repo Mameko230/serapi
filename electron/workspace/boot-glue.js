@@ -363,6 +363,9 @@ function getSettingsActionsController() {
     skipCurrentUpdate,
     renderSettingsState,
     initQaSettings,
+    appConfirm,
+    clearSegmentMemory,
+    refreshTagProfile,
   });
   return settingsActionsController;
 }
@@ -425,6 +428,7 @@ function getHomeViewController() {
     getCurrentDocumentUrl: () => getCurrentDocumentUrl(),
     getVirtualDocumentUrl: () => getVirtualDocumentUrl(),
     clearSegmentMemory,
+    refreshTagProfile,
   });
   return homeViewController;
 }

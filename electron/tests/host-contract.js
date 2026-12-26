@@ -16,6 +16,7 @@ const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
 const pkg = JSON.parse(read('package.json'));
 const main = read('main.js');
 const preload = read('preload.js');
+const logRedact = read('log-redact.js');
 const workspace = read(path.join('workspace', 'index.html'));
 const workspaceCss = read(path.join('workspace', 'styles.css'));
 const workspaceJs = read(path.join('workspace', 'app.js')) + '\n' + read(path.join('workspace', 'target-selection.js')) + '\n' + read(path.join('workspace', 'tag-render.js')) + '\n' + read(path.join('workspace', 'segment-list.js')) + '\n' + read(path.join('workspace', 'engine-sync.js')) + '\n' + read(path.join('workspace', 'segment-select.js')) + '\n' + read(path.join('workspace', 'tag-profile-ui.js')) + '\n' + read(path.join('workspace', 'editor-render.js')) + '\n' + read(path.join('workspace', 'write-back.js')) + '\n' + read(path.join('workspace', 'filter-glue.js')) + '\n' + read(path.join('workspace', 'workspace-panels.js')) + '\n' + read(path.join('workspace', 'boot-glue.js')) + '\n' + read(path.join('workspace', 'window-background.js')) + '\n' + read(path.join('workspace', 'home-view.js')) + '\n' + read(path.join('workspace', 'workspace-splitter.js')) + '\n' + read(path.join('workspace', 'engine-events.js')) + '\n' + read(path.join('workspace', 'segment-detail.js')) + '\n' + read(path.join('workspace', 'status-sync.js')) + '\n' + read(path.join('workspace', 'qa-intelligence.js')) + '\n' + read(path.join('workspace', 'dictionary-view.js'));
@@ -167,7 +168,7 @@ assert.match(workspaceJs, /showConnectError/, 'workspace has one error surface f
 // Login diagnostics must stay opt-in and must never write a real server URL.
 assert.match(main, /SERAPI_NET_LOG/, 'engine session can log requests for diagnosis');
 assert.match(main, /attachNetLog\(/, 'the net log attaches to the shared engine session');
-assert.match(main, /<host>/, 'the net log masks the server host');
+assert.match(logRedact, /<host>/, 'the net log masks the server host');
 assert.match(main, /onErrorOccurred/, 'the net log records failed requests, not only completed ones');
 // Clean-room login test: a stale Chromium profile can make memoQ answer 400 on
 // the login POST, so the diagnostic run must be able to ignore the old snapshot.
@@ -2087,7 +2088,7 @@ function createLoginPageCookieHarness() {
     URL, WeakSet, String, Promise, Object,
   };
   const context = vm.createContext(sandbox);
-  vm.runInContext(mainSlice('const loginCookieResetViews = new WeakSet();', '// Keep request paths usable'),
+  vm.runInContext(mainSlice('const loginCookieResetViews = new WeakSet();', 'function attachNetLog(profile, target) {'),
     context, { filename: 'main.js#login-page-cookies' });
   return {
     logs, errors, sandbox,
@@ -2165,83 +2166,121 @@ async function testStaleLoginPageCookies() {
   }
 }
 
-// The opt-in SERAPI_NET_LOG body log is documented as masked: a 4xx/5xx body
-// that echoes the request URL / document GUID / query string must not write
-// those identifiers verbatim.
+// SERAPI_NET_LOG defaults to request metadata only (P2-11). Response bodies are
+// opt-in (SERAPI_NET_LOG_BODY=1) and then structurally redacted (P2-02): hosts,
+// query values, project/document names, GUIDs and long hex ids never survive;
+// readable names and short ids are masked by path position.
 async function testEngineBodyLogRedaction() {
-  const lines = [];
-  const sandbox = {
-    console: silentConsole(),
-    URL, JSON, String, RegExp, Object, Promise, Error, Buffer,
-    fs: { appendFileSync: (_target, line) => lines.push(String(line)) },
-  };
-  const context = vm.createContext(sandbox);
-  vm.runInContext(mainSlice('function redactRequestUrl(raw) {', 'function shouldInject(url) {'),
-    context, { filename: 'main.js#net-log-redaction' });
-
+  const { redactRequestUrl, redactResponseBody, redactSourceUrl } = require('../log-redact');
   const guid = '11111111-2222-3333-4444-555555555555';
   const docGuid = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
   const hexId = '0123456789abcdef0123456789abcdef';
-  const requestUrl = `https://memoq.invalid/memoqweb/editor/projects/${guid}/docs/${docGuid}?token=secret-token`;
+  const requestUrl = `https://memoq.invalid/memoqweb/editor/projects/secret-project/docs/secret-doc?token=secret-token`;
   const body = JSON.stringify({
     error: 'bad request',
-    request: requestUrl,
+    request: `https://memoq.invalid/memoqweb/editor/projects/secret-project/docs/secret-doc?token=secret-token`,
     related: `https://memoq.invalid/admin/projects/${guid}?tab=1`,
     documentId: guid,
     hash: hexId,
+    account: 'alice@example.test',
+    content: 'SYNTHETIC_BODY_TEXT_MARKER',
   });
-  let debugMessage = null;
-  const webContents = {
-    debugger: {
-      attach() {},
-      detach() {},
-      on(_event, cb) { debugMessage = cb; },
-      sendCommand(command, params) {
-        if (command === 'Network.getResponseBody') {
-          if (params && params.requestId === 'r2') {
-            return Promise.resolve({ base64Encoded: true, body: Buffer.from(body, 'utf8').toString('base64') });
+
+  function bodyLogHarness(bodyEnabled) {
+    const lines = [];
+    const sandbox = {
+      console: silentConsole(),
+      URL, JSON, String, RegExp, Object, Promise, Error, Buffer,
+      process: { env: bodyEnabled ? { SERAPI_NET_LOG_BODY: '1' } : {} },
+      fs: { appendFileSync: (_target, line) => lines.push(String(line)) },
+      redactRequestUrl, redactResponseBody, redactSourceUrl,
+    };
+    const context = vm.createContext(sandbox);
+    vm.runInContext(mainSlice('function attachEngineBodyLog(webContents, target) {', 'function engineOriginOf(raw) {'),
+      context, { filename: 'main.js#net-log-body' });
+    let debugMessage = null;
+    let attachCalls = 0;
+    const webContents = {
+      debugger: {
+        attach() { attachCalls += 1; },
+        detach() {},
+        on(_event, cb) { debugMessage = cb; },
+        sendCommand(command, params) {
+          if (command === 'Network.getResponseBody') {
+            if (params && params.requestId === 'r2') {
+              return Promise.resolve({ base64Encoded: true, body: Buffer.from(body, 'utf8').toString('base64') });
+            }
+            return Promise.resolve({ body });
           }
-          return Promise.resolve({ body });
-        }
-        return Promise.resolve();
+          return Promise.resolve();
+        },
       },
-    },
-    once() {},
-  };
-  sandbox.attachEngineBodyLog(webContents, 'synthetic-net.log');
-  assert.equal(typeof debugMessage, 'function', 'the debugger message listener is attached');
-  debugMessage(null, 'Network.responseReceived', { requestId: 'r1', response: { status: 400, url: requestUrl } });
-  debugMessage(null, 'Network.loadingFinished', { requestId: 'r1' });
-  await new Promise((resolve) => setTimeout(resolve, 0));
+      once() {},
+    };
+    sandbox.attachEngineBodyLog(webContents, 'synthetic-net.log');
+    return {
+      lines, sandbox, webContents,
+      attachCalls: () => attachCalls,
+      hasListener: () => typeof debugMessage === 'function',
+      fire: (id, status) => debugMessage(null, 'Network.responseReceived', { requestId: id, response: { status, url: requestUrl } }),
+      finish: (id) => debugMessage(null, 'Network.loadingFinished', { requestId: id }),
+    };
+  }
 
-  const bodyLine = lines.find((line) => line.startsWith('#BODY '));
-  assert.ok(bodyLine, 'the 4xx body is still logged');
-  assert.match(bodyLine, /^#BODY 400 https:\/\/<host>\/memoqweb\/editor\/projects\/<guid>\/docs\/<guid>\?<query> /,
-    'the request URL keeps only its redacted shape');
-  assert.ok(!bodyLine.includes('memoq.invalid'), 'the real host never enters the log');
-  assert.ok(!bodyLine.includes('secret-token'), 'query values in the body are removed');
-  assert.ok(!bodyLine.includes(guid), 'document GUIDs echoed in the body are masked');
-  assert.ok(!bodyLine.includes(docGuid), 'all GUIDs echoed in the body are masked');
-  assert.ok(!bodyLine.includes(hexId), 'long hex ids echoed in the body are masked');
-  assert.ok(bodyLine.includes('<guid>'), 'GUID placeholders are written');
-  assert.ok(bodyLine.includes('<id>'), 'id placeholders are written');
-  assert.ok(bodyLine.includes('https://<host>/admin/projects/<guid>?<query>'),
-    'absolute URLs embedded in the body are redacted the same way');
-  assert.ok(bodyLine.includes('bad request'), 'non-identifying diagnostic text remains usable');
-  assert.ok(bodyLine.length < 700, 'the body stays truncated');
+  // Default: no response body, no CDP debugger attach. Account/project/content
+  // markers in the synthetic body must never reach the log file.
+  {
+    const h = bodyLogHarness(false);
+    assert.equal(h.attachCalls(), 0, 'by default no CDP debugger is attached for body logging');
+    assert.equal(h.hasListener(), false, 'no response-body listener exists by default');
+    assert.deepEqual(h.lines, [], 'the default net log contains no #BODY lines and no body markers');
+    const joined = h.lines.join('\n');
+    for (const marker of ['alice@example.test', 'secret-project', 'secret-doc', 'SYNTHETIC_BODY_TEXT_MARKER']) {
+      assert.ok(!joined.includes(marker), `default net log never contains ${marker}`);
+    }
+  }
 
-  // CDP may return the body base64-encoded. Decode before redacting; otherwise
-  // the raw encoded request URL/GUIDs would be written untouched.
-  debugMessage(null, 'Network.responseReceived', { requestId: 'r2', response: { status: 500, url: requestUrl } });
-  debugMessage(null, 'Network.loadingFinished', { requestId: 'r2' });
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  const encodedLine = lines.find((line) => line.startsWith('#BODY 500 '));
-  assert.ok(encodedLine, 'the base64 body is decoded and logged');
-  assert.ok(!encodedLine.includes('memoq.invalid'), 'a base64 body does not leak the host');
-  assert.ok(!encodedLine.includes(guid) && !encodedLine.includes(docGuid), 'a base64 body does not leak GUIDs');
-  assert.ok(!encodedLine.includes('secret-token'), 'a base64 body does not leak query values');
-  assert.ok(encodedLine.includes('<guid>') && encodedLine.includes('<id>'),
-    'identifiers in a base64 body are replaced with placeholders');
+  // Opt-in: structurally redacted body is logged; the free-text caveat remains.
+  {
+    const h = bodyLogHarness(true);
+    assert.equal(h.attachCalls(), 1, 'SERAPI_NET_LOG_BODY=1 attaches the passive debugger');
+    assert.equal(h.hasListener(), true, 'the opt-in debugger message listener is attached');
+    h.fire('r1', 400);
+    h.finish('r1');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const bodyLine = h.lines.find((line) => line.startsWith('#BODY '));
+    assert.ok(bodyLine, 'the opt-in 4xx body is logged');
+    assert.match(bodyLine, /^#BODY 400 https:\/\/<host>\/memoqweb\/editor\/projects\/<project>\/docs\/<doc>\?<query> /,
+      'the request URL keeps only its structural redacted shape');
+    assert.ok(!bodyLine.includes('memoq.invalid'), 'the real host never enters the log');
+    assert.ok(!bodyLine.includes('secret-token'), 'query values in the body are removed');
+    assert.ok(!bodyLine.includes('secret-project') && !bodyLine.includes('secret-doc'),
+      'readable project/document names echoed in the body are masked');
+    assert.ok(!bodyLine.includes(guid), 'document GUIDs echoed in the body are masked');
+    assert.ok(!bodyLine.includes(hexId), 'long hex ids echoed in the body are masked');
+    assert.ok(bodyLine.includes('<project>') && bodyLine.includes('<doc>'), 'structural placeholders are written');
+    assert.ok(bodyLine.includes('<guid>'), 'GUID placeholders are written for standalone ids');
+    assert.ok(bodyLine.includes('<id>'), 'id placeholders are written');
+    assert.ok(bodyLine.includes('https://<host>/admin/projects/<project>?<query>'),
+      'absolute URLs embedded in the body are structurally redacted');
+    assert.ok(bodyLine.includes('bad request'), 'non-identifying diagnostic text remains usable');
+    assert.ok(bodyLine.length < 700, 'the body stays truncated');
+
+    // CDP may return the body base64-encoded. Decode before redacting; otherwise
+    // the raw encoded request URL/identifiers would be written untouched.
+    h.fire('r2', 500);
+    h.finish('r2');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const encodedLine = h.lines.find((line) => line.startsWith('#BODY 500 '));
+    assert.ok(encodedLine, 'the base64 body is decoded and logged');
+    assert.ok(!encodedLine.includes('memoq.invalid'), 'a base64 body does not leak the host');
+    assert.ok(!encodedLine.includes(guid) && !encodedLine.includes('secret-project'),
+      'a base64 body does not leak identifiers/names');
+    assert.ok(!encodedLine.includes('secret-token'), 'a base64 body does not leak query values');
+    assert.ok(encodedLine.includes('<project>') && encodedLine.includes('<doc>'),
+      'identifiers in a base64 body are replaced with structural placeholders');
+  }
 }
 
 async function runHostBehavior() {

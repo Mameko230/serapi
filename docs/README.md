@@ -74,7 +74,7 @@ docs/
 - 版本：`2.5.5`（latest）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
 - 分支：`arch/invariant-hardening`（待 PR/合并，以 `git branch --show-current` 为准）；已发版基线仍为 v2.5.5（E385–E396），本分支含 E406–E442 架构与安全加固批次
-- 门禁（2026-12-26 本分支）：`check_arch PASS`、`full 214/214`、Electron contracts `15/15`；离线行为通过，真实 memoQ/安装版待真机
-- ADR：32 份（含 ADR-0032 单一语义路径与结构性不变式）；P0/写回语义见 2026-12-25 2.5.5 真机（row3 编辑/确认 R2/自动前进、记忆 row1040、QA/相似度/个人词典）+ 2026-12-24 2.5.4 真机（E383/E384）+ 2.5.3 安装版真机（E381）+ 既有真机证据 + 离线守卫；见 SMOKE_RESULTS 与 release-evidence
+- 门禁（2026-12-26 本分支）：`check_arch PASS`、`full 218/218`、Electron contracts `17/17`；离线行为通过，真实 memoQ/安装版待真机
+- ADR：33 份（含 ADR-0032 单一语义路径与结构性不变式、ADR-0033 本地数据最小化/隐私默认值/诊断边界）；P0/写回语义见 2026-12-25 2.5.5 真机（row3 编辑/确认 R2/自动前进、记忆 row1040、QA/相似度/个人词典）+ 2026-12-24 2.5.4 真机（E383/E384）+ 2.5.3 安装版真机（E381）+ 既有真机证据 + 离线守卫；见 SMOKE_RESULTS 与 release-evidence
 - 已发版：v2.5.5（2026-12-25，latest）；2.5.5 条目已清空（[UNRELEASED.md](UNRELEASED.md)）；2.5.4 见 [archive/releases/RELEASE_2.5.4.md](archive/releases/RELEASE_2.5.4.md)
 - 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md) E383–E396；当前待发版以 [UNRELEASED.md](UNRELEASED.md) 为准

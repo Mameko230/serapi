@@ -148,6 +148,24 @@
 | E438–E441 安全 P1：workspace 导航/弹窗、更新官方三元组绑定、Engine 受信 origin+sender/frame/type、sidecar 方法白名单与 cookie 方法移除 | `electron/tests/security-contract.js`；`electron/tests/host-contract.js` | Electron 15/15 PASS；待真机 |
 | E442 TM 跳转：已加载窗口非当前弱匹配但 hit 有窗口外 explicit rowNo 时必须全文搜索 | `tests/test_filter_runtime.js`；`tests/test_hits_core.js` | 离线通过，待真机 |
 
+## 2026-12-26 P2 隐私/诊断/资源上限收口（E443–E453，ADR-0033）
+
+> 11 项全部离线行为通过、待真机；根因/红绿证据/待真机见 `docs/BUGS.md` 同节、`docs/UNRELEASED.md` E443–E453、`docs/design/SECURITY_PRIVACY_AUDIT_2026-12-26.md` 与 `docs/SMOKE.md` P2 节。
+
+| 不变量 | 守卫 | 状态 |
+|---|---|---|
+| E443 会话 Cookie 提升只允许受信 memoQ host（配置/历史 origin 派生），第三方 SSO/OAuth 不续期；无 allowlist fail-closed | `electron/tests/session-cookies-contract.js` | 离线通过，待真机 |
+| E444 日志结构脱敏项目/文档段（可读名/短 id→`<project>`/`<doc>`）+ GUID/hex/query/userinfo；`electron/log-redact.js` 纯模块与打包登记 | `electron/tests/log-redact-contract.js`、`host-contract.js` | 离线通过，待真机 |
+| E445 本地文档/项目键 hash 化并兼容迁移；remember 默认 opt-out；关闭/forget 成功清 URL+记忆+项目规则且不删草稿；设置清除入口危险确认后含草稿 | `tests/test_audit_privacy_workspace.js`、`tests/test_audit_privacy_clear.js`、`tests/test_home_view.js`、`test_segment_memory.js`、`test_tag_profile.js`、`test_workspace_preferences.js`、`test_persistence_core.js`、`electron/tests/workspace-contract.js` | 离线通过，待真机/安装版迁移 |
+| E446 workspace CSP（script self、无 unsafe-eval/内联脚本、connect none；style inline 受控）且 92 脚本/资源存在性 | `electron/tests/privacy-hardening-contract.js::testWorkspaceCsp` | 离线通过，待真实 Electron 启动 |
+| E447 诊断 env：remote debug 仅未打包 loopback；ENGINE_INVOKE 仅安全 shape；DEBUG 文本/URL 脱敏；CAPTURE_WRITE 文档仅隔离/合成 | `electron/tests/privacy-hardening-contract.js::testDiagnosticEnv`、`electron/README.md` 断言 | 离线通过，待真机 |
+| E448 bridge 事件默认无 pathname（显式 null 保留）、main 转发剥离 url/pathname doc、filterState.doc 不再返回真实路径 | `tests/test_audit_bridge_privacy.js`、`tests/test_bridge_ready_handshake.js`、`security-contract` 相关断言 | 离线通过，待真机 |
+| E449 StarDict/JSON/个人库读取大小/解压/压缩比/条目上限与流式 gzip 拒绝炸弹；正常 Tomoshi 在限内；坏数据清晰错误且不覆盖原文件 | `tests/test_audit_bridge_dictionary_limits.py`、`tests/test_assets.py` | 离线通过，待真机 |
+| E450 perf:log 固定 schema/数值布尔白名单，字符串/未知字段/正文丢弃；bad payload 不写 | `electron/tests/privacy-hardening-contract.js::testPerfLogSchema` | 离线通过，待真机 |
+| E451 `host:capture` 任意路径写 PNG handler 已删除，preload 仍不暴露 capture | `electron/tests/privacy-hardening-contract.js::testCaptureHandlerRemoved` | 已删除，无需真机 |
+| E452 certificate-error 日志只写 origin/subject 8 位稳定 hash（issuer/error/trusted 保留），无真实客户主机名 | `electron/tests/net-trust-contract.js`、`privacy-hardening-contract.js::testCertificateLogTags` | 离线通过，待真机 |
+| E453 SERAPI_NET_LOG 默认无 body/#BODY；仅 `SERAPI_NET_LOG_BODY=1` opt-in 并结构脱敏+截断；文档不再承诺可直接贴 issue | `electron/tests/host-contract.js::testEngineBodyLogRedaction`、`privacy-hardening-contract.js::testBodyOptInDocs`、CONTRIBUTING/AGENT_CHECKLIST 断言 | 离线通过，待真机 |
+
 ## 历史
 
 - [完整功能守卫索引归档](archive/feature-guard/FEATURE_GUARD_INDEX_2026-12-08.md)

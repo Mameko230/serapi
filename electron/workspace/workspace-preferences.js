@@ -27,17 +27,48 @@ function quickTermProjectKey() {
   return String(deps.getTagProfileProjectKey() || "").trim() || "default";
 }
 
+// P2-03: the map is persisted under the hashed project alias so the real
+// origin|projectGuid never appears in localStorage. quickTermProjectKey stays
+// the logical key for callers/UI; legacy plaintext map keys are migrated on
+// the next read.
+function quickTermStorageKey() {
+  const project = quickTermProjectKey();
+  const core = window.SerapiPersistenceCore;
+  if (core && typeof core.hashedKeyAlias === "function") {
+    try {
+      const alias = core.hashedKeyAlias(project);
+      if (alias) return alias;
+    } catch (_) {}
+  }
+  return project;
+}
+
 function readQuickTermMap() {
+  let data = {};
   try {
-    const data = JSON.parse(storage.getItem(QUICK_TERM_MAP_KEY) || "{}");
-    return data && typeof data === "object" && !Array.isArray(data) ? data : {};
-  } catch (_) { return {}; }
+    const parsed = JSON.parse(storage.getItem(QUICK_TERM_MAP_KEY) || "{}");
+    data = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch (_) { data = {}; }
+  const core = window.SerapiPersistenceCore;
+  if (!core || typeof core.normalizeQuickTermMap !== "function") return data;
+  const normalized = core.normalizeQuickTermMap(data);
+  if (normalized.changed) {
+    try {
+      // Read-through migration: serve the normalized map even when the write
+      // fails; the legacy plaintext entry stays on disk until a write succeeds.
+      storage.setItem(QUICK_TERM_MAP_KEY, JSON.stringify(normalized.map));
+    } catch (_) {}
+  }
+  return normalized.map;
 }
 
 function readQuickTermMemory() {
   const map = readQuickTermMap();
+  // Compare the logical project key for the "project known?" guard; only the
+  // persisted map key uses the hashed alias.
   const project = quickTermProjectKey();
-  const scoped = map[project];
+  const storageKey = quickTermStorageKey();
+  const scoped = map[storageKey];
   if (scoped && scoped.guid) return scoped;
   // One-time migration from the old global selection. Only migrate after the
   // project key is known, and only when the per-project map is empty; never
@@ -46,7 +77,7 @@ function readQuickTermMemory() {
     try {
       const data = JSON.parse(storage.getItem(QUICK_TERM_KEY) || "null");
       if (data && data.guid) {
-        map[project] = data;
+        map[storageKey] = data;
         storage.setItem(QUICK_TERM_MAP_KEY, JSON.stringify(map));
         storage.removeItem(QUICK_TERM_KEY);
         return data;
@@ -60,7 +91,7 @@ function rememberQuickTerm(tbGuid, tbName) {
   if (!tbGuid) return;
   const entry = { guid: String(tbGuid), name: String(tbName || "") };
   const map = readQuickTermMap();
-  map[quickTermProjectKey()] = entry;
+  map[quickTermStorageKey()] = entry;
   try {
     storage.setItem(QUICK_TERM_MAP_KEY, JSON.stringify(map));
     storage.removeItem(QUICK_TERM_KEY);
@@ -70,7 +101,7 @@ function rememberQuickTerm(tbGuid, tbName) {
 
 function clearQuickTermMemory() {
   const map = readQuickTermMap();
-  delete map[quickTermProjectKey()];
+  delete map[quickTermStorageKey()];
   try {
     storage.setItem(QUICK_TERM_MAP_KEY, JSON.stringify(map));
     storage.removeItem(QUICK_TERM_KEY);
