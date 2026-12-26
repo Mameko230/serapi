@@ -231,6 +231,10 @@
 - 修复：hits-core `tmJumpMatchScore/tmJumpPick` 加可选 ignoreWhitespace（去全部空白的第二遍）；app `pickFrom` 每个 source 候选先 exact 再 ignoreWhitespace，仍先 hit.src→srcPlain、loaded→corpus、target/rowNo tie-break 保留。不改显示文本。
 - 守卫：`tests/test_hits_core.js`（换行空格 case）、`tests/test_filter_runtime.js`（可见源去空格后走真实 ensureSelected）；**live dev**：reload 后点同一 `.hit-jump[1]` → toast 已跳到 #222，当前段2→222，出现 `← 回到先前段 #2`，点击回2并隐藏。离线全量155/155、Electron12/12、check_arch PASS；待安装版复测。
 
+## 2026-12-26 E454 跨行粘贴 Ctrl+Z 与 P0-03 内容恢复
+
+- **P0-03 不丢译文**：E454 修复 `target-edit.restoreTargetUndo` 恢复模型后调用 renderEditor 被 DOM custody reconcile 覆盖的问题。undo render 传 `{skipReconcile:true}`，明确程序化模型恢复时 model 权威、跳过本次 DOM 收编；常规 input/focusout reconcile 与 E297/E299 守卫不变。守卫 `tests/test_editor_render_guard.js`、`tests/test_target_edit.js`、`tests/test_audit_editor_multiline_paste.js`、`tests/test_audit_editor_reconcile.js`；离线通过，真实 dev 测试文档复测通过，安装版/物理输入待复测。无持久化/网络/写回语义变化。
+
 ## 2026-12-26 P2-01…P2-11 隐私/诊断/资源上限对 P0 的增补（E443–E453，ADR-0033）
 
 - **P0-03 不丢译文/本地驻留**：E445 本地记忆/Tag 规则 key hash 迁移（写失败不丢）；“清除本机文档痕迹”危险确认后删除草稿且明示不可撤销，登录态清理/profile 迁移不清 localStorage 的文案已说明；草稿 key/schema/恢复语义不变（`tests/test_audit_privacy_workspace.js`、`test_audit_privacy_clear.js`、`test_persistence_core.js`、`test_document_switch.js`）。

@@ -362,7 +362,7 @@ let editorRendering = false;
 // （IME preedit、遗漏的 input 等）才需要收编。
 const renderedModelText = new WeakMap();
 
-function renderEditor(seg) {
+function renderEditor(seg, options) {
   if (!seg) return;
   if (seg._virtual || seg._loading) { renderVirtualEditor(seg); return; }
   const pane = $("#codePane");
@@ -410,7 +410,12 @@ function renderEditor(seg) {
         return;
       }
       const rendered = renderedModelText.get(seg);
-      if (rendered !== undefined && String(seg.tgt || "") === rendered) {
+      // A programmatic model restore (target one-step undo) reintroduces the
+      // previously rendered text while the DOM still shows the later edit.
+      // That DOM is stale by contract, not uncommitted user input, so the
+      // owner asks this render to skip DOM->model custody.
+      if (!(options && options.skipReconcile)
+          && rendered !== undefined && String(seg.tgt || "") === rendered) {
         editorInput.reconcile(seg);
       }
     }

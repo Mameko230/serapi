@@ -297,7 +297,7 @@ function makePanelsHarness(config) {
     lines.push(line);
     textNodes.push(node);
   });
-  const calls = { render: [], list: [], draft: [], mark: [], focus: [] };
+  const calls = { render: [], renderOpts: [], list: [], draft: [], mark: [], focus: [] };
   const statusNote = { textContent: '' };
   const offsets = new Map();
   editor = {
@@ -374,7 +374,7 @@ function makePanelsHarness(config) {
     isComposing: () => false,
     runsFor: (s) => s.tgtRuns,
     commitPendingTarget() {},
-    renderEditor: (s) => calls.render.push(s.key),
+    renderEditor: (s, opts) => { calls.render.push(s.key); calls.renderOpts.push(opts || null); },
     renderSegmentList: () => calls.list.push('list'),
     saveDraftSoon: (s) => calls.draft.push(s.key),
     markTargetLine: (line) => calls.mark.push(line),
@@ -507,6 +507,8 @@ function makePanelsHarness(config) {
     'one-step undo restores the pre-delete target runs');
   assert.strictEqual(seg._localEditSeq, 2, 'undo advances the local edit generation');
   assert.deepStrictEqual(h.calls.render, ['undo-route-b'], 'undo re-renders the restored editor');
+  assert.strictEqual(h.calls.renderOpts.at(-1)?.skipReconcile, true,
+    'undo render is authoritative and must not let stale DOM custody overwrite the restored model');
   assert.ok(h.calls.draft.length >= 1, 'undo saves the restored target draft');
   assert.ok(h.statusNote.textContent.includes('已撤销上一步删除'), 'undo reports the restored delete');
 

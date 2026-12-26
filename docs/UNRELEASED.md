@@ -15,6 +15,7 @@
 - E438–E441 安全 P1：workspace 禁止任意导航/window.open/拖放导航且 SSO 弹窗不带 engine preload；更新下载只接受 main 官方检查绑定的 version/URL/digest；Engine 只在受信 origin 注入并校验 sender/frame/事件白名单，页面推送 bridge-ready/status 不再覆盖健康；`sidecar:call` 只允许 workspace 必要的 12 个方法，遗留 cookie.load/save/load_secure/save_secure 从 sidecar 移除。
 - E442 同文档 TM 跳转残余：已加载窗口命中非当前弱相似行、但 TM hit 明确指向窗口外 rowNo 时也必须全文搜索，避免跳到错误相似段。
 - E443–E453 P2 隐私加固（11 项全收口，ADR-0033）：Cookie 只提升受信 memoQ host；日志结构脱敏并按默认不写 body、perf 白名单、证书主机名 hash、删除 host:capture；workspace 加 CSP；诊断 env 限 dev/loopback/安全 shape；bridge 事件默认不带 pathname；词典读取有界；localStorage 文档/项目键 hash 化、记住上次文档改显式 opt-in、设置新增“清除本机文档痕迹”危险确认入口。
+- E454 跨行选区粘贴后的 Ctrl+Z 被渲染期 DOM custody reconcile 覆盖：target-edit 撤销恢复模型后调用 renderEditor 时，模型又等于上次渲染文本而 DOM 仍是粘贴后内容，editor-render 的 DOM custody reconcile 把旧 DOM 收编回模型，撤销看似无效。修复为 `renderEditor(seg,{skipReconcile:true})`（app wrapper 透传 options），撤销恢复后的 render 明确 model 权威、跳过这次 DOM custody；dev 真机复测 Ctrl+Z 后文本/DOM 恢复为 baseline，dirty=true 待保存。
 - E404 冷启动登录后打开带记忆段的文档不自动回工作区：E385 的 jumpToRows 取行绕过了只监听 listRows 的自动收起；两种取行 API 统一触发一次性自动返回，并真正遵守“引擎自动关闭”开关。
 - E403 同文档 TM 两段相似结果往返跳转：已加载窗口先匹配到当前段后不再查全文，误报“TM 结果就是当前段”；当前段命中后继续查全文并选真正的原段。
 - E402 切段肉眼卡顿：相似句抽屉隐藏时每次选择仍同步全量计算候选；改用签名/相似度缓存与预计算相似表，相邻段切换不重算全量。
@@ -24,6 +25,7 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | fix | E454 跨行粘贴后 Ctrl+Z 被 render 的 DOM custody reconcile 覆盖：撤销恢复模型后 render 跳过 reconcile（`renderEditor(seg,{skipReconcile:true})`） | 本 PR | agent | tests/test_editor_render_guard.js、test_target_edit.js 行为回归；真实 dev 测试文档复测通过；安装版待复测 |
 | 待发版 | fix | E443 P2-01 会话 Cookie 只提升受信 memoQ host（配置/历史 origin 派生 allowlist，未知 fail-closed），第三方 SSO/OAuth Cookie 不续期 | 本 PR | agent | electron/tests/session-cookies-contract.js 先红后绿；待真机 |
 | 待发版 | fix | E444 P2-02 URL/body 结构脱敏：projects/docs 路径段任意值→`<project>`/`<doc>`，GUID/hex/query/userinfo 遮蔽；纯函数 electron/log-redact.js | 本 PR | agent | electron/tests/log-redact-contract.js + host-contract；待真机 |
 | 待发版 | fix | E445 P2-03 本地持久化隐私：row memory/tag profile/quick-term map key hash 化（旧明文读迁移）；remember 默认 opt-out；forget/off 清 URL+记忆+项目规则不删草稿；设置新增清除本机文档痕迹（确认后含草稿） | 本 PR | agent | tests/test_audit_privacy_workspace.js、test_audit_privacy_clear.js + 回归；待真机 |
@@ -90,6 +92,14 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E454 跨行选区粘贴后 Ctrl+Z 被 render 的 DOM custody reconcile 覆盖（2026-12-26，B 类缺陷修复）
+
+- **现象（真实 dev 测试文档发现）**：第 239 段（`edited`、2 行、含 `<br>`/`\n` Tag）跨行选区粘贴 `P2PASTE` 后文本正确合并为 1 行；随后 Ctrl+Z 提示「已撤销上一步删除」、`hasUndo=false`，但 model/DOM 仍保留粘贴后的 1 行文本，未恢复 baseline。
+- **根因**：`target-edit.restoreTargetUndo` 先恢复 `tgt/tgtLines/tgtRuns` baseline 再调用 `deps.renderEditor(seg)`；此时 `seg.tgt` 又等于 editor-render 的 `renderedModelText`（上次渲染 baseline），而 DOM 还是粘贴后的内容。`renderEditor` 的 E297/E290 custody 分支据此判定“model 自上次渲染未变、DOM 有未提交编辑”，调用 `editorInput.reconcile(seg)` → `handle()` 把旧 DOM 收编回模型，覆盖刚恢复的撤销结果。普通结构删除的撤销也可能走同一路径；此前的 target-edit 假 render harness 未经过 renderEditor，所以旧守卫没发现。
+- **修复**：`editor-render.renderEditor(seg, options)` 支持 `options.skipReconcile`；app `renderEditor` wrapper 透传 options；`target-edit.restoreTargetUndo` 调用 `deps.renderEditor(seg, { skipReconcile: true })`，声明该次 render 是程序化模型恢复、model 权威，跳过 DOM→model custody。不改变常规 input/focusout reconcile；不改变渲染 HTML、Tag 身份或持久化。
+- **守卫**：`tests/test_editor_render_guard.js` 新增 skipReconcile 行为（custody 条件下传 skip 不调用 reconcile）；`tests/test_target_edit.js` 的 undo-route-b 断言 undo 的 render 带 `skipReconcile:true`；既有 `test_editor_render_guard.js`/`test_target_edit.js`/`test_audit_editor_multiline_paste.js`/`test_audit_editor_reconcile.js` 全 PASS；全量结果见 PR。**真机 dev 复测**：同第 239 段跨行 paste→Ctrl+Z 后 model `tgt` 与 baseline 相等、DOM 重新为 2 行、`tgtLines` 相等、tgtRuns 内容 deep-equal（仅对象属性键顺序不同）、dirty=true；reload 丢弃 dirty 后 baseline 两行且无 P2PASTE、status=edited。安装版/物理输入尚未复测。
+- **边界/数据**：仅本地 DOM/model 状态与内部 render 选项；无新存储/网络/日志；不丢弃未保存内容（undo 后 dirty=true 由调用方保存或丢弃）；回滚 = revert 该改动与两处测试断言。
 
 ### E405 译文含原文不存在的 tag 时在编辑器内直接警示（2026-12-26，A 类 UI 修复）
 

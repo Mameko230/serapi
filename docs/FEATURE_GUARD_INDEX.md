@@ -166,6 +166,12 @@
 | E452 certificate-error 日志只写 origin/subject 8 位稳定 hash（issuer/error/trusted 保留），无真实客户主机名 | `electron/tests/net-trust-contract.js`、`privacy-hardening-contract.js::testCertificateLogTags` | 离线通过，待真机 |
 | E453 SERAPI_NET_LOG 默认无 body/#BODY；仅 `SERAPI_NET_LOG_BODY=1` opt-in 并结构脱敏+截断；文档不再承诺可直接贴 issue | `electron/tests/host-contract.js::testEngineBodyLogRedaction`、`privacy-hardening-contract.js::testBodyOptInDocs`、CONTRIBUTING/AGENT_CHECKLIST 断言 | 离线通过，待真机 |
 
+## 2026-12-26 E454 跨行粘贴撤销与 render custody（ADR-0032 单一权威路径）
+
+| 不变量 | 守卫 | 状态 |
+|---|---|---|
+| E454 程序化模型恢复（target undo）的 render 明确 model 权威：`renderEditor(seg,{skipReconcile:true})` 跳过 DOM custody reconcile；常规 input/focusout reconcile 不变；跨行粘贴后 Ctrl+Z 恢复 pre-delete 文本/DOM 而不是被旧 DOM 回滚 | `tests/test_editor_render_guard.js`（skipReconcile）、`tests/test_target_edit.js`（undo route flags）、`tests/test_audit_editor_multiline_paste.js`、`tests/test_audit_editor_reconcile.js` | 离线通过；dev 测试文档修复后复测通过；安装版/物理输入待复测 |
+
 ## 历史
 
 - [完整功能守卫索引归档](archive/feature-guard/FEATURE_GUARD_INDEX_2026-12-08.md)
