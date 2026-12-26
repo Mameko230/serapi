@@ -1712,6 +1712,7 @@ function createWindow() {
     if (!win.isVisible()) win.show();
     sendWindowState();
   });
+  workspace.webContents.on('did-finish-load', reviveStaleEngineAfterWorkspaceReload);
 }
 
 
@@ -1908,6 +1909,16 @@ function reloadEngineNow() {
   bridgeBundle = null;
   engine.webContents.reload();
   return true;
+}
+// A direct row write leaves the mounted Engine view stale (E381) without
+// touching the page until the user next displays it. A workspace reload would
+// otherwise ask the stale mounted view for readSegment detail and show old
+// text over the fresh listRows snapshot. A workspace load is a safe moment to
+// refresh that offscreen view so readSegment/listRows agree again.
+function reviveStaleEngineAfterWorkspaceReload() {
+  if (!engineViewStale) return false;
+  engineViewStale = false;
+  return reloadEngineNow();
 }
 ipcMain.handle('engine:reload', () => {
   engineViewStale = false;

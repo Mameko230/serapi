@@ -166,6 +166,12 @@
 | E452 certificate-error 日志只写 origin/subject 8 位稳定 hash（issuer/error/trusted 保留），无真实客户主机名 | `electron/tests/net-trust-contract.js`、`privacy-hardening-contract.js::testCertificateLogTags` | 离线通过，待真机 |
 | E453 SERAPI_NET_LOG 默认无 body/#BODY；仅 `SERAPI_NET_LOG_BODY=1` opt-in 并结构脱敏+截断；文档不再承诺可直接贴 issue | `electron/tests/host-contract.js::testEngineBodyLogRedaction`、`privacy-hardening-contract.js::testBodyOptInDocs`、CONTRIBUTING/AGENT_CHECKLIST 断言 | 离线通过，待真机 |
 
+## 2026-12-26 E455 workspace 重载与 stale Engine 视图一致性（E381 边界）
+
+| 不变量 | 守卫 | 状态 |
+|---|---|---|
+| E455 直接写行使 Engine 视图 stale 后，workspace 每次重载在 `did-finish-load` 时经既有 `reloadEngineNow` 刷新隐藏的 stale Engine；视图新鲜时 no-op；不改变写回、存储与 IPC | `electron/tests/security-contract.js::testWorkspaceReloadRevivesStaleEngineView` | 离线先红后绿；真实 dev 主进程重启后复测通过（保存→重载后 model/DOM/listRows 保留新标记，清理后回 baseline）；安装版待复测 |
+
 ## 2026-12-26 E454 跨行粘贴撤销与 render custody（ADR-0032 单一权威路径）
 
 | 不变量 | 守卫 | 状态 |

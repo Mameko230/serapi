@@ -296,6 +296,45 @@ function testEngineBridgeEventValidation() {
     'a display-only document name is not a pathname and remains readable');
 }
 
+// E455: a direct row write can leave the mounted Engine view stale while the
+// workspace is hidden. Reloading the workspace must revive that view, otherwise
+// readSegment details come from the stale DOM while listRows already has the
+// saved text. The helper is a no-op when the view is fresh and uses the same
+// guarded reload path when stale.
+function testWorkspaceReloadRevivesStaleEngineView() {
+  let reloads = 0;
+  const engineWc = { isDestroyed: () => false, reload: () => { reloads += 1; } };
+  const sandbox = {
+    console: silentConsole(),
+    engine: { webContents: engineWc },
+    engineViewStale: false,
+    engineInjected: true,
+    engineBridgeReady: true,
+    bridgeBundle: { stale: true },
+    ipcMain: { handle() {} },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(mainSlice('function reloadEngineNow()', "ipcMain.handle('tabs:list'"),
+    sandbox, { filename: 'main.js#workspace-reload-stale-engine' });
+  assert.equal(typeof sandbox.reviveStaleEngineAfterWorkspaceReload, 'function',
+    'the workspace-reload Engine revive helper exists');
+  assert.equal(sandbox.reviveStaleEngineAfterWorkspaceReload(), false,
+    'a fresh Engine view is not reloaded by a workspace load');
+  assert.equal(reloads, 0, 'a fresh Engine view performs no reload');
+
+  sandbox.engineViewStale = true;
+  assert.equal(sandbox.reviveStaleEngineAfterWorkspaceReload(), true,
+    'a stale Engine view is revived by a workspace load');
+  assert.equal(sandbox.engineViewStale, false, 'reviving clears the stale marker before reload');
+  assert.equal(reloads, 1, 'reviving uses the guarded reload path exactly once');
+  assert.equal(sandbox.engineInjected, false, 'revive resets the injection handshake for re-injection');
+  assert.equal(sandbox.engineBridgeReady, false, 'revive resets bridge readiness for the reloaded page');
+  assert.equal(sandbox.bridgeBundle, null, 'revive drops the cached bridge bundle');
+
+  assert.ok(main.includes("workspace.webContents.on('did-finish-load', reviveStaleEngineAfterWorkspaceReload)"),
+    'every workspace load (not only the first) is wired to revive a stale Engine view');
+}
+
 // ---------------------------------------------------------------------------
 // P1-04: sidecar:call sender + method allowlist; legacy cookie methods are not
 // callable through the renderer (or the sidecar method table).
@@ -463,6 +502,7 @@ async function run() {
   testWorkspaceNavigationGuard();
   testEngineInjectionOrigins();
   testEngineBridgeEventValidation();
+  testWorkspaceReloadRevivesStaleEngineView();
   await testSidecarCallAllowlist();
   testSidecarCookieMethodsRemoved();
 }
