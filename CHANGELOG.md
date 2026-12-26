@@ -3,6 +3,15 @@
 > 这个文件只保留正式 Release 摘要；历史版本见 [`docs/archive/changelog/CHANGELOG_2026-12-08.md`](docs/archive/changelog/CHANGELOG_2026-12-08.md)。
 > 未发版变更写 [`docs/UNRELEASED.md`](docs/UNRELEASED.md)。
 
+## 2.5.6（2026-12-27，latest）
+
+- 写回/确认/状态权威：写回或确认飞行中切行不再误判 stale；被取代/晚到的 ok/pending confirm ack 不再覆盖新事务或清草稿；`statusDowngradeAllowed` 一次性消费覆盖 bulk/targeted/virtual/status-only 与 app 快照；loaded-status 刷新改用 `window.serapiHost` 并按代次；文档切换保存草稿由 `tgtRuns` 重建非当前行 tokens。E406–E410。
+- 编辑器与恢复：原文不存在的 target Tag pill 红色 `!` 警示（E405）；跨行粘贴后 Ctrl+Z 恢复 baseline（E454，`renderEditor(skipReconcile)`）；workspace 重载刷新 stale Engine（E455）；未挂载 Engine view 的写入也发 `row-view-stale`，`readSegment` 不再返回旧标记（E456）；锁定段/含 pill 光标/跨文档同 rowId/跨行结构操作加固（E411–E416）；冷启动登录后自动回工作区（E404）。
+- 界面与导航：整体删除语境卡片及关联设置/逻辑/测试（E401，N19/N20 移除）；底部冗余 toast 收敛（E398）；Ctrl+R 重载后连接标签正确（E397）；过滤清除回原选段（E400）；TM 两段相似往返全文跳转（E403/E442）；相似句计数与缓存预计算（E399/E402）。
+- 隐私与安全（ADR-0033）：Cookie 只提升受信 memoQ host；日志结构脱敏且默认不写 body（`SERAPI_NET_LOG_BODY=1` 才 opt-in 并截断，仍需人工检查）；perf 白名单与坏 payload 拒绝；证书错误只写 origin/subject 8 位 hash；workspace CSP；诊断 env 收窄；bridge 事件默认不带 pathname；本地文档/Tag/记忆 key hash 化、记住上次文档默认 opt-out、设置新增“清除本机文档痕迹”危险确认；词典读取上限；删除 `host:capture`；workspace 禁用任意导航、更新下载绑定官方 feed 的 version/URL/digest、Engine 仅受信 origin 注入并校验 sender/frame/事件、`sidecar:call` 12 方法白名单（E438–E453）。
+- Bridge/sidecar/构建：状态词表对齐 canonical、未知保留、opaque rowId/分页/混合状态 fail-closed（E417–E425）；术语/在线任务信封校验；背景 legacy 清理、更新对话框失败分支、包文件名版本=tag、`dist:zip`、SidecarClient 错误恢复、旧 injectId 隔离（E431–E437）；过滤态导航、TM 片段空映射、inline assist 句尾标点、个人词条改名撞名零修改（E426–E430）。
+- 守卫与真机：ADR-0032/0033 落地；离线 **218/218**、Electron contracts **17/17**、check_arch PASS（33 ADR）。真实 memoQ 合成 2500 段测试文档 dev（2026-12-26）与 2.5.6 打包版 win-unpacked（隔离 smoke profile，2026-12-27）冒烟：E405 Tag 警示、E454 跨行粘贴撤销、E455/E456 旧视图刷新、保存/Ctrl+Enter R2 已核验+自动前进+10s 稳定、ack 暂扣注入/21s 延迟/外部重新确认、诊断 env/证书 tag 等通过；清理后第 3 段 68 字/edited、第 4 段 `reviewer2`、第 239 段 25 字/edited baseline。已知边界：未重跑完整 N1–N24，未在安装目录覆盖安装（同构建 win-unpacked 冒烟），物理 IME/跨文档同 rowId/真实 SSO/服务端主动降级/安装版升级迁移等未覆盖；详见 `docs/release/RELEASE_2.5.6.md`。
+
 ## 2.5.5（2026-12-25，latest）
 
 - 个人词典：完整词典的个人库命中改以工作区个人库为权威；状态「验证中/已验证/废弃」改为独立 pill（不进释义），个人库命中新增「编辑」复用捕获浮窗并刷新完整词典；旧 `personal.json` 首次查词一次性合并（本地状态优先、旧独有保留）并镜像；个人资产面板状态 pill/删除修复；设置新增「词典个人库优先」（默认开，关闭后普通词典优先）。E396。
