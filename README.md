@@ -8,7 +8,7 @@ Serapi 是 Windows 上的桌面程序，配合 memoQ WebTrans 使用。它是独
 
 免费 · 开源（MIT） · v2.5.7 · Windows 10/11
 
-![Serapi 工作区（演示数据）](assets/serapi-demo.png)
+![Serapi 工作区（演示数据）](assets/serapi-demo-2.5.7.png)
 
 ▶ [功能预览视频（1 分 38 秒，1080p，带旁白）](assets/serapi-preview.mp4)
 
@@ -45,7 +45,7 @@ Tag 会显示成看得懂的样子：换行直接换行，颜色、粗体、占�
 - 设了颜色的 Tag 会按项目里设定的颜色显示。
 - 译文里出现了原文没有的 Tag，会直接标红提醒。
 
-![Tag 在编辑器里显示成行内小标签，部分检查提示直接标在行内（演示数据）](assets/serapi-editor.png)
+![Tag 在编辑器里显示成行内小标签，部分检查提示直接标在行内（演示数据）](assets/serapi-editor-2.5.7.png)
 
 ## 边翻边检查，不用等到最后
 
@@ -58,7 +58,7 @@ Tag 会显示成看得懂的样子：换行直接换行，颜色、粗体、占�
 
 检查只提醒，不会自动改你的译文。用不上的规则可以逐条关掉。检查只针对当前段，不检查 Tag 位置，也不跨段核对术语。
 
-![右侧的「QA」页签列出当前段的两个数字问题（演示数据）](assets/serapi-rail.png)
+![右侧的「QA」页签列出当前段的两个数字问题（演示数据）](assets/serapi-rail-2.5.7.png)
 
 ## 查词、查翻译记忆、查术语，不用离开这一段
 
