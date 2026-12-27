@@ -1,5 +1,7 @@
 # Serapi 宣传图
 
+> 当前 README 顶部链接的是 `assets/serapi-preview-2.5.7.mp4`（80 秒、1080p、30fps、lo-fi 配乐、无旁白），封面为 `assets/serapi-preview-2.5.7-cover.png`。成片使用隔离 profile 中的合成演示数据。本页下方保留的是上一版 98 秒带旁白视频及原有截图的生产说明。
+
 `assets/serapi-demo-2.5.7.png`、`assets/serapi-editor-2.5.7.png`、`assets/serapi-rail-2.5.7.png` 来自 Serapi 2.5.7 工作区的真实截图（纸白主题、无背景图），演示状态由 `state.js` 在页面里临时生成。
 
 - 画面是应用自己渲染的 UI；没有手绘、拼贴或修图。
@@ -35,7 +37,7 @@
 
    `compose.py` 只加纸色渐变背景、圆角和阴影，再按固定比例裁出首图、编辑器细节和 QA 细节三张。
 
-## 功能预览视频
+## 上一版功能预览视频（98 秒，保留）
 
 `assets/serapi-preview.mp4`（1 分 38 秒，1920×1080，带旁白）和封面 `assets/serapi-preview-cover.png` 用同一套演示状态生成：拍下参考 / QA / QA 定位 / 雾青 / 石墨五个界面状态，加上编辑器和词典裁切图，用 Pillow 逐帧渲染成 30fps，再由 ffmpeg 编码为 H.264 + AAC。旁白由 Windows 中文 TTS 合成，配乐和点击音也是程序合成的。
 
