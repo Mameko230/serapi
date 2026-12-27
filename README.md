@@ -10,7 +10,7 @@ Serapi 是 Windows 上的桌面程序，配合 memoQ WebTrans 使用。它是独
 
 ![Serapi 工作区（演示数据）](assets/serapi-demo-2.5.7.png)
 
-▶ [功能宣传片（80 秒，1080p，lo-fi 配乐，无旁白）](assets/serapi-preview-2.5.7.mp4)
+▶ [功能宣传片](assets/serapi-preview-2.5.7.mp4)
 
 > Serapi 是非官方第三方工具，与 memoQ Zrt. 没有关联，也未获其授权。memoQ 是其所有者的商标。Serapi 不绕过 memoQ，保存、确认和拒绝仍走 memoQ 的流程。
 
