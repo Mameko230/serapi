@@ -182,6 +182,12 @@
 | E452 | `certificate-error` 日志写真实客户 origin 主机名与证书 subject | 直接 console.warn 原始 origin/subject；审计设计原为诊断方便 | `electron/tests/net-trust-contract.js`、`privacy-hardening-contract.js::testCertificateLogTags`（8-hex hash，无明文 host/subject）；离线通过，待真机 |
 | E453 | `SERAPI_NET_LOG` body 默认写 4xx/5xx 自由文本，可能含账号/项目名/正文；文档称可直接贴 issue | body 默认附加 CDP debugger/写 `#BODY`，只做标识符脱敏；文档过度承诺 | `host-contract.js::testEngineBodyLogRedaction`（默认零 body + `SERAPI_NET_LOG_BODY=1` opt-in 仍脱敏）、`privacy-hardening-contract.js::testBodyOptInDocs`；离线通过，待真机 |
 
+## 2026-12-28 筛选清除恢复原选段被在途整快照刷新覆盖（E458）
+
+| ID | 现象 | 根因 | 守卫 / 状态 |
+|---|---|---|---|
+| E458 | 筛选后选中某命中段，清除筛选时编辑区/列表本应回到筛选前选段，却在后台整快照刷新返回后弹回命中段（离线真实模块：原选 200，NEEDLE 命中 240，清除先回 200，刷新释放后变 240；用户反馈为此现象） | `engine-sync.js::refreshWorkspaceFromEngineInner` 在 `await workspace.normalize` 前捕获 `preservedKey` 及更早的 `activeKey`；等待期间清除筛选/选段改变实时 `state.current`，`applySnapshot` 后仍按旧 key 恢复，窗口守卫也用旧 key | **E458（已实现，离线/合成复现；真实 memoQ 待复测）**：安装快照前读取实时 `liveActive` 作为 `preservedKey`，窗口守卫与恢复均用它。守卫 `tests/test_engine_generation_guards.js::selectionChangedDuringSnapshotRefreshWins`、`tests/test_filter_runtime.js` E458 段，先红后绿；修复前 `0 !== 2` / `got 240 instead of 200`，修复后 PASS。 |
+
 ## 2026-12-27 安装版升级测试发现并修复 E457：settings-actions 漏传 storage，清理入口不完整
 
 | ID | 现象 | 根因 | 守卫 / 状态 |
