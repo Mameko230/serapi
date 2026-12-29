@@ -78,6 +78,7 @@
 | Tag 规则表单按分类隐藏无效字段；全局规则与旧同语义项目规则冲突检测并一键统一 | `tests/test_tag_profile.js`、`electron/tests/workspace-contract.js` | E305 |
 | 深段记忆启动首屏不闪前窗（E307）：boot 在 `restoreRememberedRow` 完成前隐藏工作区；目标块按记忆 row 身份提前预取，不等 `listRows` 暂态 total，key 校验后才扩脚手架；失败回落 E302 pending | `tests/test_segment_memory.js`（boot 预取接线/加载行跳过/虚拟目标/开关/隐藏顺序/CSS）、`tests/test_virtual_block_generation.js`（预取扩脚手架/key 不符/代次丢弃）、workspace-contract | E307 |
 | 状态分类/全文过滤 | `tests/test_status_filter.js`；`tests/test_filter_runtime.js`；`tests/test_new_editor_filter.js` | E104/E105 |
+| 筛选后编辑并改变段状态默认保留在筛选结果中直到清除/修改筛选；关闭设置后状态不符合即消失（E459） | `tests/test_filter_run.js`（默认保留/不增删/关闭立即重算/关闭旧语义）、`tests/test_filter_runtime.js`（保留行译文与状态投影）、`tests/test_ui_config.js`、`tests/test_settings_view.js`、`tests/test_settings_actions.js`、`tests/test_hit_order_config.py`；`electron/tests/workspace-contract.js` 仅接线 | E459（离线通过，待真机） |
 | 未缓存段命中 loading 收尾（同 no+key 行对象替换仍落结果）；loading 中筛选不假空；TM 跳转按钮 busy/禁用/取消 | `tests/test_filter_runtime.js`、`tests/test_hits_view.js` | E321 |
 | 单段 5000 字长文 TB 高亮/标点重绘（O(标点×ranges) 的 Range 比较） | `tests/test_term_overlap_index.js`、`tests/test_api_fixtures.py`、`scripts/bench_long_segment.mjs` | E322（隔离 fixture dev 基准） |
 | inline assist v2 合成评测集（60 条日→中/中→日）与 v1 基线：30 正例/30 负例结构、v1 16/30 覆盖与 6 误报 | `tests/test_inline_assist_v2_eval.js`、`scripts/eval_inline_assist_v2.mjs` | E324（v1 基线） |

@@ -259,6 +259,15 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
   dictPersonalToggle.fire('change');
   assert.deepStrictEqual(plain(saveCalls.pop()), { dict_personal_first: true },
     'checking dictionary personal-first saves an explicit true flag');
+  const filterKeepToggle = autoEl('#filterKeepOnStatusChange');
+  filterKeepToggle.checked = false;
+  filterKeepToggle.fire('change');
+  assert.deepStrictEqual(plain(saveCalls.pop()), { filter_keep_on_status_change: false },
+    'unchecking filter status-change retention saves an explicit false flag');
+  filterKeepToggle.checked = true;
+  filterKeepToggle.fire('change');
+  assert.deepStrictEqual(plain(saveCalls.pop()), { filter_keep_on_status_change: true },
+    'checking filter status-change retention saves an explicit true flag');
 
   // --- Native batch QA entry -------------------------------------------------
   // No engine host: explains that batch QA needs memoQ and does not pretend to open it.

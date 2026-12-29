@@ -104,7 +104,7 @@ function scheduleAmbientWork(seg, index, delay) {
 const SEGMENT_DETAIL_CACHE_TTL_MS = 15000;
 const segmentDetailCache = new Map();
 const segmentDetailInFlight = new Map();
-let uiConfig = { outer_theme: "paper", editor_theme: "follow", tag_palette: "follow", editor_font_size: 16, editor_line_style: "zebra", tag_display: "long", hit_order: "tm", hit_insert_mode: "caret", line_count_mode: "all", text_tone: "standard", ui_font_size: "comfortable", show_dict_card: false, dict_personal_first: true };
+let uiConfig = { outer_theme: "paper", editor_theme: "follow", tag_palette: "follow", editor_font_size: 16, editor_line_style: "zebra", tag_display: "long", hit_order: "tm", hit_insert_mode: "caret", line_count_mode: "all", text_tone: "standard", ui_font_size: "comfortable", show_dict_card: false, dict_personal_first: true, filter_keep_on_status_change: true };
 
 let fontSettingsController = null;
 
@@ -3952,6 +3952,7 @@ const panels = window.SerapiWorkspacePanels.create({
   renderSegmentList,
   renderSettingsState,
   resetDocumentFilterForDocumentChange,
+  reapplyFilterAfterRetentionDisabled: () => filterGlue.reapplyFilterAfterRetentionDisabled(),
   resetHeaderPlaceholder,
   revealCodeRow,
   rowSwitch,

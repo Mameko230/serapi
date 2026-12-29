@@ -404,6 +404,11 @@ assert.ok(css.includes('::highlight(serapi-term-tgt)'), 'term target highlight l
 // Static wiring (B): TM/TB order setting; behavior covered by tests/test_hit_insert.js and
 // tests/test_ui_config.js.
 assert.ok(html.includes('hitOrder') && app.includes('hit_order'), 'TM/TB order is configurable');
+// Static wiring (B): filter status-change retention setting control; behavior
+// covered by tests/test_filter_run.js, tests/test_ui_config.js and
+// tests/test_settings_actions.js.
+assert.ok(html.includes('filterKeepOnStatusChange') && app.includes('filter_keep_on_status_change'),
+  'filter status-change retention setting is wired');
 // Static wiring (B): insert-mode setting + whole-insert helper; routing behavior (TM replace ->
 // whole-text/whole-tokens, TB always caret/tokens insertion) is covered by tests/test_hit_insert.js.
 assert.ok(html.includes('hitInsertMode') && app.includes('hit_insert_mode')

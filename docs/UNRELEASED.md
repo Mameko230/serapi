@@ -12,11 +12,18 @@
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
-| — | — | （2.5.7 已发布，待发版条目已清空） | — | — | — |
+| 待发版 | 新功能 | 筛选后编辑并改变段状态时保留筛选结果（可关闭） | 待开 PR | lead | 离线通过，待真机 |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E459 筛选后编辑并改变段状态，默认保留该段在筛选结果中（2026-12-29，B 类新功能）
+
+- **需求/现象**：筛选「拒绝」后编辑其中一段并确认，该段因新状态不再符合拒绝筛选而从结果列表消失，用户看不到操作后的译文与状态。希望新增 UI 设置：筛选结果状态变化后不消失，默认开启；在用户手动取消/修改筛选前保留已操作段；关闭后与旧实现一致，状态不符合筛选即消失。
+- **实现（owner `filter-run`，设置 `filter_keep_on_status_change`）**：默认 `true`（缺省归一为开、可持久化到 sidecar config）。开启时 `noteFilterStatusChange` 仍更新全文状态/语料缓存与行投影，但不按新状态增删原生状态命中和筛选命中集合，也不触发状态重算；行状态/译文仍由既有 `patchSegmentListRow`/`renderSegmentList` 原位更新。清除或修改筛选条件仍按当前状态生成新一轮结果。关闭设置时立即重新应用当前筛选（`ui-config` 的 on-to-off 回调 → `workspace-panels` → `filter-glue` → `filter-run`），恢复旧行为：状态不符合筛选立即移出，新符合的段也会加入。设置 UI 位于「设置 → 编辑器 → 筛选结果保留」。
+- **守卫与先红后绿**：`tests/test_filter_run.js` 新增默认保留（状态变化不删/不加、命中快照冻结、关闭立即重算）与关闭后旧语义（状态变化移出/加入）行为用例；`tests/test_filter_runtime.js` 更新默认行为并验证保留行在列表中的译文状态投影；`tests/test_ui_config.js`、`tests/test_settings_view.js`、`tests/test_settings_actions.js` 覆盖默认值/持久化/控件绑定；`tests/test_hit_order_config.py` 覆盖 sidecar 配置默认/读写；`electron/tests/workspace-contract.js` 最小接线断言。最小验证：`python tests/run_all.py --only test_filter_run.js --only test_filter_runtime.js --only test_ui_config.js --only test_settings_view.js --only test_settings_actions.js --only test_hit_order_config.py` 6/6 PASS；Electron `npm test` 17/17 PASS；`python scripts/check_arch.py` PASS。
+- **边界/数据**：只改筛选命中集合的保留策略与一个 UI 配置键；不改写回/确认/状态权威、canonical Segment/Tag、草稿、网络或日志；读取/更新的仍是本机现有全文状态/语料缓存与 sidecar config，无新网络目的地。回滚 = 移除该配置键/设置控件与 `filter-run` 保留分支及对应守卫/文档。
 
 ### E457 settings-actions 漏传 storage：安装版清理入口只删段记忆、草稿/项目 Tag 未清（2026-12-27，B 类缺陷修复）
 

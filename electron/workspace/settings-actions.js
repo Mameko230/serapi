@@ -91,6 +91,9 @@ function initSettings() {
   document.querySelector("#dictPersonalFirst")?.addEventListener("change", (event) => {
     deps.saveUiConfig({ dict_personal_first: !!(event.target && event.target.checked) });
   });
+  document.querySelector("#filterKeepOnStatusChange")?.addEventListener("change", (event) => {
+    deps.saveUiConfig({ filter_keep_on_status_change: !!(event.target && event.target.checked) });
+  });
   document.querySelectorAll("#lineStyle button").forEach((btn) => {
     btn.addEventListener("click", () => deps.saveUiConfig({ editor_line_style: btn.dataset.line }));
   });

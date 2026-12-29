@@ -21,6 +21,7 @@ window.SerapiWorkspacePanels = (() => {
     renderSegmentList,
     renderSettingsState,
     resetDocumentFilterForDocumentChange,
+    reapplyFilterAfterRetentionDisabled,
     resetHeaderPlaceholder,
     revealCodeRow,
     rowSwitch,
@@ -127,6 +128,9 @@ function getUiConfigController() {
     getRowEstimate: () => SEG_ROW_ESTIMATE,
     setRowEstimate: (value) => { setSegRowEstimateState(value); },
     clearRowHeights: () => { segRowHeights.clear(); },
+    onFilterRetentionDisabled: () => {
+      if (typeof reapplyFilterAfterRetentionDisabled === "function") reapplyFilterAfterRetentionDisabled();
+    },
   });
   return uiConfigController;
 }
