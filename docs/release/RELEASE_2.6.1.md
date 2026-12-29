@@ -38,4 +38,5 @@ Windows x64 稳定版（2026-12-29）。本版为 2.6.0 的筛选体验补丁：
 ## 安装包与已知限制
 
 - Windows Setup 由 `v2.6.1` tag 触发的 Windows release workflow 构建并附加资产，Release body 由 `docs/release-evidence.json` 与 `scripts/release_notes.py` 生成；channel 为 `latest`，P0 evidence 沿用既有真机证据（本版未改 P0 写回/确认/状态事务与存储 schema）。
+- **最终发布资产（2026-12-29 CI 构建，Run 52498412676）**：Release <https://github.com/Mameko230/serapi/releases/tag/v2.6.1>（latest，非 prerelease，`release-channel: latest`）；`Serapi-Setup-2.6.1.exe`，**143,004,303 bytes**，SHA256 `8b2fc37c79a6bd44275d8d3a6ec955237f39ce55824258882a6b3eddcff588c6`（API asset digest 与 SHA256 一致）；Release body 含 `## 更新摘要`、`## P0 证据`、`installer:` checksum 行。
 - 本轮未执行真实安装版升级冒烟、完整 N1–N24、物理系统 IME、跨文档同 rowId、真实 SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态与 `SERAPI_NET_LOG_BODY` 人工检查；E471 安装版/真实 memoQ 长文档复测见 `docs/SMOKE.md` E471。

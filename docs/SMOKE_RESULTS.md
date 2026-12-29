@@ -476,5 +476,6 @@
 - **E471 筛选完整结果列表**：离线全量 221/221、Electron 17/17、check_arch PASS（33 ADR）；dev 2500 段合成测试文档已验证全文筛选 1980 命中完整 1980 行、滚动零虚拟加载；冷启动原生状态「编辑」2268 命中约 517ms 出行列表、后台约 6.2s 补齐正文；清除筛选恢复虚拟列表并保留当前段。安装版/真实 memoQ E471 与完整 N1–N24 未重跑，当前仅 dev 证据。
 - **E463 发布准备脚本**：`python scripts/release_prepare.py --check` PASS；本次 2.6.1 版本/evidence/CHANGELOG 由脚本同步后人工复核，`tests/test_release_prepare.py` 通过。
 - **P0 说明**：本轮未改 P0 写回/确认/状态事务、canonical Tag 或存储 schema；P0 真机证据沿用既有真机证据，不把本轮离线/dev 结果写成真机通过。
+- **发布结果（2026-12-29）**：`v2.6.1` 已由 tag workflow 发布为 **latest**（非 prerelease），Release <https://github.com/Mameko230/serapi/releases/tag/v2.6.1>；最终 CI 资产 `Serapi-Setup-2.6.1.exe`：**143,004,303 bytes**，SHA256 `8b2fc37c79a6bd44275d8d3a6ec955237f39ce55824258882a6b3eddcff588c6`（API digest 一致；Run 52498412676）；Release body 含 `## 更新摘要`、`## P0 证据`、`installer:` checksum 行。
 
 历史窗口（v2.4.1 及更早、2026-12-18 前证据）见 [archive/smoke/SMOKE_RESULTS_2026-12-18.md](archive/smoke/SMOKE_RESULTS_2026-12-18.md)。
