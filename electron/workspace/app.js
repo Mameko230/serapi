@@ -571,9 +571,8 @@ function markVirtualBlockStaleForRowNo(rowNo) {
 function patchSegmentListRow(seg) {
   const listEl = document.querySelector("#segList");
   if (!listEl || !seg) return;
-  if (filterIsActive) { renderSegmentList(); return; }
   const row = listEl.querySelector(`.seg[data-no="${Number(seg.no)}"]`);
-  if (!row) return;
+  if (!row) return filterIsActive ? renderSegmentList({ force: true }) : undefined;
   const wrap = document.createElement("div");
   wrap.innerHTML = segmentRowHtml(seg, segments[state.current] === seg);
   const next = wrap.firstElementChild;
@@ -3893,6 +3892,7 @@ const filterGlue = window.SerapiFilterGlue.create({
   toast,
   statusAuthority,
   renderSegmentList,
+  patchSegmentListRow,
   renderEditor,
   renderHits,
   selectSegment,

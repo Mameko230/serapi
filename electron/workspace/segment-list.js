@@ -226,6 +226,8 @@ function initSegmentScrollLoader() {
   list.addEventListener("scroll", () => {
     if (Date.now() > getSegProgrammaticScrollUntil()) setSegListUserScrollAt(Date.now());
     updateSegReturn();
+    // 筛选结果是一个完整的静态命中列表：滚动只滚动，不触发虚拟块加载。
+    if (getFilterIsActive()) return;
     if (getVirtualRowsEnabled()) { scheduleVirtualScroll(); return; }
     if (segLoadMoreInFlight) return;
     if (list.scrollTop <= 70) loadMoreSegments("up");
@@ -238,12 +240,24 @@ function initSegmentScrollLoader() {
 }
 
 let segmentListRenderTimer = 0;
+let renderedFilterSignature = null;
 function scheduleSegmentListRender(delay) {
   clearTimeout(segmentListRenderTimer);
   segmentListRenderTimer = setTimeout(() => {
     segmentListRenderTimer = 0;
     if (getSegments().length) renderSegmentList();
   }, Math.max(0, Number(delay) || 0));
+}
+
+function updateFilterListActive() {
+  const list = document.querySelector("#segList");
+  if (!list) return;
+  for (const node of list.querySelectorAll(".seg.active")) node.classList.remove("active");
+  const current = getSegments()[state.current];
+  const activeNo = current ? Number(current.no) : 0;
+  if (!activeNo) return;
+  const row = list.querySelector(`.seg[data-no="${activeNo}"]`);
+  if (row) row.classList.add("active");
 }
 
 function segmentRowHtml(s, active) {
@@ -321,7 +335,11 @@ function renderSegmentWindow(rows, followScroll, skipMeasure) {
   const listEl = document.querySelector("#segList");
   if (!listEl) return;
   const layout = segLayoutMetrics(rows);
-  const scrollTop = listEl.scrollTop;
+  // A full filtered list can be scrolled far past the unfiltered virtual
+  // height. Clamp before picking the window; otherwise range.start can become
+  // rows.length and the first unfiltered paint gets an undefined spacer.
+  const maxScrollTop = Math.max(0, layout.total - Math.max(120, listEl.clientHeight || 600));
+  const scrollTop = Math.min(Math.max(0, Number(listEl.scrollTop) || 0), maxScrollTop);
   const anchorNo = !followScroll && getSegWindowState()
     ? (() => {
       const old = getSegWindowState();
@@ -446,7 +464,7 @@ function scrollSegmentListTo(no, block) {
   const listEl = document.querySelector("#segList");
   if (!listEl) return;
   const rows = visibleSegments();
-  if (!(getVirtualRowsEnabled() && rows.length > SEG_WINDOW_THRESHOLD)) {
+  if (getFilterIsActive() || !(getVirtualRowsEnabled() && rows.length > SEG_WINDOW_THRESHOLD)) {
     const row = listEl.querySelector(`.seg[data-no="${no}"]`);
     if (row) {
       setSegProgrammaticScrollUntil(Date.now() + 400);
@@ -503,6 +521,7 @@ function resetSegmentListForDocumentChange() {
   setSegProgrammaticScrollUntil(Date.now() + 1000);
   if (listEl) listEl.scrollTop = 0;
   setSegWindowState(null);
+  renderedFilterSignature = null;
   setSegListUserScrollAt(0);
   segRowHeights.clear();
 }
@@ -519,7 +538,21 @@ function bindSegmentListDelegation() {
 function renderSegmentList(options) {
   const __perfT0 = PERF_ON ? performance.now() : 0;
   const rows = visibleSegments();
-  if (getVirtualRowsEnabled() && rows.length > SEG_WINDOW_THRESHOLD) {
+  const filterActive = getFilterIsActive();
+  const filterSignature = filterActive ? rows.map((s) => Number(s.no)).join(",") : null;
+  // 选择当前段/状态原位补丁会重复调用 renderSegmentList；筛选完整列表未变化时
+  // 只同步 active 行，不能为一次选段重新拼接近千行 DOM。
+  if (filterActive && !(options && options.force) && renderedFilterSignature === filterSignature
+      && document.querySelector("#segList")?.childElementCount) {
+    updateFilterListActive();
+    $("#segCount").textContent = getFilterIsActive()
+      ? `${rows.length} / ${Number(getFilterMeta() && getFilterMeta().total) || Number(getDocumentRowTotal()) || rows.length}`
+      : getVirtualRowsEnabled() ? getVirtualTotal() : rows.length;
+    updateSegReturn();
+    return;
+  }
+  // 筛选激活期间禁止虚拟窗口：筛选完成后所有命中行都在列表里，滚动不再加载。
+  if (!filterActive && getVirtualRowsEnabled() && rows.length > SEG_WINDOW_THRESHOLD) {
     renderSegmentWindow(rows, !!(options && options.followScroll));
     $("#segCount").textContent = getFilterIsActive()
       ? `${rows.length} / ${Number(getFilterMeta() && getFilterMeta().total) || Number(getDocumentRowTotal()) || rows.length}`
@@ -550,6 +583,7 @@ function renderSegmentList(options) {
       }
     }
   }
+  renderedFilterSignature = filterActive ? filterSignature : null;
   $("#segList").innerHTML = rows.map((s) =>
     segmentRowHtml(s, getSegments()[state.current] && Number(getSegments()[state.current].no) === Number(s.no))
   ).join("");

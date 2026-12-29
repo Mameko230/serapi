@@ -485,10 +485,12 @@ async function preloadRememberedBlock(rowNo, expectedKey) {
 }
 
 function scheduleVirtualScroll() {
-  if (!getVirtualRowsEnabled()) return;
+  const filterActive = typeof getFilterIsActive === "function" ? getFilterIsActive() : false;
+  if (!getVirtualRowsEnabled() || filterActive) return;
   clearTimeout(getVirtualScrollTimer());
   setVirtualScrollTimer(setTimeout(() => {
-    if (!getVirtualRowsEnabled() || !getVirtualDocumentUrl()
+    const nowFilterActive = typeof getFilterIsActive === "function" ? getFilterIsActive() : false;
+    if (nowFilterActive || !getVirtualRowsEnabled() || !getVirtualDocumentUrl()
         || getVirtualDocumentUrl() !== getCurrentDocumentUrl()) return;
     const list = document.querySelector("#segList");
     if (!list) return;

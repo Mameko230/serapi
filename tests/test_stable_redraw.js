@@ -266,11 +266,13 @@ const appSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'worksp
   assert.ok(calls.includes('measureSegmentWindow') && calls.includes('updateSegReturn'),
     'the patched row still remeasures the virtual window and segment return target');
 
-  // Positive control: while a filter is active the visible rows are a filtered
-  // subset, so patching falls back to the full list repaint.
+  // Positive control: with a filter active the complete hit list is static, so
+  // a status/content patch updates the existing row in place too.
   context.filterIsActive = true;
+  calls.length = 0;
   context.contextPatchSegmentListRow(seg);
-  assert.ok(calls.includes('renderSegmentList'), 'an active filter falls back to a full list repaint');
+  assert.ok(!calls.includes('renderSegmentList'), 'an active filter must not rebuild the full hit list for one row');
+  assert.strictEqual(row.innerHTML, 'new-inner', 'the filtered row is patched in place');
 })();
 
 // Wiring/policy (not behavior-testable cheaply): hover on the segment list must

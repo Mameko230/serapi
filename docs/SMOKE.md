@@ -1798,6 +1798,17 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 6. 守卫：`tests/test_filter_run.js`、`tests/test_filter_runtime.js`、`tests/test_ui_config.js`、`tests/test_settings_view.js`、`tests/test_settings_actions.js`、`tests/test_hit_order_config.py`、`electron/tests/workspace-contract.js`；全量门禁见 PR。
 7. 结果：☐ 待真机复测；离线通过仅记“已实现，待真机验证”。
 
+## E471 筛选结果完整静态列表与后台正文补齐（2026-12-29，dev 复测通过，待安装版）
+
+> 状态：☐ 安装版待复测；dev 合成测试文档已复测。
+
+1. 打开 2,000+ 段合成测试文档，使用全文筛选输入常见关键词，使命中数超过 500；筛选完成后过滤栏应显示完整总数/命中数，列表应立即挂载全部命中行（行号连续可见、可滚动到最后一行），不是只显示视口一小块。
+2. 在筛选结果中滚动到顶部、底部和中间多次：滚动只移动列表，不应触发虚拟块加载、出现 loading 占位或长时间主线程卡顿；选段/编辑状态变化只原位更新当前/受影响行，不重建整张列表。
+3. 冷启动后用原生状态分类（如「编辑」）筛选大量命中：列表先完整出现行号与已知状态，未加载正文在后台逐步补齐；后台补齐期间滚动仍不触发加载；切换/清除筛选后旧后台补齐必须取消，不污染结果。
+4. 清除筛选/点「全部」：恢复完整虚拟文档列表，当前选中段保留且可见；无 `undefined` 高度 spacer、列表不为空。
+5. 守卫：`tests/test_filter_full_list.js`、`tests/test_filter_runtime.js`（后台补齐/清除）、`tests/test_stable_redraw.js`（筛选原位 patch）。
+6. 结果：dev 合成测试文档通过；安装版与真实 memoQ 长文档待复测。
+
 ## E469 bridge jumpToRows windowStart=0 超时（2026-12-29，dev 已复测，待安装版）
 
 > 状态：☐ 待真实 memoQ/安装版复测；dev 测试文档已复测（2500 段，启用段记忆，记忆段为第 3 段）。`jumpToRows` 修复前 3 约 8.05s 返回超时、1300 约 0.25s；修复后重建 bridge bundle 重载 Engine：3 约 0.23s、1300 冷加载后约 0.46s。
