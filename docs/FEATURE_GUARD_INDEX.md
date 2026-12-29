@@ -86,6 +86,7 @@
 | 筛选全文语料分页扫描有界并行；失败停止派发/清 in-flight/不发布部分缓存（E465） | `tests/test_filter_run.js::fullTextCorpusUsesBoundedConcurrency`、`fullTextCorpusFailureClearsInFlight`、`fullTextCorpusLoadsInPages` | E465（离线通过） |
 | 设置页新增“记住上次打开的文档及所在段”开关，复用连接页共享 owner 与同一存储键；默认仍显式关闭，关闭清理语义不变（E466） | `tests/test_settings_view.js`、`tests/test_settings_actions.js`、`tests/test_home_view.js`、`tests/test_audit_privacy_clear.js` | E466（离线通过） |
 | 文档切换恢复段记忆按 `no` 身份查找居中窗口/缓存快照，不再用 `segments[no-1]`；恢复后在脚手架/列表最终渲染后多次滚动并复核可见，避免当前 1300 而视口首屏（E467） | `tests/test_segment_memory.js`（居中窗口第50段、窗口外第1300段、ensureSegmentVisible 复核）；`tests/test_engine_generation_guards.js`、`tests/test_document_switch.js` 回归 | E467（离线通过，待真机） |
+| bridge jumpToRows 等待器接受合法 `windowStart=0`（目标行 1–33），并优先返回本次 jump 的 error，不再等待 8 秒超时或用旧窗口冒充成功（E469） | `tests/test_rows_jump_wait.js`（目标3/1300/失败路径）；`tests/test_new_editor_rows_api.js`、`tests/test_jump_dialog.js` 回归 | E469（dev 复测通过，待安装版） |
 | 未缓存段命中 loading 收尾（同 no+key 行对象替换仍落结果）；loading 中筛选不假空；TM 跳转按钮 busy/禁用/取消 | `tests/test_filter_runtime.js`、`tests/test_hits_view.js` | E321 |
 | 单段 5000 字长文 TB 高亮/标点重绘（O(标点×ranges) 的 Range 比较） | `tests/test_term_overlap_index.js`、`tests/test_api_fixtures.py`、`scripts/bench_long_segment.mjs` | E322（隔离 fixture dev 基准） |
 | inline assist v2 合成评测集（60 条日→中/中→日）与 v1 基线：30 正例/30 负例结构、v1 16/30 覆盖与 6 误报 | `tests/test_inline_assist_v2_eval.js`、`scripts/eval_inline_assist_v2.mjs` | E324（v1 基线） |

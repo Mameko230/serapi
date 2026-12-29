@@ -56,16 +56,22 @@ export function create(deps) {
         var timer = setInterval(function () {
           var st = newRowsApiState();
           tries += 1;
-          if (!st.fetching && st.windowStart && st.windowEnd) {
+          var hasWindowStart = st.windowStart !== undefined && st.windowStart !== null
+            && Number.isFinite(Number(st.windowStart));
+          var hasWindowEnd = st.windowEnd !== undefined && st.windowEnd !== null
+            && Number.isFinite(Number(st.windowEnd));
+          if (st.error) {
+            clearInterval(timer);
+            resolve({ ok: false, err: st.error });
+            return;
+          }
+          // E469: windowStart=0 is a valid first-window start. The previous
+          // truthy check made every jump to rows 1..33 wait for the 8s timeout.
+          if (!st.fetching && hasWindowStart && hasWindowEnd) {
             clearInterval(timer);
             var list = newRowsApiList();
             resolve({ ok: true, rows: list.rows, total: list.total,
                       windowStart: st.windowStart, windowEnd: st.windowEnd, target: rowNo });
-            return;
-          }
-          if (st.error) {
-            clearInterval(timer);
-            resolve({ ok: false, err: st.error });
             return;
           }
           if (tries >= 80) {

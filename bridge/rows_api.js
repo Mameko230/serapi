@@ -95,6 +95,10 @@ export function jump(deps, rowNo) {
     var target = parseInt(rowNo, 10);
     if (!isFinite(target) || target < 1) return { ok: false, err: '行号无效' };
     var st = deps.state();
+    // A new jump owns its result: clear an earlier failed jump error so the
+    // waiter does not mistake it for this request's outcome.
+    st.error = '';
+    st.errorAt = 0;
     var total = deps.rowTotal() || st.total || 0;
     // After a document switch, aria-rowcount can still report the initial
     // 100-row window. An explicit jump target is a stronger total probe than

@@ -6,7 +6,7 @@
 
 ## 待发版摘要
 
-（待发版：E460 清除筛选落点保留筛选后选中的段；E461 首次全文筛选冷扫描分页化并去除过滤结果行号映射重复遍历；E462 Release notes Markdown 排版与 P0 证据折叠；E464 刚打开文档立即筛选先等权威总段数，分页扫描支持显式总数；E465 筛选全文语料分页扫描有界并行；E466 设置页补齐“记住上次打开的文档及所在段”开关（与连接页同步，默认仍关闭）；E467 文档切换按身份恢复段记忆并补最终视口揭示；E468 筛选/清除时虚拟骨架始终跟随权威总段数并防止清筛选全量重建卡死。2.5.8 的 E458/E459 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
+（待发版：E460 清除筛选落点保留筛选后选中的段；E461 首次全文筛选冷扫描分页化并去除过滤结果行号映射重复遍历；E462 Release notes Markdown 排版与 P0 证据折叠；E464 刚打开文档立即筛选先等权威总段数，分页扫描支持显式总数；E465 筛选全文语料分页扫描有界并行；E466 设置页补齐“记住上次打开的文档及所在段”开关（与连接页同步，默认仍关闭）；E467 文档切换按身份恢复段记忆并补最终视口揭示；E468 筛选/清除时虚拟骨架始终跟随权威总段数并防止清筛选全量重建卡死；E469 bridge 跳行等待修正 windowStart=0 误判并清理旧错误。2.5.8 的 E458/E459 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
@@ -20,10 +20,19 @@
 | 待发版 | 界面修复 | 设置页补齐“记住上次打开的文档及所在段”开关（E466） | 待开 PR | lead | 离线通过 |
 | 待发版 | 缺陷修复 | 文档切换按身份恢复段记忆并补最终视口揭示（E467） | 待开 PR | lead | 离线通过，待真机 |
 | 待发版 | 缺陷修复 | 筛选/清除时虚拟骨架跟随权威总段数，消除切回全部卡死（E468） | 待开 PR | lead | 离线通过，待真机 |
+| 待发版 | 缺陷修复 | bridge jumpToRows 近开头行 windowStart=0 误判超时（E469） | 待开 PR | lead | dev 复测通过，待安装版 |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E469 bridge jumpToRows 近开头行 8 秒超时：windowStart=0 被真值判断误判（2026-12-29，A 类缺陷修复）
+
+- **现象（用户反馈 + dev 复测）**：开启段记忆后切回记忆段在文档开头的文档明显变慢。dev 当前测试文档（2500 段，记忆段为第 3 段）实测 `jumpToRows(1300)` 约 248–283ms 成功，`jumpToRows(3)` 约 8048–8057ms 返回「跳行请求超时」；修复后重建 bridge bundle 重载 Engine 复测：`jumpToRows(3)` 约 231ms、`jumpToRows(1300)` 约 463ms（冷加载后首次深段窗口）。
+- **根因**：`bridge/rows_api.js::jump` 对靠近开头的目标行（`chunk=100` 时目标 1–33）计算 `startAt=0`，成功后写 `st.windowStart=0`；`bridge/rows_runtime.js::newRowsApiJumpAndWait` 用 `st.windowStart && st.windowEnd` 真值判断，把合法的 `0` 当成未就绪，轮询 80×100ms 后超时。`engine-sync.jumpToRememberedRows` 等待该结果后才继续切换/恢复，造成约 8 秒额外延迟。另 `jump` 未清旧 `st.error`，等待器先检查旧窗口再检查错误，失败时可能把旧窗口当成功。
+- **修复**：`newRowsApiJumpAndWait` 改为显式非空有限数值判断 `windowStart/windowEnd`（保留 `0` 为合法窗口起点），并优先处理 `st.error`；`rows_api.jump` 开始时清空旧 `st.error/errorAt`。不改跳行协议、不新增 API、不改 workspace/筛选/编辑器/持久化。
+- **守卫**：新增 `tests/test_rows_jump_wait.js`（真实 bridge bundle + 可手动推进轮询：目标行 3 首次轮询即成功且 `windowStart=0`；目标行 1300 保持 `windowStart=1266`；先成功跳 1300 后失败跳 5 必须报 HTTP 500 而不是用旧窗口冒充成功）；临时恢复旧真值判断后该测试失败，恢复后 PASS。
+- **边界/数据**：仅 bridge 行跳转轮询与错误清理；无存储/网络目的地/日志正文变化；回滚 = revert `bridge/rows_runtime.js`、`bridge/rows_api.js` 与本守卫/文档。
 
 ### E468 筛选/清除后虚拟列表骨架与权威总数失配导致切回「全部」卡死（2026-12-29，A 类缺陷修复）
 
