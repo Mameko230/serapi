@@ -235,7 +235,7 @@
 
 > 这个文件回答：**最近版本的真机/冒烟结果是什么？还有哪些待真机？**
 > 历史窗口：[archive/smoke/README.md](archive/smoke/README.md)（含 2026-12-08 与 2026-12-18 归档）。归档只移动，不删除。
-> 当前窗口：`v2.6.0` latest（2026-12-29）。发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.6.0.md](release/RELEASE_2.6.0.md)；2.5.8 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件只保留当前版本与当前待办窗口；12-22 前证据已归档，见 `archive/smoke/`。
+> 当前窗口：`v2.6.1` latest（2026-12-29）。发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.6.1.md](release/RELEASE_2.6.1.md)；2.6.0 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件只保留当前版本与当前待办窗口；12-22 前证据已归档，见 `archive/smoke/`。
 
 ## E376 启动幕布与短动效 dev 运行时记录（2026-12-24，仅 dev，安装版待）
 
@@ -470,5 +470,11 @@
 - **原生状态筛选**：冷启动 workspace 后点击「编辑」，原生 `filterReq/filterState` 约 **517ms** 完成并得到 **2268** 命中；列表立即完整挂载 **2268 行**，后台按块补齐正文，约 6.2s 后虚拟占位 0；补齐期间滚动无虚拟加载。
 - **清除筛选**：从完整静态筛选列表（滚过底部）点「全部」后恢复约 **17 行**虚拟文档窗口、无 `undefined` spacer，当前段 3 保留。
 - **边界**：仅 dev 合成测试文档验证，安装版/真实 memoQ 长文档与 N1–N24 未重跑。
+
+## 2026-12-29 v2.6.1 发布准备（离线行为通过，安装版待真机）
+
+- **E471 筛选完整结果列表**：离线全量 221/221、Electron 17/17、check_arch PASS（33 ADR）；dev 2500 段合成测试文档已验证全文筛选 1980 命中完整 1980 行、滚动零虚拟加载；冷启动原生状态「编辑」2268 命中约 517ms 出行列表、后台约 6.2s 补齐正文；清除筛选恢复虚拟列表并保留当前段。安装版/真实 memoQ E471 与完整 N1–N24 未重跑，当前仅 dev 证据。
+- **E463 发布准备脚本**：`python scripts/release_prepare.py --check` PASS；本次 2.6.1 版本/evidence/CHANGELOG 由脚本同步后人工复核，`tests/test_release_prepare.py` 通过。
+- **P0 说明**：本轮未改 P0 写回/确认/状态事务、canonical Tag 或存储 schema；P0 真机证据沿用既有真机证据，不把本轮离线/dev 结果写成真机通过。
 
 历史窗口（v2.4.1 及更早、2026-12-18 前证据）见 [archive/smoke/SMOKE_RESULTS_2026-12-18.md](archive/smoke/SMOKE_RESULTS_2026-12-18.md)。

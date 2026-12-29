@@ -4,20 +4,20 @@
 > 这是当前事实快照，不是路线图；逐次变更只查 `docs/UNRELEASED.md`、`docs/SMOKE.md` 和 `docs/adr/`，不在本文件堆历史流水账。
 
 - 更新时间：2026-12-29
-- 分支：`main`（以 `git branch --show-current` 与 `git log -1` 为准；v2.6.0 发布准备）
-- 发布：`v2.6.0`（latest；2026-12-29，E460–E462、E464–E470；Release https://github.com/Mameko230/serapi/releases/tag/v2.6.0；资产 `Serapi-Setup-2.6.0.exe` **143,002,155 bytes**，SHA256 `4a8459d1991c723d99c2b40fa0630a8b64d9fb9cb9f46358702c53c3c4716943`，CI Run 52469422297）。本版聚焦筛选与文档切换体验、段记忆与深段跳转性能，以及 Release notes 排版；2.5.8 及更早的 E397–E459 范围、真机证据与安装包记录见 `docs/archive/releases/`、`CHANGELOG.md` 与 `docs/release-evidence.json`。
+- 分支：`main`（以 `git branch --show-current` 与 `git log -1` 为准；v2.6.1 发布准备）
+- 发布：`v2.6.1`（latest 发布准备中；2026-12-29，E463、E471；Release 由 v2.6.1 tag 的 Windows workflow 构建，最终资产与 checksum 以 Release 页为准）。本版为 2.6.0 的筛选体验补丁：筛选完成后完整显示全部命中行、滚动不再触发虚拟块加载、状态筛选后台补齐正文；2.6.0 及更早的 E397–E470 范围、真机证据与安装包记录见 `docs/archive/releases/`、`CHANGELOG.md` 与 `docs/release-evidence.json`。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`。
-- 待发版：暂无（2.6.0 的 E460–E462、E464–E470 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.6.0.md`；详细记录保留在 `docs/UNRELEASED.md`）。
+- 待发版：暂无（2.6.1 的 E463、E471 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.6.1.md`；详细记录保留在 `docs/UNRELEASED.md`）。
 
-## 验证状态（2026-12-29，v2.6.0 发布准备）
+## 验证状态（2026-12-29，v2.6.1 发布准备）
 
 ```text
-python tests/run_all.py --full    219/219 passed（E397–E462、E464–E470 存量与新增行为守卫）
+python tests/run_all.py --full    221/221 passed（E397–E463、E464–E471 存量与新增行为守卫）
 Electron contracts                17/17 passed（electron/package.json 的 npm test）
 python scripts/check_arch.py      PASS（33 ADR；governance/arch limits/workspace graph/bridge/platform/packaging）
 ```
 
-> 2026-12-29 v2.6.0 发布准备：离线全量 219/219、Electron 17/17、check_arch PASS（33 ADR）；dev 合成测试文档已复测段记忆深段恢复与文档切换、E469/E470 耗时（切换约 14.3 秒→0.6 秒）；其余以离线行为守卫与既有真机证据为准，完整 N1–N24 与安装版升级冒烟未重跑。本轮不改 P0 写回/确认/状态事务、canonical Segment/Tag 或存储 schema；P0 真机证据沿用 2.5.7，详见 `docs/release-evidence.json` 与 `docs/SMOKE_RESULTS.md`。既有待真机边界（完整 N1–N24、物理系统 IME、跨文档同 rowId、真实 SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态等）继续有效。
+> 2026-12-29 v2.6.1 发布准备：离线全量 221/221、Electron 17/17、check_arch PASS（33 ADR）；dev 合成测试文档已复测 E471（全文筛选 1980 命中完整 1980 行、滚动零虚拟加载；冷启动原生状态「编辑」2268 命中约 517ms 出行列表、后台约 6.2s 补齐正文）；其余以离线行为守卫与既有真机证据为准，完整 N1–N24 与安装版升级冒烟未重跑。本轮不改 P0 写回/确认/状态事务、canonical Segment/Tag 或存储 schema；P0 真机证据沿用既有真机证据，详见 `docs/release-evidence.json` 与 `docs/SMOKE_RESULTS.md`。既有待真机边界（完整 N1–N24、物理系统 IME、跨文档同 rowId、真实 SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态等）继续有效。
 > 本轮 E376–E380 的 dev 合成 fixture 冒烟与离线门禁通过；真实 memoQ 长文档/安装版未逐项复跑（SMOKE_RESULTS 2026-12-24；P0 既有真机证据沿用）。
 > E381（A+C，ADR-0028）与 E382（B，ADR-0029）的证据保留在 `docs/SMOKE_RESULTS.md` E381/E382 真机节（2.5.3 安装版）。
 > E383（ADR-0030，修订 ADR-0028 §B）：离线通过；真实 memoQ 合成测试文档（隔离 dev + 2.5.4 打包版 win-unpacked）确认回执后立即单次只读核验，旧 9.115s → 1.31s/1.343s（约 7.0×/6.8×），徽标显示 `待核验` 后清；仍 1 次 PUT + 1 次确认、无第二次 PUT。E384：row9 单 target Tag `Ctrl+X→Ctrl+V` 恢复 1 pill/1 行/34 字、无额外换行；source-only/mixed 不删除。NSIS 静默安装本次未完成，未覆盖 `D:\软件\Serapi`；详见 `docs/SMOKE_RESULTS.md` 2026-12-24 E383/E384 节。
