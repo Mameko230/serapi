@@ -61,6 +61,7 @@ function makeHarness(options) {
   let listRowsCalls = 0;
   let sidecarCalls = 0;
   const state = { current: 0, currentLine: 0 };
+  let quietUntil = Number(opts.initialQuietUntil) || 0;
   const counters = {
     listRows: () => listRowsCalls,
     sidecar: () => sidecarCalls,
@@ -187,7 +188,8 @@ function makeHarness(options) {
     getDocumentRowTotal: () => total, setDocumentRowTotal: (value) => { total = Number(value) || 0; },
     getEngineRefreshInFlight: () => inFlight,
     setEngineRefreshInFlight: (value) => { inFlight = !!value; },
-    getEngineRefreshQuietUntil: () => 0, setEngineRefreshQuietUntil: noop,
+    getEngineRefreshQuietUntil: () => quietUntil,
+    setEngineRefreshQuietUntil: (value) => { quietUntil = Number(value) || 0; },
     getEngineRefreshTimer: () => 0, setEngineRefreshTimer: noop,
     getEngineRefreshTries: () => 0, setEngineRefreshTries: noop,
     getFilterIsActive: () => false, getFilterNativeStatusActive: () => false,
@@ -279,6 +281,7 @@ function makeHarness(options) {
     getHitsLoading: () => hitsLoading,
     getHitsLoadingKey: () => hitsLoadingKey,
     hitsInvalidations: () => hitsInvalidations,
+    getQuietUntil: () => quietUntil,
     setSegments,
   };
 }
@@ -366,6 +369,23 @@ async function sameDocumentReselectForcesOneRefresh() {
   assert.strictEqual(h.counters.listRows(), 1,
     'reselecting the current document must still force one fresh listRows refresh');
   assert.strictEqual(h.getSegments()[0].tgt, 'refreshed-tgt');
+  h.api.endDocumentSwitch();
+}
+
+async function documentSwitchClearsJumpRefreshQuietWindow() {
+  const h = makeHarness({
+    initialQuietUntil: Date.now() + 15000,
+    normalizeSegments: () => [makeSegment(1, { tgt: 'switched-tgt', tgtLines: ['switched-tgt'] })],
+  });
+  assert.strictEqual(h.api.beginDocumentSwitch(DOC_URL, 1), true);
+  assert.strictEqual(h.getQuietUntil(), 0,
+    'an explicit document switch clears the previous deep-jump refresh quiet window');
+  const started = Date.now();
+  const ok = await h.api.refreshWorkspaceForDocumentSwitch(DOC_URL, null, 1000);
+  assert.strictEqual(ok, true, 'the switched document must refresh after a deep jump');
+  assert.ok(Date.now() - started < 500,
+    'the document switch must not wait for the jump quiet window to expire');
+  assert.strictEqual(h.getSegments()[0].tgt, 'switched-tgt');
   h.api.endDocumentSwitch();
 }
 
@@ -1606,6 +1626,7 @@ async function selectingUnloadedRowRaisesPrefetchPriority() {
   await staleRemoteContentRowsAreDiscarded();
   await freshRemoteContentRowsAreApplied();
   await sameDocumentReselectForcesOneRefresh();
+  await documentSwitchClearsJumpRefreshQuietWindow();
   statusOnlyRemoteUpdateDoesNotRebuildEditor();
   await documentOpenStartsAtRememberedRowWindow();
   await rememberedWindowFailureFallsBackToFirstSnapshot();

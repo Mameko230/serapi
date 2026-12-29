@@ -454,5 +454,6 @@
 - **E458 清除筛选竞态**：真实模块离线测试覆盖 deferred normalize 期间清除筛选恢复原选段；联合分支全量 218/218、Electron 17/17、check_arch PASS（33 ADR）。真实 memoQ 非虚拟整快照刷新与清除筛选竞态验收见 `docs/SMOKE.md` E458，当前 ☐ 待真机复测。
 - **本轮 P0 说明**：未改 P0 写回/确认/状态权威协议与存储语义；P0 真机证据沿用 2.5.7，不把本轮离线通过写成真机通过。
 - **发布结果（2026-12-29）**：`v2.5.8` 已由 tag workflow 发布为 **latest**（非 prerelease），Release <https://github.com/Mameko230/serapi/releases/tag/v2.5.8>；最终 CI 资产 `Serapi-Setup-2.5.8.exe`：**143,000,901 bytes**，SHA256 `a66aa53c8b97f2002c00f5d1b22730095978b261933dd168030a2572dcd178c5`（API digest 一致；Run 52433291268）；Release body 含 `## 更新摘要`、`## P0 证据`、`installer:` checksum 行。
+- **E470 dev 复测（2026-12-29）**：两份合成测试文档分别恢复第 1400/1900 段；跳行后立即切换约 14,340–14,354ms，静默窗口过期后约 626–661ms。修复并重载 workspace 后，跳行后立即切到另一份约 **661ms**/切回约 **556ms**，当前段分别为 1900/1400；仅 dev 验证，安装版待复测。
 
 历史窗口（v2.4.1 及更早、2026-12-18 前证据）见 [archive/smoke/SMOKE_RESULTS_2026-12-18.md](archive/smoke/SMOKE_RESULTS_2026-12-18.md)。
