@@ -574,6 +574,8 @@ function handleEngineDocumentOpened() {
       closeConnectionSheet,
       setHomeConfig: (config) => { homeConfig = config || homeConfig || {}; },
       getHomeConfig: () => homeConfig,
+      rememberDocumentEnabled: readRememberLastDocument,
+      setRememberDocumentEnabled: (enabled) => { writeRememberLastDocument(!!enabled); },
       isEngineAuthRequired: () => engineAuthRequired,
       handleRoute: handleEngineRoute,
       handleEngineNavFailed,

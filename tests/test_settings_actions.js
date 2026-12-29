@@ -93,6 +93,7 @@ const document = {
 };
 const noop = () => {};
 let infoCollapsed = false;
+const rememberDocumentCalls = [];
 const api = context.window.SerapiSettingsActions.create({
   document, window: context.window, storage,
   initUpdateProgress: noop, initFontSettings: noop, initTour: noop,
@@ -102,6 +103,7 @@ const api = context.window.SerapiSettingsActions.create({
   rememberQuickTerm: noop, bindSettingsWordLimits: noop, bindLimitPopover: noop,
   initPunctuationUI: noop, saveUiConfig: (patch) => saveCalls.push(patch), getUiConfig: () => ({ editor_font_size: 16 }),
   engineAutoCloseEnabled: () => true, applyEngineAutoClose: noop,
+  setRememberDocumentEnabled: (value) => { rememberDocumentCalls.push(value); },
   getTbDetailPrefs: () => ({}), setTbDetailPrefs: noop, renderHitDetail: noop,
   openQaSettings: () => calls.push('qa'), closeQaSettings: noop,
   toast: (message) => calls.push(['toast', String(message)]),
@@ -268,6 +270,16 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
   filterKeepToggle.fire('change');
   assert.deepStrictEqual(plain(saveCalls.pop()), { filter_keep_on_status_change: true },
     'checking filter status-change retention saves an explicit true flag');
+  rememberDocumentCalls.length = 0;
+  const rememberDocumentToggle = autoEl('#rememberDocumentSetting');
+  rememberDocumentToggle.checked = true;
+  rememberDocumentToggle.fire('change');
+  assert.deepStrictEqual(rememberDocumentCalls, [true],
+    'checking the settings remember-document toggle enables the shared persistence key');
+  rememberDocumentToggle.checked = false;
+  rememberDocumentToggle.fire('change');
+  assert.deepStrictEqual(rememberDocumentCalls, [true, false],
+    'unchecking the settings remember-document toggle turns it off');
 
   // --- Native batch QA entry -------------------------------------------------
   // No engine host: explains that batch QA needs memoQ and does not pretend to open it.

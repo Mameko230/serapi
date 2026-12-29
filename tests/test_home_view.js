@@ -65,6 +65,15 @@ assert.ok(calls.some((c) => c[0] === 'data'));
 api.enterWorkspaceView();
 assert.ok(!classes.has('home-mode'));
 assert.strictEqual(api.isEngineAuthRequired(), false);
+assert.strictEqual(api.rememberDocumentEnabled(), false,
+  'remember-document defaults off');
+api.setRememberDocumentEnabled(true);
+assert.strictEqual(api.rememberDocumentEnabled(), true,
+  'the settings toggle can enable remember-document through the shared home-view owner');
+assert.strictEqual(storageData.get('serapi:rememberLastDocument'), '1');
+api.setRememberDocumentEnabled(false);
+assert.strictEqual(api.rememberDocumentEnabled(), false);
+assert.strictEqual(storageData.get('serapi:rememberLastDocument'), '0');
 // P2-03: remembering the last document is explicit opt-in now; this scenario
 // covers the opt-in path (the default-off path is covered by
 // tests/test_audit_privacy_clear.js).

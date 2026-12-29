@@ -616,6 +616,10 @@ function makeSettingsHarness(initialStorage) {
   {
     assert.ok(!/id="rememberDocument"[^>]*\schecked/.test(HTML),
       '#rememberDocument must not ship checked by default');
+    assert.ok(/id="rememberDocumentSetting"/.test(HTML),
+      'settings exposes the remember-document toggle');
+    assert.ok(!/id="rememberDocumentSetting"[^>]*\schecked/.test(HTML),
+      '#rememberDocumentSetting must not ship checked by default');
     assert.ok(/id="clearLocalDocumentData"/.test(HTML),
       'the settings memory panel exposes the local document trace clear entry');
     assert.ok(/清除本机文档痕迹/.test(HTML));

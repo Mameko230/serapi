@@ -264,6 +264,7 @@ function bindLimitPopover() {
 const settingsView = window.SerapiSettingsView.create({
   document: window.document,
   getUiConfig: () => getUiConfig(),
+  rememberDocumentEnabled,
   currentProjectProfile,
   fillSettingsWordLimits,
   engineAutoCloseEnabled,
@@ -347,6 +348,7 @@ function getSettingsActionsController() {
     initPunctuationUI,
     saveUiConfig,
     getUiConfig: () => getUiConfig(),
+    setRememberDocumentEnabled,
     engineAutoCloseEnabled,
     applyEngineAutoClose,
     getTbDetailPrefs: () => tbDetailPrefs,
@@ -432,6 +434,16 @@ function getHomeViewController() {
     refreshTagProfile,
   });
   return homeViewController;
+}
+
+function rememberDocumentEnabled() {
+  const controller = getHomeViewController();
+  return controller ? !!controller.rememberDocumentEnabled() : false;
+}
+
+function setRememberDocumentEnabled(enabled) {
+  const controller = getHomeViewController();
+  if (controller) controller.setRememberDocumentEnabled(!!enabled);
 }
 
 function initHome(config) {

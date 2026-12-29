@@ -77,6 +77,8 @@ const countButtons = [button({ linecount: 'all' }, false), button({ linecount: '
 const showDictToggle = { checked: false };
 const dictPersonalToggle = { checked: false };
 const filterKeepToggle = { checked: false };
+const rememberDocumentToggle = { checked: false };
+let rememberDocumentOn = true;
 let cardConfig = {
   editor_font_size: 16, outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow',
   text_tone: 'standard', ui_font_size: 'standard', tag_display: 'label',
@@ -88,6 +90,7 @@ const cardDoc = {
     if (sel === '#showDictCard') return showDictToggle;
     if (sel === '#dictPersonalFirst') return dictPersonalToggle;
     if (sel === '#filterKeepOnStatusChange') return filterKeepToggle;
+    if (sel === '#rememberDocumentSetting') return rememberDocumentToggle;
     if (sel === '#fontValue') return { textContent: '' };
     if (sel === '#quickTermMemory') return { textContent: '' };
     if (sel === '#engineAutoClose') return { checked: false };
@@ -101,6 +104,7 @@ const cardDoc = {
 const cardView = context.window.SerapiSettingsView.create({
   document: cardDoc,
   getUiConfig: () => cardConfig,
+  rememberDocumentEnabled: () => rememberDocumentOn,
   currentProjectProfile: () => ({ settings: {} }),
   fillSettingsWordLimits() {}, engineAutoCloseEnabled: () => false,
   tbDetailPrefs: {}, readQuickTermMemory: () => null,
@@ -114,6 +118,8 @@ assert.strictEqual(dictPersonalToggle.checked, true,
   'a missing dict_personal_first defaults to personal-first ordering');
 assert.strictEqual(filterKeepToggle.checked, true,
   'a missing filter_keep_on_status_change defaults to keeping filtered rows');
+assert.strictEqual(rememberDocumentToggle.checked, true,
+  'the settings remember-document toggle reflects the shared storage state');
 
 cardConfig = { ...cardConfig, line_count_mode: 'all', show_dict_card: false, dict_personal_first: false,
   filter_keep_on_status_change: false };
@@ -125,6 +131,10 @@ assert.strictEqual(dictPersonalToggle.checked, false,
   'the dictionary personal-first toggle reflects the saved off state');
 assert.strictEqual(filterKeepToggle.checked, false,
   'the filter status-change retention toggle reflects the saved off state');
+rememberDocumentOn = false;
+cardView.render();
+assert.strictEqual(rememberDocumentToggle.checked, false,
+  'the settings remember-document toggle reflects the saved off state');
 
 // Missing config keys keep the documented defaults: all rows, dictionary off
 // (the dictionary card is opt-in).
