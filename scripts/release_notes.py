@@ -19,6 +19,17 @@ from release_channel import EvidenceError, load_evidence, validate_evidence  # n
 PRESENT = re.compile(r"^##\s", re.M)
 
 
+def validate_notes(notes: object) -> str:
+    text = str(notes or "").strip()
+    if not text:
+        raise EvidenceError("release evidence notes must not be empty")
+    if PRESENT.search(text):
+        raise EvidenceError("release evidence notes must not contain '## ' headings")
+    if not any(line.lstrip().startswith(("- ", "* ")) for line in text.splitlines()):
+        raise EvidenceError("release evidence notes must use Markdown bullets")
+    return text
+
+
 def installer_facts(path: Path, version: str) -> tuple[str, int, str]:
     expected = f"Serapi-Setup-{version}.exe"
     if path.name != expected:
@@ -38,11 +49,7 @@ def _cell(value: object) -> str:
 
 def render(data: dict, version: str, installer: Path) -> str:
     evidence = validate_evidence(data, version or None)
-    notes = str(data.get("notes") or "").strip()
-    if not notes:
-        raise EvidenceError("release evidence notes must not be empty")
-    if PRESENT.search(notes):
-        raise EvidenceError("release evidence notes must not contain '## ' headings")
+    notes = validate_notes(data.get("notes"))
     name, size, digest = installer_facts(installer, evidence["version"])
     label = "稳定版 / Latest" if evidence["channel"] == "latest" else "预发布 / Prerelease"
 

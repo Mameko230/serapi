@@ -18,6 +18,21 @@
 
 > **Windows Release（2026-12-02 起）**：tag 只触发 Windows workflow；Release channel 由 `docs/release-evidence.json` 决定，P0 真机未复测时只能 prerelease。Windows 包必须构建。本轮 macOS 包不打、不等待 macOS 回执，也不跑 mac workflow/runner。细则见 `RELEASE_WINDOWS_PRERELEASE.md`。未跑全量 N1–N24 时，必须在 Release notes 明列未覆盖项。
 
+## 0.5 发布准备自动化
+
+1. 先把面向用户的 2–5 条更新摘要写进 `docs/UNRELEASED.md` 的 `## 发布摘要`（Markdown 列表，不含 `## ` 标题），并确认 `docs/release-evidence.json` 的 P0 evidence/channel 状态。
+2. 校验当前版本单源/package/lock/evidence/CHANGELOG 一致：
+   ```powershell
+   python scripts/release_prepare.py --check
+   ```
+3. 先 dry-run，再写入：
+   ```powershell
+   python scripts/release_prepare.py --version 2.5.9 --channel latest
+   python scripts/release_prepare.py --version 2.5.9 --channel latest --write
+   ```
+   脚本同步 `serapi_shared/version.py`、`electron/package.json`、`electron/package-lock.json`、`docs/release-evidence.json`（version/channel/notes）和 `CHANGELOG.md` 新版本小节；默认 dry-run，`--write` 才落盘，不会提交、打 tag 或推送。
+4. 脚本不会自动清空 `docs/UNRELEASED.md` 候选池或归档旧 `docs/release/RELEASE_$ver.md`；按本清单 1/5 节人工复核后再提交 PR、打 tag。
+
 ## 1. 代码与测试
 
 - [ ] `python tests/run_all.py --full` 全绿
@@ -26,6 +41,7 @@
 - [ ] 结构回归测试通过（`test_architecture_limits.py`）
 - [ ] 没有新增真实 URL / GUID / 正文 / 客户数据
 - [ ] `docs/UNRELEASED.md` 已整理进 CHANGELOG 和 `docs/release-evidence.json` 的 `notes`，候选池已清空
+- [ ] 已优先使用 `python scripts/release_prepare.py --check` 与 `--version X.Y.Z --channel ... --write` 同步版本/evidence/CHANGELOG（默认 dry-run；脚本不提交/tag）
 - [ ] CHANGELOG 已更新，版本号与 tag 一致
 
 ## 2. 契约与页面结构

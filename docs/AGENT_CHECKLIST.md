@@ -66,6 +66,7 @@
 - [ ] minor/major 版本仍要求完整 N1–N24 冒烟通过
 - [ ] patch 未跑全量冒烟时，Release notes 必须明列未覆盖项
 - [ ] `docs/UNRELEASED.md` 的待发版条目已整理进 `docs/release-evidence.json` 的 `notes` 和 `CHANGELOG.md`，并清空候选池；`notes` 用 Markdown 列表（每行 `- `）排版、不含 `## ` 标题
+- [ ] 发版准备优先用 `python scripts/release_prepare.py --check` 校验版本/证据/CHANGELOG 一致，再用 `python scripts/release_prepare.py --version X.Y.Z --channel latest|prerelease --write` 从 `docs/UNRELEASED.md` 的 `## 发布摘要` 同步版本/evidence/CHANGELOG（默认 dry-run，不提交/tag；清空候选池与归档旧 Release 说明仍需人工）
 - [ ] Release body 由 `scripts/release_notes.py` 生成并含 `## 更新摘要`，供应用内更新弹窗读取；不再依赖手写 `docs/release/RELEASE_$ver.md`
 - [ ] UI 字体全部走 `--font-ui`/`--font-brand`/`--font-mono`，没有硬编码字体族
 - [ ] 字体字号/字重默认走 UI token；只有与固定行高、控件高度或画布尺寸强绑定时才允许局部显式值，并注明原因
