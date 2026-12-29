@@ -112,6 +112,12 @@ function initSettings() {
   document.querySelector("#engineAutoClose")?.addEventListener("change", (event) => {
     deps.applyEngineAutoClose(!!(event.target && event.target.checked));
   });
+  document.querySelector("#rememberDocumentSetting")?.addEventListener("change", (event) => {
+    if (typeof deps.setRememberDocumentEnabled === "function") {
+      deps.setRememberDocumentEnabled(!!(event.target && event.target.checked));
+    }
+    if (typeof deps.renderSettingsState === "function") deps.renderSettingsState();
+  });
   const bindTbPref = (id, key) => {
     document.querySelector(id)?.addEventListener("change", (event) => {
       deps.setTbDetailPrefs({ ...deps.getTbDetailPrefs(), [key]: !!(event.target && event.target.checked) });

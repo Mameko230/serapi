@@ -8,6 +8,8 @@
     const currentProjectProfile = deps.currentProjectProfile;
     const fillSettingsWordLimits = deps.fillSettingsWordLimits;
     const engineAutoCloseEnabled = deps.engineAutoCloseEnabled;
+    const rememberDocumentEnabled = typeof deps.rememberDocumentEnabled === "function"
+      ? deps.rememberDocumentEnabled : () => false;
     const tbDetailPrefs = deps.tbDetailPrefs;
     const readQuickTermMemory = deps.readQuickTermMemory;
     const getLastUpdateInfo = deps.getLastUpdateInfo;
@@ -52,6 +54,8 @@
       fillSettingsWordLimits(currentSettings);
       const autoClose = document.querySelector("#engineAutoClose");
       if (autoClose) autoClose.checked = engineAutoCloseEnabled();
+      const rememberDocument = document.querySelector("#rememberDocumentSetting");
+      if (rememberDocument) rememberDocument.checked = rememberDocumentEnabled();
       const showDictCard = document.querySelector("#showDictCard");
       if (showDictCard) showDictCard.checked = uiConfig.show_dict_card === true;
       const dictPersonalFirst = document.querySelector("#dictPersonalFirst");

@@ -1798,6 +1798,15 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 6. 守卫：`tests/test_filter_run.js`、`tests/test_filter_runtime.js`、`tests/test_ui_config.js`、`tests/test_settings_view.js`、`tests/test_settings_actions.js`、`tests/test_hit_order_config.py`、`electron/tests/workspace-contract.js`；全量门禁见 PR。
 7. 结果：☐ 待真机复测；离线通过仅记“已实现，待真机验证”。
 
+## E466 设置页“记住上次打开的文档及所在段”开关（2026-12-29，离线通过）
+
+> 状态：☐ 待安装版 UI 目检；默认关闭是 ADR-0033 的隐私要求，不改成默认开启。
+
+1. 打开 设置 → 术语与记忆：应能看到“记住上次打开的文档及所在段”开关，默认未勾选；连接页同一开关也应保持未勾选。
+2. 在设置页勾选启用，关闭设置后重开设置/连接页，两个开关都应显示已勾选；在连接页取消勾选，设置页也应显示未勾选。
+3. 启用后在合成测试文档选中某段、切换文档再切回，应恢复上次选中段（真实虚拟列表视口回归另见 E460/E465 相关条目）；关闭开关时应清除本机文档地址、段记忆和项目 Tag 规则，不删除草稿。
+4. 守卫：`tests/test_settings_view.js`、`tests/test_settings_actions.js`、`tests/test_home_view.js`、`tests/test_audit_privacy_clear.js`。
+
 ## E464 刚打开文档立即筛选只覆盖前100段（2026-12-29，待真机）
 
 > 状态：☐ 待真实 memoQ/安装版长文档复测；使用隔离 profile 与合成测试文档，不操作用户真实项目。离线通过不等于真机通过。

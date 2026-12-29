@@ -6,7 +6,7 @@
 
 ## 待发版摘要
 
-（待发版：E460 清除筛选落点保留筛选后选中的段；E461 首次全文筛选冷扫描分页化并去除过滤结果行号映射重复遍历；E462 Release notes Markdown 排版与 P0 证据折叠；E464 刚打开文档立即筛选先等权威总段数，分页扫描支持显式总数；E465 筛选全文语料分页扫描有界并行。2.5.8 的 E458/E459 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
+（待发版：E460 清除筛选落点保留筛选后选中的段；E461 首次全文筛选冷扫描分页化并去除过滤结果行号映射重复遍历；E462 Release notes Markdown 排版与 P0 证据折叠；E464 刚打开文档立即筛选先等权威总段数，分页扫描支持显式总数；E465 筛选全文语料分页扫描有界并行；E466 设置页补齐“记住上次打开的文档及所在段”开关（与连接页同步，默认仍关闭）。2.5.8 的 E458/E459 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
@@ -17,10 +17,17 @@
 | 待发版 | 发布工具 | Release notes Markdown 排版与 P0 证据折叠（E462） | 待开 PR | lead | 离线通过 |
 | 待发版 | 缺陷修复 | 刚打开文档立即筛选等待权威总段数（E464） | 待开 PR | lead | 离线通过，待真机 |
 | 待发版 | 性能优化 | 筛选全文语料分页扫描有界并行（E465） | 待开 PR | lead | 离线通过 |
+| 待发版 | 界面修复 | 设置页补齐“记住上次打开的文档及所在段”开关（E466） | 待开 PR | lead | 离线通过 |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E466 设置页补齐“记住上次打开的文档及所在段”开关（2026-12-29，B 类界面修复）
+
+- **现象（用户反馈）**：dev 切换文档再切回时无法恢复上次选中的段；检查“记住上次打开的文档及所在段”时发现设置页没有该开关。该开关原先只在连接页（welcome）出现，且按 ADR-0033 默认关闭。
+- **修复**：在设置 → 术语与记忆新增同一开关 `#rememberDocumentSetting`，复用既有 `serapi:rememberLastDocument` 存储键，经 `home-view` 的 `rememberDocumentEnabled`/`setRememberDocumentEnabled` 与连接页共享 owner；开启/关闭行为沿用既有逻辑（关闭时清除本机文档地址、段记忆和项目 Tag 规则，不删草稿）。不改变默认值（仍为显式 opt-in），不改文档地址/段记忆存储格式或数据最小化约束。
+- **守卫**：`tests/test_settings_view.js`（设置页开关反映共享存储状态）、`tests/test_settings_actions.js`（开关写入共享 owner）、`tests/test_home_view.js`（owner 开关读写与默认关闭）、`tests/test_audit_privacy_clear.js`（设置页开关存在且默认不勾选）；`docs/SMOKE.md` E466。
 
 ### E465 筛选全文语料分页扫描有界并行（2026-12-29，A 类性能优化）
 

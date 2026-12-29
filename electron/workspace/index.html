@@ -694,6 +694,10 @@
             <div><div class="setting-title">引擎自动关闭</div><div class="setting-note">选中段并取到真实行后自动收起 Engine</div></div>
             <label class="settings-check"><input id="engineAutoClose" type="checkbox">启用</label>
           </div>
+          <div class="setting-row" id="settingRememberDocument">
+            <div><div class="setting-title">记住上次打开的文档及所在段</div><div class="setting-note">仅本机保存；与连接页开关同步，默认关闭。开启后会记录上次文档地址与段记忆；关闭会清除本机文档地址、段记忆和项目 Tag 规则（不含草稿）。</div></div>
+            <label class="settings-check"><input id="rememberDocumentSetting" type="checkbox">启用</label>
+          </div>
           <div class="setting-row">
             <div><div class="setting-title">快捷术语库记忆</div><div class="setting-note">Ctrl+Q 优先使用；失效时重新选择</div></div>
             <div class="settings-inline"><span id="quickTermMemory">未记忆</span><button class="text-btn" id="quickTermClear">清除</button></div>
