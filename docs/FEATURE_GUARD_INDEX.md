@@ -82,6 +82,7 @@
 | 清除筛选保留筛选后当前选中的段，不再回筛选前段（E460） | `tests/test_filter_run.js::clearKeepsSelectedFilteredRow`、`tests/test_filter_runtime.js`（清除落点/E458 在途刷新竞态）、`tests/test_engine_generation_guards.js::selectionChangedDuringSnapshotRefreshWins` | E460（离线通过，待真机） |
 | 首次全文筛选分页 scanRows + 逐页归一化；过滤结果 rowId→rowNo 一次索引（E461） | `tests/test_filter_run.js::fullTextCorpusLoadsInPages`、`tests/test_new_editor_filter.js`、`tests/test_filter_runtime.js` | E461（离线通过，待真机） |
 | 刚打开文档立即筛选等待 `/rows/meta counts.all` 权威总段数；分页扫描 `scanRows(count,start,total)` 显式总数，防止暂态 100 截断全文（E464） | `tests/test_filter_run.js::filterWaitsForAuthoritativeTotal`/`filterFailsClosedWithoutAuthoritativeTotal`/`fullTextCorpusLoadsInPages`、`tests/test_rows_scan.js`、`tests/test_filter_runtime.js`、`tests/test_inline_assist_v3_memory.js` | E464（离线通过，待真机） |
+| 筛选全文语料分页扫描有界并行；失败停止派发/清 in-flight/不发布部分缓存（E465） | `tests/test_filter_run.js::fullTextCorpusUsesBoundedConcurrency`、`fullTextCorpusFailureClearsInFlight`、`fullTextCorpusLoadsInPages` | E465（离线通过） |
 | 未缓存段命中 loading 收尾（同 no+key 行对象替换仍落结果）；loading 中筛选不假空；TM 跳转按钮 busy/禁用/取消 | `tests/test_filter_runtime.js`、`tests/test_hits_view.js` | E321 |
 | 单段 5000 字长文 TB 高亮/标点重绘（O(标点×ranges) 的 Range 比较） | `tests/test_term_overlap_index.js`、`tests/test_api_fixtures.py`、`scripts/bench_long_segment.mjs` | E322（隔离 fixture dev 基准） |
 | inline assist v2 合成评测集（60 条日→中/中→日）与 v1 基线：30 正例/30 负例结构、v1 16/30 覆盖与 6 误报 | `tests/test_inline_assist_v2_eval.js`、`scripts/eval_inline_assist_v2.mjs` | E324（v1 基线） |

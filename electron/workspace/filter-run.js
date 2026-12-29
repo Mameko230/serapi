@@ -11,6 +11,10 @@ function keepFilterOnStatusChange() {
   const config = typeof deps.getUiConfig === "function" ? deps.getUiConfig() : null;
   return !config || config.filter_keep_on_status_change !== false;
 }
+function filterPageConcurrency() {
+  const value = Number(deps.FILTER_PAGE_CONCURRENCY);
+  return Math.max(1, Math.min(4, Number.isFinite(value) && value > 0 ? value : 3));
+}
 function evaluateDocumentFilter(options) {
   const mod = window.SerapiFullFilter;
   const opts = options || {};
@@ -186,8 +190,12 @@ async function loadFullTextCorpus(totalOverride) {
   promise = (async () => {
     const chunk = Math.max(1, Number(deps.FILTER_SCAN_CHUNK) || 300);
     const byNo = new Map();
-    let startNo = 0;
-    while (startNo < total) {
+    const pageCount = Math.max(1, Math.ceil(total / chunk));
+    const concurrency = Math.min(filterPageConcurrency(), pageCount);
+    let nextPage = 0;
+    let failure = null;
+    const runPage = async (pageIndex) => {
+      const startNo = pageIndex * chunk;
       const reply = await host.invokeEngineApi("scanRows", [chunk, startNo, total]);
       if (cache.gen !== gen) throw new Error("全文读取已被文档切换取消");
       if (!reply || !reply.ok || !reply.value || !reply.value.ok || !Array.isArray(reply.value.rows)) {
@@ -209,10 +217,26 @@ async function loadFullTextCorpus(totalOverride) {
         const no = Number(seg && seg.no);
         if (Number.isFinite(no) && no >= 1) byNo.set(no, seg);
       }
-      const next = Number(reply.value.next);
-      const step = Number.isFinite(next) && next > startNo ? next - startNo : page.length;
-      startNo += Math.max(1, step);
-    }
+    };
+    const worker = async () => {
+      while (!failure) {
+        const pageIndex = nextPage;
+        nextPage += 1;
+        if (pageIndex >= pageCount) return;
+        try {
+          await runPage(pageIndex);
+        } catch (err) {
+          failure = err;
+          throw err;
+        }
+      }
+    };
+    const workers = [];
+    for (let i = 0; i < concurrency; i += 1) workers.push(worker());
+    const outcomes = await Promise.allSettled(workers);
+    if (failure) throw failure;
+    const rejected = outcomes.find((item) => item.status === "rejected");
+    if (rejected) throw rejected.reason;
     if (byNo.size < total) {
       throw new Error(`全文段号不完整（${byNo.size}/${total}），已保留上次筛选`);
     }

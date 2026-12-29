@@ -445,6 +445,77 @@ async function filterFailsClosedWithoutAuthoritativeTotal() {
     'the user is told the document total is not ready yet');
 }
 
+async function fullTextCorpusUsesBoundedConcurrency() {
+  const total = 1500;
+  const scanCalls = [];
+  let active = 0;
+  let maxActive = 0;
+  const h = makeRealHarness({ ctx: { documentRowTotal: total } });
+  h.context.serapiHost.invokeEngineApi = async (name, argv) => {
+    if (name !== 'scanRows') return { ok: true, value: { ok: true } };
+    scanCalls.push(argv.slice());
+    active += 1;
+    maxActive = Math.max(maxActive, active);
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    active -= 1;
+    const count = Number(argv[0]) || 300;
+    const start = Number(argv[1]) || 0;
+    const end = Math.min(total, start + count);
+    const rows = [];
+    for (let no = start + 1; no <= end; no += 1) {
+      rows.push({
+        rowNo: no, rowId: String(no - 1), src: 's' + no, tgt: 't' + no,
+        status: 'edited', tmRate: 0, srcRuns: [], tgtRuns: [], srcTags: [], tgtTags: [],
+      });
+    }
+    return { ok: true, value: { ok: true, rows, total, next: end, done: end >= total } };
+  };
+  h.context.serapiHost.sidecar.call = async (name, params) => {
+    assert.strictEqual(name, 'workspace.normalize');
+    return { ok: true, result: { ok: true, segments: params.rows.map((row) => ({
+      no: row.rowNo, key: row.rowId, src: row.src, tgt: row.tgt,
+      srcLines: [row.src], tgtLines: [row.tgt], status: row.status,
+    })) } };
+  };
+  const corpus = await h.api.loadFullTextCorpus(total);
+  assert.strictEqual(maxActive, 3, 'corpus scan overlaps at most the configured page concurrency');
+  assert.strictEqual(scanCalls.length, 5, 'all 1500 rows are fetched in five 300-row pages');
+  assert.strictEqual(corpus.byNo.size, total, 'concurrent pages still cover every row');
+  assert.strictEqual(corpus.rows[0].no, 1);
+  assert.strictEqual(corpus.rows[total - 1].no, total, 'concurrent results are sorted by row number');
+  const callsBeforeCached = scanCalls.length;
+  const cached = await h.api.loadFullTextCorpus(total);
+  assert.strictEqual(cached.byNo.size, total);
+  assert.strictEqual(scanCalls.length, callsBeforeCached, 'cached corpus avoids another concurrent scan');
+}
+
+async function fullTextCorpusFailureClearsInFlight() {
+  const total = 1200;
+  const h = makeRealHarness({ ctx: { documentRowTotal: total } });
+  h.context.serapiHost.invokeEngineApi = async (name, argv) => {
+    if (name !== 'scanRows') return { ok: true, value: { ok: true } };
+    const start = Number(argv[1]) || 0;
+    if (start === 300) return { ok: false, error: 'synthetic-page-failure' };
+    const count = Number(argv[0]) || 300;
+    const end = Math.min(total, start + count);
+    const rows = [];
+    for (let no = start + 1; no <= end; no += 1) {
+      rows.push({ rowNo: no, rowId: String(no - 1), src: 's', tgt: 't', status: 'edited',
+        srcRuns: [], tgtRuns: [], srcTags: [], tgtTags: [] });
+    }
+    return { ok: true, value: { ok: true, rows, total, next: end, done: end >= total } };
+  };
+  h.context.serapiHost.sidecar.call = async (name, params) => ({
+    ok: true, result: { ok: true, segments: params.rows.map((row) => ({
+      no: row.rowNo, key: row.rowId, src: row.src, tgt: row.tgt,
+      srcLines: [row.src], tgtLines: [row.tgt], status: row.status,
+    })) },
+  });
+  await assert.rejects(() => h.api.loadFullTextCorpus(total), /synthetic-page-failure/);
+  assert.strictEqual(h.textCorpus.inFlight, null, 'a failed parallel page releases the in-flight slot');
+  assert.strictEqual(h.textCorpus.byNo.size, 0, 'a failed scan does not publish a partial corpus cache');
+}
+
 (async () => {
   await supersededPreflightRunCannotReviveState();
   await supersededLoadedRunCannotApplyOrWriteState();
@@ -455,6 +526,8 @@ async function filterFailsClosedWithoutAuthoritativeTotal() {
   await fullTextCorpusLoadsInPages();
   await filterWaitsForAuthoritativeTotal();
   await filterFailsClosedWithoutAuthoritativeTotal();
+  await fullTextCorpusUsesBoundedConcurrency();
+  await fullTextCorpusFailureClearsInFlight();
   console.log('FILTER_RUN_TEST: PASS');
 })().catch((error) => {
   console.error(error.stack || error);
