@@ -462,5 +462,6 @@
 - **离线门禁**：全量 **219/219 PASS**、Electron contracts **17/17 PASS**、`python scripts/check_arch.py` PASS（33 ADR）。
 - **dev 合成测试文档复测**：启用段记忆，两份文档记忆第 1400/1900 段；修复前深段跳行后立即切换约 14.34 秒，修复后约 0.66 秒/0.56 秒并恢复到 1900/1400 段；近开头行 `jumpToRows(3)` 由约 8.05 秒超时降至约 0.23 秒，`jumpToRows(1300)` 约 0.46 秒冷加载。
 - **未覆盖/边界**：本轮未重跑完整 N1–N24、真实安装版升级冒烟、物理系统 IME、跨文档同 rowId、真实 SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态、`SERAPI_NET_LOG_BODY` 人工检查；P0 写回/确认/状态事务与存储 schema 未改，P0 真机证据沿用 2.5.7。
+- **发布结果（2026-12-29）**：`v2.6.0` 已由 tag workflow 发布为 **latest**（非 prerelease），Release <https://github.com/Mameko230/serapi/releases/tag/v2.6.0>；最终 CI 资产 `Serapi-Setup-2.6.0.exe`：**143,002,155 bytes**，SHA256 `4a8459d1991c723d99c2b40fa0630a8b64d9fb9cb9f46358702c53c3c4716943`（API digest 一致；Run 52469422297）；Release body 含 `## 更新摘要`、`## P0 证据`、`installer:` checksum 行。
 
 历史窗口（v2.4.1 及更早、2026-12-18 前证据）见 [archive/smoke/SMOKE_RESULTS_2026-12-18.md](archive/smoke/SMOKE_RESULTS_2026-12-18.md)。

@@ -47,5 +47,5 @@ Windows x64 稳定版（2026-12-29）。本版聚焦筛选与长文档体验：�
 ## 安装包与已知限制
 
 - Windows Setup 由 `v2.6.0` tag 触发的 Windows release workflow 构建并附加资产，Release body 由 `docs/release-evidence.json` 与 `scripts/release_notes.py` 生成；channel 为 `latest`，P0 evidence 沿用 2.5.7 真机证据（本版未改 P0 写回/确认/状态事务与存储 schema）。
+- **最终发布资产（2026-12-29 CI 构建，Run 52469422297）**：Release <https://github.com/Mameko230/serapi/releases/tag/v2.6.0>（latest，非 prerelease，`release-channel: latest`）；`Serapi-Setup-2.6.0.exe`，**143,002,155 bytes**，SHA256 `4a8459d1991c723d99c2b40fa0630a8b64d9fb9cb9f46358702c53c3c4716943`（API asset digest 与 SHA256 一致）；Release body 含 `## 更新摘要`、`## P0 证据`、`installer:` checksum 行。
 - 本轮未执行真实安装版升级冒烟、完整 N1–N24、物理系统 IME、跨文档同 rowId、真实 SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态与 `SERAPI_NET_LOG_BODY` 人工检查。
-- 最终资产大小/SHA256 以 GitHub Release 的 `installer:` 行与 Release 页为准。

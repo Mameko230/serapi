@@ -5,7 +5,7 @@
 
 - 更新时间：2026-12-29
 - 分支：`main`（以 `git branch --show-current` 与 `git log -1` 为准；v2.6.0 发布准备）
-- 发布：`v2.6.0`（latest；2026-12-29，E460–E462、E464–E470；Release 由 v2.6.0 tag 的 Windows workflow 构建，最终资产与 checksum 以 Release 页为准）。本版聚焦筛选与文档切换体验、段记忆与深段跳转性能，以及 Release notes 排版；2.5.8 及更早的 E397–E459 范围、真机证据与安装包记录见 `docs/archive/releases/`、`CHANGELOG.md` 与 `docs/release-evidence.json`。
+- 发布：`v2.6.0`（latest；2026-12-29，E460–E462、E464–E470；Release https://github.com/Mameko230/serapi/releases/tag/v2.6.0；资产 `Serapi-Setup-2.6.0.exe` **143,002,155 bytes**，SHA256 `4a8459d1991c723d99c2b40fa0630a8b64d9fb9cb9f46358702c53c3c4716943`，CI Run 52469422297）。本版聚焦筛选与文档切换体验、段记忆与深段跳转性能，以及 Release notes 排版；2.5.8 及更早的 E397–E459 范围、真机证据与安装包记录见 `docs/archive/releases/`、`CHANGELOG.md` 与 `docs/release-evidence.json`。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`。
 - 待发版：暂无（2.6.0 的 E460–E462、E464–E470 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.6.0.md`；详细记录保留在 `docs/UNRELEASED.md`）。
 
