@@ -684,6 +684,9 @@ function beginDocumentSwitch(targetDocUrl, expectedTotal = 0) {
     expectedTotal: Math.max(0, Number(expectedTotal) || 0),
     startedOnTarget: sameDocumentPath(getCurrentDocumentUrl(), url),
   };
+  // E470: an explicit document switch supersedes a prior jump. The jump's
+  // 15s background-refresh quiet window must not delay the task-picker switch.
+  setEngineRefreshQuietUntil(0);
   documentTransitionLocks += 1;
   documentGeneration += 1;
   return true;

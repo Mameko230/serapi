@@ -1808,6 +1808,16 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 4. 守卫：`tests/test_rows_jump_wait.js`（真实 bridge bundle，旧真值检查先红后绿）；`tests/test_new_editor_rows_api.js`、`tests/test_jump_dialog.js`、`tests/test_engine_generation_guards.js` 回归。
 5. 结果：☐ 待真实安装版复测；dev 复测结果见 `docs/SMOKE_RESULTS.md`。
 
+## E470 深段跳转后立即切换文档（2026-12-29，dev 已复测，待安装版）
+
+> 状态：☐ 待安装版复测；dev 两份合成测试文档分别记忆第 1400/1900 段后已复测。
+
+1. 在文档 A 选中深段（如 1900），文档 B 选中深段（如 1400），开启“记住上次打开的文档及所在段”。
+2. 在文档 B 执行一次跳行（跳到 1400 或 1900）后**立即**打开任务选择器切换到文档 A：应在约 1 秒内完成并恢复到 A 的记忆段，不得等待约 15 秒；再从 A 立即切回 B 同样应快速恢复。
+3. 跳行后不切换文档时，后台轮询/刷新仍应遵守既有静默保护，不出现深段定位被旧窗口刷新冲掉。
+4. 守卫：`tests/test_engine_generation_guards.js::documentSwitchClearsJumpRefreshQuietWindow`（先红后绿）；`tests/test_document_switch.js`、`tests/test_jump_dialog.js`、`tests/test_task_picker.js`、`tests/test_segment_memory.js` 回归。
+5. 结果：☐ 待真实安装版复测；dev 复测结果见 `docs/SMOKE_RESULTS.md`。
+
 ## E466 设置页“记住上次打开的文档及所在段”开关（2026-12-29，离线通过）
 
 > 状态：☐ 待安装版 UI 目检；默认关闭是 ADR-0033 的隐私要求，不改成默认开启。

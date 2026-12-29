@@ -6,7 +6,7 @@
 
 ## 待发版摘要
 
-（待发版：E460 清除筛选落点保留筛选后选中的段；E461 首次全文筛选冷扫描分页化并去除过滤结果行号映射重复遍历；E462 Release notes Markdown 排版与 P0 证据折叠；E464 刚打开文档立即筛选先等权威总段数，分页扫描支持显式总数；E465 筛选全文语料分页扫描有界并行；E466 设置页补齐“记住上次打开的文档及所在段”开关（与连接页同步，默认仍关闭）；E467 文档切换按身份恢复段记忆并补最终视口揭示；E468 筛选/清除时虚拟骨架始终跟随权威总段数并防止清筛选全量重建卡死；E469 bridge 跳行等待修正 windowStart=0 误判并清理旧错误。2.5.8 的 E458/E459 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
+（待发版：E460 清除筛选落点保留筛选后选中的段；E461 首次全文筛选冷扫描分页化并去除过滤结果行号映射重复遍历；E462 Release notes Markdown 排版与 P0 证据折叠；E464 刚打开文档立即筛选先等权威总段数，分页扫描支持显式总数；E465 筛选全文语料分页扫描有界并行；E466 设置页补齐“记住上次打开的文档及所在段”开关（与连接页同步，默认仍关闭）；E467 文档切换按身份恢复段记忆并补最终视口揭示；E468 筛选/清除时虚拟骨架始终跟随权威总段数并防止清筛选全量重建卡死；E469 bridge 跳行等待修正 windowStart=0 误判并清理旧错误；E470 显式文档切换清除深段跳行的 15 秒刷新静默窗口。2.5.8 的 E458/E459 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
@@ -21,10 +21,19 @@
 | 待发版 | 缺陷修复 | 文档切换按身份恢复段记忆并补最终视口揭示（E467） | 待开 PR | lead | 离线通过，待真机 |
 | 待发版 | 缺陷修复 | 筛选/清除时虚拟骨架跟随权威总段数，消除切回全部卡死（E468） | 待开 PR | lead | 离线通过，待真机 |
 | 待发版 | 缺陷修复 | bridge jumpToRows 近开头行 windowStart=0 误判超时（E469） | 待开 PR | lead | dev 复测通过，待安装版 |
+| 待发版 | 缺陷修复 | 深段跳转后立即切换文档被 15 秒静默窗口阻塞（E470） | 待开 PR | lead | dev 复测通过，待安装版 |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E470 深段跳转后立即切换文档被 15 秒刷新静默窗口阻塞（2026-12-29，A 类缺陷修复）
+
+- **现象（用户反馈 + dev 复测）**：开启段记忆后，两份文档分别记住深段（dev 中一份第 1400 段、一份第 1900 段），执行深段跳转后立即切换文档耗时约 14.3–14.8 秒；等静默窗口过期后切换恢复到约 0.6–1.2 秒。
+- **根因**：`jump-dialog.performJumpToSegment` 为防后台轮询/刷新打断深段定位，设置 `engineRefreshQuietUntil = now + 15000`。该状态被 `engine-sync.refreshWorkspaceForDocumentSwitch` 共用；用户主动从任务选择器切换文档时仍会等待静默窗口过期，最多被挡住 15 秒。跳行本身仅约 11–48ms，问题不在 bridge/段记忆恢复。
+- **修复**：`engine-sync.beginDocumentSwitch` 在建立显式文档切换事务时立即 `setEngineRefreshQuietUntil(0)`，让主动切换优先于旧跳行的后台静默窗口；跳行期间普通后台刷新仍保留静默保护，文档切换仍受事务/代次守卫。
+- **守卫**：`tests/test_engine_generation_guards.js::documentSwitchClearsJumpRefreshQuietWindow`（初始静默到 `now+15000`，断言 `beginDocumentSwitch` 清零且 `refreshWorkspaceForDocumentSwitch` 在 500ms 内完成并安装快照；移除修复后先红）。`tests/test_document_switch.js`、`tests/test_jump_dialog.js`、`tests/test_task_picker.js`、`tests/test_segment_memory.js` 回归。
+- **边界/数据**：只改 workspace 文档切换/刷新静默状态；不改 bridge、筛选、编辑器、写回/确认/状态、持久化或段记忆存储；回滚 = revert 本次 `engine-sync.js` 改动与守卫/文档。
 
 ### E469 bridge jumpToRows 近开头行 8 秒超时：windowStart=0 被真值判断误判（2026-12-29，A 类缺陷修复）
 
