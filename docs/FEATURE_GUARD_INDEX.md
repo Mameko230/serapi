@@ -108,6 +108,7 @@
 |---|---|---|
 | 更新检查/下载/校验/弹窗：SHA-256 校验拒绝错包、唯一 `.part` 与 userData/Downloads 回退、权限失败→release、feed-first 缓存 vs force/retryAt、Atom→API digest、ETag/Last-Modified/304、缓存仅网络失败回退；启动后自动检查与迟到进度忽略 | 行为：`electron/tests/host-contract.js`（真实 main 更新管线 VM）、`tests/test_update_center.js`、`tests/test_update_overlay.js`（权限回退打开 release、notes 渲染）；B：net/preload 接线 | E121/E246/E370 |
 | Release evidence/channel/notes | `tests/test_release_channel.py`；`tests/test_release_notes.py`；`tests/test_release_workflow.py` | 发布流程 |
+| 发布准备自动化（E463）：`scripts/release_prepare.py` 从 UNRELEASED 发布摘要同步版本单源/package/evidence/CHANGELOG，默认 dry-run，`--check` 校验一致性 | `tests/test_release_prepare.py` | 离线通过 |
 | CPU 性能预算（全文过滤/ TM 跳转 / 命中身份） | `tests/test_perf_budget.js` + `tests/perf_budgets.json` | 离线；真实延迟见 SMOKE_RESULTS |
 | 公开 Code signing policy 与未签名状态 | `tests/test_signing_policy.py` | 外部审批前保持未签名 |
 | N1–N24 当前安装版矩阵与 accepted/revisit 账本 | `tests/test_smoke_matrix.py`；`docs/SMOKE.md` 的现行矩阵 | v2.5.5 安装版 2026-12-25：16 项通过、8 项未完整验证；N23/N24 含个人库未备份/未还原事故，证据见 `docs/SMOKE_RESULTS.md` |

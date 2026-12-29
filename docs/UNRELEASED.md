@@ -6,13 +6,13 @@
 
 ## 待发版摘要
 
-（暂无。2.6.0 的 E460–E462、E464–E470 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.6.0.md`；2.5.8 的 E458/E459 见归档的 `docs/archive/releases/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
+（待发版：E463 发布准备脚本同步版本/evidence/CHANGELOG。2.6.0 的 E460–E462、E464–E470 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.6.0.md`；2.5.8 的 E458/E459 见归档的 `docs/archive/releases/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
-| — | — | （2.6.0 已发布，待发版条目已清空） | — | — | — |
+| 待发版 | 发布工具 | 发布准备脚本同步版本/evidence/CHANGELOG（E463） | 待开 PR | lead | 离线通过 |
 
 ## 详细记录
 
@@ -68,6 +68,12 @@
 - **根因**：工作区 `documentRowTotal` 在文档刚打开时可能先来自暂态 `listRows`/row window 的 100，`runDocumentFilter` 立刻把它当作全文总数；全文状态/语料扫描和 bridge `scanPage` 的分页边界都使用这个暂态值。同时原生状态过滤激活后 `engine-sync` 暂停基于 `listRows` 的整文档刷新，防止把命中数当总段数，导致错误总数在过滤期间无法修正，必须清除筛选才恢复。
 - **修复**：`electron/workspace/engine-sync.js` 以 `/rows/meta` 的 `counts.all` 作为权威总段数（`authoritativeDocumentTotal`/`ensureDocumentTotal`，按文档 URL + 代次缓存并去重在途请求），`app.js` 只保留一行委托；`filter-run.runDocumentFilter` 在总数未确认时先显示「正在确认文档总段数…」并等待权威总数，拿不到则 fail-closed 提示重试而不是用 100 开始；确认后写入 `ctx.documentRowTotal` 与筛选元数据。`bridge/rows_api.js::scanPage` 支持显式总数覆盖，`bridge/rows_runtime.js`/`bridge/bridge.js` 的 `scanRows(count,start,total)` 透传；过滤全文语料、inline assist V3 逐页扫描均显式携带权威总数，避免筛选/原生过滤重置行缓存后回落到 100。
 - **守卫**：`tests/test_filter_run.js::filterWaitsForAuthoritativeTotal`（暂态 100 下等待权威 650，未确认前不发原生过滤/不应用结果）、`filterFailsClosedWithoutAuthoritativeTotal`（拿不到权威总数时保持筛选未激活并提示）、`fullTextCorpusLoadsInPages`（第三参权威总数 650）；`tests/test_rows_scan.js`（显式总数覆盖暂态 rowTotal 100）；`tests/test_filter_runtime.js`（rowMeta counts.all=250 覆盖暂态 100，立即点击状态筛选仍得到全文 250 段）；`tests/test_inline_assist_v3_memory.js`（V3 分页扫描携带权威总数）；`tests/test_app_wiring_only.py` 保持 app.js 只做一行委托。真机验收见 `docs/SMOKE.md` E464，当前待真机。
+### E463 发布准备脚本：版本/evidence/CHANGELOG 自动同步（2026-12-29，A 类发布工具改进）
+
+- **需求/现象**：每次发版需要手工同步 `serapi_shared/version.py`、`electron/package.json`、`electron/package-lock.json`、`docs/release-evidence.json` 的 version/channel/notes 和 `CHANGELOG.md` 新版本小节，重复且容易漏填或与 `docs/UNRELEASED.md` 摘要漂移。
+- **实现**：新增 `scripts/release_prepare.py`，默认 dry-run；读取 `docs/UNRELEASED.md` 的 `## 发布摘要`（或 `--notes-file`），复用 `release_notes.validate_notes` 与 `release_channel.validate_evidence` 校验，`--write` 时同步版本单源/package/lock、evidence 的 version/channel/notes 与 CHANGELOG 小节（优先插入/更新当前版本小节）。脚本不提交、不打 tag、不推送、不改 GitHub Release，也不自动清空 UNRELEASED 或归档旧说明；`--check` 校验当前版本一致性与 notes/changelog。
+- **守卫**：`tests/test_release_prepare.py`（dry-run 不写、版本/锁文件更新且不误改依赖版本、evidence 保留 P0 证据、CHANGELOG 插入/重复更新不重复、latest 未通过 P0 时 fail-closed、缺发布摘要/非法 notes 失败、保留 CRLF、版本不一致 `--check` 失败、CLI dry-run/`--write`）。针对性测试通过。
+- **边界/数据**：只读写仓库本地发布配置/文档文件，不访问网络或真实用户数据，不改变应用行为/写回/存储/发布 workflow。
 
 ### E460 清除筛选保留筛选后选中的段（2026-12-29，A 类缺陷修复）
 
