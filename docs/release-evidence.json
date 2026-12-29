@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.5.7",
+  "version": "2.5.8",
   "channel": "latest",
   "p0_touched": true,
   "p0_latest_ready": true,
@@ -51,5 +51,5 @@
       "smoke": "旧/被取代 ok/pending ack、21s 延迟 ack 真实注入均未清草稿或假成功；本地 R2 保存降 edited 后外部确认收敛；无真实写失败注入，沿用 2.5.4/2.5.5 真机失败/回退证据；离线 write_flow/reject/status/confirm_settlement 218/218 全通过；失败保留草稿/不假成功语义未改。 E457 清理确认完整清除并提示成功（2.5.7 安装版），取消路径零变化。"
     }
   ],
-  "notes": "2.5.7 latest（2026-12-27）为 2.5.6 的安装版修复补丁：E457 修复 settings-actions 控制器漏传 storage——已安装 2.5.6 上“设置 → 术语与记忆 → 清除本机文档痕迹”确认后只删段记忆、5 个草稿与项目 Tag 规则未清并提示“部分本机文档数据未能清除”；修复后 2.5.7 该入口完整清除草稿/项目 Tag/段记忆并提示成功，settings 分区与 TB detail 偏好持久化恢复。2.5.6 的范围（E397–E456）与真机证据继续有效：语境卡片/冗余提示清理、编辑与 Tag/撤销/stale 视图一致性（E405/E454/E455/E456）、写回/确认/状态权威加固（E406–E410）、隐私安全 P1/P2（E438–E453，ADR-0033）、bridge/sidecar/构建加固（E417–E437）。验证：离线 218/218、Electron 17/17、check_arch PASS（33 ADR）；真实安装版路径实测——已安装 2.5.5 目录静默覆盖升级到 2.5.6（实际 profile 31→29 localStorage keys：URL/项目 key 变 hash、5 草稿/personal 保留），再覆盖升级 2.5.7；profile 副本确认清理 29→24 keys、草稿清零、toast 成功；已安装 2.5.7 Ctrl+R 重载后保存标记保留、readSegment 不回旧 baseline、清理后 baseline 恢复；真实 dev/打包版此前冒烟（sidecar/词典、E405、E454、E455/E456、Ctrl+Enter R2/自动前进、ack 注入等）仍有效。本地 2.5.7 Setup 142,133,042 bytes SHA256 91289A0B…（用于冒烟/安装升级）；最终 CI 资产见 Release 页 installer 行。已知边界：未重跑完整 N1–N24；物理系统 IME、跨文档同 rowId、真实 SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态未直接验证；SERAPI_NET_LOG_BODY opt-in 自由文本仍需人工检查；Electron 自带失败导航 stderr 可能含 URL。"
+  "notes": "2.5.8 latest（2026-12-29）为筛选相关补丁：E459 新增「设置 → 编辑器 → 筛选结果保留」（filter_keep_on_status_change，默认开启）——筛选后编辑并改变段状态时，该段在用户清除或修改筛选前仍留在结果列表并原位显示新译文/状态；关闭设置立即重新匹配当前状态并恢复旧行为。E458 修复清除筛选后、在途整快照刷新返回时把选中段/编辑器拉回命中段的竞态（快照安装前读取实时选中行，窗口守卫/恢复同步）。验证：E458/E459 联合分支离线 218/218、Electron 17/17、check_arch PASS（33 ADR）；本轮未跑真实 memoQ/安装版，E458/E459 真机步骤见 docs/SMOKE.md E458/E459，待真机复测。P0 写回/确认/状态协议与存储语义本轮未改，p0_evidence 沿用 2.5.7 真机证据；既有未覆盖项（完整 N1–N24、物理系统 IME、跨文档同 rowId、真实 SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态、SERAPI_NET_LOG_BODY 自由文本人工检查、Electron 自带失败导航 stderr 可能含 URL）继续有效。"
 }

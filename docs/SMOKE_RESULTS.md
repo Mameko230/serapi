@@ -235,7 +235,7 @@
 
 > 这个文件回答：**最近版本的真机/冒烟结果是什么？还有哪些待真机？**
 > 历史窗口：[archive/smoke/README.md](archive/smoke/README.md)（含 2026-12-08 与 2026-12-18 归档）。归档只移动，不删除。
-> 当前窗口：`v2.5.7` latest（2026-12-27）。发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.5.7.md](release/RELEASE_2.5.7.md)；2.5.6 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件只保留当前版本与当前待办窗口；12-22 前证据已归档，见 `archive/smoke/`。
+> 当前窗口：`v2.5.8` latest（2026-12-29）。发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.5.8.md](release/RELEASE_2.5.8.md)；2.5.7 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件只保留当前版本与当前待办窗口；12-22 前证据已归档，见 `archive/smoke/`。
 
 ## E376 启动幕布与短动效 dev 运行时记录（2026-12-24，仅 dev，安装版待）
 
@@ -447,5 +447,11 @@
 - **安装版 Ctrl+R（2.5.7 已安装 exe，真实 profile 29 keys/5 草稿；Page.reload 等价 Ctrl+R）**：第 3 段保存临时 `P2SAVE` 标记→reload→重选第 3 段：model/DOM 保留标记，`listRows` 的 tgt/tgtRuns 含标记；`readSegment` 先为 `row-not-mounted` pending（未返回旧 baseline；Engine 停留在记忆的 row2497），无旧内容覆盖。随后清理标记+保存、`reloadEngine` 后第 3 段 68 字/edited、listRows 无 P2 标记，真实 profile 仍 29 keys/5 草稿/personal 未损。安装版 E454/E455/E456 主路径见 2.5.6 打包版/安装版记录。
 - **已知边界**：真实 Release 资产下载在本机网络下卡住未完成，故实际升级使用本地同源码最终构建（checksum 与 CI 不同）；最终 Release 资产以 GitHub API digest 核对。profile 与安装目录备份保留在忽略目录，未提交。
 - **发布结果（2026-12-27）**：`v2.5.7` 已由 tag workflow 发布为 **latest**（非 prerelease），Release <https://github.com/Mameko230/serapi/releases/tag/v2.5.7>；最终 CI 资产 `Serapi-Setup-2.5.7.exe`：**143,000,917 bytes**，SHA256 `a3e9600040e87f6ab9e648f83efb3328992d755c3d7de4ae6f9325336c3bf639`（API digest 一致；Run 51985217033）；Release body 含 `## 更新摘要`、`## P0 证据`、`installer:` checksum 行。
+
+## 2026-12-29 v2.5.8 发布准备（离线行为通过，真实环境待真机）
+
+- **E459 筛选结果保留**：离线行为测试覆盖默认开启时状态变化不删/不加命中、关闭设置立即重算恢复旧语义；`filter_keep_on_status_change` 设置 UI 与 sidecar config 读写测试通过。真实 memoQ 筛选「拒绝」后编辑确认保留该段、关闭设置后移出的验收见 `docs/SMOKE.md` E459，当前 ☐ 待真机复测。
+- **E458 清除筛选竞态**：真实模块离线测试覆盖 deferred normalize 期间清除筛选恢复原选段；联合分支全量 218/218、Electron 17/17、check_arch PASS（33 ADR）。真实 memoQ 非虚拟整快照刷新与清除筛选竞态验收见 `docs/SMOKE.md` E458，当前 ☐ 待真机复测。
+- **本轮 P0 说明**：未改 P0 写回/确认/状态权威协议与存储语义；P0 真机证据沿用 2.5.7，不把本轮离线通过写成真机通过。
 
 历史窗口（v2.4.1 及更早、2026-12-18 前证据）见 [archive/smoke/SMOKE_RESULTS_2026-12-18.md](archive/smoke/SMOKE_RESULTS_2026-12-18.md)。

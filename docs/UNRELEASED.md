@@ -1,19 +1,18 @@
 # 未发版变更
 
-> 基线：`v2.5.7`
-> 最后更新：2026-12-28
+> 基线：`v2.5.8`
+> 最后更新：2026-12-29
 > 维护规则：**每个合入 `main` 的功能或修复，作者在同一个 PR 里加一条**。`CHANGELOG.md` 只收已发布版本；`docs/release-evidence.json` 的 `notes` 是 Release body 摘要的来源，最终正文由 `scripts/release_notes.py` 生成，不在这里写发布历史。
 
 ## 待发版摘要
 
-- E458 筛选后选中命中段、再清除筛选时，编辑区/列表有时没有回到筛选前选段，反被在途整快照刷新拉回命中段：`engine-sync.js` 在等待 `workspace.normalize` 前就捕获了旧选中行的 key，等待期间清除筛选已把实时选择恢复到原段，快照安装后仍按旧 key 覆盖。修复为在安装快照前读取实时选中行，并用该 key 做窗口守卫与恢复（不改筛选 origin 记录、写回、存储或网络）。2.5.7 的 E457 与 2.5.6 的 E397–E456 已折入 `CHANGELOG.md`、`docs/release/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`（已归档）；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。
+（暂无。2.5.8 的 E458/E459 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
-| 待发版 | 新功能 | 筛选后编辑并改变段状态时保留筛选结果（可关闭） | 待开 PR | lead | 离线通过，待真机 |
-| 待发版 | fix | E458 筛选清除恢复原选段被在途整快照刷新覆盖：快照安装前改用实时选中行，不再恢复等待前捕获的命中 key | 本 PR | agent | tests/test_engine_generation_guards.js、tests/test_filter_runtime.js（先红后绿）；离线合成，真实 memoQ 待复测 |
+| — | — | （2.5.8 已发布，待发版条目已清空） | — | — | — |
 
 ## 详细记录
 
