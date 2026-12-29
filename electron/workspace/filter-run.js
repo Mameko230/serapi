@@ -7,6 +7,13 @@
     const window = deps.window;
     const ctx = deps.ctx;
     const statusAuthority = deps.statusAuthority;
+    let filterBackfillToken = 0;
+    let filterBackfillActive = false;
+
+    function cancelFilterBackfill() {
+      filterBackfillToken += 1;
+      filterBackfillActive = false;
+    }
 function keepFilterOnStatusChange() {
   const config = typeof deps.getUiConfig === "function" ? deps.getUiConfig() : null;
   return !config || config.filter_keep_on_status_change !== false;
@@ -57,6 +64,7 @@ function filterDocumentKey() {
 }
 
 function resetDocumentFilterCaches() {
+  cancelFilterBackfill();
   const statusCache = ctx.filterStatusIndex;
   statusCache.gen += 1;
   statusCache.doc = ""; statusCache.at = 0; statusCache.total = 0;
@@ -364,27 +372,93 @@ function markFilterHitStatuses() {
   }
 }
 
-function prefetchFilteredBlocks() {
-  if (!ctx.virtualRowsEnabled || !ctx.filterIsActive) return;
-  const list = document.querySelector("#segList");
-  if (!list) return;
-  const box = list.getBoundingClientRect();
-  const nodes = list.querySelectorAll(".seg");
+function backfillFilterBlocks(hits, blockSize) {
   const blocks = new Set();
-  const limit = Math.min(nodes.length, 300);
-  for (let i = 0; i < limit; i += 1) {
-    const node = nodes[i];
-    const no = Number(node.dataset.no);
-    if (!no) continue;
+  const current = ctx.segments[ctx.state.current];
+  const currentNo = current ? Number(current.no) : 0;
+  let currentBlock = -1;
+  for (const raw of hits) {
+    const no = Number(raw);
     const seg = ctx.segments[no - 1];
-    if (!seg || !seg._virtual) continue;
-    const rect = node.getBoundingClientRect();
-    if (rect.bottom < box.top - 240 || rect.top > box.bottom + 480) continue;
-    const blockStart = Math.max(0, Math.floor((no - 1) / deps.VIRTUAL_BLOCK_SIZE) * deps.VIRTUAL_BLOCK_SIZE);
-    blocks.add(blockStart);
-    if (blocks.size >= 6) break;
+    if (!seg || (!seg._virtual && !seg._loading)) continue;
+    const start = Math.max(0, Math.floor((no - 1) / blockSize) * blockSize);
+    blocks.add(start);
+    if (no === currentNo) currentBlock = start;
   }
-  for (const start of blocks) loadVirtualBlock(start + 1).catch(() => {});
+  const list = Array.from(blocks).sort((a, b) => a - b);
+  if (currentBlock >= 0) {
+    const index = list.indexOf(currentBlock);
+    if (index > 0) {
+      list.splice(index, 1);
+      list.unshift(currentBlock);
+    }
+  }
+  return list;
+}
+
+// 状态筛选的原生命中先完整列出；未加载的命中行正文按块顺序补齐，不随滚动触发。
+async function backfillFilterRows() {
+  const host = window.serapiHost;
+  if (!host || !host.invokeEngineApi || !host.sidecar) return false;
+  const hits = ctx.filterHits.slice();
+  if (!hits.length) return false;
+  const blockSize = Math.max(1, Number(deps.VIRTUAL_BLOCK_SIZE) || 100);
+  const doc = filterDocumentKey();
+  const token = (filterBackfillToken += 1);
+  const blocks = backfillFilterBlocks(hits, blockSize);
+  if (!blocks.length) {
+    filterBackfillActive = false;
+    return true;
+  }
+  filterBackfillActive = true;
+  const hitSet = new Set(hits.map(Number));
+  for (const start of blocks) {
+    if (token !== filterBackfillToken || !ctx.filterIsActive || filterDocumentKey() !== doc) return false;
+    let normalized = null;
+    try {
+      const reply = await host.invokeEngineApi("windowRows", [start, blockSize]);
+      if (token !== filterBackfillToken || !ctx.filterIsActive || filterDocumentKey() !== doc) return false;
+      if (reply && reply.ok && reply.value && reply.value.ok
+          && Array.isArray(reply.value.rows) && reply.value.rows.length) {
+        const params = {
+          rows: reply.value.rows,
+          project: { name: "memoQ", file: "", languages: "", progress: null },
+        };
+        normalized = await host.sidecar.call("workspace.normalize", params);
+        if (token !== filterBackfillToken || !ctx.filterIsActive || filterDocumentKey() !== doc) return false;
+        if (!normalized || !normalized.ok || !normalized.result) {
+          await new Promise((resolve) => setTimeout(resolve, 120));
+          if (token !== filterBackfillToken || !ctx.filterIsActive || filterDocumentKey() !== doc) return false;
+          normalized = await host.sidecar.call("workspace.normalize", params).catch(() => null);
+        }
+      }
+    } catch (_) {
+      normalized = null;
+    }
+    if (token !== filterBackfillToken || !ctx.filterIsActive || filterDocumentKey() !== doc) return false;
+    if (normalized && normalized.ok && normalized.result) {
+      const changed = [];
+      for (const row of normalized.result.segments || []) {
+        const no = Number(row && row.no);
+        if (!Number.isFinite(no) || no < 1) continue;
+        const current = ctx.segments[no - 1];
+        if (!current || current._dirty || current._userEdited) continue;
+        if (!current._virtual && !current._loading) continue;
+        if (current._filterStatusKnown) row._filterStatusKnown = true;
+        ctx.segments[no - 1] = row;
+        if (hitSet.has(no)) changed.push(no);
+      }
+      for (const no of changed) {
+        const seg = ctx.segments[no - 1];
+        if (seg && typeof deps.patchSegmentListRow === "function") deps.patchSegmentListRow(seg);
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  if (token === filterBackfillToken && ctx.filterIsActive) {
+    filterBackfillActive = false;
+  }
+  return true;
 }
 
 function applyFilterFocus(options) {
@@ -435,6 +509,7 @@ function nextVisibleSegmentFrom(startIndex) {
 }
 
 function applyDocumentFilterResult(result, meta, options) {
+  cancelFilterBackfill();
   const mod = window.SerapiFullFilter;
   const hits = Array.isArray(result && result.hits) ? result.hits.slice() : [];
   const opts = options || {};
@@ -468,15 +543,16 @@ function applyDocumentFilterResult(result, meta, options) {
   mergeFilterCorpusRowsForHits();
   markFilterHitStatuses();
   setFilterBusy(false);
-  deps.renderSegmentList();
+  deps.renderSegmentList({ force: true });
   deps.renderFilterSummary();
   applyFilterFocus(opts);
-  prefetchFilteredBlocks();
+  backfillFilterRows().catch(() => {});
 }
 
 function clearAppliedFilter(options) {
   const opts = options || {};
   const wasActive = ctx.filterIsActive;
+  cancelFilterBackfill();
   // 清除后迟到的全文扫描结果不能再恢复筛选。
   if (window.SerapiFullFilter) window.SerapiFullFilter.cancel(deps.filterRunState);
   // 原生状态过滤只改 memoQ 视图：清除列表的同时把引擎过滤也清掉；清除失败时

@@ -184,3 +184,4 @@
 - **E461（2026-12-29）**：首次全文/条件筛选语料改为分页 `scanRows([chunk,start])` + 逐页 `workspace.normalize`，不再整篇数组 IPC/整包归一化；过滤结果 rowId→rowNo 一次索引。
 - **E464（2026-12-29）**：文档总数以 `/rows/meta` `counts.all` 为权威，分页扫描显式携带 `total`，避免刚打开文档立即筛选时暂态 100 行截断全文；无权威总数时 fail-closed。
 - **E465（2026-12-29，独立性能分支）**：`loadFullTextCorpus` 使用默认 3（上限 4）有界并发 worker 池并行请求/归一化分页，保留完整性校验、排序、缓存/in-flight 共享、代次取消与失败不发布部分缓存；不改编辑器/inline assist/写回。离线由 `tests/test_filter_run.js::fullTextCorpusUsesBoundedConcurrency`/`fullTextCorpusFailureClearsInFlight` 守护；真实网络耗时仍由 E461 真机记录，不把离线并发行为当真实速度结论。
+- **E471（2026-12-29）**：筛选激活期间改用完整静态命中列表（不再按 >500 行虚拟窗口/滚动加载块）；状态筛选原生命中后按块顺序后台补齐未加载命中行正文，保留本地编辑并原位 patch。dev 2500 段：全文 `1` 命中 1980 段一次挂载 1980 行，滚动到底/顶无虚拟块加载、无 long task；冷启动「编辑」2268 命中约 517ms 出完整行列表，后台约 6.2s 补齐正文。守卫 `tests/test_filter_full_list.js`、`tests/test_filter_runtime.js`、`tests/test_stable_redraw.js`。

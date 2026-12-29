@@ -386,14 +386,10 @@ const TEST_CODE = `
   if (segments.length !== 250) fail("filter must not replace the full skeleton, got " + segments.length);
   if (stats().listRows !== listRowsBefore) fail("refresh must be suspended while the native filter is active");
 
-  // 1c) 过滤中选中未加载命中段：加载后编辑器/焦点仍绑定真实 rowId，过滤不破坏骨架。
-  //      (放在其他分类/文本过滤之前，保证该命中段确实还没加载。)
+  // 1c) 命中行正文在后台自动补齐，不依赖滚动；补齐后选中命中段仍绑定真实 rowId。
   const unloadedHit = 240;
-  if (!segments[unloadedHit - 1]._virtual) {
-    fail("row " + unloadedHit + " should still be an unloaded block before the click: "
-      + JSON.stringify({ virtual: segments[unloadedHit - 1]._virtual,
-        blocks: Array.from(virtualLoadedBlocks), current: state.current }));
-  }
+  await waitFor("background backfill loads every filtered hit", () =>
+    !segments[149]._virtual && !segments[unloadedHit - 1]._virtual, 4000);
   selectSegment(unloadedHit);
   await sleep(200);
   if (!filterIsActive) fail("clicking a filtered row must not clear the filter");

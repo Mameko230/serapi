@@ -464,4 +464,11 @@
 - **未覆盖/边界**：本轮未重跑完整 N1–N24、真实安装版升级冒烟、物理系统 IME、跨文档同 rowId、真实 SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态、`SERAPI_NET_LOG_BODY` 人工检查；P0 写回/确认/状态事务与存储 schema 未改，P0 真机证据沿用 2.5.7。
 - **发布结果（2026-12-29）**：`v2.6.0` 已由 tag workflow 发布为 **latest**（非 prerelease），Release <https://github.com/Mameko230/serapi/releases/tag/v2.6.0>；最终 CI 资产 `Serapi-Setup-2.6.0.exe`：**143,002,155 bytes**，SHA256 `4a8459d1991c723d99c2b40fa0630a8b64d9fb9cb9f46358702c53c3c4716943`（API digest 一致；Run 52469422297）；Release body 含 `## 更新摘要`、`## P0 证据`、`installer:` checksum 行。
 
+## 2026-12-29 E471 筛选完整结果列表 dev 复测（安装版待复测）
+
+- **全文筛选**：dev 2500 段合成文档输入 `1`，命中 **1980 段**，筛选完成后 DOM 挂载 **1980 行**、0 spacer；滚动到底部/顶部 `virtualLoadedBlocks` 保持为空（不触发虚拟块加载），无 long task。
+- **原生状态筛选**：冷启动 workspace 后点击「编辑」，原生 `filterReq/filterState` 约 **517ms** 完成并得到 **2268** 命中；列表立即完整挂载 **2268 行**，后台按块补齐正文，约 6.2s 后虚拟占位 0；补齐期间滚动无虚拟加载。
+- **清除筛选**：从完整静态筛选列表（滚过底部）点「全部」后恢复约 **17 行**虚拟文档窗口、无 `undefined` spacer，当前段 3 保留。
+- **边界**：仅 dev 合成测试文档验证，安装版/真实 memoQ 长文档与 N1–N24 未重跑。
+
 历史窗口（v2.4.1 及更早、2026-12-18 前证据）见 [archive/smoke/SMOKE_RESULTS_2026-12-18.md](archive/smoke/SMOKE_RESULTS_2026-12-18.md)。

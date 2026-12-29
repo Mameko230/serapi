@@ -6,17 +6,27 @@
 
 ## 待发版摘要
 
-（待发版：E463 发布准备脚本同步版本/evidence/CHANGELOG。2.6.0 的 E460–E462、E464–E470 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.6.0.md`；2.5.8 的 E458/E459 见归档的 `docs/archive/releases/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
+（待发版：E463 发布准备脚本同步版本/evidence/CHANGELOG；E471 筛选结果强制完整静态列表、滚动不再触发虚拟块加载，状态筛选命中行先出行列表再后台补齐正文。2.6.0 的 E460–E462、E464–E470 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.6.0.md`；2.5.8 的 E458/E459 见归档的 `docs/archive/releases/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
 | 待发版 | 发布工具 | 发布准备脚本同步版本/evidence/CHANGELOG（E463） | 待开 PR | lead | 离线通过 |
+| 待发版 | 缺陷修复/性能 | 筛选结果强制完整静态列表并后台补齐命中行正文（E471） | 待开 PR | lead | dev 复测通过，待安装版 |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E471 筛选结果只显示一小块且滚动卡顿：恢复完整静态结果列表与后台正文补齐（2026-12-29，B 类缺陷修复）
+
+- **现象（用户反馈 + dev 复测）**：筛选完成后命中结果仍只显示虚窗内一小块；全文筛选 `1` 命中 1980 段时 DOM 只挂载 14 个 `.seg`，滚动到顶部/底部触发 `loadVirtualBlock`；冷启动原生状态筛选「编辑」命中 2268 段，筛选完成时绝大多数命中行仍是虚拟占位。
+- **根因**：筛选激活期间 `segment-list.renderSegmentList` / `scrollSegmentListTo` 仍按 `rows.length > 500` 走虚拟窗口分支，`engine-sync.scheduleVirtualScroll` 仍随滚动触发虚拟块加载；`filter-run.prefetchFilteredBlocks` 只预取视口附近最多 6 块，未加载命中行只能等滚动/点选才补。状态/分类筛选本身已优先调用 memoQ 原生 `filterReq/filterState`；慢与卡主要来自筛选结果虚拟滚动加载及未完整渲染，不是原生命中集合计算，也不是 E465 并行取回全文语料。
+- **修复**：筛选激活期间禁止虚拟窗口与滚动触发虚拟块加载，`renderSegmentList` 一次性渲染全部命中行；选段/状态补丁在列表签名未变化时只更新 active/原位 patch，不重建全列表；`filter-run` 在筛选完成后按块顺序在后台补齐全部未加载命中行正文（先当前段块，再其余块），只替换虚拟/加载占位并保留本地编辑，清除/改筛选/切文档立即取消；清除筛选恢复文档虚拟列表并 clamp 旧静态列表的超范围滚动位置，保留当前选中段。
+- **守卫**：新增 `tests/test_filter_full_list.js`（900 段文档、600 条命中：筛选激活无虚拟窗口、600 行 DOM 一次完整、滚动不调用 virtualLoad/scheduleVirtual；同签名选段不重建；清除超范围滚动后虚拟窗口有有效行且无 `undefined` spacer）；`tests/test_filter_runtime.js` 等待后台补齐全部命中行；`tests/test_stable_redraw.js` 断言筛选行原位 patch 不整表重绘。
+- **dev 验证**：全文筛选 `1` 命中 1980 段 → DOM 1980 行、0 spacer、滚动到底/顶 `virtualLoadedBlocks` 不变、无 long task；冷启动原生状态「编辑」命中 2268 段 → 约 517ms 完整出行列表，后台约 6.2s 补齐全部正文，期间滚动不触发虚拟加载；清除筛选恢复约 17 行虚拟窗口、当前段 3 保留。
+- **边界/数据**：只改筛选结果渲染/后台读取与列表滚动；不新增写回/确认/状态权威/持久化/网络目的地；后台只读既有 `windowRows`/`workspace.normalize` 数据；回滚 = revert 本次 filter-run/segment-list/engine-sync/风格补丁及守卫。
 
 ### E470 深段跳转后立即切换文档被 15 秒刷新静默窗口阻塞（2026-12-29，A 类缺陷修复）
 
