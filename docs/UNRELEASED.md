@@ -6,7 +6,7 @@
 
 ## 待发版摘要
 
-（待发版：E460 清除筛选落点保留筛选后选中的段；E461 首次全文筛选冷扫描分页化并去除过滤结果行号映射重复遍历；E462 Release notes Markdown 排版与 P0 证据折叠；E464 刚打开文档立即筛选先等权威总段数，分页扫描支持显式总数；E465 筛选全文语料分页扫描有界并行；E466 设置页补齐“记住上次打开的文档及所在段”开关（与连接页同步，默认仍关闭）。2.5.8 的 E458/E459 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
+（待发版：E460 清除筛选落点保留筛选后选中的段；E461 首次全文筛选冷扫描分页化并去除过滤结果行号映射重复遍历；E462 Release notes Markdown 排版与 P0 证据折叠；E464 刚打开文档立即筛选先等权威总段数，分页扫描支持显式总数；E465 筛选全文语料分页扫描有界并行；E466 设置页补齐“记住上次打开的文档及所在段”开关（与连接页同步，默认仍关闭）；E467 文档切换按身份恢复段记忆并补最终视口揭示。2.5.8 的 E458/E459 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
@@ -18,10 +18,19 @@
 | 待发版 | 缺陷修复 | 刚打开文档立即筛选等待权威总段数（E464） | 待开 PR | lead | 离线通过，待真机 |
 | 待发版 | 性能优化 | 筛选全文语料分页扫描有界并行（E465） | 待开 PR | lead | 离线通过 |
 | 待发版 | 界面修复 | 设置页补齐“记住上次打开的文档及所在段”开关（E466） | 待开 PR | lead | 离线通过 |
+| 待发版 | 缺陷修复 | 文档切换按身份恢复段记忆并补最终视口揭示（E467） | 待开 PR | lead | 离线通过，待真机 |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E467 文档切换后段记忆恢复与列表视口不一致（2026-12-29，A 类缺陷修复）
+
+- **现象（用户反馈，dev）**：切换文档再切回后无法记住上次选中的段；即使当前选中段为 1300 段，列表视口仍停在首屏/前 100 段，而“返回当前段”按钮却正常生效。
+- **根因**：`segment-select.restoreRememberedRow` 及预取/首可见行查找用 `segments[no - 1]` 假设列表是完整稠密数组，但文档切换后的首窗是 `jumpToRows` 返回的目标居中窗口/缓存快照，下标不等于段号；误判 key 不一致会删除段记忆并回退首可见行。恢复完成后文档切换路径还会继续重建脚手架与列表/编辑器，而 `restoreRememberedRow` 仅在 120ms 后调用一次 `scrollSegmentListTo(center)`，没有像返回当前段按钮那样在最终布局后反复 `ensureSegmentVisible`，因此可能出现 `state.current=1299`（显示 1300）但 `scrollTop` 仍在首屏的视口错位。
+- **修复**：`segment-select` 新增 `findSegmentByNo`，预取判断、恢复查找、首可见行判断统一按 `seg.no` 身份查找；恢复选中后改为在 0/120/260/520ms 多次执行 `scrollSegmentListTo(no,"center")` + `ensureSegmentVisible(no)`，保证文档切换最终脚手架/列表渲染完成后视口与当前段一致。不改段记忆存储格式、默认开关、文档切换总数逻辑、筛选或编辑器功能。
+- **守卫**：`tests/test_segment_memory.js` 新增居中窗口（第 17–116 段中找到第 50 段）与超出窗口数组长度（第 1250–1349 段中找到第 1300 段）的身份恢复断言，并断言恢复后会执行 `ensureSegmentVisible`；既有 boot 预取与无窗口下恢复守卫保持。
+- **待真机**：在真实 memoQ 合成测试文档（2500 段）选中 1300 段，切换文档再切回，确认当前段为 1300 且列表实际视口显示 1300 附近，无需点击“返回当前段”；步骤见 `docs/SMOKE.md` E467。
 
 ### E466 设置页补齐“记住上次打开的文档及所在段”开关（2026-12-29，B 类界面修复）
 
