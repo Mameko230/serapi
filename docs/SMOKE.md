@@ -1829,6 +1829,17 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 5. 守卫：`tests/test_segment_memory.js`（第17–116段窗口恢复第50段、第1250–1349段窗口恢复第1300段、`ensureSegmentVisible` 复核）、`tests/test_engine_generation_guards.js`、`tests/test_document_switch.js`；全量门禁见 PR。
 6. 结果：☐ 待真机复测；离线通过仅记“已实现，待真机验证”。
 
+## E468 筛选后切回「全部」虚拟骨架失配卡死（2026-12-29，待真机）
+
+> 状态：☐ 待真实 memoQ/安装版长文档复测；使用隔离 profile 与合成测试文档，不操作用户真实项目。
+
+1. 启用“记住上次打开的文档及所在段”，准备 2,000+ 段合成测试文档，在深段（如第 1300 段）打开/恢复后确认列表可滚动且当前段正确。
+2. 点击「拒绝」状态筛选，确认命中列表可正常显示（包括深段命中）；等待筛选完成后切回「全部」。
+3. 预期：切回「全部」应立即显示完整骨架/当前段，不出现数秒无响应；编辑器可立即点击输入，返回当前段按钮、滚动加载和筛选摘要正常；列表不一次性装载全文 2,000+ 行 DOM。
+4. 对照：关闭筛选保留设置/关闭筛选/切文档重置筛选后重复步骤；权威总数与骨架对齐，切回全部不触发长文档全量同步重建或重复整文档刷新。
+5. 守卫：`tests/test_filter_run.js::filterLifecycleExpandsProvisionalVirtualScaffold`、`tests/test_engine_generation_guards.js::authoritativeTotalExpandsProvisionalScaffold`、`tests/test_filter_runtime.js`、`tests/test_segment_memory.js`。
+6. 结果：☐ 待真机复测；离线通过仅记“已实现，待真机验证”。
+
 ## E460 清除筛选落点保留筛选后选中的段（2026-12-29，待真机）
 
 > 状态：☐ 待真实 memoQ/安装版复测；只用隔离 profile 与合成测试文档。

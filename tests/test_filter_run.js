@@ -130,7 +130,7 @@ function makeRealHarness(options) {
     clearNativeStatusFilter: async () => { calls.clearNative += 1; return true; },
     canUseNativeStatusFilter: opts.canUseNativeStatusFilter || (async () => false),
     loadStatusFilterHits: opts.loadStatusFilterHits || (async () => ({ mode: 'native', nos: [] })),
-    enableVirtualRows: noopFn,
+    enableVirtualRows: opts.enableVirtualRows || noopFn,
     scheduleDocumentFilterRun: noopFn,
     FILTER_STATUS_TTL_MS: 5000,
     FILTER_CORPUS_TTL_MS: 120000,
@@ -333,6 +333,33 @@ async function statusChangesPruneWhenRetentionDisabled() {
     h.ctx.filterHits.join(',') === '1,4');
 }
 
+async function filterLifecycleExpandsProvisionalVirtualScaffold() {
+  const enables = [];
+  const h = makeRealHarness({
+    state: { current: 0, statusFilter: 'rejected', filterText: '', filterConditions: [] },
+    canUseNativeStatusFilter: async () => true,
+    loadStatusFilterHits: async () => ({ mode: 'native', nos: [2, 3] }),
+    enableVirtualRows: (total, loaded) => { enables.push([Number(total), loaded.length]); return true; },
+    ctx: {
+      documentRowTotal: 6,
+      virtualRowsEnabled: true,
+      virtualTotal: 4,
+    },
+  });
+  // Already-virtual provisional scaffold (4 rows) must still grow to the
+  // authoritative total 6 when the filter result is applied.
+  await h.api.runDocumentFilter('test');
+  assert.deepStrictEqual(Array.from(h.ctx.filterHits), [2, 3]);
+  assert.deepStrictEqual(enables, [[6, 4]],
+    'filter apply expands an already-virtual provisional scaffold to the authoritative total');
+  // Clearing to 全部 must also ensure the scaffold covers total 6 before the
+  // list switches back from filter hits to all segments.
+  h.api.clearAppliedFilter();
+  assert.deepStrictEqual(enables, [[6, 4], [6, 4]],
+    'filter clear expands the scaffold to the authoritative meta total before rendering 全部');
+  assert.strictEqual(h.ctx.filterIsActive, false);
+}
+
 function clearKeepsSelectedFilteredRow() {
   // User selected row 1 before filtering, then selected filtered row 4.
   // Clearing the filter must keep row 4 (not jump back to the pre-filter row).
@@ -522,6 +549,7 @@ async function fullTextCorpusFailureClearsInFlight() {
   await liveFilteredRowsAreCopiesNotCorpusAliases();
   await statusChangesKeepFilteredRowsUntilDisabled();
   await statusChangesPruneWhenRetentionDisabled();
+  await filterLifecycleExpandsProvisionalVirtualScaffold();
   clearKeepsSelectedFilteredRow();
   await fullTextCorpusLoadsInPages();
   await filterWaitsForAuthoritativeTotal();

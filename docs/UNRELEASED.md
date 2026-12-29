@@ -6,7 +6,7 @@
 
 ## 待发版摘要
 
-（待发版：E460 清除筛选落点保留筛选后选中的段；E461 首次全文筛选冷扫描分页化并去除过滤结果行号映射重复遍历；E462 Release notes Markdown 排版与 P0 证据折叠；E464 刚打开文档立即筛选先等权威总段数，分页扫描支持显式总数；E465 筛选全文语料分页扫描有界并行；E466 设置页补齐“记住上次打开的文档及所在段”开关（与连接页同步，默认仍关闭）；E467 文档切换按身份恢复段记忆并补最终视口揭示。2.5.8 的 E458/E459 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
+（待发版：E460 清除筛选落点保留筛选后选中的段；E461 首次全文筛选冷扫描分页化并去除过滤结果行号映射重复遍历；E462 Release notes Markdown 排版与 P0 证据折叠；E464 刚打开文档立即筛选先等权威总段数，分页扫描支持显式总数；E465 筛选全文语料分页扫描有界并行；E466 设置页补齐“记住上次打开的文档及所在段”开关（与连接页同步，默认仍关闭）；E467 文档切换按身份恢复段记忆并补最终视口揭示；E468 筛选/清除时虚拟骨架始终跟随权威总段数并防止清筛选全量重建卡死。2.5.8 的 E458/E459 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
@@ -19,10 +19,19 @@
 | 待发版 | 性能优化 | 筛选全文语料分页扫描有界并行（E465） | 待开 PR | lead | 离线通过 |
 | 待发版 | 界面修复 | 设置页补齐“记住上次打开的文档及所在段”开关（E466） | 待开 PR | lead | 离线通过 |
 | 待发版 | 缺陷修复 | 文档切换按身份恢复段记忆并补最终视口揭示（E467） | 待开 PR | lead | 离线通过，待真机 |
+| 待发版 | 缺陷修复 | 筛选/清除时虚拟骨架跟随权威总段数，消除切回全部卡死（E468） | 待开 PR | lead | 离线通过，待真机 |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E468 筛选/清除后虚拟列表骨架与权威总数失配导致切回「全部」卡死（2026-12-29，A 类缺陷修复）
+
+- **现象（用户反馈）**：启用段记忆打开 2,000+ 段文档，点击「拒绝」筛选正常显示命中；再切回「全部」出现约 7 秒无响应，期间编辑器点击无效。
+- **根因**：`jumpToRows` 在首次行信息不完整时可能把总段数截断为目标段号（如 1300），已开启的虚拟骨架只按暂存总数建立；后续 `rowMeta.counts.all` 权威总数（如 2500）更新 `documentRowTotal` 后，`filter-run` 只在 `!virtualRowsEnabled` 时才扩展骨架，已开启虚拟模式但长度不足的骨架不会扩展；切回「全部」时 `clearAppliedFilter` 直接关闭筛选并切换完整列表渲染/刷新，骨架与权威总数失配，触发长时间同步重建与后续整文档刷新。
+- **修复**：`filter-run.applyDocumentFilterResult` 与 `clearAppliedFilter` 在渲染前按权威 total 扩展虚拟骨架，不再以“虚拟模式是否已开启”作为跳过条件；`engine-sync` 统一 `ensureVirtualScaffoldForTotal`，在可信总数到达/文档刷新完成后异步校准骨架并仅重绘一次，保留当前选中段、筛选命中与编辑器。
+- **守卫**：`tests/test_filter_run.js::filterLifecycleExpandsProvisionalVirtualScaffold`（已开启虚拟但骨架只有 4 段、权威 total=6 时 apply/clear 都必须扩展）；`tests/test_engine_generation_guards.js::authoritativeTotalExpandsProvisionalScaffold`（行窗口总数 100、rowMeta 权威 250 时后台扩展并重绘一次）；`tests/test_filter_runtime.js`、`tests/test_segment_memory.js` 回归。全量门禁结果见 PR。
+- **边界/数据**：只改 workspace 筛选/虚拟骨架内存状态；不改写回/确认/状态权威、canonical Segment/Tag、草稿、存储、网络或日志；回滚 = revert 本次 `filter-run`/`engine-sync` 改动与对应守卫。
 
 ### E467 文档切换后段记忆恢复与列表视口不一致（2026-12-29，A 类缺陷修复）
 
