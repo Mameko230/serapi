@@ -82,6 +82,7 @@ function makeRealHarness(options) {
   vm.runInContext(FILTER_RUN_SRC, context);
   const calls = {
     renderList: 0, renderSummary: 0, select: [], toast: [], loadNative: 0, clearNative: 0,
+    reveal: [], renderEditor: 0,
   };
   const statusIndex = {
     gen: 0, doc: '', at: 0, total: 0, byNo: new Map(), inFlight: null, inFlightKey: '',
@@ -119,9 +120,9 @@ function makeRealHarness(options) {
     renderFilterConditionEditor: noopFn,
     renderFilterButtons: noopFn,
     renderSegmentList: () => { calls.renderList += 1; },
-    renderEditor: noopFn,
+    renderEditor: () => { calls.renderEditor += 1; },
     selectSegment: (no, source) => { calls.select.push([no, source]); },
-    revealSegmentInList: noopFn,
+    revealSegmentInList: (no, block) => { calls.reveal.push([no, block]); },
     toast: (message) => calls.toast.push(String(message)),
     i18nText: (key, params, fallback) => fallback,
     clearNativeStatusFilter: async () => { calls.clearNative += 1; return true; },
@@ -330,12 +331,75 @@ async function statusChangesPruneWhenRetentionDisabled() {
     h.ctx.filterHits.join(',') === '1,4');
 }
 
+function clearKeepsSelectedFilteredRow() {
+  // User selected row 1 before filtering, then selected filtered row 4.
+  // Clearing the filter must keep row 4 (not jump back to the pre-filter row).
+  const h = makeRealHarness({
+    state: { current: 3, statusFilter: 'all', filterText: '', filterConditions: [] },
+  });
+  h.ctx.filterIsActive = true;
+  h.ctx.filterHits = [2, 4];
+  h.ctx.filterMeta = { total: 4, category: 'rejected', query: '', conditions: [], statusSource: 'native' };
+  h.ctx.filterSavedScrollTop = 0;
+  h.ctx.filterOriginNo = 1; // pre-filter row recorded by the old implementation
+  h.api.clearAppliedFilter({ silent: true });
+  assert.strictEqual(h.ctx.filterIsActive, false, 'clear deactivates the filter');
+  assert.deepStrictEqual(Array.from(h.ctx.filterHits), [], 'clear drops filter hits');
+  assert.strictEqual(h.state.current, 3, 'clear keeps the selected filtered row');
+  assert.strictEqual(h.calls.select.length, 0,
+    'clear does not reselect the pre-filter row');
+  assert.deepStrictEqual(h.calls.reveal, [[4, 'center']],
+    'clear reveals the currently selected row after restoring the full list');
+  assert.strictEqual(h.calls.renderEditor, 1,
+    'clear re-renders the current editor exactly once');
+}
+
+async function fullTextCorpusLoadsInPages() {
+  const total = 650;
+  const scanCalls = [];
+  const h = makeRealHarness({ ctx: { documentRowTotal: total } });
+  h.context.serapiHost.invokeEngineApi = async (name, argv) => {
+    if (name !== 'scanRows') return { ok: true, value: { ok: true } };
+    scanCalls.push(argv.slice());
+    const count = Number(argv[0]) || 300;
+    const start = Number(argv[1]) || 0;
+    const end = Math.min(total, start + count);
+    const rows = [];
+    for (let no = start + 1; no <= end; no += 1) {
+      rows.push({
+        rowNo: no, rowId: String(no - 1), src: 's' + no, tgt: 't' + no,
+        status: 'edited', tmRate: 0, srcRuns: [], tgtRuns: [], srcTags: [], tgtTags: [],
+      });
+    }
+    return { ok: true, value: { ok: true, rows, total, next: end, done: end >= total } };
+  };
+  h.context.serapiHost.sidecar.call = async (name, params) => {
+    assert.strictEqual(name, 'workspace.normalize');
+    return { ok: true, result: { ok: true, segments: params.rows.map((row) => ({
+      no: row.rowNo, key: row.rowId, src: row.src, tgt: row.tgt,
+      srcLines: [row.src], tgtLines: [row.tgt], status: row.status,
+    })) } };
+  };
+  const corpus = await h.api.loadFullTextCorpus();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(scanCalls)), [[300, 0], [300, 300], [300, 600]],
+    'cold full-text corpus is fetched in bounded pages instead of one whole-document call');
+  assert.strictEqual(corpus.total, total);
+  assert.strictEqual(corpus.byNo.size, total, 'paged corpus keeps every row');
+  assert.strictEqual(corpus.rows.length, total);
+  assert.strictEqual(corpus.rows[0].no, 1);
+  assert.strictEqual(corpus.rows[total - 1].no, total,
+    'paged corpus is sorted by real row number');
+  assert.strictEqual(h.calls.renderList, 0, 'loading the corpus does not repaint the list by itself');
+}
+
 (async () => {
   await supersededPreflightRunCannotReviveState();
   await supersededLoadedRunCannotApplyOrWriteState();
   await liveFilteredRowsAreCopiesNotCorpusAliases();
   await statusChangesKeepFilteredRowsUntilDisabled();
   await statusChangesPruneWhenRetentionDisabled();
+  clearKeepsSelectedFilteredRow();
+  await fullTextCorpusLoadsInPages();
   console.log('FILTER_RUN_TEST: PASS');
 })().catch((error) => {
   console.error(error.stack || error);

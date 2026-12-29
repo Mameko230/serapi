@@ -110,6 +110,13 @@
 - 相似句默认仍按已加载块工作，显式全文扫描与过滤语料是两条独立扫描（暂不共享缓存）；
 - 状态轮询有节流，但长时间停留同一文档仍需观察 CPU 与请求量。
 
+## E461 首次全文筛选冷扫描分页化（2026-12-29，离线通过，待真机）
+
+- **用户现象**：安装版首次打开长文档后进行筛选卡顿约 3 秒。既有真机基线 E105 记录 2,150 段冷启动首次全文过滤约 2.8s、缓存命中约 0.43s；这条冷扫描是主因。
+- **根因**：首次文本/条件筛选无全文语料缓存，`loadFullTextCorpus` 以 `scanRows([300])`（不带 start）一次调用 bridge `rows_api.scan`，在 Engine renderer 中串行拉取整份 `entireRow` 页并累计全量数组，整包 IPC 到 workspace 后一次性 `workspace.normalize`；初始/大缓存下 `bridge/filter_workflow.startNew` 对每个过滤命中遍历整份 rows cache 做 rowId→rowNo 映射，为 O(hits×cachedRows)。
+- **优化**：`electron/workspace/filter-run.js` 的 `loadFullTextCorpus` 改为按 `deps.FILTER_SCAN_CHUNK`（默认 300）调用分页 `scanRows([chunk,start])`（bridge `scanPage`），每页单独 `workspace.normalize` 并累积 `byNo`；保留总数完整性校验、缓存 TTL、in-flight 共享和切文档代次取消；每次 await 让出事件循环。`bridge/filter_workflow.js` 每次响应先建一次 rowId→rowNo 索引，再线性映射命中。未改变筛选结果、原生 filter 协议、写回/确认/状态或持久化。
+- **验证**：`tests/test_filter_run.js::fullTextCorpusLoadsInPages` 以 650 段 stub 断言三页请求 `[300,0]/[300,300]/[300,600]`、完整段号与不重绘；`tests/test_new_editor_filter.js`、`tests/test_bridge_bundle.js`、`tests/test_filter_runtime.js` 通过。冷启动总耗时仍受真实 memoQ 网络和整篇扫描成本影响，需按 `docs/SMOKE.md` E461 记录安装版冷/热耗时。
+
 ## 历史诊断（2.0.3 之前）
 
 `SERAPI_PERF=1` 的聚合日志、`rowStatuses` metaOnly、`rowsSignature` 短路、事件驱动状态刷新等仍保留；临时 `SERAPI_TRACE` 诊断代码已移除，避免敏感数据落盘。

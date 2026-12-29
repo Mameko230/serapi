@@ -166,9 +166,10 @@ async function loadFullStatusIndex() {
   return promise;
 }
 
-// 全文语料扫描：scanRows（entireRow）一次性读取整份文档，缓存复用；
-// 不替换可见窗口，不改变 ctx.virtualRowsEnabled 骨架。条数不足时明确失败，
-// 不允许把“只读了一部分”的结果当成全文过滤结果。
+// 全文语料扫描：scanRows（entireRow）按页读取整份文档并逐页归一化，缓存复用；
+// 不替换可见窗口，不改变 ctx.virtualRowsEnabled 骨架。分页 await 让首次全文筛选
+// 不会因为一次性整篇读取/归一化阻塞主线程。条数不足时明确失败，不允许把
+// “只读了一部分”的结果当成全文过滤结果。
 async function loadFullTextCorpus() {
   const host = window.serapiHost;
   const doc = filterDocumentKey();
@@ -183,35 +184,39 @@ async function loadFullTextCorpus() {
   const gen = cache.gen;
   let promise;
   promise = (async () => {
-    const reply = await host.invokeEngineApi("scanRows", [deps.FILTER_SCAN_CHUNK]);
-    if (cache.gen !== gen) throw new Error("全文读取已被文档切换取消");
-    if (!reply || !reply.ok || !reply.value || !reply.value.ok || !Array.isArray(reply.value.rows)) {
-      throw new Error("全文读取失败" + (reply && reply.error ? "：" + String(reply.error) : ""));
-    }
-    const rows = reply.value.rows;
-    if (rows.length < total) {
-      throw new Error(`全文读取不完整（${rows.length}/${total}），已保留上次筛选`);
-    }
-    const normalized = await host.sidecar.call("workspace.normalize", {
-      rows,
-      project: { name: "memoQ", file: "", languages: "", progress: null },
-    });
-    if (cache.gen !== gen) throw new Error("全文读取已被文档切换取消");
-    if (!normalized || !normalized.ok || !normalized.result || !Array.isArray(normalized.result.segments)) {
-      throw new Error("全文归一化失败，已保留上次筛选");
-    }
-    const segs = normalized.result.segments;
-    if (segs.length < total) {
-      throw new Error(`全文归一化不完整（${segs.length}/${total}），已保留上次筛选`);
-    }
+    const chunk = Math.max(1, Number(deps.FILTER_SCAN_CHUNK) || 300);
     const byNo = new Map();
-    for (const seg of segs) {
-      const no = Number(seg && seg.no);
-      if (Number.isFinite(no) && no >= 1) byNo.set(no, seg);
+    let startNo = 0;
+    while (startNo < total) {
+      const reply = await host.invokeEngineApi("scanRows", [chunk, startNo]);
+      if (cache.gen !== gen) throw new Error("全文读取已被文档切换取消");
+      if (!reply || !reply.ok || !reply.value || !reply.value.ok || !Array.isArray(reply.value.rows)) {
+        throw new Error("全文读取失败" + (reply && reply.error ? "：" + String(reply.error) : ""));
+      }
+      const page = reply.value.rows;
+      if (!page.length) {
+        throw new Error(`全文读取不完整（${byNo.size}/${total}），已保留上次筛选`);
+      }
+      const normalized = await host.sidecar.call("workspace.normalize", {
+        rows: page,
+        project: { name: "memoQ", file: "", languages: "", progress: null },
+      });
+      if (cache.gen !== gen) throw new Error("全文读取已被文档切换取消");
+      if (!normalized || !normalized.ok || !normalized.result || !Array.isArray(normalized.result.segments)) {
+        throw new Error("全文归一化失败，已保留上次筛选");
+      }
+      for (const seg of normalized.result.segments) {
+        const no = Number(seg && seg.no);
+        if (Number.isFinite(no) && no >= 1) byNo.set(no, seg);
+      }
+      const next = Number(reply.value.next);
+      const step = Number.isFinite(next) && next > startNo ? next - startNo : page.length;
+      startNo += Math.max(1, step);
     }
     if (byNo.size < total) {
       throw new Error(`全文段号不完整（${byNo.size}/${total}），已保留上次筛选`);
     }
+    const segs = Array.from(byNo.values()).sort((a, b) => Number(a.no) - Number(b.no));
     const result = { doc, total, rows: segs, byNo };
     if (cache.gen === gen) {
       cache.doc = doc; cache.total = total; cache.rows = segs; cache.byNo = byNo; cache.at = Date.now();
@@ -414,8 +419,6 @@ function applyDocumentFilterResult(result, meta, options) {
   if (!ctx.filterIsActive && !opts.keepScroll) {
     const list = document.querySelector("#segList");
     ctx.filterSavedScrollTop = list ? list.scrollTop : 0;
-    const origin = ctx.segments[ctx.state.current];
-    ctx.filterOriginNo = origin ? Number(origin.no) : 0;
   }
   const statusSource = String((result && result.statusSource) || "");
   ctx.filterIsActive = true;
@@ -465,24 +468,14 @@ function clearAppliedFilter(options) {
   ctx.filterIsActive = false;
   ctx.filterHits = [];
   ctx.filterMeta = null;
-  const originNo = Number(ctx.filterOriginNo) || 0;
-  ctx.filterOriginNo = 0;
   clearTimeout(ctx.filterRecomputeTimer);
   setFilterBusy(false);
   deps.renderSegmentList();
   deps.renderFilterSummary();
   const list = document.querySelector("#segList");
   const current = ctx.segments[ctx.state.current];
-  // Filtering may have moved the editor to the first hit. Clearing returns to
-  // the row the user was on before filtering, not that temporary hit.
-  if (wasActive && originNo > 0 && ctx.segments[originNo - 1] && !opts.keepScroll) {
-    deps.selectSegment(originNo, "filter-clear");
-    if (!opts.silent) setFilterInfo("");
-    return;
-  }
-  // Clearing a filter must bring the list back to the row that is still
-  // focused. Restoring the pre-filter pixel offset puts a deep row (e.g. 1200)
-  // off-screen even though the editor stayed there.
+  // 清除筛选必须保留用户取消筛选时选中的段（包括筛选后重新选中的命中段），
+  // 不能锁死回打开筛选前的段。列表恢复后把当前段滚到可见位置即可。
   if (wasActive && current && !opts.keepScroll) {
     deps.revealSegmentInList(current.no, "center");
   } else if (wasActive && list && ctx.filterSavedScrollTop !== null && !opts.keepScroll) {

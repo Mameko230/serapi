@@ -320,7 +320,6 @@ const TEST_CODE = `
   const rowStatusesAfterBoot = stats().rowStatuses;
   const scansAfterBoot = stats().scanRows;
 
-  const preFilterSelectionNo = Number(segments[state.current].no);
   // 1) 点击「确认」：只发一条原生状态过滤请求 + filterState 轮询，不做全文 rowStatuses 扫描。
   const filterReqBefore = stats().filterReq;
   stats().filterEvents.length = 0;
@@ -609,6 +608,7 @@ const TEST_CODE = `
   scheduleStatusSync(8000);
 
   // 7) 清除按钮：恢复完整骨架 + 滚动位置 + 解除引擎原生过滤。
+  const selectedBeforeClear = Number(segments[state.current].no);
   document.querySelector("#filterClear").fire("click");
   await waitFor("clear restores native filter", () => !nativeState().active, 8000);
   await sleep(30);
@@ -616,8 +616,9 @@ const TEST_CODE = `
   if (filterHits.length) fail("clear must drop filter hits");
   if (segList.scrollTop === 777) fail("clear must recenter the focused row, not restore the old pixel offset");
   if (!/class="seg active"/.test(segList.innerHTML)) fail("clear must keep the focused row active and visible");
-  if (Number(segments[state.current].no) !== preFilterSelectionNo) {
-    fail("clear must restore the selection from before filtering, got " + Number(segments[state.current].no));
+  if (Number(segments[state.current].no) !== selectedBeforeClear) {
+    fail("clear must keep the selected filtered row " + selectedBeforeClear
+      + ", got " + Number(segments[state.current].no));
   }
   if (listNumbers().length !== 250) fail("clear must restore the full skeleton list");
   if (!filterInfo.hidden) fail("clear must hide the filter summary");
@@ -634,11 +635,10 @@ const TEST_CODE = `
   if (filterIsActive) fail("cleared filter must not be resurrected by a late native filter result");
   if (listNumbers().length !== 250) fail("clear after late request must restore the skeleton");
 
-  // E458: clearing a filter restores the row the user was on before filtering.
-  // A full-snapshot refresh already waiting on workspace.normalize has captured
-  // the filtered hit as its "preserved" row: when it lands after the clear, the
-  // old code dragged the selection back to that hit. The user saw "clear did
-  // not select the previous row". Keep the live selection at snapshot install.
+  // E458/E460: after filtering, the user selected hit row 240 (pre-filter row
+  // was 200). Clearing the filter must keep the selected filtered row 240; a
+  // full-snapshot refresh waiting on workspace.normalize must not drag it back
+  // to either the pre-filter row or an older captured key.
   {
     const originalInvoke = window.serapiHost.invokeEngineApi;
     const originalCall = window.serapiHost.sidecar.call;
@@ -681,15 +681,15 @@ const TEST_CODE = `
       await waitFor("race refresh waiting normalize", () => typeof releaseNormalize === "function", 3000);
       document.querySelector("#filterClear").fire("click");
       await waitFor("race clear", () => !filterIsActive, 8000);
-      if (Number(segments[state.current].no) !== 200) {
-        fail("race: filter clear must restore pre-filter row 200, got " + Number(segments[state.current].no));
+      if (Number(segments[state.current].no) !== 240) {
+        fail("race: filter clear must keep selected filtered row 240, got " + Number(segments[state.current].no));
       }
       releaseNormalize();
       await refreshP;
       await sleep(100);
-      if (Number(segments[state.current].no) !== 200) {
-        fail("race: in-flight snapshot refresh dragged selection back to filtered row "
-          + Number(segments[state.current].no) + " instead of previous row 200");
+      if (Number(segments[state.current].no) !== 240) {
+        fail("race: in-flight snapshot refresh dragged selection away from selected row 240 to "
+          + Number(segments[state.current].no));
       }
     } finally {
       window.serapiHost.invokeEngineApi = originalInvoke;
