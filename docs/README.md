@@ -27,7 +27,7 @@
 | 查 inline assist 当前边界 | [ADR-0018](adr/0018-inline-assist-v3-lite-document-alignment.md)、[ADR-0016](adr/0016-inline-assist-layer.md)、[ADR-0017](adr/0017-inline-assist-v2-contextual-suggestions.md)；历史计划在 `archive/inline-assist/` |
 | 性能方案、实测与已知瓶颈 | [PERFORMANCE.md](design/PERFORMANCE.md) |
 | UI / Tag / i18n / 开发规范 | [WORKSPACE_CHROME.md](design/WORKSPACE_CHROME.md)、[UI_TAG_SPEC.md](design/UI_TAG_SPEC.md)、[TAG_PROFILE_DESIGN.md](design/TAG_PROFILE_DESIGN.md)、[i18n.md](design/i18n.md)、[MOTION.md](design/MOTION.md)、[DEV_PITFALLS_AND_TASTE.md](design/DEV_PITFALLS_AND_TASTE.md) |
-| 发 Windows 版 | [RELEASE_2.5.7.md](release/RELEASE_2.5.7.md)、[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[RELEASE_WINDOWS_PRERELEASE.md](RELEASE_WINDOWS_PRERELEASE.md)、[RELEASE_EVIDENCE.example.json](RELEASE_EVIDENCE.example.json)、[历史 Release](archive/releases/README.md) |
+| 发 Windows 版 | [RELEASE_2.5.8.md](release/RELEASE_2.5.8.md)、[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)、[RELEASE_WINDOWS_PRERELEASE.md](RELEASE_WINDOWS_PRERELEASE.md)、[RELEASE_EVIDENCE.example.json](RELEASE_EVIDENCE.example.json)、[历史 Release](archive/releases/README.md) |
 | 待发版变更 | [UNRELEASED.md](UNRELEASED.md) |
 | 更新策略/隐私 | [UPDATE_POLICY.md](release/UPDATE_POLICY.md) |
 | 安全与隐私审计、残余风险 | [SECURITY_PRIVACY_AUDIT_2026-12-26.md](design/SECURITY_PRIVACY_AUDIT_2026-12-26.md) |
@@ -73,12 +73,12 @@ docs/
 
 2026-12-21（Q1–Q4 确认后的保守整理）：20 个无代码/测试硬引用的根文档移入 `design/`、`release/`、`archive/inline-assist/`、`archive/performance/`；旧设计原型目录与预览 HTML 移入 `archive/design-iterations/`；`CTRL_ENTER_PERFORMANCE.md` 有效结论并入 [PERFORMANCE.md](design/PERFORMANCE.md)；本入口与 `CONTEXT_STATE.md` 刷新为当前事实。只移动文档并修内链，不改代码/测试路径契约。
 
-## 当前事实（2026-12-27）
+## 当前事实（2026-12-29）
 
-- 版本：`2.5.7`（latest）
+- 版本：`2.5.8`（latest）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
-- 分支：`main`（以 `git branch --show-current` 与 `git log -1` 为准）；v2.5.7 发布准备已包含 E397–E457 与 ADR-0032/0033
-- 门禁（2026-12-27）：`check_arch PASS`、`full 218/218`、Electron contracts `17/17`；PR 元数据由既有 PR CI 的 governance 检查读取事件正文校验
-- ADR：33 份（含 ADR-0032 单一语义路径与结构性不变式、ADR-0033 本地数据最小化/隐私默认值/诊断边界）；P0/写回语义见 2026-12-27 v2.5.6 打包版 + v2.5.6/2.5.7 安装版真机 + 2.5.5 安装版 + 2.5.4/2.5.3 历史 + 离线守卫；见 SMOKE_RESULTS 与 release-evidence
-- 已发版：v2.5.7（2026-12-27，latest）；2.5.7 条目已清空（[UNRELEASED.md](UNRELEASED.md)）；2.5.6 见 [archive/releases/RELEASE_2.5.6.md](archive/releases/RELEASE_2.5.6.md)
+- 分支：`main`（以 `git branch --show-current` 与 `git log -1` 为准）；v2.5.8 发布准备已包含 E397–E459 与 ADR-0032/0033
+- 门禁（2026-12-29）：`check_arch PASS`、`full 218/218`、Electron contracts `17/17`；PR 元数据由既有 PR CI 的 governance 检查读取事件正文校验
+- ADR：33 份（含 ADR-0032 单一语义路径与结构性不变式、ADR-0033 本地数据最小化/隐私默认值/诊断边界）；P0/写回语义见 2026-12-27 v2.5.7 安装版真机证据 + 既有安装版/打包版真机历史 + 2.5.8 离线守卫；见 SMOKE_RESULTS 与 release-evidence
+- 已发版：v2.5.8（2026-12-29，latest）；2.5.8 条目已清空（[UNRELEASED.md](UNRELEASED.md)）；2.5.7 见 [archive/releases/RELEASE_2.5.7.md](archive/releases/RELEASE_2.5.7.md)
 - 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md)；当前待发版以 [UNRELEASED.md](UNRELEASED.md) 为准

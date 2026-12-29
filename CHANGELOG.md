@@ -3,10 +3,16 @@
 > 这个文件只保留正式 Release 摘要；历史版本见 [`docs/archive/changelog/CHANGELOG_2026-12-08.md`](docs/archive/changelog/CHANGELOG_2026-12-08.md)。
 > 未发版变更写 [`docs/UNRELEASED.md`](docs/UNRELEASED.md)。
 
+## 2.5.8（2026-12-29，latest）
+
+- **筛选结果保留（E459）**：新增「设置 → 编辑器 → 筛选结果保留」（默认开启）。筛选后编辑并改变段状态（如把拒绝段确认）时，该段在用户清除或修改筛选前仍保留在结果列表中，并原位显示操作后的译文与最新状态；关闭设置后立即重新应用筛选，恢复旧行为（状态不符合即移出、新符合即加入）。
+- **筛选清除竞态修复（E458）**：修复清除筛选后、在途整快照刷新返回时把选中段/编辑器拉回命中段的问题；快照安装前改用实时选中行，窗口守卫与恢复同步。
+- **验证**：E458/E459 联合分支离线全量 218/218、Electron contracts 17/17、check_arch PASS（33 ADR）；本轮未重跑真实 memoQ 真机，E458/E459 真机步骤见 `docs/SMOKE.md`，既有 2.5.7 真机证据（P0 写回/确认/状态与安装升级）继续有效；详见 `docs/release/RELEASE_2.5.8.md`。
+
 ## 2.5.7（2026-12-27，latest）
 
 - **E457 安装版清理入口修复**：`boot-glue.js` 创建 settings-actions 控制器时漏传 `storage`，导致“设置 → 术语与记忆 → 清除本机文档痕迹”确认后只删段记忆、5 个草稿与项目 Tag 规则未清并提示“部分本机文档数据未能清除”；修复为注入 `storage: localStorage`，确认后完整清除并提示成功（取消零修改），同时恢复 settings 分区/TB detail 偏好持久化。
-- **真实安装版验证**：已安装 2.5.5 目录实际覆盖升级 2.5.6，真实 profile 31→29 个 localStorage key 的 hash 迁移通过（URL/项目 key 变 16-hex/`h:<hash>`，5 草稿/personal 保留）；再覆盖升级 2.5.7，profile 副本确认清理 29→24 keys、5 草稿清零、personal/settings 保留、toast 成功；已安装 2.5.7 上 Ctrl+R 重载保留保存标记、`readSegment` 不回旧 baseline，清理后恢复 baseline。E457 修复接线守卫先红后绿；离线 218/218、Electron 17/17、check_arch PASS（33 ADR）。2.5.6 的 E397–E456 范围与真机证据继续有效；详见 `docs/release/RELEASE_2.5.7.md`。
+- **真实安装版验证**：已安装 2.5.5 目录实际覆盖升级 2.5.6，真实 profile 31→29 个 localStorage key 的 hash 迁移通过（URL/项目 key 变 16-hex/`h:<hash>`，5 草稿/personal 保留）；再覆盖升级 2.5.7，profile 副本确认清理 29→24 keys、5 草稿清零、personal/settings 保留、toast 成功；已安装 2.5.7 上 Ctrl+R 重载保留保存标记、`readSegment` 不回旧 baseline，清理后恢复 baseline。E457 修复接线守卫先红后绿；离线 218/218、Electron 17/17、check_arch PASS（33 ADR）。2.5.6 的 E397–E456 范围与真机证据继续有效；详见 `docs/archive/releases/RELEASE_2.5.7.md`。
 
 ## 2.5.6（2026-12-27，latest）
 
