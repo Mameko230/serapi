@@ -1798,6 +1798,16 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 6. 守卫：`tests/test_filter_run.js`、`tests/test_filter_runtime.js`、`tests/test_ui_config.js`、`tests/test_settings_view.js`、`tests/test_settings_actions.js`、`tests/test_hit_order_config.py`、`electron/tests/workspace-contract.js`；全量门禁见 PR。
 7. 结果：☐ 待真机复测；离线通过仅记“已实现，待真机验证”。
 
+## E469 bridge jumpToRows windowStart=0 超时（2026-12-29，dev 已复测，待安装版）
+
+> 状态：☐ 待真实 memoQ/安装版复测；dev 测试文档已复测（2500 段，启用段记忆，记忆段为第 3 段）。`jumpToRows` 修复前 3 约 8.05s 返回超时、1300 约 0.25s；修复后重建 bridge bundle 重载 Engine：3 约 0.23s、1300 冷加载后约 0.46s。
+
+1. 启用“记住上次打开的文档及所在段”，在合成测试文档选中第 3 段后切换文档再切回：切换应在约 0.5s 内完成恢复，不再额外等待约 8 秒；列表/编辑器落在第 3 段。
+2. 将记忆段改为 1300 段（或直接在跳行框跳到 1300）：仍应正常返回 1300 附近窗口；首次冷加载深段允许较首窗慢一些（网络取行），但不得出现 8 秒超时或错误。
+3. 失败路径：让 `/rows` 返回 HTTP 500 后执行跳行，应明确提示失败/超时，不得把上一次窗口当成功结果；“返回当前段”/筛选/编辑/写回不回归。
+4. 守卫：`tests/test_rows_jump_wait.js`（真实 bridge bundle，旧真值检查先红后绿）；`tests/test_new_editor_rows_api.js`、`tests/test_jump_dialog.js`、`tests/test_engine_generation_guards.js` 回归。
+5. 结果：☐ 待真实安装版复测；dev 复测结果见 `docs/SMOKE_RESULTS.md`。
+
 ## E466 设置页“记住上次打开的文档及所在段”开关（2026-12-29，离线通过）
 
 > 状态：☐ 待安装版 UI 目检；默认关闭是 ADR-0033 的隐私要求，不改成默认开启。
