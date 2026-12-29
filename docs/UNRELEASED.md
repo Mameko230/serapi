@@ -1,27 +1,18 @@
 # 未发版变更
 
-> 基线：`v2.5.8`
+> 基线：`v2.6.0`
 > 最后更新：2026-12-29
 > 维护规则：**每个合入 `main` 的功能或修复，作者在同一个 PR 里加一条**。`CHANGELOG.md` 只收已发布版本；`docs/release-evidence.json` 的 `notes` 是 Release body 摘要的来源，最终正文由 `scripts/release_notes.py` 生成，不在这里写发布历史。
 
 ## 待发版摘要
 
-（待发版：E460 清除筛选落点保留筛选后选中的段；E461 首次全文筛选冷扫描分页化并去除过滤结果行号映射重复遍历；E462 Release notes Markdown 排版与 P0 证据折叠；E464 刚打开文档立即筛选先等权威总段数，分页扫描支持显式总数；E465 筛选全文语料分页扫描有界并行；E466 设置页补齐“记住上次打开的文档及所在段”开关（与连接页同步，默认仍关闭）；E467 文档切换按身份恢复段记忆并补最终视口揭示；E468 筛选/清除时虚拟骨架始终跟随权威总段数并防止清筛选全量重建卡死；E469 bridge 跳行等待修正 windowStart=0 误判并清理旧错误；E470 显式文档切换清除深段跳行的 15 秒刷新静默窗口。2.5.8 的 E458/E459 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
+（暂无。2.6.0 的 E460–E462、E464–E470 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.6.0.md`；2.5.8 的 E458/E459 见归档的 `docs/archive/releases/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
-| 待发版 | 缺陷修复 | 清除筛选保留筛选后当前选中的段（E460） | 待开 PR | lead | 离线通过，待真机 |
-| 待发版 | 性能修复 | 首次全文筛选冷扫描分页化与过滤行号映射索引（E461） | 待开 PR | lead | 离线通过，待真机 |
-| 待发版 | 发布工具 | Release notes Markdown 排版与 P0 证据折叠（E462） | 待开 PR | lead | 离线通过 |
-| 待发版 | 缺陷修复 | 刚打开文档立即筛选等待权威总段数（E464） | 待开 PR | lead | 离线通过，待真机 |
-| 待发版 | 性能优化 | 筛选全文语料分页扫描有界并行（E465） | 待开 PR | lead | 离线通过 |
-| 待发版 | 界面修复 | 设置页补齐“记住上次打开的文档及所在段”开关（E466） | 待开 PR | lead | 离线通过 |
-| 待发版 | 缺陷修复 | 文档切换按身份恢复段记忆并补最终视口揭示（E467） | 待开 PR | lead | 离线通过，待真机 |
-| 待发版 | 缺陷修复 | 筛选/清除时虚拟骨架跟随权威总段数，消除切回全部卡死（E468） | 待开 PR | lead | 离线通过，待真机 |
-| 待发版 | 缺陷修复 | bridge jumpToRows 近开头行 windowStart=0 误判超时（E469） | 待开 PR | lead | dev 复测通过，待安装版 |
-| 待发版 | 缺陷修复 | 深段跳转后立即切换文档被 15 秒静默窗口阻塞（E470） | 待开 PR | lead | dev 复测通过，待安装版 |
+| — | — | （2.6.0 已发布，待发版条目已清空） | — | — | — |
 
 ## 详细记录
 

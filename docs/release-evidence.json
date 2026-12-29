@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.5.8",
+  "version": "2.6.0",
   "channel": "latest",
   "p0_touched": true,
   "p0_latest_ready": true,
@@ -43,13 +43,13 @@
     {
       "id": "P0-08",
       "status": "pass",
-      "smoke": "无新增外部目的地/遥测/自动上传；只读 dictionary.query/config.get，未写个人词典/配置，真实个人库未做写操作。日志只写忽略目录；SERAPI_NET_LOG 默认 0 #BODY，opt-in body 结构脱敏+截断但自由文本需人工检查；perf 白名单/perf-bad-payload、DEBUG/ENGINE_INVOKE 无正文、证书错误结构化日志 8-hex tag 真机通过（Electron 自带 stderr 警告可能含 URL，不属产品结构化日志）。E443–E453 离线安全行为 + CSP/Cookie/权限守卫通过。 真实已安装 2.5.6/2.5.7 升级：旧 localStorage URL/项目 key 已迁移为 16-hex / h:<hash>（无 URL key）；清理入口取消不改数据、确认后按文案删除文档痕迹但保留 personal/settings；个人库/配置未写。"
+      "smoke": "无新增外部目的地/遥测/自动上传；只读 dictionary.query/config.get，未写个人词典/配置，真实个人库未做写操作。日志只写忽略目录；SERAPI_NET_LOG 默认 0 #BODY，opt-in body 结构脱敏+截断但自由文本需人工检查；perf 白名单/perf-bad-payload、DEBUG/ENGINE_INVOKE 无正文、证书错误结构化日志 8-hex tag 真机通过（Electron 自带 stderr 警告可能含 URL，不属产品结构化日志）。E443–E453 离线安全行为 + CSP/Cookie/权限守卫通过。 真实已安装 2.5.6/2.5.7 升级：旧 localStorage URL/项目 key 已迁移为 16-hex / h:<hash>（无 URL key）；清理入口取消不改数据、确认后按文案删除文档痕迹但保留 personal/settings；个人库/配置未写。 2.6.0：E466 复用既有 rememberLastDocument 设置键，默认保持 opt-out；无新网络目的地、遥测或持久化 schema；E460–E462、E464–E470 为本地筛选/虚拟列表/段记忆/文档切换行为。"
     },
     {
       "id": "P0-09",
       "status": "pass",
-      "smoke": "旧/被取代 ok/pending ack、21s 延迟 ack 真实注入均未清草稿或假成功；本地 R2 保存降 edited 后外部确认收敛；无真实写失败注入，沿用 2.5.4/2.5.5 真机失败/回退证据；离线 write_flow/reject/status/confirm_settlement 218/218 全通过；失败保留草稿/不假成功语义未改。 E457 清理确认完整清除并提示成功（2.5.7 安装版），取消路径零变化。"
+      "smoke": "旧/被取代 ok/pending ack、21s 延迟 ack 真实注入均未清草稿或假成功；本地 R2 保存降 edited 后外部确认收敛；无真实写失败注入，沿用 2.5.4/2.5.5 真机失败/回退证据；离线 write_flow/reject/status/confirm_settlement 218/218 全通过；失败保留草稿/不假成功语义未改。 E457 清理确认完整清除并提示成功（2.5.7 安装版），取消路径零变化。 2.6.0：离线全量 219/219；写回/确认/状态事务未改，P0 失败保留草稿/不假成功语义沿用既有真机与守卫；未重跑真实写失败注入。"
     }
   ],
-  "notes": "- **新增「筛选结果保留」设置（默认开启）**：位于「设置 → 编辑器」；筛选后编辑并改变段状态时，在清除或修改筛选前该段仍保留在结果列表，并原位显示操作后的译文与最新状态。\n- **可按需关闭**：关闭设置后立即按当前状态重新筛选，恢复“不符合筛选即移除”的旧行为。\n- **修复清除筛选竞态**：清除筛选后，在途整快照刷新不再把当前选中段或编辑器拉回筛选命中段。\n- **验证**：离线全量 218/218、Electron contracts 17/17、check_arch PASS（33 ADR）；真实 memoQ/安装版复测待补，步骤见 `docs/SMOKE.md` E458/E459。\n- **边界**：P0 写回/确认/状态协议与存储语义本轮未改，P0 证据沿用 2.5.7 真机证据；完整 N1–N24、物理系统 IME、跨文档同 rowId、真实 SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态、`SERAPI_NET_LOG_BODY` 人工检查仍未覆盖；Electron 自带失败导航 stderr 可能含 URL。"
+  "notes": "- **筛选体验**：清除筛选后保留当前选中的段，不再固定回筛选前段（E460）；刚打开文档立即筛选先等待权威总段数，全文命中不再只覆盖前 100 段（E464）；首次全文筛选改为分页并支持有界并行，减少整包处理阻塞（E461/E465）；筛选/清除时虚拟骨架跟随权威总段数，切回「全部」不再出现约 7 秒卡死（E468）。\n- **段记忆与文档切换**：设置 → 术语与记忆补齐「记住上次打开的文档及所在段」开关（E466，默认仍关闭，与连接页同步）；切回文档按段号身份恢复记忆并在最终布局后显式定位视口（E467）；修复目标段在开头 1–33 段时 `jumpToRows` 误等 8 秒超时（E469）；深段跳转后立即切换文档不再被 15 秒静默窗口阻塞，dev 实测约 14.3 秒降至约 0.6 秒（E470）。\n- **Release notes 排版**：更新摘要改为 Markdown 列表，P0 证据明细默认折叠（E462）。\n- **验证**：离线全量 219/219、Electron contracts 17/17、check_arch PASS（33 ADR）；dev 合成测试文档已复测深段记忆恢复/文档切换与 E469/E470（见 `docs/SMOKE_RESULTS.md`）。\n- **边界**：本轮未改 P0 写回/确认/状态事务、canonical Tag 或持久化 schema，P0 真机证据沿用 2.5.7；完整 N1–N24、安装版升级冒烟、物理系统 IME、跨文档同 rowId、真实 SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态、`SERAPI_NET_LOG_BODY` 人工检查仍未覆盖；Electron 自带失败导航 stderr 可能含 URL。"
 }

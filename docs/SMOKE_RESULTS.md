@@ -235,7 +235,7 @@
 
 > 这个文件回答：**最近版本的真机/冒烟结果是什么？还有哪些待真机？**
 > 历史窗口：[archive/smoke/README.md](archive/smoke/README.md)（含 2026-12-08 与 2026-12-18 归档）。归档只移动，不删除。
-> 当前窗口：`v2.5.8` latest（2026-12-29）。发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.5.8.md](release/RELEASE_2.5.8.md)；2.5.7 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件只保留当前版本与当前待办窗口；12-22 前证据已归档，见 `archive/smoke/`。
+> 当前窗口：`v2.6.0` latest（2026-12-29）。发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.6.0.md](release/RELEASE_2.6.0.md)；2.5.8 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件只保留当前版本与当前待办窗口；12-22 前证据已归档，见 `archive/smoke/`。
 
 ## E376 启动幕布与短动效 dev 运行时记录（2026-12-24，仅 dev，安装版待）
 
@@ -455,5 +455,12 @@
 - **本轮 P0 说明**：未改 P0 写回/确认/状态权威协议与存储语义；P0 真机证据沿用 2.5.7，不把本轮离线通过写成真机通过。
 - **发布结果（2026-12-29）**：`v2.5.8` 已由 tag workflow 发布为 **latest**（非 prerelease），Release <https://github.com/Mameko230/serapi/releases/tag/v2.5.8>；最终 CI 资产 `Serapi-Setup-2.5.8.exe`：**143,000,901 bytes**，SHA256 `a66aa53c8b97f2002c00f5d1b22730095978b261933dd168030a2572dcd178c5`（API digest 一致；Run 52433291268）；Release body 含 `## 更新摘要`、`## P0 证据`、`installer:` checksum 行。
 - **E470 dev 复测（2026-12-29）**：两份合成测试文档分别恢复第 1400/1900 段；跳行后立即切换约 14,340–14,354ms，静默窗口过期后约 626–661ms。修复并重载 workspace 后，跳行后立即切到另一份约 **661ms**/切回约 **556ms**，当前段分别为 1900/1400；仅 dev 验证，安装版待复测。
+
+## 2026-12-29 v2.6.0 发布准备（离线行为通过；dev 复测，安装版待验证）
+
+- **本轮范围（E460–E462、E464–E470）**：筛选保留/清除反馈、权威总段数先行、首次全文筛选分页与有界并行、虚拟骨架校准、段记忆设置与恢复、bridge 跳行等待、深段跳行后切换文档静默窗口、Release notes 排版。
+- **离线门禁**：全量 **219/219 PASS**、Electron contracts **17/17 PASS**、`python scripts/check_arch.py` PASS（33 ADR）。
+- **dev 合成测试文档复测**：启用段记忆，两份文档记忆第 1400/1900 段；修复前深段跳行后立即切换约 14.34 秒，修复后约 0.66 秒/0.56 秒并恢复到 1900/1400 段；近开头行 `jumpToRows(3)` 由约 8.05 秒超时降至约 0.23 秒，`jumpToRows(1300)` 约 0.46 秒冷加载。
+- **未覆盖/边界**：本轮未重跑完整 N1–N24、真实安装版升级冒烟、物理系统 IME、跨文档同 rowId、真实 SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态、`SERAPI_NET_LOG_BODY` 人工检查；P0 写回/确认/状态事务与存储 schema 未改，P0 真机证据沿用 2.5.7。
 
 历史窗口（v2.4.1 及更早、2026-12-18 前证据）见 [archive/smoke/SMOKE_RESULTS_2026-12-18.md](archive/smoke/SMOKE_RESULTS_2026-12-18.md)。
