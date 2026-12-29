@@ -47,6 +47,14 @@ with tempfile.TemporaryDirectory() as tmp:
         personal_on = sidecar._config_update({"dict_personal_first": True})
         assert personal_on.get("ok"), personal_on
         assert personal_on["config"].get("dict_personal_first") is True
+        assert sidecar._config_get({}).get("filter_keep_on_status_change") is True
+        keep_off = sidecar._config_update({"filter_keep_on_status_change": False})
+        assert keep_off.get("ok"), keep_off
+        assert keep_off["config"].get("filter_keep_on_status_change") is False
+        assert sidecar._config_get({}).get("filter_keep_on_status_change") is False
+        keep_on = sidecar._config_update({"filter_keep_on_status_change": True})
+        assert keep_on.get("ok"), keep_on
+        assert keep_on["config"].get("filter_keep_on_status_change") is True
         font = sidecar._config_update({"ui_font_size": "comfortable"})
         assert font.get("ok"), font
         assert font["config"].get("ui_font_size") == "comfortable"

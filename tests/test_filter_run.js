@@ -112,6 +112,8 @@ function makeRealHarness(options) {
     ctx,
     filterRunState: runState,
     statusAuthority: { canProject: () => true },
+    getUiConfig: typeof opts.getUiConfig === 'function'
+      ? opts.getUiConfig : () => opts.uiConfig || {},
     renderFilterSummary: () => { calls.renderSummary += 1; },
     renderFilterChips: noopFn,
     renderFilterConditionEditor: noopFn,
@@ -251,10 +253,89 @@ async function liveFilteredRowsAreCopiesNotCorpusAliases() {
     'virtual rows outside the hit set keep their existing live object');
 }
 
+async function waitFor(desc, check, timeoutMs) {
+  const deadline = Date.now() + (timeoutMs || 1500);
+  while (Date.now() < deadline) {
+    if (check()) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  assert.fail('timeout: ' + desc);
+}
+
+async function statusChangesKeepFilteredRowsUntilDisabled() {
+  let config = {};
+  let nativeResult = { mode: 'native', nos: [2, 4] };
+  const h = makeRealHarness({
+    state: { current: 0, statusFilter: 'rejected', filterText: '', filterConditions: [] },
+    canUseNativeStatusFilter: async () => true,
+    loadStatusFilterHits: async () => nativeResult,
+    getUiConfig: () => config,
+  });
+  await h.api.runDocumentFilter('test');
+  assert.deepStrictEqual(Array.from(h.ctx.filterHits), [2, 4],
+    'initial rejected filter hits are applied');
+  assert.deepStrictEqual(Array.from(h.ctx.filterNativeStatusHits), [2, 4]);
+
+  // Default on: confirming row 2 changes its status away from rejected, but it
+  // must remain visible in the filter result with its updated status/projection.
+  h.ctx.segments[1].status = 'confirmed';
+  h.api.noteFilterStatusChange(2, 'confirmed', true);
+  await new Promise((resolve) => setTimeout(resolve, 220));
+  assert.deepStrictEqual(Array.from(h.ctx.filterHits), [2, 4],
+    'status change must not remove the edited row while retention is enabled');
+  assert.deepStrictEqual(Array.from(h.ctx.filterNativeStatusHits), [2, 4],
+    'native status snapshot stays frozen while retention is enabled');
+  assert.strictEqual(h.calls.renderList, 1,
+    'status notification alone does not churn the filtered list');
+
+  // A row newly matching the status predicate must not join the frozen result.
+  h.ctx.segments[0].status = 'rejected';
+  h.api.noteFilterStatusChange(1, 'rejected', true);
+  await new Promise((resolve) => setTimeout(resolve, 220));
+  assert.deepStrictEqual(Array.from(h.ctx.filterHits), [2, 4],
+    'the frozen filter result also does not gain newly matching rows on status change');
+
+  // Turning the setting off immediately re-applies the active filter against
+  // the current status source: row 2 leaves, row 4 remains.
+  config = { filter_keep_on_status_change: false };
+  nativeResult = { mode: 'native', nos: [4] };
+  assert.strictEqual(h.api.reapplyFilterAfterRetentionDisabled(), true,
+    'disabling retention re-evaluates an active filter');
+  await waitFor('disabled retention removes status-mismatched row', () =>
+    h.ctx.filterHits.join(',') === '4');
+  assert.deepStrictEqual(Array.from(h.ctx.filterHits), [4]);
+}
+
+async function statusChangesPruneWhenRetentionDisabled() {
+  const h = makeRealHarness({
+    state: { current: 0, statusFilter: 'rejected', filterText: '', filterConditions: [] },
+    canUseNativeStatusFilter: async () => true,
+    loadStatusFilterHits: async () => ({ mode: 'native', nos: [2, 4] }),
+    uiConfig: { filter_keep_on_status_change: false },
+  });
+  await h.api.runDocumentFilter('test');
+  assert.deepStrictEqual(Array.from(h.ctx.filterHits), [2, 4]);
+
+  h.ctx.segments[1].status = 'confirmed';
+  h.api.noteFilterStatusChange(2, 'confirmed', true);
+  assert.deepStrictEqual(Array.from(h.ctx.filterNativeStatusHits), [4],
+    'retention off restores the original authoritative snapshot pruning');
+  await waitFor('disabled retention drops the edited row', () =>
+    h.ctx.filterHits.join(',') === '4');
+
+  h.ctx.segments[0].status = 'rejected';
+  h.api.noteFilterStatusChange(1, 'rejected', true);
+  assert.deepStrictEqual(Array.from(h.ctx.filterNativeStatusHits), [1, 4]);
+  await waitFor('disabled retention adds the newly matching row', () =>
+    h.ctx.filterHits.join(',') === '1,4');
+}
+
 (async () => {
   await supersededPreflightRunCannotReviveState();
   await supersededLoadedRunCannotApplyOrWriteState();
   await liveFilteredRowsAreCopiesNotCorpusAliases();
+  await statusChangesKeepFilteredRowsUntilDisabled();
+  await statusChangesPruneWhenRetentionDisabled();
   console.log('FILTER_RUN_TEST: PASS');
 })().catch((error) => {
   console.error(error.stack || error);

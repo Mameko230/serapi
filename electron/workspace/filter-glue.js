@@ -67,6 +67,7 @@ function getFilterRunController() {
   if (!factory || typeof factory.create !== "function") return null;
   filterRunController = factory.create({
     document, window, ctx: filterRunContext, filterRunState, statusAuthority,
+    getUiConfig,
     renderFilterSummary, renderFilterChips, renderFilterConditionEditor, renderFilterButtons,
     renderSegmentList, renderEditor, selectSegment, revealSegmentInList, toast, i18nText,
     clearNativeStatusFilter, canUseNativeStatusFilter, loadStatusFilterHits,
@@ -89,6 +90,7 @@ function clearAppliedFilter(options) { const c = getFilterRunController(); if (c
 function adjacentVisibleSegment(delta) { const c = getFilterRunController(); return c ? c.adjacentVisibleSegment(delta) : null; }
 function nextVisibleSegmentFrom(startIndex) { const c = getFilterRunController(); return c ? c.nextVisibleSegmentFrom(startIndex) : null; }
 function runDocumentFilter(reason) { const c = getFilterRunController(); return c ? c.runDocumentFilter(reason) : Promise.resolve(); }
+function reapplyFilterAfterRetentionDisabled() { const c = getFilterRunController(); return c ? c.reapplyFilterAfterRetentionDisabled() : false; }
 
 const filterView = window.SerapiFilterView.create({
   document: window.document,
@@ -314,6 +316,7 @@ $("#openDict").addEventListener("click", () => openDictionaryAll());
       adjacentVisibleSegment,
       nextVisibleSegmentFrom,
       runDocumentFilter,
+      reapplyFilterAfterRetentionDisabled,
       renderFilterSummary,
       filterConditionRow,
       renderFilterConditionEditor,

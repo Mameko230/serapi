@@ -68,6 +68,7 @@ def _default_config():
         "hit_insert_mode": "caret",
         "line_count_mode": "all",
         "dict_personal_first": True,
+        "filter_keep_on_status_change": True,
     }
 
 
@@ -98,6 +99,7 @@ def _normalize_ui_themes(cfg):
     line_count = str(cfg.get("line_count_mode") or "all")
     cfg["line_count_mode"] = line_count if line_count in ("all", "over") else "all"
     cfg["dict_personal_first"] = cfg.get("dict_personal_first") is not False
+    cfg["filter_keep_on_status_change"] = cfg.get("filter_keep_on_status_change") is not False
     return cfg
 
 def _load_config():
@@ -162,6 +164,7 @@ def _public_config(cfg):
         "ui_font_size": cfg.get("ui_font_size") if cfg.get("ui_font_size") in ("standard", "comfortable") else "comfortable",
         "show_dict_card": cfg.get("show_dict_card") is True,
         "dict_personal_first": cfg.get("dict_personal_first") is not False,
+        "filter_keep_on_status_change": cfg.get("filter_keep_on_status_change") is not False,
     }
 
 
@@ -877,6 +880,8 @@ def _config_update(params):
         cfg["show_dict_card"] = bool(data.get("show_dict_card"))
     if "dict_personal_first" in data:
         cfg["dict_personal_first"] = bool(data.get("dict_personal_first"))
+    if "filter_keep_on_status_change" in data:
+        cfg["filter_keep_on_status_change"] = bool(data.get("filter_keep_on_status_change"))
     err = _save_config(cfg)
     if err:
         return {"ok": False, "error": "save-failed", "detail": err[:200]}

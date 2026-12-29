@@ -98,6 +98,7 @@ assert.equal(typeof version.result.version, 'string');
 assert.equal(config.ok, true);
 assert.equal(config.result.memoq_url, '');
 assert.equal(config.result.server_history.length, 1);
+assert.equal(config.result.filter_keep_on_status_change, true);
 assert.equal(remember.ok, true);
 assert.equal(remember.result.ok, true);
 assert.equal(remember.result.config.memoq_url, 'https://demo.example.invalid/memoqweb');

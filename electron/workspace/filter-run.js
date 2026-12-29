@@ -7,6 +7,10 @@
     const window = deps.window;
     const ctx = deps.ctx;
     const statusAuthority = deps.statusAuthority;
+function keepFilterOnStatusChange() {
+  const config = typeof deps.getUiConfig === "function" ? deps.getUiConfig() : null;
+  return !config || config.filter_keep_on_status_change !== false;
+}
 function evaluateDocumentFilter(options) {
   const mod = window.SerapiFullFilter;
   const opts = options || {};
@@ -231,11 +235,14 @@ function noteFilterStatusChange(no, status, authoritative) {
   const value = String(status || "");
   if (!Number.isFinite(rowNo) || rowNo < 1 || !value) return;
   const mod = window.SerapiFullFilter;
+  const keepOnStatusChange = keepFilterOnStatusChange();
   // 原生状态过滤激活时：只有本机明确的确认/拒绝动作才能改原生命中集合，避免
   // metaOnly/listRows 的批量状态刷新把完整原生结果逐行剪掉（E104 真机：
   // TR 2105 被状态刷新剪到 123）。普通刷新只更新状态索引/语料，不猜原生结果。
   // 分类正在切换时（ctx.state 已变、新的原生结果未到）先不补，等新一轮结果落定。
-  if (authoritative === true && ctx.filterIsActive && ctx.filterMeta
+  // 默认开启“状态变化后保留筛选结果”时，不按新状态增删命中集合，直到用户
+  // 清除/修改筛选条件；关闭后保持原来的增删语义。
+  if (!keepOnStatusChange && authoritative === true && ctx.filterIsActive && ctx.filterMeta
       && ctx.filterMeta.statusSource === "native" && mod
       && String(ctx.state.statusFilter || "all") === String(ctx.filterMeta.category || "all")) {
     const accepted = mod.statusMatches(ctx.filterMeta.category, value);
@@ -259,7 +266,7 @@ function noteFilterStatusChange(no, status, authoritative) {
     const row = corpus.byNo.get(rowNo);
     if (row) { row.status = value; corpus.patchedAt = Date.now(); }
   }
-  if (ctx.filterIsActive) scheduleFilterRecompute(120);
+  if (ctx.filterIsActive && !keepOnStatusChange) scheduleFilterRecompute(120);
 }
 
 // 写回成功后把该行正文补进全文语料；文本过滤命中结果无需整份重扫。
@@ -495,6 +502,7 @@ function scheduleFilterRecompute(delay) {
 // 不重新请求原生过滤、也不重扫全文。
 function recomputeDocumentFilter() {
   if (!ctx.filterIsActive) return false;
+  if (keepFilterOnStatusChange()) return false;
   const mod = window.SerapiFullFilter;
   if (!mod) return false;
   // 分类正在切换（ctx.state 已变、新结果未到）时不按旧分类的原生命中重算，
@@ -595,6 +603,14 @@ async function runDocumentFilter(reason) {
   });
 }
 
+function reapplyFilterAfterRetentionDisabled() {
+  if (!ctx.filterIsActive) return false;
+  clearTimeout(ctx.filterRecomputeTimer);
+  ctx.filterRecomputeTimer = 0;
+  runDocumentFilter("retention-disabled").catch(() => {});
+  return true;
+}
+
     return {
       evaluateDocumentFilter,
       resetDocumentFilterCaches,
@@ -607,6 +623,7 @@ async function runDocumentFilter(reason) {
       noteRowsUpdatedForFilter,
       clearAppliedFilter,
       runDocumentFilter,
+      reapplyFilterAfterRetentionDisabled,
       adjacentVisibleSegment,
       nextVisibleSegmentFrom,
     };

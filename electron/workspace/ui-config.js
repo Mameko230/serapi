@@ -13,6 +13,7 @@ const TAG_PALETTES = ["follow", "neutral", "jade", "mist", "plum", "sand", "rose
 function applyUiConfig(config) {
   if (!config) return;
   const current = deps.getUiConfig();
+  const previousFilterKeep = current.filter_keep_on_status_change !== false;
   const outer = LEGACY_OUTER_THEMES[config.outer_theme] || config.outer_theme || current.outer_theme;
   const editorTheme = LEGACY_EDITOR_THEMES[config.editor_theme] || config.editor_theme || current.editor_theme;
   const palette = config.tag_palette || current.tag_palette || "follow";
@@ -36,8 +37,14 @@ function applyUiConfig(config) {
       ? (current.show_dict_card === true) : config.show_dict_card === true,
     dict_personal_first: config.dict_personal_first === undefined
       ? (current.dict_personal_first !== false) : config.dict_personal_first !== false,
+    filter_keep_on_status_change: config.filter_keep_on_status_change === undefined
+      ? previousFilterKeep : config.filter_keep_on_status_change !== false,
   };
   deps.setUiConfig(next);
+  if (previousFilterKeep && !next.filter_keep_on_status_change
+      && typeof deps.onFilterRetentionDisabled === "function") {
+    deps.onFilterRetentionDisabled();
+  }
   document.body.classList.remove(
     "dark", "theme-blue", "theme-violet", "theme-warm",
     "theme-paper", "theme-mist", "theme-graphite",

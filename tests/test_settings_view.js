@@ -76,6 +76,7 @@ assert.ok(liveOuter[1].classes.has('active'), 'theme follows replaced config');
 const countButtons = [button({ linecount: 'all' }, false), button({ linecount: 'over' }, false)];
 const showDictToggle = { checked: false };
 const dictPersonalToggle = { checked: false };
+const filterKeepToggle = { checked: false };
 let cardConfig = {
   editor_font_size: 16, outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow',
   text_tone: 'standard', ui_font_size: 'standard', tag_display: 'label',
@@ -86,6 +87,7 @@ const cardDoc = {
   querySelector(sel) {
     if (sel === '#showDictCard') return showDictToggle;
     if (sel === '#dictPersonalFirst') return dictPersonalToggle;
+    if (sel === '#filterKeepOnStatusChange') return filterKeepToggle;
     if (sel === '#fontValue') return { textContent: '' };
     if (sel === '#quickTermMemory') return { textContent: '' };
     if (sel === '#engineAutoClose') return { checked: false };
@@ -110,14 +112,19 @@ assert.ok(countButtons[1].classes.has('active') && !countButtons[0].classes.has(
 assert.strictEqual(showDictToggle.checked, true, 'the visible dictionary card renders checked');
 assert.strictEqual(dictPersonalToggle.checked, true,
   'a missing dict_personal_first defaults to personal-first ordering');
+assert.strictEqual(filterKeepToggle.checked, true,
+  'a missing filter_keep_on_status_change defaults to keeping filtered rows');
 
-cardConfig = { ...cardConfig, line_count_mode: 'all', show_dict_card: false, dict_personal_first: false };
+cardConfig = { ...cardConfig, line_count_mode: 'all', show_dict_card: false, dict_personal_first: false,
+  filter_keep_on_status_change: false };
 cardView.render();
 assert.ok(countButtons[0].classes.has('active') && !countButtons[1].classes.has('active'),
   'the all-rows line-count button is active for line_count_mode=all');
 assert.strictEqual(showDictToggle.checked, false, 'the dictionary card toggle reflects the saved off state');
 assert.strictEqual(dictPersonalToggle.checked, false,
   'the dictionary personal-first toggle reflects the saved off state');
+assert.strictEqual(filterKeepToggle.checked, false,
+  'the filter status-change retention toggle reflects the saved off state');
 
 // Missing config keys keep the documented defaults: all rows, dictionary off
 // (the dictionary card is opt-in).
@@ -132,6 +139,8 @@ assert.ok(countButtons[0].classes.has('active') && !countButtons[1].classes.has(
 assert.strictEqual(showDictToggle.checked, false, 'a missing show_dict_card defaults the dictionary card off');
 assert.strictEqual(dictPersonalToggle.checked, true,
   'a missing dict_personal_first defaults the dictionary to personal-first');
+assert.strictEqual(filterKeepToggle.checked, true,
+  'a missing filter_keep_on_status_change defaults the filter retention on');
 
 // --- Settings version content comes from the real host build info ----------
 const metaSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'page-meta.js'), 'utf8');

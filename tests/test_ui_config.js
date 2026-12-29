@@ -53,6 +53,7 @@ vm.createContext(setterContext);
 vm.runInContext('function setUiConfigState(v) {' + setterMatch[1] + '}', setterContext);
 const setUiConfig = setterContext.setUiConfigState;
 let cardVisibilityCalls = 0;
+let filterRetentionDisabledCalls = 0;
 const api = context.window.SerapiUiConfig.create({
   document,
   getUiConfig: () => current,
@@ -61,6 +62,7 @@ const api = context.window.SerapiUiConfig.create({
   renderSegmentList: () => {}, renderEditor: () => {},
   getSegments: () => [], getState: () => ({ current: 0 }),
   getRowEstimate: () => 74, setRowEstimate: () => {}, clearRowHeights: () => {},
+  onFilterRetentionDisabled: () => { filterRetentionDisabledCalls += 1; },
 });
 api.apply({ outer_theme: 'graphite', editor_theme: 'follow', tag_palette: 'jade', editor_font_size: 18, text_tone: 'strong' });
 assert.strictEqual(current.outer_theme, 'graphite');
@@ -132,6 +134,8 @@ assert.strictEqual(current.line_count_mode, 'all', 'unknown line-count modes fal
 cardVisibilityCalls = 0;
 api.apply({ outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow', editor_font_size: 16 });
 assert.strictEqual(current.show_dict_card, false, 'dictionary card defaults off when the config omits it');
+assert.strictEqual(current.filter_keep_on_status_change, true,
+  'filter status-change retention defaults on when the config omits it');
 assert.strictEqual(cardVisibilityCalls, 1, 'each applied config re-applies card visibility');
 
 api.apply({ outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow', editor_font_size: 16, show_context_card: false, show_dict_card: true });
@@ -155,6 +159,27 @@ assert.strictEqual(current.dict_personal_first, false, 'turning dictionary perso
 api.apply({ outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow', editor_font_size: 16 });
 assert.strictEqual(current.dict_personal_first, false,
   'unrelated config updates preserve the explicit dictionary order');
+
+// --- Filter status-change retention setting --------------------------------
+filterRetentionDisabledCalls = 0;
+api.apply({ outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow', editor_font_size: 16, filter_keep_on_status_change: false });
+assert.strictEqual(current.filter_keep_on_status_change, false,
+  'turning filter status-change retention off is stored');
+assert.strictEqual(filterRetentionDisabledCalls, 1,
+  'turning retention off re-applies the active filter once');
+api.apply({ outer_theme: 'graphite', editor_theme: 'follow', tag_palette: 'follow', editor_font_size: 16 });
+assert.strictEqual(current.filter_keep_on_status_change, false,
+  'unrelated config updates preserve the explicit retention off state');
+assert.strictEqual(filterRetentionDisabledCalls, 1,
+  'non-transition updates do not re-apply the filter again');
+api.apply({ outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow', editor_font_size: 16, filter_keep_on_status_change: true });
+assert.strictEqual(current.filter_keep_on_status_change, true,
+  'turning filter status-change retention back on is stored');
+assert.strictEqual(filterRetentionDisabledCalls, 1,
+  'turning retention back on does not trigger the disable re-apply path');
+api.apply({ outer_theme: 'paper', editor_theme: 'follow', tag_palette: 'follow', editor_font_size: 16, filter_keep_on_status_change: false });
+assert.strictEqual(filterRetentionDisabledCalls, 2,
+  'the next on-to-off transition re-applies the active filter');
 
 // --- saveUiConfig: persist through sidecar + repaint the native caption -----
 // Extracted verbatim from boot-glue.js so the real save/repaint order is what

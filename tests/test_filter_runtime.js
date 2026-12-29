@@ -552,12 +552,13 @@ const TEST_CODE = `
     && filterHits.join(',') === '3,150,240');
   if (filterHits.join(',') !== '3,150,240') fail("confirmed filter expected before row click: " + filterHits.join(','));
 
-  // 6) 过滤中确认/拒绝：只补单行原生命中并本地重算，不重发原生过滤、不扫全文。
+  // 6) 过滤中确认/拒绝：默认开启“状态变化后保留筛选结果”，命中集合不变直到
+  //    用户清除/修改筛选；不重发原生过滤、不扫全文。
   await quiesceBackgroundStatusSync();
   const filterReqBeforePatch = stats().filterReq;
   const rowStatusesBeforePatch = stats().rowStatuses;
   // E104 regression: a background metaOnly/listRows refresh must not prune the
-  // complete native filter hit set. Only authoritative local confirm/reject may.
+  // complete native filter hit set.
   noteFilterStatusChange(3, "reviewer2");
   await sleep(180);
   if (filterHits.join(',') !== '3,150,240') {
@@ -565,10 +566,23 @@ const TEST_CODE = `
   }
   segments[149].status = "rejected";
   noteFilterStatusChange(150, "rejected", true);
-  await waitFor("local reject leaves the list", () => filterHits.join(',') === '3,240');
+  patchSegmentListRow(segments[149]);
+  await sleep(220);
+  if (filterHits.join(',') !== '3,150,240') {
+    fail("default retention must keep the status-changed row in filter hits: " + filterHits.join(','));
+  }
+  if (listNumbers().indexOf(150) < 0) {
+    fail("default retention must keep the edited row visible in the filtered list");
+  }
+  if (!/data-no="150" data-status="rejected"/.test(String(segList.innerHTML))) {
+    fail("retained row must show the updated status after the edit");
+  }
   segments[6].status = "confirmed";
   noteFilterStatusChange(7, "confirmed", true);
-  await waitFor("local confirm enters the list", () => filterHits.join(',') === '3,7,240');
+  await sleep(220);
+  if (filterHits.join(',') !== '3,150,240') {
+    fail("default retention must keep the filter result frozen for newly matching rows: " + filterHits.join(','));
+  }
   if (stats().filterReq !== filterReqBeforePatch) {
     fail("local status changes must not refire the native status filter");
   }
@@ -577,6 +591,20 @@ const TEST_CODE = `
   if (stats().rowStatuses > rowStatusesBeforePatch + 2) {
     fail("local status changes triggered unbounded metadata rescans");
   }
+  // Disabling the setting (through the real ui-config -> workspace-panels ->
+  // filter-glue -> filter-run wiring) immediately re-applies the active filter
+  // with current server statuses: row 150 leaves and row 7 joins.
+  stats().statusOverrides = { 150: "rejected", 7: "confirmed" };
+  applyUiConfig({ ...uiConfig, filter_keep_on_status_change: false });
+  await waitFor("disabling retention reapplies active filter", () =>
+    filterHits.join(',') === '3,7,240', 8000);
+  if (filterHits.join(',') !== '3,7,240') {
+    fail("disabling retention must immediately refilter with current statuses: " + filterHits.join(','));
+  }
+  if (listNumbers().indexOf(150) >= 0) fail("a status-mismatched row must disappear after retention is turned off");
+  if (listNumbers().indexOf(7) < 0) fail("a newly matching row must join after retention is turned off");
+  stats().statusOverrides = {};
+  applyUiConfig({ ...uiConfig, filter_keep_on_status_change: true });
   // Resume the periodic poll for the remainder of the runtime fixture.
   scheduleStatusSync(8000);
 
@@ -1709,6 +1737,9 @@ function buildHost(hostStats) {
   const allRows = [];
   for (let no = 1; no <= 250; no += 1) allRows.push(bridgeRow(no));
   hostStats.allRows = allRows;
+  const rowStatus = (no) => (hostStats.statusOverrides
+    && Object.prototype.hasOwnProperty.call(hostStats.statusOverrides, no))
+    ? hostStats.statusOverrides[no] : statusFor(no);
   const nativeFilter = { req: 0, timer: 0, status: 'idle', active: false, rowIds: [], error: '' };
   hostStats.nativeFilter = nativeFilter;
   const NATIVE_TO_NORMALIZED = {
@@ -1724,7 +1755,7 @@ function buildHost(hostStats) {
     if (!wanted.length) return [];
     const keys = [];
     for (let no = 1; no <= allRows.length; no += 1) {
-      if (wanted.indexOf(statusFor(no)) >= 0) keys.push(no - 1); // 0 基 rowId
+      if (wanted.indexOf(rowStatus(no)) >= 0) keys.push(no - 1); // 0 基 rowId
     }
     return keys;
   }
@@ -1850,13 +1881,15 @@ function buildHost(hostStats) {
         const ids = argv[0] || [];
         return { ok: true, value: { ok: true, rows: ids.map((id) => {
           const no = Number(id) + 1;
-          return { rowId: String(id), rowNo: no, status: statusFor(no) };
+          return { rowId: String(id), rowNo: no, status: rowStatus(no) };
         }) } };
       }
       if (name === 'scanRows') {
         hostStats.scanRows += 1;
         if (hostStats.corpusDelay) await delay(hostStats.corpusDelay);
-        return { ok: true, value: { ok: true, rows: allRows.slice(), total: allRows.length } };
+        return { ok: true, value: { ok: true,
+          rows: allRows.map((row) => ({ ...row, status: rowStatus(row.rowNo) })),
+          total: allRows.length } };
       }
       if (name === 'windowRows') {
         const start = Number(argv[0]) || 0;
@@ -2343,6 +2376,7 @@ function main() {
     hitsRequests: [], hitsSlots: {}, hitsManual: false, hitEvents: [],
     deferNormalizeHits: false, normalizeHits: [],
     failTmHitsRetryRow: null, failTmHitsRetryCalls: 0,
+    statusOverrides: {},
   };
   const localValues = new Map();
   const localStorageStub = {
