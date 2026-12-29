@@ -6,7 +6,7 @@
 
 ## 待发版摘要
 
-（待发版：E460 清除筛选落点保留筛选后选中的段；E461 首次全文筛选冷扫描分页化并去除过滤结果行号映射重复遍历；E462 Release notes Markdown 排版与 P0 证据折叠；E464 刚打开文档立即筛选先等权威总段数，分页扫描支持显式总数。2.5.8 的 E458/E459 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
+（待发版：E460 清除筛选落点保留筛选后选中的段；E461 首次全文筛选冷扫描分页化并去除过滤结果行号映射重复遍历；E462 Release notes Markdown 排版与 P0 证据折叠；E464 刚打开文档立即筛选先等权威总段数，分页扫描支持显式总数；E465 筛选全文语料分页扫描有界并行。2.5.8 的 E458/E459 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
@@ -16,10 +16,17 @@
 | 待发版 | 性能修复 | 首次全文筛选冷扫描分页化与过滤行号映射索引（E461） | 待开 PR | lead | 离线通过，待真机 |
 | 待发版 | 发布工具 | Release notes Markdown 排版与 P0 证据折叠（E462） | 待开 PR | lead | 离线通过 |
 | 待发版 | 缺陷修复 | 刚打开文档立即筛选等待权威总段数（E464） | 待开 PR | lead | 离线通过，待真机 |
+| 待发版 | 性能优化 | 筛选全文语料分页扫描有界并行（E465） | 待开 PR | lead | 离线通过 |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E465 筛选全文语料分页扫描有界并行（2026-12-29，A 类性能优化）
+
+- **背景**：E461 已把首次全文筛选改为分页 `scanRows` + 逐页归一化；但页面仍逐页串行 await，冷扫描总耗时受每页网络往返串行叠加影响。用户确认当前冷筛选可接受，但要求单独做一轮性能优化，且不得影响编辑器功能。
+- **修复**：仅改 `filter-run.js::loadFullTextCorpus`：使用有界 worker 池并行请求/归一化分页（默认并发 3，可通过 deps `FILTER_PAGE_CONCURRENCY` 配置并限制 1–4），`Promise.allSettled` 等所有 worker 收尾后再汇总；保留权威总数完整性校验、段号排序、缓存/TTL、in-flight 共享、文档代次取消；任一页失败时停止派发新页、释放 in-flight 且不发布部分缓存。未触碰编辑器、inline assist、写回/确认/状态、page-meta 或 bridge。
+- **守卫**：`tests/test_filter_run.js::fullTextCorpusUsesBoundedConcurrency`（1500 段/5 页，实测并发峰值 3、结果完整排序、二次读取命中缓存不再扫描）、`fullTextCorpusFailureClearsInFlight`（一页失败时拒绝、清 in-flight、不发布部分缓存）；`tests/test_filter_run.js::fullTextCorpusLoadsInPages` 保持分页与显式权威总数断言。真实网络耗时仍按 E461/E465 记录，不把离线并发行为写成真实速度结论。
 
 ### E464 刚打开文档立即筛选只覆盖前100段：权威总段数先行（2026-12-29，B 类缺陷修复）
 

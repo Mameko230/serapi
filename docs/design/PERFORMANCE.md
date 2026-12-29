@@ -178,3 +178,9 @@
 - **安装版 v2.5.5 真实冷启动基线**：同一 2500 段合成测试文档，`SERAPI_PERF=1` 重开安装版后首 5s 窗口 `workspaceRefresh` max≈546ms，长帧约 103/199ms；随后的窗口出现 `workspaceRefresh` max≈8136ms（avg181ms，45 次）、`rowStatuses` max245ms、`hitsTotal`≈169ms。热重载后 refresh≈6ms、`rowStatuses`≈174ms、`hitsTotal`≈94ms。此日志只有整段桶，不能判定 8.14s 落在 Info/Rows/Normalize/Apply。
 - **带子阶段埋点 dev（`npm start -- --remote-debugging-port=9224 --no-sandbox`，合成测试文档 2500 段，CDP 重载）**：`bootSnapshotReady`≈228.9ms → `bootTagProfileReady`≈237.3ms → `bootConfigReady`≈256.7ms → `bootFirstRenderDone`≈266.3ms → `bootRestoreDone`≈273.8ms → `bootVeilComplete`≈474.1ms。重载期间 `workspaceRefreshInfo` max≈16.4ms、Rows max≈25.1ms（100 行）、Normalize≈20.8ms、Apply 单样本≈156.7ms；`hitsTotal`≈106.8ms、`rowStatuses`≈104ms。后续稳态 refresh 约 5–15ms，无 long task。
 - **结论/边界**：热重载到恢复完成约 274ms、到遮罩结束约 474ms，首段最大是 snapshot-ready 约229ms；这组数字**不是安装版冷启动**，也未复现 8136ms 长尾，不能互比作 10 倍已达成。尚未据此改加载策略；后续须在 cold Engine/auth 未就绪路径重复同类分阶段采样。只记耗时/行数/布尔/桶名，不含 URL、GUID、正文或新持久化。
+
+## E461/E464/E465：筛选分页与权威总数
+
+- **E461（2026-12-29）**：首次全文/条件筛选语料改为分页 `scanRows([chunk,start])` + 逐页 `workspace.normalize`，不再整篇数组 IPC/整包归一化；过滤结果 rowId→rowNo 一次索引。
+- **E464（2026-12-29）**：文档总数以 `/rows/meta` `counts.all` 为权威，分页扫描显式携带 `total`，避免刚打开文档立即筛选时暂态 100 行截断全文；无权威总数时 fail-closed。
+- **E465（2026-12-29，独立性能分支）**：`loadFullTextCorpus` 使用默认 3（上限 4）有界并发 worker 池并行请求/归一化分页，保留完整性校验、排序、缓存/in-flight 共享、代次取消与失败不发布部分缓存；不改编辑器/inline assist/写回。离线由 `tests/test_filter_run.js::fullTextCorpusUsesBoundedConcurrency`/`fullTextCorpusFailureClearsInFlight` 守护；真实网络耗时仍由 E461 真机记录，不把离线并发行为当真实速度结论。
