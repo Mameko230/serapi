@@ -63,9 +63,19 @@ def render(data: dict, version: str, installer: Path) -> str:
         "",
     ]
     if evidence["p0_evidence"]:
-        lines.extend(["| P0 | 状态 | 证据 |", "|---|---|---|"])
-        for item in evidence["p0_evidence"]:
+        items = evidence["p0_evidence"]
+        all_pass = all(item.get("status") == "pass" for item in items)
+        detail_label = f"P0 证据明细（{len(items)} 项" + ("，全部通过" if all_pass else "") + "）"
+        lines.extend([
+            "<details>",
+            f"<summary>{detail_label}</summary>",
+            "",
+            "| P0 | 状态 | 证据 |",
+            "|---|---|---|",
+        ])
+        for item in items:
             lines.append(f"| {_cell(item['id'])} | {_cell(item['status'])} | {_cell(item['smoke'])} |")
+        lines.extend(["", "</details>"])
     else:
         lines.append("（无 P0 evidence 条目）")
     lines.extend(

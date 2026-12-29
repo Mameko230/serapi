@@ -16,5 +16,5 @@
       "smoke": "E87"
     }
   ],
-  "notes": "Replace this example with docs/release-evidence.json for a real tag. Include user-visible changes and known boundaries, without '##' headings; scripts/release_notes.py renders this as the Release summary. status: pass | partial | pending | skip. latest requires p0_latest_ready=true and all listed P0 evidence pass."
+  "notes": "- 面向用户的一句话变化\n- 面向用户的第二项变化\n- 需要用户知道的行为变化或迁移提示\n- 已知限制/未覆盖项（如有）\n\n说明：请用 Markdown 列表（每行以 `- ` 开头）写更新摘要，不要使用 `## ` 标题；`scripts/release_notes.py` 会原样输出到 Release 的「更新摘要」并供应用内更新弹窗提取。status: pass | partial | pending | skip；latest 要求 p0_latest_ready=true 且所有 P0 evidence 为 pass。"
 }
