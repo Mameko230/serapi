@@ -439,7 +439,10 @@ function applyDocumentFilterResult(result, meta, options) {
   const hits = Array.isArray(result && result.hits) ? result.hits.slice() : [];
   const opts = options || {};
   const total = Number(meta && meta.total) || Number(ctx.documentRowTotal) || ctx.segments.length;
-  if (!ctx.virtualRowsEnabled && total > ctx.segments.length) deps.enableVirtualRows(total, ctx.segments);
+  // E468: a virtual scaffold may have been created from a provisional total
+  // (for example the remembered row number) and must still grow when the
+  // authoritative total arrives. Do not gate expansion on virtualRowsEnabled.
+  if (total > ctx.segments.length) deps.enableVirtualRows(total, ctx.segments);
   if (!ctx.filterIsActive && !opts.keepScroll) {
     const list = document.querySelector("#segList");
     ctx.filterSavedScrollTop = list ? list.scrollTop : 0;
@@ -489,6 +492,16 @@ function clearAppliedFilter(options) {
   ctx.filterNativeStatusHits = null;
   ctx.filterNativeFallbackNotified = false;
   clearTimeout(ctx.filterDebounceTimer);
+  // Leaving a filter renders the full document list again. Make sure the
+  // virtual scaffold already covers the authoritative total first; otherwise
+  // the clear path can fall back to a full synchronous list rebuild on long
+  // documents (the 7s freeze after switching back to 全部).
+  const expectedTotal = Math.max(
+    Number(ctx.segments.length) || 0,
+    Number(ctx.documentRowTotal) || 0,
+    Number(ctx.filterMeta && ctx.filterMeta.total) || 0,
+  );
+  if (expectedTotal > ctx.segments.length) deps.enableVirtualRows(expectedTotal, ctx.segments);
   ctx.filterIsActive = false;
   ctx.filterHits = [];
   ctx.filterMeta = null;

@@ -237,6 +237,10 @@ function makeHarness(options) {
       const rows = typeof opts.rowStatuses === 'function' ? opts.rowStatuses(args) : (opts.rowStatuses || []);
       return { ok: true, value: { ok: true, rows } };
     }
+    if (name === 'rowMeta') {
+      if (opts.rowMetaTotal === undefined) throw new Error('unexpected engine API ' + name);
+      return { ok: true, value: { ok: true, counts: { all: Number(opts.rowMetaTotal) } } };
+    }
     if (name === 'refreshRowCacheByRow') return { ok: true, value: { ok: true } };
     if (name === 'jumpToRows') {
       events.push(['jumpRows']);
@@ -1286,6 +1290,25 @@ async function reloadReactivatesExistingFullScaffold() {
 // installed; otherwise the first periodic refresh sees docChanged=true and
 // resets the virtual scaffold/block cache. The real app.js loadEngineSnapshot()
 // function is extracted and driven against the real engine-sync instance.
+async function authoritativeTotalExpandsProvisionalScaffold() {
+  const initial = Array.from({ length: 100 }, (_, i) => makeSegment(i + 1, { key: 'k' + (i + 1) }));
+  const h = makeHarness({
+    segments: initial,
+    virtualRowsEnabled: false,
+    listRows: [{ rowNo: 1, key: 'k1' }],
+    listRowsTotal: 100,
+    normalizeSegments: () => initial,
+    rowMetaTotal: 250,
+    enableVirtualRows: () => true,
+  });
+  await h.api.refreshWorkspaceFromEngine();
+  await waitFor('authoritative total expands provisional scaffold', () =>
+    h.events.some((event) => event[0] === 'enableVirtual' && event[1] === 250));
+  const enableIndex = h.events.findIndex((event) => event[0] === 'enableVirtual' && event[1] === 250);
+  assert.ok(h.events.slice(enableIndex + 1).some((event) => event[0] === 'renderList'),
+    'the authoritative-total expansion repaints the list after enabling virtual rows');
+}
+
 async function firstLoadSeedsDocumentUrlBeforePeriodicRefresh() {
   const h = makeHarness({
     virtualRowsEnabled: true,
@@ -1607,6 +1630,7 @@ async function selectingUnloadedRowRaisesPrefetchPriority() {
   await smallerPeriodicWindowCannotReplaceFullScaffold();
   ensureVirtualScaffoldRestoresFullScaffoldAfterSmallerSnapshot();
   await reloadReactivatesExistingFullScaffold();
+  await authoritativeTotalExpandsProvisionalScaffold();
   await firstLoadSeedsDocumentUrlBeforePeriodicRefresh();
   await concurrentBlockLoadsShareOnePromiseAndStaleBlocksRefetch();
   virtualScrollPrefetchesNeighborsWithSelectionPriority();

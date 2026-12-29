@@ -657,6 +657,25 @@ async function ensureDocumentTotal() {
   return promise;
 }
 
+// E468: keep the virtual scaffold aligned with the authoritative total
+// regardless of whether virtual mode was already enabled. A provisional
+// remembered-row total must not cap the scaffold once /rows/meta reports the
+// real document size.
+function ensureVirtualScaffoldForTotal(totalOverride) {
+  const total = Math.max(
+    Number(totalOverride) || 0,
+    Number(getDocumentRowTotal()) || 0,
+    Number(getVirtualTotal()) || 0,
+  );
+  if (!(total > getSegments().length)) return false;
+  if (getVirtualRowsEnabled() && ensureVirtualScaffold()) return true;
+  if (!enableVirtualRows(total, getSegments())) return false;
+  renderSegmentList();
+  const currentNo = getSegments()[state.current] ? getSegments()[state.current].no : 1;
+  loadVirtualBlock(currentNo).catch(() => {});
+  return true;
+}
+
 function beginDocumentSwitch(targetDocUrl, expectedTotal = 0) {
   const url = String(targetDocUrl || "").trim();
   if (!url || documentSwitchTransaction) return false;
@@ -815,7 +834,12 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
       const listedTotal = Number(listed.value.total) || rows.length;
       setDocumentRowTotal(Math.max(listedTotal, expectedTotal));
       rememberWorkspaceRows(docUrl, rows, getDocumentRowTotal());
-      if (getDocumentRowTotal() > getSegments().length) ensureVirtualScaffold();
+      if (!docChanged && getDocumentRowTotal() > getSegments().length) {
+        ensureVirtualScaffold();
+        if (getDocumentRowTotal() > getSegments().length) {
+          ensureVirtualScaffoldForTotal(getDocumentRowTotal());
+        }
+      }
       // A page reload can race the first periodic refresh: the full scaffold is
       // already in memory, but the document URL has not been seeded yet and the
       // reset above flipped the virtual flag. Re-activate the existing scaffold
@@ -912,10 +936,10 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
       // snapshot did. The signature can match while only 100 bridge rows are
       // materialized, so install the full virtual scaffold before returning.
       if (!getVirtualRowsEnabled() && getDocumentRowTotal() > getSegments().length) {
-        enableVirtualRows(getDocumentRowTotal(), getSegments());
-        renderSegmentList();
-        const currentNo = getSegments()[state.current] ? getSegments()[state.current].no : 1;
-        loadVirtualBlock(currentNo).catch(() => {});
+        ensureVirtualScaffold();
+        if (getDocumentRowTotal() > getSegments().length) {
+          ensureVirtualScaffoldForTotal(getDocumentRowTotal());
+        }
       }
       const signature = rowsSignature(rows);
       if (!force && getWorkspaceSource() === "engine-listRows" && getSegments().length && signature === getLastRowsSignature()) {
@@ -998,6 +1022,9 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
           }
         }
         ensureVirtualScaffold();
+        if (getDocumentRowTotal() > getSegments().length) {
+          ensureVirtualScaffoldForTotal(getDocumentRowTotal());
+        }
         // E385 root fix: the initial row window is already centered on the
         // remembered row (jumpToRememberedRows above). Resolve it before any
         // scaffold/list/editor render or block load can paint another row.
@@ -1009,11 +1036,8 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
             });
           } catch (_) {}
         }
-        if (!getVirtualRowsEnabled() && getDocumentRowTotal() > getSegments().length) {
-          enableVirtualRows(getDocumentRowTotal(), getSegments());
-          renderSegmentList();
-          const currentNo = getSegments()[state.current] ? getSegments()[state.current].no : 1;
-          loadVirtualBlock(currentNo).catch(() => {});
+        if (getDocumentRowTotal() > getSegments().length) {
+          ensureVirtualScaffoldForTotal(getDocumentRowTotal());
         }
         // Local edit state is keyed by document-scoped rowId; never restore a
         // previous document's dirty text onto a same-numbered row after a
@@ -1035,6 +1059,19 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
         setLastRowsSignature(signature);
         scheduleAmbientWork(getSegments()[state.current], state.current, 0);
         setTimeout(() => { refreshVisibleStatuses().catch(() => {}); }, 320);
+        // E468: the first window can report a provisional total (the remembered
+        // row number or an initial 100). Resolve the authoritative total in the
+        // background and grow the scaffold before the user has to clear a
+        // filter to recover from the mismatch.
+        const refreshGeneration = documentGeneration;
+        const refreshDocUrl = String(getCurrentDocumentUrl() || "");
+        if (authoritativeDocumentTotal() <= 0) {
+          void ensureDocumentTotal().then((total) => {
+            if (!total || refreshGeneration !== documentGeneration) return;
+            if (refreshDocUrl !== String(getCurrentDocumentUrl() || "")) return;
+            ensureVirtualScaffoldForTotal(total);
+          }).catch(() => {});
+        }
         if (!restoredRememberedRow) loadSegmentDetail(state.current);
         setEngineRefreshTries(0);
         return true;
