@@ -683,6 +683,49 @@ async function periodicStatusOnlyRefreshKeepsLiveEditor() {
   assert.ok(h.activity.renderEditor >= 1, 'a real text change still refreshes the editor');
 }
 
+async function selectionChangedDuringSnapshotRefreshWins() {
+  const initialSegments = [
+    makeSegment(1, { key: 'k1', src: 'one', tgt: 't-one', srcLines: ['one'], tgtLines: ['t-one'] }),
+    makeSegment(2, { key: 'k2', src: 'two', tgt: 't-two', srcLines: ['two'], tgtLines: ['t-two'] }),
+    makeSegment(3, { key: 'k3', src: 'three', tgt: 't-three', srcLines: ['three'], tgtLines: ['t-three'] }),
+  ];
+  const listedRows = [
+    { rowNo: 1, rowId: 'k1', src: 'one', tgt: 't-one-new', status: 'edited' },
+    { rowNo: 2, rowId: 'k2', src: 'two', tgt: 't-two-new', status: 'edited' },
+    { rowNo: 3, rowId: 'k3', src: 'three', tgt: 't-three-new', status: 'edited' },
+  ];
+  const normalizeSegments = (args) => (args && args.rows || []).map((row) => makeSegment(Number(row.rowNo), {
+    key: row.rowId, src: row.src, tgt: row.tgt, srcLines: [row.src], tgtLines: [row.tgt], status: row.status,
+  }));
+  const entered = deferred();
+  const release = deferred();
+  const h = makeHarness({
+    segments: initialSegments,
+    listRows: listedRows,
+    normalizeSegments,
+    rowsSignature: rowsSignatureForTest,
+    sidecarCall: async (args) => {
+      entered.resolve();
+      await release.promise;
+      return { ok: true, result: { ok: true, segments: normalizeSegments(args) } };
+    },
+  });
+  // E458: a filter clear (or any user selection) can land while a periodic
+  // full-snapshot refresh has already captured the old selected key and is
+  // waiting on workspace.normalize. The refresh must preserve the live
+  // selection at install time, not snap the editor back to the old hit row.
+  const refresh = h.api.refreshWorkspaceFromEngine();
+  await entered.promise;
+  h.state.current = 2;
+  release.resolve();
+  assert.strictEqual(await refresh, true, 'the in-flight snapshot still installs');
+  assert.ok(h.events.some((event) => event[0] === 'apply'), 'the stale-normalize snapshot is applied');
+  assert.strictEqual(h.state.current, 2,
+    'E458: a selection made while normalize is in flight must win over the old preserved key');
+  assert.strictEqual(h.getSegments()[h.state.current].key, 'k3',
+    'E458: the editor stays on the live-selected row after the snapshot refresh returns');
+}
+
 function writeAuthorityGuards() {
   const h = makeHarness({ initialTarget: 'local-tgt' });
   const seg = h.getSegments()[0];
@@ -1545,6 +1588,7 @@ async function selectingUnloadedRowRaisesPrefetchPriority() {
   await rememberedWindowFailureFallsBackToFirstSnapshot();
   await bootInitialRowsUsesRememberedWindow();
   await periodicStatusOnlyRefreshKeepsLiveEditor();
+  await selectionChangedDuringSnapshotRefreshWins();
   writeAuthorityGuards();
   await virtualPeriodicPatchRespectsWriteAuthority();
   await applySnapshotPreservesInactiveLocalEdits();

@@ -634,6 +634,72 @@ const TEST_CODE = `
   if (filterIsActive) fail("cleared filter must not be resurrected by a late native filter result");
   if (listNumbers().length !== 250) fail("clear after late request must restore the skeleton");
 
+  // E458: clearing a filter restores the row the user was on before filtering.
+  // A full-snapshot refresh already waiting on workspace.normalize has captured
+  // the filtered hit as its "preserved" row: when it lands after the clear, the
+  // old code dragged the selection back to that hit. The user saw "clear did
+  // not select the previous row". Keep the live selection at snapshot install.
+  {
+    const originalInvoke = window.serapiHost.invokeEngineApi;
+    const originalCall = window.serapiHost.sidecar.call;
+    const originalInfo = window.serapiHost.info;
+    const priorVirtual = virtualRowsEnabled;
+    window.serapiHost.info = async () => ({ engineUrl: currentDocumentUrl });
+    virtualRowsEnabled = false; // exercise the full-snapshot (non-virtual) refresh path
+    window.serapiHost.invokeEngineApi = async (name, argv) => {
+      if (name === "listRows") {
+        return { ok: true, value: {
+          ok: true, rows: stats().allRows.slice(), total: stats().allRows.length,
+          cached: stats().allRows.length, done: true, error: "", filtered: false,
+        } };
+      }
+      return originalInvoke(name, argv);
+    };
+    let releaseNormalize = null;
+    let holdNormalize = false;
+    let markNormalizeEntered = null;
+    const normalizeEntered = new Promise((resolve) => { markNormalizeEntered = resolve; });
+    window.serapiHost.sidecar.call = async (name, params) => {
+      if (name === "workspace.normalize" && holdNormalize) {
+        holdNormalize = false;
+        markNormalizeEntered();
+        await new Promise((resolve) => { releaseNormalize = resolve; });
+      }
+      return originalCall(name, params);
+    };
+    try {
+      selectSegment(200);
+      await sleep(80);
+      const raceInput = document.querySelector("#filterText");
+      raceInput.value = "NEEDLE";
+      raceInput.fire("input");
+      await waitFor("race text filter", () => filterIsActive && filterHits.join(",") === "240", 8000);
+      selectSegment(240);
+      await sleep(80);
+      holdNormalize = true;
+      const refreshP = refreshWorkspaceFromEngine(true);
+      await waitFor("race refresh waiting normalize", () => typeof releaseNormalize === "function", 3000);
+      document.querySelector("#filterClear").fire("click");
+      await waitFor("race clear", () => !filterIsActive, 8000);
+      if (Number(segments[state.current].no) !== 200) {
+        fail("race: filter clear must restore pre-filter row 200, got " + Number(segments[state.current].no));
+      }
+      releaseNormalize();
+      await refreshP;
+      await sleep(100);
+      if (Number(segments[state.current].no) !== 200) {
+        fail("race: in-flight snapshot refresh dragged selection back to filtered row "
+          + Number(segments[state.current].no) + " instead of previous row 200");
+      }
+    } finally {
+      window.serapiHost.invokeEngineApi = originalInvoke;
+      window.serapiHost.sidecar.call = originalCall;
+      window.serapiHost.info = originalInfo;
+      virtualRowsEnabled = priorVirtual;
+    }
+  }
+
+
   // 9) G2：同 row 新请求进行中，旧请求的迟到 error/finally 不得写 error 或清 loading。
   const hitSeg = segments[0];
   state.current = 0;

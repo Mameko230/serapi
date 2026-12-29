@@ -167,6 +167,12 @@
 | E452 certificate-error 日志只写 origin/subject 8 位稳定 hash（issuer/error/trusted 保留），无真实客户主机名 | `electron/tests/net-trust-contract.js`、`privacy-hardening-contract.js::testCertificateLogTags` | 离线通过，待真机 |
 | E453 SERAPI_NET_LOG 默认无 body/#BODY；仅 `SERAPI_NET_LOG_BODY=1` opt-in 并结构脱敏+截断；文档不再承诺可直接贴 issue | `electron/tests/host-contract.js::testEngineBodyLogRedaction`、`privacy-hardening-contract.js::testBodyOptInDocs`、CONTRIBUTING/AGENT_CHECKLIST 断言 | 离线通过，待真机 |
 
+## 2026-12-28 E458 清除筛选回原选段不得被在途整快照刷新覆盖
+
+| 不变量 | 守卫 | 状态 |
+|---|---|---|
+| E458 清除筛选已用 `selectSegment(originNo,"filter-clear")` 回到筛选前段；同文档整快照刷新在 `listRows`/`workspace.normalize` 等待期间捕获的旧命中 key 不得在快照安装时覆盖实时选中行；窗口守卫按实时选中 key 判断窗口是否可用 | `tests/test_filter_runtime.js` E458 段（真实 app+filter-run：原选 200→NEEDLE 命中 240→选 240→清除回 200 时释放挂起 normalize 的强制刷新→仍 200；修复前 got 240）、`tests/test_engine_generation_guards.js::selectionChangedDuringSnapshotRefreshWins`（真实 engine-sync，deferred normalize；修复前 0 !== 2）；先红后绿 | 离线/合成通过；真实 memoQ 待复测 |
+
 ## 2026-12-27 E457 settings-actions 必须注入 storage（安装版清理入口/settings 持久化）
 
 | 不变量 | 守卫 | 状态 |

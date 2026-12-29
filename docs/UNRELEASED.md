@@ -1,18 +1,19 @@
 # 未发版变更
 
 > 基线：`v2.5.7`
-> 最后更新：2026-12-27
+> 最后更新：2026-12-28
 > 维护规则：**每个合入 `main` 的功能或修复，作者在同一个 PR 里加一条**。`CHANGELOG.md` 只收已发布版本；`docs/release-evidence.json` 的 `notes` 是 Release body 摘要的来源，最终正文由 `scripts/release_notes.py` 生成，不在这里写发布历史。
 
 ## 待发版摘要
 
-（暂无。2.5.7 的 E457 与 2.5.6 的 E397–E456 已折入 `CHANGELOG.md`、`docs/release/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`（已归档）；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
+- E458 筛选后选中命中段、再清除筛选时，编辑区/列表有时没有回到筛选前选段，反被在途整快照刷新拉回命中段：`engine-sync.js` 在等待 `workspace.normalize` 前就捕获了旧选中行的 key，等待期间清除筛选已把实时选择恢复到原段，快照安装后仍按旧 key 覆盖。修复为在安装快照前读取实时选中行，并用该 key 做窗口守卫与恢复（不改筛选 origin 记录、写回、存储或网络）。2.5.7 的 E457 与 2.5.6 的 E397–E456 已折入 `CHANGELOG.md`、`docs/release/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`（已归档）；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
 | 待发版 | 新功能 | 筛选后编辑并改变段状态时保留筛选结果（可关闭） | 待开 PR | lead | 离线通过，待真机 |
+| 待发版 | fix | E458 筛选清除恢复原选段被在途整快照刷新覆盖：快照安装前改用实时选中行，不再恢复等待前捕获的命中 key | 本 PR | agent | tests/test_engine_generation_guards.js、tests/test_filter_runtime.js（先红后绿）；离线合成，真实 memoQ 待复测 |
 
 ## 详细记录
 
@@ -24,6 +25,15 @@
 - **实现（owner `filter-run`，设置 `filter_keep_on_status_change`）**：默认 `true`（缺省归一为开、可持久化到 sidecar config）。开启时 `noteFilterStatusChange` 仍更新全文状态/语料缓存与行投影，但不按新状态增删原生状态命中和筛选命中集合，也不触发状态重算；行状态/译文仍由既有 `patchSegmentListRow`/`renderSegmentList` 原位更新。清除或修改筛选条件仍按当前状态生成新一轮结果。关闭设置时立即重新应用当前筛选（`ui-config` 的 on-to-off 回调 → `workspace-panels` → `filter-glue` → `filter-run`），恢复旧行为：状态不符合筛选立即移出，新符合的段也会加入。设置 UI 位于「设置 → 编辑器 → 筛选结果保留」。
 - **守卫与先红后绿**：`tests/test_filter_run.js` 新增默认保留（状态变化不删/不加、命中快照冻结、关闭立即重算）与关闭后旧语义（状态变化移出/加入）行为用例；`tests/test_filter_runtime.js` 更新默认行为并验证保留行在列表中的译文状态投影；`tests/test_ui_config.js`、`tests/test_settings_view.js`、`tests/test_settings_actions.js` 覆盖默认值/持久化/控件绑定；`tests/test_hit_order_config.py` 覆盖 sidecar 配置默认/读写；`electron/tests/workspace-contract.js` 最小接线断言。最小验证：`python tests/run_all.py --only test_filter_run.js --only test_filter_runtime.js --only test_ui_config.js --only test_settings_view.js --only test_settings_actions.js --only test_hit_order_config.py` 6/6 PASS；Electron `npm test` 17/17 PASS；`python scripts/check_arch.py` PASS。
 - **边界/数据**：只改筛选命中集合的保留策略与一个 UI 配置键；不改写回/确认/状态权威、canonical Segment/Tag、草稿、网络或日志；读取/更新的仍是本机现有全文状态/语料缓存与 sidecar config，无新网络目的地。回滚 = 移除该配置键/设置控件与 `filter-run` 保留分支及对应守卫/文档。
+
+### E458 清除筛选恢复原选段被在途整快照刷新拉回命中段（2026-12-28，A 类缺陷修复）
+
+- **现象（用户反馈；离线真实模块复现）**：筛选后选中命中段（如原文 NEEDLE 命中 240，筛选前在 200），清除筛选时编辑区/列表先正确回到 200；若同文档整快照刷新已在 `listRows`/`workspace.normalize` 等待中，返回后又会把选择/编辑器拉回命中段 240，表现为“清除筛选不会自动选中前面那段”。真实安装版 2.5.7 的原登录会话已过期，无法在本轮用真实 memoQ 复测；在 `tests/test_filter_runtime.js` 的真实 app+filter-run 环境中以 deferred normalize 复现同一路径。
+- **根因**：`electron/workspace/engine-sync.js` 的 `refreshWorkspaceFromEngineInner` 在 `await workspace.normalize` 前捕获 `preservedKey = getSegments()[state.current].key`；`normalize` 等待期间用户清除筛选（`filter-run.js::clearAppliedFilter` → `selectSegment(originNo, "filter-clear")`）或另选段后，快照安装仍按旧 key 恢复 `state.current`，且窗口守卫也使用更早的 `activeKey`。刷新把实时选择覆盖回旧命中行。
+- **修复**：移除在 `normalize` 等待前捕获的 `activeKey`/`preservedKey`；在 `applySnapshot` 前（所有异步等待完成、同步安装的边界）读取 `liveActive` 作为 `preservedKey`，窗口守卫与 `!docChanged` 恢复都使用这个实时 key。筛选 origin 记录、筛选命中逻辑、写回/确认/状态/存储/网络均未改；无新公开 API/event。
+- **边界/数据**：只读既有内存段模型并更新本地 `state.current`/DOM；不读取正文新字段、不落盘、不联网、无日志新增。仅影响同文档整快照刷新路径（虚拟列表 patch 路径本就不改 `state.current`）。回滚 = 撤销 `engine-sync.js` 该处改动与两条回归断言。
+- **守卫（行为，先红后绿）**：`tests/test_engine_generation_guards.js::selectionChangedDuringSnapshotRefreshWins`（真实 `SerapiEngineSync` + deferred `workspace.normalize`；修复前 `AssertionError: E458 ... 0 !== 2`，修复后 PASS）；`tests/test_filter_runtime.js` 的 E458 段（加载真实 app 模块：筛选前选 200 → `NEEDLE` 命中 240 → 选 240 → 清除后回 200 时释放挂起的强制刷新 → 断言仍为 200；修复前失败 `got 240 instead of previous row 200`，修复后 `FILTER_RUNTIME_TEST: PASS (offline only)`）。相关 `test_filter_run.js`、`test_filter_native.js`、`test_engine_refresh_timing.js` 通过。
+- **待真机**：真实 memoQ 有效会话下，在 ≤100 段的非虚拟文档（或刷新走整快照的文档）用文本/条件筛选，选中命中段后等待 3s 刷新或让 Engine 状态变化触发刷新，再点清除，应回筛选前原段且刷新返回后不跳回命中段。本轮真实会话登录已过期，故不写“真机通过”。
 
 ### E457 settings-actions 漏传 storage：安装版清理入口只删段记忆、草稿/项目 Tag 未清（2026-12-27，B 类缺陷修复）
 

@@ -656,7 +656,6 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
   if (Date.now() < getEngineRefreshQuietUntil()) return false;
   const activeEditing = getSegments()[state.current];
   const epoch = getWorkspaceEpoch();
-  const activeKey = getSegments()[state.current] ? getSegments()[state.current].key : "";
   let transitionLocked = false;
   setEngineRefreshInFlight(true);
   let refreshPerfLast = PERF_ON ? performance.now() : 0;
@@ -858,7 +857,6 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
       if (!force && getWorkspaceSource() === "engine-listRows" && getSegments().length && signature === getLastRowsSignature()) {
         return true;
       }
-      const preservedKey = getSegments()[state.current] ? getSegments()[state.current].key : "";
       const normalized = await host.sidecar.call("workspace.normalize", {
         rows: listed.value.rows,
         project: { name: "memoQ", file: "", languages: "", progress: null },
@@ -868,11 +866,15 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
         if (epoch !== getWorkspaceEpoch()) return false;
         const liveActive = getSegments()[state.current];
         if (!force && !docChanged && liveActive && (liveActive._userEdited || liveActive._dirty)) return false;
+        // E458: selection can change while listRows/normalize are awaiting (e.g.
+        // clearing a filter restores the pre-filter row). Preserve the live
+        // selection at install time, never an old filtered hit captured earlier.
+        const preservedKey = liveActive ? liveActive.key : "";
         // A periodic/status refresh must not replace the currently selected row
         // with a different window from the same document. That was the race that
         // pulled a successfully jumped row back to the previous active row.
-        if (!force && activeKey && !docChanged &&
-            !normalized.result.segments.some((row) => row.key === activeKey)) return false;
+        if (!force && preservedKey && !docChanged &&
+            !normalized.result.segments.some((row) => row.key === preservedKey)) return false;
         // E386: the periodic poll only saw status changes. Project them onto
         // the live segment objects and keep the editor DOM untouched; the old
         // full-snapshot path would replace it and reset the caret (twice with
