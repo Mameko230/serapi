@@ -81,7 +81,7 @@
 - [ ] `docs/release-evidence.json` 版本与 `APP_VERSION` 一致；latest 时 `p0_latest_ready=true` 且 P0 evidence 全 pass
 - [ ] minor/major 仍按完整冒烟执行
 - [ ] Release notes 明列未覆盖的真机项
-- [ ] Release body 由 `scripts/release_notes.py` 从 evidence 与构建出的 Setup 生成；含 `## 更新摘要`（应用内更新弹窗读取）
+- [ ] Release body 由 `scripts/release_notes.py` 从 evidence 与构建出的 Setup 生成；含 `## 更新摘要`（应用内更新弹窗读取）；`notes` 使用 Markdown 列表排版、不含 `## ` 标题；P0 证据明细折叠展示
 - [ ] 不在 GitHub 页面手改生成的 Release body；如需修正，改 evidence/生成器并重跑；紧急手改也必须保留 `installer:` checksum 行
 - [ ] 生成 body 使用 UTF-8；发布前检查中文无乱码
 - [ ] force push 同版本 tag 后重新下载/校验资产，并重跑 tag workflow 重新生成 body；size/SHA256 必须与资产一致

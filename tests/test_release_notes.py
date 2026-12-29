@@ -41,6 +41,8 @@ def main() -> int:
         assert NOTES in body
         assert f"installer: Serapi-Setup-9.9.9.exe 14 bytes SHA256 {digest}" in body
         assert "| P0-01 | pass | E65 |" in body
+        assert "<details>" in body and "</details>" in body
+        assert "<summary>P0 证据明细（1 项，全部通过）</summary>" in body
 
         summary = re.search(r"##\s*更新摘要\s*\n([\s\S]*?)(?=\n##\s|$)", body)
         assert summary and summary.group(1).strip() == NOTES
@@ -53,6 +55,15 @@ def main() -> int:
 
         changed = release_notes.render(evidence(notes="- 另一份摘要"), "9.9.9", INSTALLER)
         assert "- 另一份摘要" in changed and NOTES not in changed
+        formatted_notes = "- **新增**：合成功能\n- **修复**：合成问题\n\n- 边界：合成限制"
+        formatted = release_notes.render(evidence(notes=formatted_notes), "9.9.9", INSTALLER)
+        assert formatted_notes in formatted, "Markdown notes formatting must be preserved verbatim"
+        assert "<summary>P0 证据明细（1 项，全部通过）</summary>" in formatted
+        partial = release_notes.render(
+            evidence(channel="prerelease", p0_latest_ready=False,
+                     p0_evidence=[{"id": "P0-01", "status": "pending", "smoke": "E65"}]),
+            "9.9.9", INSTALLER)
+        assert "<summary>P0 证据明细（1 项）</summary>" in partial
         assert release_notes.render(evidence(), "9.9.9", INSTALLER) == body
 
         for bad in (evidence(notes="摘要\n## 手加小节"), evidence(notes="")):
