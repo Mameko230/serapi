@@ -32,15 +32,28 @@ export function create(deps) {
         var ids = [], nos = [];
         var cachedRows = null;
         try { cachedRows = deps.rowsState ? deps.rowsState().rows : null; } catch (eCached) {}
+        // Build one rowId -> rowNo index per response instead of scanning the
+        // whole row cache for every filtered row (O(hits * cachedRows)).
+        var rowNoById = null;
+        if (cachedRows) {
+          rowNoById = Object.create(null);
+          for (var rk in cachedRows) {
+            if (!Object.prototype.hasOwnProperty.call(cachedRows, rk)) continue;
+            var cached = cachedRows[rk];
+            if (!cached || cached.rowId === undefined || cached.rowId === null) continue;
+            var cachedId = String(cached.rowId);
+            if (!Object.prototype.hasOwnProperty.call(rowNoById, cachedId)) {
+              rowNoById[cachedId] = cached.rowNo;
+            }
+          }
+        }
         if (!clear) {
           for (var i = 0; i < rawIds.length; i++) {
             var raw = rawIds[i]; var id = typeof raw === 'string' ? raw : (typeof raw === 'number' && Number.isFinite(raw) ? String(raw) : '');
             if (!id) continue;
             ids.push(id);
-            var no = null;
-            for (var ck in (cachedRows || {})) {
-              if (Object.prototype.hasOwnProperty.call(cachedRows, ck) && cachedRows[ck] && String(cachedRows[ck].rowId) === id) { no = cachedRows[ck].rowNo; break; }
-            }
+            var no = rowNoById && Object.prototype.hasOwnProperty.call(rowNoById, id)
+              ? rowNoById[id] : null;
             // Legacy dense adapter only: non-loaded rows have no supplied rowNo yet.
             if (no === null && /^(0|[1-9][0-9]*)$/.test(id)) no = Number(id) + 1;
             if (Number.isFinite(Number(no)) && Number(no) > 0) nos.push(Number(no));

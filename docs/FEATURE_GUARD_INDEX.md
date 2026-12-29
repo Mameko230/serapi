@@ -79,6 +79,8 @@
 | 深段记忆启动首屏不闪前窗（E307）：boot 在 `restoreRememberedRow` 完成前隐藏工作区；目标块按记忆 row 身份提前预取，不等 `listRows` 暂态 total，key 校验后才扩脚手架；失败回落 E302 pending | `tests/test_segment_memory.js`（boot 预取接线/加载行跳过/虚拟目标/开关/隐藏顺序/CSS）、`tests/test_virtual_block_generation.js`（预取扩脚手架/key 不符/代次丢弃）、workspace-contract | E307 |
 | 状态分类/全文过滤 | `tests/test_status_filter.js`；`tests/test_filter_runtime.js`；`tests/test_new_editor_filter.js` | E104/E105 |
 | 筛选后编辑并改变段状态默认保留在筛选结果中直到清除/修改筛选；关闭设置后状态不符合即消失（E459） | `tests/test_filter_run.js`（默认保留/不增删/关闭立即重算/关闭旧语义）、`tests/test_filter_runtime.js`（保留行译文与状态投影）、`tests/test_ui_config.js`、`tests/test_settings_view.js`、`tests/test_settings_actions.js`、`tests/test_hit_order_config.py`；`electron/tests/workspace-contract.js` 仅接线 | E459（离线通过，待真机） |
+| 清除筛选保留筛选后当前选中的段，不再回筛选前段（E460） | `tests/test_filter_run.js::clearKeepsSelectedFilteredRow`、`tests/test_filter_runtime.js`（清除落点/E458 在途刷新竞态）、`tests/test_engine_generation_guards.js::selectionChangedDuringSnapshotRefreshWins` | E460（离线通过，待真机） |
+| 首次全文筛选分页 scanRows + 逐页归一化；过滤结果 rowId→rowNo 一次索引（E461） | `tests/test_filter_run.js::fullTextCorpusLoadsInPages`、`tests/test_new_editor_filter.js`、`tests/test_filter_runtime.js` | E461（离线通过，待真机） |
 | 未缓存段命中 loading 收尾（同 no+key 行对象替换仍落结果）；loading 中筛选不假空；TM 跳转按钮 busy/禁用/取消 | `tests/test_filter_runtime.js`、`tests/test_hits_view.js` | E321 |
 | 单段 5000 字长文 TB 高亮/标点重绘（O(标点×ranges) 的 Range 比较） | `tests/test_term_overlap_index.js`、`tests/test_api_fixtures.py`、`scripts/bench_long_segment.mjs` | E322（隔离 fixture dev 基准） |
 | inline assist v2 合成评测集（60 条日→中/中→日）与 v1 基线：30 正例/30 负例结构、v1 16/30 覆盖与 6 误报 | `tests/test_inline_assist_v2_eval.js`、`scripts/eval_inline_assist_v2.mjs` | E324（v1 基线） |
@@ -117,7 +119,7 @@
 | E399 深段记忆视图/跳转回归 + 相似句自动计数 + dev bridge 新鲜度：切文档旧300行窗口不覆盖虚拟脚手架；boot/切换后目标段可见；相似句隐藏时仍更新徽标/候选；npm start prestart 重建握手 bundle，术语健康 ready | `tests/test_segment_window_race.js`、`tests/test_segment_memory.js`、`tests/test_similar_view.js`、`tests/test_bridge_build.js`、`tests/test_startup_motion.py`、`electron/tests/source-smoke.js` | PR #385；dev 合成文档深段切换/跳转、实际保存确认、实际添加测试术语；fresh boot 可见性 |
 
 | E401 已删除语境卡片（UI、设置、既往译法聚合、样式、sidecar 旧规范化入口）；删除回归断言仅确认旧 DOM/字段不存在，不保留功能行为测试 | `electron/tests/workspace-contract.js`、`tests/test_ui_config.js`、`tests/test_hit_order_config.py`（均为删除回归）；`docs/SMOKE.md` 移除 N19/N20，`tests/test_smoke_matrix.py` 守剩余 22 项 | PR #387；最终 main `ccb27f1` 重建包隔离复验：语境 DOM/设置/函数/旧字段均不存在，设置/词典卡片与切文档正常 |
-| E400 N7 过滤清除恢复过滤前选段（保留无有效原段时的回退） | `tests/test_filter_runtime.js` | PR #386；最终 main `ccb27f1` 重建包隔离复验：原文/译文/Tag+R2 命中正确，三次清除均回原段 2497 且可见 |
+| E400 N7 过滤清除恢复过滤前选段（落点语义已由 E460 更新为保留取消筛选时选中的段） | `tests/test_filter_runtime.js` | PR #386；最终 main `ccb27f1` 重建包隔离复验；E460 起按 E460 落点语义验证 |
 | E404 首次无登录态后打开带记忆段文档自动回工作区：jumpToRows/listRows 两种真实取行成功都触发宿主一次性收起；关闭“引擎自动关闭”设置时保持 Engine 可见，重新开启不追溯收起 | `electron/tests/host-contract.js`（testEngineAutoReturn，真实 main 片段 + 假定时器） | E404（待真机登录复测） |
 | E405 译文含原文不存在的 tag：复用 QA 的 `tagForeign`/canonical 身份，仅给目标 Tag pill 加红色 `!` 警示、高亮与“原文不存在”的中文 title/aria；匹配原文的 target/source pill、仅多一份的非 foreign Tag 不标记；忽略/关闭/切段清除，Tag 规则重投影保留 | `tests/test_foreign_tag_hint.js`（真实 lint→QA→render→projection）、`tests/test_lint.js`、`tests/test_qa_view.js`、`tests/test_editor_render_guard.js` | E405（待真机复测） |
 
@@ -171,7 +173,7 @@
 
 | 不变量 | 守卫 | 状态 |
 |---|---|---|
-| E458 清除筛选已用 `selectSegment(originNo,"filter-clear")` 回到筛选前段；同文档整快照刷新在 `listRows`/`workspace.normalize` 等待期间捕获的旧命中 key 不得在快照安装时覆盖实时选中行；窗口守卫按实时选中 key 判断窗口是否可用 | `tests/test_filter_runtime.js` E458 段（真实 app+filter-run：原选 200→NEEDLE 命中 240→选 240→清除回 200 时释放挂起 normalize 的强制刷新→仍 200；修复前 got 240）、`tests/test_engine_generation_guards.js::selectionChangedDuringSnapshotRefreshWins`（真实 engine-sync，deferred normalize；修复前 0 !== 2）；先红后绿 | 离线/合成通过；真实 memoQ 待复测 |
+| E458/E460 清除筛选保留取消时选中的段（筛选后用户选中的段，不再固定回筛选前段）；同文档整快照刷新在 `listRows`/`workspace.normalize` 等待期间捕获的旧命中 key 不得在快照安装时覆盖实时选中行；窗口守卫按实时选中 key 判断窗口是否可用 | `tests/test_filter_runtime.js` E458/E460 段（真实 app+filter-run：筛选前 200→NEEDLE 命中 240→选 240→清除与挂起 normalize 强制刷新后仍 240）、`tests/test_engine_generation_guards.js::selectionChangedDuringSnapshotRefreshWins`、`tests/test_filter_run.js::clearKeepsSelectedFilteredRow`；先红后绿 | 离线/合成通过；真实 memoQ 待复测 |
 
 ## 2026-12-27 E457 settings-actions 必须注入 storage（安装版清理入口/settings 持久化）
 

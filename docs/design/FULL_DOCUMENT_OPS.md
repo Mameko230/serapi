@@ -17,9 +17,9 @@
    状态枚举为 `notStarted / edited / trConfirmed / r1Confirmed / r2Confirmed / rejected /
    assembled / preTranslatedBelow100 / preTranslatedSingleMatch100To101 /
    preTranslatedMultipleMatch100To101 / machineTranslated / xTranslated`。
-2. **不经可见窗口读取全文**：`bridge/rows_api.js` 的 `scan(deps, count)`（`scanRows`）按显式
-   `rowIds` 分页读取整份文档，写进私有数组，不替换可见窗口、不改 `virtualRowsEnabled` 骨架。
-   原文/译文过滤仍使用这条全文语料路径，与状态命中取交集。
+2. **不经可见窗口读取全文**：`bridge/rows_api.js` 的 `scan(deps, count)`/`scanPage`（`scanRows`）按显式
+   `rowIds` 分页读取整份文档，不替换可见窗口、不改 `virtualRowsEnabled` 骨架。原文/译文过滤使用
+   分页 `scanRows([chunk,start])` + 逐页归一化路径（E461），与状态命中取交集；不再一次性拉整篇数组并整包 normalize。
 3. **可见窗口按需加载**：`windowRows(startNo, count)` 只取连续块（100 段），供段列表滚动/跳行；
    它与全文扫描互不替代。`/rows` 数据接口按显式 rowId 取数，不受 memoQ 视图过滤影响。
 4. **全文结果只缓存一份，按文档失效**：过滤语料（原文/译文）与回退用的状态索引都带

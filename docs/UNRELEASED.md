@@ -6,17 +6,32 @@
 
 ## 待发版摘要
 
-（暂无。2.5.8 的 E458/E459 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
+（待发版：E460 清除筛选落点保留筛选后选中的段；E461 首次全文筛选冷扫描分页化并去除过滤结果行号映射重复遍历。2.5.8 的 E458/E459 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
-| — | — | （2.5.8 已发布，待发版条目已清空） | — | — | — |
+| 待发版 | 缺陷修复 | 清除筛选保留筛选后当前选中的段（E460） | 待开 PR | lead | 离线通过，待真机 |
+| 待发版 | 性能修复 | 首次全文筛选冷扫描分页化与过滤行号映射索引（E461） | 待开 PR | lead | 离线通过，待真机 |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E460 清除筛选保留筛选后选中的段（2026-12-29，A 类缺陷修复）
+
+- **现象（用户反馈）**：筛选前选中第 200 段，筛选「拒绝」后选中命中段第 700 段，再清除筛选，当前落点是第 200 段；期望落点是清除前选中的第 700 段。落点应根据筛选后实际选中的段决定，而不是锁死打开筛选前的段。
+- **根因**：`filter-run.js::applyDocumentFilterResult` 在进入筛选时记录 `filterOriginNo`（筛选前段号），`clearAppliedFilter` 清除时无条件 `selectSegment(originNo,"filter-clear")`，覆盖了筛选期间用户重新选中的命中段。E458 只保留了在途刷新不覆盖实时选择，没有修正这个落点策略。
+- **修复**：移除 `filterOriginNo` 的记录/恢复；清除筛选后保持 `ctx.state.current` 指向的当前段不变，恢复完整骨架并把当前段滚到可见位置，仅重绘当前编辑器。E458 的在途整快照刷新保护保留（快照安装时使用实时 `liveActive` key）。
+- **守卫**：`tests/test_filter_run.js::clearKeepsSelectedFilteredRow`（模拟旧实现记录 `filterOriginNo=1`、当前选中筛选命中行 4，断言清除后不调用 `selectSegment` 回到 1、保留当前行 4 并只 reveal 4）；`tests/test_filter_runtime.js` 更新清除落点断言与 E458 竞态段（筛选前 200 → 命中 240 → 选 240 → 清除/在途刷新后仍 240）。离线通过；真实 memoQ/安装版 E460 待复测。
+
+### E461 首次全文筛选冷扫描卡顿与过滤行号映射优化（2026-12-29，B 类性能修复）
+
+- **现象**：安装版首次打开长文档后进行筛选卡顿约 3 秒（用户反馈）。
+- **根因（代码与既有真机基线）**：首次文本/叠加条件筛选没有语料缓存，`filter-run.js::loadFullTextCorpus` 原先以 `scanRows([300])` 不带 start 调用 bridge `rows_api.scan`，在 Engine renderer 里串行拉取所有 `entireRow` 页并累计整份文档，随后整包 IPC 到 workspace 再一次性调用 sidecar `workspace.normalize`；在 2,150 段长文档上既有 E105 真机冷扫描基线约 2.8s，且整包归一化/IPC 会让 UI 出现明显卡顿。另 `bridge/filter_workflow.js::startNew` 对每个过滤命中都遍历整份 `rowsState().rows` 做 rowId→rowNo 映射，命中多、缓存大时为 O(hits × cachedRows) 同步循环，会加重首次状态筛选/筛选后的引擎响应卡顿。
+- **修复**：`loadFullTextCorpus` 改为分页 `scanRows([chunk,start])`（bridge `scanPage`）并按页 `workspace.normalize`，保留原有总数完整性校验、缓存、in-flight 共享和切换代次取消；每页 await 让出事件循环，避免整份文档一次性阻塞。`filter_workflow.startNew` 每次响应先建一份 rowId→rowNo 索引再做 O(hits) 映射。未改变筛选结果语义、原生 filter 协议、写回/确认/状态路径或持久化。
+- **守卫**：`tests/test_filter_run.js::fullTextCorpusLoadsInPages`（真实 `filter-run` + 分页 host/sidecar stub，断言 650 段按 `[300,0]/[300,300]/[300,600]` 三页读取、段号完整排序且不重绘列表）；`tests/test_new_editor_filter.js` 维持 filterState rowIds/rowNos 映射与过期响应丢弃；`tests/test_filter_runtime.js` 维持全文过滤命中与缓存复用。冷启动总耗时仍受真实网络/整篇扫描成本约束（历史 E105 约 2.8s），本轮目标是消除整包处理造成的主线程卡顿并保留可交互进度；真实 memoQ 冷/热耗时待 E461 冒烟复测。
 
 ### E459 筛选后编辑并改变段状态，默认保留该段在筛选结果中（2026-12-29，B 类新功能）
 
