@@ -5,7 +5,7 @@
 
 - 更新时间：2026-12-29
 - 分支：`main`（以 `git branch --show-current` 与 `git log -1` 为准；v2.5.8 发布准备）
-- 发布：`v2.5.8`（latest；2026-12-29，E458 修复 PR #418 + E459 新功能 PR #420 + 发布准备；Release 资产由 v2.5.8 tag 的 Windows workflow 构建，见 Release 页）。本版新增 E459「筛选结果保留」（默认开启，设置可关，筛选期间状态变化不增删命中直到清除/修改筛选）与 E458 清除筛选恢复原选段竞态修复；2.5.7 及更早的 E397–E457 范围、真机证据与安装包记录见 `docs/archive/releases/`、`CHANGELOG.md` 与 `docs/release-evidence.json`。
+- 发布：`v2.5.8`（latest；2026-12-29，E458 修复 PR #418 + E459 新功能 PR #420 + 发布准备 PR #422；Release https://github.com/Mameko230/serapi/releases/tag/v2.5.8；资产 `Serapi-Setup-2.5.8.exe` **143,000,901 bytes**，SHA256 `a66aa53c8b97f2002c00f5d1b22730095978b261933dd168030a2572dcd178c5`，CI Run 52433291268）。本版新增 E459「筛选结果保留」（默认开启，设置可关，筛选期间状态变化不增删命中直到清除/修改筛选）与 E458 清除筛选恢复原选段竞态修复；2.5.7 及更早的 E397–E457 范围、真机证据与安装包记录见 `docs/archive/releases/`、`CHANGELOG.md` 与 `docs/release-evidence.json`。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`。
 - 待发版：暂无（2.5.8 的 E458/E459 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.5.8.md`；详细记录保留在 `docs/UNRELEASED.md`）。
 

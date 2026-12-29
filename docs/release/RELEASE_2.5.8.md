@@ -42,4 +42,4 @@ Windows x64 稳定版（2026-12-29）。本版为 2.5.7 的筛选相关补丁：
 ## 安装包
 
 - Windows Setup 由 `v2.5.8` tag 触发的 Windows release workflow 构建并附加资产，Release body 由 `docs/release-evidence.json` 与 `scripts/release_notes.py` 生成；channel 为 `latest`，P0 证据沿用 2.5.7 真机证据（本版未改 P0 写回/确认/状态语义），E458/E459 真实环境复测待补。
-- 本轮未执行真实安装版升级冒烟；最终资产大小/SHA256 以 GitHub Release 的 `installer:` 行与 Release 页为准。
+- **最终发布资产（2026-12-29 CI 构建，Run 52433291268）**：Release <https://github.com/Mameko230/serapi/releases/tag/v2.5.8>（latest，非 prerelease，`release-channel: latest`）；`Serapi-Setup-2.5.8.exe`，**143,000,901 bytes**，SHA256 `a66aa53c8b97f2002c00f5d1b22730095978b261933dd168030a2572dcd178c5`（API asset digest 与 SHA256 一致）；Release body 含 `## 更新摘要`、`## P0 证据`、`installer:` checksum 行。本轮未执行真实安装版升级冒烟。
