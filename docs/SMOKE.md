@@ -1798,6 +1798,17 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 6. 守卫：`tests/test_filter_run.js`、`tests/test_filter_runtime.js`、`tests/test_ui_config.js`、`tests/test_settings_view.js`、`tests/test_settings_actions.js`、`tests/test_hit_order_config.py`、`electron/tests/workspace-contract.js`；全量门禁见 PR。
 7. 结果：☐ 待真机复测；离线通过仅记“已实现，待真机验证”。
 
+## E464 刚打开文档立即筛选只覆盖前100段（2026-12-29，待真机）
+
+> 状态：☐ 待真实 memoQ/安装版长文档复测；使用隔离 profile 与合成测试文档，不操作用户真实项目。离线通过不等于真机通过。
+
+1. 用 2,000+ 段合成测试文档，首次打开安装版文档并立刻（全文信息/行窗口尚未完全加载时）点击「拒绝」等状态分类或输入原文/译文关键词筛选。
+2. 预期：筛选先显示「正在确认文档总段数…」（如总数未确认），确认后执行；结果摘要的全文段数必须是文档权威总段数，命中覆盖全文而不是只覆盖前 100 段；未加载命中行能正常显示/加载。不得出现需要先取消筛选、等全文信息到位再筛选才正常的现象。
+3. 对照：/rows/meta 不可用或返回无 counts.all 时，筛选必须明确提示“文档总段数尚未确认，请稍后重试”，不能静默按 100 段给出“全文”结果。
+4. 回归：筛选命中、清除恢复完整骨架、写回/确认 rowId、inline assist 全文扫描页数与内容完整；切换文档/重载不残留旧文档总数；筛选动作不打断正在进行的 inline assist 分页扫描。
+5. 守卫：`tests/test_filter_run.js`、`tests/test_rows_scan.js`、`tests/test_filter_runtime.js`、`tests/test_inline_assist_v3_memory.js`、`tests/test_rows_meta_api.js`；全量门禁见 PR。
+6. 结果：☐ 待真机复测；离线通过仅记“已实现，待真机验证”。
+
 ## E460 清除筛选落点保留筛选后选中的段（2026-12-29，待真机）
 
 > 状态：☐ 待真实 memoQ/安装版复测；只用隔离 profile 与合成测试文档。

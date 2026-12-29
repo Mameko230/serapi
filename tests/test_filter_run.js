@@ -115,6 +115,8 @@ function makeRealHarness(options) {
     statusAuthority: { canProject: () => true },
     getUiConfig: typeof opts.getUiConfig === 'function'
       ? opts.getUiConfig : () => opts.uiConfig || {},
+    getAuthoritativeDocumentTotal: opts.getAuthoritativeDocumentTotal,
+    ensureDocumentTotal: opts.ensureDocumentTotal,
     renderFilterSummary: () => { calls.renderSummary += 1; },
     renderFilterChips: noopFn,
     renderFilterConditionEditor: noopFn,
@@ -357,7 +359,7 @@ function clearKeepsSelectedFilteredRow() {
 async function fullTextCorpusLoadsInPages() {
   const total = 650;
   const scanCalls = [];
-  const h = makeRealHarness({ ctx: { documentRowTotal: total } });
+  const h = makeRealHarness({ ctx: { documentRowTotal: 100 } });
   h.context.serapiHost.invokeEngineApi = async (name, argv) => {
     if (name !== 'scanRows') return { ok: true, value: { ok: true } };
     scanCalls.push(argv.slice());
@@ -380,8 +382,9 @@ async function fullTextCorpusLoadsInPages() {
       srcLines: [row.src], tgtLines: [row.tgt], status: row.status,
     })) } };
   };
-  const corpus = await h.api.loadFullTextCorpus();
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(scanCalls)), [[300, 0], [300, 300], [300, 600]],
+  const corpus = await h.api.loadFullTextCorpus(total);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(scanCalls)),
+    [[300, 0, total], [300, 300, total], [300, 600, total]],
     'cold full-text corpus is fetched in bounded pages instead of one whole-document call');
   assert.strictEqual(corpus.total, total);
   assert.strictEqual(corpus.byNo.size, total, 'paged corpus keeps every row');
@@ -392,6 +395,56 @@ async function fullTextCorpusLoadsInPages() {
   assert.strictEqual(h.calls.renderList, 0, 'loading the corpus does not repaint the list by itself');
 }
 
+async function filterWaitsForAuthoritativeTotal() {
+  const gate = deferred();
+  let ensureCalls = 0;
+  let loadNativeCalls = 0;
+  const h = makeRealHarness({
+    state: { current: 0, statusFilter: 'confirmed', filterText: '', filterConditions: [] },
+    ctx: { documentRowTotal: 100 },
+    canUseNativeStatusFilter: async () => true,
+    getAuthoritativeDocumentTotal: () => 0,
+    ensureDocumentTotal: () => { ensureCalls += 1; return gate.promise; },
+    loadStatusFilterHits: async () => {
+      loadNativeCalls += 1;
+      return { mode: 'native', nos: [2, 3] };
+    },
+  });
+  const running = h.api.runDocumentFilter('cold-open');
+  for (let i = 0; i < 20 && ensureCalls === 0; i += 1) await Promise.resolve();
+  assert.strictEqual(ensureCalls, 1, 'filter asks for the authoritative total first');
+  assert.strictEqual(loadNativeCalls, 0,
+    'filter does not start with a transient 100-row document total');
+  gate.resolve(650);
+  await running;
+  assert.strictEqual(h.ctx.documentRowTotal, 650,
+    'authoritative total replaces the transient document total');
+  assert.strictEqual(h.ctx.filterMeta.total, 650,
+    'filter metadata uses the authoritative document total');
+  assert.deepStrictEqual(Array.from(h.ctx.filterHits), [2, 3]);
+}
+
+async function filterFailsClosedWithoutAuthoritativeTotal() {
+  let loadNativeCalls = 0;
+  const h = makeRealHarness({
+    state: { current: 0, statusFilter: 'confirmed', filterText: '', filterConditions: [] },
+    ctx: { documentRowTotal: 100 },
+    canUseNativeStatusFilter: async () => true,
+    getAuthoritativeDocumentTotal: () => 0,
+    ensureDocumentTotal: async () => 0,
+    loadStatusFilterHits: async () => {
+      loadNativeCalls += 1;
+      return { mode: 'native', nos: [2] };
+    },
+  });
+  await h.api.runDocumentFilter('cold-open');
+  assert.strictEqual(loadNativeCalls, 0,
+    'an unconfirmed total must not silently filter only the first 100 rows');
+  assert.strictEqual(h.ctx.filterIsActive, false, 'filter stays inactive on total failure');
+  assert.ok(h.calls.toast.some((message) => message.includes('文档总段数尚未确认')),
+    'the user is told the document total is not ready yet');
+}
+
 (async () => {
   await supersededPreflightRunCannotReviveState();
   await supersededLoadedRunCannotApplyOrWriteState();
@@ -400,6 +453,8 @@ async function fullTextCorpusLoadsInPages() {
   await statusChangesPruneWhenRetentionDisabled();
   clearKeepsSelectedFilteredRow();
   await fullTextCorpusLoadsInPages();
+  await filterWaitsForAuthoritativeTotal();
+  await filterFailsClosedWithoutAuthoritativeTotal();
   console.log('FILTER_RUN_TEST: PASS');
 })().catch((error) => {
   console.error(error.stack || error);

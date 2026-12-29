@@ -170,10 +170,10 @@ async function loadFullStatusIndex() {
 // 不替换可见窗口，不改变 ctx.virtualRowsEnabled 骨架。分页 await 让首次全文筛选
 // 不会因为一次性整篇读取/归一化阻塞主线程。条数不足时明确失败，不允许把
 // “只读了一部分”的结果当成全文过滤结果。
-async function loadFullTextCorpus() {
+async function loadFullTextCorpus(totalOverride) {
   const host = window.serapiHost;
   const doc = filterDocumentKey();
-  const total = Number(ctx.documentRowTotal) || 0;
+  const total = Number(totalOverride) > 0 ? Number(totalOverride) : (Number(ctx.documentRowTotal) || 0);
   if (!host || !host.invokeEngineApi || !host.sidecar) throw new Error("Engine 未就绪");
   if (!doc) throw new Error("文档尚未就绪");
   if (!total) throw new Error("文档总段数未知");
@@ -188,7 +188,7 @@ async function loadFullTextCorpus() {
     const byNo = new Map();
     let startNo = 0;
     while (startNo < total) {
-      const reply = await host.invokeEngineApi("scanRows", [chunk, startNo]);
+      const reply = await host.invokeEngineApi("scanRows", [chunk, startNo, total]);
       if (cache.gen !== gen) throw new Error("全文读取已被文档切换取消");
       if (!reply || !reply.ok || !reply.value || !reply.value.ok || !Array.isArray(reply.value.rows)) {
         throw new Error("全文读取失败" + (reply && reply.error ? "：" + String(reply.error) : ""));
@@ -548,7 +548,24 @@ async function runDocumentFilter(reason) {
     deps.toast("当前是合成数据，不能执行全文过滤");
     return;
   }
-  const total = Number(ctx.documentRowTotal) || ctx.segments.length;
+  const knownTotal = typeof deps.getAuthoritativeDocumentTotal === "function"
+    ? Number(deps.getAuthoritativeDocumentTotal()) || 0 : 0;
+  let total = knownTotal > 0 ? knownTotal : (Number(ctx.documentRowTotal) || ctx.segments.length);
+  if (knownTotal <= 0 && typeof deps.ensureDocumentTotal === "function") {
+    setFilterBusy(true, "正在确认文档总段数…");
+    const ensured = Number(await deps.ensureDocumentTotal()) || 0;
+    if (!preflightCurrent()) return false;
+    setFilterBusy(false);
+    if (ensured > 0) total = ensured;
+    else {
+      const text = deps.i18nText("workspace.toast.filter_total_unknown", {},
+        "文档总段数尚未确认，请稍后重试");
+      setFilterInfo(text);
+      deps.toast(text);
+      return false;
+    }
+  }
+  if (total && Number(ctx.documentRowTotal) !== total) ctx.documentRowTotal = total;
   if (!total) {
     setFilterBusy(false);
     setFilterInfo("文档尚未就绪，稍后再试");
@@ -580,7 +597,7 @@ async function runDocumentFilter(reason) {
     },
     loadNativeStatus: () => deps.loadStatusFilterHits(category),
     loadStatuses: () => loadFullStatusIndex(),
-    loadCorpus: () => loadFullTextCorpus(),
+    loadCorpus: () => loadFullTextCorpus(total),
     evaluate: ({ nativeStatus: loadedNative, statuses, corpus }) => evaluateDocumentFilter({
       total, category, query, conditions,
       nativeStatus: loadedNative, statuses, corpus,

@@ -19,7 +19,7 @@
    preTranslatedMultipleMatch100To101 / machineTranslated / xTranslated`。
 2. **不经可见窗口读取全文**：`bridge/rows_api.js` 的 `scan(deps, count)`/`scanPage`（`scanRows`）按显式
    `rowIds` 分页读取整份文档，不替换可见窗口、不改 `virtualRowsEnabled` 骨架。原文/译文过滤使用
-   分页 `scanRows([chunk,start])` + 逐页归一化路径（E461），与状态命中取交集；不再一次性拉整篇数组并整包 normalize。
+   分页 `scanRows([chunk,start,total])` + 逐页归一化路径（E461），与状态命中取交集；不再一次性拉整篇数组并整包 normalize。筛选、inline assist 全文扫描使用 `/rows/meta` 的 `counts.all` 作为权威总段数并显式传入 `total`（E464），文档刚打开时不会退回暂态 100 段窗口；总数未确认前筛选先等待，拿不到权威总数则提示重试而不是冒充全文。
 3. **可见窗口按需加载**：`windowRows(startNo, count)` 只取连续块（100 段），供段列表滚动/跳行；
    它与全文扫描互不替代。`/rows` 数据接口按显式 rowId 取数，不受 memoQ 视图过滤影响。
 4. **全文结果只缓存一份，按文档失效**：过滤语料（原文/译文）与回退用的状态索引都带
@@ -37,7 +37,7 @@
 | 操作 | 数据来源 | 是否全文 | 质量/正确性策略 | 性能策略 |
 |---|---|---|---|---|
 | 状态分类过滤（全部/确认/R1/R2/拒绝） | 全文 API：`POST /filter` 的 `filterSet.status`（memoQ 原生枚举），返回 `rangesByRowIds`；`全部` = 空 filterSet 清除 | 是（命中 rowId 覆盖整份文档） | 五分类 → `trConfirmed / r1Confirmed / r2Confirmed / rejected`；`rangesByRowIds.key` 0 基 rowId 统一 `+1` 成段号；命中集合驱动列表；原生不可用/明确失败时才回退全文状态扫描（`rowStatuses` metaOnly），回退在过滤栏/toast 标明“回退全文扫描”，不冒充原生；总数与命中数写入过滤栏；本机确认/拒绝只改工作区命中集合，引擎视图下次点分类才重排（写回/确认仍走真实 rowId） | 一次分类点击 = 一条 `POST /filter` + 轮询只读 `filterState`（80ms 间隔、6s 超时）；快速切换由 debounce + 请求序号/运行序号丢弃旧结果；本机确认/拒绝只补命中集合；原生过滤激活期间暂停基于 `listRows` 的整文档刷新，避免把命中数当文档总段数 |
-| 原文/译文过滤 + 叠加条件 | 全量 scan：`scanRows`（`POST /rows` `entireRow`）整份文档扫描 → sidecar `workspace.normalize` → `SerapiFilter.matches` 本地判定 | 是（命中段号覆盖整份文档） | 扫描行数 < `documentRowTotal` 或归一化后段号缺失时直接失败（“全文读取不完整”），保留上次筛选；与原生状态命中取交集；过滤栏显示 `全文 N 段 · 命中 M 段` | 整份语料只拉一次并缓存 120s；输入 debounce 350ms；切换条件不重拉；本机写回只补该行语料；外部更新（Engine 直接编辑）事件让语料失效后按需重扫 |
+| 原文/译文过滤 + 叠加条件 | 全量 scan：`scanRows(count,start,total)`（`POST /rows` `entireRow`）整份文档扫描 → sidecar `workspace.normalize` → `SerapiFilter.matches` 本地判定 | 是（命中段号覆盖整份文档） | 总数取自 `/rows/meta` `counts.all` 权威总段数；总数未确认时等待/fail-closed，不拿暂态 100 冒充全文；扫描行数 < 权威总数或归一化后段号缺失时直接失败（“全文读取不完整”），保留上次筛选；与原生状态命中取交集；过滤栏显示 `全文 N 段 · 命中 M 段` | 整份语料只拉一次并缓存 120s；输入 debounce 350ms；切换条件不重拉；本机写回只补该行语料；外部更新（Engine 直接编辑）事件让语料失效后按需重扫 |
 | 段列表渲染（过滤命中行） | 段号骨架 + 命中段号集合；正文按视口块懒加载 | 命中段号是全文；正文仍按需加载 | 只渲染命中段，`data-no` 保持真实文档段号；未加载命中行显示骨架 + 已知状态徽标；点击段/编辑器/TM/TB/写回仍走真实 rowId；清除过滤恢复完整骨架与原滚动位置 | 只对命中行按 100 段块预取（最多 6 块/视口附近），不整篇铺正文 DOM；`virtualLoadedBlocks` 上限 8 块照旧 |
 | 查找替换（Ctrl+H） | memoQ 原生查找替换（`openFindReplace`） | 全文 API | 只打开要 memoQ 原生界面，由 memoQ 自己处理全文档范围；Serapi 不复制其状态、不把工作区列表当查找结果 | 无额外扫描；不占用行缓存 |
 | 相似句全文扫描 | 全量 scan：`scanRows` 整份文档 | 全量 scan（显式按钮） | 只有用户点“扫描全文”才把范围从已加载段切到全文，并在 Status 显示“全文 N 段”；默认范围仍是已加载段，不静默冒充全文 | 独立的一次性扫描，结果存 `similarFullCorpus`；不替换可见窗口 |
@@ -76,6 +76,7 @@
   只调用原生 `filterReq`/`filterState`、不做全文 `rowStatuses` 扫描、命中段号驱动列表、旧分类
   结果丢弃、原生失败回退扫描且标注、过滤中确认/拒绝只补单行、文本过滤命中未加载块、缓存复用、
   点选命中段绑定真实 rowId、清除恢复骨架/滚动；输出 `FILTER_RUNTIME_TEST: PASS`）。
+- 权威总数：`tests/test_filter_run.js`（等待权威总数、无权威总数 fail-closed、分页携带显式总数）、`tests/test_rows_scan.js`（显式总数覆盖暂态 rowTotal）、`tests/test_filter_runtime.js`（rowMeta counts.all=250 覆盖暂态 100）、`tests/test_inline_assist_v3_memory.js`（inline assist 分页携带权威总数）。
 - 静态接线：`electron/tests/workspace-contract.js`（五个分类、原生枚举、filterState 接线、
   回退标注、过滤期间不覆盖文档总段数、序号守卫、loading、清除恢复骨架）。
 - 文档/HTML/allowlist/账本一致性：`tests/test_full_document_ops.py`（静态契约；过滤行为由 `tests/test_status_filter.js`、`tests/test_new_editor_filter.js`、`tests/test_filter_runtime.js`、`tests/test_filter_run.js` 覆盖）。

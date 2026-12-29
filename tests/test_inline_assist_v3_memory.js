@@ -194,6 +194,18 @@ async function appAdapterBehavior() {
   assert.strictEqual(adapter.getCorpusCalls(), 0,
     'the snapshot scan must bypass the full-document filter corpus loader');
 
+  // The app adapter forwards the authoritative document total to scanRows so an
+  // early scan is not cut off by a transient 100-row DOM total.
+  adapter.sandbox.documentRowTotal = 100;
+  adapter.sandbox.ensureDocumentTotal = async () => 250;
+  adapter.hostCalls.length = 0;
+  adapter.setHost(() => ({ ok: true, value: { ok: true, done: false, rows: rawRows.map((row) => ({ ...row })) } }));
+  await adapter.scan(4, 8);
+  assert.deepStrictEqual(plain(adapter.hostCalls), [['scanRows', [8, 4, 250]]],
+    'the V3 page scan receives the authoritative document total');
+  delete adapter.sandbox.ensureDocumentTotal;
+  delete adapter.sandbox.documentRowTotal;
+
   // Failure paths return null instead of throwing or fabricating rows.
   adapter.setHost(() => ({ ok: true, value: { ok: true, rows: null } }));
   assert.strictEqual(await adapter.scan(0, 16), null,
