@@ -99,9 +99,9 @@ export function create(deps) {
     function newRowsApiMeta() {
       return bridgeModuleApi('rows_api.js', '__mdRowsApi').meta(newRowsDeps());
     }
-    function newRowsApiScan(count, start) {
+    function newRowsApiScan(count, start, total) {
       var api = bridgeModuleApi('rows_api.js', '__mdRowsApi');
-      if (start !== undefined && start !== null) return api.scanPage(newRowsDeps(), count, start);
+      if (start !== undefined && start !== null) return api.scanPage(newRowsDeps(), count, start, total);
       return api.scan(newRowsDeps(), count);
     }
     function newRowsApiWindow(startNo, count) {

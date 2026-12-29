@@ -325,6 +325,9 @@ async function refreshNativeProgress(force = false) {
   }
 }
 
+function authoritativeDocumentTotal() { return engineSync.authoritativeDocumentTotal(); }
+async function ensureDocumentTotal() { return engineSync.ensureDocumentTotal(); }
+
 function resetNativeProgressForDocumentChange() { const c = getPageMetaController(); if (c) c.resetForDocumentChange(); }
 const pageMetaContext = {
   get projectInfo() { return projectInfo; }, set projectInfo(v) { projectInfo = v; },
@@ -1963,7 +1966,13 @@ inlineAssist = window.SerapiInlineAssist.create({
     try {
       const host = window.serapiHost;
       if (!host || !host.invokeEngineApi) return null;
-      const reply = await host.invokeEngineApi("scanRows", [count, start]);
+      const resolvedTotal = typeof ensureDocumentTotal === "function"
+        ? Number(await ensureDocumentTotal()) || 0 : 0;
+      const fallbackTotal = typeof documentRowTotal !== "undefined"
+        ? Number(documentRowTotal) || 0 : 0;
+      const scanTotal = resolvedTotal > 0 ? resolvedTotal : fallbackTotal;
+      const reply = await host.invokeEngineApi("scanRows",
+        scanTotal > 0 ? [count, start, scanTotal] : [count, start]);
       if (!reply || !reply.ok || !reply.value || !reply.value.ok || !Array.isArray(reply.value.rows)) return null;
       const rows = reply.value.rows;
       for (let i = 0; i < rows.length; i += 1) {
@@ -3917,6 +3926,8 @@ const filterGlue = window.SerapiFilterGlue.create({
   saveUiConfig,
   getUiConfig: () => uiConfig,
   getDocumentRowTotal: () => documentRowTotal,
+  getAuthoritativeDocumentTotal: () => authoritativeDocumentTotal(),
+  ensureDocumentTotal: () => ensureDocumentTotal(),
   getSegments: () => segments,
   getFilterBusyState: () => filterBusy,
   setFilterBusyState: (v) => { filterBusy = v; },

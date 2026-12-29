@@ -420,13 +420,20 @@ export function refresh(deps, rowId) {
   // Bounded-memory variant of scan(): one page per request, no accumulated
   // array and no changes to the visible workspace window/cache. The caller
   // owns pacing/cancellation and stops on a short page.
-export function scanPage(deps, count, start) {
+export function scanPage(deps, count, start, totalOverride) {
     return new Promise(function (resolve) {
       var base = deps.docBase();
       if (!base) { resolve({ ok: false, err: '文档 API 路径未找到' }); return; }
       var pageStart = Math.max(0, Math.floor(Number(start) || 0));
       var pageSize = Math.max(50, Math.min(500, Number(count) || 250));
-      var total = Number(deps.rowTotal && deps.rowTotal()) || 0;
+      // The workspace may know the authoritative document total from
+      // /rows/meta before aria-rowcount settles. Prefer that explicit total so
+      // an early filter click cannot truncate the scan to the initial 100-row
+      // window; fall back to the legacy rowTotal/state path only when absent.
+      var explicitTotal = Number(totalOverride);
+      var total = Number.isFinite(explicitTotal) && explicitTotal > 0
+        ? explicitTotal
+        : (Number(deps.rowTotal && deps.rowTotal()) || 0);
       if (!total) {
         try { total = Number(deps.state().total) || 0; } catch (_) { total = 0; }
       }

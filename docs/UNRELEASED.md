@@ -6,7 +6,7 @@
 
 ## 待发版摘要
 
-（待发版：E460 清除筛选落点保留筛选后选中的段；E461 首次全文筛选冷扫描分页化并去除过滤结果行号映射重复遍历；E462 Release notes Markdown 排版与 P0 证据折叠。2.5.8 的 E458/E459 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
+（待发版：E460 清除筛选落点保留筛选后选中的段；E461 首次全文筛选冷扫描分页化并去除过滤结果行号映射重复遍历；E462 Release notes Markdown 排版与 P0 证据折叠；E464 刚打开文档立即筛选先等权威总段数，分页扫描支持显式总数。2.5.8 的 E458/E459 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
@@ -15,10 +15,18 @@
 | 待发版 | 缺陷修复 | 清除筛选保留筛选后当前选中的段（E460） | 待开 PR | lead | 离线通过，待真机 |
 | 待发版 | 性能修复 | 首次全文筛选冷扫描分页化与过滤行号映射索引（E461） | 待开 PR | lead | 离线通过，待真机 |
 | 待发版 | 发布工具 | Release notes Markdown 排版与 P0 证据折叠（E462） | 待开 PR | lead | 离线通过 |
+| 待发版 | 缺陷修复 | 刚打开文档立即筛选等待权威总段数（E464） | 待开 PR | lead | 离线通过，待真机 |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E464 刚打开文档立即筛选只覆盖前100段：权威总段数先行（2026-12-29，B 类缺陷修复）
+
+- **现象（用户反馈）**：刚打开长文档后立即点击筛选，筛选动作会打断全文扫描，筛选范围从整个文档变成前 100 段；取消筛选、等全文信息到位后再筛选才正常。
+- **根因**：工作区 `documentRowTotal` 在文档刚打开时可能先来自暂态 `listRows`/row window 的 100，`runDocumentFilter` 立刻把它当作全文总数；全文状态/语料扫描和 bridge `scanPage` 的分页边界都使用这个暂态值。同时原生状态过滤激活后 `engine-sync` 暂停基于 `listRows` 的整文档刷新，防止把命中数当总段数，导致错误总数在过滤期间无法修正，必须清除筛选才恢复。
+- **修复**：`electron/workspace/engine-sync.js` 以 `/rows/meta` 的 `counts.all` 作为权威总段数（`authoritativeDocumentTotal`/`ensureDocumentTotal`，按文档 URL + 代次缓存并去重在途请求），`app.js` 只保留一行委托；`filter-run.runDocumentFilter` 在总数未确认时先显示「正在确认文档总段数…」并等待权威总数，拿不到则 fail-closed 提示重试而不是用 100 开始；确认后写入 `ctx.documentRowTotal` 与筛选元数据。`bridge/rows_api.js::scanPage` 支持显式总数覆盖，`bridge/rows_runtime.js`/`bridge/bridge.js` 的 `scanRows(count,start,total)` 透传；过滤全文语料、inline assist V3 逐页扫描均显式携带权威总数，避免筛选/原生过滤重置行缓存后回落到 100。
+- **守卫**：`tests/test_filter_run.js::filterWaitsForAuthoritativeTotal`（暂态 100 下等待权威 650，未确认前不发原生过滤/不应用结果）、`filterFailsClosedWithoutAuthoritativeTotal`（拿不到权威总数时保持筛选未激活并提示）、`fullTextCorpusLoadsInPages`（第三参权威总数 650）；`tests/test_rows_scan.js`（显式总数覆盖暂态 rowTotal 100）；`tests/test_filter_runtime.js`（rowMeta counts.all=250 覆盖暂态 100，立即点击状态筛选仍得到全文 250 段）；`tests/test_inline_assist_v3_memory.js`（V3 分页扫描携带权威总数）；`tests/test_app_wiring_only.py` 保持 app.js 只做一行委托。真机验收见 `docs/SMOKE.md` E464，当前待真机。
 
 ### E460 清除筛选保留筛选后选中的段（2026-12-29，A 类缺陷修复）
 

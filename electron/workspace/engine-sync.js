@@ -543,6 +543,11 @@ function scheduleEngineRefresh(delay = 700) {
 let documentSwitchTransaction = null;
 let documentTransitionLocks = 0;
 let documentGeneration = 0;
+let authoritativeTotal = 0;
+let authoritativeTotalDoc = "";
+let authoritativeTotalGen = -1;
+let authoritativeTotalInFlight = null;
+let authoritativeTotalInFlightKey = "";
 let bridgeHealth = { state: "unknown", errorCode: "", injectId: "", buildId: "", adapterSchema: 0 };
 function setBridgeStatus(data) {
   const d = data || {};
@@ -591,6 +596,65 @@ function getDocumentKey() {
 }
 function getDocumentIdentity() {
   return { docKey: getDocumentKey(), generation: getDocumentGeneration() };
+}
+
+function authoritativeDocumentTotal() {
+  const doc = String(getCurrentDocumentUrl() || "");
+  if (authoritativeTotal > 0 && authoritativeTotalDoc === doc
+      && authoritativeTotalGen === documentGeneration) return authoritativeTotal;
+  return 0;
+}
+
+async function ensureDocumentTotal() {
+  const known = authoritativeDocumentTotal();
+  if (known > 0) {
+    setDocumentRowTotal(known);
+    return known;
+  }
+  const host = window.serapiHost;
+  if (!host || !host.invokeEngineApi) return 0;
+  const doc = String(getCurrentDocumentUrl() || "");
+  const gen = documentGeneration;
+  const sameDocument = () => doc === String(getCurrentDocumentUrl() || "")
+    && gen === documentGeneration;
+  const key = gen + "|" + doc;
+  if (authoritativeTotalInFlight && authoritativeTotalInFlightKey === key) {
+    return authoritativeTotalInFlight;
+  }
+  let promise;
+  promise = (async () => {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const reply = await host.invokeEngineApi("rowMeta", []);
+        if (!sameDocument()) return 0;
+        const value = reply && reply.ok ? reply.value : null;
+        const all = Number(value && value.ok && value.counts && value.counts.all);
+        if (Number.isFinite(all) && all > 0) {
+          authoritativeTotal = all;
+          authoritativeTotalDoc = doc;
+          authoritativeTotalGen = gen;
+          setDocumentRowTotal(all);
+          return all;
+        }
+      } catch (_) {}
+      if (!sameDocument()) return 0;
+    }
+    return 0;
+  })();
+  authoritativeTotalInFlight = promise;
+  authoritativeTotalInFlightKey = key;
+  promise.then(() => {
+    if (authoritativeTotalInFlight === promise) {
+      authoritativeTotalInFlight = null;
+      authoritativeTotalInFlightKey = "";
+    }
+  }, () => {
+    if (authoritativeTotalInFlight === promise) {
+      authoritativeTotalInFlight = null;
+      authoritativeTotalInFlightKey = "";
+    }
+  });
+  return promise;
 }
 
 function beginDocumentSwitch(targetDocUrl, expectedTotal = 0) {
@@ -1031,6 +1095,8 @@ async function pollEngineForRealRows() {
       getDocumentGeneration,
       getDocumentKey,
       getDocumentIdentity,
+      authoritativeDocumentTotal,
+      ensureDocumentTotal,
       setBridgeStatus,
       getBridgeStatus,
       bridgeWriteBlocked,

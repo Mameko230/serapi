@@ -60,6 +60,17 @@ const deps = {
   assert.strictEqual(pastEnd.ok, true, pastEnd);
   assert.strictEqual(pastEnd.rows.length, 0);
   assert.strictEqual(pastEnd.done, true);
+  // An authoritative total from /rows/meta wins over a transient DOM total.
+  // Without this override an early scan would stop at the stale 100-row window.
+  const staleDeps = { ...deps, rowTotal: () => 100, state: () => ({ ...rowState, total: 100 }) };
+  const overridePage = await context.window.__mdRowsApi.scanPage(staleDeps, 50, 50, 120);
+  assert.strictEqual(overridePage.ok, true, overridePage);
+  assert.strictEqual(overridePage.rows.length, 50, 'explicit total extends the scan past the DOM window');
+  assert.strictEqual(overridePage.rows[0].rowNo, 51);
+  assert.strictEqual(overridePage.done, false, 'explicit total keeps a non-final page open');
+  const overrideLast = await context.window.__mdRowsApi.scanPage(staleDeps, 50, 100, 120);
+  assert.strictEqual(overrideLast.rows.length, 20);
+  assert.strictEqual(overrideLast.done, true, 'explicit total marks the final page done');
   assert.strictEqual(pushCalls, 0, 'paged scan also never touches the visible window');
   const windowReply = await context.window.__mdRowsApi.windowRows(deps, 50, 20);
   assert.strictEqual(windowReply.ok, true, windowReply);

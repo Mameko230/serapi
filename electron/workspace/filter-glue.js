@@ -45,6 +45,8 @@ window.SerapiFilterGlue = (() => {
     saveUiConfig,
     getUiConfig,
     getDocumentRowTotal,
+    getAuthoritativeDocumentTotal,
+    ensureDocumentTotal,
     getSegments,
     getFilterBusyState,
     setFilterBusyState,
@@ -71,6 +73,7 @@ function getFilterRunController() {
     renderFilterSummary, renderFilterChips, renderFilterConditionEditor, renderFilterButtons,
     renderSegmentList, renderEditor, selectSegment, revealSegmentInList, toast, i18nText,
     clearNativeStatusFilter, canUseNativeStatusFilter, loadStatusFilterHits,
+    getAuthoritativeDocumentTotal, ensureDocumentTotal,
     enableVirtualRows, scheduleDocumentFilterRun,
     FILTER_STATUS_TTL_MS, FILTER_CORPUS_TTL_MS, FILTER_STATUS_CHUNK, FILTER_SCAN_CHUNK, VIRTUAL_BLOCK_SIZE,
   });

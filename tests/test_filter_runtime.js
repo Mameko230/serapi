@@ -316,11 +316,21 @@ const TEST_CODE = `
   if (!virtualRowsEnabled) fail("long document should use the row skeleton");
   if (segments.length !== 250) fail("full scaffold expected, got " + segments.length);
   if (segList.innerHTML.indexOf('data-no="250"') < 0) fail("unfiltered list must render the full skeleton");
+  nativeProgress = null;
+  documentRowTotal = 100;
+  const ensuredTotal = await ensureDocumentTotal();
+  if (ensuredTotal !== 250 || documentRowTotal !== 250) {
+    fail("rowMeta counts.all must provide the authoritative document total: "
+      + ensuredTotal + "/" + documentRowTotal);
+  }
   segList.scrollTop = 777; // 过滤前的滚动位置，清除后必须恢复
   const rowStatusesAfterBoot = stats().rowStatuses;
   const scansAfterBoot = stats().scanRows;
 
   // 1) 点击「确认」：只发一条原生状态过滤请求 + filterState 轮询，不做全文 rowStatuses 扫描。
+  //    故意先退回暂态 100 段，模拟刚打开文档就立即点击筛选；筛选必须等权威总数后再执行。
+  nativeProgress = null;
+  documentRowTotal = 100;
   const filterReqBefore = stats().filterReq;
   stats().filterEvents.length = 0;
   document.querySelectorAll("#filters .filter")[1].fire("click");
@@ -1965,7 +1975,7 @@ function buildHost(hostStats) {
       }
       if (name === 'rowMeta') {
         return { ok: true, value: { ok: true, progress: { all: 250, completed: 200, percentage: 80,
-          unit: 'characters', role: '' }, counts: {} } };
+          unit: 'characters', role: '' }, counts: { all: 250 } } };
       }
       if (name === 'readSegment') {
         const id = String(argv[0]);
