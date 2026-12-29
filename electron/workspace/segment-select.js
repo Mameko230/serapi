@@ -346,12 +346,22 @@ function filterShowsRow(no, hits) {
   return (hits || []).some((hit) => Number(hit) === Number(no));
 }
 
+// Document switches can install a target-centered window or a sparse cached
+// snapshot; the array index is not the row number. Always resolve by row
+// identity, never by the dense full-document assumption `segments[no - 1]`.
+function findSegmentByNo(segments, no) {
+  const target = Number(no);
+  if (!Number.isFinite(target) || target < 1) return null;
+  const list = Array.isArray(segments) ? segments : [];
+  return list.find((seg) => seg && Number(seg.no) === target) || null;
+}
+
 function firstVisibleRowNo() {
   const segments = getSegments();
   if (getFilterIsActive()) {
     for (const hit of getFilterHits() || []) {
       const no = Number(hit);
-      if (Number.isFinite(no) && no >= 1 && segments[no - 1]) return no;
+      if (Number.isFinite(no) && no >= 1 && findSegmentByNo(segments, no)) return no;
     }
     return 0;
   }
@@ -437,7 +447,7 @@ async function preloadRememberedRowForBoot() {
   if (!Number.isFinite(no) || no < 1 || !key) return false;
   const segments = getSegments();
   if (!segments.length) return false;
-  const current = no <= segments.length ? segments[no - 1] : null;
+  const current = findSegmentByNo(segments, no);
   if (current && !current._virtual && !current._loading && rowIdentity(current)) return false;
   if (typeof preloadRememberedBlock !== "function") return false;
   try {
@@ -497,7 +507,7 @@ async function restoreRememberedRow(options = {}) {
   const filterActive = getFilterIsActive();
   const hits = filterActive ? (getFilterHits() || []) : null;
   let segments = getSegments();
-  let seg = no <= segments.length ? segments[no - 1] : null;
+  let seg = findSegmentByNo(segments, no);
   if (seg && seg.key && String(seg.key).trim() !== savedKey) {
     clearPendingRestore();
     removeRememberedRow(doc);
@@ -518,7 +528,7 @@ async function restoreRememberedRow(options = {}) {
         || String(getCurrentDocumentUrl() || "").trim() !== doc) return false;
     if (preloaded) {
       segments = getSegments();
-      seg = no <= segments.length ? segments[no - 1] : null;
+      seg = findSegmentByNo(segments, no);
     }
   }
   if (seg && (seg._virtual || seg._loading) && visible) {
@@ -527,7 +537,7 @@ async function restoreRememberedRow(options = {}) {
         || generation !== getDocumentGeneration()
         || String(getCurrentDocumentUrl() || "").trim() !== doc) return false;
     segments = getSegments();
-    seg = no <= segments.length ? segments[no - 1] : null;
+    seg = findSegmentByNo(segments, no);
     if (seg && seg.key && String(seg.key).trim() !== savedKey) {
       clearPendingRestore();
       removeRememberedRow(doc);
@@ -553,13 +563,16 @@ async function restoreRememberedRow(options = {}) {
   clearPendingRestore();
   selectSegment(no, "restore");
   // Boot's first layout can still be measured while the startup veil/DOM is
-  // settling. Re-center once after the first paint as well; otherwise a fresh
-  // process (no browser scroll restoration) keeps the right active row but
-  // leaves the virtual list at scrollTop=0.
-  setTimeout(() => {
+  // settling; a document switch also re-renders the scaffold and editor after
+  // restore returns. Re-center and re-assert visibility after those paints so
+  // the selected row and the viewport cannot diverge (selected 1300, view 1).
+  const recenter = () => {
     const live = getSegments()[state.current];
-    if (live && Number(live.no) === no) scrollSegmentListTo(no, "center");
-  }, 120);
+    if (!live || Number(live.no) !== Number(no)) return;
+    scrollSegmentListTo(no, "center");
+    ensureSegmentVisible(no);
+  };
+  for (const delay of [0, 120, 260, 520]) setTimeout(recenter, delay);
   return true;
 }
 

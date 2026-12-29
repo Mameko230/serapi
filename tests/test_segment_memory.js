@@ -112,7 +112,10 @@ function makeHarness(options) {
     scheduleSegmentListRender: noop, scrollSegmentListTo: (no, block) => {
       if (opts.captureScroll) calls.push(['scroll', Number(no), block]);
     }, updateSegReturn: noop,
-    ensureSegmentVisible: noop, loadSegmentDetail: (index) => calls.push(['detail', index]),
+    ensureSegmentVisible: (no) => {
+      if (opts.captureScroll) calls.push(['ensure', Number(no)]);
+    },
+    loadSegmentDetail: (index) => calls.push(['detail', index]),
     loadContextForSegment: noop, scheduleSimilarRefresh: noop, clearPaneSelections: noop,
     getSegments: () => segments,
     getSegLoadMoreInFlight: () => false, getDetailSyncInFlight: () => false,
@@ -437,13 +440,51 @@ async function main() {
       assert.strictEqual(await h.api.restoreRememberedRow(), true);
       assert.ok(h.calls.some((call) => Array.isArray(call) && call[0] === 'scroll'
         && call[1] === 2 && call[2] === 'nearest'), 'restore still performs its immediate nearest scroll');
-      for (const timer of timers.filter((entry) => entry.ms === 120)) timer.fn();
+      for (const timer of timers.filter((entry) => [0, 120, 260, 520].includes(entry.ms))) timer.fn();
       assert.ok(h.calls.some((call) => Array.isArray(call) && call[0] === 'scroll'
         && call[1] === 2 && call[2] === 'center'),
         'a restore re-centers the remembered row after the first paint settle');
+      assert.ok(h.calls.some((call) => Array.isArray(call) && call[0] === 'ensure'
+        && call[1] === 2),
+        'a restore re-asserts visibility so the viewport cannot stay at the first rows');
     } finally {
       context.setTimeout = savedSetTimeout;
     }
+  }
+  {
+    // A document-switch snapshot is a target-centered window, not a dense
+    // full-document array: row 50 lives at array index 33, not index 49.
+    // The old `segments[no - 1]` lookup read the wrong segment and deleted the
+    // memory after a false identity mismatch.
+    const windowRows = [];
+    for (let no = 17; no <= 116; no += 1) windowRows.push(makeSegment(no));
+    const h = makeHarness({
+      segments: windowRows, total: 2500,
+      memory: { [DOC_URL]: { no: 50, key: 'k50' } },
+    });
+    assert.strictEqual(await h.api.restoreRememberedRow(), true,
+      'a remembered row inside a centered window is restored by row identity');
+    assert.strictEqual(h.segments[h.state.current].no, 50,
+      'the restored selection is row 50, not the dense-array neighbor');
+    assert.deepStrictEqual(h.memory()[DOC_HASH], { no: 50, key: 'k50' },
+      'a non-dense window must not trigger a false memory deletion');
+  }
+  {
+    // Row number can exceed the window array length entirely (3500-row doc,
+    // 100-row window around row 1300). Identity lookup must find it without
+    // needing a preload or falling into pending/fallback.
+    const windowRows = [];
+    for (let no = 1250; no <= 1349; no += 1) windowRows.push(makeSegment(no));
+    const h = makeHarness({
+      segments: windowRows, total: 3500,
+      memory: { [DOC_URL]: { no: 1300, key: 'k1300' } },
+    });
+    assert.strictEqual(await h.api.restoreRememberedRow(), true,
+      'a remembered row beyond the window array length is restored by identity');
+    assert.strictEqual(h.segments[h.state.current].no, 1300,
+      'the current selection is row 1300 from the centered window');
+    assert.ok(!h.calls.some((call) => Array.isArray(call) && call[0] === 'preload'),
+      'an already-loaded remembered row does not need a block preload');
   }
   {
     const h = makeHarness();
