@@ -262,6 +262,8 @@ function updateFilterListActive() {
 
 function segmentRowHtml(s, active) {
   if (s._virtual || s._loading) {
+    const pendingDraft = s._localDraftPending && !s._confirmSettling
+      ? '<span class="seg-draft" title="本机有未恢复草稿；点开后确认恢复或丢弃">待恢复</span>' : "";
     const known = getFilterIsActive() && s._filterStatusKnown && statusLabel(s.status) !== "—";
     const badge = known
       ? `<span class="badge ${statusClassOf(s.status)}">${esc(statusLabel(s.status))}</span>`
@@ -271,7 +273,7 @@ function segmentRowHtml(s, active) {
     return `<div class="seg ${active ? "active" : ""} loading${s.locked ? " locked" : ""}" data-no="${s.no}"${s.locked ? ' data-locked="1"' : ""}>
       <div class="seg-no">${s.no}</div><div class="seg-indicator"></div>
       <div class="seg-txt"><div class="seg-src seg-skeleton"></div><div class="seg-tgt seg-skeleton short"></div>
-        <div class="seg-meta"><span class="badge">${badge}</span>${lock}</div>
+        <div class="seg-meta"><span class="badge">${badge}</span>${pendingDraft}${lock}</div>
       </div></div>`;
   }
   const rate = s.rate === null ? "—" : s.rate + "%";
@@ -285,7 +287,9 @@ function segmentRowHtml(s, active) {
     ? `<span class="seg-verify" title="确认已提交，正在只读核验；通过前本地草稿仍保留">待核验</span>`
     : (s._dirty || s._userEdited
       ? `<span class="seg-draft" title="本地草稿未写回；筛选使用 memoQ 已保存内容">草稿</span>`
-      : "");
+      : (s._localDraftPending
+        ? `<span class="seg-draft" title="本机有未恢复草稿；点开后确认恢复或丢弃">待恢复</span>`
+        : ""));
   return `<div class="seg ${active ? "active" : ""}${s.locked ? " locked" : ""}" data-no="${s.no}" data-status="${normalizeStatus(s.status)}"${s.locked ? ' data-locked="1"' : ""}>
     <div class="seg-no">${s.no}</div><div class="seg-indicator"></div>
     <div class="seg-txt"><div class="seg-src">${sourceInlineHtml(s, "seg-tag", true)}</div><div class="seg-tgt">${targetInlineHtml(s, "seg-tag", true)}</div>

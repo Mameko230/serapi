@@ -1893,3 +1893,25 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 5. 回归：全文过滤命中/清除恢复完整骨架、写回/确认 rowId、切换文档清理缓存；不得把“总耗时仍受网络影响”写成已消除。
 6. 守卫：`tests/test_filter_run.js::fullTextCorpusLoadsInPages`、`tests/test_new_editor_filter.js`、`tests/test_filter_runtime.js`、`tests/test_bridge_bundle.js`。
 7. 结果：☐ 待真机复测；离线通过仅记“已实现，待真机验证”。
+
+## E472 已拒绝段编辑后再拒绝：旧刷新不得覆盖保存正文并留下旧文草稿（2026-12-30，待真机）
+
+> 状态：☐ 待真实 memoQ/安装版复测；只使用隔离 profile 与合成测试文档。
+
+1. 在合成测试文档中选中一个状态为「拒绝」的段，修改译文后立刻按 Shift+Enter 再次拒绝；确认保存并拒绝成功、自动前进到下一段。
+2. 切到其它窗口等待一段时间（覆盖 3 秒轮询/详情刷新）后回到 Serapi，重新查看被拒绝的那一段：列表预览和编辑区必须显示刚保存的新译文，状态保持「拒绝」，不能显示旧正文或「草稿」徽标。
+3. 若在拒绝等待期间确实继续输入了新修改：允许保留新修改为草稿，但提示必须明确“已拒绝已保存版本、新修改仍未保存”，不得用旧正文覆盖。
+4. 对照：保存/拒绝失败、切换到其它段、列表刷新、详情迟到响应都不应丢掉已保存正文；服务端确认拒绝后下一次只读刷新与本地一致。
+5. 守卫：`tests/test_reject_transaction.js::staleDirtyRefreshDuringRejectKeepsSavedSnapshot`、`newerLocalEditsSurviveLateRejectAck`、`successWaitsForRealRejectAck`。
+6. 结果：☐ 待真机复测；离线通过仅记“已实现，待真机验证”。
+
+## E473 段列表独立「草稿」筛选（2026-12-30，待真机）
+
+> 状态：☐ 待真实 memoQ/安装版复测；只使用隔离 profile 与合成测试文档。
+
+1. 在合成测试文档中分别制造：当前段未保存编辑、已落盘但未恢复草稿（重载文档后不点进该段）、一个刚提交确认进入「待核验」的段；点击段列表筛选栏的独立「草稿」按钮。
+2. 预期：筛选完成显示全部草稿段（包括未加载详情但已落盘的段），列表预览保持服务端摘要并出现「草稿」/「待恢复」标记；「待核验」段不得出现；关键词/高级条件仍可与草稿筛选叠加。
+3. 点击/进入「待恢复」段时仍走现有草稿恢复三选一（恢复/丢弃/稍后），不得在筛选时自动投影草稿正文覆盖服务端版本；恢复或丢弃后草稿筛选结果应按状态变化重算，已处理行退出工作队列。
+4. 清除筛选恢复文档虚拟列表并保留当前段；切换文档后草稿筛选只统计当前文档本地草稿，不串入其它文档。
+5. 守卫：`tests/test_status_filter.js`、`tests/test_filter_run.js::draftsFilterUsesLocalDraftStateAndExcludesPendingVerification`、`tests/test_persistence_core.js`、`tests/test_filter_full_list.js`、`tests/test_full_document_ops.py`。
+6. 结果：☐ 待真机复测；离线通过仅记“已实现，待真机验证”。

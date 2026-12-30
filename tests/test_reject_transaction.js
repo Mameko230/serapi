@@ -238,6 +238,42 @@ async function newerLocalEditsSurviveLateRejectAck() {
   assert.ok(h.toasts.some((message) => message.includes("之后的修改尚未保存")), h.toasts);
 }
 
+async function staleDirtyRefreshDuringRejectKeepsSavedSnapshot() {
+  const h = makeHarness({ nextVisible: { no: 8 } });
+  const pending = h.api.rejectCurrentSegment();
+  await tick();
+  assert.strictEqual(h.rejects.length, 1);
+  const savedSeq = h.seg._localEditSeq;
+  assert.strictEqual(h.seg.tgt, "new", "save wrote the edited text");
+  // Simulate a stale detail/list refresh landing while reject waits for the
+  // server acknowledgment: old text plus dirty flags, but no local edit event.
+  h.seg.tgt = "old";
+  h.seg.tgtLines = ["old"];
+  h.seg.tgtRuns = [{ t: "text", v: "old" }];
+  h.seg._serverTgt = "old";
+  h.seg._localWrittenTgt = undefined;
+  h.seg._dirty = true;
+  h.seg._userEdited = true;
+  h.seg._localEditSeq = savedSeq;
+  h.api.handleRowActionResult({
+    ok: true, action: "reject", rowNo: 7, rowId: "6",
+    requestId: String(h.rejects[0][2]),
+    status: "Rejected", mappedStatus: "rejected",
+  });
+  const result = await pending;
+  assert.strictEqual(result.ok, true);
+  assert.strictEqual(result.keptNewerEdits, undefined,
+    "stale flags without a new edit must not be treated as newer local edits");
+  assert.strictEqual(h.seg.status, "rejected");
+  assert.strictEqual(h.seg.tgt, "new", "reject settles on the saved edited text");
+  assert.deepStrictEqual(h.seg.tgtLines, ["new"]);
+  assert.strictEqual(h.seg._dirty, false, "stale draft badge is cleared");
+  assert.strictEqual(h.seg._userEdited, false);
+  assert.strictEqual(h.seg._localWrittenTgt, "new",
+    "saved text keeps write authority against later stale refreshes");
+  assert.deepStrictEqual(h.selected, [[8, "auto-advance"]]);
+}
+
 async function structuredSaveResultAndWatchdogSupersede() {
   const h = makeHarness({
     cleanLines: ["old"],
@@ -268,6 +304,7 @@ async function structuredSaveResultAndWatchdogSupersede() {
   await successWaitsForRealRejectAck();
   await rejectFailureDoesNotLookRejected();
   await newerLocalEditsSurviveLateRejectAck();
+  await staleDirtyRefreshDuringRejectKeepsSavedSnapshot();
   await structuredSaveResultAndWatchdogSupersede();
   console.log("REJECT_TRANSACTION_TEST: PASS (ADR-0019 save-before-reject)");
 })().catch((error) => {

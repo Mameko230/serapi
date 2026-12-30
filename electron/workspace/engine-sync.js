@@ -308,7 +308,7 @@ function applyRemoteSegment(remote) {
     delete target._localWrittenTgt;
   }
   if (!textChanged && !applyStatus && !rateChanged) return;
-  if (target._dirty || target._userEdited) {
+  if (target._dirty || target._userEdited || target._rejecting) {
     target._remoteUpdated = true;
     const conflictKey = String(target.key || target.no);
     if (!remoteConflictNotified.has(conflictKey)) {
@@ -868,7 +868,7 @@ async function refreshWorkspaceFromEngineInner(force = false, preloaded = null) 
           // editor DOM, and the next row switch flushes the server text over
           // the local draft. The active row is gated above; this covers the
           // rows the translator already left with unsaved changes.
-          if (!seg || seg._virtual || seg._dirty || seg._userEdited) continue;
+          if (!seg || seg._virtual || seg._dirty || seg._userEdited || seg._rejecting) continue;
           if (no - 1 === state.current && editorInput.isComposing()) continue; // E284：组合中不动当前段 model
           // E283（P0-03）：写回权威窗口（同 applyRemoteSegment）——周期补丁同样不得用滞后副本顶掉本地写回；一致则收敛解除权威。
           if (seg._localWrittenTgt !== undefined) {

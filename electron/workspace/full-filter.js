@@ -22,7 +22,7 @@
 (function () {
   if (window.SerapiFullFilter) return;
 
-  // 七个分类：statuses 是 row_status.js 归一化后的本地状态（扫描兜底用）；
+  // 八个分类：statuses 是 row_status.js 归一化后的本地状态（扫描兜底用）；
   // nativeStatuses 是 memoQ 原生 filterSet.status 枚举（正常路径用）。
   const CATEGORIES = [
     { key: 'all', label: '全部', statuses: null, nativeStatuses: null },
@@ -32,6 +32,7 @@
     { key: 'r1', label: 'R1', statuses: ['reviewer1'], nativeStatuses: ['r1Confirmed'] },
     { key: 'r2', label: 'R2', statuses: ['reviewer2'], nativeStatuses: ['r2Confirmed'] },
     { key: 'rejected', label: '拒绝', statuses: ['rejected'], nativeStatuses: ['rejected'] },
+    { key: 'drafts', label: '草稿', statuses: null, nativeStatuses: null, draftsOnly: true },
   ];
 
   function category(key) {
@@ -110,6 +111,7 @@
    *   statusNos    原生 filter 命中段号（1 基，可选）
    *   statusAt(no) -> 归一化状态字符串（扫描兜底/本地重算用，缺省空）
    *   rowAt(no)    -> 归一化段对象（缺省 null）
+   *   draftAt(no) -> bool（草稿分类的本地草稿判定，缺省 false）
    *   matcher(seg, conditions, query) -> bool（通常是 SerapiFilter.matches）
    */
   function computeHits(options) {
@@ -117,6 +119,7 @@
     const total = Math.max(0, Math.floor(Number(opts.total) || 0));
     const categoryKey = String(opts.category || 'all');
     const statuses = categoryStatuses(categoryKey);
+    const draftsOnly = categoryKey === 'drafts';
     const nativeNos = normalizeNativeNos(opts.statusNos);
     const nativeSet = nativeNos ? new Set(nativeNos) : null;
     const conditions = normalizeConditions(opts.conditions);
@@ -132,7 +135,8 @@
       statusSource: nativeSet ? 'native' : (needsStatus ? 'scan' : ''),
       statusNos: nativeNos,
     };
-    if (!needsStatus && !needsText) return base;
+    base.draftOnly = draftsOnly;
+    if (!needsStatus && !needsText && !draftsOnly) return base;
     const matcher = opts.matcher;
     for (let no = 1; no <= total; no += 1) {
       if (needsStatus) {
@@ -144,6 +148,7 @@
           if (statuses.indexOf(status) < 0) continue;
         }
       }
+      if (draftsOnly && !(typeof opts.draftAt === 'function' && opts.draftAt(no))) continue;
       if (needsText) {
         const row = opts.rowAt ? opts.rowAt(no) : null;
         if (!row) { missingRows += 1; continue; }

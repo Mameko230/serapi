@@ -458,7 +458,7 @@ def main():
         close = filters.find('"', quote)
         keys.append(filters[quote:close])
         cursor = close
-    assert keys == ["all", "unstarted", "edited", "confirmed", "r1", "r2", "rejected"], keys
+    assert keys == ["all", "unstarted", "edited", "confirmed", "r1", "r2", "rejected", "drafts"], keys
     assert "aria-pressed" in filters, "分类按钮必须保留无障碍按下状态"
 
     # ------------------------------------------------------------------

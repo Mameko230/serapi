@@ -43,7 +43,7 @@
       if (label && meta.statusSource === "scan") {
         label += meta.statusFallback ? "（回退全文扫描）" : "（扫描兜底）";
       }
-      if (label) parts.push("状态 " + label);
+      if (label) parts.push(meta.category === "drafts" ? label : "状态 " + label);
       const query = String(meta.query || "").trim();
       if (query) parts.push("关键词 " + (query.length > 12 ? query.slice(0, 12) + "…" : query));
       const condCount = Array.isArray(meta.conditions) ? meta.conditions.length : 0;
@@ -51,7 +51,7 @@
       parts.push("全文 " + Number(total).toLocaleString() + " 段");
       parts.push("命中 " + hits.length.toLocaleString() + " 段");
       const draftCount = getSegments().filter((seg) => seg && (seg._dirty || seg._userEdited)).length;
-      if (draftCount) parts.push(`草稿 ${draftCount} 段按服务端内容`);
+      if (draftCount && meta.category !== "drafts") parts.push(`草稿 ${draftCount} 段按服务端内容`);
       if (meta.unknownStatus) parts.push(meta.unknownStatus + " 段状态未知未计入");
       if (meta.missingRows) parts.push(meta.missingRows + " 段正文缺失未计入");
       setFilterInfo(parts.join(" · "));

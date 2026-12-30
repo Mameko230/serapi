@@ -6,17 +6,33 @@
 
 ## 待发版摘要
 
-（暂无。2.6.1 的 E463、E471 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.6.1.md`；2.6.0 的 E460–E462、E464–E470 见归档的 `docs/archive/releases/RELEASE_2.6.0.md`；2.5.8 的 E458/E459 见归档的 `docs/archive/releases/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
+（待发版：E472 拒绝事务保存快照保护与草稿脏标记修正；E473 段列表新增独立「草稿」筛选。2.6.1 的 E463、E471 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.6.1.md`；2.6.0 的 E460–E462、E464–E470 见归档的 `docs/archive/releases/RELEASE_2.6.0.md`；2.5.8 的 E458/E459 见归档的 `docs/archive/releases/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
-| — | — | （2.6.1 已发布，待发版条目已清空） | — | — | — |
+| 待发版 | 缺陷修复 | 拒绝事务保存快照保护与旧刷新草稿脏标记修正（E472） | 待开 PR | lead | 离线通过，待真机 |
+| 待发版 | 界面功能 | 段列表新增独立「草稿」筛选（E473） | 待开 PR | lead | 离线通过，待真机 |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E473 段列表新增独立「草稿」筛选（2026-12-30，B 类界面功能）
+
+- **需求（用户确认）**：退出前需要处理未保存草稿；段列表新增独立的「草稿」入口，显示当前文档所有本地草稿段（内存未保存编辑 + 已落盘但本次尚未恢复/未加载详情的草稿），排除很快结束且被筛选保留语义冻结的「待核验」段。
+- **实现**：`full-filter` 的 `drafts` 分类是本地条件，不走 memoQ 原生状态过滤；`persistence-core.draftRowNumbers` 枚举当前文档 v3/v2 草稿行（支持按已加载 key 与稠密 rowId 映射），`filter-run` 汇总内存 `_dirty/_userEdited` 与落盘草稿、排除 `_confirmSettling`，并支持叠加关键词/高级条件。`segment-list` 对只有落盘草稿、尚未恢复的行显示「待恢复」标记而保持服务端摘要；应用重启/未加载段的草稿也能被筛出。筛选完成后沿用 E471 完整静态结果列表与后台只读补齐，不自动恢复草稿正文；草稿筛选在保存/确认/拒绝等状态变化后重新求值，已处理行退出工作队列。
+- **守卫**：`tests/test_status_filter.js`（分类常量、草稿本地条件不读服务端/原生过滤、草稿与文本交集）、`tests/test_filter_run.js::draftsFilterUsesLocalDraftStateAndExcludesPendingVerification`（内存草稿+落盘草稿、排除待核验、状态变化重算、解决后移出队列）、`tests/test_persistence_core.js`（v3 已加载/未加载稠密行、旧 v2 草稿、其他文档隔离）、`tests/test_filter_full_list.js`（待恢复标记与待核验不显示标记）、`tests/test_full_document_ops.py`（独立草稿按钮 markup）。
+- **边界/数据**：只读取本机 localStorage 草稿键与内存段状态、只对既有草稿做筛选/标记；不自动恢复/丢弃/改写草稿；不改写回/确认/状态权威或存储 schema；无新网络目的地。
+
+### E472 拒绝已拒绝段偶发旧正文+草稿徽标（2026-12-30，B 类缺陷修复）
+
+- **现象（用户反馈）**：对一个状态为拒绝的段编辑后立刻再次拒绝；拒绝成功自动前进，随后切去浏览其它窗口一段时间，回到 Serapi 时该拒绝段预览和编辑区都显示编辑前旧正文并出现「草稿」徽标；服务端未当场核对。
+- **根因**：拒绝事务保存写入的新正文后，等待服务端 reject 回执期间仍可能收到旧的 detail/listRows 刷新；旧刷新把该段模型改回旧正文并留下脏标记，或把保存快照清掉后由迟到旧副本覆盖。`rejectCurrentSegment` 在回执后仅依据 `_dirty/_userEdited` 与 `localEditSeq` 判断是否保留新编辑，旧的脏标记会被误当成用户新编辑，于是保留旧内容草稿；同时老刷新在 reject 等待期间可覆盖保存结果。用户编辑动作才应通过 `localEditSeq` 增长表示，单纯旧刷新置脏不应算新编辑。
+- **修复**：`rejectCurrentSegment` 在保存成功后捕获刚写入的正文/runs/server baseline/localWritten 权威快照；reject 等待期间若没有 `localEditSeq` 增长，回执后恢复该快照、清脏标记、保留 `_localWrittenTgt` 并递增本地序号使旧 detail 失效；真正的新编辑仍按 `localEditSeq` 保留为草稿。`engine-sync` 的远端投影/虚拟 patch、`segment-detail` 的 localEditing 与 `editor-input.reconcile` 在 `_rejecting` 期间不再覆盖保存内容。
+- **守卫**：`tests/test_reject_transaction.js::staleDirtyRefreshDuringRejectKeepsSavedSnapshot`（reject 等待期间旧正文+脏标记回灌但无 localEditSeq 变化，回执后必须恢复新正文、清草稿徽标、保留写回权威并自动前进；真新编辑保留的既有守卫继续覆盖）。
+- **边界/数据**：只改拒绝事务内存快照/远端覆盖保护；不改变 PUT/reject 协议、状态权威、草稿存储格式或网络目的地；回滚为 revert write-back/engine-sync/segment-detail/editor-input 相关改动与守卫/文档。
 
 ### E471 筛选结果只显示一小块且滚动卡顿：恢复完整静态结果列表与后台正文补齐（2026-12-29，B 类缺陷修复）
 

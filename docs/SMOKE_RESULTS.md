@@ -478,4 +478,10 @@
 - **P0 说明**：本轮未改 P0 写回/确认/状态事务、canonical Tag 或存储 schema；P0 真机证据沿用既有真机证据，不把本轮离线/dev 结果写成真机通过。
 - **发布结果（2026-12-29）**：`v2.6.1` 已由 tag workflow 发布为 **latest**（非 prerelease），Release <https://github.com/Mameko230/serapi/releases/tag/v2.6.1>；最终 CI 资产 `Serapi-Setup-2.6.1.exe`：**143,004,303 bytes**，SHA256 `8b2fc37c79a6bd44275d8d3a6ec955237f39ce55824258882a6b3eddcff588c6`（API digest 一致；Run 52498412676）；Release body 含 `## 更新摘要`、`## P0 证据`、`installer:` checksum 行。
 
+## 2026-12-30 E472/E473 离线守卫（dev/安装版待复测）
+
+- **E472 拒绝旧刷新保护**：`tests/test_reject_transaction.js::staleDirtyRefreshDuringRejectKeepsSavedSnapshot` 模拟 reject 等待期间旧正文+脏标记回灌但无 `localEditSeq` 变化，回执后恢复保存正文、清草稿徽标、保留写回权威并自动前进；既有“真新编辑保留”守卫继续通过。仅离线行为验证，未在 dev/真实 memoQ 复测该偶发时序。
+- **E473 独立草稿筛选**：`tests/test_status_filter.js`（草稿本地条件不读服务端/原生过滤、文本交集）、`tests/test_filter_run.js`（内存+落盘草稿、排除待核验、状态变化重算、处理完移出队列）、`tests/test_persistence_core.js`（v3/v2 草稿行与文档隔离）、`tests/test_filter_full_list.js`（待恢复标记）、`tests/test_full_document_ops.py`（独立按钮 markup）通过；全量 221/221、Electron 17/17、check_arch PASS。仅离线，待 dev/安装版目检与恢复对话框路径复测。
+- **边界**：未改 P0 写回/确认/状态事务、canonical Tag 或存储 schema；不把本轮离线结果写成真机通过。
+
 历史窗口（v2.4.1 及更早、2026-12-18 前证据）见 [archive/smoke/SMOKE_RESULTS_2026-12-18.md](archive/smoke/SMOKE_RESULTS_2026-12-18.md)。
