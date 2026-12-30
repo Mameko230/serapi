@@ -309,10 +309,21 @@ body.dark.has-window-bg .editor { background: rgba(30, 34, 35, var(--editor-alph
 .ghost-btn { border: 1px solid var(--line-soft); border-radius: 7px; background: var(--raised); color: var(--muted); padding: 5px 9px; font: 600 10px/1.2 var(--font-ui); white-space: nowrap; cursor: pointer; }
 #filterBtn { width: 27px; height: 27px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .ghost-btn:hover { background: var(--row-hover); }
-.filters { display: flex; align-items: center; gap: 3px; padding: 0 11px 8px; }
+.filters {
+  display: flex; align-items: center; gap: 3px; padding: 0 11px 6px; margin-bottom: 4px;
+  flex: 0 0 auto; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain;
+  scroll-padding-inline: 11px;
+}
+.filters .filter { flex: 0 0 auto; }
+.filters::-webkit-scrollbar { height: 6px; }
+.filters::-webkit-scrollbar-button { display: none; }
+.filters::-webkit-scrollbar-track { background: transparent; }
+.filters::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 38%, transparent); border-radius: 999px; }
+.filters::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 .filter { display: inline-flex; align-items: center; justify-content: center; min-height: 22px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-family: var(--font-ui); font-size: var(--ui-font-control-size); font-weight: var(--ui-font-control-weight); line-height: 1; padding: 0 7px; white-space: nowrap; cursor: pointer; }
 .filter:hover { background: var(--row-hover); color: var(--body); }
 .filter.active { background: var(--jade-soft); color: var(--jade); font-weight: 700; }
+.filter:focus-visible { outline: 2px solid var(--jade); outline-offset: -2px; }
 .tm-return { display: block; width: calc(100% - 16px); margin: 0 8px 7px; padding: 5px 8px; border: 1px solid color-mix(in srgb, var(--jade) 24%, var(--line-soft)); border-radius: 8px; background: color-mix(in srgb, var(--jade-soft) 56%, var(--raised)); color: var(--jade); font: 600 var(--ui-font-caption)/1.4 var(--font-ui); text-align: left; cursor: pointer; }
 .tm-return[hidden] { display: none; }
 .tm-return:hover { background: var(--jade-soft); }

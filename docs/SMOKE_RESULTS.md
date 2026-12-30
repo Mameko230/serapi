@@ -491,4 +491,10 @@
 - **Ctrl+Enter watcher 受控演练**：在 dev 合成测试文档第 3 段暂时消费掉 confirm ack 以强制走只读 watchdog，并在「待核验」期间把目标段模型改成旧正文。status pin 过期后 watchdog 只读得到 reviewer2，自动恢复刚保存正文、清 `_dirty/_userEdited`、草稿别名归零并递增 localSeq；随后通过真实保存恢复该段为编辑状态。该演练证明源码 dev 的终态回调链，不代表真实网络回执丢失、真实 detail 响应乱序或安装版复测。
 - **边界**：本次改动清理既有草稿别名的删除范围并增加确认事务内存快照/终态保护；不改草稿 schema、PUT/确认协议、rowId、自动前进或网络；未在真实 memoQ 文档/安装版复测。
 
+## 2026-12-30 E475 段列表状态筛选横向滚动与间距（dev 目检通过，安装版待复测）
+
+- **现象与修复**：默认左栏 306px 时状态筛选 `scrollWidth=327`、`clientWidth=304`，右侧「草稿」被父级 `overflow:hidden` 裁切；`.filters` 现为单行横向滚动，按钮 `flex:0 0 auto` 不压缩，6px 自定义滚动条（透明轨道、`--muted` 38% 滑块、hover 提亮、隐藏箭头按钮），底部 6px padding + 4px margin 将按钮到文本搜索间距由 8px 拉开到 16px，并补 `:focus-visible` 青绿内描边。
+- **dev**：1600×1000 dev 合成测试文档、深色玻璃主题、左栏 306px；滚动条可见，最大横向滚动 23px，滚到底「草稿」完整可见；高级筛选浮层 `top=246`、筛选条底 `239.5`，未被新间距遮挡；筛选按钮顺序、`aria-pressed` 与筛选行为不变。
+- **未覆盖**：本轮只目检深色玻璃主题；浅色/无背景模式依赖同一主题 token，未安装版/窄至 220px 左栏复测。离线 CSS 契约由 `tests/test_full_document_ops.py` 覆盖。
+
 历史窗口（v2.4.1 及更早、2026-12-18 前证据）见 [archive/smoke/SMOKE_RESULTS_2026-12-18.md](archive/smoke/SMOKE_RESULTS_2026-12-18.md)。

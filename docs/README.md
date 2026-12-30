@@ -77,8 +77,8 @@ docs/
 
 - 版本：`2.6.1`（latest）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
-- 分支：`main`（以 `git branch --show-current` 与 `git log -1` 为准）；v2.6.1 发布后已合入 E472/E473/E474 与 ADR-0034 的未发版修复
+- 分支：`main`（以 `git branch --show-current` 与 `git log -1` 为准）；v2.6.1 发布后已合入 E472/E473/E474/E475 与 ADR-0034 的未发版修复
 - 门禁（2026-12-30）：`check_arch PASS`、`full 222/222`、Electron contracts `17/17`；PR 元数据由既有 PR CI 的 governance 检查读取事件正文校验
-- ADR：34 份（含 ADR-0032 单一语义路径与结构性不变式、ADR-0033 本地数据最小化/隐私默认值/诊断边界、ADR-0034 确认 watchdog 终态与保存快照结算保护）；P0/写回语义见 2026-12-27 v2.5.7 安装版真机证据 + 既有安装版/打包版真机历史 + 2.6.1 离线/dev 守卫；E474 已做离线全量与 dev 受控演练，真实网络回执丢失与安装版仍待真机；见 SMOKE_RESULTS 与 release-evidence
+- ADR：34 份（含 ADR-0032 单一语义路径与结构性不变式、ADR-0033 本地数据最小化/隐私默认值/诊断边界、ADR-0034 确认 watchdog 终态与保存快照结算保护）；P0/写回语义见 2026-12-27 v2.5.7 安装版真机证据 + 既有安装版/打包版真机历史 + 2.6.1 离线/dev 守卫；E474 已做离线全量与 dev 受控演练，真实网络回执丢失与安装版仍待真机；E475 状态筛选栏滚动/间距由离线 CSS 守卫与 dev 目检覆盖；见 SMOKE_RESULTS 与 release-evidence
 - 已发版：v2.6.1（2026-12-29，latest）；2.6.1 说明见 [release/RELEASE_2.6.1.md](release/RELEASE_2.6.1.md)；2.6.0 见 [archive/releases/RELEASE_2.6.0.md](archive/releases/RELEASE_2.6.0.md)；2.5.8 见 [archive/releases/RELEASE_2.5.8.md](archive/releases/RELEASE_2.5.8.md)；2.5.7 见 [archive/releases/RELEASE_2.5.7.md](archive/releases/RELEASE_2.5.7.md)
 - 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md)；当前待发版以 [UNRELEASED.md](UNRELEASED.md) 为准
