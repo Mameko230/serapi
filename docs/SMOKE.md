@@ -1926,3 +1926,14 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 4. 对照：保存/确认失败、真实新编辑、回退与文档切换代次变化仍按既有语义保留草稿；Ctrl+S/Ctrl+Enter 的 rowId 与账号/权限/状态规则不变；不自动重确认、不补写正文。
 5. 守卫：`tests/test_draft_cleanup.js`、`tests/test_persistence_core.js`、`tests/test_quiet_notifications.js`、`tests/test_confirm_coordinator.js`、`tests/test_confirm_settlement.js`、`tests/test_write_flow_guards.js::confirmSettlementRestoresSavedSnapshotAndInvalidatesStaleRefresh`；全量离线与 Electron contracts。
 6. 结果：☐ 待真机复测；dev 合成测试文档已确认 Ctrl+S 清除当前行历史别名、保存后旧恢复选择无效，以及 reviewer2 watchdog 结算恢复保存正文；离线通过仅记“已实现，待真机验证”。
+
+## E475 段列表状态筛选横向滚动与间距（2026-12-30，dev 通过，待安装版）
+
+> 状态：☐ 待浅色/无背景主题与安装版窗口宽度复测；仅使用合成测试文档。
+
+1. 使用默认左栏宽度（约 306px）打开合成测试文档，查看状态筛选行：全部「未开始/编辑/确认/R1/R2/拒绝/草稿」必须都在单行内，右侧不得出现无提示裁切；状态行下方可见细横向滚动条。
+2. 横向滚动到最右端，「草稿」按钮完整可见、可点击并正常切换；滚动回最左端后「全部」完整可见；按钮文字不得缩小、换行或省略，分类顺序与 `aria-pressed` 状态不变。
+3. 鼠标/触控板滚动条不显示旧式左右箭头；轨道透明、滑块使用主题语义色，hover 时提亮。状态行与下方文本搜索框之间保留清晰间距；打开「筛选」高级浮层时不得覆盖筛选行。
+4. 键盘 Tab 进入筛选按钮时可见青绿内描边；浅色/无背景主题与更窄左栏（220px）仍可横向滚动，不把滚动条或标签裁出面板。
+5. 守卫：`tests/test_full_document_ops.py`（横向滚动、单行不压缩、6px 滚动条、隐藏箭头、底部 padding/margin、焦点环 CSS 契约）。
+6. 结果：dev 1600×1000、左栏 306px、深色玻璃主题已验证滚动条可见、最大横向滚动 23px、滚到底「草稿」完整可见、与文本筛选间距 8→16px、高级浮层不覆盖；浅色/无背景与安装版待复测。

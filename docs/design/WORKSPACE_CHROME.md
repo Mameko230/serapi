@@ -85,3 +85,10 @@
 - **右栏参考 / QA 页签**：`.rail-tabs` 内的独立 `.rail-tab-indicator` 是唯一指示条；active `::after` 保持透明占位。指示条固定 `width: 1px`，只通过 `transform: translateX(offsetLeft) scaleX(offsetWidth)` 在 `160ms` 内滑动与伸展（不动画 `width`）。进入面板用 `rail-pane-in 160ms` 从 `translateY(6px)` + `opacity: 0` 淡入；离场继续立即 `hidden`，保证无重复/过期面板。窗口尺寸变化与 `ResizeObserver` 会重新对齐；主页模式隐藏 rail 时指示条可为 0，进入工作区后自动恢复。
 - 动效 token、禁止项和降级规则以 [MOTION.md](MOTION.md) 为准；`mask-image` 仅用于启动幕布固定覆盖层。
 - 守卫：`tests/test_startup_motion.py`、`tests/test_home_view.js`、`tests/test_chrome_layout.js`、`tests/test_ui_config.js`；SMOKE E376。
+
+## 11. 段列表状态筛选栏（E475）
+
+- 状态筛选保持单行，不换行、不压缩标签；内容超出左栏宽度时使用固定 6px 的横向滚动条，轨道透明、滑块用 `--muted` 语义 token，hover 提亮；不显示旧式箭头按钮。筛选按钮和滚动容器均不参与纵向压缩。
+- 筛选栏底部保留 6px padding 与 4px margin，与下方文本搜索栏形成独立间距；滚动条不挤压标签、不改变分类顺序。
+- 筛选按钮保留原生 button、`aria-pressed` 与可见 `:focus-visible` 青绿内描边；横向裁切不得移除键盘焦点指示。
+- 滚动条、间距与焦点环由 `tests/test_full_document_ops.py` 的 CSS 契约守住，视觉/几何由 dev 合成文档目检；`docs/SMOKE.md` E475。

@@ -20,7 +20,7 @@
 
 本文件只保留静态层无法行为化的部分：
 - `docs/design/FULL_DOCUMENT_OPS.md` 的操作/策略/待真机契约（docs）；
-- `index.html` 过滤按钮的 data-filter / aria-pressed 最小标记（UI 接线）；
+- `index.html` 过滤按钮的 data-filter / aria-pressed 最小标记，以及 `styles.css` 状态筛选行的横向滚动/间距/焦点最小视觉契约；
 - `electron/engine-api-allowlist.json` 的过滤与全文扫描白名单（安全策略）；
 - LIMITATIONS / SMOKE / BUGS / FEATURE_GUARD_INDEX 账本登记（docs）。
 
@@ -36,6 +36,7 @@
   真实 filter-run.patchFilterCorpusRow 断言只补当前行、不重扫其它行。
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -460,6 +461,26 @@ def main():
         cursor = close
     assert keys == ["all", "unstarted", "edited", "confirmed", "r1", "r2", "rejected", "drafts"], keys
     assert "aria-pressed" in filters, "分类按钮必须保留无障碍按下状态"
+
+    # 状态筛选栏在默认左栏宽度下会超出；必须允许横向滚动而不能裁切标签。
+    # 这是稳定的视觉布局契约，无法用当前 Node 假 DOM 行为测试验证。
+    css = read("electron/workspace/styles.css")
+    filters_rule = re.search(r"\.filters\s*\{([^}]*)\}", css)
+    assert filters_rule, "styles.css 必须定义 .filters"
+    rule = re.sub(r"\s+", " ", filters_rule.group(1))
+    assert "overflow-x: auto" in rule, "状态筛选栏必须允许横向滚动而不是裁切"
+    assert "overflow-y: hidden" in rule, "状态筛选栏不能产生竖向滚动条"
+    assert "flex: 0 0 auto" in rule, "状态筛选栏应保持单行高度，不参与纵向压缩"
+    assert "padding: 0 11px 6px" in rule and "margin-bottom: 4px" in rule, \
+        "状态筛选栏需与下方文本筛选保持明确间距"
+    assert re.search(r"\.filters\s+\.filter\s*\{[^}]*flex:\s*0 0 auto", css), \
+        "状态筛选按钮不能被压缩截断；溢出应交给横向滚动"
+    assert re.search(r"\.filters::-webkit-scrollbar\s*\{[^}]*height:\s*6px", css), \
+        "状态筛选栏需要细横向滚动条"
+    assert re.search(r"\.filters::-webkit-scrollbar-button\s*\{[^}]*display:\s*none", css), \
+        "状态筛选栏滚动条不应显示旧式箭头按钮"
+    assert re.search(r"\.filter:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--jade\)", css), \
+        "滚动裁切不能移除筛选按钮的可见键盘焦点"
 
     # ------------------------------------------------------------------
     # 安全策略：全文过滤 / 全文扫描 / 状态 API 必须在 allowlist 中。

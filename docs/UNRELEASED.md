@@ -6,12 +6,13 @@
 
 ## 待发版摘要
 
-（待发版：E474 Ctrl+S/Ctrl+Enter 保存后旧草稿别名与确认 watchdog 终态；E472 拒绝事务保存快照保护与草稿脏标记修正；E473 段列表新增独立「草稿」筛选。2.6.1 的 E463、E471 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.6.1.md`；2.6.0 的 E460–E462、E464–E470 见归档的 `docs/archive/releases/RELEASE_2.6.0.md`；2.5.8 的 E458/E459 见归档的 `docs/archive/releases/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
+（待发版：E475 段列表状态筛选横向滚动与间距；E474 Ctrl+S/Ctrl+Enter 保存后旧草稿别名与确认 watchdog 终态；E472 拒绝事务保存快照保护与草稿脏标记修正；E473 段列表新增独立「草稿」筛选。2.6.1 的 E463、E471 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.6.1.md`；2.6.0 的 E460–E462、E464–E470 见归档的 `docs/archive/releases/RELEASE_2.6.0.md`；2.5.8 的 E458/E459 见归档的 `docs/archive/releases/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | 界面修复 | 段列表状态筛选横向滚动与间距（E475） | 待开 PR | lead | dev 目检通过 |
 | 待发版 | 缺陷修复 | Ctrl+S/Ctrl+Enter 保存后旧草稿别名与确认 watchdog 终态（E474） | 待开 PR | lead | dev 受控复测，安装版待真机 |
 | 待发版 | 缺陷修复 | 拒绝事务保存快照保护与旧刷新草稿脏标记修正（E472） | 待开 PR | lead | 离线通过，待真机 |
 | 待发版 | 界面功能 | 段列表新增独立「草稿」筛选（E473） | 待开 PR | lead | 离线通过，待真机 |
@@ -19,6 +20,14 @@
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E475 段列表状态筛选横向滚动与间距（2026-12-30，A 类界面修复）
+
+- **现象（用户反馈 + dev 测量）**：默认左栏约 306px 时，状态筛选行内容宽于容器，右侧「草稿」被裁切约 12px；筛选行与下方文本搜索的可见间距偏紧。
+- **根因**：`.filters` 是没有 `overflow` 的单行 flex，父级 `.segments` 使用 `overflow: hidden`，超出内容被裁切；按钮虽然不换行，但也没有横向滚动入口。筛选行底部仅有 8px padding，没有独立的行间节奏。
+- **修复**：`.filters` 改为单行横向滚动（`overflow-x: auto; overflow-y: hidden`），禁止纵向压缩，自身与筛选按钮都保持 `flex: 0 0 auto`，标签不缩小、不截断；新增 6px 主题 token 滚动条（透明轨道、`--muted` 38% 圆角滑块、hover 提亮、隐藏旧式箭头按钮），并保留 `overscroll-behavior: contain` 与 `scroll-padding-inline`。筛选行改为底部 6px + `margin-bottom: 4px`，与文本筛选的按钮到搜索框间距从 8px 拉开到 16px。新增 `:focus-visible` 青绿内描边，横向裁切下键盘焦点仍清晰可见。
+- **守卫**：`tests/test_full_document_ops.py` 的 CSS/标记契约守住横向滚动、单行不收缩、细滚动条、隐藏箭头、行间间距和焦点环；实际几何由 dev 合成测试文档复测。颜色只使用既有主题 token；本轮 dev 目检为深色玻璃主题，浅色/无背景模式沿用同一 token，安装版待复测。
+- **dev 验证**：1600×1000 窗口、左栏 306px 时 `scrollWidth=327`、`clientWidth=304`、最大横向滚动 23px；滚动到底后「草稿」完整可见；按钮到文本筛选间距 16px；高级筛选浮层仍在筛选行下方（`top=246`、筛选条底 `239.5`）；未改筛选语义、按钮顺序、aria-pressed 或写回/筛选逻辑。
 
 ### E474 Ctrl+S/Ctrl+Enter 后偶发旧草稿/假草稿徽标（2026-12-30，C 类缺陷修复）
 
