@@ -855,7 +855,7 @@ function applyDraftPayload(seg, plan) {
 function clearDraft(seg) {
   if (!seg) return;
   autosaveManager.cancel(seg);
-  try { localStorage.removeItem(draftKey(seg)); } catch (_) {}
+  try { window.SerapiPersistenceCore.removeDraftStorage(seg, currentDocumentUrl, localStorage); } catch (_) {}
 }
 
 // E298：草稿 = 崩溃日志，只写不自动恢复。detail 到达建立服务器基线后检查
@@ -887,7 +887,7 @@ function markDraftPending(seg) {
 
 function promptDraftRestore(seg) {
   const pending = seg && seg._draftPending;
-  if (!pending) return;
+  if (!pending) return; pending.localSeq = Number(seg._localEditSeq) || 0;
   const dialog = getDraftRestoreDialog();
   if (!dialog) return;
   const serverLines = Array.isArray(seg.tgtLines) && seg.tgtLines.length ? seg.tgtLines : [String(seg.tgt || "")];
@@ -898,7 +898,7 @@ function promptDraftRestore(seg) {
       : "该段存在未写回的本地草稿。请逐行比对后选择：恢复草稿、丢弃草稿，或稍后决定（下次进入该段会再次询问）。",
     serverLines,
     draftLines: pending.lines,
-  }).then((choice) => {
+  }).then((choice) => { if (!segments.includes(seg) || seg._draftPending !== pending || (Number(seg._localEditSeq) || 0) !== pending.localSeq) return;
     if (choice === "restore") {
       // 用户在逐行比对后显式选择恢复——即使 plan 判定 conflict 也照办
       //（冲突只是说服务器版本变了，选择权在用户）。
@@ -3065,11 +3065,11 @@ function clearConfirmWatchdog(key) {
   confirmCoordinator.clear(key);
 }
 
-function armConfirmWatchdog(seg, expectedText, localSeq) {
-  confirmCoordinator.arm(seg, expectedText, localSeq);
+function armConfirmWatchdog(seg, expectedText, localSeq, snapshot) {
+  confirmCoordinator.arm(seg, expectedText, localSeq, snapshot);
 }
 
-function armConfirmSettlement(seg, expectedText, localSeq, mappedStatus, rawStatus) { return confirmCoordinator.armSettlement(seg, expectedText, localSeq, mappedStatus, rawStatus); }
+function armConfirmSettlement(seg, expectedText, localSeq, mappedStatus, rawStatus, snapshot) { return confirmCoordinator.armSettlement(seg, expectedText, localSeq, mappedStatus, rawStatus, snapshot); }
 
 function rowsSignature(rows) {
   return (rows || []).map((row) => [

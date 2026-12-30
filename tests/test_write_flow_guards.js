@@ -48,6 +48,7 @@ function makeHarness(options) {
   const renders = [];
   const selected = [];
   const settlementCalls = [];
+  const watchdogCalls = [];
   const hitRefreshes = [];
   // Default to the healthy bridge health the app reports once the handshake
   // succeeded; tests may pass a mutable object so a failed bridge can recover.
@@ -105,9 +106,12 @@ function makeHarness(options) {
     noteFilterStatusChange: () => {}, patchFilterCorpusRow: () => {},
     nextVisibleSegmentFrom: () => opts.nextVisible || null,
     refreshVisibleStatuses: async (force) => { refreshCalls.push(!!force); },
-    scheduleStatusSync: () => {}, armConfirmWatchdog: () => {},
-    armConfirmSettlement: (target, expectedText, localSeq, mappedStatus, rawStatus) => {
-      settlementCalls.push({ target, expectedText, localSeq, mappedStatus, rawStatus });
+    scheduleStatusSync: () => {},
+    armConfirmWatchdog: (target, expectedText, localSeq, snapshot) => {
+      watchdogCalls.push({ target, expectedText, localSeq, snapshot });
+    },
+    armConfirmSettlement: (target, expectedText, localSeq, mappedStatus, rawStatus, snapshot) => {
+      settlementCalls.push({ target, expectedText, localSeq, mappedStatus, rawStatus, snapshot });
       return !!opts.settlementArmed;
     },
     traceStatusSources: () => {}, canUseFreshStatuses: async () => !!opts.freshStatuses,
@@ -124,7 +128,7 @@ function makeHarness(options) {
   // `deps`; everything else keeps the small default doubles above.
   Object.assign(deps, opts.deps || {});
   const api = context.window.SerapiWriteBack.create(deps);
-  return { api, seg, status, toasts, clearedDrafts, savedDrafts, writes, confirms, rejects, decisions, downgrade, refreshCalls, patchedStatuses, renders, selected, settlementCalls, hitRefreshes, bridge };
+  return { api, seg, status, toasts, clearedDrafts, savedDrafts, writes, confirms, rejects, decisions, downgrade, refreshCalls, patchedStatuses, renders, selected, settlementCalls, watchdogCalls, hitRefreshes, bridge };
 }
 
 async function serverWriteFailureKeepsLocalEdit() {
@@ -392,6 +396,49 @@ async function settlementCallbacksProjectOnlyVerifiedTerminalState() {
   assert.strictEqual(f.seg._confirmFailed, true);
   assert.deepStrictEqual(f.clearedDrafts, [], 'verification failure never clears the draft');
   assert.ok(!f.toasts.some((m) => m.includes('已核验')), 'verification failure must not be reported as final success');
+}
+
+async function confirmSettlementRestoresSavedSnapshotAndInvalidatesStaleRefresh() {
+  const h = makeHarness({ freshStatuses: false, settlementArmed: true, segment: { status: 'edited' } });
+  await h.api.saveCurrentSegment(true);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.strictEqual(h.watchdogCalls.length, 1, 'confirmation arms the watchdog with the saved snapshot');
+  const snapshot = h.watchdogCalls[0].snapshot;
+  assert.ok(snapshot, 'a saved confirmation snapshot is captured');
+  assert.strictEqual(snapshot.tgt, 'new');
+  assert.deepStrictEqual(Array.from(snapshot.tgtLines), ['new']);
+  assert.strictEqual(snapshot._serverTgt, 'new');
+  assert.strictEqual(snapshot._localWrittenTgt, 'new');
+  const seq = h.seg._localEditSeq;
+  h.api.handleRowActionResult({
+    action: 'confirm', ok: true, rowId: '6', requestId: h.confirms[0][2],
+    status: 'proofread', mappedStatus: 'reviewer2',
+  });
+  assert.strictEqual(h.settlementCalls.length, 1, 'the success ack arms settlement');
+  assert.strictEqual(h.settlementCalls[0].snapshot, snapshot,
+    'the saved snapshot is handed to the settlement verifier');
+  // A stale detail/list refresh can land without a real local edit; only its
+  // dirty flags are left behind. Settlement must still restore the saved body.
+  h.seg.tgt = 'old';
+  h.seg.tgtLines = ['old'];
+  h.seg.tgtRuns = [{ t: 'text', v: 'old' }];
+  h.seg._serverTgt = 'old';
+  h.seg._localWrittenTgt = undefined;
+  h.seg._writeDiverged = true;
+  assert.strictEqual(h.seg._localEditSeq, seq, 'the stale refresh did not create a real local edit');
+  h.api.handleConfirmSettled({ seg: h.seg, status: 'reviewer2', localSeq: seq, snapshot });
+  assert.strictEqual(h.seg.tgt, 'new', 'settlement restores the just-written text');
+  assert.deepStrictEqual(Array.from(h.seg.tgtLines), ['new']);
+  assert.strictEqual(h.seg.tgtRuns[0].v, 'new');
+  assert.strictEqual(h.seg._serverTgt, 'new', 'the stale server baseline is repaired');
+  assert.strictEqual(h.seg._localWrittenTgt, 'new',
+    'settlement keeps local write authority against later stale copies');
+  assert.strictEqual(h.seg._writeDiverged, undefined);
+  assert.strictEqual(h.seg._dirty, false);
+  assert.strictEqual(h.seg._userEdited, false);
+  assert.strictEqual(h.seg._localEditSeq, seq + 1,
+    'settlement invalidates detail/list requests started before the terminal state');
+  assert.deepStrictEqual(h.clearedDrafts, ['6']);
 }
 
 async function cleanRowWithoutChangesDoesNotWrite() {
@@ -878,6 +925,7 @@ async function malformedTargetTagStopsBeforePutAndKeepsDraft() {
   await earlyConfirmFailureToastIsNotOverwritten();
   await confirmAckKeepsDraftUntilQuietWindowSettlement();
   await settlementCallbacksProjectOnlyVerifiedTerminalState();
+  await confirmSettlementRestoresSavedSnapshotAndInvalidatesStaleRefresh();
   await confirmPendingRetainsDraftUntilTerminal();
   await serverWriteFailureKeepsLocalEdit();
   await writePolicyBlockDoesNotCallWrite();

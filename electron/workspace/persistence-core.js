@@ -339,6 +339,46 @@
     return next;
   }
 
+  // E474: localStorage can contain several historical aliases for the same
+  // document row (v2 URL spellings, v3 srcLen transitions). A successful save
+  // or explicit discard invalidates all of them for that row only; never touch
+  // another row, another document, or an ambiguous unscoped legacy draft.
+  function removeDraftStorage(seg, documentKey, storage) {
+    const canonical = canonicalDocumentKey(documentKey);
+    const rowKey = seg && seg.key !== undefined && seg.key !== null
+      ? String(seg.key) : (seg ? String(seg.no || "") : "");
+    if (!canonical || !rowKey || !storage || typeof storage.length !== "number"
+        || typeof storage.key !== "function" || typeof storage.removeItem !== "function") return 0;
+    const v3Prefix = "serapi:draft:v3:" + documentKeyHash(canonical) + ":" + rowKey + ":";
+    const v2Prefix = "serapi:draft:v2:";
+    const targets = [];
+    let length = 0;
+    try { length = Number(storage.length) || 0; } catch (_) { return 0; }
+    for (let i = 0; i < length; i += 1) {
+      let key = "";
+      try { key = String(storage.key(i) || ""); } catch (_) { continue; }
+      if (key.startsWith(v3Prefix)) { targets.push(key); continue; }
+      if (!key.startsWith(v2Prefix)) continue;
+      const rest = key.slice(v2Prefix.length);
+      const sep = rest.indexOf(":");
+      if (sep < 1) continue;
+      let raw = "";
+      try { raw = decodeURIComponent(rest.slice(0, sep)); } catch (_) { continue; }
+      if (canonicalDocumentKey(raw) !== canonical) continue;
+      const suffix = rest.slice(sep + 1);
+      const rowSep = suffix.lastIndexOf(":");
+      if (rowSep > 0 && suffix.slice(0, rowSep) === rowKey) targets.push(key);
+    }
+    let removed = 0;
+    for (const key of targets) {
+      try {
+        storage.removeItem(key);
+        if (storage.getItem(key) === null) removed += 1;
+      } catch (_) {}
+    }
+    return removed;
+  }
+
   // Enumerate row numbers that have a persisted draft for one document.
   // This is used by the standalone "drafts" filter so rows whose details have
   // not been loaded yet are still visible before the user exits.
@@ -472,6 +512,7 @@
     stableKeyHash,
     hashedKeyAlias,
     draftRowNumbers,
+    removeDraftStorage,
     isHashedKeyAlias,
     normalizeRowMemoryMap,
     normalizeQuickTermMap,

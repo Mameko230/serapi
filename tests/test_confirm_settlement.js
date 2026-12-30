@@ -79,8 +79,9 @@ function setup(options = {}) {
   // Successful confirm: the ack (already backed by two bridge reads) is checked
   // once more immediately; no fixed delay and no second timer.
   let env = setup({ statuses: ['reviewer2'] });
-  env.api.arm(env.seg, 'A final', 1);
-  assert.strictEqual(env.api.armSettlement(env.seg, 'A final', 1, 'reviewer2', 'proofread'), true);
+  const savedSnapshot = { tgt: 'A final', tgtLines: ['A final'], _localWrittenTgt: 'A final' };
+  env.api.arm(env.seg, 'A final', 1, savedSnapshot);
+  assert.strictEqual(env.api.armSettlement(env.seg, 'A final', 1, 'reviewer2', 'proofread', savedSnapshot), true);
   assert.strictEqual(timers.size, 1, 'old pending watchdog timer is replaced by settlement');
   assert.strictEqual(Array.from(timers.values())[0].ms, 0, 'settlement readback starts immediately after the ack');
   const pin = env.statusAuthority.get('row-a');
@@ -90,6 +91,8 @@ function setup(options = {}) {
   assert.strictEqual(env.settled[0].status, 'reviewer2');
   assert.strictEqual(env.settled[0].mappedStatus, 'reviewer2');
   assert.strictEqual(env.settled[0].localSeq, 1);
+  assert.strictEqual(env.settled[0].snapshot, savedSnapshot,
+    'the saved snapshot reaches the settlement callback together with the verify result');
   assert.strictEqual(env.regressed.length, 0);
   assert.strictEqual(env.failures.length, 0);
   assert.strictEqual(env.calls.filter((m) => m === 'rowStatuses').length, 1, 'exactly one readonly status read after the ack');

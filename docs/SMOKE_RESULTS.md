@@ -484,4 +484,11 @@
 - **E473 独立草稿筛选**：`tests/test_status_filter.js`（草稿本地条件不读服务端/原生过滤、文本交集）、`tests/test_filter_run.js`（内存+落盘草稿、排除待核验、状态变化重算、处理完移出队列）、`tests/test_persistence_core.js`（v3/v2 草稿行与文档隔离）、`tests/test_filter_full_list.js`（待恢复标记）、`tests/test_full_document_ops.py`（独立按钮 markup）通过；全量 221/221、Electron 17/17、check_arch PASS。仅离线，待 dev/安装版目检与恢复对话框路径复测。
 - **边界**：未改 P0 写回/确认/状态事务、canonical Tag 或存储 schema；不把本轮离线结果写成真机通过。
 
+## 2026-12-30 E474 Ctrl+S/Ctrl+Enter 草稿与确认终态（离线全量 + dev 部分证据）
+
+- **离线**：离线全量 **222/222**、Electron contracts **17/17**、`check_arch` PASS（34 ADR）。新增/更新守卫覆盖：当前文档当前行全部 v3/v2 草稿别名清理且跨行/跨文档不误删；保存后旧恢复/丢弃选择不生效；Ctrl+Enter 回执丢失时 watchdog 的 confirmed 稳定或 reviewer2 终态走统一结算；结算恢复保存快照、清 dirty/草稿并递增 localSeq；真实新编辑/回退仍保留草稿。
+- **dev 合成测试文档（2500 段，隔离 dev profile）**：在当前段布置 3 个同文档同段草稿别名（当前 v3 + 2 个历史 v2 URL 别名）后按 Ctrl+S，保存成功、该行草稿别名为 0；离开再回该段未弹旧草稿恢复。制造真实草稿恢复对话框后，在框仍打开时进入脏态并按 Ctrl+S，再点「恢复草稿」：正文保持保存值、无 dirty、旧草稿标记未进入模型，草稿别名为 0。
+- **Ctrl+Enter watcher 受控演练**：在 dev 合成测试文档第 3 段暂时消费掉 confirm ack 以强制走只读 watchdog，并在「待核验」期间把目标段模型改成旧正文。status pin 过期后 watchdog 只读得到 reviewer2，自动恢复刚保存正文、清 `_dirty/_userEdited`、草稿别名归零并递增 localSeq；随后通过真实保存恢复该段为编辑状态。该演练证明源码 dev 的终态回调链，不代表真实网络回执丢失、真实 detail 响应乱序或安装版复测。
+- **边界**：本次改动清理既有草稿别名的删除范围并增加确认事务内存快照/终态保护；不改草稿 schema、PUT/确认协议、rowId、自动前进或网络；未在真实 memoQ 文档/安装版复测。
+
 历史窗口（v2.4.1 及更早、2026-12-18 前证据）见 [archive/smoke/SMOKE_RESULTS_2026-12-18.md](archive/smoke/SMOKE_RESULTS_2026-12-18.md)。

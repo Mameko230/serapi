@@ -1,23 +1,33 @@
 # 未发版变更
 
 > 基线：`v2.6.1`
-> 最后更新：2026-12-29
+> 最后更新：2026-12-30
 > 维护规则：**每个合入 `main` 的功能或修复，作者在同一个 PR 里加一条**。`CHANGELOG.md` 只收已发布版本；`docs/release-evidence.json` 的 `notes` 是 Release body 摘要的来源，最终正文由 `scripts/release_notes.py` 生成，不在这里写发布历史。
 
 ## 待发版摘要
 
-（待发版：E472 拒绝事务保存快照保护与草稿脏标记修正；E473 段列表新增独立「草稿」筛选。2.6.1 的 E463、E471 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.6.1.md`；2.6.0 的 E460–E462、E464–E470 见归档的 `docs/archive/releases/RELEASE_2.6.0.md`；2.5.8 的 E458/E459 见归档的 `docs/archive/releases/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
+（待发版：E474 Ctrl+S/Ctrl+Enter 保存后旧草稿别名与确认 watchdog 终态；E472 拒绝事务保存快照保护与草稿脏标记修正；E473 段列表新增独立「草稿」筛选。2.6.1 的 E463、E471 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.6.1.md`；2.6.0 的 E460–E462、E464–E470 见归档的 `docs/archive/releases/RELEASE_2.6.0.md`；2.5.8 的 E458/E459 见归档的 `docs/archive/releases/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
+| 待发版 | 缺陷修复 | Ctrl+S/Ctrl+Enter 保存后旧草稿别名与确认 watchdog 终态（E474） | 待开 PR | lead | dev 受控复测，安装版待真机 |
 | 待发版 | 缺陷修复 | 拒绝事务保存快照保护与旧刷新草稿脏标记修正（E472） | 待开 PR | lead | 离线通过，待真机 |
 | 待发版 | 界面功能 | 段列表新增独立「草稿」筛选（E473） | 待开 PR | lead | 离线通过，待真机 |
 
 ## 详细记录
 
 <!-- 发版时将此处内容整理到 CHANGELOG.md 与 docs/release-evidence.json（notes），并清空待发版条目；Release body 由 scripts/release_notes.py 生成。-->
+
+### E474 Ctrl+S/Ctrl+Enter 后偶发旧草稿/假草稿徽标（2026-12-30，C 类缺陷修复）
+
+- **现象（用户反馈）**：Ctrl+S 或 Ctrl+Enter 保存后，偶尔出现编辑前旧正文或「草稿」徽标；用户不确定是否之前落盘草稿重新顶上。
+- **根因**：① `clearDraft` 只删除当前 `resolveDraftStorageKey` 返回的一个键，历史 v2 URL 别名、v3 srcLen 别名可残留；下次 detail 懒迁移会重新发现旧草稿。② 已打开的草稿恢复对话框在保存成功后仍可执行旧选择，恢复旧快照或删除新草稿；回调未校验 `localEditSeq` 与段对象身份。③ Ctrl+Enter 保存后 `_userEdited/_dirty` 仍为 true，watchdog 将其误判为新编辑而在读回前取消；即使读到 confirmed/reviewer2 也只 `clear(key)`，不清脏标记与草稿；确认结算也未恢复刚保存快照并向在途旧 detail 失效本地序号。
+- **修复**：`persistence-core.removeDraftStorage` 按当前文档+当前 rowId 清理全部 v3/v2 草稿别名（跨 srcLen、历史 URL），不碰其它行/文档/无作用域旧键；`app.clearDraft` 接入该入口。草稿恢复对话框在打开时记录 `localSeq`，选择生效前校验段对象仍在、`_draftPending` 仍是同一项且 `localSeq` 未变；保存或新编辑后旧选择不生效。`confirm-coordinator` 的 pending watchdog 不再把刚保存的 `_userEdited` 当成新编辑，改由 `_localEditSeq` 判断；confirmed 稳定或 reviewer2 终态后走统一 `onSettled` 并清 status pin。确认保存快照随协调器状态透传，`handleConfirmSettled` 在 `localSeq` 匹配时恢复刚写入正文/runs/baseline/写回权威、清 dirty/草稿并递增 `_localEditSeq`。真实新编辑、回退与失败仍保留草稿，不自动重确认。
+- **守卫**：`tests/test_draft_cleanup.js`（真实 app clearDraft + persistence owner 清理全部别名）、`tests/test_persistence_core.js`（v3/v2/历史 URL/srcLen 清理与跨行/跨文档隔离）、`tests/test_quiet_notifications.js`（保存后旧恢复/丢弃选择失效、段对象替换后不生效）、`tests/test_confirm_coordinator.js`（watchdog confirmed 稳定与 reviewer2 终态都必须走统一结算；刚保存的 `_userEdited/_dirty` 不取消，localSeq 增长仍取消）、`tests/test_confirm_settlement.js`（快照随结算回调）、`tests/test_write_flow_guards.js::confirmSettlementRestoresSavedSnapshotAndInvalidatesStaleRefresh`（旧刷新后恢复保存正文、清 draft、递增 localSeq）。
+- **dev 验证（合成测试文档，dev profile）**：在当前段同时布置 3 个同文档同段草稿别名（当前 v3 + 历史 v2 查询/片段 URL 别名）后按 Ctrl+S，保存成功且别名数为 0；离开再回到该段未再弹草稿恢复。打开真实草稿恢复框后在框内重新进入脏态并 Ctrl+S，顶部提示已保存、草稿别名为 0；点击旧的「恢复草稿」后正文仍为保存内容、`_dirty=false`、旧草稿标记未进入模型。另在 dev 合成测试文档第 3 段受控消费 confirm ack 并在待核验期间模拟旧正文回灌：watchdog 在 status pin 过期后只读得到 reviewer2，自动恢复保存正文、清 dirty/userEdited、草稿别名归零并递增 localSeq；随后恢复该段为编辑状态。该演练只代表源码 dev + 合成测试文档，不代表真实网络丢回执或安装版复测。
+- **边界/数据**：改动草稿存储「清理哪些别名」与确认事务的内存快照/终态投影，不改草稿 schema、PUT/确认协议、rowId、状态映射、自动前进或网络目的地；ADR-0034 统一确认 watchdog 终态与快照边界。回滚为 revert persistence-core/app/confirm-coordinator/write-back 相关改动、ADRs/守卫与文档。
 
 ### E473 段列表新增独立「草稿」筛选（2026-12-30，B 类界面功能）
 

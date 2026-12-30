@@ -83,4 +83,30 @@ draftMem.setItem('serapi:draft:v2:' + encodeURIComponent('https://example.test/d
 assert.deepStrictEqual(Array.from(P.draftRowNumbers(eightSegments, 'https://example.test/doc/a', draftMem)),
   [2, 3, 8], 'drafts filter must see loaded, unloaded dense, and legacy rows of this document only');
 assert.deepStrictEqual(Array.from(P.draftRowNumbers(eightSegments, 'not a url', draftMem)), []);
+// E474: clearing a saved row must remove every draft alias for that document
+// and row, including historical URL aliases and old srcLen keys. Other rows,
+// other documents, and unscoped ambiguous drafts must remain untouched.
+const cleanupMem = { data: {}, get length() { return Object.keys(this.data).length; }, key(i) { return Object.keys(this.data)[i] || null; }, getItem(k) { return this.data[k] === undefined ? null : this.data[k]; }, setItem(k, v) { this.data[k] = String(v); }, removeItem(k) { delete this.data[k]; } };
+const row = { key: '6', src: 'same source' };
+const currentV3 = P.draftStorageKey(row, 'https://example.test/doc/a');
+const oldLenV3 = 'serapi:draft:v3:' + P.documentKeyHashForUrl('https://example.test/doc/a') + ':6:2';
+const legacyA = 'serapi:draft:v2:' + encodeURIComponent('https://example.test/doc/a?view=old') + ':6:13';
+const legacyB = 'serapi:draft:v2:' + encodeURIComponent('https://example.test/doc/a#legacy') + ':6:13';
+const otherRow = P.draftStorageKey({ key: '7', src: 'same source' }, 'https://example.test/doc/a');
+const otherDoc = P.draftStorageKey(row, 'https://example.test/doc/b');
+const unscoped = 'serapi:draft:6:13';
+for (const key of [currentV3, oldLenV3, legacyA, legacyB, otherRow, otherDoc, unscoped]) {
+  cleanupMem.setItem(key, 'synthetic-draft');
+}
+assert.strictEqual(P.removeDraftStorage(row, 'https://example.test/doc/a', cleanupMem), 4,
+  'successful save/discard clears every current-document current-row alias');
+assert.strictEqual(cleanupMem.getItem(currentV3), null);
+assert.strictEqual(cleanupMem.getItem(oldLenV3), null);
+assert.strictEqual(cleanupMem.getItem(legacyA), null);
+assert.strictEqual(cleanupMem.getItem(legacyB), null);
+assert.strictEqual(cleanupMem.getItem(otherRow), 'synthetic-draft', 'another row is untouched');
+assert.strictEqual(cleanupMem.getItem(otherDoc), 'synthetic-draft', 'another document is untouched');
+assert.strictEqual(cleanupMem.getItem(unscoped), 'synthetic-draft', 'ambiguous unscoped drafts stay untouched');
+assert.strictEqual(P.removeDraftStorage(row, 'https://example.test/doc/a', cleanupMem), 0,
+  'repeating cleanup is idempotent');
 console.log('PERSISTENCE_CORE_TEST: PASS');
