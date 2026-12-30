@@ -308,6 +308,14 @@ async function saveCurrentSegmentInner(confirm, options) {
     seg._localEditSeq = (seg._localEditSeq || 0) + 1;
     if (confirm && confirmTx) {
       confirmTx.savedSeq = seg._localEditSeq;
+      confirmTx.savedSnapshot = {
+        tgt: seg.tgt,
+        tgtLines: Array.isArray(seg.tgtLines) ? seg.tgtLines.slice() : seg.tgtLines,
+        tgtRuns: seg.tgtRuns,
+        _serverTgt: seg._serverTgt,
+        _localWrittenTgt: seg._localWrittenTgt,
+        _hasTags: seg._hasTags,
+      };
       confirmTransactions.set(confirmTx.requestId, confirmTx);
     }
     seg._draftRestored = false;
@@ -316,7 +324,7 @@ async function saveCurrentSegmentInner(confirm, options) {
     else if (shouldWrite) getStatusDowngradeAllowed().add(String(seg.key));
     // memoQ 原生 autosave 可能晚到：watchdog 只读核对，未收敛时保留现场，绝不自动二次确认或覆盖后续编辑。
     if (confirm) {
-      armConfirmWatchdog(seg, joined, seg._localEditSeq);
+      armConfirmWatchdog(seg, joined, seg._localEditSeq, confirmTx && confirmTx.savedSnapshot);
       // E383: set the pending marker AFTER arm() replaced any old watchdog (a
       // cancellation clears the marker); show 待核验 while the draft stays
       // protected until the coordinator's readback settles or regresses.
@@ -476,7 +484,7 @@ function handleRowActionResult(data) {
       statusAuthority.begin(seg.key, mapped, 5000, "row-action-ack");
       let settling = false;
       if (typeof armConfirmSettlement === "function") {
-        settling = !!armConfirmSettlement(seg, String(seg.tgt || ""), Number(tx.savedSeq) || 0, mapped, String(d.status || ""));
+        settling = !!armConfirmSettlement(seg, String((tx.savedSnapshot && tx.savedSnapshot.tgt !== undefined) ? tx.savedSnapshot.tgt : (seg.tgt || "")), Number(tx.savedSeq) || 0, mapped, String(d.status || ""), tx.savedSnapshot);
       }
       if (settling) {
         // C: the first ack is not final. Keep the draft and dirty state until
@@ -543,11 +551,23 @@ function handleConfirmSettled(info) {
   if (data.localSeq !== undefined && (Number(seg._localEditSeq) || 0) !== Number(data.localSeq)) return;
   const finalStatus = normalizeStatus ? normalizeStatus(data.status || seg.status || "") : String(data.status || "");
   if (finalStatus) seg.status = finalStatus;
+  const snapshot = data.snapshot;
+  if (snapshot && snapshot.tgt !== undefined) {
+    seg.tgt = snapshot.tgt;
+    seg.tgtLines = Array.isArray(snapshot.tgtLines) ? snapshot.tgtLines.slice() : snapshot.tgtLines;
+    seg.tgtRuns = snapshot.tgtRuns;
+    seg._serverTgt = snapshot._serverTgt;
+    seg._localWrittenTgt = snapshot._localWrittenTgt !== undefined ? snapshot._localWrittenTgt : snapshot.tgt;
+    seg._hasTags = snapshot._hasTags;
+    delete seg._writeDiverged;
+  }
   seg._dirty = false;
   seg._userEdited = false;
+  seg._draftRestored = false;
   delete seg._confirmSettling;
   delete seg._confirmFailed;
   clearDraft(seg);
+  seg._localEditSeq = (Number(seg._localEditSeq) || 0) + 1;
   noteFilterStatusChange(seg.no, seg.status, true);
   patchSegmentListRow(seg);
   if (getSegments()[state.current] === seg) {

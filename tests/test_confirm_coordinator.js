@@ -34,6 +34,7 @@ function setup(options = {}) {
   const state = { current: 0 };
   const statusAuthority = context.window.SerapiStatusAuthority.create({ now: () => Date.now() });
   const failures = [];
+  const settled = [];
   const calls = [];
   const statusArgs = [];
   let confirmCalls = 0;
@@ -66,8 +67,9 @@ function setup(options = {}) {
     setTimeout: setTimeoutFake,
     clearTimeout: clearTimeoutFake,
     onFailure: (failure) => failures.push(failure),
+    onSettled: (info) => settled.push(info),
   });
-  return { api, seg, statusAuthority, failures, calls, statusArgs, confirmCalls: () => confirmCalls,
+  return { api, seg, statusAuthority, failures, settled, calls, statusArgs, confirmCalls: () => confirmCalls,
     setGeneration: (value) => { generation = Number(value) || 0; } };
 }
 
@@ -81,18 +83,42 @@ function setup(options = {}) {
   assert.strictEqual(env.failures[0].reason, 'not-confirmed');
   assert.strictEqual(timers.size, 0);
 
-  // Confirmed readbacks only observe until stable; no write is ever issued.
+  // Confirmed readbacks settle only after they are stable; no write is issued.
   env = setup({ status: 'confirmed' });
-  env.api.arm(env.seg, 'A final', 1);
+  const pendingSnapshot = { tgt: 'A final', tgtLines: ['A final'], _localWrittenTgt: 'A final' };
+  env.api.arm(env.seg, 'A final', 1, pendingSnapshot);
   for (let i = 0; i < 5; i += 1) await runNextTimer();
   assert.strictEqual(env.confirmCalls(), 0);
   assert.strictEqual(env.failures.length, 0);
+  assert.strictEqual(env.settled.length, 1,
+    'a stable confirmed watchdog readback ends through the unified settlement callback');
+  assert.strictEqual(env.settled[0].status, 'confirmed');
+  assert.strictEqual(env.settled[0].localSeq, 1);
+  assert.strictEqual(env.settled[0].snapshot, pendingSnapshot,
+    'the saved confirmation snapshot survives the watchdog settlement path');
   assert.strictEqual(timers.size, 0);
   assert.ok(env.statusArgs.length > 0
     && Array.isArray(env.statusArgs[0])
     && Array.isArray(env.statusArgs[0][0])
     && env.statusArgs[0][0][0] === 'row-a',
   'confirm watchdog passes the rowId as a one-element array to rowStatuses');
+
+  // A reviewer2 readback is already a verified terminal state. It must clear
+  // through onSettled as well, not silently leave a saved row marked dirty.
+  env = setup({ status: 'reviewer2' });
+  const reviewerSnapshot = { tgt: 'A final', tgtLines: ['A final'], _localWrittenTgt: 'A final' };
+  // Ctrl+Enter leaves these flags from the just-saved edit while the request
+  // is verified. They must not be mistaken for a newer edit.
+  env.seg._userEdited = true;
+  env.seg._dirty = true;
+  env.api.arm(env.seg, 'A final', 1, reviewerSnapshot);
+  await runNextTimer();
+  assert.strictEqual(env.confirmCalls(), 0);
+  assert.strictEqual(env.failures.length, 0);
+  assert.strictEqual(env.settled.length, 1,
+    'a reviewer2 watchdog readback ends through the unified settlement callback');
+  assert.strictEqual(env.settled[0].status, 'reviewer2');
+  assert.strictEqual(env.settled[0].snapshot, reviewerSnapshot);
 
   // A new target edit clears the transaction while its read is in flight.
   let resolveRead;
@@ -192,6 +218,32 @@ function setup(options = {}) {
     onFailure({ seg, reason: 'verification-failed', localSeq: 3 });
     assert.ok(status.textContent.includes('当前内容已保留') && !status.textContent.includes('本地草稿'),
       'other failure reasons keep the generic hint even if a draft exists');
+  }
+
+  // E474: the app wrappers must forward the saved confirmation snapshot to
+  // both the pending watchdog and the ack settlement path.
+  {
+    const app = fs.readFileSync(path.join(__dirname, '..', 'electron', 'workspace', 'app.js'), 'utf8');
+    const start = app.indexOf('function armConfirmWatchdog(');
+    const end = app.indexOf('\nfunction rowsSignature(', start);
+    assert.ok(start >= 0 && end > start, 'app.js exposes the confirm wrapper functions');
+    const calls = [];
+    const wrapperContext = {
+      confirmCoordinator: {
+        arm(...args) { calls.push(['arm', args]); },
+        armSettlement(...args) { calls.push(['settle', args]); return true; },
+      },
+    };
+    vm.createContext(wrapperContext);
+    vm.runInContext(app.slice(start, end)
+      + '\nthis.__arm = armConfirmWatchdog; this.__settle = armConfirmSettlement;', wrapperContext);
+    const snapshot = { tgt: 'A final', tgtLines: ['A final'], _localWrittenTgt: 'A final' };
+    const seg = { key: 'row-a', no: 1 };
+    wrapperContext.__arm(seg, 'A final', 7, snapshot);
+    wrapperContext.__settle(seg, 'A final', 7, 'reviewer2', 'proofread', snapshot);
+    assert.strictEqual(calls.length, 2);
+    assert.strictEqual(calls[0][1][3], snapshot, 'watchdog wrapper forwards the saved snapshot');
+    assert.strictEqual(calls[1][1][5], snapshot, 'settlement wrapper forwards the saved snapshot');
   }
 
   console.log('CONFIRM_COORDINATOR_TEST: PASS (G8 read-only watchdog)');

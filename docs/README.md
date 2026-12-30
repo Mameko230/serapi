@@ -73,12 +73,12 @@ docs/
 
 2026-12-21（Q1–Q4 确认后的保守整理）：20 个无代码/测试硬引用的根文档移入 `design/`、`release/`、`archive/inline-assist/`、`archive/performance/`；旧设计原型目录与预览 HTML 移入 `archive/design-iterations/`；`CTRL_ENTER_PERFORMANCE.md` 有效结论并入 [PERFORMANCE.md](design/PERFORMANCE.md)；本入口与 `CONTEXT_STATE.md` 刷新为当前事实。只移动文档并修内链，不改代码/测试路径契约。
 
-## 当前事实（2026-12-29）
+## 当前事实（2026-12-30）
 
 - 版本：`2.6.1`（latest）
 - 主线：Electron + bridge + Python sidecar + workspace 本地 UI
-- 分支：`main`（以 `git branch --show-current` 与 `git log -1` 为准）；v2.6.1 发布准备已包含 E397–E463、E464–E471 与 ADR-0032/0033
-- 门禁（2026-12-29）：`check_arch PASS`、`full 221/221`、Electron contracts `17/17`；PR 元数据由既有 PR CI 的 governance 检查读取事件正文校验
-- ADR：33 份（含 ADR-0032 单一语义路径与结构性不变式、ADR-0033 本地数据最小化/隐私默认值/诊断边界）；P0/写回语义见 2026-12-27 v2.5.7 安装版真机证据 + 既有安装版/打包版真机历史 + 2.6.1 离线/dev 守卫；见 SMOKE_RESULTS 与 release-evidence
+- 分支：`main`（以 `git branch --show-current` 与 `git log -1` 为准）；v2.6.1 发布后已合入 E472/E473/E474 与 ADR-0034 的未发版修复
+- 门禁（2026-12-30）：`check_arch PASS`、`full 222/222`、Electron contracts `17/17`；PR 元数据由既有 PR CI 的 governance 检查读取事件正文校验
+- ADR：34 份（含 ADR-0032 单一语义路径与结构性不变式、ADR-0033 本地数据最小化/隐私默认值/诊断边界、ADR-0034 确认 watchdog 终态与保存快照结算保护）；P0/写回语义见 2026-12-27 v2.5.7 安装版真机证据 + 既有安装版/打包版真机历史 + 2.6.1 离线/dev 守卫；E474 已做离线全量与 dev 受控演练，真实网络回执丢失与安装版仍待真机；见 SMOKE_RESULTS 与 release-evidence
 - 已发版：v2.6.1（2026-12-29，latest）；2.6.1 说明见 [release/RELEASE_2.6.1.md](release/RELEASE_2.6.1.md)；2.6.0 见 [archive/releases/RELEASE_2.6.0.md](archive/releases/RELEASE_2.6.0.md)；2.5.8 见 [archive/releases/RELEASE_2.5.8.md](archive/releases/RELEASE_2.5.8.md)；2.5.7 见 [archive/releases/RELEASE_2.5.7.md](archive/releases/RELEASE_2.5.7.md)
 - 活跃性能结论与残余项见 [PERFORMANCE.md](design/PERFORMANCE.md) 与 [SMOKE.md](SMOKE.md)；当前待发版以 [UNRELEASED.md](UNRELEASED.md) 为准

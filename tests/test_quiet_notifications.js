@@ -47,5 +47,33 @@ function makeHarness(choice) {
   assert.strictEqual(discarded.state.cleared, 1, 'the chosen discard still clears the draft');
   assert.deepStrictEqual(discarded.state.toasts, [], 'discard choice has no duplicate toast');
   assert.strictEqual(discarded.seg._draftPending, undefined);
+
+  // E474: if Ctrl+S/Ctrl+Enter saved the row while the dialog was open, its
+  // old choice must not restore the old snapshot or discard a newer draft.
+  const staleRestore = makeHarness('restore');
+  staleRestore.seg._localEditSeq = 0;
+  staleRestore.context.__prompt(staleRestore.seg);
+  staleRestore.seg._localEditSeq = 1;
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.strictEqual(staleRestore.state.applied, 0,
+    'a stale restore choice must not overwrite text saved after the dialog opened');
+  assert.strictEqual(staleRestore.state.rendered, 0);
+  assert.strictEqual(staleRestore.state.opened, 1);
+
+  const staleDiscard = makeHarness('discard');
+  staleDiscard.seg._localEditSeq = 0;
+  staleDiscard.context.__prompt(staleDiscard.seg);
+  staleDiscard.seg._localEditSeq = 1;
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.strictEqual(staleDiscard.state.cleared, 0,
+    'a stale discard choice must not delete a draft created after the save');
+  assert.strictEqual(staleDiscard.state.opened, 1);
+
+  const replaced = makeHarness('restore');
+  replaced.context.__prompt(replaced.seg);
+  replaced.context.segments.length = 0;
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.strictEqual(replaced.state.applied, 0,
+    'a dialog bound to a replaced segment object must not apply');
   console.log('QUIET_NOTIFICATIONS_TEST: PASS');
 })().catch((error) => { console.error(error.stack || error); process.exitCode = 1; });

@@ -1915,3 +1915,14 @@ dev 元数据验证（仅段号/scrollTop/首末行/字数统计，不记录正�
 4. 清除筛选恢复文档虚拟列表并保留当前段；切换文档后草稿筛选只统计当前文档本地草稿，不串入其它文档。
 5. 守卫：`tests/test_status_filter.js`、`tests/test_filter_run.js::draftsFilterUsesLocalDraftStateAndExcludesPendingVerification`、`tests/test_persistence_core.js`、`tests/test_filter_full_list.js`、`tests/test_full_document_ops.py`。
 6. 结果：☐ 待真机复测；离线通过仅记“已实现，待真机验证”。
+
+## E474 Ctrl+S/Ctrl+Enter 保存后旧草稿/假草稿徽标（2026-12-30，待真机）
+
+> 状态：☐ 待真实 memoQ/安装版复测；只使用隔离 profile 与合成测试文档。dev 合成测试文档已受控验证 Ctrl+S 别名清理、过期恢复对话框和 reviewer2 watchdog 结算；安装版与真实网络回执丢失尚未复测。
+
+1. 打开合成测试文档，选一个可编辑且当前无草稿的段，先制造本地草稿并等待落盘；确认有历史旧版草稿键的环境（或升级既有 dev profile）更贴近偶发场景。按 Ctrl+S 保存，确认提示成功；离开该段再回来、重载文档或等待轮询后，该段只能显示刚保存的正文和服务器状态，不得弹出旧草稿恢复或出现「草稿」徽标。
+2. 选另一个可编辑段制造草稿，使恢复对话框出现；在对话框仍打开时按 Ctrl+S（或 Ctrl+Enter）保存新正文，再点击对话框的「恢复草稿」或「丢弃草稿」。不得用旧草稿覆盖刚保存正文，也不得删掉保存后新产生的草稿；保存失败时则必须仍保留原草稿。
+3. 对已编辑段按 Ctrl+Enter：确认受理后到结算前可短暂显示「待核验」，最终成功应清除草稿/dirty 且不残留「草稿」；若回执丢失，等待只读 watchdog 结论后同样不得把 confirmed/reviewer2 行退回「草稿」。如结算前后收到旧 detail/listRows 响应，正文不能回到保存前版本。
+4. 对照：保存/确认失败、真实新编辑、回退与文档切换代次变化仍按既有语义保留草稿；Ctrl+S/Ctrl+Enter 的 rowId 与账号/权限/状态规则不变；不自动重确认、不补写正文。
+5. 守卫：`tests/test_draft_cleanup.js`、`tests/test_persistence_core.js`、`tests/test_quiet_notifications.js`、`tests/test_confirm_coordinator.js`、`tests/test_confirm_settlement.js`、`tests/test_write_flow_guards.js::confirmSettlementRestoresSavedSnapshotAndInvalidatesStaleRefresh`；全量离线与 Electron contracts。
+6. 结果：☐ 待真机复测；dev 合成测试文档已确认 Ctrl+S 清除当前行历史别名、保存后旧恢复选择无效，以及 reviewer2 watchdog 结算恢复保存正文；离线通过仅记“已实现，待真机验证”。

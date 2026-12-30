@@ -172,11 +172,11 @@
       "module": "confirm-coordinator",
       "owner": "workspace-confirm",
       "files": ["electron/workspace/confirm-coordinator.js"],
-      "public": ["create(deps): arm/clear/watchdogDecision"],
+      "public": ["create(deps): arm/armSettlement/clear/watchdogDecision (optional saved snapshot)"],
       "state": "confirm watchdog timer lifecycle and read-only verification",
       "deps": [],
-      "tests": ["tests/test_confirm_coordinator.js", "tests/test_status_watchdog.js"],
-      "smoke": ["E250", "E265"],
+      "tests": ["tests/test_confirm_coordinator.js", "tests/test_confirm_settlement.js", "tests/test_status_watchdog.js"],
+      "smoke": ["E250", "E265", "E474"],
       "p0": true
     },
     {

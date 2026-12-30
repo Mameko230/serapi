@@ -85,7 +85,6 @@
       let seg = deps.getSegments().find((item) => String(item.key) === key);
       if (!seg) { clear(key); return; }
       if ((Number(seg._localEditSeq) || 0) !== state.localSeq) { clear(key); return; }
-      if (state.phase !== "settle" && seg._userEdited) { clear(key); return; }
       const wait = state.phase === "settle" ? 0 : pendingDelay(key);
       if (wait) { later(state, wait); return; }
       try {
@@ -109,7 +108,6 @@
         seg = deps.getSegments().find((item) => String(item.key) === key);
         if (!seg) { clear(key); return; }
         if ((Number(seg._localEditSeq) || 0) !== state.localSeq) { clear(key); return; }
-        if (state.phase !== "settle" && seg._userEdited) { clear(key); return; }
         if (state.phase === "settle") {
           if (!status) {
             deps.statusAuthority.clear(key);
@@ -136,7 +134,7 @@
           if (deps.onSettled) {
             deps.onSettled({
               seg, key, status: statusValue, mappedStatus: state.ackStatus,
-              rawStatus: state.rawStatus, localSeq: state.localSeq,
+              rawStatus: state.rawStatus, localSeq: state.localSeq, snapshot: state.snapshot,
             });
           }
           return;
@@ -147,11 +145,24 @@
         const liveText = current === seg ? deps.readLines().join(" ") : String(seg.tgt || "");
         const decision = watchdogDecision({
           status,
-          userEdited: !!seg._userEdited,
+          // The just-saved edit keeps _userEdited/_dirty true while confirmation
+          // is verified. Only a newer _localEditSeq is a new local edit.
+          userEdited: false,
           expectedText: state.expectedText,
           currentText: liveText,
         });
-        if (decision === "edited" || decision === "reviewer2") { clear(key); return; }
+        if (decision === "edited") { clear(key); return; }
+        if (decision === "reviewer2") {
+          deps.statusAuthority.clear(key);
+          clear(key);
+          if (deps.onSettled) {
+            deps.onSettled({
+              seg, key, status: String(status), mappedStatus: "reviewer2",
+              rawStatus: state.rawStatus, localSeq: state.localSeq, snapshot: state.snapshot,
+            });
+          }
+          return;
+        }
         if (decision === "text-changed") { fail(state, seg, decision, status); return; }
         if (deps.statusRank(status) >= deps.statusRank("confirmed")) {
           if ((state.stableChecks || 0) < 4) {
@@ -159,7 +170,14 @@
             later(state, 1000);
             return;
           }
+          deps.statusAuthority.clear(key);
           clear(key);
+          if (deps.onSettled) {
+            deps.onSettled({
+              seg, key, status: String(status), mappedStatus: state.ackStatus || String(status),
+              rawStatus: state.rawStatus, localSeq: state.localSeq, snapshot: state.snapshot,
+            });
+          }
           return;
         }
         // A non-converged confirm is a visible conflict, never permission for a
@@ -170,7 +188,7 @@
       }
     }
 
-    function arm(seg, expectedText, localSeq) {
+    function arm(seg, expectedText, localSeq, snapshot) {
       if (!seg || !seg.key || deps.getWorkspaceSource() !== "engine-listRows") return;
       const key = String(seg.key);
       clear(key);
@@ -184,6 +202,7 @@
         rawStatus: "",
         stableChecks: 0,
         regressChecks: 0,
+        snapshot: snapshot || null,
         timer: null,
       };
       watchdogs.set(key, state);
@@ -193,7 +212,7 @@
     // Called by write-back on a successful terminal ack. The ack is only a
     // candidate: this replaces the pending watchdog with a quiet-window
     // settlement verification and returns true when settlement owns the row.
-    function armSettlement(seg, expectedText, localSeq, mappedStatus, rawStatus) {
+    function armSettlement(seg, expectedText, localSeq, mappedStatus, rawStatus, snapshot) {
       if (!seg || !seg.key || deps.getWorkspaceSource() !== "engine-listRows") return false;
       const key = String(seg.key);
       const previous = watchdogs.get(key);
@@ -208,6 +227,7 @@
         rawStatus: String(rawStatus || ""),
         stableChecks: 0,
         regressChecks: 0,
+        snapshot: snapshot || (previous && previous.snapshot) || null,
         timer: null,
       };
       watchdogs.set(key, state);
