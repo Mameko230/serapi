@@ -4,12 +4,12 @@
 > 这是当前事实快照，不是路线图；逐次变更只查 `docs/UNRELEASED.md`、`docs/SMOKE.md` 和 `docs/adr/`，不在本文件堆历史流水账。
 
 - 更新时间：2026-12-30
-- 分支：`main`（以 `git branch --show-current` 与 `git log -1` 为准；v2.6.1 发布准备）
-- 发布：`v2.6.1`（latest；2026-12-29，E463、E471；Release https://github.com/Mameko230/serapi/releases/tag/v2.6.1；资产 `Serapi-Setup-2.6.1.exe` **143,004,303 bytes**，SHA256 `8b2fc37c79a6bd44275d8d3a6ec955237f39ce55824258882a6b3eddcff588c6`，CI Run 52498412676）。本版为 2.6.0 的筛选体验补丁：筛选完成后完整显示全部命中行、滚动不再触发虚拟块加载、状态筛选后台补齐正文；2.6.0 及更早的 E397–E470 范围、真机证据与安装包记录见 `docs/archive/releases/`、`CHANGELOG.md` 与 `docs/release-evidence.json`。
+- 分支：`main`（以 `git branch --show-current` 与 `git log -1` 为准；v2.6.2 发布准备）
+- 发布：`v2.6.2`（latest 发布准备中；2026-12-30，E472–E475；Release 由 v2.6.2 tag 的 Windows workflow 构建，最终资产与 checksum 以 Release 页为准）。本版修复拒绝态/确认后旧正文与假草稿徽标回归、新增段列表独立「草稿」筛选，并让状态筛选栏在默认左栏宽度下横向滚动；P0 写回/确认相关修复已在 2.6.2 安装版 Setup（隔离目录/profile、合成测试文档）复测通过。2.6.1 及更早的 E397–E471 范围、真机证据与安装包记录见 `docs/archive/releases/`、`CHANGELOG.md` 与 `docs/release-evidence.json`。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`。
-- 待发版：暂无（2.6.1 的 E463、E471 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.6.1.md`；详细记录保留在 `docs/UNRELEASED.md`）。
+- 待发版：暂无（2.6.2 的 E472–E475 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.6.2.md`；详细记录保留在 `docs/UNRELEASED.md`）。
 
-## 验证状态（2026-12-30，E474）
+## 验证状态（2026-12-30，v2.6.2 发布准备）
 
 ```text
 python tests/run_all.py --full    222/222 passed（E397–E463、E464–E471、E472–E474 存量与新增行为守卫）
@@ -17,7 +17,8 @@ Electron contracts                17/17 passed（electron/package.json 的 npm t
 python scripts/check_arch.py      PASS（34 ADR；governance/arch limits/workspace graph/bridge/platform/packaging）
 ```
 
-> 2026-12-30 E475：状态筛选栏在默认左栏宽度下新增 6px 横向滚动条，按钮不收缩；与文本筛选间距 8→16px；离线 CSS 守卫通过，dev 1600×1000/左栏 306px 深色玻璃主题目检通过；浅色/无背景与安装版待复测。2026-12-30 E474：离线全量 222/222、Electron 17/17、check_arch PASS（34 ADR）；修复 Ctrl+S/Ctrl+Enter 保存后全部草稿别名清理、过期恢复对话框失效，以及 Ctrl+Enter watchdog 在 confirmed 稳定或 reviewer2 终态走统一结算并恢复保存快照。dev 合成测试文档验证 Ctrl+S 清全部历史别名、保存后旧恢复选择不生效；受控消费 confirm ack 后，watchdog 只读得到 reviewer2，恢复保存正文并清 dirty/userEdited/草稿。该 dev 演练不等于真实网络回执丢失或安装版复测，安装版待真机。2026-12-30 E472/E473：离线全量 221/221、Electron 17/17、check_arch PASS（33 ADR）；E472 拒绝旧刷新保护与 E473 独立草稿筛选仅有离线行为/结构守卫（尚未 dev/真机复测）。2026-12-29 v2.6.1 发布准备：离线全量 221/221、Electron 17/17、check_arch PASS（33 ADR）；dev 合成测试文档已复测 E471（全文筛选 1980 命中完整 1980 行、滚动零虚拟加载；冷启动原生状态「编辑」2268 命中约 517ms 出行列表、后台约 6.2s 补齐正文）；其余以离线行为守卫与既有真机证据为准，完整 N1–N24 与安装版升级冒烟未重跑。既有待真机边界（完整 N1–N24、物理系统 IME、跨文档同 rowId、真实 SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态等）继续有效。
+> 2026-12-30 v2.6.2 发布准备：本地构建并隔离安装 Setup 2.6.2（`electron/dist/Serapi-Setup-2.6.2.exe`，142,592,343 bytes，SHA256 `CE022E39F0E265479FF38A94C289ADB9C92E85760C4B474A2771A9DF0FE7DDB4`，本地构包临时使用 `prerelease` metadata，复测通过后已切回 `latest` metadata，最终 CI 资产以 tag workflow 为准）。安装版 P0 复测（`%TEMP%\serapi262smoke` 隔离安装、`SERAPI_ISOLATED_PROFILE=1`、独立 `SERAPI_SESSION_DIR`、2500 段合成测试文档，未触碰用户真实安装目录与个人库）：第 3 段追加测试标记后 Ctrl+Enter → 约 1.2s 显示 R2「已核验」并自动前进，5s 后与重新选回均无「草稿」徽标、正文保留，移除标记 Ctrl+S 恢复 edited 基线；第 7 段拒绝态追加标记后 Shift+Enter 再拒绝 → 自动前进，等待后重新选回仍为新正文与「拒绝」、无旧正文/草稿徽标，再恢复基线并拒绝。安装版未注入真实网络 ack 丢失或真实 detail 乱序，该部分由离线守卫与 dev 受控演练覆盖；完整 N1–N24 未重跑。依据：`docs/SMOKE_RESULTS.md` 2026-12-30 v2.6.2 节、`docs/release-evidence.json`。既有待真机边界（完整 N1–N24、物理系统 IME、跨文档同 rowId、真实 SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态等）继续有效。
+> 2026-12-30 E475：状态筛选栏在默认左栏宽度下新增 6px 横向滚动条，按钮不收缩；与文本筛选间距 8→16px；离线 CSS 守卫通过，dev 1600×1000/左栏 306px 深色玻璃主题目检通过；浅色/无背景与安装版 2.6.2 均未目检该点，仍待复测。2026-12-30 E474：离线全量 222/222、Electron 17/17、check_arch PASS（34 ADR）；修复 Ctrl+S/Ctrl+Enter 保存后全部草稿别名清理、过期恢复对话框失效，以及 Ctrl+Enter watchdog 在 confirmed 稳定或 reviewer2 终态走统一结算并恢复保存快照。dev 合成测试文档验证 Ctrl+S 清全部历史别名、保存后旧恢复选择不生效；受控消费 confirm ack 后，watchdog 只读得到 reviewer2，恢复保存正文并清 dirty/userEdited/草稿。2.6.2 安装版复测第 3 段确认/回看与 Ctrl+S 恢复基线通过（见上）；真实网络回执丢失与真实 detail 乱序仍未注入。2026-12-30 E472/E473：离线全量 221/221、Electron 17/17、check_arch PASS（33 ADR）；E472 拒绝旧刷新保护与 E473 独立草稿筛选先由离线行为/结构守卫覆盖；E472 随后在 2.6.2 安装版第 7 段复测拒绝后回看通过，E473 仍待安装版/真实文档目检。2026-12-29 v2.6.1 发布准备：离线全量 221/221、Electron 17/17、check_arch PASS（33 ADR）；dev 合成测试文档已复测 E471（全文筛选 1980 命中完整 1980 行、滚动零虚拟加载；冷启动原生状态「编辑」2268 命中约 517ms 出行列表、后台约 6.2s 补齐正文）；其余以离线行为守卫与既有真机证据为准，完整 N1–N24 与安装版升级冒烟未重跑。
 > 本轮 E376–E380 的 dev 合成 fixture 冒烟与离线门禁通过；真实 memoQ 长文档/安装版未逐项复跑（SMOKE_RESULTS 2026-12-24；P0 既有真机证据沿用）。
 > E381（A+C，ADR-0028）与 E382（B，ADR-0029）的证据保留在 `docs/SMOKE_RESULTS.md` E381/E382 真机节（2.5.3 安装版）。
 > E383（ADR-0030，修订 ADR-0028 §B）：离线通过；真实 memoQ 合成测试文档（隔离 dev + 2.5.4 打包版 win-unpacked）确认回执后立即单次只读核验，旧 9.115s → 1.31s/1.343s（约 7.0×/6.8×），徽标显示 `待核验` 后清；仍 1 次 PUT + 1 次确认、无第二次 PUT。E384：row9 单 target Tag `Ctrl+X→Ctrl+V` 恢复 1 pill/1 行/34 字、无额外换行；source-only/mixed 不删除。NSIS 静默安装本次未完成，未覆盖 `D:\软件\Serapi`；详见 `docs/SMOKE_RESULTS.md` 2026-12-24 E383/E384 节。

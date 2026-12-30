@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2.6.1",
+  "version": "2.6.2",
   "channel": "latest",
   "p0_touched": true,
   "p0_latest_ready": true,
@@ -13,12 +13,12 @@
     {
       "id": "P0-02",
       "status": "pass",
-      "smoke": "真实 dev/2.5.7 打包版：第 3 段追加标记 Ctrl+Enter → 约 1.3–2.2s R2 已核验、自动前进 row4；5s/10s 稳定，dirty/userEdited/settling/failed 清、_confirmRequestId=null、server/model 含标记；旧 ok/pending ack 暂扣注入和 21s 延迟 ack 均未伪成功/未覆盖新事务；沿用连续 confirmed 读回 + E383 单次只读结算守卫。"
+      "smoke": "2026-12-30 2.6.2 Setup 安装版（安装在隔离临时目录；LOCALAPPDATA/SERAPI_SESSION_DIR 隔离；2500 段合成测试文档）：第 3 段追加测试标记后 Ctrl+Enter → 约 1.2s R2「已核验」并自动前进，5s 后及重新选回该段均无「草稿」徽标、正文保留；随后移除标记 Ctrl+S 恢复 edited 基线。E474 的确认保存快照/reviewer2 watchdog 由离线全量 222/222 与 dev 受控 ack 丢失演练覆盖；真实网络回执丢失未在安装版注入。"
     },
     {
       "id": "P0-03",
       "status": "pass",
-      "smoke": "真实 dev/打包版：E454 跨行粘贴→Ctrl+Z 恢复 baseline（model/lines 2 行、fresh DOM 2 行、tag/newline 语义等价、dirty=true）；E455 保存后 workspace 重载保留新标记；E456 未挂载 Engine view 的保存后重载不再回旧标记，Engine 重新挂载后 readSegment 返回新内容；清理后第 3 段 edited/68 字 baseline，无 P2 标记、无数据丢失。 E457/安装版补测：真实已安装 2.5.5→2.5.6 覆盖升级后实际 profile 31→29 localStorage keys 迁移通过（URL/项目 key hash 化；5 草稿/personal 保留）；2.5.7 修复 settings-actions 漏传 storage 后，profile 副本确认清理 29→24 keys、5 草稿清零、段记忆清除、personal/settings 保留、toast「已清除本机文档痕迹」（2.5.6 pre-fix 曾只删段记忆并报部分失败）；已安装 2.5.7 上 Page.reload（Ctrl+R）后保存标记保留，readSegment 不回旧 baseline，清理后 68 字/edited baseline、29 keys/5 草稿/personal 未损。"
+      "smoke": "2026-12-30 2.6.2 Setup 安装版（隔离目录/profile、合成测试文档）：第 3 段确认后的测试标记在等待并重新选回后仍保留，移除标记后 Ctrl+S 保存恢复 edited 且无草稿残留；第 7 段拒绝态追加标记后 Shift+Enter 再拒绝，自动前进并等待后重新选回仍显示新正文和「拒绝」，无旧正文/草稿徽标，再恢复基线并拒绝。同日 dev 验证 Ctrl+S 清理历史 v3/v2 草稿别名、过期草稿恢复选择不生效；离线全量 222/222。"
     },
     {
       "id": "P0-04",
@@ -28,7 +28,7 @@
     {
       "id": "P0-05",
       "status": "pass",
-      "smoke": "真实 dev/打包版：只对 unlocked row3/row4/row239 做标记并恢复；locked row1 未被编辑/写回，row3 保持 edited、row4 保持 reviewer2 原 baseline；本机写回自降、外部重新确认/状态收敛符合预期，未出现无编辑改状态；离线 write_flow/row_status/status_authority/reject 守卫通过。"
+      "smoke": "2026-12-30 2.6.2 Setup 安装版：第 3 段 Ctrl+Enter 后为 R2 且无残留草稿/dirty 徽标，自动前进到第 4 段；第 7 段再拒绝后保持「拒绝」并自动前进到第 8 段；两段最终都恢复测试前基线。E474 watchdog 统一结算 confirmed/reviewer2 及新编辑/回退保留草稿由离线守卫与 dev 受控演练覆盖。"
     },
     {
       "id": "P0-06",
@@ -48,8 +48,8 @@
     {
       "id": "P0-09",
       "status": "pass",
-      "smoke": "旧/被取代 ok/pending ack、21s 延迟 ack 真实注入均未清草稿或假成功；本地 R2 保存降 edited 后外部确认收敛；无真实写失败注入，沿用 2.5.4/2.5.5 真机失败/回退证据；离线 write_flow/reject/status/confirm_settlement 218/218 全通过；失败保留草稿/不假成功语义未改。 E457 清理确认完整清除并提示成功（2.5.7 安装版），取消路径零变化。 2.6.0：离线全量 219/219；写回/确认/状态事务未改，P0 失败保留草稿/不假成功语义沿用既有真机与守卫；未重跑真实写失败注入。"
+      "smoke": "2026-12-30 2.6.2 Setup 安装版：确认成功后无旧草稿/假徽标，拒绝后切走再回来正文与状态保留；真实失败注入本轮安装版未重跑，沿用既有失败保留证据；离线全量 222/222，包含 E472/E474 新快照、过期恢复与失败保留守卫。"
     }
   ],
-  "notes": "- **筛选结果完整显示**：筛选完成后一次列出全部命中行（超过 500 段也完整保留），段号、状态与摘要直接可见；滚动到顶部或底部只滚动，不再触发虚拟分块加载。\n- **命中正文后台补齐**：状态/分类筛选先用 memoQ 原生筛选显示全部命中行，未加载正文在后台分块补齐；补齐过程不阻塞滚动和编辑，清除筛选后恢复文档虚拟列表并保留当前选中段。\n- **发版工具**：新增本机 release prepare 脚本，统一同步版本号、release evidence 与 CHANGELOG，减少人工漏填。\n\n说明：本轮未重跑完整 N1–N24、真实安装版升级冒烟；E471 已完成 dev 合成 2500 段测试文档复测，安装版/真实 memoQ 长文档仍待按 `docs/SMOKE.md` E471 复测。P0 写回/确认/状态事务与存储 schema 未变，P0 证据沿用既有真机证据。"
+  "notes": "- **旧内容与草稿回退修复**：修复拒绝段再次拒绝、Ctrl+S、Ctrl+Enter 后偶发显示编辑前旧正文或假「草稿」徽标；保存后的历史草稿别名会被完整清理，过期恢复对话框不再套用旧内容（E472、E474）。\n- **新增「草稿」筛选**：段列表可集中查看当前文档中未保存、已落盘但未恢复的草稿，排除「待核验」，已落盘未恢复的段显示「待恢复」而不自动恢复正文（E473）。\n- **状态筛选可横向滚动**：默认栏宽下不再裁切右侧「草稿」，新增细横向滚动条，并拉开与下方文本筛选的间距（E475）。\n- **验证范围**：本轮写回/确认 P0 修复已在 2.6.2 安装版 Setup（隔离目录/profile、合成测试文档）复测：第 3 段 Ctrl+Enter 确认到 R2 且无草稿残留，第 7 段拒绝态编辑后再拒绝回看正文与状态正确且无草稿；完整 N1–N24 未全量重跑，其余待真机项见 `docs/SMOKE.md`。"
 }
