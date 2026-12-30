@@ -71,4 +71,16 @@ assert.strictEqual(mem.getItem('serapi:draft:v2:' + encodeURIComponent('https://
 mem.setItem('serapi:draft:v2:' + encodeURIComponent('https://example.test/doc/other') + ':6:11', 'other-doc');
 assert.strictEqual(P.resolveDraftStorageKey(draftSeg, 'https://example.test/doc/a', mem), migrated);
 assert.strictEqual(mem.getItem('serapi:draft:v2:' + encodeURIComponent('https://example.test/doc/other') + ':6:11'), 'other-doc');
+
+// E472: the standalone drafts filter enumerates persisted drafts for this
+// document even when their segments have not been loaded/detail-read yet.
+const draftMem = { data: {}, get length() { return Object.keys(this.data).length; }, key(i) { return Object.keys(this.data)[i] || null; }, getItem(k) { return this.data[k] === undefined ? null : this.data[k]; }, setItem(k, v) { this.data[k] = String(v); }, removeItem(k) { delete this.data[k]; } };
+const eightSegments = Array.from({ length: 8 }, (_, i) => ({ no: i + 1, key: i < 2 ? String(i) : null }));
+draftMem.setItem(P.draftStorageKey({ key: '1', src: 'a' }, 'https://example.test/doc/a'), 'loaded-row');
+draftMem.setItem(P.draftStorageKey({ key: '7', src: 'b' }, 'https://example.test/doc/a'), 'unloaded-dense-row');
+draftMem.setItem(P.draftStorageKey({ key: '6', src: 'other' }, 'https://example.test/doc/other'), 'other-doc');
+draftMem.setItem('serapi:draft:v2:' + encodeURIComponent('https://example.test/doc/a') + ':2:3', 'legacy');
+assert.deepStrictEqual(Array.from(P.draftRowNumbers(eightSegments, 'https://example.test/doc/a', draftMem)),
+  [2, 3, 8], 'drafts filter must see loaded, unloaded dense, and legacy rows of this document only');
+assert.deepStrictEqual(Array.from(P.draftRowNumbers(eightSegments, 'not a url', draftMem)), []);
 console.log('PERSISTENCE_CORE_TEST: PASS');

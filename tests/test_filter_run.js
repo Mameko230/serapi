@@ -131,7 +131,7 @@ function makeRealHarness(options) {
     canUseNativeStatusFilter: opts.canUseNativeStatusFilter || (async () => false),
     loadStatusFilterHits: opts.loadStatusFilterHits || (async () => ({ mode: 'native', nos: [] })),
     enableVirtualRows: opts.enableVirtualRows || noopFn,
-    scheduleDocumentFilterRun: noopFn,
+    scheduleDocumentFilterRun: opts.scheduleDocumentFilterRun || noopFn,
     FILTER_STATUS_TTL_MS: 5000,
     FILTER_CORPUS_TTL_MS: 120000,
     FILTER_STATUS_CHUNK: 800,
@@ -543,6 +543,41 @@ async function fullTextCorpusFailureClearsInFlight() {
   assert.strictEqual(h.textCorpus.byNo.size, 0, 'a failed scan does not publish a partial corpus cache');
 }
 
+async function draftsFilterUsesLocalDraftStateAndExcludesPendingVerification() {
+  const scheduled = [];
+  const segments = [
+    { no: 1, key: 'k1', locked: false, _virtual: false, _dirty: true, _userEdited: true },
+    { no: 2, key: 'k2', locked: false, _virtual: false, _dirty: true, _userEdited: true, _confirmSettling: true },
+    { no: 3, key: 'k3', locked: false, _virtual: false },
+    { no: 4, key: 'k4', locked: false, _virtual: false },
+  ];
+  const h = makeRealHarness({
+    state: { current: 0, statusFilter: 'drafts', filterText: '', filterConditions: [] },
+    segments,
+    scheduleDocumentFilterRun: (delay, reason) => scheduled.push([delay, reason]),
+  });
+  h.context.SerapiPersistenceCore = { draftRowNumbers: () => [3, 4] };
+  await h.api.runDocumentFilter('test');
+  assert.strictEqual(h.ctx.filterIsActive, true);
+  assert.deepStrictEqual(Array.from(h.ctx.filterHits), [
+    // row 2 is pending verification and must not enter the drafts work queue.
+    1, 3, 4,
+  ]);
+  assert.strictEqual(segments[2]._localDraftPending, true,
+    'a persisted draft row not loaded yet carries the pending-restore marker');
+  assert.strictEqual(segments[3]._localDraftPending, true);
+  assert.ok(!segments[1]._localDraftPending, 'pending verification row stays excluded');
+  // A status change in drafts mode requests a live re-evaluation instead of
+  // being frozen by the generic status-retention setting.
+  h.api.noteFilterStatusChange(1, 'confirmed', true);
+  assert.deepStrictEqual(scheduled[scheduled.length - 1], [30, 'draft-change']);
+  segments[0]._dirty = false;
+  segments[0]._userEdited = false;
+  await h.api.runDocumentFilter('draft-change');
+  assert.deepStrictEqual(Array.from(h.ctx.filterHits), [3, 4],
+    'resolved draft leaves the drafts work queue');
+}
+
 (async () => {
   await supersededPreflightRunCannotReviveState();
   await supersededLoadedRunCannotApplyOrWriteState();
@@ -556,6 +591,7 @@ async function fullTextCorpusFailureClearsInFlight() {
   await filterFailsClosedWithoutAuthoritativeTotal();
   await fullTextCorpusUsesBoundedConcurrency();
   await fullTextCorpusFailureClearsInFlight();
+  await draftsFilterUsesLocalDraftStateAndExcludesPendingVerification();
   console.log('FILTER_RUN_TEST: PASS');
 })().catch((error) => {
   console.error(error.stack || error);

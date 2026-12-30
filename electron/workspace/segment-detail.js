@@ -189,7 +189,7 @@ async function loadSegmentDetail(index) {
     delete safeDetail.no; delete safeDetail.key; delete safeDetail.rowId;
     // E284：IME 组合期间同样视为 localEditing——DOM 持有未提交合成文字而
     // model 没有，此刻重绘编辑器会销毁合成；合成结束后的 input 会从 DOM 重建 model。
-    const localEditing = !!seg._userEdited
+    const localEditing = !!seg._userEdited || !!seg._rejecting
       || (Number(seg._localEditSeq) || 0) !== editSeqAtRead
       || (typeof deps.isComposing === "function" && deps.isComposing());
     let draftPrompted = false;

@@ -124,6 +124,21 @@ function countRows(html) { return (html.match(/class="seg /g) || []).length; }
   assert.strictEqual(h.list.innerHTML, htmlBefore, 'the static filtered list DOM is preserved');
 }
 
+// Persisted-but-not-restored draft hits show a pending-restore marker without
+// changing their server summary; pending verification never shows it.
+{
+  const h = makeHarness(true);
+  h.segs[0]._localDraftPending = true;
+  h.api.renderSegmentList({ force: true });
+  assert.ok(h.list.innerHTML.includes('待恢复'), 'persisted draft row is marked for restore');
+  h.segs[0]._localDraftPending = false;
+  h.segs[0]._confirmSettling = true;
+  h.segs[0]._dirty = true;
+  h.segs[0]._userEdited = true;
+  h.api.renderSegmentList({ force: true });
+  assert.ok(!h.list.innerHTML.includes('待恢复'), 'pending verification is not a pending-restore draft');
+}
+
 // Clearing a deep-scrolled static filter list must clamp back into the real
 // virtual range instead of producing an empty window with undefined spacer.
 {

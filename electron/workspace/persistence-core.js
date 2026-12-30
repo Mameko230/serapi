@@ -339,6 +339,57 @@
     return next;
   }
 
+  // Enumerate row numbers that have a persisted draft for one document.
+  // This is used by the standalone "drafts" filter so rows whose details have
+  // not been loaded yet are still visible before the user exits.
+  function draftRowNumbers(segments, documentKey, storage) {
+    const canonical = canonicalDocumentKey(documentKey);
+    const list = Array.isArray(segments) ? segments : [];
+    if (!canonical || !storage || typeof storage.length !== "number"
+        || typeof storage.key !== "function") return [];
+    const byKey = new Map();
+    for (const seg of list) {
+      if (!seg || seg.key === undefined || seg.key === null) continue;
+      byKey.set(String(seg.key), Number(seg.no));
+    }
+    const rowNoFor = (rowKey) => {
+      const mapped = byKey.get(String(rowKey));
+      if (Number.isFinite(mapped) && mapped >= 1) return mapped;
+      if (/^\d+$/.test(String(rowKey))) {
+        const no = Number(rowKey) + 1;
+        if (no >= 1 && no <= list.length) return no;
+      }
+      return 0;
+    };
+    const prefix = "serapi:draft:v3:" + documentKeyHash(canonical) + ":";
+    const out = new Set();
+    let length = 0;
+    try { length = Number(storage.length) || 0; } catch (_) { return []; }
+    for (let i = 0; i < length; i += 1) {
+      let key = "";
+      try { key = String(storage.key(i) || ""); } catch (_) { continue; }
+      let rowKey = "";
+      if (key.startsWith(prefix)) {
+        const rest = key.slice(prefix.length);
+        const split = rest.lastIndexOf(":");
+        if (split > 0) rowKey = rest.slice(0, split);
+      } else if (key.startsWith("serapi:draft:v2:")) {
+        const rest = key.slice("serapi:draft:v2:".length);
+        const split = rest.indexOf(":");
+        if (split <= 0) continue;
+        let raw = "";
+        try { raw = decodeURIComponent(rest.slice(0, split)); } catch (_) { continue; }
+        if (canonicalDocumentKey(raw) !== canonical) continue;
+        const suffix = rest.slice(split + 1);
+        const rowSplit = suffix.lastIndexOf(":");
+        if (rowSplit > 0) rowKey = suffix.slice(0, rowSplit);
+      }
+      const no = rowKey ? rowNoFor(rowKey) : 0;
+      if (no >= 1) out.add(no);
+    }
+    return Array.from(out).sort((a, b) => a - b);
+  }
+
   function serializeDraft(seg, lines, tokens) {
     // E280: without a loaded server baseline (_serverTgt) the fallback would
     // store the user's own first keystroke as baseTgt, which guarantees a false
@@ -420,6 +471,7 @@
     documentKeyHashForUrl,
     stableKeyHash,
     hashedKeyAlias,
+    draftRowNumbers,
     isHashedKeyAlias,
     normalizeRowMemoryMap,
     normalizeQuickTermMap,

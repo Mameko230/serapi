@@ -31,9 +31,9 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 (async () => {
   // 1) 恰好五个分类，标签与用户需求一致；关注/审校/完成为历史分类，不得复活。
   assert.deepStrictEqual(Array.from(F.CATEGORIES, (item) => item.key),
-    ['all', 'unstarted', 'edited', 'confirmed', 'r1', 'r2', 'rejected']);
+    ['all', 'unstarted', 'edited', 'confirmed', 'r1', 'r2', 'rejected', 'drafts']);
   assert.deepStrictEqual(Array.from(F.CATEGORIES, (item) => item.label),
-    ['全部', '未开始', '编辑', '确认', 'R1', 'R2', '拒绝']);
+    ['全部', '未开始', '编辑', '确认', 'R1', 'R2', '拒绝', '草稿']);
   for (const gone of ['attention', 'review', 'done']) {
     assert.strictEqual(F.category(gone), null, `${gone} 不应是有效分类`);
   }
@@ -41,6 +41,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
   assert.strictEqual(F.categoryLabel('r1'), 'R1');
   assert.strictEqual(F.categoryLabel('r2'), 'R2');
   assert.strictEqual(F.categoryLabel('rejected'), '拒绝');
+  assert.strictEqual(F.categoryLabel('drafts'), '草稿');
 
   // 2) 分类 → 现有归一化状态（statusLabels / row_status.fromMeta 的输出）。
   assert.deepStrictEqual(Array.from(F.categoryStatuses('unstarted')), ['untranslated']);
@@ -50,6 +51,9 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepStrictEqual(Array.from(F.categoryStatuses('r2')), ['reviewer2']);
   assert.deepStrictEqual(Array.from(F.categoryStatuses('rejected')), ['rejected']);
   assert.strictEqual(F.categoryStatuses('all'), null, '全部 = 不附加状态条件');
+  assert.strictEqual(F.categoryStatuses('drafts'), null, '草稿 = 本地草稿条件，不附加服务端状态');
+  assert.strictEqual(F.categoryNativeStatuses('drafts'), null,
+    '草稿筛选不能走 memoQ 原生状态过滤');
   // memoQ 原始枚举经既有映射折叠后必须命中分类（manuallyConfirmed 等变体）。
   assert.strictEqual(fromMeta({ status: 'manuallyConfirmed' }, true), 'confirmed');
   assert.strictEqual(fromMeta({ status: 'reviewer1Confirmed' }, true), 'reviewer1');
@@ -301,6 +305,27 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
   });
   assert.strictEqual(failRun.failed, true);
   assert.strictEqual(failed, '全文读取不完整（3/200）');
+
+  // 8) 草稿分类是本地条件：不走状态扫描，可与文本条件取交集。
+  const draftOnly = F.computeHits({
+    total: 6,
+    category: 'drafts',
+    draftAt: (no) => [2, 4, 6].includes(no),
+    statusAt: () => { throw new Error('草稿筛选不应读取服务端状态'); },
+  });
+  assert.strictEqual(draftOnly.active, true);
+  assert.strictEqual(draftOnly.draftOnly, true);
+  assert.strictEqual(draftOnly.statusSource, '');
+  assert.deepStrictEqual(Array.from(draftOnly.hits), [2, 4, 6]);
+  const draftAndText = F.computeHits({
+    total: 6,
+    category: 'drafts',
+    query: 'needle',
+    draftAt: (no) => [2, 4, 6].includes(no),
+    rowAt: (no) => ({ tgt: no === 4 ? 'needle' : 'other' }),
+    matcher: (row, _conditions, query) => String(row.tgt).includes(query),
+  });
+  assert.deepStrictEqual(Array.from(draftAndText.hits), [4]);
 
   console.log('STATUS_FILTER_TEST: PASS (offline only)');
 })().catch((err) => {

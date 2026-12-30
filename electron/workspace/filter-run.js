@@ -18,6 +18,33 @@ function keepFilterOnStatusChange() {
   const config = typeof deps.getUiConfig === "function" ? deps.getUiConfig() : null;
   return !config || config.filter_keep_on_status_change !== false;
 }
+function draftFilterInfo() {
+  const all = new Set();
+  const persisted = new Set();
+  const list = Array.isArray(ctx.segments) ? ctx.segments : [];
+  for (const seg of list) {
+    if (!seg || seg._confirmSettling) continue;
+    if (seg._dirty || seg._userEdited) {
+      const no = Number(seg.no);
+      if (Number.isFinite(no) && no >= 1) all.add(no);
+    }
+  }
+  const core = window.SerapiPersistenceCore;
+  if (core && typeof core.draftRowNumbers === "function") {
+    try {
+      const nos = core.draftRowNumbers(list, ctx.currentDocumentUrl, window.localStorage);
+      for (const value of nos || []) {
+        const no = Number(value);
+        if (!Number.isFinite(no) || no < 1) continue;
+        const seg = list[no - 1];
+        if (seg && seg._confirmSettling) continue;
+        persisted.add(no);
+        all.add(no);
+      }
+    } catch (_) {}
+  }
+  return { all, persisted };
+}
 function filterPageConcurrency() {
   const value = Number(deps.FILTER_PAGE_CONCURRENCY);
   return Math.max(1, Math.min(4, Number.isFinite(value) && value > 0 ? value : 3));
@@ -28,7 +55,7 @@ function evaluateDocumentFilter(options) {
   const native = opts.nativeStatus || null;
   const nativeNos = native && native.mode === "native" ? native.nos : null;
   const scan = native && native.mode === "fallback-scan" ? native.statuses : (opts.statuses || null);
-  const result = mod.computeHits({
+    const result = mod.computeHits({
     total: opts.total,
     category: opts.category,
     query: opts.query,
@@ -36,6 +63,7 @@ function evaluateDocumentFilter(options) {
     statusNos: nativeNos,
     statusAt: (no) => String((scan && scan.byNo ? scan.byNo.get(no) : "") || ""),
     rowAt: (no) => (opts.corpus && opts.corpus.byNo ? opts.corpus.byNo.get(no) : null),
+    draftAt: opts.draftAt,
     matcher: window.SerapiFilter ? window.SerapiFilter.matches : null,
   });
   if (native && native.mode === "fallback-scan") {
@@ -304,6 +332,10 @@ function noteFilterStatusChange(no, status, authoritative) {
     if (row) { row.status = value; corpus.patchedAt = Date.now(); }
   }
   if (ctx.filterIsActive && !keepOnStatusChange) scheduleFilterRecompute(120);
+  if (ctx.filterIsActive && ctx.filterMeta && ctx.filterMeta.category === "drafts"
+      && typeof deps.scheduleDocumentFilterRun === "function") {
+    deps.scheduleDocumentFilterRun(30, "draft-change");
+  }
 }
 
 // 写回成功后把该行正文补进全文语料；文本过滤命中结果无需整份重扫。
@@ -445,6 +477,7 @@ async function backfillFilterRows() {
         if (!current || current._dirty || current._userEdited) continue;
         if (!current._virtual && !current._loading) continue;
         if (current._filterStatusKnown) row._filterStatusKnown = true;
+        if (current._localDraftPending) row._localDraftPending = true;
         ctx.segments[no - 1] = row;
         if (hitSet.has(no)) changed.push(no);
       }
@@ -523,11 +556,12 @@ function applyDocumentFilterResult(result, meta, options) {
     ctx.filterSavedScrollTop = list ? list.scrollTop : 0;
   }
   const statusSource = String((result && result.statusSource) || "");
+  const category = String((meta && meta.category) || ctx.state.statusFilter || "all");
   ctx.filterIsActive = true;
   ctx.filterHits = hits;
   ctx.filterMeta = {
     total,
-    category: String((meta && meta.category) || ctx.state.statusFilter || "all"),
+    category,
     query: String((meta && meta.query) || ""),
     conditions: (meta && meta.conditions) || [],
     unknownStatus: Number(result && result.unknownStatus) || 0,
@@ -535,6 +569,7 @@ function applyDocumentFilterResult(result, meta, options) {
     statusSource,
     statusFallback: !!(result && result.statusFallback),
     statusFallbackReason: String((result && result.statusFallbackReason) || ""),
+    draftOnly: category === "drafts",
   };
   // 原生命中集合单独保存：过滤中的本地确认/拒绝只补这里，不重发原生过滤。
   ctx.filterNativeStatusHits = statusSource === "native" && Array.isArray(result && result.statusNos)
@@ -542,6 +577,15 @@ function applyDocumentFilterResult(result, meta, options) {
   if (statusSource === "native") ctx.filterNativeFallbackNotified = false;
   mergeFilterCorpusRowsForHits();
   markFilterHitStatuses();
+  if (category === "drafts") {
+    const persisted = draftFilterInfo().persisted;
+    for (const seg of ctx.segments) if (seg) delete seg._localDraftPending;
+    for (const no of hits) {
+      const seg = ctx.segments[Number(no) - 1];
+      if (!seg || seg._confirmSettling || seg._dirty || seg._userEdited) continue;
+      if (persisted.has(Number(no))) seg._localDraftPending = true;
+    }
+  }
   setFilterBusy(false);
   deps.renderSegmentList({ force: true });
   deps.renderFilterSummary();
@@ -552,6 +596,7 @@ function applyDocumentFilterResult(result, meta, options) {
 function clearAppliedFilter(options) {
   const opts = options || {};
   const wasActive = ctx.filterIsActive;
+  const wasDraftFilter = !!(ctx.filterMeta && ctx.filterMeta.category === "drafts");
   cancelFilterBackfill();
   // 清除后迟到的全文扫描结果不能再恢复筛选。
   if (window.SerapiFullFilter) window.SerapiFullFilter.cancel(deps.filterRunState);
@@ -581,6 +626,9 @@ function clearAppliedFilter(options) {
   ctx.filterIsActive = false;
   ctx.filterHits = [];
   ctx.filterMeta = null;
+  if (wasDraftFilter) {
+    for (const seg of ctx.segments) if (seg) delete seg._localDraftPending;
+  }
   clearTimeout(ctx.filterRecomputeTimer);
   setFilterBusy(false);
   deps.renderSegmentList();
@@ -608,7 +656,6 @@ function scheduleFilterRecompute(delay) {
 // 不重新请求原生过滤、也不重扫全文。
 function recomputeDocumentFilter() {
   if (!ctx.filterIsActive) return false;
-  if (keepFilterOnStatusChange()) return false;
   const mod = window.SerapiFullFilter;
   if (!mod) return false;
   // 分类正在切换（ctx.state 已变、新结果未到）时不按旧分类的原生命中重算，
@@ -617,22 +664,26 @@ function recomputeDocumentFilter() {
     return false;
   }
   const category = String(ctx.state.statusFilter || "all");
+  if (keepFilterOnStatusChange() && category !== "drafts") return false;
   const query = String(ctx.state.filterText || "").trim();
   const conditions = mod.normalizeConditions(ctx.state.filterConditions);
   const needsStatus = mod.categoryStatuses(category) !== null;
+  const needsDrafts = category === "drafts";
   const needsText = !!query || conditions.length > 0;
-  if (!needsStatus && !needsText) { clearAppliedFilter(); return true; }
+  if (!needsStatus && !needsText && !needsDrafts) { clearAppliedFilter(); return true; }
   const nativeHits = needsStatus && ctx.filterMeta && ctx.filterMeta.statusSource === "native"
     && Array.isArray(ctx.filterNativeStatusHits) ? ctx.filterNativeStatusHits : null;
   if (needsStatus && !nativeHits
       && (!ctx.filterStatusIndex.byNo || !ctx.filterStatusIndex.byNo.size)) return false;
   if (needsText && (!ctx.filterTextCorpus.byNo || !ctx.filterTextCorpus.byNo.size)) return false;
   const total = Number(ctx.documentRowTotal) || ctx.segments.length;
+  const draftSet = needsDrafts ? draftFilterInfo().all : null;
   const result = evaluateDocumentFilter({
     total, category, query, conditions,
     nativeStatus: nativeHits ? { mode: "native", nos: nativeHits } : null,
     statuses: nativeHits ? null : { byNo: ctx.filterStatusIndex.byNo },
     corpus: needsText ? { byNo: ctx.filterTextCorpus.byNo } : null,
+    draftAt: draftSet ? (no) => draftSet.has(Number(no)) : null,
   });
   applyDocumentFilterResult(result, { total, category, query, conditions },
     { keepScroll: true, recompute: true });
@@ -653,8 +704,9 @@ async function runDocumentFilter(reason) {
   const query = String(ctx.state.filterText || "").trim();
   const conditions = mod.normalizeConditions(ctx.state.filterConditions);
   const needsStatus = mod.categoryStatuses(category) !== null;
+  const needsDrafts = category === "drafts";
   const needsText = !!query || conditions.length > 0;
-  if (!needsStatus && !needsText) { clearAppliedFilter(); return; }
+  if (!needsStatus && !needsText && !needsDrafts) { clearAppliedFilter(); return; }
   if (ctx.workspaceSource !== "engine-listRows") {
     setFilterBusy(false);
     setFilterInfo("当前是合成数据，不能执行全文过滤");
@@ -711,10 +763,14 @@ async function runDocumentFilter(reason) {
     loadNativeStatus: () => deps.loadStatusFilterHits(category),
     loadStatuses: () => loadFullStatusIndex(),
     loadCorpus: () => loadFullTextCorpus(total),
-    evaluate: ({ nativeStatus: loadedNative, statuses, corpus }) => evaluateDocumentFilter({
-      total, category, query, conditions,
-      nativeStatus: loadedNative, statuses, corpus,
-    }),
+    evaluate: ({ nativeStatus: loadedNative, statuses, corpus }) => {
+      const draftSet = needsDrafts ? draftFilterInfo().all : null;
+      return evaluateDocumentFilter({
+        total, category, query, conditions,
+        nativeStatus: loadedNative, statuses, corpus,
+        draftAt: draftSet ? (no) => draftSet.has(Number(no)) : null,
+      });
+    },
     onApplied: (result) => applyDocumentFilterResult(result, { total, category, query, conditions }),
     onFailed: (err) => {
       setFilterBusy(false);

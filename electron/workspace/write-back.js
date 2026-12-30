@@ -679,16 +679,18 @@ async function rejectCurrentSegment() {
       clearRejectPending(seg, seq);
       return { ok: false, rejected: false, saved: true, stage: "target-gone", reason: "row-gone" };
     }
-    // The user typed again while the save request was in flight. The server
-    // has the older snapshot; never reject over newer unsaved local edits.
-    if (live._dirty || live._userEdited) {
-      clearRejectPending(live, seq);
-      if (getSegments()[state.current] === live) {
-        $("#statusNote").textContent = `第 ${live.no} 段 · 有更新的未保存修改 · 已取消拒绝`;
-      }
-      toast("该段有更新的未保存修改，已取消拒绝，请保存后再拒绝");
-      return { ok: false, rejected: false, saved: true, stage: "changed", reason: "newer-local-edits" };
-    }
+    // Keep the exact snapshot that was just written. An asynchronous refresh
+    // may carry an older server copy while the reject request is in flight;
+    // only a newer local edit (localEditSeq) may supersede this snapshot.
+    const savedSource = seg._localWrittenTgt !== undefined ? seg : live;
+    const savedSnapshot = {
+      tgt: savedSource.tgt,
+      tgtLines: Array.isArray(savedSource.tgtLines) ? savedSource.tgtLines.slice() : savedSource.tgtLines,
+      tgtRuns: savedSource.tgtRuns,
+      _serverTgt: savedSource._serverTgt,
+      _localWrittenTgt: savedSource._localWrittenTgt,
+      _hasTags: savedSource._hasTags,
+    };
     afterSaveSeq = Number(live._localEditSeq) || 0;
     const allowed = await rejectAllowed(host, live);
     if (generation !== writeGeneration()) {
@@ -703,7 +705,7 @@ async function rejectCurrentSegment() {
       }
       return { ok: false, rejected: false, saved: true, stage: "policy", reason: String(allowed.reason || "") };
     }
-    if (live._dirty || live._userEdited || (Number(live._localEditSeq) || 0) !== afterSaveSeq) {
+    if ((Number(live._localEditSeq) || 0) !== afterSaveSeq) {
       clearRejectPending(live, seq);
       toast("该段有更新的未保存修改，已取消拒绝，请保存后再拒绝");
       return { ok: false, rejected: false, saved: true, stage: "changed", reason: "newer-local-edits" };
@@ -750,12 +752,24 @@ async function rejectCurrentSegment() {
     noteFilterStatusChange(live.no, "rejected", true);
     refreshHitsAfterAction(live, "reject", 120);
     const currentAfter = getSegments()[state.current];
-    const newerEdits = !!live._dirty || !!live._userEdited
-      || (Number(live._localEditSeq) || 0) !== afterSaveSeq;
+    // Every real local edit bumps localEditSeq. Old detail/list refreshes that
+    // merely leave dirty flags behind must not turn the saved snapshot into a
+    // stale draft after the server has already accepted the reject.
+    const liveSeqNow = Number(live._localEditSeq) || 0;
+    const newerEdits = liveSeqNow !== afterSaveSeq;
     if (!newerEdits) {
+      live.tgt = savedSnapshot.tgt;
+      live.tgtLines = Array.isArray(savedSnapshot.tgtLines)
+        ? savedSnapshot.tgtLines.slice() : savedSnapshot.tgtLines;
+      live.tgtRuns = savedSnapshot.tgtRuns;
+      live._serverTgt = savedSnapshot._serverTgt;
+      live._localWrittenTgt = savedSnapshot.tgt;
+      live._hasTags = savedSnapshot._hasTags;
+      delete live._writeDiverged;
       live._dirty = false;
       live._userEdited = false;
       live._draftRestored = false;
+      live._localEditSeq = liveSeqNow + 1;
     }
     patchSegmentListRow(live);
     if (newerEdits) {

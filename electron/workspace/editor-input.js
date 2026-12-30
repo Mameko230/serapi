@@ -160,7 +160,7 @@
     // model，不一致就按 handle 的同款规则同步并置脏，让随后的草稿冲刷和
     // 所有编辑保护门正常接管。返回是否有收编。
     function reconcile(seg) {
-      if (!seg || seg.locked) return false;
+      if (!seg || seg.locked || seg._rejecting) return false;
       if (typeof getDocumentGeneration === "function" && !ownsDocumentDom(seg)) return false;
       // E293: compare on a pill-aware basis. Raw textContent includes badge
       // text, so every untouched row with tags falsely read as modified and
