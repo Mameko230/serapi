@@ -1,21 +1,18 @@
 # 未发版变更
 
-> 基线：`v2.6.1`
+> 基线：`v2.6.2`
 > 最后更新：2026-12-30
 > 维护规则：**每个合入 `main` 的功能或修复，作者在同一个 PR 里加一条**。`CHANGELOG.md` 只收已发布版本；`docs/release-evidence.json` 的 `notes` 是 Release body 摘要的来源，最终正文由 `scripts/release_notes.py` 生成，不在这里写发布历史。
 
 ## 待发版摘要
 
-（待发版：E475 段列表状态筛选横向滚动与间距；E474 Ctrl+S/Ctrl+Enter 保存后旧草稿别名与确认 watchdog 终态；E472 拒绝事务保存快照保护与草稿脏标记修正；E473 段列表新增独立「草稿」筛选。2.6.1 的 E463、E471 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.6.1.md`；2.6.0 的 E460–E462、E464–E470 见归档的 `docs/archive/releases/RELEASE_2.6.0.md`；2.5.8 的 E458/E459 见归档的 `docs/archive/releases/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
+（暂无。2.6.2 的 E472–E475 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.6.2.md`；2.6.1 的 E463、E471 见归档的 `docs/archive/releases/RELEASE_2.6.1.md`；2.6.0 的 E460–E462、E464–E470 见归档的 `docs/archive/releases/RELEASE_2.6.0.md`；2.5.8 的 E458/E459 见归档的 `docs/archive/releases/RELEASE_2.5.8.md`；2.5.7 的 E457 与 2.5.6 的 E397–E456 见归档的 `docs/archive/releases/RELEASE_2.5.7.md` 与 `docs/archive/releases/RELEASE_2.5.6.md`；2.5.5 的 E385–E396 见 `CHANGELOG.md` 与归档的 `docs/archive/releases/RELEASE_2.5.5.md`；2.5.4 的 E383/E384 见归档的 `docs/archive/releases/RELEASE_2.5.4.md`；2.5.3 的 E381/E382 见归档的 `docs/archive/releases/RELEASE_2.5.3.md`；v2.5.2 的 E376–E380 条目见归档的 `docs/archive/releases/RELEASE_2.5.2.md`。）
 
 ## 条目
 
 | 状态 | 类型 | 标题 | PR / commit | 作者 | 真机/冒烟 |
 |---|---|---|---|---|---|
-| 待发版 | 界面修复 | 段列表状态筛选横向滚动与间距（E475） | 待开 PR | lead | dev 目检通过 |
-| 待发版 | 缺陷修复 | Ctrl+S/Ctrl+Enter 保存后旧草稿别名与确认 watchdog 终态（E474） | 待开 PR | lead | dev 受控复测，安装版待真机 |
-| 待发版 | 缺陷修复 | 拒绝事务保存快照保护与旧刷新草稿脏标记修正（E472） | 待开 PR | lead | 离线通过，待真机 |
-| 待发版 | 界面功能 | 段列表新增独立「草稿」筛选（E473） | 待开 PR | lead | 离线通过，待真机 |
+| — | — | （2.6.2 已发布，待发版条目已清空） | — | — | — |
 
 ## 详细记录
 

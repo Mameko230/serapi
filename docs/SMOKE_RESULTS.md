@@ -235,7 +235,7 @@
 
 > 这个文件回答：**最近版本的真机/冒烟结果是什么？还有哪些待真机？**
 > 历史窗口：[archive/smoke/README.md](archive/smoke/README.md)（含 2026-12-08 与 2026-12-18 归档）。归档只移动，不删除。
-> 当前窗口：`v2.6.1` latest（2026-12-29）。发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.6.1.md](release/RELEASE_2.6.1.md)；2.6.0 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件只保留当前版本与当前待办窗口；12-22 前证据已归档，见 `archive/smoke/`。
+> 当前窗口：`v2.6.2` latest（2026-12-30）。发布证据见 `docs/release-evidence.json` 与 [RELEASE_2.6.2.md](release/RELEASE_2.6.2.md)；2.6.1 及更早的发布说明见 [archive/releases/README.md](archive/releases/README.md)。本文件只保留当前版本与当前待办窗口；12-22 前证据已归档，见 `archive/smoke/`。
 
 ## E376 启动幕布与短动效 dev 运行时记录（2026-12-24，仅 dev，安装版待）
 
@@ -496,5 +496,13 @@
 - **现象与修复**：默认左栏 306px 时状态筛选 `scrollWidth=327`、`clientWidth=304`，右侧「草稿」被父级 `overflow:hidden` 裁切；`.filters` 现为单行横向滚动，按钮 `flex:0 0 auto` 不压缩，6px 自定义滚动条（透明轨道、`--muted` 38% 滑块、hover 提亮、隐藏箭头按钮），底部 6px padding + 4px margin 将按钮到文本搜索间距由 8px 拉开到 16px，并补 `:focus-visible` 青绿内描边。
 - **dev**：1600×1000 dev 合成测试文档、深色玻璃主题、左栏 306px；滚动条可见，最大横向滚动 23px，滚到底「草稿」完整可见；高级筛选浮层 `top=246`、筛选条底 `239.5`，未被新间距遮挡；筛选按钮顺序、`aria-pressed` 与筛选行为不变。
 - **未覆盖**：本轮只目检深色玻璃主题；浅色/无背景模式依赖同一主题 token，未安装版/窄至 220px 左栏复测。离线 CSS 契约由 `tests/test_full_document_ops.py` 覆盖。
+
+## 2026-12-30 v2.6.2 安装版 Setup P0 复测（E472/E474）
+
+- **环境/隔离**：Windows 11 x64；本地构建 `electron/dist/Serapi-Setup-2.6.2.exe`（142,592,343 bytes，SHA256 `CE022E39F0E265479FF38A94C289ADB9C92E85760C4B474A2771A9DF0FE7DDB4`），以 .NET `ProcessStartInfo.UseShellExecute=false` 执行 `/S /D=%TEMP%\serapi262smoke\app` 静默安装到 `%TEMP%\serapi262smoke\app`；安装版 exe 文件版本 `2.6.2.0`。`LOCALAPPDATA`/`APPDATA`/`SERAPI_SESSION_DIR`/`SERAPI_DATA_DIR` 指向 `%TEMP%\serapi262smoke` 下独立目录，`SERAPI_ISOLATED_PROFILE=1`、`SERAPI_DISABLE_SINGLE_INSTANCE=1`；启动时移除父进程遗留的 `ELECTRON_RUN_AS_NODE`。使用既有 2500 段合成测试文档（只操作第 3、7 段），未启动或修改用户真实安装版目录与真实 `~/.serapi` 个人库；未记录真实 URL/GUID/项目名/账号/正文。
+- **E474 确认路径（第 3 段，编辑态）**：追加合成测试标记 `P0INST262` → `Ctrl+Enter` → 约 1.2s 出现「第 3 段 · R2 · 已核验」并自动前进到第 4 段；等待 5s 后重新选回第 3 段，仍为 R2、标记保留、无「草稿」徽标；移除标记后 `Ctrl+S` 恢复编辑态与测试前正文，保存后无旧草稿/假徽标。
+- **E472 拒绝路径（第 7 段，拒绝态）**：追加合成测试标记 `P0REJ262` → `Shift+Enter` 保存并拒绝，自动前进到第 8 段；等待约 4s 后重新选回第 7 段，标记保留、状态仍为「拒绝」、无旧正文或「草稿」徽标；随后选中测试标记删除并再次 `Shift+Enter` 拒绝，恢复测试前正文与拒绝态基线。
+- **边界**：安装版未注入真实网络 ack 丢失、真实 detail 乱序或写入失败；E474 watchdog 终态、确认保存快照与真实新编辑保留由离线守卫及此前 dev 受控演练覆盖（见上 E474 节），失败回退沿用既有真机证据。E473 草稿筛选与 E475 状态栏横向滚动/浅色主题未在本轮安装版目检；完整 N1–N24 未重跑。
+- **收尾**：测试窗口与进程已关闭；卸载器已执行，HKCU `Uninstall` 注册项已移除，桌面/开始菜单无新增 `Serapi*.lnk`；挂起的 NSIS `Un_A.exe` 进程已停止，`%TEMP%\serapi262smoke` 临时目录已清理。该节点只写本地临时验证记录，不提交真实用户数据。
 
 历史窗口（v2.4.1 及更早、2026-12-18 前证据）见 [archive/smoke/SMOKE_RESULTS_2026-12-18.md](archive/smoke/SMOKE_RESULTS_2026-12-18.md)。
