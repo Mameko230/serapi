@@ -504,5 +504,6 @@
 - **E472 拒绝路径（第 7 段，拒绝态）**：追加合成测试标记 `P0REJ262` → `Shift+Enter` 保存并拒绝，自动前进到第 8 段；等待约 4s 后重新选回第 7 段，标记保留、状态仍为「拒绝」、无旧正文或「草稿」徽标；随后选中测试标记删除并再次 `Shift+Enter` 拒绝，恢复测试前正文与拒绝态基线。
 - **边界**：安装版未注入真实网络 ack 丢失、真实 detail 乱序或写入失败；E474 watchdog 终态、确认保存快照与真实新编辑保留由离线守卫及此前 dev 受控演练覆盖（见上 E474 节），失败回退沿用既有真机证据。E473 草稿筛选与 E475 状态栏横向滚动/浅色主题未在本轮安装版目检；完整 N1–N24 未重跑。
 - **收尾**：测试窗口与进程已关闭；卸载器已执行，HKCU `Uninstall` 注册项已移除，桌面/开始菜单无新增 `Serapi*.lnk`；挂起的 NSIS `Un_A.exe` 进程已停止，`%TEMP%\serapi262smoke` 临时目录已清理。该节点只写本地临时验证记录，不提交真实用户数据。
+- **发布结果（2026-12-30）**：`v2.6.2` 已由 tag workflow 发布为 **latest**（非 prerelease），Release <https://github.com/Mameko230/serapi/releases/tag/v2.6.2>；最终 CI 资产 `Serapi-Setup-2.6.2.exe`：**143,006,253 bytes**，SHA256 `339711f34551049795c3e14d4067dfe95adfc096c58bda49b5b2550fab7789ae`（API digest 一致；Run 52724731759）；Release body 含 `## 更新摘要`、`## P0 证据`、`installer:` checksum 行。
 
 历史窗口（v2.4.1 及更早、2026-12-18 前证据）见 [archive/smoke/SMOKE_RESULTS_2026-12-18.md](archive/smoke/SMOKE_RESULTS_2026-12-18.md)。

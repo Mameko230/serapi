@@ -4,8 +4,8 @@
 > 这是当前事实快照，不是路线图；逐次变更只查 `docs/UNRELEASED.md`、`docs/SMOKE.md` 和 `docs/adr/`，不在本文件堆历史流水账。
 
 - 更新时间：2026-12-30
-- 分支：`main`（以 `git branch --show-current` 与 `git log -1` 为准；v2.6.2 发布准备）
-- 发布：`v2.6.2`（latest 发布准备中；2026-12-30，E472–E475；Release 由 v2.6.2 tag 的 Windows workflow 构建，最终资产与 checksum 以 Release 页为准）。本版修复拒绝态/确认后旧正文与假草稿徽标回归、新增段列表独立「草稿」筛选，并让状态筛选栏在默认左栏宽度下横向滚动；P0 写回/确认相关修复已在 2.6.2 安装版 Setup（隔离目录/profile、合成测试文档）复测通过。2.6.1 及更早的 E397–E471 范围、真机证据与安装包记录见 `docs/archive/releases/`、`CHANGELOG.md` 与 `docs/release-evidence.json`。
+- 分支：`main`（以 `git branch --show-current` 与 `git log -1` 为准；v2.6.2 已发布）
+- 发布：`v2.6.2`（latest；2026-12-30，E472–E475；Release https://github.com/Mameko230/serapi/releases/tag/v2.6.2；资产 `Serapi-Setup-2.6.2.exe` **143,006,253 bytes**，SHA256 `339711f34551049795c3e14d4067dfe95adfc096c58bda49b5b2550fab7789ae`，CI Run 52724731759）。本版修复拒绝态/确认后旧正文与假草稿徽标回归、新增段列表独立「草稿」筛选，并让状态筛选栏在默认左栏宽度下横向滚动；P0 写回/确认相关修复已在 2.6.2 安装版 Setup（隔离目录/profile、合成测试文档）复测通过。2.6.1 及更早的 E397–E471 范围、真机证据与安装包记录见 `docs/archive/releases/`、`CHANGELOG.md` 与 `docs/release-evidence.json`。
 - 文档入口：`docs/README.md`；模块开发先读 `docs/MODULE_GOVERNANCE.md` / `docs/MODULE_OWNERSHIP.md`。
 - 待发版：暂无（2.6.2 的 E472–E475 已折入 `CHANGELOG.md`、`docs/release-evidence.json` 与 `docs/release/RELEASE_2.6.2.md`；详细记录保留在 `docs/UNRELEASED.md`）。
 

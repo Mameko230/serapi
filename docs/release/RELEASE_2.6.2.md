@@ -53,5 +53,5 @@ Windows x64 稳定版（2026-12-30）。本版修复拒绝态/确认后偶发旧
 ## 安装包与已知限制
 
 - Windows Setup 由 `v2.6.2` tag 触发的 Windows release workflow 构建并附加资产，Release body 由 `docs/release-evidence.json` 与 `scripts/release_notes.py` 生成；channel 为 `latest`，`p0_touched=true`、`p0_latest_ready=true`，P0-02/03/05/09 evidence 已按本轮安装版复测与既有证据更新为 `pass`。
-- **最终发布资产**：待 `v2.6.2` tag 的 Windows workflow 完成后补充 Release URL（latest，非 prerelease）、CI Run、`Serapi-Setup-2.6.2.exe` 大小与 SHA256；不要以本地 Setup 的 checksum 代替最终 CI 资产。
+- **最终发布资产（2026-12-30 CI 构建，Run 52724731759）**：Release <https://github.com/Mameko230/serapi/releases/tag/v2.6.2>（latest，非 prerelease，`release-channel: latest`）；`Serapi-Setup-2.6.2.exe`，**143,006,253 bytes**，SHA256 `339711f34551049795c3e14d4067dfe95adfc096c58bda49b5b2550fab7789ae`（API asset digest 与 SHA256 一致）；Release body 含 `## 更新摘要`、`## P0 证据`、`installer:` checksum 行。
 - 本轮未重跑完整 N1–N24、真实安装版升级冒烟、物理系统 IME、跨文档同 rowId、真实 SSO 续期、服务端主动 confirmed→edited、文档切换代次失效旧 ack、CAPTURE/CAPTURE_WRITE/REMOTE_DEBUG 打包态与 `SERAPI_NET_LOG_BODY` 人工检查；安装版未注入真实网络 ack 丢失或 detail 乱序。E473 草稿筛选与 E475 主题/窗口宽度的安装版目检仍待复测，详见 `docs/SMOKE.md`。
